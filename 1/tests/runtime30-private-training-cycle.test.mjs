@@ -7,6 +7,7 @@ import {
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
 import { runRuntime30PrivateTrainingCycle } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
 const env = {
@@ -46,8 +47,9 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     pullImpl: async ({ outputPath }) => {
       pullCount++;
       if (stored === null) return Object.freeze({ found: false });
-      await writeFile(outputPath, stored, { encoding: "utf8", flag: "wx", mode: 0o600 });
-      return Object.freeze({ found: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+      const plaintext = decryptRuntime30Checkpoint(stored, key);
+      await writeFile(outputPath, plaintext, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      return Object.freeze({ found: true, sha256: sha256(plaintext), bytes: Buffer.byteLength(plaintext, "utf8") });
     },
     trainImpl: async (args) => {
       trainingArgs = [...args];
@@ -64,8 +66,9 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     },
     pushImpl: async ({ inputPath }) => {
       pushCount++;
-      stored = await readFile(inputPath, "utf8");
-      return Object.freeze({ uploaded: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+      const plaintext = await readFile(inputPath, "utf8");
+      stored = encryptRuntime30Checkpoint(plaintext, key);
+      return Object.freeze({ uploaded: true, sha256: sha256(plaintext), bytes: Buffer.byteLength(plaintext, "utf8") });
     },
   });
 
@@ -94,12 +97,13 @@ test("private training performs an encrypted checkpoint push and verifies the pu
 
 test("private training resumes only from an authenticated encrypted checkpoint bundle", async () => {
   const previousBundle = JSON.stringify({ schema: "runtime30-test-bundle/1", generation: 1 });
-  let stored = previousBundle;
+  let stored = encryptRuntime30Checkpoint(previousBundle, key);
   let resumedPlaintext = null;
   const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], env, {
     pullImpl: async ({ outputPath }) => {
-      await writeFile(outputPath, stored, { encoding: "utf8", flag: "wx", mode: 0o600 });
-      return Object.freeze({ found: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+      const plaintext = decryptRuntime30Checkpoint(stored, key);
+      await writeFile(outputPath, plaintext, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      return Object.freeze({ found: true, sha256: sha256(plaintext), bytes: Buffer.byteLength(plaintext, "utf8") });
     },
     trainImpl: async (args) => {
       const resumeArg = args.find(value => value.startsWith("--resume-checkpoint-bundle="));
@@ -119,8 +123,9 @@ test("private training resumes only from an authenticated encrypted checkpoint b
       return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [] };
     },
     pushImpl: async ({ inputPath }) => {
-      stored = await readFile(inputPath, "utf8");
-      return Object.freeze({ uploaded: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+      const plaintext = await readFile(inputPath, "utf8");
+      stored = encryptRuntime30Checkpoint(plaintext, key);
+      return Object.freeze({ uploaded: true, sha256: sha256(plaintext), bytes: Buffer.byteLength(plaintext, "utf8") });
     },
   });
   assert.equal(resumedPlaintext, previousBundle);
