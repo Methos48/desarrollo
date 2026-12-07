@@ -1,3 +1,13 @@
+## 2026-12-07 — cierre de brechas de pruebas del paquete importado y verificación integral
+
+- Se corrigieron dos suites que asumían archivos en la raíz del repositorio (`PROJECT_PERMISSIONS.md`, `AGENTS.md` y un workflow raíz) que no existen en este repositorio, donde el proyecto vive únicamente en `1/`. Ahora verifican la política, el registro, el entrenador y la documentación realmente versionados dentro de la carpeta de trabajo.
+- Se corrigieron las rutas relativas del paquete y la comprobación de ubicación temporal del entrenador para que las pruebas correspondan a `1/`.
+- Se añadió `npm run verify:runtime30-all`, que agrupa auditoría de allowlist, compilación, pruebas de los tres motores, integración lingüística y pruebas del flujo de corpus/entrenamiento.
+- Commits: `92cb1c4`, `8598966`, `8c8578e`, `b51df93`, `87131bb`.
+- La inspección del árbol confirma que el repositorio no contiene `.github/workflows`, y que el HEAD actual no tiene ejecuciones de Actions asociadas. No se puede ejecutar CI mediante un workflow existente desde este repositorio sin añadir archivos fuera de `1/`, cosa que no se ha hecho.
+- No se ha ejecutado Node/npm en esta sesión. Los cambios de pruebas y comandos están guardados, pero su resultado de compilación/test permanece **pendiente de ejecución**. Tampoco se ha descargado corpus ni iniciado entrenamiento real en esta sesión.
+
+---
 ## 2026-12-07 — enforcement dentro de los ejecutores reales
 
 - Además de la barrera npm, `validateApprovedLiteratureRuntime30` ahora audita la allowlist antes de descargar cualquier fuente.
