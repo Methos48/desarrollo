@@ -286,3 +286,15 @@ El pipeline ahora valida y reporta la adquisición de corpus por etiqueta region
 - Se añadieron aserciones para asegurar que los 18 locales regionales actualmente representados tengan fuente, datos de entrenamiento y holdout, y que las cantidades se reconcilien.
 
 La comprobación de estos campos se realizará cuando se ejecute el pipeline. El cambio de código no demuestra por sí solo que se haya descargado corpus adicional ni que se haya completado un nuevo entrenamiento. Los datos crudos y checkpoints permanecen fuera del repositorio.
+
+## Refuerzo de regresiones del especialista — continuación 2026-12-07
+
+Se añadieron dos pruebas focales al adaptador del especialista:
+
+- Un checkpoint privado con digest SHA-256 mal formado debe rechazarse al construir el motor, antes de cualquier análisis.
+- Los tags desconocidos, mal formados o no canónicos deben producir abstención explícita sin invocar el runtime lingüístico.
+
+Estas pruebas refuerzan la integridad del identificador del checkpoint y evitan que una etiqueta de idioma no admitida llegue a procesarse como si fuera una variante válida. El archivo actualizado quedó confirmado en `main` mediante el commit `bcea1725fb6951c65a11c45bda06353754686dda`.
+
+**Estado de validación:** las aserciones están guardadas en GitHub, pero todavía no se han ejecutado en Node ni en GitHub Actions. No se cuentan como pruebas aprobadas hasta disponer del resultado de ejecución.
+
