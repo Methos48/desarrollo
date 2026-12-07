@@ -187,6 +187,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantNeuralTrainingSummary.languageTags.length,18);
  assert.ok(report.variantNeuralTrainingSummary.trainingExamples>0);
  assert.ok(report.variantNeuralTrainingSummary.holdoutExamples>0);
+ assert.ok(Number.isFinite(report.variantNeuralTrainingSummary.holdoutNll));
+ assert.ok(Number.isFinite(report.variantNeuralTrainingSummary.holdoutVocabularyCoverage));
+ assert.equal(report.variantTrainingMatrixSummary.neuralVariantsPretrained,18);
+ assert.equal(report.variantTrainingMatrixSummary.neuralVariantHoldoutEvaluations,18);
  assert.equal(report.variantNeuralTrainingSummary.runtimeIntegrated,false);
  assert.equal(report.variantNeuralTrainingSummary.independentlyEvaluated,false);
  assert.ok(report.variantNeuralCheckpointBytes>0);
