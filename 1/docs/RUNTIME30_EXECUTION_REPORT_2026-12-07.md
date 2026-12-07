@@ -325,3 +325,9 @@ Commits: coordinador `812f7ac33dca1e5057ea245ae7e5586f37d7da2a`; pruebas `ce62ca
 - El entrenador ahora acepta exclusivamente 408/425/429/5xx asociados a IDs presentes en la allowlist; rechaza 404, errores de red no clasificados y cualquier fuente no autorizada.
 - Se añadió una prueba unitaria específica para los seis códigos admitidos y los casos negativos.
 - Código y prueba guardados en main. No se ha ejecutado Node/npm/CI en esta sesión.
+
+
+### Prueba de integración adquisición → entrenamiento — 2026-12-07
+- Se cerró la incompatibilidad entre la clasificación de fallos y la validación efectiva del entrenador: el pipeline principal usa ahora el mismo helper allowlist-aware para validar las cuarentenas HTTP transitorias.
+- La fixture de adquisición simulada incluye un 429 agotado y autorizado; las pruebas de entrenamiento que usan esta fixture recorren el pipeline con ese fallo transitorio presente, sin admitir errores permanentes ni IDs ajenos a la allowlist.
+- Esto es una prueba automatizada con fixtures, no evidencia de corpus real adquirido ni entrenamiento productivo. La ejecución Node/npm/CI sigue pendiente.
