@@ -385,3 +385,20 @@ test("aborts cooperative engine work after its independent deadline expires",asy
   assert.equal(observedAbort,true);
   assert.deepEqual(result.executedEngines,["neural","linguistic-specialist"]);
 });
+
+
+test("does not activate an inherited neural engine from the bundle prototype",async()=>{
+  const inheritedNeural={
+    kind:"neural",modelId:"inherited-model",modelVersion:"0.1",
+    analyze:async()=>response("neural",[evidence("neural","candidate")]),
+  };
+  const bundle=Object.assign(Object.create({neural:inheritedNeural}),{
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  });
+  const result=await analyzeWithRuntime30Engines(bundle,request);
+  assert.equal(result.status,"partial");
+  assert.deepEqual(result.executedEngines,["statistical","linguistic-specialist"]);
+  assert.deepEqual(result.unavailableEngines,["neural"]);
+  assert.equal(result.evidence.length,0);
+});
