@@ -39,7 +39,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
   assert.equal(result.languagesTrained,30);
   assert.equal(result.documentsTrained,30);
   assert.deepEqual(result.layersTrained,RUNTIME30_SPECIALIST_TRAINING_LAYERS);
-  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.3.0");
+  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.4.0");
   assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
   assert.equal(result.privacy.rawTextStored,false);
   assert.equal(result.privacy.literalFeaturesStored,false);
@@ -61,6 +61,10 @@ test("all nine specialist objectives receive language-specific corpus signals in
       assert.ok(layer.observations>0);
       assert.ok(layer.distinctFeatureCount>0);
       assert.ok(layer.retainedFeatureCount>0);
+      assert.equal(typeof layer.featureCapacityReached,"boolean");
+      assert.ok(Number.isSafeInteger(layer.truncatedFeatureObservations));
+      assert.ok(layer.truncatedFeatureObservations>=0);
+      assert.equal(layer.featureCapacityReached,layer.truncatedFeatureObservations>0);
       assert.ok(layer.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)));
       assert.equal(new Set(layer.features.map(feature=>feature.keyHash)).size,layer.retainedFeatureCount,
         "distinct retained features must keep distinct SHA-256 identifiers");
@@ -166,4 +170,19 @@ test("specialist checkpoint ordering is deterministic across input and host loca
   const reverse=trainRuntime30SpecialistCorpusProfiles([...documents].reverse());
   assert.deepEqual(forward,reverse,
     "sorted language summaries and tied feature hashes must not depend on insertion order or host locale");
+});
+
+
+test("specialist feature-cap truncation is explicit and visible instead of silently biasing a profile",()=>{
+  const text=Array.from({length:21_000},(_,index)=>"word"+String(index).padStart(5,"0")).join(" ")+".";
+  const result=trainRuntime30SpecialistCorpusProfiles([{sourceId:"feature-capacity-source",languageTag:"en",text}]);
+  const syntax=result.languages[0]?.layers.syntax;
+  assert.ok(syntax);
+  assert.equal(syntax.featureCapacityReached,true);
+  assert.ok(syntax.truncatedFeatureObservations>0);
+  assert.equal(syntax.retainedFeatureCount,20_000);
+  const uncapped=result.languages[0]?.layers.pragmatics;
+  assert.ok(uncapped);
+  assert.equal(uncapped.featureCapacityReached,false);
+  assert.equal(uncapped.truncatedFeatureObservations,0);
 });

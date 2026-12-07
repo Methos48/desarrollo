@@ -10,7 +10,7 @@ import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.3.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.4.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
@@ -42,6 +42,10 @@ export interface Runtime30SpecialistLayerTrainingSummary {
   readonly observations: number;
   readonly distinctFeatureCount: number;
   readonly retainedFeatureCount: number;
+  /** True when the per-layer feature budget omitted new feature observations. */
+  readonly featureCapacityReached: boolean;
+  /** Number of observations omitted after the bounded feature map reached capacity. */
+  readonly truncatedFeatureObservations: number;
   readonly features: readonly Runtime30SpecialistFeature[];
 }
 
@@ -78,6 +82,8 @@ interface MutableFeature {
 }
 interface MutableLayer {
   observations: number;
+  truncatedFeatureObservations: number;
+  featureCapacityReached: boolean;
   features: Map<string, MutableFeature>;
 }
 interface MutableLanguage {
@@ -105,7 +111,7 @@ function hashFeature(value: string): string {
 }
 
 function createLayer(): MutableLayer {
-  return { observations: 0, features: new Map() };
+  return { observations: 0, truncatedFeatureObservations: 0, featureCapacityReached: false, features: new Map() };
 }
 
 function tokenizationStrategy(languageTag: string): Runtime30SpecialistLanguageTrainingSummary["tokenizationStrategy"] {
@@ -146,7 +152,11 @@ function observe(language: MutableLanguage, layerName: Runtime30SpecialistTraini
   // never merge distinct observations. Only the SHA-256 digest is serialized.
   let item = layer.features.get(feature);
   if (!item) {
-    if (layer.features.size >= MAX_FEATURES_PER_LAYER_LANGUAGE) return;
+    if (layer.features.size >= MAX_FEATURES_PER_LAYER_LANGUAGE) {
+      layer.featureCapacityReached = true;
+      layer.truncatedFeatureObservations++;
+      return;
+    }
     item = { count: 0, documents: new Set() };
     layer.features.set(feature, item);
   }
@@ -196,6 +206,8 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
     observations: layer.observations,
     distinctFeatureCount: layer.features.size,
     retainedFeatureCount: features.length,
+    featureCapacityReached: layer.featureCapacityReached,
+    truncatedFeatureObservations: layer.truncatedFeatureObservations,
     features: Object.freeze(features.map(item => Object.freeze(item)))
   });
 }

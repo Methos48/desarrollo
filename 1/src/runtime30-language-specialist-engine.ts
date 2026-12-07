@@ -354,6 +354,8 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           matchedProfileOccurrenceSupport,
           matchedProfileDocumentSupport,
           profileFeatureCount: stored.features.length,
+          profileFeatureCapacityReached: stored.featureCapacityReached,
+          profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
           profileSourceCount: profile.sourceCount,
           profileDocumentCount: profile.documentCount,
           featureHashes: matches.map(item => item.observed.keyHash),
@@ -362,7 +364,8 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             matchedFeatureCoverage: "matched distinct observed feature hashes divided by all distinct observed feature hashes",
             matchedObservedOccurrences: "occurrences of matched features in the current input",
             matchedProfileOccurrenceSupport: "training-corpus occurrences associated with matched feature hashes",
-            matchedProfileDocumentSupport: "training documents containing matched feature hashes"
+            matchedProfileDocumentSupport: "training documents containing matched feature hashes",
+            profileTruncatedFeatureObservations: "feature observations omitted after the specialist layer reached its bounded unique-feature capacity"
           },
           scoreCalibrated: false,
         },

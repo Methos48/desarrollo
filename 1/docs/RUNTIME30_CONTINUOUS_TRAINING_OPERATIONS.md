@@ -69,3 +69,10 @@ Los conteos de allowlist (por ejemplo, 141 entradas, 30/30 idiomas base o 18/67 
 7. Informe reproducible que distingue datos disponibles, adquiridos, entrenados, integrados y evaluados.
 
 **Estado al revisar este documento:** el código y el workflow manual están implementados; la configuración del almacén privado y la ejecución end-to-end del nuevo ciclo siguen pendientes. No se afirma que las 141 fuentes estén adquiridas en esta versión ni que las 97 variantes estén entrenadas.
+
+
+## Telemetría de límites del preentrenamiento especialista — 2026-12-07
+
+El esquema de perfiles especialistas se elevó a `1.4.0`. Cada capa/idioma conserva ahora dos indicadores de capacidad: `featureCapacityReached` y `truncatedFeatureObservations`. El contador aumenta cuando el mapa de características únicas alcanza su límite y una observación nueva no puede conservarse. El motor especialista expone esos indicadores en la evidencia distributiva para que una capa truncada no parezca un perfil completo.
+
+Esto no elimina el límite de memoria ni convierte el resumen en un delta incremental; hace visible la pérdida de cobertura y permite comparar idiomas/capas antes de ajustar presupuestos. La prueba fuerza el límite de 20.000 características en sintaxis y verifica que la truncación quede registrada, mientras una capa no saturada permanece marcada como completa respecto de ese límite.
