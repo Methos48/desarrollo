@@ -1,3 +1,13 @@
+## 2026-12-07 — enforcement dentro de los ejecutores reales
+
+- Además de la barrera npm, `validateApprovedLiteratureRuntime30` ahora audita la allowlist antes de descargar cualquier fuente.
+- `trainApprovedLiteratureRuntime30` vuelve a auditar el registro antes de preparar perfiles estadísticos, entrenamiento neuronal o preentrenamiento especialista. Invocar los módulos directamente ya no evita la comprobación canónica.
+- Commits: `77d6330` (adquisición), `b11014b` (entrenamiento).
+- Se consultaron ejecuciones de Actions asociadas al HEAD actual `b11014b81e97bcafa3ebe7d5bcd00be1b08850da`: no hay ejecuciones de tipo push. No se puede afirmar compilación, tests, descarga o entrenamiento completados.
+- La red del entorno de ejecución local tampoco permite resolver GitHub. La ejecución real requiere un runner Node habilitado con acceso de red a los hosts permitidos y, para persistencia cifrada remota, los secretos privados suministrados fuera del repositorio.
+ 
+---
+
 ## 2026-12-07 — endurecimiento de la autorización y bloqueo previo a adquisición/entrenamiento
 
 - El auditor de la allowlist ahora invoca el mismo `assertApprovedTestValidationSource` que usa la adquisición real. Así se validan pins concretos de obra, autor, repositorio, commit, ruta, locale, jurisdicción y documentos de licencia; un campo de licencia declarado no basta.
