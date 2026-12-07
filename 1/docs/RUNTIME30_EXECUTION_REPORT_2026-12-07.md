@@ -298,3 +298,16 @@ Estas pruebas refuerzan la integridad del identificador del checkpoint y evitan 
 
 **Estado de validación:** las aserciones están guardadas en GitHub, pero todavía no se han ejecutado en Node ni en GitHub Actions. No se cuentan como pruebas aprobadas hasta disponer del resultado de ejecución.
 
+## Adquisición paralela y cuarentena de fallos — continuación 2026-12-07
+
+Se expuso el coordinador de adquisición de fuentes autorizadas para poder probar su comportamiento de forma aislada. Se añadieron cuatro regresiones:
+
+- El límite de concurrencia se respeta y los resultados conservan el orden del registro, aunque las fuentes se procesen en paralelo.
+- Los errores HTTP 5xx transitorios se aíslan por fuente y se informan sin descartar las adquisiciones exitosas.
+- Los errores permanentes (por ejemplo, HTTP 404) y los fallos de derechos/integridad no se convierten en éxitos parciales.
+- Se rechazan límites de concurrencia inválidos; el máximo sigue acotado a cuatro trabajadores para evitar presión excesiva sobre los proveedores.
+
+Commits: coordinador `812f7ac33dca1e5057ea245ae7e5586f37d7da2a`; pruebas `ce62cab2474c3a54cef1dc5683370818f6956968`.
+
+**Validación pendiente:** cambios y tests confirmados en GitHub; no se ejecutaron Node/npm ni Actions en este entorno. Por tanto, todavía no se afirma que estas regresiones pasen en ejecución real.
+
