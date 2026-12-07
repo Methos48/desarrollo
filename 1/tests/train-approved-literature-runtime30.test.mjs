@@ -588,7 +588,7 @@ test("rejects identical normalized samples across different works of the same la
     proofUrl:"https://example.invalid/rights",sampledCodePoints:Array.from(sample).length
    };
    await dependencies.onAcquiredSample(source,sample,acquired);
-   await dependencies.onAcquiredSample(duplicateSource,sample,acquired);
+   await dependencies.onAcquiredSample(duplicateSource,sample,{...acquired,license:duplicateSource.workLicense});
    throw new Error("duplicate sample should have been rejected before this point");
   }
  }),{code:"SOURCE_DUPLICATE_SAMPLE"});
