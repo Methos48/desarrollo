@@ -54,6 +54,55 @@ test("production entrypoint refuses to train when the encryption key is absent o
   );
 });
 
+test("runs the full training artifact handoff and persists every engine checkpoint encrypted", async () => {
+  const outputPath = path.join(root, "full-runtime30.json");
+  const artifactSuffixes = [
+    ".report.json",
+    ".neural-checkpoint.json",
+    ".specialist-corpus-checkpoint.json",
+    ".checkpoint-bundle.json",
+    ".variant-neural-checkpoint.json",
+    ".variant-specialist-checkpoint.json",
+  ];
+  const result = await runEncryptedApprovedTraining(
+    ["--output=" + outputPath, "--max-code-points=4000"],
+    { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64") },
+    {
+      trainImpl: async options => {
+        const base = options.outputPath.slice(0, -".json".length);
+        const paths = [options.outputPath, ...artifactSuffixes.map(suffix => base + suffix)];
+        for (let index = 0; index < paths.length; index++) {
+          await writeFile(paths[index], JSON.stringify({ artifact: index, secretPayload: "must stay encrypted" }));
+        }
+        return {
+          status: "trained",
+          trainingKind: "fixture",
+          languagesTrained: 30,
+          variantTrainingMatrixSummary: { total: 97 },
+          outputPath: paths[0],
+          reportPath: paths[1],
+          neuralCheckpointPath: paths[2],
+          specialistCheckpointPath: paths[3],
+          checkpointBundlePath: paths[4],
+          variantNeuralCheckpointPath: paths[5],
+          variantSpecialistCheckpointPath: paths[6],
+        };
+      },
+    }
+  );
+  assert.equal(result.encryptedArtifacts.length, 7);
+  assert.equal(result.plaintextCheckpointPersisted, false);
+  assert.equal(result.encryption, "AES-256-GCM");
+  for (const item of result.encryptedArtifacts) {
+    const serialized = await readFile(item.outputPath, "utf8");
+    assert.equal(serialized.includes("secretPayload"), false);
+    const envelope = JSON.parse(serialized);
+    const restored = decryptRuntime30PrivateCheckpoint(envelope, key, item.artifactId);
+    assert.equal(JSON.parse(Buffer.from(restored).toString("utf8")).secretPayload, "must stay encrypted");
+  }
+  await assert.rejects(() => readFile(outputPath, "utf8"), { code: "ENOENT" });
+});
+
 test("removes private test artifacts", async () => {
   await rm(root, { recursive: true, force: true });
 });
