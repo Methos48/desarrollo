@@ -1102,14 +1102,14 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
 }
 export function approvedTrainingUsage(){
  return [
-  "Entrenamiento estadístico, neuronal y lingüístico especializado privado RUNTIME-30 usando todas las obras CC0/dominio público verificadas de la allowlist ampliable:",
-  "  npm run train:approved-literature-runtime30 --prefix 1 -- --max-code-points=4000 --output=RUTA_PRIVADA/runtime30-profile.json",
-   "  npm run train:approved-literature-runtime30 --prefix 1 -- --resume-checkpoint-bundle=RUTA_PRIVADA/runtime30-checkpoint-bundle.json --output=RUTA_PRIVADA/runtime30-profile.json",
-  "Se generan perfil estadístico, checkpoint neuronal posicional, checkpoint privado de preentrenamiento autosupervisado de las nueve capas especialistas y reporte; todos se escriben fuera del repositorio con permisos privados.",
-  "El bundle ejecuta los tres motores en los 30 idiomas y genera un checkpoint privado de preentrenamiento autosupervisado para las nueve capas especialistas.",
-  "Los perfiles especialistas son señales de distribución extraídas del corpus; no son anotaciones lingüísticas revisadas ni se activan como análisis de producción sin revisión lingüística exacta por idioma.",
-  "El modelo neuronal sigue siendo un predictor de siguiente punto de código, no un LLM; las capas especialistas sin recursos exactos revisados deben abstenerse."
- ].join("\n");
+  "Entrenamiento RUNTIME-30 de corpus autorizados CC0/dominio público con persistencia cifrada obligatoria:",
+  "  RUNTIME30_CHECKPOINT_ENCRYPTION_KEY=<base64-32-bytes> npm run train:approved-literature-runtime30 --prefix 1 -- --max-code-points=4000 --output=RUTA_PRIVADA/runtime30-profile.json",
+  "  RUNTIME30_CHECKPOINT_ENCRYPTION_KEY=<misma-clave> npm run train:approved-literature-runtime30 --prefix 1 -- --resume-checkpoint-bundle=RUTA_PRIVADA/runtime30-profile.checkpoint-bundle.enc.json --output=RUTA_PRIVADA/runtime30-profile.json",
+  "La clave debe ser aleatoria, guardarse fuera del repositorio y conservarse para poder recuperar los checkpoints; nunca se escribe en archivos del proyecto.",
+  "El entrypoint de producción entrena en un directorio temporal privado, cifra con AES-256-GCM el perfil, checkpoints y reporte, persiste sólo sobres cifrados y elimina el staging al finalizar.",
+  "El registro de entrenamiento conserva procedencia y métricas, no texto bruto. Los perfiles especialistas son señales autosupervisadas, no anotaciones revisadas ni análisis de producción validados.",
+  "El motor neuronal sigue siendo un predictor de siguiente punto de código, no un LLM; las capas sin recursos lingüísticos exactos revisados deben abstenerse."
+ ].join("\\n");
 }
 async function main(){
  const options=parseApprovedTrainingOptions(process.argv.slice(2));
