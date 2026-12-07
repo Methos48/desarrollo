@@ -4,7 +4,7 @@ import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModel,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfiles,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag} from "../dist/index.js";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModel,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfiles,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -55,6 +55,16 @@ export function validateAcquisitionFailureReport(failures,allowedSources,acquire
 }
 export function isApprovedTransientSourceFailure(item,allowedSources){
  return Boolean(item&&allowedSources instanceof Map&&allowedSources.has(item.sourceId)&&item.languageBase===allowedSources.get(item.sourceId).languageBase&&((typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:408|425|429|5\d\d)$/u.test(item.errorCode))||item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED"));
+}
+function deduplicateSpecialistTrainingDocuments(documents){
+ const seen=new Set(),unique=[];
+ for(const document of documents){
+  const key=document.languageTag+":"+sha256(normalizeUnicodeCanonical(document.text,"NFC"));
+  if(seen.has(key))continue;
+  seen.add(key);
+  unique.push(document);
+ }
+ return Object.freeze({documents:Object.freeze(unique),duplicatesSkipped:documents.length-unique.length});
 }
 function isWithin(parent,candidate){
  const relative=path.relative(path.resolve(parent),path.resolve(candidate));
@@ -523,18 +533,23 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&previousSpecialistLedger.size===currentSourceVersionIds.size&&[...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
  let specialistCorpusCheckpoint;
  let specialistTrainingMode;
+ let specialistDuplicateSegmentsSkipped=0;
  if(sourceLedgerUnchanged){
   specialistCorpusCheckpoint=previousCheckpointBundle.specialistCheckpoint;
   specialistTrainingMode="reused-unchanged-checkpoint";
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:specialistCorpusCheckpoint.documentsTrained}));
  }else{
-  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:specialistTrainingDocuments.length,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining"}));
-  specialistCorpusCheckpoint=trainRuntime30SpecialistCorpusProfiles(specialistTrainingDocuments);
+  const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
+  specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining"}));
+  specialistCorpusCheckpoint=trainRuntime30SpecialistCorpusProfiles(deduplicated.documents);
   specialistTrainingMode=previousCheckpointBundle?"full-corpus-rebuild-after-source-expansion":"initial-full-corpus-rebuild";
  }
  specialistTrainingDocuments.length=0;
- const variantSpecialistCorpusCheckpoint=variantSpecialistTrainingDocuments.length>0
-  ?trainRuntime30SpecialistCorpusProfiles(variantSpecialistTrainingDocuments)
+ const deduplicatedVariantSpecialist=deduplicateSpecialistTrainingDocuments(variantSpecialistTrainingDocuments);
+ specialistDuplicateSegmentsSkipped+=deduplicatedVariantSpecialist.duplicatesSkipped;
+ const variantSpecialistCorpusCheckpoint=deduplicatedVariantSpecialist.documents.length>0
+  ?trainRuntime30SpecialistCorpusProfiles(deduplicatedVariantSpecialist.documents)
   :null;
  const variantSpecialistTrainingSummary={
   languagesTrained:variantSpecialistCorpusCheckpoint?.languagesTrained??0,
@@ -914,6 +929,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingSamplingPolicy:"balanced-by-source; contiguous center window per interleaved source block; cumulative cap 2000000 examples with 1500000 initial budget",
   specialistTrainingMode,
+  specialistDuplicateSegmentsSkipped,
   variantSpecialistTrainingSummary,
   variantNeuralTrainingSummary,
   variantNeuralCheckpointPath:variantNeuralCheckpointJson?variantNeuralCheckpointPath:null,
