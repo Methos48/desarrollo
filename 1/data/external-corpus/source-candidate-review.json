@@ -1,0 +1,502 @@
+{
+  "schemaVersion": "external-corpus-candidate-review/1.0.0",
+  "reviewedAt": "2026-12-03",
+  "purpose": "training-only",
+  "status": "candidate-metadata-only-no-acquisition",
+  "rules": [
+    "A provider's CC0 label for a corpus package or database compilation is not proof that every underlying web text is public domain or licensed for model training.",
+    "Do not download or train on HPLT web texts until source-level rights, permitted use, robots/crawl conditions, privacy and takedown status can be filtered and audited.",
+    "Do not treat large package size or word count as usable/approved text volume.",
+    "Do not put corpus archives, extracts, manifests containing private data, or derived training data in Git.",
+    "HPLT v3.0 is a newer candidate for Tamil and Urdu than v2.0, but its CC0 grant covers packaging only; it does not establish rights to the source texts. Keep both target-language candidates blocked until source-level rights and privacy filters are demonstrated.",
+    "HPLT v3 Norwegian Bokmål, Norwegian Nynorsk, Swedish and separate simplified/traditional Mandarin packages are candidate metadata only; never merge language varieties or script-specific datasets into a base-language package without an explicit reviewed mapping."
+  ],
+  "candidates": [
+    {
+      "candidateId": "hplt-v2-ko",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "ko",
+      "sourceLocale": "kor-Hang",
+      "language": "Korean (Hangul)",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "201.89 GB",
+      "cleanedDocuments": "38.87M",
+      "cleanedWords": "19.69B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-filter-and-volume-plan"
+    },
+    {
+      "candidateId": "hplt-v2-tr",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "tr",
+      "sourceLocale": "tur-Latn",
+      "language": "Turkish",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "426.16 GB",
+      "cleanedDocuments": "116.57M",
+      "cleanedWords": "51.67B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-filter-and-volume-plan",
+      "alternativeCandidate": "MaCoCu-Genre Turkish subset is listed separately as a smaller focused candidate."
+    },
+    {
+      "candidateId": "hplt-v2-id",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "id",
+      "sourceLocale": "ind-Latn",
+      "language": "Indonesian",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "386.04 GB",
+      "cleanedDocuments": "98.14M",
+      "cleanedWords": "54.62B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-filter-and-volume-plan"
+    },
+    {
+      "candidateId": "hplt-v2-vi",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "vi",
+      "sourceLocale": "vie-Latn",
+      "language": "Vietnamese",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "494.66 GB",
+      "cleanedDocuments": "100.75M",
+      "cleanedWords": "83.20B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-filter-and-volume-plan"
+    },
+    {
+      "candidateId": "hplt-v2-ro",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "ro",
+      "sourceLocale": "ron-Latn",
+      "language": "Romanian",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "259.17 GB",
+      "cleanedDocuments": "65.88M",
+      "cleanedWords": "40.05B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-filter-and-volume-plan"
+    },
+    {
+      "candidateId": "hplt-v2-fa",
+      "source": "HPLT v2.0",
+      "projectLanguageBase": "fa",
+      "sourceLocale": "pes-Arab",
+      "language": "Persian (Arabic script; source locale identifies pes)",
+      "matchType": "regional-or-specific-language-candidate-requires-explicit-target-mapping",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "Not granted or warranted by HPLT; provider states it does not own the source text. Document-level rights verification required.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "cleanedArchiveSize": "799.58 GB",
+      "cleanedDocuments": "90.50M",
+      "cleanedWords": "88.55B",
+      "url": "https://hplt-project.org/datasets/v2.0",
+      "status": "blocked-until-source-rights-and-fa-versus-pes-mapping-review"
+    },
+    {
+      "candidateId": "macocu-genre-tr",
+      "source": "MaCoCu-Genre",
+      "projectLanguageBase": "tr",
+      "sourceLocale": "tr",
+      "language": "Turkish",
+      "packageLicense": "CLARIN.SI item metadata lists CC0-No Rights Reserved",
+      "underlyingTextRights": "Web-crawled text with notice-and-takedown terms. Item-level CC0 metadata is not treated as blanket proof for every source page; verify applicable source rights and removal status before ingestion.",
+      "format": "JSONL.GZ",
+      "archiveSize": "13.46 GB",
+      "sourceDocuments": "Turkish subset of a 13-language web-corpus collection",
+      "md5": "abe376c21256798ded30e54770666aa0",
+      "issuedAt": "2024-10-07",
+      "url": "https://www.clarin.si/repository/xmlui/handle/11356/1969",
+      "status": "candidate-awaiting-document-rights-and-content-quality-audit",
+      "notes": [
+        "The collection provides genre labels such as prose/lyrical, news, forum and instruction, which may enable a domain-aware subcorpus after rights clearance.",
+        "The corpus is automatically genre-classified; genre labels are not human adjudication."
+      ]
+    },
+    {
+      "candidateId": "mihai-ro-tts",
+      "source": "Mihai 1.0",
+      "projectLanguageBase": "ro",
+      "sourceLocale": "ro",
+      "language": "Romanian",
+      "packageLicense": "CC0-1.0",
+      "underlyingTextRights": "Dataset metadata identifies text source as Piper Recording Studio and Microsoft sample TTS scripts; text must be separated from speech data and provenance checked.",
+      "task": "TTS scripted speech",
+      "archiveSize": "66.31 MB",
+      "contentScope": "About two hours of read speech from one speaker; not a general Romanian language corpus.",
+      "url": "https://mozilladatacollective.com/datasets/cmiupa1t801hwmf07xcawi3ve",
+      "status": "not-suitable-as-general-language-corpus; auxiliary-TTS-review-only",
+      "notes": [
+        "Do not use the speaker recordings for this text-corpus work.",
+        "Source listing states that text/audio were not post-processed or validated; the text should not be treated as gold."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-ta",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "ta",
+      "sourceLocale": "tam_Taml",
+      "language": "Tamil (Tamil script)",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only the dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "sortedArchiveSize": "17.94 GB",
+      "documents": "11.27M",
+      "tokens": "9.03B",
+      "characters": "32.73B",
+      "segments": "205.22M",
+      "registerLabels": true,
+      "metadataUsefulForAudit": [
+        "source URL",
+        "crawl provenance",
+        "document timestamp",
+        "language predictions and probabilities",
+        "PII annotation",
+        "quality score",
+        "filter status"
+      ],
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/tam_Taml.map",
+      "status": "blocked-until-source-rights-pii-robots-and-takedown-audit",
+      "notes": [
+        "HPLT v3.0 is preferable to the superseded v2.0 package for this source candidate.",
+        "Reported archive volume and token counts are provider metadata, not records approved or acquired by this project.",
+        "Only source documents with defensible rights and privacy screening may proceed to a separate importer."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-ur",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "ur",
+      "sourceLocale": "urd_Arab",
+      "language": "Urdu (Arabic script)",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only the dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "sortedArchiveSize": "10.05 GB",
+      "documents": "7.21M",
+      "tokens": "6.13B",
+      "characters": "19.25B",
+      "segments": "96.12M",
+      "registerLabels": true,
+      "metadataUsefulForAudit": [
+        "source URL",
+        "crawl provenance",
+        "document timestamp",
+        "language predictions and probabilities",
+        "PII annotation",
+        "quality score",
+        "filter status"
+      ],
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/urd_Arab.map",
+      "status": "blocked-until-source-rights-pii-robots-and-takedown-audit",
+      "notes": [
+        "HPLT v3.0 is preferable to the superseded v2.0 package for this source candidate.",
+        "Reported archive volume and token counts are provider metadata, not records approved or acquired by this project.",
+        "Only source documents with defensible rights and privacy screening may proceed to a separate importer."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-no-bokmal",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nob_Latn",
+      "language": "Norwegian Bokmål",
+      "matchType": "candidate-for-registered-norwegian-bokmal-target",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "files": 7,
+      "sortedArchiveBytes": 75045286971,
+      "documents": 36487123,
+      "tokens": 51155082868,
+      "characters": 172131653439,
+      "segments": 888906412,
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/nob_Latn.map",
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "status": "blocked-until-source-rights-pii-robots-and-takedown-audit",
+      "notes": [
+        "Project code 'no' is registered as Norwegian Bokmål for the existing base-language workflow.",
+        "Provider metadata is a candidate inventory only; no shards or text have been downloaded or approved."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-no-nynorsk",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nno_Latn",
+      "language": "Norwegian Nynorsk",
+      "matchType": "regional-or-specific-language-candidate-requires-explicit-variant-mapping",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "files": 6,
+      "sortedArchiveBytes": 2240496096,
+      "documents": 1509659,
+      "tokens": 1587730934,
+      "characters": 4925422943,
+      "segments": 31937133,
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/nno_Latn.map",
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "status": "blocked-until-source-rights-and-no-variant-mapping-review",
+      "notes": [
+        "Nynorsk is kept distinct from the registered Bokmål target; it is not merged into the 'no' base corpus.",
+        "Variant mapping and separate-profile policy require review before it can be counted."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-sv",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "sv",
+      "sourceLocale": "swe_Latn",
+      "language": "Swedish",
+      "matchType": "candidate-for-base-language-with-source-locale-script",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "files": 10,
+      "sortedArchiveBytes": 168795124727,
+      "documents": 97717372,
+      "tokens": 111783273471,
+      "characters": 375114931759,
+      "segments": 2478171005,
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/swe_Latn.map",
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "status": "blocked-until-source-rights-pii-robots-and-takedown-audit",
+      "notes": [
+        "Provider metadata matches Swedish (swe) in Latin script but does not establish underlying web-text reuse rights.",
+        "The Common Voice sv-SE regional candidate is not treated as a base-locale match."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-zh-hans",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "zh",
+      "sourceLocale": "cmn_Hans",
+      "language": "Mandarin Chinese (Simplified script)",
+      "matchType": "script-specific-candidate-requires-explicit-target-script-mapping",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "files": 91,
+      "sortedArchiveBytes": 5402586694656,
+      "documents": 2213652648,
+      "tokens": 2972084260448,
+      "characters": 4138053059105,
+      "segments": 60285124479,
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/cmn_Hans.map",
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "status": "blocked-until-source-rights-pii-robots-and-chinese-script-mapping-review",
+      "notes": [
+        "Mandarin Chinese in simplified script is kept separate from the traditional-script candidate.",
+        "The 5.4 TB provider package is not a practical default download and is not an approved training volume."
+      ]
+    },
+    {
+      "candidateId": "hplt-v3-zh-hant",
+      "source": "HPLT Monolingual Datasets 3.0",
+      "sourceVersion": "3.0 (July 2025)",
+      "projectLanguageBase": "zh",
+      "sourceLocale": "cmn_Hant",
+      "language": "Mandarin Chinese (Traditional script)",
+      "matchType": "script-specific-candidate-requires-explicit-target-script-mapping",
+      "packageLicense": "CC0-1.0 packaging only",
+      "underlyingTextRights": "HPLT states it does not own the source texts and CC0 covers only dataset packaging. Individual source-document rights are not granted or warranted; verify applicable rights, privacy, robots conditions and takedown state before any ingestion.",
+      "sourceFamilies": [
+        "Common Crawl",
+        "Internet Archive"
+      ],
+      "format": "Zstandard-compressed JSONLines with document text and metadata",
+      "files": 9,
+      "sortedArchiveBytes": 245606215268,
+      "documents": 113442082,
+      "tokens": 147201685060,
+      "characters": 195323431175,
+      "segments": 2370192675,
+      "languageMapUrl": "https://data.hplt-project.org/three/sorted/cmn_Hant.map",
+      "url": "https://hplt-project.org/datasets/v3.0",
+      "status": "blocked-until-source-rights-pii-robots-and-chinese-script-mapping-review",
+      "notes": [
+        "Mandarin Chinese in traditional script is kept separate from the simplified-script candidate.",
+        "It is not automatically mapped to zh-HK or zh-TW; regional assignment requires separate evidence."
+      ]
+    },
+    {
+      "candidateId": "indiccorp-v2-ta",
+      "source": "AI4Bharat IndicCorpV2",
+      "sourceVersion": "upstream dataset snapshot; pin commit before acquisition",
+      "projectLanguageBase": "ta",
+      "sourceLocale": "tam_Taml",
+      "language": "Tamil (Tamil script)",
+      "repository": "ai4bharat/IndicCorpV2",
+      "file": "data/ta.txt",
+      "fileBytes": 11800000000,
+      "fileSha256": "1097ca76c20bcf76403176f56240a962c7f4165f81c3b7dd71985b1f6e89d0fa",
+      "packageLicense": "CC0-1.0 (upstream dataset-card declaration)",
+      "underlyingTextRights": "Not yet established per source document. The dataset paper describes news articles collected from Indian-language news websites and web crawling; the plain-text file does not expose document-level source URLs/licences in its published schema. The CC0 dataset declaration must not be treated as proof that every underlying page is freely licensable.",
+      "format": "UTF-8 line-oriented plain text",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2",
+      "fileUrl": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/blob/main/data/ta.txt",
+      "status": "blocked-until-source-rights-and-document-provenance-review",
+      "notes": [
+        "Upstream card declares CC0 for the dataset created by the project.",
+        "A published file page reports an approximately 11.8 GB Tamil file and a SHA-256; pin an immutable repository revision and reverify bytes before acquisition.",
+        "Do not ingest until source-document rights, privacy, takedown and provenance are defensible."
+      ]
+    },
+    {
+      "candidateId": "indiccorp-v2-ur",
+      "source": "AI4Bharat IndicCorpV2",
+      "sourceVersion": "upstream dataset snapshot 2d7285e6ce14fdb3fb2449c9f89427b9f582ac3f",
+      "projectLanguageBase": "ur",
+      "sourceLocale": "urd_Arab",
+      "language": "Urdu (Arabic script)",
+      "repository": "ai4bharat/IndicCorpV2",
+      "repositoryCommit": "2d7285e6ce14fdb3fb2449c9f89427b9f582ac3f",
+      "file": "data/ur.txt",
+      "fileBytes": 5590000000,
+      "fileSha256": "d284688d372412f1bb0a918af192d395a436bd57e6b0b2a5de16c66ceedc2389",
+      "packageLicense": "CC0-1.0 (upstream dataset-card declaration)",
+      "underlyingTextRights": "Not yet established per source document. The dataset paper describes news articles collected from Indian-language news websites and web crawling; the plain-text file does not expose document-level source URLs/licences in its published schema. The CC0 dataset declaration must not be treated as proof that every underlying page is freely licensable.",
+      "format": "UTF-8 line-oriented plain text",
+      "url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2",
+      "fileUrl": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2/blob/2d7285e6ce14fdb3fb2449c9f89427b9f582ac3f/data/ur.txt",
+      "status": "blocked-until-source-rights-and-document-provenance-review",
+      "notes": [
+        "Upstream card declares CC0 for the dataset created by the project.",
+        "The pinned Urdu file page reports an approximately 5.59 GB file and its SHA-256; reverify the downloaded bytes before acquisition.",
+        "Do not ingest until source-document rights, privacy, takedown and provenance are defensible."
+      ]
+    },
+    {
+      "candidateId": "mozhi-ai-tamil-corpus",
+      "source": "mozhi-ai/tamil-corpus",
+      "sourceVersion": "dataset card and data snapshot ending 2026-05-30; observed repository commit a800e57",
+      "projectLanguageBase": "ta",
+      "sourceLocale": "tam_Taml",
+      "language": "Tamil",
+      "format": "Parquet",
+      "packageLicense": "CC-BY-SA-4.0 aggregate; per-row license field reported",
+      "documents": "8,682",
+      "approximateRows": "547K",
+      "words": "554,078",
+      "sourceLicenseDistribution": {
+        "CC-0": "8,155 documents",
+        "CC-BY-SA-4.0": "488 documents",
+        "public-domain": "39 documents"
+      },
+      "sourceFields": [
+        "text",
+        "source",
+        "url",
+        "license",
+        "date_collected",
+        "language_score",
+        "quality_score",
+        "domain",
+        "register"
+      ],
+      "underlyingTextRights": "The dataset card reports per-row source and licence fields, but the aggregate dataset is CC-BY-SA-4.0 and row-level records/source URLs require direct verification. Only a separately reviewed CC-0/public-domain subset may be considered; share-alike obligations for the collection and any derived use need review.",
+      "url": "https://huggingface.co/datasets/mozhi-ai/tamil-corpus",
+      "dataViewerUrl": "https://huggingface.co/datasets/mozhi-ai/tamil-corpus/viewer/default/train",
+      "status": "blocked-until-row-level-license-provenance-and-sharealike-review",
+      "notes": [
+        "Potentially useful because the card exposes row-level source, URL, license, language score and quality score.",
+        "Do not import the aggregate blindly; its published license is CC-BY-SA-4.0.",
+        "The reported counts are provider metadata, not records acquired or accepted by Motor Literario."
+      ]
+    },
+    {
+      "candidateId": "alif-urdu-preview",
+      "source": "orature/ALIF_Urdu_Corpus_AUC",
+      "sourceVersion": "preview snapshot; 5,000 rows",
+      "projectLanguageBase": "ur",
+      "sourceLocale": "urd_Arab",
+      "language": "Urdu",
+      "format": "Parquet",
+      "rows": 5000,
+      "packageLicense": "CC-BY-SA-4.0",
+      "fields": [
+        "Data",
+        "Category",
+        "Source"
+      ],
+      "contentSources": [
+        "Common Crawl",
+        "translated FineWeb educational content",
+        "news websites",
+        "existing public Urdu corpora",
+        "OCR-processed books",
+        "blogs"
+      ],
+      "underlyingTextRights": "The preview is declared CC-BY-SA-4.0, but its source categories span heterogeneous web, translated and book sources. The published card does not establish a complete per-row copyright/permission basis for each text; Source and Category fields require audit before ingestion.",
+      "url": "https://huggingface.co/datasets/orature/ALIF_Urdu_Corpus_AUC",
+      "status": "blocked-until-source-level-rights-and-provenance-audit",
+      "notes": [
+        "The 5,000-row preview is not the complete 33 GB corpus described by the provider.",
+        "Do not treat the aggregate licence as a warranty for every underlying source text.",
+        "Do not use as gold or evaluation data without a separately held-out and reviewed partition."
+      ]
+    }
+  ]
+}
