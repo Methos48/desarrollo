@@ -58,6 +58,14 @@ export interface Runtime30AIEvaluationUnit {
   readonly missingCells: readonly string[];
 }
 
+export interface Runtime30AIEvaluationCellCoverage {
+  readonly cell: string;
+  readonly tagsWithCases: number;
+  readonly tagsWithEligiblePass: number;
+  readonly tagsWithFailures: number;
+  readonly requiredTags: number;
+}
+
 export interface Runtime30AIEvaluationReport {
   readonly schema: typeof RUNTIME30_AI_EVALUATION_SCHEMA;
   readonly cataloguedLanguages: number;
@@ -68,6 +76,9 @@ export interface Runtime30AIEvaluationReport {
   readonly failedTags: number;
   readonly pendingTags: number;
   readonly caseCount: number;
+  /** Cross-locale coverage exposes weak dimensions without hiding exact-tag gaps. */
+  readonly coverageByDimension: readonly Runtime30AIEvaluationCellCoverage[];
+  readonly coverageByScenario: readonly Runtime30AIEvaluationCellCoverage[];
   readonly units: readonly Runtime30AIEvaluationUnit[];
 }
 
@@ -188,6 +199,31 @@ export function createRuntime30AIEvaluationReport(
     });
   });
   const evaluatedTags = units.filter(unit => unit.cases > 0).length;
+  const coverageFor = (cells: readonly string[]): Runtime30AIEvaluationCellCoverage[] =>
+    cells.map(cell => {
+      const [dimension, scenario] = cell.split(":");
+      const tagsWithCases = new Set(cases.filter(item =>
+        (dimension ? item.dimension === dimension : true) &&
+        (scenario ? item.scenario === scenario : true)
+      ).map(item => item.languageTag));
+      const tagsWithFailures = new Set(cases.filter(item =>
+        (dimension ? item.dimension === dimension : true) &&
+        (scenario ? item.scenario === scenario : true) &&
+        (item.outcome === "fail" || item.technicalCiStatus === "failed")
+      ).map(item => item.languageTag));
+      const tagsWithEligiblePass = units.filter(unit =>
+        !unit.missingCells.includes(cell)
+      ).map(unit => unit.languageTag);
+      return Object.freeze({
+        cell,
+        tagsWithCases: tagsWithCases.size,
+        tagsWithEligiblePass: tagsWithEligiblePass.length,
+        tagsWithFailures: tagsWithFailures.size,
+        requiredTags: TAGS.length,
+      });
+    });
+  const dimensionCells = RUNTIME30_AI_EVALUATION_DIMENSIONS.map(dimension => dimension + ":");
+  const scenarioCells = RUNTIME30_AI_EVALUATION_SCENARIOS.map(scenario => ":" + scenario);
   return Object.freeze({
     schema: RUNTIME30_AI_EVALUATION_SCHEMA,
     cataloguedLanguages: LANGUAGE_CATALOG.length,
@@ -198,6 +234,8 @@ export function createRuntime30AIEvaluationReport(
     failedTags: units.filter(unit => unit.aiEvaluationStatus === "failed").length,
     pendingTags: units.filter(unit => unit.aiEvaluationStatus === "pending").length,
     caseCount: cases.length,
+    coverageByDimension: Object.freeze(coverageFor(dimensionCells).map((item,index)=>Object.freeze({...item,cell:RUNTIME30_AI_EVALUATION_DIMENSIONS[index]??item.cell}))),
+    coverageByScenario: Object.freeze(coverageFor(scenarioCells).map((item,index)=>Object.freeze({...item,cell:RUNTIME30_AI_EVALUATION_SCENARIOS[index]??item.cell}))),
     units: Object.freeze(units),
   });
 }
