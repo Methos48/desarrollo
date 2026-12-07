@@ -199,40 +199,48 @@ export function createRuntime30AIEvaluationReport(
     });
   });
   const evaluatedTags = units.filter(unit => unit.cases > 0).length;
-  const coverageByDimension = RUNTIME30_AI_EVALUATION_DIMENSIONS.map(dimension => {
-    const relevant = cases.filter(item => item.dimension === dimension);
-    const tagsWithEligiblePass = units.filter(unit =>
-      RUNTIME30_AI_EVALUATION_SCENARIOS.every(scenario =>
-        !unit.missingCells.includes(dimension + ":" + scenario)
-      )
-    ).length;
-    return Object.freeze({
-      cell: dimension,
-      tagsWithCases: new Set(relevant.map(item => item.languageTag)).size,
-      tagsWithEligiblePass,
-      tagsWithFailures: new Set(relevant.filter(item =>
-        item.outcome === "fail" || item.technicalCiStatus === "failed"
-      ).map(item => item.languageTag)).size,
-      requiredTags: TAGS.length,
+  const coverageIndex = new Map<string, {
+    readonly passed: Set<string>;
+    readonly failed: Set<string>;
+    readonly observed: Set<string>;
+  }>();
+  for (const item of cases) {
+    const key = item.dimension + ":" + item.scenario;
+    let index = coverageIndex.get(key);
+    if (!index) {
+      index = { passed: new Set<string>(), failed: new Set<string>(), observed: new Set<string>() };
+      coverageIndex.set(key, index);
+    }
+    index.observed.add(item.languageTag);
+    if (item.outcome === "fail" || item.technicalCiStatus === "failed") index.failed.add(item.languageTag);
+    if (item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
+        item.sourceClass !== "real-unannotated" && item.implementationStatus === "implemented" &&
+        item.runtimeExecutionStatus === "executed" && item.technicalCiStatus === "passed") {
+      index.passed.add(item.languageTag);
+    }
+  }
+  const coverageFor = (group: "dimension" | "scenario"): Runtime30AIEvaluationCellCoverage[] => {
+    const labels = group === "dimension" ? RUNTIME30_AI_EVALUATION_DIMENSIONS : RUNTIME30_AI_EVALUATION_SCENARIOS;
+    return labels.map(label => {
+      const required = group === "dimension" ? RUNTIME30_AI_EVALUATION_SCENARIOS : RUNTIME30_AI_EVALUATION_DIMENSIONS;
+      const keys = required.map(other => group === "dimension" ? label + ":" + other : other + ":" + label);
+      const indices = keys.map(key => coverageIndex.get(key));
+      const tagsWithEligiblePass = TAGS.filter(tag => indices.every(index =>
+        index?.passed.has(tag.languageTag) === true && index.failed.has(tag.languageTag) !== true
+      )).length;
+      const tagsWithFailures = new Set(indices.flatMap(index => index ? [...index.failed] : [])).size;
+      const tagsWithCases = new Set(indices.flatMap(index => index ? [...index.observed] : [])).size;
+      return Object.freeze({
+        cell: label,
+        tagsWithCases,
+        tagsWithEligiblePass,
+        tagsWithFailures,
+        requiredTags: TAGS.length,
+      });
     });
-  });
-  const coverageByScenario = RUNTIME30_AI_EVALUATION_SCENARIOS.map(scenario => {
-    const relevant = cases.filter(item => item.scenario === scenario);
-    const tagsWithEligiblePass = units.filter(unit =>
-      RUNTIME30_AI_EVALUATION_DIMENSIONS.every(dimension =>
-        !unit.missingCells.includes(dimension + ":" + scenario)
-      )
-    ).length;
-    return Object.freeze({
-      cell: scenario,
-      tagsWithCases: new Set(relevant.map(item => item.languageTag)).size,
-      tagsWithEligiblePass,
-      tagsWithFailures: new Set(relevant.filter(item =>
-        item.outcome === "fail" || item.technicalCiStatus === "failed"
-      ).map(item => item.languageTag)).size,
-      requiredTags: TAGS.length,
-    });
-  });
+  };
+  const coverageByDimension = coverageFor("dimension");
+  const coverageByScenario = coverageFor("scenario");
   return Object.freeze({
     schema: RUNTIME30_AI_EVALUATION_SCHEMA,
     cataloguedLanguages: LANGUAGE_CATALOG.length,
