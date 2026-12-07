@@ -554,3 +554,57 @@ test("rejects redirects without a Location header without retrying or following 
  }),{code:"SOURCE_REDIRECT_INVALID"});
  assert.equal(calls,1);
 });
+
+test("aborts corpus acquisition before any network request when the caller signal is cancelled",async()=>{
+ const controller=new AbortController();
+ controller.abort();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async()=>{calls++;throw new Error("must not request");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,0);
+});
+
+test("propagates caller cancellation during an in-flight corpus request without retrying",async()=>{
+ const controller=new AbortController();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","in-flight cancellation fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async(_url,options)=>{
+    calls++;
+    assert.equal(options.signal.aborted,false);
+    controller.abort();
+    throw Object.assign(new Error("request aborted"),{name:"AbortError"});
+   },
+   sleepImpl:async()=>{throw new Error("cancelled requests must not back off");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});
+
+test("stops scheduling new source downloads when the acquisition pool is cancelled",async()=>{
+ const controller=new AbortController();
+ const sources=[
+  {sourceId:"source-one",languageBase:"en"},
+  {sourceId:"source-two",languageBase:"es"},
+  {sourceId:"source-three",languageBase:"fr"},
+ ];
+ let calls=0;
+ await assert.rejects(
+  ()=>mapSourcesWithConcurrency(sources,1,async source=>{
+   calls++;
+   assert.equal(source.sourceId,"source-one");
+   controller.abort();
+   return source.sourceId;
+  },controller.signal),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});
+
