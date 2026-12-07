@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import {
+  encryptRuntime30PrivateCheckpoint,
+  decryptRuntime30PrivateCheckpoint,
+} from "../dist/runtime30-private-checkpoint-crypto.js";
+import { runRuntime30PrivateTrainingCycle } from "../scripts/run-runtime30-private-training-cycle.mjs";
+
+const key = Buffer.alloc(32, 7).toString("base64");
+const env = {
+  RUNTIME30_CHECKPOINT_STORE_URL: "https://api.github.com/repos/Methos48/runtime30-private-checkpoints/contents/runtime30/checkpoint-bundle.json",
+  RUNTIME30_CHECKPOINT_STORE_TOKEN: "test-private-token-value-123456",
+  RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
+};
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+test("private training refuses to start without all three storage secrets", async () => {
+  await assert.rejects(
+    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {}),
+    { code: "PRIVATE_STORE_URL_MISSING" },
+  );
+  await assert.rejects(
+    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {
+      ...env,
+      RUNTIME30_CHECKPOINT_STORE_TOKEN: "",
+    }),
+    { code: "PRIVATE_STORE_TOKEN_MISSING" },
+  );
+  await assert.rejects(
+    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {
+      ...env,
+      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: "",
+    }),
+    { code: "ENCRYPTION_KEY_MISSING" },
+  );
+});
+
+test("private training performs an encrypted checkpoint push and verifies the pull round trip", async () => {
+  let stored = null;
+  let pullCount = 0;
+  let pushCount = 0;
+  let trainingArgs = [];
+  const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], env, {
+    pullImpl: async ({ outputPath }) => {
+      pullCount++;
+      if (stored === null) return Object.freeze({ found: false });
+      await writeFile(outputPath, stored, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      return Object.freeze({ found: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+    },
+    trainImpl: async (args) => {
+      trainingArgs = [...args];
+      const output = args.find(value => value.startsWith("--output="))?.slice("--output=".length);
+      assert.ok(output);
+      const bundle = JSON.stringify({ schema: "runtime30-test-bundle/1", value: "private-checkpoint" });
+      const envelope = encryptRuntime30PrivateCheckpoint(
+        new TextEncoder().encode(bundle),
+        Buffer.from(key, "base64"),
+        "runtime30-checkpoint-bundle",
+      );
+      await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\n", { flag: "wx", mode: 0o600 });
+      return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [{ outputPath: "temporary-path" }] };
+    },
+    pushImpl: async ({ inputPath }) => {
+      pushCount++;
+      stored = await readFile(inputPath, "utf8");
+      return Object.freeze({ uploaded: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+    },
+  });
+
+  assert.equal(result.status, "trained-and-runtime-verified");
+  assert.equal(result.languagesTrained, 30);
+  assert.equal(result.encryptedArtifactCount, 1);
+  assert.equal(Object.hasOwn(result, "encryptedArtifacts"), false);
+  assert.equal(pullCount, 2);
+  assert.equal(pushCount, 1);
+  assert.equal(trainingArgs.some(value => value.startsWith("--resume-checkpoint-bundle=")), false);
+  assert.deepEqual(result.checkpointPersistence, {
+    mode: "initial-private-checkpoint",
+    encrypted: true,
+    encryption: "AES-256-GCM",
+    destinationPrivacyVerifiedByStore: true,
+    persisted: true,
+    roundTripVerified: true,
+    sha256: sha256(stored),
+    bytes: Buffer.byteLength(stored, "utf8"),
+    plaintextCheckpointPersisted: false,
+    publicArtifactsCreated: false,
+  });
+  const envelope = JSON.parse(stored);
+  assert.equal(envelope.schema, "runtime30-encrypted-checkpoint-envelope/2");
+});
+
+test("private training resumes only from an authenticated encrypted checkpoint bundle", async () => {
+  const previousBundle = JSON.stringify({ schema: "runtime30-test-bundle/1", generation: 1 });
+  let stored = previousBundle;
+  let resumedPlaintext = null;
+  const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], env, {
+    pullImpl: async ({ outputPath }) => {
+      await writeFile(outputPath, stored, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      return Object.freeze({ found: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+    },
+    trainImpl: async (args) => {
+      const resumeArg = args.find(value => value.startsWith("--resume-checkpoint-bundle="));
+      assert.ok(resumeArg);
+      const resumePath = resumeArg.slice("--resume-checkpoint-bundle=".length);
+      const resumeEnvelope = JSON.parse(await readFile(resumePath, "utf8"));
+      resumedPlaintext = Buffer.from(decryptRuntime30PrivateCheckpoint(
+        resumeEnvelope, Buffer.from(key, "base64"), "runtime30-checkpoint-bundle",
+      )).toString("utf8");
+      const output = args.find(value => value.startsWith("--output="))?.slice("--output=".length);
+      assert.ok(output);
+      const nextBundle = JSON.stringify({ schema: "runtime30-test-bundle/1", generation: 2 });
+      const envelope = encryptRuntime30PrivateCheckpoint(
+        new TextEncoder().encode(nextBundle), Buffer.from(key, "base64"), "runtime30-checkpoint-bundle",
+      );
+      await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\n", { flag: "wx", mode: 0o600 });
+      return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [] };
+    },
+    pushImpl: async ({ inputPath }) => {
+      stored = await readFile(inputPath, "utf8");
+      return Object.freeze({ uploaded: true, sha256: sha256(stored), bytes: Buffer.byteLength(stored, "utf8") });
+    },
+  });
+  assert.equal(resumedPlaintext, previousBundle);
+  assert.equal(result.checkpointPersistence.mode, "resumed-and-replaced");
+  assert.equal(result.checkpointPersistence.roundTripVerified, true);
+});
