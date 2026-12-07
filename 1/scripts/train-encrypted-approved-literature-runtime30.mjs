@@ -35,10 +35,14 @@ function readEncryptionKey(env) {
   }
   return key;
 }
-function encryptedPathFor(plainPath, baseOutput) {
-  const relative = path.relative(path.dirname(baseOutput), plainPath);
+function encryptedPathFor(plainPath, stagedBase, finalBase) {
+  const relative = path.relative(path.dirname(stagedBase), plainPath);
   if (relative.startsWith("..") || path.isAbsolute(relative)) fail("Training artifact escaped its private staging directory.", "OUTPUT_PATH_INVALID");
-  return path.join(path.dirname(baseOutput), path.basename(plainPath).replace(/\.json$/u, ".enc.json"));
+  const stagedName = path.basename(stagedBase, ".json");
+  const artifactName = path.basename(plainPath);
+  if (!artifactName.startsWith(stagedName)) fail("Unexpected training artifact filename.", "OUTPUT_PATH_INVALID");
+  const suffix = artifactName.slice(stagedName.length).replace(/\.json$/u, ".enc.json");
+  return path.join(path.dirname(finalBase), path.basename(finalBase, ".json") + suffix);
 }
 async function decryptResumeArtifact(inputPath, outputPath, key, artifactId) {
   const metadata = await lstat(inputPath);
@@ -117,10 +121,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
     ].filter(item => typeof item[1] === "string");
     const artifacts = candidates.map(([kind, inputPath, artifactId]) => ({
       inputPath,
-      outputPath: encryptedPathFor(inputPath, stagedProfile).replace(
-        path.dirname(stagedProfile),
-        path.dirname(outputPath)
-      ),
+      outputPath: encryptedPathFor(inputPath, stagedProfile, outputPath),
       artifactId,
       kind,
     }));
