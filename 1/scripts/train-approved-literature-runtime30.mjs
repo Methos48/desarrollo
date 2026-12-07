@@ -156,6 +156,37 @@ export function resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,sourc
  if(sourceCount===0)return 0;
  return Math.min(120_000,Math.max(15_000,maxCodePoints*sourceCount));
 }
+/**
+ * Produce an auditable, text-free breakdown of exact-locale neural samples.
+ * A source may contribute several interleaved blocks, but counts once per locale.
+ */
+export function summarizeRuntime30VariantNeuralDocuments(documents){
+ if(!Array.isArray(documents))fail("Variant neural summary requires a document array.","INVALID_ARGUMENT");
+ const locales=new Map();
+ for(const document of documents){
+  if(!document||typeof document.languageTag!=="string"||typeof document.sourceId!=="string"||!document.sourceId||
+     typeof document.text!=="string"||document.text.length===0){
+   fail("Variant neural summary received a malformed training document.","INVALID_ARGUMENT");
+  }
+  const resolution=resolveLanguageTag(document.languageTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==document.languageTag||!resolution.isVariant){
+   fail("Variant neural summary accepts only exact catalogued regional tags.","INVALID_ARGUMENT");
+  }
+  const entry=locales.get(document.languageTag)??{sources:new Set(),documentCount:0,codePointsUsed:0};
+  entry.sources.add(document.sourceId);
+  entry.documentCount++;
+  entry.codePointsUsed+=Array.from(document.text).length;
+  locales.set(document.languageTag,entry);
+ }
+ return Object.freeze([...locales.entries()]
+  .sort(([left],[right])=>left.localeCompare(right))
+  .map(([languageTag,entry])=>Object.freeze({
+   languageTag,
+   sourceCount:entry.sources.size,
+   documentCount:entry.documentCount,
+   codePointsUsed:entry.codePointsUsed
+  })));
+}
 export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget){
  if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
   fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
@@ -528,6 +559,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   languageTags:variantNeuralCheckpoint?.languageTags??[],
   sourceCount:variantNeuralSample.sourceCount,
   codePointsUsed:variantNeuralSample.codePointsUsed,
+  localeCoverage:summarizeRuntime30VariantNeuralDocuments(variantNeuralSample.documents),
   trainingExamples:variantNeuralCheckpoint?.training.examples??0,
   epochs:variantNeuralCheckpoint?.epochs??0,
   finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
