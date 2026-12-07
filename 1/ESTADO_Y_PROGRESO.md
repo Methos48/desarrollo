@@ -1,3 +1,11 @@
+## 2026-12-07 — trazabilidad de evidencia de evaluación
+
+- El ledger ahora informa `eligiblePassingCases` por idioma/variante, separado de `passedCases`. Un caso puede haber terminado con outcome `pass` y, aun así, no contar para aceptación lingüística si es fixture contractual, texto real sin anotación, no fue ejecutado realmente o no pasó CI.
+- La cobertura de celdas sigue deduplicada por dimensión/escenario; repetir miles de casos de una misma celda no infla cobertura. Se añadieron aserciones para corpus externo autorizado y para fuentes no elegibles.
+- Commits: `30ee6d7` (campo y cálculo), `a043997` (pruebas).
+- Esto mejora la honestidad de métricas; no representa adquisición, entrenamiento ni evaluación lingüística real. El entrenamiento real sólo debe ejecutarse mediante la allowlist vigente y el entrypoint cifrado, con clave local segura y salida privada fuera del repositorio.
+
+---
 ## 2026-12-07 — enrutamiento lingüístico exacto de variantes
 
 - Se añadió una prueba de regresión del especialista lingüístico que diferencia tres casos: perfil de variante exacta (`pt-BR`), fallback al idioma base (`pt`) y ausencia de perfil base cuando sólo existe un perfil de una variante hermana (`pt-PT`).
