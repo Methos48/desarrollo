@@ -112,3 +112,16 @@ test("the owner source guard rejects CC-BY, unverified and out-of-list sources",
   assert.throws(() => assertApprovedTestValidationSource({...commonVoice,locale:"xx"}), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.throws(() => assertApprovedTestValidationSource({sourceId:"not-listed",languageBase:"en",sourceType:"unknown"}), {code:"SOURCE_NOT_ALLOWLISTED"});
 });
+
+test("acquisition and training provenance never invent a default rights jurisdiction", async () => {
+  const acquisition = await readFile(new URL("../scripts/acquire-train-approved-literature-runtime30.mjs", import.meta.url), "utf8");
+  const trainer = await readFile(new URL("../scripts/train-approved-literature-runtime30.mjs", import.meta.url), "utf8");
+  assert.match(acquisition, /jurisdiction:source\.rightsJurisdiction/u);
+  assert.match(trainer, /jurisdiction:source\.rightsJurisdiction/u);
+  assert.doesNotMatch(acquisition, /rightsJurisdiction\s*\?\?\s*["']United States["']/u);
+  assert.doesNotMatch(trainer, /rightsJurisdiction\s*\?\?\s*["']United States["']/u);
+  const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
+  for (const source of registry.sources) {
+    assert.ok(typeof source.rightsJurisdiction === "string" && source.rightsJurisdiction.length > 0, source.sourceId);
+  }
+});
