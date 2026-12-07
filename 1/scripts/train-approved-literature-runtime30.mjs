@@ -4,7 +4,7 @@ import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {processLanguageDocument,trainRuntime30NeuralModel,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfiles,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag} from "../dist/index.js";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModel,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfiles,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag} from "../dist/index.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -597,8 +597,35 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    return (resolution.status==="catalogued"?resolution.canonicalTag:row.languageBase)===tag&&tag!==row.languageBase;
   })
  ).sort();
+ // Report all 97 catalogued tags explicitly. A locale-labelled source is not
+ // silently counted as locale training: every variant remains marked
+ // untrained until its own model/profile is trained and evaluated separately.
+ const variantTrainingMatrix=LANGUAGE_CATALOG.flatMap(entry=>
+  [entry.tag,...entry.variants].map(languageTag=>{
+   const exactLocaleRows=sourceRows.filter(row=>{
+    const resolution=resolveLanguageTag(row.locale??row.languageBase);
+    const canonical=resolution.status==="catalogued"?resolution.canonicalTag:row.languageBase;
+    return canonical===languageTag&&row.languageBase===entry.tag;
+   });
+   const baseRows=sourceRows.filter(row=>row.languageBase===entry.tag);
+   const isBase=languageTag===entry.tag;
+   return {
+    languageBase:entry.tag,
+    languageTag,
+    isBaseLanguage:isBase,
+    baseLanguageSourceCount:isBase?baseRows.length:0,
+    exactLocaleSourceCount:exactLocaleRows.length,
+    exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
+    trainingStatus:isBase?"trained-in-base-language-model":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    independentlyEvaluated:false
+   };
+  })
+ ).sort((left,right)=>left.languageTag.localeCompare(right.languageTag));
+ if(variantTrainingMatrix.length!==97||new Set(variantTrainingMatrix.map(item=>item.languageTag)).size!==97){
+  fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
+ }
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.9.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.10.0",
   status:"trained-and-runtime-verified",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
@@ -642,7 +669,16 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   sourceLocaleCoverage,
   sourceLocaleTags:Object.keys(sourceLocaleCoverage),
   variantSourceLocaleTags,
-  variantTrainingStatus:"not-trained-separately; all corpus documents are assigned to their 30 base-language profiles",
+  variantTrainingMatrix,
+  variantTrainingMatrixSummary:{
+   cataloguedTags:variantTrainingMatrix.length,
+   baseLanguageModelsTrained:variantTrainingMatrix.filter(item=>item.isBaseLanguage&&item.trainingStatus==="trained-in-base-language-model").length,
+   variantsWithExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount>0).length,
+   variantsWithoutExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount===0).length,
+   variantsTrainedSeparately:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.trainingStatus==="trained-separately").length,
+   independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
+  },
+  variantTrainingStatus:"not-trained-separately; locale-labelled sources are counted but remain assigned to their 30 base-language models",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
@@ -750,6 +786,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   sourceLocaleCoverage:report.sourceLocaleCoverage,
   sourceLocaleTags:report.sourceLocaleTags,
   variantSourceLocaleTags:report.variantSourceLocaleTags,
+  variantTrainingMatrix:report.variantTrainingMatrix,
+  variantTrainingMatrixSummary:report.variantTrainingMatrixSummary,
   variantTrainingStatus:report.variantTrainingStatus,
   statisticalTrainingMode:report.statisticalTrainingMode,
   statisticalNewSourceCount:report.statisticalNewSourceCount,
