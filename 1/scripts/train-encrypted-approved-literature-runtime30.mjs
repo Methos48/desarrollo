@@ -118,20 +118,32 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
     }
     const result = await (dependencies.trainImpl ?? trainApprovedLiteratureRuntime30)(trainingOptions, dependencies.trainingDependencies ?? {});
     const candidates = [
-      ["profile", result.outputPath, "runtime30-statistical-profile"],
-      ["report", result.reportPath, "runtime30-training-report"],
-      ["neural", result.neuralCheckpointPath, "runtime30-neural-checkpoint"],
-      ["specialist", result.specialistCheckpointPath, "runtime30-specialist-checkpoint"],
-      ["bundle", result.checkpointBundlePath, "runtime30-checkpoint-bundle"],
-      ["variant-neural", result.variantNeuralCheckpointPath, "runtime30-variant-neural-checkpoint"],
-      ["variant-specialist", result.variantSpecialistCheckpointPath, "runtime30-variant-specialist-checkpoint"],
+      ["profile", result.outputPath, "runtime30-statistical-profile", false],
+      ["report", result.reportPath, "runtime30-training-report", false],
+      ["neural", result.neuralCheckpointPath, "runtime30-neural-checkpoint", false],
+      ["specialist", result.specialistCheckpointPath, "runtime30-specialist-checkpoint", false],
+      ["bundle", result.checkpointBundlePath, "runtime30-checkpoint-bundle", false],
+      ["variant-neural", result.variantNeuralCheckpointPath, "runtime30-variant-neural-checkpoint", true],
+      ["variant-specialist", result.variantSpecialistCheckpointPath, "runtime30-variant-specialist-checkpoint", true],
     ].filter(item => typeof item[1] === "string");
-    const artifacts = candidates.map(([kind, inputPath, artifactId]) => ({
-      inputPath,
-      outputPath: encryptedPathFor(inputPath, stagedProfile, outputPath),
-      artifactId,
-      kind,
-    }));
+    const artifacts = [];
+    for (const [kind, inputPath, artifactId, optional] of candidates) {
+      try {
+        const metadata = await lstat(inputPath);
+        if (!metadata.isFile() || metadata.isSymbolicLink()) {
+          fail("Training artifact must be a regular non-symlink file: " + kind, "TRAINING_ARTIFACT_INVALID");
+        }
+      } catch (error) {
+        if (optional && error?.code === "ENOENT") continue;
+        throw error;
+      }
+      artifacts.push({
+        inputPath,
+        outputPath: encryptedPathFor(inputPath, stagedProfile, outputPath),
+        artifactId,
+        kind,
+      });
+    }
     const encryptedArtifacts = await encryptRuntime30TrainingArtifacts(
       artifacts, key, parsed.overwrite, dependencies.fileDependencies ?? {}
     );
