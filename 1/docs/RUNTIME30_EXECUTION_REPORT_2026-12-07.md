@@ -359,3 +359,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Cambio de código y prueba guardados en `main`. No se ejecutaron Node/npm ni CI; la corrección está inspeccionada en GitHub, pero aún no tiene resultado de ejecución.
 
 - Revisión final del matcher: se corrigió el escape de la expresión regular HTTP para que `5xx` reconozca dígitos reales en JavaScript (no la secuencia literal `\\d`). El ajuste quedó en `bf30572`; la ejecución de la suite sigue pendiente.
+
+
+### Coherencia del registro de fallos de adquisición — continuación 2026-12-07
+
+- El entrenador ahora rechaza registros de cuarentena duplicados, fuentes marcadas simultáneamente como adquiridas y fallidas, y discrepancias entre `sourceId` e idioma. Esto evita que un informe incoherente se use como entrada para entrenamiento.
+- Se corrigió una prueba previa que declaraba fallida una fuente que también había sido adquirida; la fixture ahora omite esas fuentes y recalcula el volumen por idioma usando solo las fuentes exitosas.
+- Se corrigió además el caso negativo duplicado de red agotada: ahora prueba una discordancia real de idioma.
+- Los cambios de código y pruebas están guardados en `main`; no se han ejecutado Node/npm ni CI en esta sesión. No se afirma adquisición ni entrenamiento productivo.
