@@ -1,3 +1,12 @@
+## 2026-12-07 — verificación automatizada continua de RUNTIME-30
+
+- Se incorporó `.github/workflows/runtime30.yml` para ejecutar en GitHub Actions `npm run verify:runtime30-all` ante cambios en `1/**`, pull requests y ejecución manual.
+- El job fija Node.js 22.13.0, instala las dependencias del proyecto y ejecuta auditoría de fuentes/variantes, compilación, pruebas de motores, integración, política de corpus y ledger. No descarga corpus ni inicia entrenamiento: es una barrera automatizada de verificación segura.
+- Commits: `24a921c` (workflow inicial) y `72973b1` (corrección: no usar caché npm sin lockfile versionado).
+- Los documentos raíz `/AGENTS.md` y `/PROJECT_PERMISSIONS.md` siguen ausentes al inspeccionar `main`; por ello no se inicia adquisición ni entrenamiento real hasta poder leer las reglas que `1/INSTRUCCIONES_IA.md` declara prevalentes.
+- El workflow se acaba de añadir; no se afirma que haya terminado ni que los tests hayan pasado. Se debe comprobar su primera ejecución.
+
+---
 ## 2026-12-07 — regresiones adicionales del ledger de evaluación
 
 - Se añadió una prueba donde existe un pase válido y, simultáneamente, un segundo registro de la misma celda con CI fallido. La cobertura agregada debe excluir ese tag para el grupo afectado y el estado individual debe quedar fallido.
