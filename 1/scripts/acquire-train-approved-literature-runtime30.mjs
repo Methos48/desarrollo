@@ -25,19 +25,24 @@ function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assi
 /** Run independent source acquisitions with a bounded worker pool.
  * Only exhausted transient upstream HTTP 408/425/429/5xx and network retry failures are quarantined per source; rights,
  * integrity, parsing and runtime-validation failures remain fatal. */
-export async function mapSourcesWithConcurrency(sources,concurrency,worker){
+export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
  }
  const results=new Array(sources.length),failures=[];
+ const throwIfAborted=()=>{
+  if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ };
  let nextIndex=0,firstFatalError=null;
  const workers=Array.from({length:Math.min(concurrency,sources.length)},async()=>{
   while(firstFatalError===null){
+   throwIfAborted();
    const index=nextIndex++;
    if(index>=sources.length)return;
-   try{results[index]=await worker(sources[index],index);}
+   try{results[index]=await worker(sources[index],index,signal);}
    catch(error){
     const code=String(error?.code??"");
+    if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){firstFatalError=Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});return;}
     if(/^(?:SOURCE_HTTP_(?:408|425|429|5\d\d)|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
      failures.push({sourceId:sources[index].sourceId,languageBase:sources[index].languageBase,errorCode:code});
      continue;
@@ -85,6 +90,11 @@ function safeUrl(value){
 }
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
  safeUrl(url);
+ const externalSignal=deps.signal;
+ const throwIfAborted=()=>{
+  if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ };
+ throwIfAborted();
  const sourceUrl=new URL(url);
  const fetchImpl=deps.fetchImpl??fetch;
  const sleep=deps.sleepImpl??(milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds)));
@@ -96,11 +106,15 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // Delays: 1/2/4/8/10/10/10 seconds (45 seconds total).
  const maxAttempts=8;
  for(let attempt=0;attempt<maxAttempts;attempt++){
+  throwIfAborted();
   let response,requestUrl=sourceUrl.href;
   try{
    for(let redirectCount=0;redirectCount<=5;redirectCount++){
     safeUrl(requestUrl);
-    response=await fetchImpl(requestUrl,{redirect:"manual",signal:AbortSignal.timeout(90000),headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
+    throwIfAborted();
+    const timeoutSignal=AbortSignal.timeout(90000);
+    const requestSignal=externalSignal?AbortSignal.any([externalSignal,timeoutSignal]):timeoutSignal;
+    response=await fetchImpl(requestUrl,{redirect:"manual",signal:requestSignal,headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
     if(![301,302,303,307,308].includes(response.status))break;
     if(redirectCount===5)fail(label+" exceeded the five-redirect limit.","SOURCE_REDIRECT_INVALID");
     const location=response.headers?.get?.("location");
@@ -112,15 +126,18 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    }
   }catch(error){
    if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
+   if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
    await sleep(Math.min(1000*(2**attempt),10000));
+   throwIfAborted();
    continue;
   }
   if(!response.ok){
    const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
    if(retryable&&attempt<maxAttempts-1){
     await sleep(250*(2**attempt));
+    throwIfAborted();
     continue;
    }
    fail(label+" HTTP "+response.status,"SOURCE_HTTP_"+response.status);
@@ -130,14 +147,17 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
   let bytes;
   try{bytes=new Uint8Array(await response.arrayBuffer());}
   catch(error){
+   if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
    await sleep(250*(2**attempt));
+   throwIfAborted();
    continue;
   }
   if(!bytes.length||bytes.length>max)fail(label+" size invalid.","SOURCE_SIZE_INVALID");
   return bytes;
  }
+ throwIfAborted();
  // Wikimedia's pinned upload host has intermittent Node fetch/TLS failures in hosted runners.
  // Fall back only for this exact host; enforce HTTPS-only redirects, a byte cap,
  // final-host identity and private temporary-file cleanup.
@@ -170,6 +190,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    return fallbackBytes;
   }catch(error){
    if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
+   if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
   }finally{
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
