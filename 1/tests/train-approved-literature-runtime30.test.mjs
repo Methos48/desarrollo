@@ -4,15 +4,20 @@ test("accepts only allowlisted transient failures with the matching source langu
  for(const status of [408,425,429,500,503,599]){
   assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_"+status},allowed),true);
  }
- assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
+ assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
  for(const failure of [
   {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_HTTP_503"},
+  {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
   {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_404"},
-  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
   {sourceId:"not-allowlisted",languageBase:source.languageBase,errorCode:"SOURCE_HTTP_503"},
   {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
   null
  ]) assert.equal(isApprovedTransientSourceFailure(failure,allowed),false);
+ for(const languageBase of [...new Set(registry.sources.map(item=>item.languageBase))]){
+  const languageSource=registry.sources.find(item=>item.languageBase===languageBase);
+  assert.equal(isApprovedTransientSourceFailure({sourceId:languageSource.sourceId,languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
+  assert.equal(isApprovedTransientSourceFailure({sourceId:languageSource.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),false);
+ }
 });
 
 import test from "node:test";
