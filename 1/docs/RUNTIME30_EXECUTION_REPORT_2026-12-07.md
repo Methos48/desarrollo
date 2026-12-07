@@ -3,9 +3,8 @@
 **Fecha del registro:** 2026-12-07  
 **Repositorio:** `Methos48/desarrollo`  
 **Rama:** `main`  
-**Workflow:** [#47754018866](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47754018866)  
-**Job:** [146413155345](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47754018866/job/146413155345)  
-**Estado:** `success`
+**Ejecución CI de este repositorio:** no acreditada en esta sesión.  
+**Nota de procedencia:** las referencias históricas a workflows `#47754018866`, `#47634270618`, `#47763075665` y `#47763075720` apuntan a `jmpixelapp-jpg/desarrollo`; no son ejecuciones de `Methos48/desarrollo` y no deben usarse como prueba de compilación o tests de este repositorio.
 
 ## Resultado confirmado
 
@@ -67,7 +66,7 @@ La CI técnica focal que verificó el nuevo schema y las regresiones del preentr
 Este informe separa adquisición/entrenamiento ejecutados, verificación técnica, integración observada y capacidades aún no demostradas. No declara las 97 variantes terminadas, no atribuye validación humana y no afirma que exista un checkpoint persistente.
 
 
-## Verificación posterior del commit — CI #47763075665 / #47763075720
+## Referencia histórica de CI en jmpixelapp-jpg/desarrollo — no es verificación de este repositorio
 
 La ejecución posterior a este informe terminó correctamente:
 
@@ -80,7 +79,7 @@ La ejecución posterior a este informe terminó correctamente:
 
 Ejecuciones: [matriz y QA #47763075665](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47763075665) · [guardas #47763075720](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47763075720).
 
-**Conclusión actualizada:** la base TypeScript compila y supera las regresiones técnicas en tres sistemas operativos; el pipeline de entrenamiento privado anterior está acreditado por #47754018866. La cobertura de 97 variantes, los recursos lingüísticos aprobados por variante, la evaluación IA completa y la retención remota de checkpoints todavía no están acreditados. El entrenamiento neuronal sigue siendo predicción local de siguiente carácter, no comprensión profunda.
+**Conclusión histórica para jmpixelapp-jpg/desarrollo:** allí se registró compilación y regresiones técnicas; esto no demuestra el estado de `Methos48/desarrollo`. La cobertura de 97 variantes, los recursos lingüísticos aprobados por variante, la evaluación IA completa y la retención remota de checkpoints todavía no están acreditados. El entrenamiento neuronal sigue siendo predicción local de siguiente carácter, no comprensión profunda.
 
 
 ## Ejecución paralela adicional — 2026-12-07 06:27 UTC
@@ -207,6 +206,10 @@ El entrenador ahora conserva dos flujos distintos de documentos:
 
 En la allowlist vigente de 141 recursos hay datos exactos para 18 variantes catalogadas: `de-AT`, `de-DE`, `en-AU`, `en-CA`, `en-GB`, `en-US`, `es-ES`, `es-MX`, `fr-CA`, `fr-FR`, `nb-NO`, `nn-NO`, `pt-BR`, `pt-PT`, `sv-SE`, `zh-CN`, `zh-Hans` y `zh-Hant`. El pipeline genera un checkpoint especialista privado adicional con observaciones distributivas de las nueve capas para esos locales, registra sus etiquetas, documentos, hash y bytes, y lo incluye en el bundle privado.
 
-**Alcance que no debe sobreinterpretarse:** esto es preentrenamiento especialista auto-supervisado por locale exacto. No equivale a entrenamiento neuronal regional, análisis lingüístico revisado, integración automática de este checkpoint en el runtime especialista ni evaluación independiente de las variantes. La matriz de 97 tags registra `specialist-distributional-pretrained-not-integrated-or-evaluated` para las variantes con checkpoint; la evaluación independiente sigue en cero.
+**Alcance que no debe sobreinterpretarse:** esto es preentrenamiento especialista auto-supervisado por locale exacto. No equivale a entrenamiento neuronal regional, análisis lingüístico revisado ni evaluación independiente de las variantes. En esta continuación se añadió además la composición de los perfiles base y regionales para pasarlos al motor especialista del bundle de tres motores; la selección regional exacta tiene una prueba específica, pero todavía no se ha ejecutado la suite completa. La matriz registra `specialist-distributional-pretrained-and-runtime-integrated-not-independently-evaluated` para esos locales; la evaluación independiente sigue en cero.
 
 Se añadieron aserciones para los 18 locales exactos, nueve capas, salida privada, hash y presencia en el bundle. La compilación y la suite completa siguen pendientes de ejecución; el conector GitHub no ofrece aquí un entorno de ejecución de Node para este repositorio.
+
+## Advertencia de atribución y estado de validación de Methos48 — 2026-12-07
+
+Las cifras y workflows de la primera parte del documento se originaron en `jmpixelapp-jpg/desarrollo`. Se conserva esa información como antecedente histórico, pero no es evidencia de ejecución del repositorio actual `Methos48/desarrollo`. Los commits de esta rama incorporan ahora el flujo de 18 perfiles especialistas regionales exactos y su composición para el runtime. El test de selección de perfil regional se añadió, pero ni build, typecheck ni la suite de pruebas de esta rama han sido ejecutados por el conector disponible; quedan pendientes de CI o ejecución local.
