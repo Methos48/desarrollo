@@ -48,7 +48,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
     if (present(source?.locale)) {
       if (locales.has(source.locale + "|" + source.sourceId)) errors.push(label + " duplicates locale/source identity.");
       locales.add(source.locale + "|" + source.sourceId);
-      if (!(source.locale === source.languageBase || source.locale.startsWith(source.languageBase + "-"))) {
+      if (!(source.locale === source.languageBase || source.locale.startsWith(source.languageBase + "-") || (source.languageBase === "no" && /^(nb|nn)-/u.test(source.locale)))) {
         errors.push(label + " locale does not belong to languageBase.");
       }
     }
