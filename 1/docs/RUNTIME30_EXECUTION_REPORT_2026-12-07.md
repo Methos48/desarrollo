@@ -449,3 +449,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se añadió regresión explícita con dos identificadores de fuente diferentes y se actualizaron las pruebas de duplicado/NFC.
 - La protección es de igualdad exacta tras normalización NFC; no detecta fragmentos parcialmente solapados, traducciones ni paráfrasis. No convierte las señales distributivas en anotaciones lingüísticas verificadas.
 - Cambios confirmados en código y pruebas. No se ejecutó `npm test`, TypeScript ni entrenamiento en esta sesión; la validación de ejecución queda pendiente de CI/entorno Node.
+
+
+### Corrección de procedencia de licencia en el perfil estadístico — continuación 2026-12-07
+
+- Se detectó que el trainer validaba la licencia individual de cada obra, pero al agregar los registros al perfil estadístico asignaba `collectionLicense ?? workLicense`. Eso podía hacer que la salida estadística atribuyera a una obra la licencia de la colección, aunque la obra tuviera una declaración jurídica individual distinta.
+- Corregido: los registros estadísticos ahora conservan exclusivamente `source.workLicense`, igual que la validación de adquisición y el control de entrenamiento neural. La licencia de colección permanece como metadato separado de procedencia y no sustituye los derechos de la obra.
+- Añadida una regresión que recorre las fuentes del fixture con licencias de obra/colección distintas y exige que el perfil refleje la licencia individual.
+- Esta corrección mejora la trazabilidad jurídica de los datos que alimentan el entrenamiento estadístico; no implica que se haya descargado corpus ni ejecutado entrenamiento en esta sesión.
