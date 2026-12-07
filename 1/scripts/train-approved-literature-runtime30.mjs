@@ -636,7 +636,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     baseLanguageSourceCount:isBase?baseRows.length:0,
     exactLocaleSourceCount:exactLocaleRows.length,
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
-    trainingStatus:isBase?"trained-in-base-language-model":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
+    trainingStatus:isBase?"trained-in-base-language-model":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
     independentlyEvaluated:false
    };
   })
@@ -700,9 +701,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    variantsWithExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount>0).length,
    variantsWithoutExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount===0).length,
    variantsTrainedSeparately:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.trainingStatus==="trained-separately").length,
+   specialistDistributionalVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalPretrained).length,
    independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
   },
-  variantTrainingStatus:"not-trained-separately; locale-labelled sources are counted but remain assigned to their 30 base-language models",
+  variantTrainingStatus:"18 exact catalogued locale specialist distributional profiles are pretrained separately; neural and statistical models remain at 30 base languages; all variants still require runtime integration and independent evaluation",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
