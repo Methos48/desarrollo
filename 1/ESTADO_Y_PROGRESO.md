@@ -1,3 +1,13 @@
+## 2026-12-07 — cancelación de adquisición de corpus y del pool de fuentes
+
+- `getBytes` acepta ahora `deps.signal`, lo combina con el timeout de cada petición, verifica cancelación antes de cada intento/redirección y después de esperas de reintento, y no convierte una cancelación del usuario en fallo transitorio reintentable.
+- `mapSourcesWithConcurrency` acepta una señal opcional, la propaga al worker y deja de programar nuevas fuentes cuando se cancela el proceso. La cancelación se informa con `SOURCE_ACQUISITION_ABORTED` y no se registra como fuente fallida/quarantinada.
+- Se añadieron tres regresiones: cancelación antes de red, cancelación durante una petición y detención del pool antes de iniciar la siguiente fuente.
+- Commits: `15f3c08` (implementación) y `793a446` (pruebas).
+- Este archivo/script es el pipeline de validación funcional; estas mejoras no lo convierten en pipeline de entrenamiento ni autorizan a usar sus resultados como corpus de entrenamiento.
+- No se descargó corpus en esta sesión y no se ejecutó build/test/CI para el HEAD actualizado. No se afirma adquisición, entrenamiento ni cobertura completados.
+
+---
 ## 2026-12-07 — cancelación cooperativa en preentrenamiento neuronal y especialista
 
 - El entrenador neuronal acepta ahora `signal?: AbortSignal` y comprueba cancelación durante el recorrido de documentos/codepoints, en cada época, entre secuencias y durante los ejemplos de entrenamiento.
