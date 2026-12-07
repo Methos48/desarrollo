@@ -126,4 +126,24 @@ test("rejects non-HTTPS endpoints, malformed keys and repository-local plaintext
     fetchImpl:async()=>new Response(encryptRuntime30Checkpoint(payload,key),{status:200})
   }),/outside the Git repository/u);
 });
+test("refuses to upload plaintext checkpoints from the repository or with broad POSIX permissions",async()=>{
+  await assert.rejects(()=>pushRuntime30Checkpoint({
+    url:"https://private.example/checkpoint",
+    token:"token-value-that-is-long-enough",
+    key,
+    inputPath:path.resolve("1/README.md"),
+    fetchImpl:async()=>{throw new Error("network must not be reached");}
+  }),/outside the Git repository/u);
+  if(process.platform!=="win32"){
+    const exposedPath=path.join(temp,"group-readable-checkpoint.json");
+    await writeFile(exposedPath,payload,{mode:0o644});
+    await assert.rejects(()=>pushRuntime30Checkpoint({
+      url:"https://private.example/checkpoint",
+      token:"token-value-that-is-long-enough",
+      key,
+      inputPath:exposedPath,
+      fetchImpl:async()=>{throw new Error("network must not be reached");}
+    }),/owner-only \(0600\)/u);
+  }
+});
 test("removes private test files",async()=>{await rm(temp,{recursive:true,force:true});});
