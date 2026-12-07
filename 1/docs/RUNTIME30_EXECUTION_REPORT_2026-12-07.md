@@ -246,3 +246,17 @@ Se añadió al pipeline de adquisición un flujo neuronal regional separado del 
 **Integración funcional añadida:** el bundle de motores acepta el checkpoint neuronal regional y enruta una solicitud al modelo regional solo cuando el tag es canónico y está presente en ese checkpoint. Las demás etiquetas continúan usando el modelo base y declaran el fallback. El pipeline incorpora probes de runtime para cada tag regional entrenado y falla si el modelo regional exacto no es seleccionado. Esta comprobación de selección/invocación no equivale a validación lingüística independiente ni a gold evaluation.
 
 El reporte de entrenamiento pasa a esquema `runtime30-authorized-literature-training-report/1.11.0`. La nueva ruta de entrenamiento, persistencia privada, selección regional de inferencia, probes y métricas se añadieron al script y a las pruebas automatizadas; la suite no se ha ejecutado desde este entorno, por lo que compilación y resultado real permanecen pendientes. La integración regional solo podrá considerarse verificada después de ejecutar el build, el pipeline de entrenamiento y las pruebas con los corpus autorizados.
+
+
+## Integración regional especialista y probes de holdout exacto — 2026-12-07
+
+La integración del especialista regional fue ampliada en el pipeline para que la cobertura no se mida solo por checkpoint generado:
+
+- Al adquirir cada fuente cuyo locale exacto está catalogado, el pipeline conserva temporalmente segmentos de holdout asociados a ese locale. Esos segmentos no se incorporan a los entrenadores.
+- Los probes regionales neural y especialista ahora usan texto retenido del mismo locale y de la misma fuente, no una muestra agregada del idioma base.
+- Para cada tag exacto entrenado en el checkpoint especialista regional, el pipeline solicita las nueve capas y exige nueve señales distributivas del perfil cuyo `profileLanguageTag` coincida exactamente con el locale y cuya resolución sea `exact-locale`.
+- La matriz de 97 tags distingue el preentrenamiento regional especialista de su consumo observado en inferencia; el resumen registra cuántos locales superan el probe de holdout.
+- Las señales siguen siendo coincidencias distributivas no etiquetadas. El probe acredita selección y consumo del perfil sobre holdout interno; no acredita parses lingüísticos correctos, evaluación humana ni gold independiente.
+
+**Estado de ejecución:** se actualizaron el script y sus aserciones de regresión en la rama `main`. En esta sesión no se ejecutaron adquisición, entrenamiento, build, typecheck ni tests; tampoco hay una ejecución de Actions acreditada para estos commits. Por ello, el nuevo resultado esperado es una condición del pipeline, no un resultado ya obtenido. El siguiente paso de verificación es ejecutar el pipeline en el entorno Node del proyecto y revisar los campos `runtimeVariantSpecialistRoutingIntegrated`, `runtimeVariantSpecialistChecks` y `variantSpecialistTrainingSummary`.
+
