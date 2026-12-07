@@ -67,7 +67,7 @@ class Runtime30NeuralCheckpointRouter implements Runtime30NeuralEngineContract {
   readonly modelId: string;
   readonly modelVersion: string;
   readonly #base: Runtime30NeuralEngine;
-  readonly #regional?: Runtime30NeuralEngine;
+  readonly #regional: Runtime30NeuralEngine | undefined;
   readonly #regionalTags: ReadonlySet<string>;
 
   constructor(options: {
