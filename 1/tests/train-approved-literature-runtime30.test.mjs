@@ -179,7 +179,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const specialist=JSON.parse(await readFile(specialistPath,"utf8"));
  assert.equal(specialist.languagesTrained,30);
  assert.equal(specialist.documentsTrained,result.specialistDocumentsTrained);
- assert.equal(result.specialistDuplicateSegmentsSkipped,specialist.documentsTrained>=0?result.specialistDuplicateSegmentsSkipped:0);
+ assert.ok(Number.isSafeInteger(result.specialistDuplicateSegmentsSkipped)&&result.specialistDuplicateSegmentsSkipped>=0);
  assert.equal(specialist.layersTrained.length,9);
  assert.equal(specialist.privacy.rawTextStored,false);
  assert.equal(specialist.privacy.literalFeaturesStored,false);
