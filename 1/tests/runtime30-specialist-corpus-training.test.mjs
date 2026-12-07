@@ -87,12 +87,12 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
   }
 });
 
-test("specialist pretraining rejects duplicate source/language documents",()=>{
+test("specialist pretraining rejects duplicate source/language content",()=>{
   const duplicate=[
     {sourceId:"same-approved-source",languageTag:"en",text:"A first sentence."},
     {sourceId:"same-approved-source",languageTag:"en",text:"A first sentence."}
   ];
-  assert.throws(()=>trainRuntime30SpecialistCorpusProfiles(duplicate),/Duplicate specialist training document/u);
+  assert.throws(()=>trainRuntime30SpecialistCorpusProfiles(duplicate),/Duplicate specialist training content across sources/u);
 });
 
 test("duplicate detection uses project-owned canonical NFC, independent of host ICU",()=>{
@@ -102,7 +102,19 @@ test("duplicate detection uses project-owned canonical NFC, independent of host 
   ];
   assert.throws(
     ()=>trainRuntime30SpecialistCorpusProfiles(equivalent),
-    /Duplicate specialist training document/u
+    /Duplicate specialist training content across sources/u
+  );
+});
+
+
+test("copied text under a second allowlisted source cannot inflate independent specialist support",()=>{
+  const duplicated=[
+    {sourceId:"approved-work-a",languageTag:"en",text:"The same normalized passage appears in two source records."},
+    {sourceId:"approved-work-b",languageTag:"en",text:"The same normalized passage appears in two source records."}
+  ];
+  assert.throws(
+    ()=>trainRuntime30SpecialistCorpusProfiles(duplicated),
+    /Duplicate specialist training content across sources/u
   );
 });
 
