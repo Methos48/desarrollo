@@ -43,6 +43,15 @@ const NEURAL_INITIAL_EXAMPLE_BUDGET=1_500_000;
 const NEURAL_MAX_VOCABULARY=8192;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+export function validateAcquisitionFailureReport(failures,allowedSources,acquiredSourceIds=[]){
+ if(!Array.isArray(failures)||!(allowedSources instanceof Map)||!Array.isArray(acquiredSourceIds))return false;
+ const seen=new Set(),acquired=new Set(acquiredSourceIds);
+ for(const item of failures){
+  if(!isApprovedTransientSourceFailure(item,allowedSources)||seen.has(item.sourceId)||acquired.has(item.sourceId))return false;
+  seen.add(item.sourceId);
+ }
+ return true;
+}
 export function isApprovedTransientSourceFailure(item,allowedSources){
  return Boolean(item&&allowedSources instanceof Map&&allowedSources.has(item.sourceId)&&item.languageBase===allowedSources.get(item.sourceId).languageBase&&((typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:408|425|429|5\d\d)$/u.test(item.errorCode))||item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED"));
 }
@@ -309,7 +318,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  });
  if(validation.languagesRuntimeValidated!==30||validation.trainingPerformed!==false)fail("Source ingestion did not complete the 30-language validation pass.","RUNTIME30_ACQUISITION_INCOMPLETE");
  if(languageSeen.size!==30||sourceRows.length!==validation.worksAcquired||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training input coverage does not match the successfully acquired authorized source set.","RUNTIME30_TRAINING_COVERAGE_INCOMPLETE");
- if(!Array.isArray(validation.sourceFailures)||validation.sourceFailures.some(item=>!isApprovedTransientSourceFailure(item,allowedSources)))fail("Acquisition quarantine contains an unapproved source or failure class.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
+ if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
  const currentSourceVersionIds=new Set(sourceRows.map(row=>{
   const source=allowedSources.get(row.sourceId);
   const license=source?.collectionLicense??source?.workLicense??"";
