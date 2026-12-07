@@ -44,6 +44,16 @@ test("accepts one exact locale only after all six dimensions and five scenarios 
   assert.equal(base?.aiEvaluationStatus, "pending");
   assert.equal(report.acceptedInternalTags, 1);
   assert.equal(report.evaluatedTags, 1);
+  assert.equal(report.coverageByDimension.length, 6);
+  assert.equal(report.coverageByScenario.length, 5);
+  assert.deepEqual(report.coverageByDimension[0], {
+    cell: "morphology", tagsWithCases: 1, tagsWithEligiblePass: 1,
+    tagsWithFailures: 0, requiredTags: 97,
+  });
+  assert.deepEqual(report.coverageByScenario[0], {
+    cell: "ordinary", tagsWithCases: 1, tagsWithEligiblePass: 1,
+    tagsWithFailures: 0, requiredTags: 97,
+  });
 });
 
 test("evaluates base languages and regional variants as independent units across the complete 97-tag catalogue", () => {
