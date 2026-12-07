@@ -44,7 +44,8 @@ export class Runtime30CharacterNgramStatisticalEngine implements Runtime30Statis
     this.#revision = options.revision ?? 1;
   }
 
-  async analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse> {
+  async analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse> {
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     const language = resolveLanguageTag(request.languageTag);
     if (language.status !== "catalogued" || language.canonicalTag !== request.languageTag) {
       return {
