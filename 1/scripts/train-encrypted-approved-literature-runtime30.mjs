@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * Production entrypoint: train in a private temporary directory, then persist
+ * only authenticated AES-256-GCM envelopes. Plain checkpoints never enter Git.
+ */
+import { randomBytes } from "node:crypto";
+import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  decryptRuntime30PrivateCheckpoint,
+  encryptRuntime30PrivateCheckpoint,
+} from "../dist/runtime30-private-checkpoint-crypto.js";
+import {
+  parseApprovedTrainingOptions,
+  trainApprovedLiteratureRuntime30,
+  writePrivateFilesTransaction,
+  approvedTrainingUsage,
+} from "./train-approved-literature-runtime30.mjs";
+
+const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
+const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function fail(message, code = "RUNTIME30_ENCRYPTED_TRAINING_FAILED") {
+  throw Object.assign(new Error(message), { code });
+}
+function readEncryptionKey(env) {
+  const encoded = env[KEY_ENV];
+  if (typeof encoded !== "string" || !/^[A-Za-z0-9+/]{43}=$/u.test(encoded)) {
+    fail(KEY_ENV + " must be set to a base64-encoded random 32-byte key; no plaintext checkpoint fallback is allowed.", "ENCRYPTION_KEY_MISSING");
+  }
+  const key = Buffer.from(encoded, "base64");
+  if (key.length !== 32 || key.toString("base64") !== encoded) {
+    fail(KEY_ENV + " must decode to exactly 32 bytes.", "ENCRYPTION_KEY_INVALID");
+  }
+  return key;
+}
+function encryptedPathFor(plainPath, baseOutput) {
+  const relative = path.relative(path.dirname(baseOutput), plainPath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) fail("Training artifact escaped its private staging directory.", "OUTPUT_PATH_INVALID");
+  return path.join(path.dirname(baseOutput), path.basename(plainPath).replace(/\.json$/u, ".enc.json"));
+}
+async function decryptResumeArtifact(inputPath, outputPath, key, artifactId) {
+  const metadata = await lstat(inputPath);
+  if (!metadata.isFile() || metadata.isSymbolicLink()) fail("Encrypted resume input must be a regular non-symlink file.", "INVALID_RESUME_FILE");
+  const envelope = JSON.parse(await readFile(inputPath, "utf8"));
+  const plaintext = decryptRuntime30PrivateCheckpoint(envelope, key, artifactId);
+  await writeFile(outputPath, plaintext, { flag: "wx", mode: 0o600 });
+  await chmod(outputPath, 0o600);
+  return outputPath;
+}
+export async function encryptRuntime30TrainingArtifacts(artifacts, key, overwrite = false, dependencies = {}) {
+  if (!Array.isArray(artifacts) || artifacts.length === 0) fail("No training artifacts were supplied for encryption.", "NO_TRAINING_ARTIFACTS");
+  const entries = [];
+  const metadata = [];
+  for (const artifact of artifacts) {
+    const bytes = await (dependencies.readFileImpl ?? readFile)(artifact.inputPath);
+    const envelope = encryptRuntime30PrivateCheckpoint(bytes, key, artifact.artifactId);
+    const serialized = JSON.stringify(envelope) + "\n";
+    entries.push({ target: artifact.outputPath, content: serialized });
+    metadata.push(Object.freeze({
+      artifactId: artifact.artifactId,
+      outputPath: artifact.outputPath,
+      plaintextBytes: envelope.plaintextBytes,
+      plaintextSha256: envelope.plaintextSha256,
+      encrypted: true,
+    }));
+  }
+  await writePrivateFilesTransaction(entries, overwrite, dependencies);
+  return Object.freeze(metadata);
+}
+export async function runEncryptedApprovedTraining(args, env = process.env, dependencies = {}) {
+  const parsed = parseApprovedTrainingOptions(args);
+  if (parsed.help) return Object.freeze({ help: approvedTrainingUsage() });
+  const key = readEncryptionKey(env);
+  const outputPath = parsed.outputPath;
+  const staging = await (dependencies.mkdtempImpl ?? mkdtemp)(path.join(os.tmpdir(), "runtime30-encrypted-training-"));
+  const privateWork = path.join(staging, "work");
+  const resumeDirectory = path.join(staging, "resume");
+  const fs = await import("node:fs/promises");
+  await fs.mkdir(privateWork, { recursive: true, mode: 0o700 });
+  await fs.mkdir(resumeDirectory, { recursive: true, mode: 0o700 });
+  try {
+    const stagedProfile = path.join(privateWork, "runtime30-profile.json");
+    const trainingOptions = {
+      ...parsed,
+      outputPath: stagedProfile,
+      reportPath: stagedProfile.replace(/\.json$/u, ".report.json"),
+      resumeCheckpointBundlePath: null,
+      resumeNeuralCheckpointPath: null,
+    };
+    if (parsed.resumeCheckpointBundlePath) {
+      trainingOptions.resumeCheckpointBundlePath = await decryptResumeArtifact(
+        parsed.resumeCheckpointBundlePath,
+        path.join(resumeDirectory, "resume-checkpoint-bundle.json"),
+        key,
+        "runtime30-checkpoint-bundle"
+      );
+    }
+    if (parsed.resumeNeuralCheckpointPath) {
+      trainingOptions.resumeNeuralCheckpointPath = await decryptResumeArtifact(
+        parsed.resumeNeuralCheckpointPath,
+        path.join(resumeDirectory, "resume-neural-checkpoint.json"),
+        key,
+        "runtime30-neural-checkpoint"
+      );
+    }
+    const result = await (dependencies.trainImpl ?? trainApprovedLiteratureRuntime30)(trainingOptions, dependencies.trainingDependencies ?? {});
+    const candidates = [
+      ["profile", result.outputPath, "runtime30-statistical-profile"],
+      ["report", result.reportPath, "runtime30-training-report"],
+      ["neural", result.neuralCheckpointPath, "runtime30-neural-checkpoint"],
+      ["specialist", result.specialistCheckpointPath, "runtime30-specialist-checkpoint"],
+      ["bundle", result.checkpointBundlePath, "runtime30-checkpoint-bundle"],
+      ["variant-neural", result.variantNeuralCheckpointPath, "runtime30-variant-neural-checkpoint"],
+      ["variant-specialist", result.variantSpecialistCheckpointPath, "runtime30-variant-specialist-checkpoint"],
+    ].filter(item => typeof item[1] === "string");
+    const artifacts = candidates.map(([kind, inputPath, artifactId]) => ({
+      inputPath,
+      outputPath: encryptedPathFor(inputPath, stagedProfile).replace(
+        path.dirname(stagedProfile),
+        path.dirname(outputPath)
+      ),
+      artifactId,
+      kind,
+    }));
+    const encryptedArtifacts = await encryptRuntime30TrainingArtifacts(
+      artifacts, key, parsed.overwrite, dependencies.fileDependencies ?? {}
+    );
+    return Object.freeze({
+      status: result.status,
+      trainingKind: result.trainingKind,
+      languagesTrained: result.languagesTrained,
+      variantTrainingMatrixSummary: result.variantTrainingMatrixSummary,
+      encryptedArtifacts,
+      plaintextCheckpointPersisted: false,
+      encryption: "AES-256-GCM",
+      keyPersisted: false,
+      report: "encrypted",
+    });
+  } finally {
+    await (dependencies.rmImpl ?? rm)(staging, { recursive: true, force: true });
+  }
+}
+async function main() {
+  const result = await runEncryptedApprovedTraining(process.argv.slice(2));
+  if (result.help) process.stdout.write(result.help + "\n");
+  else process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+}
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  main().catch(error => {
+    process.stderr.write(JSON.stringify({
+      code: error?.code ?? "runtime30-encrypted-training-error",
+      message: String(error?.message ?? error),
+    }) + "\n");
+    process.exitCode = 1;
+  });
+}
