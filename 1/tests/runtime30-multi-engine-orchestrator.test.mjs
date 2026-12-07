@@ -365,3 +365,22 @@ test("accepts Unicode evidence spans only at complete UTF-16 code-point boundari
   assert.deepEqual(invalid.unavailableEngines,["statistical"]);
   assert.equal(invalid.evidence.length,0);
 });
+
+test("aborts cooperative engine work after its independent deadline expires",async()=>{
+  let observedAbort=false;
+  const bundle={
+    statistical:{kind:"statistical",analyze:async(_request,signal)=>new Promise((_,reject)=>{
+      signal?.addEventListener("abort",()=>{
+        observedAbort=signal.aborted;
+        reject(Object.assign(new Error("cancelled"),{code:"ENGINE_ABORTED"}));
+      },{once:true});
+    })},
+    neural:{kind:"neural",modelId:"own-model",modelVersion:"0.1",analyze:async()=>response("neural",[])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  };
+  const result=await analyzeWithRuntime30Engines(bundle,request,{timeoutMs:10});
+  assert.equal(result.status,"partial");
+  assert.equal(result.failures[0]?.code,"ENGINE_TIMEOUT");
+  assert.equal(observedAbort,true);
+  assert.deepEqual(result.executedEngines,["neural","linguistic-specialist"]);
+});
