@@ -189,6 +189,15 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.languageCount,30);
  assert.equal(profile.languages.length,30);
  assert.ok(profile.languages.every(item=>item.recordCount>=3));
+ const distinctWorkLicenseSources=registry.sources.filter(source=>
+  typeof source.workLicense==="string"&&source.collectionLicense&&source.collectionLicense!==source.workLicense
+ );
+ assert.ok(distinctWorkLicenseSources.length>0,"fixture must include collection/work license distinctions");
+ for(const source of distinctWorkLicenseSources){
+  const languageProfile=profile.languages.find(item=>item.languageBase===source.languageBase);
+  assert.ok(languageProfile?.licenses?.[source.workLicense]>0,
+   source.sourceId+": statistical provenance must retain the exact per-work license, not substitute the collection license");
+ }
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
