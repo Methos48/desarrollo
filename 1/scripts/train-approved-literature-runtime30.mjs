@@ -647,7 +647,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     exactLocaleSourceCount:exactLocaleRows.length,
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
     specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
-    trainingStatus:isBase?"trained-in-base-language-model":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-and-runtime-integrated-not-independently-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    trainingStatus:isBase?"trained-in-base-language-model":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
     independentlyEvaluated:false
    };
   })
@@ -716,7 +716,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    specialistDistributionalVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalPretrained).length,
    independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
   },
-  variantTrainingStatus:"18 exact catalogued locale specialist distributional profiles are pretrained separately and supplied to the specialist runtime; neural and statistical models remain at 30 base languages; independent variant evaluation remains pending",
+  variantTrainingStatus:"18 exact catalogued locale specialist distributional profiles are pretrained and retained in the private checkpoint bundle; current specialist runtime stores but does not consume these profiles as analysis evidence; neural and statistical models remain at 30 base languages; independent variant evaluation remains pending",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
