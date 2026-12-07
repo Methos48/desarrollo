@@ -1,3 +1,15 @@
+## 2026-12-07 — endurecimiento de la autorización y bloqueo previo a adquisición/entrenamiento
+
+- El auditor de la allowlist ahora invoca el mismo `assertApprovedTestValidationSource` que usa la adquisición real. Así se validan pins concretos de obra, autor, repositorio, commit, ruta, locale, jurisdicción y documentos de licencia; un campo de licencia declarado no basta.
+- El auditor también exige la identidad exacta de la autorización vigente y todas las banderas de entrenamiento privado, creación de modelos, prohibición de publicación/commit de checkpoints, prohibición de persistencia/impresión/subida/commit de texto bruto y prohibición de incorporación al producto.
+- Se añadió una prueba de regresión para detectar deriva de política y alteración de fuentes fijadas.
+- Los comandos `validate:approved-literature-runtime30`, `train:approved-literature-runtime30` y `verify:approved-literature-runtime30` ejecutan ahora primero la auditoría y sus pruebas; la adquisición o entrenamiento se detienen si el registro no pasa.
+- Commits nuevos: `2923bcf` (auditor vinculado a política canónica), `0b449a5` (pruebas de política/pins), `fc7142b` (barrera obligatoria en comandos).
+- No se ha ejecutado Node/TypeScript ni se han descargado corpus o entrenado pesos en esta sesión: el entorno no puede resolver `github.com` desde el contenedor y el conector GitHub disponible solo permite lectura/escritura de archivos, no ejecutar comandos ni despachar workflows. No atribuir a esta tanda resultados de adquisición, entrenamiento o CI.
+- El entrenamiento real ya está implementado en `scripts/train-approved-literature-runtime30.mjs`: usa `validateApprovedLiteratureRuntime30` como adquisición por defecto y entrena perfil estadístico, predictor neuronal propio y preentrenamiento autosupervisado especialista; las salidas privadas quedan fuera del repositorio. La ejecución efectiva sigue pendiente en un runner con Node, red autorizada y clave privada.
+ 
+---
+
 ## 2026-12-07 — nueva barrera ejecutable de integridad de allowlist
 
 - Se añadió `scripts/audit-runtime30-authorized-registry.mjs`, con pruebas en `tests/runtime30-authorized-registry-audit.test.mjs` y el comando `npm run audit:runtime30-authorized-registry`.
