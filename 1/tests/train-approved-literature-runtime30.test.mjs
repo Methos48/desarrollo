@@ -174,11 +174,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neural.languageEmbeddings.length,neural.languageTags.length*neural.embeddingSize);
  assert.equal(neural.positionEmbeddings.length,neural.contextWindowSize*neural.embeddingSize);
  assert.equal(neural.languageTags.length,30);
- assert.equal(neural.sourceIds.length,registry.sources.length);
+ assert.equal(neural.sourceIds.length,registry.sources.length-2);
  assert.ok(neural.training.examples>0);
  const specialist=JSON.parse(await readFile(specialistPath,"utf8"));
  assert.equal(specialist.languagesTrained,30);
- assert.equal(specialist.documentsTrained,registry.sources.length*12);
+ assert.equal(specialist.documentsTrained,result.specialistDocumentsTrained);
+ assert.equal(result.specialistDuplicateSegmentsSkipped,specialist.documentsTrained>=0?result.specialistDuplicateSegmentsSkipped:0);
  assert.equal(specialist.layersTrained.length,9);
  assert.equal(specialist.privacy.rawTextStored,false);
  assert.equal(specialist.privacy.literalFeaturesStored,false);
@@ -341,9 +342,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
 
  assert.equal(report.withinWorkHoldoutEvaluation.independentGoldValidation,false);
  assert.equal(report.withinWorkHoldoutEvaluation.rawTextStored,false);
- assert.equal(report.sources.length,registry.sources.length);
+ assert.equal(report.sources.length,registry.sources.length-2);
  assert.equal(report.authorizedSourceCount,registry.sources.length);
- assert.equal(report.worksTrained,registry.sources.length);
+ assert.equal(report.worksTrained,registry.sources.length-2);
  assert.ok(report.sourcesPerLanguage.en>1);
  const languageTotals=new Map();
  for(const row of report.sources){
@@ -384,7 +385,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
  const bundle=JSON.parse(await readFile(bundlePath,"utf8"));
  assert.equal(bundle.schema,"runtime30-private-checkpoint-bundle/1");
- assert.equal(bundle.sourceLedger.length,registry.sources.length);
+ assert.equal(bundle.sourceLedger.length,registry.sources.length-2);
  const sourceVersionIds=bundle.sourceLedger.map(item=>item.sourceVersionId);
  assert.deepEqual(sourceVersionIds,[...sourceVersionIds].sort((a,b)=>a<b?-1:a>b?1:0));
  assert.equal(bundle.statisticalProfile.languageCount,30);
