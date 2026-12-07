@@ -41,6 +41,15 @@ test("the dedicated real-text workflow trains every individually verified regist
   assert.match(workflow, /rm -rf "\$TEMP_TRAINING_DIR"/u);
 });
 
+test("generic corpus guard reflects the expandable per-work allowlist", async () => {
+  const guard = await read("../scripts/external-corpus-policy-block.mjs");
+  assert.match(guard, /individually verified as CC0 1\\.0 or public domain/u);
+  assert.match(guard, /versioned RUNTIME-30 allowlist/u);
+  assert.match(guard, /allowlist is expandable by source count/u);
+  assert.match(guard, /Common Voice is usable only through the exact individually authorized CC0 entries/u);
+  assert.doesNotMatch(guard, /exact 30-source CC0/u);
+});
+
 test("legacy Windows launchers stay stopped", async () => {
   for (const path of ["../ENTRENAR_30_IDIOMAS.bat","../ADQUIRIR_30_IDIOMAS.bat","../REINTENTAR_UD_30_IDIOMAS.bat","../VERIFICAR_TATOEBA_30.bat"]) {
     const launcher = await read(path);
