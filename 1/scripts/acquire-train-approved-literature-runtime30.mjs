@@ -80,7 +80,7 @@ export function parseOptions(args){
 }
 function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
- if(url.protocol!=="https:"||!HOSTS.has(url.hostname))fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
+ if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
  safeUrl(url);
@@ -95,10 +95,22 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // Delays: 1/2/4/8/10/10/10 seconds (45 seconds total).
  const maxAttempts=8;
  for(let attempt=0;attempt<maxAttempts;attempt++){
-  let response;
+  let response,requestUrl=sourceUrl.href;
   try{
-   response=await fetchImpl(url,{redirect:"follow",signal:AbortSignal.timeout(90000),headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
+   for(let redirectCount=0;redirectCount<=5;redirectCount++){
+    safeUrl(requestUrl);
+    response=await fetchImpl(requestUrl,{redirect:"manual",signal:AbortSignal.timeout(90000),headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
+    if(![301,302,303,307,308].includes(response.status))break;
+    if(redirectCount===5)fail(label+" exceeded the five-redirect limit.","SOURCE_REDIRECT_INVALID");
+    const location=response.headers?.get?.("location");
+    if(typeof location!=="string"||location.length===0)fail(label+" redirect omitted its Location header.","SOURCE_REDIRECT_INVALID");
+    let nextUrl;
+    try{nextUrl=new URL(location,requestUrl).href;}catch{fail(label+" redirect URL is invalid.","SOURCE_REDIRECT_INVALID");}
+    safeUrl(nextUrl);
+    requestUrl=nextUrl;
+   }
   }catch(error){
+   if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
    await sleep(Math.min(1000*(2**attempt),10000));
@@ -112,7 +124,8 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    }
    fail(label+" HTTP "+response.status,"SOURCE_HTTP_"+response.status);
   }
-  safeUrl(response.url||url);
+  safeUrl(response.url||requestUrl);
+  if(new URL(response.url||requestUrl).href!==new URL(requestUrl).href)fail(label+" final response URL differs from the validated redirect chain.","SOURCE_REDIRECT_INVALID");
   let bytes;
   try{bytes=new Uint8Array(await response.arrayBuffer());}
   catch(error){
