@@ -533,3 +533,24 @@ test("rejects credential-bearing source URLs",async()=>{
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  assert.equal(calls,0);
 });
+
+test("rejects redirect chains beyond five hops before requesting a sixth destination",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect limit fixture",100,{
+  fetchImpl:async(url,options)=>{
+   calls++;
+   assert.equal(options.redirect,"manual");
+   return {ok:false,status:302,headers:{get:()=>"next-"+calls+".txt"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+ assert.equal(calls,6);
+});
+test("rejects redirects without a Location header without retrying or following them",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","missing location fixture",100,{
+  fetchImpl:async()=>{calls++;return {ok:false,status:301,headers:{get:()=>null}};},
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+ assert.equal(calls,1);
+});
