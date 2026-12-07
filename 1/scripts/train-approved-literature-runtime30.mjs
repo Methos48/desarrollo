@@ -664,8 +664,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    requestedLayers:["orthography"]
   }));
   const neuralEvidence=engineResult.evidence.find(item=>item.engine==="neural");
-  const neuralPayload=neuralEvidence?.payload as {languageResolution?:string;modelLanguageTag?:string}|undefined;
-  if(!neuralEvidence||!neuralPayload||
+  const neuralPayload=neuralEvidence?.payload;
+  if(!neuralEvidence||typeof neuralPayload!=="object"||neuralPayload===null||
      neuralPayload.languageResolution!=="exact-training-locale"||neuralPayload.modelLanguageTag!==exactLocaleTag)
    fail("Regional neural checkpoint was not selected for exact locale "+exactLocaleTag,"VARIANT_NEURAL_ROUTING_NOT_CONSUMED");
   runtimeVariantNeuralChecks.push({
