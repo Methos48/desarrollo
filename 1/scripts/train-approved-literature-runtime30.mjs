@@ -270,7 +270,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const heldOutSegments=split.holdoutSegments.map(segment=>segment.join(""));
    if(exactVariantTag){
     const previousVariantProbe=variantHoldoutProbeSamples.get(exactVariantTag)??"";
-    variantHoldoutProbeSamples.set(exactVariantTag,(previousVariantProbe+"\\n"+heldOutSegments.join("\\n")).slice(0,12000));
+    variantHoldoutProbeSamples.set(exactVariantTag,(previousVariantProbe+"\n"+heldOutSegments.join("\n")).slice(0,12000));
    }
    for(const segmentText of heldOutSegments){
     neuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText});
