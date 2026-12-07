@@ -53,7 +53,7 @@ export function encryptRuntime30PrivateCheckpoint(
 ):Runtime30PrivateCheckpointEnvelope {
  const secret=assertKey(key);
  assertArtifactId(artifactId);
- if(!(plaintext instanceof Uint8Array)||plaintext.byteLength>RUNTIME30_PRIVATE_CHECKPOINT_MAX_BYTES){
+ if(!(plaintext instanceof Uint8Array)||plaintext.byteLength<1||plaintext.byteLength>RUNTIME30_PRIVATE_CHECKPOINT_MAX_BYTES){
   throw new RangeError("Checkpoint plaintext must be a Uint8Array within the configured size limit.");
  }
  const iv=randomBytes(IV_BYTES);
