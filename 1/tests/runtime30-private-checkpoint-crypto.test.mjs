@@ -29,5 +29,6 @@ test("private checkpoint rejects wrong keys, artifact substitution and tampering
 test("private checkpoint validates key size, artifact IDs and envelope shape",()=>{
  assert.throws(()=>encryptRuntime30PrivateCheckpoint(payload,Buffer.alloc(16),"runtime30-test"));
  assert.throws(()=>encryptRuntime30PrivateCheckpoint(payload,key,"../checkpoint"));
+ assert.throws(()=>encryptRuntime30PrivateCheckpoint(Buffer.alloc(0),key,"empty-checkpoint"));
  assert.throws(()=>decryptRuntime30PrivateCheckpoint({},"bad","runtime30-test"));
 });
