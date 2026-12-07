@@ -1,3 +1,11 @@
+## 2026-12-07 — enrutamiento lingüístico exacto de variantes
+
+- Se añadió una prueba de regresión del especialista lingüístico que diferencia tres casos: perfil de variante exacta (`pt-BR`), fallback al idioma base (`pt`) y ausencia de perfil base cuando sólo existe un perfil de una variante hermana (`pt-PT`).
+- El comportamiento exigido queda explícito: no se transfiere evidencia estadística entre variantes hermanas; el fallback sólo puede usar el idioma base canónico y se identifica como tal.
+- Commit: `37d2dbf`.
+- Esta prueba usa corpus de fixture propio y valida el enrutamiento, no adquisición externa ni precisión lingüística real. Sigue pendiente ejecutar build/tests en un runner y realizar adquisición/entrenamiento autorizado con checkpoint cifrado.
+
+---
 ## 2026-12-07 — evaluación independiente de los 97 tags
 
 - Se amplió la matriz de evaluación para comprobar por separado los 30 idiomas base y las 67 variantes regionales. El caso cubre las 30 unidades base y confirma que las variantes permanecen pendientes si no tienen sus propios casos exactos; ninguna hereda aceptación del idioma base.
