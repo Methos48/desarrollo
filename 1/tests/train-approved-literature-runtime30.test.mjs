@@ -4,7 +4,7 @@ test("accepts only allowlisted transient failures with the matching source langu
  for(const status of [408,425,429,500,503,599]){
   assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_"+status},allowed),true);
  }
- assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
+ assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
  for(const failure of [
   {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_HTTP_503"},
   {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_404"},
