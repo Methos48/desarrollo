@@ -103,6 +103,35 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   await assert.rejects(() => readFile(outputPath, "utf8"), { code: "ENOENT" });
 });
 
+test("allows absent optional exact-variant checkpoints while requiring base engine artifacts", async () => {
+  const outputPath = path.join(root, "base-only.json");
+  const result = await runEncryptedApprovedTraining(
+    ["--output=" + outputPath, "--max-code-points=4000"],
+    { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64") },
+    {
+      trainImpl: async options => {
+        const base = options.outputPath.slice(0, -".json".length);
+        const paths = {
+          outputPath: options.outputPath,
+          reportPath: options.reportPath,
+          neuralCheckpointPath: base + ".neural-checkpoint.json",
+          specialistCheckpointPath: base + ".specialist-corpus-checkpoint.json",
+          checkpointBundlePath: base + ".checkpoint-bundle.json",
+          variantNeuralCheckpointPath: base + ".variant-neural-checkpoint.json",
+          variantSpecialistCheckpointPath: base + ".variant-specialist-checkpoint.json",
+        };
+        for (const file of [
+          paths.outputPath, paths.reportPath, paths.neuralCheckpointPath,
+          paths.specialistCheckpointPath, paths.checkpointBundlePath,
+        ]) await writeFile(file, JSON.stringify({ baseArtifact: true }));
+        return { ...paths, status: "trained", trainingKind: "fixture", languagesTrained: 30 };
+      },
+    }
+  );
+  assert.equal(result.encryptedArtifacts.length, 5);
+  assert.equal(result.encryptedArtifacts.some(item => item.artifactId.includes("variant")), false);
+});
+
 test("removes private test artifacts", async () => {
   await rm(root, { recursive: true, force: true });
 });
