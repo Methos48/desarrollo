@@ -1,3 +1,13 @@
+## 2026-12-07 — métricas globales de evaluación por dimensión y escenario
+
+- El ledger de evaluación ahora expone cobertura agregada por cada una de las seis dimensiones y cinco escenarios, manteniendo los 97 tags como denominador explícito.
+- Para cada dimensión/escenario se informan tags con casos, tags con pase elegible (todos los cruces requeridos para esa dimensión o escenario), tags con fallos y total de tags requeridos.
+- Las métricas agregadas se derivan de los casos y de las celdas elegibles de cada tag; no convierten casos sintéticos o texto real no anotado en evidencia de corrección lingüística.
+- Se amplió la regresión del ledger para comprobar el recuento exacto y el denominador de 97 tags.
+- Commits: `730743e` (métricas), `9bac3c6` (corrección de agregación) y `37fd4ea` (pruebas).
+- No se ha ejecutado build/test/CI para estos commits y no se han adquirido ni entrenado corpus en esta sesión.
+
+---
 ## 2026-12-07 — cancelación de adquisición de corpus y del pool de fuentes
 
 - `getBytes` acepta ahora `deps.signal`, lo combina con el timeout de cada petición, verifica cancelación antes de cada intento/redirección y después de esperas de reintento, y no convierte una cancelación del usuario en fallo transitorio reintentable.
