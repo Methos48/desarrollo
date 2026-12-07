@@ -1,3 +1,14 @@
+## 2026-12-07 — cancelación cooperativa en preentrenamiento neuronal y especialista
+
+- El entrenador neuronal acepta ahora `signal?: AbortSignal` y comprueba cancelación durante el recorrido de documentos/codepoints, en cada época, entre secuencias y durante los ejemplos de entrenamiento.
+- El preentrenamiento especialista acepta una señal opcional y la consulta entre documentos, oraciones y tokens; no cambia el estatus de sus rasgos: siguen siendo hipótesis distribucionales no anotaciones lingüísticas revisadas.
+- Se añadieron regresiones que verifican que ambos entrenadores rechazan una señal ya cancelada con `ENGINE_ABORTED`.
+- Commits: `15cd89b` y `dd30de6` (entrenamiento neuronal), `07790c3` (preentrenamiento especialista), `0b2fae9` y `565aa63` (pruebas).
+- Limitación importante: los entrenadores actuales son síncronos; el event loop no puede entregar una nueva señal mientras el hilo está ocupado. Estas comprobaciones detectan cancelaciones ya activas en los puntos de control, pero no equivalen a interrupción asíncrona inmediata. La siguiente mejora es convertir la ejecución prolongada en lotes asíncronos con cesión explícita del event loop.
+- No se ha descargado corpus ni ejecutado entrenamiento con material externo en esta sesión. No se afirma que estos cambios hayan producido pesos/checkpoints entrenados.
+- No se ha ejecutado build/test ni existe ejecución CI observada para el HEAD actual; las pruebas nuevas están incluidas en `test:runtime30:engines`.
+
+---
 ## 2026-12-07 — cancelación cooperativa dentro de inferencia neuronal
 
 - `predictRuntime30NextCodePoint` acepta ahora un `AbortSignal` opcional y consulta la señal durante los recorridos de dimensiones, vocabulario y normalización softmax; el motor neuronal transmite la señal recibida por el orquestador.
