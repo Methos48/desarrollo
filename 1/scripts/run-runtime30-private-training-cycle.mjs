@@ -32,7 +32,7 @@ function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
 }
 function isOutsideRepository(candidate) {
   const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
-  return relative === ".." || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
+  return relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative);
 }
 function readPrivateStoreConfig(env) {
   const url = env[URL_ENV];
@@ -45,7 +45,7 @@ function readPrivateStoreConfig(env) {
   if (key.length !== 32 || key.toString("base64") !== encodedKey) fail(KEY_ENV + " must decode to exactly 32 bytes.", "ENCRYPTION_KEY_INVALID");
   let endpoint;
   try { endpoint = new URL(url); } catch { fail(URL_ENV + " must be a valid HTTPS URL.", "PRIVATE_STORE_URL_INVALID"); }
-  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) fail(URL_ENV + " must be HTTPS without embedded credentials or fragments.", "PRIVATE_STORE_URL_INVALID");
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.hostname !== "api.github.com" || !/^\\/repos\\/[^/]+\\/[^/]+\\/contents\\/.+/u.test(endpoint.pathname)) fail(URL_ENV + " must target the Contents API of a separate GitHub repository so private visibility can be verified.", "PRIVATE_STORE_URL_INVALID");
   return Object.freeze({ url: endpoint.toString(), token, encodedKey, key });
 }
 
@@ -121,8 +121,10 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       fail("Private checkpoint round-trip verification failed; the new training bundle is not accepted as persisted.", "PRIVATE_CHECKPOINT_ROUNDTRIP_FAILED");
     }
 
+    const { encryptedArtifacts, ...trainingSummary } = training;
     return Object.freeze({
-      ...training,
+      ...trainingSummary,
+      encryptedArtifactCount: Array.isArray(encryptedArtifacts) ? encryptedArtifacts.length : 0,
       checkpointPersistence: Object.freeze({
         mode: previous.found ? "resumed-and-replaced" : "initial-private-checkpoint",
         encrypted: true,
