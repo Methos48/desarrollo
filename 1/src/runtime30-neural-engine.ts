@@ -316,6 +316,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
   readonly kind = "neural" as const;
   readonly modelId: string;
   readonly modelVersion: string;
+  readonly languageTags: readonly string[];
   readonly #checkpoint: Runtime30NeuralCheckpoint;
   readonly #topK: number;
   #requestSequence = 0;
@@ -329,6 +330,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
     this.#checkpoint = options.checkpoint;
     this.modelId = options.checkpoint.modelId;
     this.modelVersion = options.checkpoint.modelVersion;
+    this.languageTags = Object.freeze([...options.checkpoint.languageTags]);
     this.#topK = topK;
   }
 
