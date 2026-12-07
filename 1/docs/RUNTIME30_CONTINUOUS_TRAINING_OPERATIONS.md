@@ -91,3 +91,8 @@ Los informes de evaluación del predictor neuronal identifican explícitamente `
 ## Abstención del motor estadístico ante perfiles incompletos — 2026-12-07
 
 El adaptador estadístico solo emite estado `candidate` y puntuación cuando el idioma solicitado existe realmente entre los candidatos del perfil verificado. Si el perfil carece de ese idioma, conserva la clasificación alternativa como contexto, pero la evidencia del idioma solicitado queda en `abstained`, sin reutilizar la puntuación del idioma mejor clasificado. Se añade una prueba con un perfil deliberadamente parcial para impedir que una clasificación alternativa se confunda con evidencia del idioma solicitado.
+
+
+## Verificación de derechos en la matriz de evaluación IA — 2026-12-07
+
+La versión `runtime30-ai-evaluation-ledger/1.1.0` exige metadatos estructurados de derechos para cada caso clasificado como `authorized-external`: identificador de fuente, referencias a las pruebas de licencia y origen, y SHA-256 del contenido. Solo admite CC0 1.0 exacto o dominio público con verificación explícita y jurisdicción. El ledger comprueba la presencia y el formato de esos campos, pero no descarga ni verifica por red los documentos enlazados; la auditoría del registro canónico de fuentes sigue siendo la autoridad para validar derechos. La etiqueta por sí sola ya no basta para que un caso externo cuente como evidencia elegible. Los casos sintéticos y los textos reales sin anotación siguen excluidos de aceptación lingüística.

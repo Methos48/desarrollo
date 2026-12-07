@@ -4,7 +4,7 @@
  */
 import { LANGUAGE_CATALOG } from "./language-catalog.js";
 
-export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.0.0" as const;
+export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.1.0" as const;
 export const RUNTIME30_AI_EVALUATION_DIMENSIONS = [
   "morphology", "syntax", "semantics", "pragmatics", "integration", "robustness",
 ] as const;
@@ -23,6 +23,26 @@ export type Runtime30AIEvaluationSourceClass =
   | "project-original" | "ai-original" | "authorized-external"
   | "synthetic-contract" | "real-unannotated";
 
+export type Runtime30AIExternalSourceAuthorization =
+  | {
+      readonly kind: "cc0";
+      readonly sourceId: string;
+      readonly license: "CC0-1.0";
+      readonly licenseProofRef: string;
+      readonly sourceProofRef: string;
+      readonly contentSha256: string;
+    }
+  | {
+      readonly kind: "public-domain";
+      readonly sourceId: string;
+      readonly license: "PUBLIC-DOMAIN";
+      readonly publicDomainVerified: true;
+      readonly rightsJurisdiction: string;
+      readonly licenseProofRef: string;
+      readonly sourceProofRef: string;
+      readonly contentSha256: string;
+    };
+
 export interface Runtime30AIEvaluationCase {
   readonly caseId: string;
   /** Exact catalogued BCP 47 tag. Base tags and variants are evaluated separately. */
@@ -30,6 +50,8 @@ export interface Runtime30AIEvaluationCase {
   readonly dimension: Runtime30AIEvaluationDimension;
   readonly scenario: Runtime30AIEvaluationScenario;
   readonly sourceClass: Runtime30AIEvaluationSourceClass;
+  /** Required structured rights provenance fields when sourceClass is authorized-external. */
+  readonly sourceAuthorization?: Runtime30AIExternalSourceAuthorization;
   readonly outcome: Runtime30AIEvaluationOutcome;
   readonly implementationStatus: Runtime30AIImplementationStatus;
   readonly runtimeExecutionStatus: Runtime30AIRuntimeStatus;
@@ -123,6 +145,28 @@ export function createRuntime30AIEvaluationReport(
         !["executed", "partial", "unavailable", "rejected"].includes(item.runtimeExecutionStatus) ||
         !["passed", "failed", "pending"].includes(item.technicalCiStatus)) {
       throw new Error("Evaluation case status is invalid.");
+    }
+    if (item.sourceClass === "authorized-external") {
+      const authorization = item.sourceAuthorization;
+      if (!authorization || !validText(authorization.sourceId) ||
+          !validText(authorization.licenseProofRef) || !validText(authorization.sourceProofRef) ||
+          !/^[a-f0-9]{64}$/u.test(authorization.contentSha256)) {
+        throw new Error("Authorized external evaluation cases require source identity, license proof, source proof and a SHA-256 content digest.");
+      }
+      if (authorization.kind === "cc0") {
+        if (authorization.license !== "CC0-1.0") {
+          throw new Error("External CC0 evaluation sources must declare the exact CC0-1.0 license.");
+        }
+      } else if (authorization.kind === "public-domain") {
+        if (authorization.license !== "PUBLIC-DOMAIN" || authorization.publicDomainVerified !== true ||
+            !validText(authorization.rightsJurisdiction)) {
+          throw new Error("Public-domain evaluation sources require explicit verification and a rights jurisdiction.");
+        }
+      } else {
+        throw new Error("Authorized external evaluation source rights class is invalid.");
+      }
+    } else if (item.sourceAuthorization !== undefined) {
+      throw new Error("Source authorization metadata is only valid for authorized-external evaluation cases.");
     }
     if (!Array.isArray(item.evidenceRefs) || item.evidenceRefs.length === 0 ||
         item.evidenceRefs.some((reference: string) => !validText(reference))) {

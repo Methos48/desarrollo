@@ -169,8 +169,30 @@ test("synthetic contract fixtures and unannotated real text never establish ling
   }
 });
 
-test("rights-verified authorized external cases may count only with all execution and CI gates",()=>{
-  const cases=completeTagCases("id").map(item=>({...item,sourceClass:"authorized-external"}));
+test("authorized external cases require structured CC0 or public-domain rights fields before they can count",()=>{
+  const authorization={
+    kind:"cc0",sourceId:"cc0-id-literary-source",license:"CC0-1.0",
+    licenseProofRef:"fixture:license-proof:cc0-1.0",
+    sourceProofRef:"fixture:source-proof:cc0",
+    contentSha256:"a".repeat(64),
+  };
+  const cases=completeTagCases("id").map(item=>({...item,sourceClass:"authorized-external",sourceAuthorization:authorization}));
+  assert.throws(()=>createRuntime30AIEvaluationReport(cases.map(item=>({...item,sourceAuthorization:undefined}))),
+    /require source identity, license proof, source proof and a SHA-256/);
+  assert.throws(()=>createRuntime30AIEvaluationReport(cases.map(item=>({...item,sourceAuthorization:{...authorization,license:"CC-BY-4.0"}}))),
+    /exact CC0-1.0 license/);
+  const publicDomainCases=completeTagCases("fa").map(item=>({...item,sourceClass:"authorized-external",sourceAuthorization:{
+    kind:"public-domain",sourceId:"pd-fa-source",license:"PUBLIC-DOMAIN",publicDomainVerified:true,
+    rightsJurisdiction:"United States",licenseProofRef:"fixture:license-proof:public-domain",
+    sourceProofRef:"fixture:source-proof:public-domain",contentSha256:"b".repeat(64),
+  }}));
+  assert.equal(createRuntime30AIEvaluationReport(publicDomainCases).units.find(item=>item.languageTag==="fa")?.eligiblePassingCases,30);
+  assert.throws(()=>createRuntime30AIEvaluationReport(publicDomainCases.map(item=>({...item,sourceAuthorization:{
+    ...item.sourceAuthorization,publicDomainVerified:false,
+  }}))),/explicit verification and a rights jurisdiction/);
+  assert.throws(()=>createRuntime30AIEvaluationReport(cases.map(item=>({...item,sourceAuthorization:{
+    ...authorization,contentSha256:"not-a-digest",
+  }}))),/SHA-256 content digest/);
   const report=createRuntime30AIEvaluationReport(cases);
   const unit=report.units.find(item=>item.languageTag==="id");
   assert.equal(unit?.passedCases,30);
