@@ -465,3 +465,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se añadieron `rightsJurisdiction: "United States"` a esos 89 registros. La política ahora exige esa declaración exacta además de la licencia individual, el indicador de verificación, el repositorio y el commit fijados.
 - Se añadió una regresión que rechaza una obra sin jurisdicción y verifica los 102 registros. No se amplió la afirmación a dominio público mundial: la base jurídica declarada sigue siendo Estados Unidos.
 - Esta es una mejora de seguridad/procedencia de la adquisición; no demuestra que los archivos hayan sido descargados ni que el entrenamiento se haya ejecutado. Pruebas aún pendientes de ejecución Node/CI.
+
+
+### Eliminación de jurisdicciones predeterminadas en los manifiestos de adquisición y entrenamiento — continuación 2026-12-07
+
+- La revisión posterior encontró que tanto el informe de adquisición como el manifiesto privado del trainer todavía podían sustituir una jurisdicción ausente por `United States`. Aunque el registro canónico ya exige jurisdicción por familia, ese fallback podía ocultar una regresión en la procedencia.
+- Ambos componentes ahora copian únicamente `source.rightsJurisdiction`; no inventan un valor por defecto. La política canónica sigue rechazando registros sin jurisdicción y el manifiesto contiene jurisdicción explícita para cada fuente autorizada.
+- Se añadió una prueba que inspecciona ambos caminos de salida, prohíbe el fallback y comprueba que todos los registros tengan jurisdicción declarada.
+- Cambio de procedencia y trazabilidad; no representa descargas ejecutadas, checkpoints producidos ni pruebas ejecutadas. Node/CI siguen pendientes.
