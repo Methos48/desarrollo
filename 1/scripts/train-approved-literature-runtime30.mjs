@@ -643,7 +643,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    specialistLayerStatuses,
    reconciliationStatus:engineResult.reconciliation.status
   });
-  probeSamples.delete(languageBase);
  }
  for(const exactLocaleTag of variantNeuralCheckpoint?.languageTags??[]){
   const resolution=resolveLanguageTag(exactLocaleTag);
@@ -678,6 +677,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    provenance:neuralEvidence.provenance
   });
  }
+ probeSamples.clear();
  if(profile.languageCount!==30||profile.totalRecords<sourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
  const runtimeEngineBundleLanguagesVerified=runtimeEngineBundleChecks.filter(item=>item.allThreeEnginesExecuted&&item.failureCount===0).length;
  const runtimeVariantNeuralLanguagesVerified=runtimeVariantNeuralChecks.length;
