@@ -387,6 +387,25 @@ test("aborts cooperative engine work after its independent deadline expires",asy
 });
 
 
+test("ignores inherited and accessor-backed neural engine properties without invoking getters",async()=>{
+  let getterCalls=0;
+  const inherited={
+    kind:"neural",modelId:"inherited-model",modelVersion:"0.1",
+    analyze:async()=>response("neural",[evidence("neural","candidate")]),
+  };
+  const prototype=Object.create(null);
+  Object.defineProperty(prototype,"neural",{get(){getterCalls++;return inherited;}});
+  const bundle=Object.assign(Object.create(prototype),{
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  });
+  assert.equal(Reflect.getOwnPropertyDescriptor(bundle,"neural"),undefined);
+  const result=await analyzeWithRuntime30Engines(bundle,request);
+  assert.equal(getterCalls,0);
+  assert.deepEqual(result.executedEngines,["statistical","linguistic-specialist"]);
+  assert.ok(result.unavailableEngines.includes("neural"));
+});
+
 test("does not activate an inherited neural engine from the bundle prototype",async()=>{
   const inheritedNeural={
     kind:"neural",modelId:"inherited-model",modelVersion:"0.1",
