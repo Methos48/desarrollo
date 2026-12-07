@@ -38,7 +38,7 @@ test("the dedicated private trainer acquires the exact allowlist and never write
   const trainer = await read("../scripts/train-approved-literature-runtime30.mjs");
   const acquisition = await read("../scripts/acquire-train-approved-literature-runtime30.mjs");
   assert.match(packageJson.scripts["train:approved-literature-runtime30"], /audit:runtime30-authorized-registry/u);
-  assert.match(packageJson.scripts["train:approved-literature-runtime30"], /train-approved-literature-runtime30.mjs/u);
+  assert.match(packageJson.scripts["train:approved-literature-runtime30"], /train-encrypted-approved-literature-runtime30.mjs/u);
   assert.match(trainer, /validateApprovedLiteratureRuntime30/u);
   assert.match(trainer, /auditRuntime30AuthorizedRegistry/u);
   assert.match(trainer, /OUTPUT_PATH_INSIDE_REPOSITORY/u);
