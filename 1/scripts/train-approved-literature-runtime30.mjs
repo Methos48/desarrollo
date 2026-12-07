@@ -289,8 +289,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    if(!canonicalSource||JSON.stringify(canonicalSource)!==JSON.stringify(source))fail("Source is not an exact entry of the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
    if(!assertApprovedTrainingSource(source))fail("Source rights/provenance validation failed.","SOURCE_NOT_ALLOWLISTED");
    if(!EXPECTED_LANGUAGES.includes(source.languageBase)||!source.iso6393)fail("Source language or ISO 639-3 code missing.","SOURCE_LANGUAGE_INVALID");
-   const license=source.collectionLicense??source.workLicense;
-   if(!license)fail("Source license missing.","SOURCE_LICENSE_MISSING");
+   const license=source.workLicense;
+   if(typeof license!=="string"||license.length===0)fail("Per-work source license missing.","SOURCE_LICENSE_MISSING");
+   if(acquired.license!==license)fail("Acquired text license does not match the exact per-work allowlist license for "+source.sourceId,"SOURCE_ACQUIRED_LICENSE_MISMATCH");
    const sampleCodePoints=Array.from(sample).length;
    if(sampleCodePoints<MIN_SOURCE_CODE_POINTS||sampleCodePoints>maxCodePoints||acquired.sampledCodePoints!==sampleCodePoints)fail("Sample length or provenance count mismatch for "+source.languageBase,"SOURCE_SAMPLE_SIZE_INVALID");
    languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
@@ -361,7 +362,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const currentSourceVersionIds=new Set(sourceRows.map(row=>{
   const source=allowedSources.get(row.sourceId);
   const license=source?.collectionLicense??source?.workLicense??"";
-  return row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16);
+  return row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
  }));
  const previousVersionIds=new Set([
   ...(previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"),
