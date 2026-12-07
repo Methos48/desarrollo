@@ -311,3 +311,10 @@ Commits: coordinador `812f7ac33dca1e5057ea245ae7e5586f37d7da2a`; pruebas `ce62ca
 
 **Validación pendiente:** cambios y tests confirmados en GitHub; no se ejecutaron Node/npm ni Actions en este entorno. Por tanto, todavía no se afirma que estas regresiones pasen en ejecución real.
 
+
+
+### Resiliencia de adquisición — ampliación de cuarentena HTTP
+- La adquisición por workers ahora distingue fallos transitorios agotados de errores permanentes: además de HTTP 5xx, HTTP 408 (timeout), 425 (too early) y 429 (rate limit) se aíslan por fuente después de agotar los reintentos del descargador.
+- Los errores 4xx permanentes (por ejemplo 404), las fallas de derechos/licencia, integridad, parseo y validación del runtime siguen deteniendo el proceso; no se convierten en éxitos ni se silencian.
+- Se añadió una regresión que verifica 408/425/429, conserva el orden de fallos y mantiene la adquisición exitosa de otras fuentes.
+- Cambio de código y test en commits consecutivos de main. La ejecución Node/npm/CI debe confirmar la suite; esta sesión no ejecutó el runtime localmente.
