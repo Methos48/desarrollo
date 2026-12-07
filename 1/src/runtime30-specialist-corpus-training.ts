@@ -213,6 +213,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
   }
   const languages = new Map<string, MutableLanguage>();
   const seenDocuments = new Set<string>();
+  const seenLanguageContent = new Set<string>();
 
   for (const document of documents) {
     if (!document || typeof document.sourceId !== "string" || !document.sourceId.trim() ||
@@ -227,8 +228,16 @@ export function trainRuntime30SpecialistCorpusProfiles(
     // One approved work can be split into several legitimate training
     // segments. Identify a document by source, language and exact text digest:
     // this preserves distinct segments while rejecting a repeated segment.
-    const documentId = document.sourceId + ":" + document.languageTag + ":" +
-      hashFeature(normalizeUnicodeCanonical(document.text, "NFC"));
+    const normalizedTextHash = hashFeature(normalizeUnicodeCanonical(document.text, "NFC"));
+    const languageContentId = document.languageTag + ":" + normalizedTextHash;
+    if (seenLanguageContent.has(languageContentId)) {
+      throw new TypeError("Duplicate specialist training content across sources.");
+    }
+    seenLanguageContent.add(languageContentId);
+    // Keep source identity in the document key for provenance, while the
+    // language/content guard above prevents copied text from inflating
+    // independent-document support across separately named works.
+    const documentId = document.sourceId + ":" + document.languageTag + ":" + normalizedTextHash;
     if (seenDocuments.has(documentId)) throw new TypeError("Duplicate specialist training document.");
     seenDocuments.add(documentId);
     let language: MutableLanguage | undefined = languages.get(document.languageTag);
