@@ -1,3 +1,5 @@
+> **Advertencia de procedencia (2026-12-07):** este informe corresponde a `jmpixelapp-jpg/desarrollo` y a workflows de ese repositorio. Se conserva como antecedente histórico; no demuestra adquisición, entrenamiento ni checkpoints en `Methos48/desarrollo`. Para el estado verificable del repositorio actual, consultar [RUNTIME30_EXECUTION_REPORT_2026-12-07.md](RUNTIME30_EXECUTION_REPORT_2026-12-07.md) y el runbook vigente.
+
 # RUNTIME-30 — informe de entrenamiento real y avance paralelo
 
 **Fecha:** 2026-12-07  

@@ -147,3 +147,42 @@ test("wires the private specialist pretraining checkpoint through the public thr
  assert.ok(distributional.every(item=>item.status==="candidate"||item.status==="abstained"));
  assert.ok(distributional.every(item=>item.provenance.includes("checkpoint-sha256:"+"e".repeat(64))));
 });
+
+test("forwards abort signals through exact-region and base-language neural routes",async()=>{
+ const accumulator=createCharacterNgramAccumulator();
+ addCharacterNgramRecord(accumulator,{
+  languageBase:"en",sourceLanguageCode:"eng",
+  text:"the quiet garden stands beside the old stone wall",
+  source:"abort-signal-integration-fixture",license:"project-owned"
+ });
+ const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
+ const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const baseCheckpoint=trainRuntime30NeuralModel([
+  {sourceId:"abort-base-en",languageTag:"en",text:"the base English neural sample"}
+ ],{
+  authorizedSourceIds:new Set(["abort-base-en"]),
+  manifestSha256:"d".repeat(64),epochs:1,embeddingSize:4,maxVocabulary:32
+ });
+ const regionalCheckpoint=trainRuntime30NeuralModel([
+  {sourceId:"abort-regional-en-US",languageTag:"en-US",text:"the regional American English sample"}
+ ],{
+  authorizedSourceIds:new Set(["abort-regional-en-US"]),
+  manifestSha256:"e".repeat(64),epochs:1,embeddingSize:4,maxVocabulary:32
+ });
+ const bundle=createRuntime30EngineBundle({
+  statistical:{profileJson,profileSha256:createHash("sha256").update(profileJson).digest("hex")},
+  neuralCheckpoint:baseCheckpoint,
+  variantNeuralCheckpoint:regionalCheckpoint
+ });
+ const neural=bundle.neural;
+ assert.ok(neural);
+ for(const languageTag of ["en-US","en-GB"]){
+  const controller=new AbortController();
+  controller.abort();
+  await assert.rejects(
+   ()=>neural.analyze({text:"the next word",languageTag,requestedLayers:["orthography"]},controller.signal),
+   error=>error?.code==="ENGINE_ABORTED",
+   "abort signal must reach the neural route selected for "+languageTag
+  );
+ }
+});

@@ -1,9 +1,10 @@
 # Autorización expresa del propietario — motor neuronal RUNTIME-30
 
-**Identificador:** `OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06`  
-**Fecha de aprobación:** 2026-12-06  
-**Ámbito exclusivo:** RUNTIME-30, carpeta `1/`, repositorio `jmpixelapp-jpg/desarrollo`.  
-**Estado (2026-12-07):** autorización concedida; entrenamiento privado v0.4.0 completado con corpus CC0/dominio público verificado en CI #47754018866. El entrenador admite reanudación incremental del bundle de los tres motores y el workflow contempla pull/push cifrado mediante secretos. Sin embargo, los logs de #47754018866 confirman que los tres secretos de almacenamiento estaban vacíos: esa ejecución entrenó desde cero y eliminó los checkpoints temporales. La persistencia remota real sigue pendiente de configurar y verificar. El almacén AES-256-GCM ahora comprueba que un repositorio GitHub de destino sea efectivamente privado antes de descargar o subir; las nuevas pruebas/CI están en curso.
+**Identificador:** `OWNER-RUNTIME30-NEURAL-TRAINING-METHOS48-2026-12-07`  
+**Fecha de aprobación:** 2026-12-07  
+**Ámbito exclusivo:** RUNTIME-30, carpeta `1/`, repositorio `Methos48/desarrollo`, rama `main`.  
+**Base de autorización:** instrucción expresa del propietario para este repositorio el 2026-12-07, aplicada junto con `OWNER-CC0-PD-TRAINING-2026-12-05` y el registro canónico vigente. Se permite entrenamiento estadístico y neuronal privado exclusivamente con las entradas ya presentes en la allowlist de 141 recursos.  
+**Estado de ejecución en Methos48/desarrollo:** adquisición y entrenamiento reales **no ejecutados ni acreditados**. El workflow `.github/workflows/runtime30-authorized-training.yml` (workflow ID `444052514`) es manual (`workflow_dispatch`); el historial consultado el 2026-12-07 contenía 49 ejecuciones, ninguna del workflow de entrenamiento privado. La CI técnica `47913957113` validó build, controles y pruebas, pero no descargó corpus ni entrenó. No se ha verificado la configuración de secretos ni la persistencia/rematerialización de checkpoints en este repositorio. Las cifras y workflows `#477xxxxx` citados en documentos históricos pertenecen a `jmpixelapp-jpg/desarrollo` y no son evidencia para este repositorio.
 
 ## 1. Autorización
 
@@ -12,22 +13,22 @@ El propietario autoriza expresamente diseñar, implementar, entrenar, ajustar, e
 La autorización incluye:
 - diseñar e implementar desde cero la arquitectura del modelo, encoder, segmentador/tokenizer propio, objetivos de entrenamiento, cabezas de tarea, optimizador, bucles de entrenamiento, inferencia, serialización y evaluación;
 - entrenar y ajustar parámetros propios mediante aprendizaje autosupervisado y/o multitarea;
-- utilizar para ese entrenamiento textos auténticos de **tantas fuentes externas como sean necesarias**, sin límite máximo de fuentes ni límite de una fuente por idioma, siempre que cada obra/recurso se verifique individualmente como CC0 1.0 o dominio público comprobable y se registre en la allowlist versionada `1/data/external-corpus/authorized-literature-sources-v1.json`;
+- utilizar para ese entrenamiento textos auténticos únicamente de las entradas existentes en `1/data/external-corpus/authorized-literature-sources-v1.json` (141 recursos en el corte inspeccionado), cada una verificada individualmente como CC0 1.0 o dominio público comprobable; no incorporar fuentes nuevas ni ampliar la allowlist por iniciativa propia;
 - crear y conservar de forma privada checkpoints, pesos, vocabularios/segmentaciones derivados, manifiestos, métricas y artefactos técnicos del modelo, con hashes, versiones y trazabilidad;
 - utilizar los datos propios/sintéticos del proyecto para pruebas de contratos, depuración y evaluación interna, identificándolos correctamente y sin presentarlos como corpus auténtico ni gold;
 - conectar el motor neuronal con los motores estadístico y lingüístico especializado mediante los contratos de `1/docs/RUNTIME30_ARQUITECTURA_TRES_MOTORES.md`.
 
-Esta autorización amplía expresamente el permiso anterior de RUNTIME-30, que cubría entrenamiento estadístico pero no neuronal. Para RUNTIME-30, el propietario autoriza agregar nuevas fuentes y repositorios sin solicitar una autorización adicional por cada fuente. El permiso no se extiende a otras áreas o proyectos.
+Esta autorización establece el alcance de entrenamiento neuronal propio en `Methos48/desarrollo`, rama `main`, carpeta `1/`. Para esta ejecución solo se utilizará la allowlist existente; no se agregarán fuentes, repositorios ni registros nuevos sin una instrucción posterior expresa del propietario. El permiso no se extiende a otras áreas o proyectos.
 
 ## 2. Fuentes y licencias
 
-Para entrenamiento estadístico y neuronal externo se permite ampliar la allowlist con cualquier cantidad de obras y recursos adicionales. Las 30 entradas iniciales son el punto de partida, no un techo. Cada entrada nueva debe superar las comprobaciones por obra: identidad, autoría, idioma/variante, edición, procedencia, jurisdicción, licencia, integridad y calidad/OCR.
+Para la ejecución autorizada en `Methos48/desarrollo` solo se admiten las 141 entradas que ya constan en la allowlist inspeccionada. La presencia de una fuente en un catálogo externo no la autoriza. No se ampliará la allowlist en esta ejecución. Cualquier ampliación futura requiere instrucción expresa del propietario y comprobaciones por obra: identidad, autoría, idioma/variante, edición, procedencia, jurisdicción, licencia, integridad y calidad/OCR.
 
 - Aceptar únicamente las obras cuya entrada individual haya sido verificada como CC0 1.0 o dominio público en la jurisdicción pertinente.
 - No dar por autorizada una colección completa por el mero hecho de que una obra de ella sea CC0/PD: cada obra/recurso debe tener evidencia propia de derechos y procedencia.
 - No usar material CC-BY, CC-BY-SA, CC-BY-NC, CC-BY-ND, licencias desconocidas o derechos no verificables. No usar traducciones/ediciones modernas protegidas.
-- La autorización del propietario ya cubre nuevas fuentes; no se requiere pedir permiso adicional por cada una. Sí es obligatorio incorporarlas a la allowlist versionada y completar la auditoría de licencia/procedencia antes de adquirirlas.
-- Tatoeba, Common Voice, Universal Dependencies, LitBank, StorySparkQA, CLDR como corpus y cualquier otra fuente deben evaluarse individualmente; quedan fuera hasta que se demuestre CC0 1.0 o dominio público verificable. No se aceptan automáticamente por nombre de corpus.
+- Para el trabajo actual no se incorporan fuentes nuevas. Una incorporación futura requiere una instrucción expresa del propietario, una entrada versionada y auditoría de licencia/procedencia antes de adquirirla.
+- Solo están admitidas las entradas exactas ya fijadas en la allowlist. Los 31 archivos Common Voice `sentence-collector.txt` que aparecen allí no autorizan otros archivos ni audio MDC; Tatoeba, Universal Dependencies, LitBank, StorySparkQA, CLDR como corpus y fuentes no registradas permanecen fuera. No se aceptan automáticamente por nombre de corpus.
 - Esta autorización no permite copiar ni adaptar código de terceros.
 
 ## 3. Implementación propia y exclusión de modelos de terceros
@@ -51,10 +52,10 @@ Se pueden usar herramientas generales de desarrollo y bibliotecas matemáticas/d
 
 ### Control técnico adicional de retención privada — 2026-12-07
 
-- El workflow `area-1-runtime30-licensed-literature-training.yml` solo intenta reanudar/publicar el bundle cuando están configurados conjuntamente `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`; si falta alguno de los tres, falla ante configuración parcial o entrena temporalmente desde cero si faltan todos.
-- Para endpoints GitHub Contents API, `runtime30-private-checkpoint-store.mjs` consulta primero los metadatos del repositorio y exige `private: true`. Si el repositorio es público, no puede verificarse o la consulta falla, se bloquea la transferencia antes de leer/escribir el blob.
-- El contenido transportado sigue cifrado con AES-256-GCM; el archivo descifrado se escribe con permisos privados fuera del repositorio. Esta protección no demuestra que el secreto/endpoint esté configurado: la ejecución #47754018866 mostró los tres secretos vacíos y no persistió checkpoints.
-- Commit de implementación: `5153c5641ae69b720c93872448955a690af868d3`; prueba de rechazo de repositorios públicos: `123c7c9cdd298a13e93a5fb0b7780be2a97de04e`. CI posterior todavía en ejecución.
+- El workflow vigente de este repositorio es `.github/workflows/runtime30-authorized-training.yml` (ID `444052514`) y se inicia manualmente mediante `workflow_dispatch`.
+- El script `scripts/run-runtime30-private-training-cycle.mjs` exige conjuntamente `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`; si falta cualquiera, detiene el ciclo antes de iniciar la adquisición.
+- La persistencia usa un destino GitHub separado que debe ser privado; el bundle se cifra con AES-256-GCM, se restaura para verificar su integridad y permanece fuera del repositorio público. No se debe guardar texto bruto, OCR, checkpoints claros, claves ni tokens en Git o logs.
+- En la inspección del 2026-12-07 no existía ninguna ejecución del workflow de entrenamiento en `Methos48/desarrollo`. No se conocen desde esta inspección los valores de los secretos y no se afirma que estén configurados; la persistencia remota sigue pendiente de una ejecución real y una restauración comprobada.
 
 ## 5. Reproducibilidad y evaluación obligatoria
 
@@ -91,8 +92,8 @@ Cada tanda de trabajo debe tocar más de un frente cuando sea técnicamente razo
 
 ## 8. Límites de esta autorización
 
-Esta aprobación permite el desarrollo y entrenamiento privado de los motores propios estadístico y neuronal con un número ilimitado de fuentes adicionales, sujeto a verificación individual CC0 1.0/dominio público y registro de procedencia. No garantiza comprensión completa, no equivale a certificación lingüística, no aprueba publicación de pesos y no elimina la obligación de verificar derechos por obra.
+Esta aprobación permite el desarrollo y entrenamiento privado de los motores propios estadístico y neuronal usando la allowlist vigente ya auditada de este repositorio. No autoriza ampliar esa lista por iniciativa propia. No garantiza comprensión completa, no equivale a certificación lingüística, no aprueba publicación de pesos y no elimina la obligación de verificar derechos por obra.
 
 ## 9. Registro y rendición de cuentas
 
-Mantener esta autorización como referencia canónica junto con `PROJECT_PERMISSIONS.md`, `AGENTS.md`, `1/docs/EXTERNAL_CORPUS_TRAINING_POLICY.md` y `1/docs/RUNTIME30_ARQUITECTURA_TRES_MOTORES.md`. Toda ejecución debe actualizar `1/ESTADO_Y_PROGRESO.md` y la bitácora técnica con commit, cambios, fuentes/artefactos utilizados, pruebas, resultados, limitaciones y siguiente trabajo. No declarar implementación, entrenamiento, integración o éxito de CI sin evidencia verificable.
+Mantener esta autorización junto con `1/docs/EXTERNAL_CORPUS_TRAINING_POLICY.md`, `1/data/external-corpus/authorized-literature-sources-v1.json`, `1/docs/RUNTIME30_PRIVATE_TRAINING_RUNBOOK_2026-12-07.md` y `1/docs/RUNTIME30_ARQUITECTURA_TRES_MOTORES.md`. Toda ejecución debe actualizar la bitácora técnica con commit, cambios, fuentes/artefactos utilizados, pruebas, resultados, limitaciones y siguiente trabajo. No declarar implementación, entrenamiento, integración o éxito de CI sin evidencia verificable.

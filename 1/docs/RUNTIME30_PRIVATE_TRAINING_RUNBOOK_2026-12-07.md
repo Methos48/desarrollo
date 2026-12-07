@@ -141,3 +141,11 @@ La adquisición concurrente sigue aislando únicamente fallos transitorios agota
 ### Ajuste final de pruebas del entrenador cifrado
 
 La suite detectó que una aserción aún esperaba el nombre del entrenador no cifrado, aunque el comando de producción ya utiliza `train-encrypted-approved-literature-runtime30.mjs`. Se actualizó la prueba para exigir el punto de entrada cifrado correcto. El cambio de prueba no altera el flujo de datos ni la política de corpus. La validación de CI del commit actualizado sigue pendiente.
+
+## Corte de ejecución en Methos48/desarrollo — 2026-12-07
+
+- Workflow de entrenamiento privado: `.github/workflows/runtime30-authorized-training.yml`, ID `444052514`, activo y configurado como `workflow_dispatch`.
+- Historial del repositorio en el corte inspeccionado: 49 ejecuciones; ninguna corresponde al workflow de entrenamiento privado. No hay evidencia de adquisición real ni de un nuevo entrenamiento estadístico, neuronal o especialista en este repositorio.
+- La CI `47913957113` sobre el commit `9d80b106e8ac0084b9c039a28930091f9eb0f3be` terminó en `success`: build/typecheck y 554 pruebas, 0 fallidas. Es una validación de código; no ejecutó el ciclo de entrenamiento.
+- El ciclo de entrenamiento requiere `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`. No se han inspeccionado ni confirmado los valores de esos secretos. La acción de GitHub disponible en esta sesión no permite iniciar `workflow_dispatch`; por tanto, no se declara adquisición, entrenamiento, checkpoint nuevo ni persistencia/recuperación.
+- Las 141 entradas siguen siendo el inventario de allowlist, no datos adquiridos en esta sesión. La matriz de locale exacto debe mantenerse separada del entrenamiento real y de la evaluación por variante.

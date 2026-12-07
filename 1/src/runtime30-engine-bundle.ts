@@ -85,13 +85,13 @@ class Runtime30NeuralCheckpointRouter implements Runtime30NeuralEngineContract {
       : options.base.modelVersion;
   }
 
-  async analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse> {
+  async analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse> {
     const resolution = resolveLanguageTag(request.languageTag);
     if (this.#regional && resolution.status === "catalogued" &&
         resolution.canonicalTag === request.languageTag &&
         this.#regionalTags.has(request.languageTag)) {
-      return this.#regional.analyze(request);
+      return this.#regional.analyze(request, signal);
     }
-    return this.#base.analyze(request);
+    return this.#base.analyze(request, signal);
   }
 }

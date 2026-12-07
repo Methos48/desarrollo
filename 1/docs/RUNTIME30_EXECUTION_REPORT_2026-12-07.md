@@ -3,12 +3,14 @@
 **Fecha del registro:** 2026-12-07  
 **Repositorio:** `Methos48/desarrollo`  
 **Rama:** `main`  
-**Ejecución CI de este repositorio:** no acreditada en esta sesión.  
+**CI técnica de este repositorio:** commit `9d80b106e8ac0084b9c039a28930091f9eb0f3be`, workflow `47913957113` en `success` (build/TypeScript y 554 pruebas PASS, 0 FAIL). Esta CI no ejecutó adquisición ni entrenamiento.  
 **Nota de procedencia:** las referencias históricas a workflows `#47754018866`, `#47634270618`, `#47763075665` y `#47763075720` apuntan a `jmpixelapp-jpg/desarrollo`; no son ejecuciones de `Methos48/desarrollo` y no deben usarse como prueba de compilación o tests de este repositorio.
 
-## Resultado confirmado
+## Métricas históricas externas — no acreditadas para Methos48/desarrollo
 
-El workflow ejecutó adquisición de las fuentes aprobadas, entrenamiento estadístico, entrenamiento del motor neuronal propio, preentrenamiento de perfiles especialistas, comprobación de consumo por runtime y eliminación de temporales. Los once pasos del job terminaron en `success`; no se generaron artefactos descargables.
+> **Advertencia de procedencia:** las cifras de esta sección proceden de un informe histórico asociado a `jmpixelapp-jpg/desarrollo`. Las referencias de ejecución en el material histórico no son ejecuciones del repositorio actual. No contabilizar aquí las fuentes, ejemplos, modelos o checkpoints como adquiridos o entrenados en `Methos48/desarrollo`.
+
+El material histórico describe una ejecución que afirma adquisición y entrenamiento de los tres motores. Esa ejecución no aparece en el historial de Actions de `Methos48/desarrollo`; sus métricas se conservan únicamente como antecedente externo y no demuestran actividad del repositorio actual.
 
 | Indicador | Resultado registrado |
 |---|---:|
@@ -473,3 +475,12 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Ambos componentes ahora copian únicamente `source.rightsJurisdiction`; no inventan un valor por defecto. La política canónica sigue rechazando registros sin jurisdicción y el manifiesto contiene jurisdicción explícita para cada fuente autorizada.
 - Se añadió una prueba que inspecciona ambos caminos de salida, prohíbe el fallback y comprueba que todos los registros tengan jurisdicción declarada.
 - Cambio de procedencia y trazabilidad; no representa descargas ejecutadas, checkpoints producidos ni pruebas ejecutadas. Node/CI siguen pendientes.
+
+## Registro verificable de Methos48/desarrollo — 2026-12-07
+
+- La inspección de Actions del repositorio encontró 49 ejecuciones en el corte consultado, con nombres `RUNTIME-30 verification` e `Import RUNTIME-30 folder 1`; no apareció ninguna ejecución de `RUNTIME-30 authorized private training` (workflow ID `444052514`).
+- Commit `a3f3ccd1d064d36e8bd56c2e44910c759a8a6d51`: CI `47913345974` terminó en `success` tras corregir una aserción obsoleta del descubridor.
+- Commit `9d80b106e8ac0084b9c039a28930091f9eb0f3be`: CI `47913957113` terminó en `success`; TypeScript/build y **554 pruebas aprobadas, 0 fallidas**. Incluye auditoría del registro, tres motores, runtime, corpus, integración, seguridad y ledger de evaluación.
+- Estas dos ejecuciones son verificaciones técnicas. No descargaron textos, no entrenaron los motores, no crearon nuevos checkpoints y no verificaron persistencia privada.
+- El workflow de entrenamiento actual es manual (`workflow_dispatch`) y requiere los tres secretos del almacén privado. En este entorno de trabajo no hay una acción disponible para despacharlo; no se afirma que haya sido iniciado ni que los secretos estén configurados.
+- El inventario de 141 entradas es una allowlist auditada por metadatos; no se cuenta como 141 fuentes adquiridas. La cobertura de fuentes por locale no equivale a entrenamiento independiente de 97 variantes.
