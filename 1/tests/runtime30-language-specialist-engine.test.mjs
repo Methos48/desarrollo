@@ -315,3 +315,34 @@ test("uses an exact regional specialist checkpoint before considering the base-l
  assert.ok(evidence.every(item=>item.payload.profileResolution==="exact-locale"));
  assert.ok(evidence.every(item=>item.provenance.includes("checkpoint-sha256:"+"b".repeat(64))));
 });
+
+test("rejects malformed private specialist checkpoint digests before analysis",()=>{
+ assert.throws(
+  ()=>new Runtime30LanguageDocumentSpecialistEngine({
+   corpusPretraining:trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"authorized-fixture-en",languageTag:"en",text:"A small approved fixture."},
+   ]),
+   corpusPretrainingSha256:"not-a-sha256",
+  }),
+  /64-character hexadecimal digest/,
+ );
+});
+
+test("rejects non-canonical and unknown language tags without invoking the linguistic runtime",async()=>{
+ let runtimeCalls=0;
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{runtimeCalls++;throw new Error("runtime must not be invoked");},
+ });
+ for(const languageTag of ["EN-us","en-XX","xx","pt_br"]){
+  const result=await engine.analyze({
+   text:"A short test sentence.",
+   languageTag,
+   requestedLayers:["morphology","syntax","semantics"],
+  });
+  assert.equal(result.engineVersion,"language-document-runtime@not-invoked",languageTag);
+  assert.equal(result.evidence.length,0,languageTag);
+  assert.ok(result.diagnostics.some(item=>item.includes("not an exact canonical")),languageTag);
+ }
+ assert.equal(runtimeCalls,0);
+});
+
