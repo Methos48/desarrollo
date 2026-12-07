@@ -342,6 +342,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok([...languageTotals.values()].every(total=>total.training+total.holdout>=4000&&total.training>total.holdout*2));
  assert.ok(report.sources.some(row=>row.trainingCodePoints<3000),"short individual works must contribute to the combined language training set");
  assert.equal(report.independentGoldValidation,false);
+ assert.ok(report.limitations.some(item=>item.includes("exact canonical locale tags")&&item.includes("not independently validated")));
+ assert.ok(report.variantNeuralTrainingSummary.runtimeIntegrated===true);
  assert.equal(report.productIncorporation,false);
  assert.equal(report.rawTextPersisted,false);
  assert.equal(report.rawTextPrinted,false);
