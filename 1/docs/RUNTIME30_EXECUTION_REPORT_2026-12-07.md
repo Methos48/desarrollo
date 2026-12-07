@@ -213,3 +213,13 @@ Se añadieron aserciones para los 18 locales exactos, nueve capas, salida privad
 ## Advertencia de atribución y estado de validación de Methos48 — 2026-12-07
 
 Las cifras y workflows de la primera parte del documento se originaron en `jmpixelapp-jpg/desarrollo`. Se conserva esa información como antecedente histórico, pero no es evidencia de ejecución del repositorio actual `Methos48/desarrollo`. Los commits de esta rama incorporan ahora el flujo de 18 perfiles especialistas regionales exactos y su composición para el runtime. El test de selección de perfil regional se añadió, pero ni build, typecheck ni la suite de pruebas de esta rama han sido ejecutados por el conector disponible; quedan pendientes de CI o ejecución local.
+
+## Integración del perfil regional en el motor especialista — actualización 2026-12-07
+
+La construcción del bundle de tres motores ahora compone el checkpoint especialista base (30 perfiles) con el checkpoint regional exacto (18 perfiles), generando un digest del perfil compuesto y entregándolo al motor lingüístico especialista. La selección existente del runtime prioriza el tag regional exacto y solo usa el perfil base como fallback; nunca toma prestado un perfil de una región hermana. Los motores estadístico y neuronal principales continúan en 30 perfiles base, por lo que no se declara entrenamiento neuronal regional.
+
+Se añadió una regresión directa para `pt-PT`: el runtime debe elegir el perfil exacto `pt-PT` antes de cualquier fallback. El reporte ahora expone 48 perfiles especialistas suministrados al runtime (30 base + 18 regionales), digest del perfil compuesto y la matriz regional con evaluación independiente pendiente.
+
+Commits de este bloque: `90a1c774` (entrenamiento especialista por locale), `a3d39312` (matriz de estado), `e62499c8` (pruebas de entrenamiento regional), `f3480945` (colisión de rutas), `3550d353` (documentación), `24a60aae` (integración al bundle), `0bb8d621` (prueba de selección regional), `aa8627ef` y `c80aea1e` (estado y assertions de runtime), `580d2b86` (corrección de procedencia del informe).
+
+**Validación:** estas pruebas se añadieron al repositorio, pero el conector no reporta ejecuciones Actions para estos commits. No se afirma que build, typecheck o suite hayan pasado.
