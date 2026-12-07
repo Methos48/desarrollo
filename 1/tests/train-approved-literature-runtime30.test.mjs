@@ -38,7 +38,7 @@ async function fakeValidation(_options,dependencies){
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
   const unit="Proyecto propio de prueba "+source.languageBase+" — परीक्षण 語言🙂. ";
-  const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase).length;
+  const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
   const perSourceTarget=Math.max(16,Math.ceil(4000/sourcesForLanguage));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
   await dependencies.onAcquiredSample(source,sample,{
@@ -55,7 +55,7 @@ async function fakeValidation(_options,dependencies){
  return {
   languagesRuntimeValidated:30,
   languagesWithTemporaryText:30,
-  worksAcquired:registry.sources.length,
+  worksAcquired:registry.sources.length-failedSourceIds.size,
   sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_429"},{sourceId:registry.sources[1].sourceId,languageBase:registry.sources[1].languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}],
   trainingPerformed:false,
   layerCoverage:{morphosyntax:{executedLanguages:0}}
