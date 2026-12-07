@@ -1,7 +1,7 @@
 /**
  * Generic third-party corpus entrypoints remain blocked. Dedicated RUNTIME-30
- * statistical and private-neural training pipelines may use only the exact
- * 30-source owner allowlist after per-work provenance/license verification.
+ * statistical and private-neural training pipelines may use only individually
+ * verified works recorded in the expandable, versioned owner allowlist.
  * This guard closes generic acquisition, persistence, processing, training and
  * product-integration entrypoints; it does not disable the dedicated trainers.
  */
