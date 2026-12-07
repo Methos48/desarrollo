@@ -293,3 +293,20 @@ test("abstains when only a sibling regional profile exists for a requested varia
  assert.equal(result.evidence.some(item=>item.sourceKind==="authorized-statistical-profile"),false);
  assert.ok(result.evidence.some(item=>item.layer==="morphology"&&item.status==="unavailable"));
 });
+
+test("uses an exact regional specialist checkpoint before considering the base-language fallback",async()=>{
+ const regional=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-pt-pt-a",languageTag:"pt-PT",text:"A rapariga chegou cedo à escola."},
+  {sourceId:"authorized-fixture-pt-pt-b",languageTag:"pt-PT",text:"O comboio parte da estação antiga."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:regional,corpusPretrainingSha256:"b".repeat(64)});
+ const result=await engine.analyze({
+  text:"A rapariga chegou cedo à escola.",languageTag:"pt-PT",
+  requestedLayers:["morphology","syntax","semantics"],
+ });
+ const evidence=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(evidence.length,3);
+ assert.ok(evidence.every(item=>item.payload.profileLanguageTag==="pt-PT"));
+ assert.ok(evidence.every(item=>item.payload.profileResolution==="exact-locale"));
+ assert.ok(evidence.every(item=>item.provenance.includes("checkpoint-sha256:"+"b".repeat(64))));
+});
