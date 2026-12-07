@@ -286,6 +286,18 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.variantSpecialistTrainingSummary.documentsTrained>0);
  assert.equal(report.variantSpecialistTrainingSummary.exactVariantTags.length,18);
  assert.equal(report.variantSpecialistTrainingSummary.layersTrained.length,9);
+ assert.equal(report.variantSpecialistTrainingSummary.localeCoverage.length,18);
+ assert.deepEqual(report.variantSpecialistTrainingSummary.localeCoverage.map(item=>item.languageTag),report.variantSpecialistTrainingSummary.exactVariantTags);
+ assert.ok(report.variantSpecialistTrainingSummary.localeCoverage.every(item=>
+  item.sourceCount>0&&item.documentCount>0&&item.codePointCount>0&&item.tokenCount>0&&item.sentenceCount>0&&
+  Object.keys(item.layers).length===9&&Object.values(item.layers).every(layer=>
+   Number.isSafeInteger(layer.observations)&&layer.observations>=0&&
+   Number.isSafeInteger(layer.distinctFeatureCount)&&layer.distinctFeatureCount>=0&&
+   Number.isSafeInteger(layer.retainedFeatureCount)&&layer.retainedFeatureCount>=0&&
+   typeof layer.featureCapacityReached==="boolean"&&Number.isSafeInteger(layer.truncatedFeatureObservations)
+  )
+ ));
+
  assert.ok(report.variantSpecialistCheckpointBytes>0);
  assert.match(report.variantSpecialistCheckpointSha256,/^[a-f0-9]{64}$/u);
  assert.equal(report.specialistRuntimeProfileLanguages,48);
