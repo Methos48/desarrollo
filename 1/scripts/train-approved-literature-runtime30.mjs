@@ -414,6 +414,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   layersTrained:variantSpecialistCorpusCheckpoint?.layersTrained??[],
   trainingMode:variantSpecialistCorpusCheckpoint?"exact-catalogued-locale-self-supervised-distributional-pretraining":"no-exact-catalogued-locale-training-data"
  };
+ const specialistRuntimeCorpusCheckpoint=variantSpecialistCorpusCheckpoint?Object.freeze({
+  ...specialistCorpusCheckpoint,
+  languagesTrained:specialistCorpusCheckpoint.languagesTrained+variantSpecialistCorpusCheckpoint.languagesTrained,
+  documentsTrained:specialistCorpusCheckpoint.documentsTrained+variantSpecialistCorpusCheckpoint.documentsTrained,
+  languages:Object.freeze([...specialistCorpusCheckpoint.languages,...variantSpecialistCorpusCheckpoint.languages])
+ }):specialistCorpusCheckpoint;
+ const specialistRuntimeCheckpointSha256=sha256(JSON.stringify(specialistRuntimeCorpusCheckpoint));
  variantSpecialistTrainingDocuments.length=0;
  if(specialistCorpusCheckpoint.languagesTrained!==30||specialistCorpusCheckpoint.layersTrained.length!==9||specialistCorpusCheckpoint.languages.some(language=>Object.values(language.layers).some(layer=>layer.observations===0)))fail("Specialist corpus pretraining did not cover all nine layers in all 30 languages.","SPECIALIST_CORPUS_TRAINING_INCOMPLETE");
  const specialistCheckpointJson=JSON.stringify(specialistCorpusCheckpoint,null,2)+"\n";
@@ -549,7 +556,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   });
   const engineBundle=createRuntime30EngineBundle({
    statistical:{profileJson,profileSha256,projectId:"runtime30-trained-bundle",documentId:"runtime30-"+languageBase,revision:1},
-   neuralCheckpoint
+   neuralCheckpoint,
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
   });
   const engineRequest=createRuntime30EngineRequest({
    text:probeText.slice(0,1500),
@@ -664,6 +673,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   variantSpecialistCheckpointPath:variantSpecialistCheckpointJson?variantSpecialistCheckpointPath:null,
   variantSpecialistCheckpointSha256,
   variantSpecialistCheckpointBytes,
+  specialistRuntimeCheckpointSha256,
+  specialistRuntimeProfileLanguages:specialistRuntimeCorpusCheckpoint.languagesTrained,
   checkpointBundlePath,
   checkpointBundleSha256,
   checkpointBundleBytes,
@@ -825,6 +836,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   variantSpecialistCheckpointPath:report.variantSpecialistCheckpointPath,
   variantSpecialistCheckpointSha256:report.variantSpecialistCheckpointSha256,
   variantSpecialistCheckpointBytes:report.variantSpecialistCheckpointBytes,
+  specialistRuntimeCheckpointSha256:report.specialistRuntimeCheckpointSha256,
+  specialistRuntimeProfileLanguages:report.specialistRuntimeProfileLanguages,
   neuralNewSourceCount:report.neuralNewSourceCount,
   neuralCheckpointSha256,
   neuralCheckpointBytes,
