@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {createHash} from "node:crypto";
+import {randomBytes} from "node:crypto";
 import {chmod,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -26,6 +26,9 @@ export function parsePrivateArtifactArgs(args){
  return {input,output,artifactId:values.get("artifact-id")};
 }
 export async function encryptPrivateArtifactFile(options,env=process.env){
+ if(!options||!outsideRepository(options.input)||!outsideRepository(options.output)||path.resolve(options.input)===path.resolve(options.output)){
+  fail("Private artifact input and output must be distinct files outside the Git repository.","OUTPUT_PATH_INSIDE_REPOSITORY");
+ }
  const encoded=env[KEY_ENV];
  if(typeof encoded!=="string"||!/^[A-Za-z0-9+/]{43}=$/u.test(encoded))fail(KEY_ENV+" must contain a base64-encoded 32-byte key.","ENCRYPTION_KEY_MISSING");
  const key=Buffer.from(encoded,"base64");
@@ -36,7 +39,7 @@ export async function encryptPrivateArtifactFile(options,env=process.env){
  const envelope=encryptRuntime30PrivateCheckpoint(plaintext,key,options.artifactId);
  const serialized=JSON.stringify(envelope)+"\n";
  await mkdir(path.dirname(options.output),{recursive:true,mode:0o700});
- const temporary=options.output+".tmp-"+createHash("sha256").update(options.artifactId).digest("hex").slice(0,12);
+ const temporary=options.output+".tmp-"+randomBytes(8).toString("hex");
  try{
   await writeFile(temporary,serialized,{flag:"wx",mode:0o600});
   await chmod(temporary,0o600);
