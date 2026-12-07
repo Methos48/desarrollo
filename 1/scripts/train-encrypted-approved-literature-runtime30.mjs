@@ -117,7 +117,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       );
     }
     const progress = dependencies.trainingDependencies?.onProgress ?? (event => {
-      process.stderr.write(JSON.stringify({ type: "runtime30-training-progress", ...event }) + "\\n");
+      process.stderr.write(JSON.stringify({ type: "runtime30-training-progress", ...event }) + "\n");
     });
     const result = await (dependencies.trainImpl ?? trainApprovedLiteratureRuntime30)(
       trainingOptions,
