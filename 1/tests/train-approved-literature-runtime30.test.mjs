@@ -396,6 +396,19 @@ test("only exact owner-listed sources enter the trainer",async()=>{
   }
  }),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
+test("rejects permanent source failures even when the source ID is allowlisted",async()=>{
+ const root=await temporaryDirectory();
+ await assert.rejects(()=>trainApprovedLiteratureRuntime30({
+  outputPath:path.join(root,"invalid-failure-profile.json"),
+  reportPath:path.join(root,"invalid-failure-profile.report.json"),
+  maxCodePoints:4000
+ },{
+  validateImpl:async(options,dependencies)=>({
+   ...await fakeValidation(options,dependencies),
+   sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_404"}]
+  })
+ }),{code:"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID"});
+});
 test("refuses to overwrite an existing private profile without an explicit flag",async()=>{
  const root=await temporaryDirectory();
  const outputPath=path.join(root,"existing-profile.json");
