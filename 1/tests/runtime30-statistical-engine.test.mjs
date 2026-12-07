@@ -141,7 +141,7 @@ test("abstains when the requested language is absent from a partial statistical 
   source:"project-owned-fixture",license:"project-owned",
  });
  const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
- const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const profileJson=JSON.stringify(profile,null,2)+"\n";
  const profileSha256=createHash("sha256").update(profileJson).digest("hex");
  const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
  const result=await engine.analyze({
