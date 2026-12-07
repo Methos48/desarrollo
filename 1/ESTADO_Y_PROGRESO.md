@@ -4,7 +4,7 @@
 - Los fallos se agregan por grupo sin permitir que un pase duplicado oculte un caso fallido. Los casos sintéticos y el texto real sin anotación siguen excluidos de cobertura lingüística aceptada.
 - Se indexan los casos por celda una sola vez para evitar volver a recorrer el conjunto completo por cada dimensión/escenario.
 - Se añadió una regresión que combina un fallo de sintaxis con el resto de casos aprobados y verifica que la cobertura de sintaxis y del escenario ordinario no se infle.
-- Commits: `03f8882` (cálculo exacto) y `1779672` (regresión).
+- Commits: `03f8882` (cálculo exacto), `1779672` (regresión) y `0268fff` (estrechamiento de tipos explícito para TypeScript).
 - Los documentos de permisos requeridos `AGENTS.md` y `PROJECT_PERMISSIONS.md` siguen sin estar en la raíz. No se ejecutó adquisición ni entrenamiento. Build, pruebas y CI no se han ejecutado en este entorno.
 
 ---
