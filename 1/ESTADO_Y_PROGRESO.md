@@ -1,3 +1,14 @@
+## 2026-12-07 — auditoría exacta de disponibilidad por variante
+
+- Se añadió `scripts/audit-runtime30-variant-source-coverage.mjs` y su suite `tests/runtime30-variant-source-coverage.test.mjs`. El informe cruza la allowlist ya auditada con las 97 etiquetas BCP 47 del catálogo y no permite que una fuente del idioma base cuente como fuente de una variante regional.
+- Inspección reproducible de los registros actuales: 141 obras/fuentes en la allowlist, 30/30 idiomas base con fuentes autorizadas y 47/97 etiquetas del catálogo con al menos una fuente de locale exacto. Para las variantes: 18/67 con fuente exacta y 49/67 sin fuente exacta. El tag base `zh` también carece de una entrada de locale exacta, aunque existen fuentes base `zh` con locales `zh-CN`/`zh-Hans`/`zh-Hant`; no se extrapolan como fuente exacta `zh`.
+- Estos contadores describen **disponibilidad en la allowlist**, no descarga efectiva, texto adquirido, entrenamiento, integración ni evaluación. Las fuentes de locales adicionales no catalogados tampoco se cuentan como cobertura de las 97 etiquetas.
+- Se incorporaron `audit:runtime30-variant-source-coverage` y `test:runtime30-variant-source-coverage`; `verify:runtime30-all` ahora incluye la auditoría y regresión exacta de variantes.
+- Commits: `3b39a11` (auditoría), `4c28aeb` (pruebas), `5ff7171` (integración npm).
+- Brecha de seguridad detectada que debe cerrarse antes de considerar checkpoints protegidos: el entrenador actual escribe snapshots JSON privados sin cifrar; existe cifrado AES-256-GCM y transporte cifrado en utilidades separadas, pero el entrenador no los aplica automáticamente a sus salidas ni al flujo de reanudación. No se debe interpretar `checkpointMustRemainPrivate` como cifrado en reposo. La integración de cifrado obligatorio y recuperación cifrada es el siguiente bloqueo de seguridad.
+- No se ejecutó Node/npm en esta sesión: el auditor y sus tests están implementados, pero la ejecución real de las pruebas y la adquisición/entrenamiento siguen pendientes.
+
+---
 ## 2026-12-07 — cierre de brechas de pruebas del paquete importado y verificación integral
 
 - Se corrigieron dos suites que asumían archivos en la raíz del repositorio (`PROJECT_PERMISSIONS.md`, `AGENTS.md` y un workflow raíz) que no existen en este repositorio, donde el proyecto vive únicamente en `1/`. Ahora verifican la política, el registro, el entrenador y la documentación realmente versionados dentro de la carpeta de trabajo.
