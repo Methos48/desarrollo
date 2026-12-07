@@ -497,3 +497,39 @@ test("preserves the per-work public-domain license instead of relabeling it CC0"
  assert.match(script,/license:item\.license/u);
  assert.doesNotMatch(script,/license:"CC0-1\.0",sourceUrl:mcmUrl\(source\)/u);
 });
+
+test("blocks a disallowed redirect before requesting its destination",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect fixture",100,{
+  fetchImpl:async(url,options)=>{
+   calls++;
+   assert.equal(options.redirect,"manual");
+   return {ok:false,status:302,headers:{get:()=> "https://example.invalid/collect"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,1);
+});
+test("follows only explicitly validated HTTPS redirects within the source host allowlist",async()=>{
+ const requested=[];
+ const bytes=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect fixture",100,{
+  fetchImpl:async(url,options)=>{
+   requested.push({url,redirect:options.redirect});
+   if(requested.length===1)return {ok:false,status:302,headers:{get:()=>"/owner/repo/pinned.txt"}};
+   return {ok:true,status:200,url,arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async()=>{}
+ });
+ assert.equal(new TextDecoder().decode(bytes),"approved text");
+ assert.deepEqual(requested,[
+  {url:"https://raw.githubusercontent.com/owner/repo/file.txt",redirect:"manual"},
+  {url:"https://raw.githubusercontent.com/owner/repo/pinned.txt",redirect:"manual"}
+ ]);
+});
+test("rejects credential-bearing source URLs",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://user:pass@raw.githubusercontent.com/owner/repo/file.txt","credential fixture",100,{
+  fetchImpl:async()=>{calls++;throw new Error("must not request");}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,0);
+});
