@@ -50,7 +50,7 @@ async function fakeValidation(_options,dependencies){
    rawSha256:hash("raw:"+source.sourceId),
    textSha256:hash(sample),
    rawBytes:sample.length*2,
-   license:source.collectionLicense??source.workLicense,
+   license:source.workLicense??source.collectionLicense,
    sourceUrl:"https://example.invalid/"+source.sourceId,
    proofUrl:"https://example.invalid/rights/"+source.sourceId,
    ocr:source.languageBase==="id"?{engine:"test-fixture",unreviewed:true}:null,
@@ -521,4 +521,23 @@ test("private output transaction rejects duplicate targets before writing",async
  await assert.rejects(()=>writePrivateFilesTransaction([
   {target,content:"one"},{target,content:"two"}
  ]),{code:"OUTPUT_PATH_COLLISION"});
+});
+
+test("rejects acquired text when its per-work license differs from the owner allowlist",async()=>{
+ const root=await temporaryDirectory();
+ const target=registry.sources.find(source=>source.sourceType==="cc0-repository-file");
+ assert.ok(target);
+ await assert.rejects(()=>trainApprovedLiteratureRuntime30({
+  outputPath:path.join(root,"license-mismatch.json"),
+  reportPath:path.join(root,"license-mismatch.report.json"),
+  maxCodePoints:4000
+ },{
+  validateImpl:async(options,dependencies)=>fakeValidation(options,{
+   ...dependencies,
+   onAcquiredSample:async(source,sample,acquired)=>dependencies.onAcquiredSample(
+    source,sample,
+    source.sourceId===target.sourceId?{...acquired,license:"CC0-1.0"}:acquired
+   )
+  })
+ }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
 });
