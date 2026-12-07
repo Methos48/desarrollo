@@ -171,3 +171,27 @@ Commits en `Methos48/desarrollo/main`:
 - `66f57af6` — regresiones de cobertura y estado por variante.
 
 **Verificación de esta modificación:** los blobs publicados fueron recuperados y comparados con los commits. No hay ejecuciones de GitHub Actions asociadas a estos commits en el repositorio destino; por tanto, build y pruebas de esta modificación quedan pendientes de ejecución. La última evidencia de entrenamiento real de corpus sigue siendo el workflow documentado anteriormente, no esta modificación de reporte.
+
+## Seguridad de checkpoints y corrección de procedencia — continuación 2026-12-07
+
+### Motor neuronal / persistencia privada
+
+Se añadió `src/runtime30-private-checkpoint-crypto.ts`, una primitiva de cifrado autenticado AES-256-GCM para bytes de checkpoints propios. Incluye IV aleatorio de 96 bits, etiqueta de autenticación, AAD ligada al identificador estable del artefacto, hash SHA-256 del texto claro y límites de tamaño. La clave de 32 bytes se suministra externamente y nunca forma parte del sobre cifrado. Se exportó desde `src/index.ts`.
+
+Se añadió `scripts/encrypt-runtime30-private-artifacts.mjs` para cifrar archivos privados fuera del repositorio mediante `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` (base64 de 32 bytes). El comando crea el destino con permisos restrictivos y no imprime la clave ni el contenido. Ejemplo de uso después de compilar:
+
+```sh
+RUNTIME30_CHECKPOINT_ENCRYPTION_KEY="$RUNTIME30_CHECKPOINT_ENCRYPTION_KEY" node scripts/encrypt-runtime30-private-artifacts.mjs --input=/ruta-privada/checkpoint.json --output=/ruta-privada/checkpoint.enc.json --artifact-id=runtime30-neural-v1
+```
+
+Pruebas nuevas: round-trip, clave incorrecta, sustitución de ID, manipulación del ciphertext, validación de argumentos y permisos del archivo. **La primitiva y el comando ya están añadidos, pero todavía no están conectados automáticamente al entrenador principal ni al proceso de reanudación**; hasta completar ese cableado, el entrenador anterior sigue escribiendo checkpoints privados en formato JSON sin cifrar. No se debe confundir la disponibilidad de cifrado con el cifrado efectivo de todos los checkpoints.
+
+### Motor lingüístico especializado
+
+Se corrigió el marcador de procedencia de la evidencia de preentrenamiento estadístico: ahora declara `authorized-statistical-profile`, coincidiendo con el contrato y las pruebas del motor. El contenido sigue etiquetado como observación distributiva auto-supervisada; no se convierte en análisis morfológico, sintáctico ni semántico validado.
+
+### Integración y evaluación
+
+Los nuevos tests de cifrado y las regresiones del motor especializado se incorporan a la detección automática de suites `.test.mjs` del ejecutor del proyecto. No se ha podido ejecutar todavía `npm run typecheck`, `npm run build` ni el runner de pruebas en el entorno GitHub conectado. Por tanto, los cambios están publicados, pero su estado de validación queda pendiente.
+
+Commits de esta continuación: `28f20e34`, `f5a41371`, `5962bb37`, `fbdbe17c`, `ea13cc04`, `83650b05`, `74bfed48`.
