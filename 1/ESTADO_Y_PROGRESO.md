@@ -1,3 +1,11 @@
+## 2026-12-07 — evaluación independiente de los 97 tags
+
+- Se amplió la matriz de evaluación para comprobar por separado los 30 idiomas base y las 67 variantes regionales. El caso cubre las 30 unidades base y confirma que las variantes permanecen pendientes si no tienen sus propios casos exactos; ninguna hereda aceptación del idioma base.
+- Se integró `tests/runtime30-ai-evaluation-ledger.test.mjs` en `verify:runtime30-all`, para que la matriz de aceptación de evaluación forme parte de la verificación completa y no quede como prueba aislada.
+- Commits: `ec7f942` (prueba de independencia base/variantes), `3f58da8` (integración en verificación).
+- La prueba usa casos de evaluación de fixture para verificar reglas del ledger. No declara validez lingüística real, adquisición ni entrenamiento. La cobertura real de evaluación sigue dependiendo de evidencia por tag, ejecución y CI.
+
+---
 ## 2026-12-07 — integración multilingüe y límites Unicode de evidencia
 
 - Se añadió una prueba de integración que ejecuta los tres contratos de motor a través del orquestador para cada uno de los 30 tags base del catálogo. Verifica que la evidencia conserva el idioma solicitado, que se ejecutan los tres motores y que no se produce deriva de locale en el límite de integración.
