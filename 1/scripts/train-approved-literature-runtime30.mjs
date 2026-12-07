@@ -4,7 +4,7 @@ import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModel,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfiles,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -474,7 +474,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-source; one contiguous center window per interleaved source block; source and block boundaries preserved"}));
  const neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
   ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
-  :trainRuntime30NeuralModel(selectedNeuralDocuments,{
+  :trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
    authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
    manifestSha256:provenanceSha256,
    seed:30120626,
@@ -494,7 +494,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,Math.min(15_000,Math.max(4_000,maxCodePoints)))
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const variantNeuralCheckpoint=variantNeuralSample.documents.length>0
-  ?trainRuntime30NeuralModel(variantNeuralSample.documents,{
+  ?await trainRuntime30NeuralModelInWorker(variantNeuralSample.documents,{
    authorizedSourceIds:new Set(variantNeuralSample.documents.map(document=>document.sourceId)),
    manifestSha256:provenanceSha256,
    seed:30120627,
@@ -542,14 +542,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
   specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining"}));
-  specialistCorpusCheckpoint=trainRuntime30SpecialistCorpusProfiles(deduplicated.documents);
+  specialistCorpusCheckpoint=await trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents);
   specialistTrainingMode=previousCheckpointBundle?"full-corpus-rebuild-after-source-expansion":"initial-full-corpus-rebuild";
  }
  specialistTrainingDocuments.length=0;
  const deduplicatedVariantSpecialist=deduplicateSpecialistTrainingDocuments(variantSpecialistTrainingDocuments);
  specialistDuplicateSegmentsSkipped+=deduplicatedVariantSpecialist.duplicatesSkipped;
  const variantSpecialistCorpusCheckpoint=deduplicatedVariantSpecialist.documents.length>0
-  ?trainRuntime30SpecialistCorpusProfiles(deduplicatedVariantSpecialist.documents)
+  ?await trainRuntime30SpecialistCorpusProfilesInWorker(deduplicatedVariantSpecialist.documents)
   :null;
  const variantSpecialistTrainingSummary={
   languagesTrained:variantSpecialistCorpusCheckpoint?.languagesTrained??0,
