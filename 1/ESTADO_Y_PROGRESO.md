@@ -1,3 +1,12 @@
+## 2026-12-07 — cancelación cooperativa de motores lentos
+
+- Se amplió el contrato común de los motores estadístico, neuronal y lingüístico para aceptar un `AbortSignal` opcional.
+- El orquestador crea una señal independiente por motor y la aborta cuando vence su plazo. Los motores propios ahora comprueban la cancelación al entrar; los motores/implementaciones asíncronas que cooperan pueden detener descargas o trabajo pendiente en vez de seguir consumiendo recursos tras el timeout.
+- Se añadió una regresión que verifica que el timeout de un motor activa su señal de cancelación y conserva los resultados de los otros motores.
+- Commits: `17a5ef0` (contrato), `97f6f3b` (orquestador), `5037477` (estadístico), `39aade5` (neuronal), `6f32e31` (lingüístico), `d9e46d6` (prueba).
+- Limitación: el `AbortSignal` permite cancelación cooperativa; no puede interrumpir código síncrono que no consulte la señal. La prueba está incorporada, pero el build/test del commit aún debe ejecutarse en Node/CI.
+
+---
 ## 2026-12-07 — trazabilidad de evidencia de evaluación
 
 - El ledger ahora informa `eligiblePassingCases` por idioma/variante, separado de `passedCases`. Un caso puede haber terminado con outcome `pass` y, aun así, no contar para aceptación lingüística si es fixture contractual, texto real sin anotación, no fue ejecutado realmente o no pasó CI.
