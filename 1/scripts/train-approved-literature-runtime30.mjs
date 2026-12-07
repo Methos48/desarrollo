@@ -397,7 +397,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"neural-training-completed",languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood}));
  neuralHoldoutDocuments.length=0;
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
-  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,Math.min(300_000,Math.max(30_000,maxCodePoints*3)))
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,Math.min(15_000,Math.max(4_000,maxCodePoints)))
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const variantNeuralCheckpoint=variantNeuralSample.documents.length>0
   ?trainRuntime30NeuralModel(variantNeuralSample.documents,{
@@ -406,8 +406,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    seed:30120627,
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
-   embeddingSize:8,
-   maxVocabulary:NEURAL_MAX_VOCABULARY
+   embeddingSize:4,
+   maxVocabulary:2048
   })
   :null;
  const variantNeuralHoldoutEvaluation=variantNeuralCheckpoint
