@@ -213,6 +213,7 @@
     "test:runtime30-variant-source-coverage": "npm run build && node --test tests/runtime30-variant-source-coverage.test.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.19.3",
     "typescript": "^5.9.3"
   },
   "engines": {
