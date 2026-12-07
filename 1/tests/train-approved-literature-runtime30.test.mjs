@@ -541,3 +541,31 @@ test("rejects acquired text when its per-work license differs from the owner all
   })
  }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
 });
+
+test("enforces the exact per-work license for every authorized corpus family",async()=>{
+ const families=[...new Set(registry.sources.map(source=>source.sourceType))];
+ assert.deepEqual(families.sort(),[
+  "cc0-repository-file",
+  "commons-public-domain-scan",
+  "common-voice-sentence-collector",
+  "project-gutenberg"
+ ].sort());
+ for(const family of families){
+  const root=await temporaryDirectory();
+  const target=registry.sources.find(source=>source.sourceType===family);
+  assert.ok(target);
+  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
+   outputPath:path.join(root,"license-mismatch-"+family+".json"),
+   reportPath:path.join(root,"license-mismatch-"+family+".report.json"),
+   maxCodePoints:4000
+  },{
+   validateImpl:async(options,dependencies)=>fakeValidation(options,{
+    ...dependencies,
+    onAcquiredSample:async(source,sample,acquired)=>dependencies.onAcquiredSample(
+     source,sample,
+     source.sourceId===target.sourceId?{...acquired,license:"UNAUTHORIZED-LICENSE-MISMATCH"}:acquired
+    )
+   })
+  }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
+ }
+});
