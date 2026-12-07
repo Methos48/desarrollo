@@ -24,7 +24,7 @@ function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assi
 /** Run independent source acquisitions with a bounded worker pool.
  * Only transient upstream HTTP 5xx failures are quarantined per source; rights,
  * integrity, parsing and runtime-validation failures remain fatal. */
-async function mapSourcesWithConcurrency(sources,concurrency,worker){
+export async function mapSourcesWithConcurrency(sources,concurrency,worker){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
  }
