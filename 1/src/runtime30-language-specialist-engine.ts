@@ -321,9 +321,18 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       if (!requested.has(layer)) continue;
       const stored = profile.layers[layer];
       const current = observedLanguage.layers[layer];
-      const storedHashes = new Set(stored.features.map(item => item.keyHash));
-      const matches = current.features.filter(item => storedHashes.has(item.keyHash));
-      const status: Runtime30Evidence["status"] = matches.length > 0 ? "candidate" : "abstained";
+      const storedByHash = new Map(stored.features.map(item => [item.keyHash,item]));
+      const matches = current.features.flatMap(item => {
+        const learned = storedByHash.get(item.keyHash);
+        return learned ? [{observed:item,learned}] : [];
+      });
+      const observedFeatureCount = current.features.length;
+      const matchedFeatureCount = matches.length;
+      const matchedFeatureCoverage = observedFeatureCount===0?0:matchedFeatureCount/observedFeatureCount;
+      const matchedOccurrenceCount = matches.reduce((sum,item)=>sum+item.observed.occurrences,0);
+      const matchedProfileOccurrenceSupport = matches.reduce((sum,item)=>sum+item.learned.occurrences,0);
+      const matchedProfileDocumentSupport = matches.reduce((sum,item)=>sum+item.learned.documentSupport,0);
+      const status: Runtime30Evidence["status"] = matchedFeatureCount > 0 ? "candidate" : "abstained";
       output.push({
         evidenceId: "specialist:distributional:" + layer + ":" + requestSequence,
         engine: "linguistic-specialist",
@@ -335,13 +344,23 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           evidenceKind: "self-supervised-distributional-observation",
           profileLanguageTag: profile.languageTag,
           profileResolution,
-          matchedFeatureCount: matches.length,
-          inputFeatureCount: current.features.length,
+          matchedFeatureCount,
+          inputFeatureCount: observedFeatureCount,
+          matchedFeatureCoverage,
+          matchedObservedOccurrences: matchedOccurrenceCount,
+          matchedProfileOccurrenceSupport,
+          matchedProfileDocumentSupport,
           profileFeatureCount: stored.features.length,
           profileSourceCount: profile.sourceCount,
           profileDocumentCount: profile.documentCount,
-          featureHashes: matches.map(item => item.keyHash),
-          interpretation: "Unlabelled corpus co-occurrence only; not a morphology, syntax, semantic, pragmatic, idiom or cultural parse.",
+          featureHashes: matches.map(item => item.observed.keyHash),
+          interpretation: "Unlabelled corpus co-occurrence only; coverage and support are descriptive overlap statistics, not a morphology, syntax, semantic, pragmatic, idiom or cultural parse.",
+          metricDefinitions: {
+            matchedFeatureCoverage: "matched distinct observed feature hashes divided by all distinct observed feature hashes",
+            matchedObservedOccurrences: "occurrences of matched features in the current input",
+            matchedProfileOccurrenceSupport: "training-corpus occurrences associated with matched feature hashes",
+            matchedProfileDocumentSupport: "training documents containing matched feature hashes"
+          },
           scoreCalibrated: false,
         },
         scoreMeaning: "count of matching SHA-256 feature keys; not a probability, correctness score, or linguistic confidence",
