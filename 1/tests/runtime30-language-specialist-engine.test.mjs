@@ -414,3 +414,20 @@ test("rejects non-canonical and unknown language tags without invoking the lingu
  assert.equal(runtimeCalls,0);
 });
 
+test("honors cancellation raised while the injected document runtime is executing",async()=>{
+ const controller=new AbortController();
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{
+   controller.abort();
+   return {status:"unavailable"};
+  },
+ });
+ await assert.rejects(
+  ()=>engine.analyze({
+   text:"A short sentence.",
+   languageTag:"en",
+   requestedLayers:["syntax"],
+  },controller.signal),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
