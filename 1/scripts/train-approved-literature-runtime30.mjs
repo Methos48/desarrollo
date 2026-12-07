@@ -565,6 +565,21 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
   holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
   holdoutLanguageTags:variantNeuralHoldoutEvaluation?.perLanguage.map(item=>item.languageTag)??[],
+  holdoutByLocale:(variantNeuralHoldoutEvaluation?.perLanguage??[]).map(item=>{
+   const vocabulary=variantNeuralVocabularyCoverage?.perLanguage.find(row=>row.languageTag===item.languageTag);
+   return {
+    languageTag:item.languageTag,
+    examples:item.examples,
+    meanNegativeLogLikelihood:item.meanNegativeLogLikelihood,
+    nextCodePointTop1Accuracy:item.nextCodePointTop1Accuracy,
+    codePoints:vocabulary?.codePoints??0,
+    unknownCodePoints:vocabulary?.unknownCodePoints??0,
+    codePointCoverage:vocabulary?.codePointCoverage??null,
+    distinctCodePoints:vocabulary?.distinctCodePoints??0,
+    unknownDistinctCodePoints:vocabulary?.unknownDistinctCodePoints??0,
+    distinctCodePointCoverage:vocabulary?.distinctCodePointCoverage??null
+   };
+  }),
   holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
   holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.codePointCoverage??null,
   trainingMode:variantNeuralCheckpoint?"separate-exact-catalogued-locale-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
