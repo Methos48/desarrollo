@@ -108,7 +108,7 @@ export class Runtime30CharacterNgramStatisticalEngine implements Runtime30Statis
         engineVersion: this.#session.profile.schemaVersion,
         languageTag: request.languageTag,
         layer: "orthography",
-        status: "candidate",
+        status: requestedCandidate ? "candidate" : "abstained",
         payload: {
           candidates: result.candidates,
           requestedLanguage: {
@@ -130,10 +130,14 @@ export class Runtime30CharacterNgramStatisticalEngine implements Runtime30Statis
           calibrated: false,
           languageAssignmentProduced: false,
         },
-        ...(top.logLikelihoodScore === null ? {} : { score: top.logLikelihoodScore }),
-        scoreMeaning: "weighted mean log-likelihood of hashed Unicode character n-grams; not a probability or calibrated confidence",
+        ...(requestedCandidate?.logLikelihoodScore === null || requestedCandidate === undefined
+          ? {} : { score: requestedCandidate.logLikelihoodScore }),
+        scoreMeaning: "requested-language weighted mean log-likelihood of hashed Unicode character n-grams; not a probability or calibrated confidence",
         sourceKind: "authorized-statistical-profile",
         provenance: [result.profile.modelSha256, result.profile.manifestSha256],
+        ...(requestedCandidate ? {} : {
+          abstentionReason: "Requested language is absent from the verified statistical profile; the top-ranked alternative is not evidence for the requested language.",
+        }),
       }] : [],
       diagnostics: [...result.warnings],
     };

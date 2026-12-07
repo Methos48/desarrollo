@@ -132,3 +132,26 @@ test("abstains for unsupported and non-canonical language tags instead of silent
   assert.match(result.diagnostics.join(" "),/not an exact catalogued RUNTIME-30 tag/);
  }
 });
+
+test("abstains when the requested language is absent from a partial statistical profile",async()=>{
+ const accumulator=createCharacterNgramAccumulator();
+ addCharacterNgramRecord(accumulator,{
+  languageBase:"en",sourceLanguageCode:"eng",
+  text:"the quiet garden glows beside the old stone wall",
+  source:"project-owned-fixture",license:"project-owned",
+ });
+ const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
+ const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const profileSha256=createHash("sha256").update(profileJson).digest("hex");
+ const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
+ const result=await engine.analyze({
+  text:"la casa tranquila brilla junto al muro de piedra",
+  languageTag:"es",requestedLayers:["orthography"],
+ });
+ assert.equal(result.evidence.length,1);
+ assert.equal(result.evidence[0]?.status,"abstained");
+ assert.equal(result.evidence[0]?.score,undefined);
+ assert.equal(result.evidence[0]?.payload.requestedLanguage.includedInCandidateSet,false);
+ assert.equal(result.evidence[0]?.payload.requestedLanguage.rank,null);
+ assert.match(result.evidence[0]?.abstentionReason??"",/absent from the verified statistical profile/);
+});

@@ -86,3 +86,8 @@ Se incorpora `runtime30-specialist-corpus-training.test.mjs` al conjunto obligat
 ## Trazabilidad del alcance de holdout neuronal — 2026-12-07
 
 Los informes de evaluación del predictor neuronal identifican explícitamente `holdoutScope`: `same-source-internal` cuando se evalúan bloques reservados de las mismas obras que alimentaron el entrenamiento, o `independent-sources` cuando se suministra una allowlist de evaluación independiente y se exige separación de fuentes. El informe también expone `trainingSourceOverlapCount` y `evaluationSourceCount`. Esto evita que el holdout intercalado interno se confunda con generalización entre obras independientes. La evaluación rechaza lotes vacíos y documentos sin identificador, idioma o texto.
+
+
+## Abstención del motor estadístico ante perfiles incompletos — 2026-12-07
+
+El adaptador estadístico solo emite estado `candidate` y puntuación cuando el idioma solicitado existe realmente entre los candidatos del perfil verificado. Si el perfil carece de ese idioma, conserva la clasificación alternativa como contexto, pero la evidencia del idioma solicitado queda en `abstained`, sin reutilizar la puntuación del idioma mejor clasificado. Se añade una prueba con un perfil deliberadamente parcial para impedir que una clasificación alternativa se confunda con evidencia del idioma solicitado.
