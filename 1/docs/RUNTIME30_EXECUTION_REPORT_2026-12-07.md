@@ -331,3 +331,14 @@ Commits: coordinador `812f7ac33dca1e5057ea245ae7e5586f37d7da2a`; pruebas `ce62ca
 - Se cerró la incompatibilidad entre la clasificación de fallos y la validación efectiva del entrenador: el pipeline principal usa ahora el mismo helper allowlist-aware para validar las cuarentenas HTTP transitorias.
 - La fixture de adquisición simulada incluye un 429 agotado y autorizado; las pruebas de entrenamiento que usan esta fixture recorren el pipeline con ese fallo transitorio presente, sin admitir errores permanentes ni IDs ajenos a la allowlist.
 - Esto es una prueba automatizada con fixtures, no evidencia de corpus real adquirido ni entrenamiento productivo. La ejecución Node/npm/CI sigue pendiente.
+
+
+## Corrección de estado: consumo de perfiles especialistas en inferencia — 2026-12-07
+
+Una inspección posterior del código actual de `src/runtime30-language-specialist-engine.ts` confirma que la integración descrita como pendiente en las notas históricas ya fue implementada después de aquella observación:
+
+- `#buildDistributionalEvidence` extrae características de la solicitud y compara sus hashes SHA-256 con el perfil privado del locale exacto; si no existe, permite únicamente fallback al idioma base canónico, nunca a una variante regional hermana.
+- La evidencia emitida usa `sourceKind: "authorized-statistical-profile"`, estado `candidate` o `abstained`, y declara expresamente que el solapamiento es distributivo no etiquetado, no un parse morfológico, sintáctico, semántico, pragmático ni cultural, ni una probabilidad calibrada.
+- La suite contiene regresiones de consumo de perfiles, locale exacto, fallback al idioma base y abstención cuando solo existe un locale hermano. Esto confirma integración de señales estadísticas en inferencia por inspección de código y tests presentes; no confirma que el pipeline productivo haya entrenado un checkpoint con corpus recién adquirido ni que esas pruebas se hayan ejecutado en esta sesión.
+
+Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausencia de consumo en inferencia quedan supersedidas por esta corrección. Sigue pendiente ejecutar build, typecheck, suite completa y adquisición/entrenamiento real con las fuentes CC0/dominio público verificadas; la evaluación lingüística independiente continúa sin acreditarse.
