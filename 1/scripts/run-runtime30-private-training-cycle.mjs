@@ -45,7 +45,10 @@ function readPrivateStoreConfig(env) {
   if (key.length !== 32 || key.toString("base64") !== encodedKey) fail(KEY_ENV + " must decode to exactly 32 bytes.", "ENCRYPTION_KEY_INVALID");
   let endpoint;
   try { endpoint = new URL(url); } catch { fail(URL_ENV + " must be a valid HTTPS URL.", "PRIVATE_STORE_URL_INVALID"); }
-  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.hostname !== "api.github.com" || !/^\\/repos\\/[^/]+\\/[^/]+\\/contents\\/.+/u.test(endpoint.pathname)) fail(URL_ENV + " must target the Contents API of a separate GitHub repository so private visibility can be verified.", "PRIVATE_STORE_URL_INVALID");
+  const endpointParts = endpoint.pathname.split("/").filter(Boolean);
+  const isContentsApi = endpointParts.length >= 5 && endpointParts[0] === "repos" && endpointParts[3] === "contents";
+  const isPublicProjectRepository = endpointParts[1]?.toLowerCase() === "methos48" && endpointParts[2]?.toLowerCase() === "desarrollo";
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.hostname !== "api.github.com" || !isContentsApi || isPublicProjectRepository) fail(URL_ENV + " must target the Contents API of a separate GitHub repository so private visibility can be verified.", "PRIVATE_STORE_URL_INVALID");
   return Object.freeze({ url: endpoint.toString(), token, encodedKey, key });
 }
 
