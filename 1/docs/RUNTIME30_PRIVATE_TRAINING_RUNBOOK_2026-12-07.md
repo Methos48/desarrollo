@@ -75,6 +75,22 @@ Guardar el resultado directamente como secret. No pegarlo en el chat, no version
 
 Después, ejecutar manualmente el workflow **RUNTIME-30 authorized private training** desde GitHub Actions. El valor inicial recomendado para `max_code_points` es `120000`.
 
+## Descubrimiento de fuentes exactas para los 97 tags
+
+Los descubridores de Common Voice Scripted Speech 27.0 y Spontaneous Speech 5.0 ahora consultan los 30 idiomas base y los 67 tags regionales/script exactos del catálogo RUNTIME-30 (97 tags en total). Los informes separan:
+
+- datasets con metadatos CC0 verificados por idioma base;
+- cobertura de metadatos por tag exacto;
+- tags regionales con candidato CC0 y tags aún sin candidato;
+- candidatos detectados frente a corpus efectivamente descargado y entrenado.
+
+Comandos de descubrimiento (metadatos únicamente):
+
+- `npm run discover:common-voice-cc0 -- --output=PATH_PRIVADO`
+- `npm run discover:common-voice-spontaneous-cc0 -- --output=PATH_PRIVADO`
+
+Estos scripts no descargan audio, no añaden candidatos a la allowlist y no entrenan modelos. Cada candidato requiere una revisión individual de derechos, restricciones, uso permitido, formato, checksum y procedencia antes de convertirse en una entrada del registro autorizado. El estado `not-acquired` / `not-trained` se conserva hasta ejecutar esas etapas reales.
+
 ## Estado verificable y límites
 
 - Código de orquestación de entrenamiento privado: implementado.
