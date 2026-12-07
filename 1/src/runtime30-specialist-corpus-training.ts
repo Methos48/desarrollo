@@ -206,8 +206,13 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
  * never be passed to this function.
  */
 export function trainRuntime30SpecialistCorpusProfiles(
-  documents: readonly Runtime30SpecialistTrainingDocument[]
+  documents: readonly Runtime30SpecialistTrainingDocument[],
+  signal?: AbortSignal
 ): Runtime30SpecialistCorpusTrainingResult {
+  const throwIfAborted = (): void => {
+    if (signal?.aborted) throw Object.assign(new Error("Specialist corpus pretraining was cancelled."), { code: "ENGINE_ABORTED" });
+  };
+  throwIfAborted();
   if (!Array.isArray(documents) || documents.length === 0) {
     throw new TypeError("Specialist pretraining requires non-empty approved training documents.");
   }
@@ -216,6 +221,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
   const seenLanguageContent = new Set<string>();
 
   for (const document of documents) {
+    throwIfAborted();
     if (!document || typeof document.sourceId !== "string" || !document.sourceId.trim() ||
         typeof document.languageTag !== "string" || !document.languageTag ||
         typeof document.text !== "string" || !document.text.trim()) {
@@ -253,12 +259,14 @@ export function trainRuntime30SpecialistCorpusProfiles(
     const sentences = splitSentences(document.text, document.languageTag);
     language.sentenceCount += sentences.length;
     for (const sentence of sentences) {
+      throwIfAborted();
       const tokens = tokenize(sentence, document.languageTag);
       if (tokens.length === 0) continue;
       language.tokenCount += tokens.length;
 
       // Morphology: recurring character prefixes/suffixes as unlabelled candidates.
       for (const token of tokens) {
+        throwIfAborted();
         const points = Array.from(token);
         for (let width = 2; width <= Math.min(4, points.length - 1); width++) {
           observe(language, "morphology", "pre:" + points.slice(0, width).join(""), documentId);
