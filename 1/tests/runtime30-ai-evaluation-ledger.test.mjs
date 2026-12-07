@@ -106,6 +106,38 @@ test("aggregate coverage excludes cells with failed outcomes or failed technical
   assert.equal(ordinary?.tagsWithFailures, 1);
 });
 
+test("aggregate coverage does not let a passing duplicate hide a failed CI gate in the same cell", () => {
+  const cases = completeTagCases("fr");
+  const original = cases.find(item => item.dimension === "semantics" && item.scenario === "ambiguous");
+  assert.ok(original);
+  cases.push({
+    ...original,
+    caseId: original.caseId + ":ci-regression",
+    technicalCiStatus: "failed",
+  });
+  const report = createRuntime30AIEvaluationReport(cases);
+  const semantics = report.coverageByDimension.find(item => item.cell === "semantics");
+  const ambiguous = report.coverageByScenario.find(item => item.cell === "ambiguous");
+  const unit = report.units.find(item => item.languageTag === "fr");
+  assert.equal(semantics?.tagsWithEligiblePass, 0);
+  assert.equal(semantics?.tagsWithFailures, 1);
+  assert.equal(ambiguous?.tagsWithEligiblePass, 0);
+  assert.equal(ambiguous?.tagsWithFailures, 1);
+  assert.equal(unit?.aiEvaluationStatus, "failed");
+});
+
+test("empty ledger reports zero observed and eligible coverage for all 97 tags", () => {
+  const report = createRuntime30AIEvaluationReport([]);
+  assert.ok(report.coverageByDimension.every(item =>
+    item.tagsWithCases === 0 && item.tagsWithEligiblePass === 0 &&
+    item.tagsWithFailures === 0 && item.requiredTags === 97
+  ));
+  assert.ok(report.coverageByScenario.every(item =>
+    item.tagsWithCases === 0 && item.tagsWithEligiblePass === 0 &&
+    item.tagsWithFailures === 0 && item.requiredTags === 97
+  ));
+});
+
 test("rejects unregistered variants, duplicate case IDs and missing evidence references", () => {
   const one = completeTagCases("en")[0];
   assert.ok(one);
