@@ -417,3 +417,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La prueba altera deliberadamente la licencia declarada por el adaptador para una fuente de cada familia y exige que el entrenador rechace la muestra (`SOURCE_ACQUIRED_LICENSE_MISMATCH`). Esto comprueba el contrato común de licencia para todas las familias, no descarga corpus ni simula una ejecución productiva de OCR o entrenamiento.
 - El manifiesto actual contiene 141 entradas distribuidas en esas cuatro familias. La presencia de entradas autorizadas no demuestra que los 141 recursos hayan sido descargados ni procesados.
 - La prueba nueva está incorporada al repositorio; no se ejecutaron Node/npm ni GitHub Actions en esta sesión.
+
+
+### Validación de redirecciones antes de solicitar destinos externos — continuación 2026-12-07
+
+- Se detectó que `getBytes` utilizaba `redirect: "follow"`: la validación del host final ocurría después de que `fetch` ya hubiera solicitado el destino de la redirección. Eso no cumplía el requisito de bloquear hosts ajenos antes de efectuar la petición.
+- La adquisición ahora utiliza redirecciones manuales, valida HTTPS, host incluido en allowlist y ausencia de credenciales antes de cada salto, limita la cadena a cinco redirecciones y comprueba que la URL final reportada coincida con la cadena validada.
+- Se añadieron pruebas para bloquear un destino externo antes de solicitarlo, permitir un salto relativo dentro de un host autorizado y rechazar URLs con credenciales.
+- Esto protege las descargas de las cuatro familias de fuentes sin ampliar la allowlist. Las pruebas se añadieron, pero no se ejecutaron en Node ni en CI durante esta sesión.
