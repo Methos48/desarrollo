@@ -468,6 +468,63 @@ test("requires enough neural vocabulary slots to represent every training langua
 });
 
 
+test("retains representative Unicode repertoires across all 30 base-language neural training slots", () => {
+  const samples = {
+    en: "the quick brown fox",
+    zh: "汉字中文语言",
+    es: "ñandú canción",
+    fr: "éèçœ",
+    de: "äöüß",
+    ru: "Жизнь язык",
+    ja: "日本語かな漢字",
+    pt: "ação coração",
+    it: "perché città",
+    ar: "العربية لغة",
+    ko: "한국어 문자",
+    nl: "ijsselmeerë",
+    hi: "हिन्दी भाषा",
+    bn: "বাংলা ভাষা",
+    ur: "اردو زبان",
+    tr: "İğdır ş ç",
+    pl: "Łódź żółć",
+    sv: "åäö",
+    fa: "فارسی زبان",
+    id: "bahasa indonesia",
+    vi: "tiếng việt đ",
+    el: "ελληνικά γλώσσα",
+    he: "עברית שפה",
+    uk: "українська мова",
+    ro: "șțăîâ",
+    cs: "příliš žluťoučký",
+    th: "ภาษาไทย",
+    da: "rødgrød æøå",
+    no: "norsk språk æøå",
+    ta: "தமிழ் மொழி",
+  };
+  assert.deepEqual(Object.keys(samples).sort(), LANGUAGE_CATALOG.map(item => item.tag).sort());
+  const trainingDocuments = LANGUAGE_CATALOG.map(language => ({
+    sourceId: "unicode-repertoire-" + language.tag,
+    languageTag: language.tag,
+    text: samples[language.tag],
+  }));
+  const checkpoint = trainRuntime30NeuralModel(trainingDocuments, {
+    authorizedSourceIds: new Set(trainingDocuments.map(document => document.sourceId)),
+    manifestSha256: "d".repeat(64),
+    seed: 30120726,
+    epochs: 1,
+    embeddingSize: 4,
+    maxVocabulary: 512,
+  });
+  assert.equal(checkpoint.languageTags.length, 30);
+  for (const document of trainingDocuments) {
+    for (const point of Array.from(document.text.normalize("NFC"))) {
+      assert.ok(checkpoint.vocabulary.includes(point),
+        "missing normalized code point for " + document.languageTag + ": " + point);
+    }
+  }
+  assert.ok(checkpoint.training.lossByEpoch.every(Number.isFinite));
+});
+
 test("routes all 97 catalogued base and regional tags to an explicit neural base-language model",async()=>{
   const allDocuments=LANGUAGE_CATALOG.map(entry=>({
     sourceId:"source-"+entry.tag,
