@@ -432,3 +432,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se amplió la regresión de adquisición para verificar que una cadena superior a cinco saltos se detiene antes de solicitar el sexto destino y que una respuesta de redirección sin cabecera `Location` se rechaza sin reintentos ni seguimiento.
 - Los casos complementan las pruebas de destino externo, redirección relativa dentro de un host permitido y URL con credenciales. Las pruebas permanecen pendientes de ejecución en Node/CI; la inspección de archivos no sustituye su ejecución.
 - El cambio no descarga corpus ni modifica checkpoints. Mantiene las fuentes autorizadas y sus pruebas de licencia intactas.
+
+
+### Detección de muestras idénticas entre obras antes del entrenamiento — continuación 2026-12-07
+
+- La allowlist actual contiene 141 fuentes en los 30 idiomas base, con entre 2 y 15 fuentes declaradas por idioma. Esa distribución describe registros autorizados; no acredita que cada obra se haya descargado.
+- Se añadió una barrera en el límite adquisición→entrenamiento: calcula SHA-256 de la muestra normalizada y rechaza muestras idénticas repetidas dentro del mismo idioma (`SOURCE_DUPLICATE_SAMPLE`). Así no se cuentan dos veces textos idénticos ni se presentan copias como obras independientes en el entrenamiento/holdout.
+- La regresión de entrenamiento ahora usa muestras de prueba distintas por fuente y añade un caso negativo con dos obras realmente incluidas en la allowlist del mismo idioma.
+- El rechazo es deliberadamente conservador: no intenta detectar similitud parcial o paráfrasis. La prueba se añadió al repositorio, pero todavía no se ejecutó en Node/CI. No se descargaron corpus ni se generaron checkpoints en esta sesión.
