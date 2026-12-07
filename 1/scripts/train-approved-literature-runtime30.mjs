@@ -426,7 +426,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
   holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
   holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
-  holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.overallCodePointCoverage??null,
+  holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.codePointCoverage??null,
   trainingMode:variantNeuralCheckpoint?"exact-catalogued-locale-independent-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
   runtimeIntegrated:false,
   independentlyEvaluated:false
