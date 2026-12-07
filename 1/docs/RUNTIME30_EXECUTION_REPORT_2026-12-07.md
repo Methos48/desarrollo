@@ -342,3 +342,11 @@ Una inspección posterior del código actual de `src/runtime30-language-speciali
 - La suite contiene regresiones de consumo de perfiles, locale exacto, fallback al idioma base y abstención cuando solo existe un locale hermano. Esto confirma integración de señales estadísticas en inferencia por inspección de código y tests presentes; no confirma que el pipeline productivo haya entrenado un checkpoint con corpus recién adquirido ni que esas pruebas se hayan ejecutado en esta sesión.
 
 Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausencia de consumo en inferencia quedan supersedidas por esta corrección. Sigue pendiente ejecutar build, typecheck, suite completa y adquisición/entrenamiento real con las fuentes CC0/dominio público verificadas; la evaluación lingüística independiente continúa sin acreditarse.
+
+
+### Resiliencia ante fallos de red agotados — continuación 2026-12-07
+
+- Se detectó que `getBytes` reintentaba fallos de red/TLS hasta ocho veces y luego emitía `SOURCE_NETWORK_RETRIES_EXHAUSTED`, pero el coordinador de adquisición solo aislaba códigos HTTP transitorios. Un único fallo de conectividad podía abortar el lote completo y perder el aprovechamiento de otras fuentes ya adquiridas.
+- El coordinador ahora pone en cuarentena únicamente ese código específico de reintentos de red agotados, además de HTTP 408/425/429/5xx. Los fallos de derechos, hosts, hashes, formatos, metadatos, OCR y runtime siguen siendo fatales; no se amplía la allowlist ni se relajan controles.
+- El entrenador valida ese código solo cuando el `sourceId` pertenece a la allowlist vigente. Se añadieron regresiones para la cuarentena por fuente y la aceptación controlada del informe por el entrenador.
+- Los cambios son código y pruebas añadidas; no se ejecutaron en Node/CI desde esta sesión. No se cuentan como descargas ni entrenamiento real.
