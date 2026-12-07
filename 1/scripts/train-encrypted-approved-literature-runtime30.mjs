@@ -21,6 +21,11 @@ import {
 
 const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPOSITORY_ROOT = path.resolve(AREA, "..");
+function isOutsideRepository(candidate) {
+  const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
+  return relative === ".." || (relative !== "" && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
+}
 function fail(message, code = "RUNTIME30_ENCRYPTED_TRAINING_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
@@ -58,6 +63,9 @@ export async function encryptRuntime30TrainingArtifacts(artifacts, key, overwrit
   const entries = [];
   const metadata = [];
   for (const artifact of artifacts) {
+    if (!artifact || !isOutsideRepository(artifact.inputPath) || !isOutsideRepository(artifact.outputPath)) {
+      fail("Plaintext and encrypted artifacts must remain outside the Git repository.", "OUTPUT_PATH_INSIDE_REPOSITORY");
+    }
     const bytes = await (dependencies.readFileImpl ?? readFile)(artifact.inputPath);
     const envelope = encryptRuntime30PrivateCheckpoint(bytes, key, artifact.artifactId);
     const serialized = JSON.stringify(envelope) + "\n";
