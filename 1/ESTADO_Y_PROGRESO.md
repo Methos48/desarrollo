@@ -1,3 +1,15 @@
+## 2026-12-07 — persistencia cifrada obligatoria en el entrenamiento de producción
+
+- Se añadió `scripts/train-encrypted-approved-literature-runtime30.mjs` y se cambió `train:approved-literature-runtime30` para que el entrypoint de producción use este wrapper, no el CLI de escritura JSON en claro.
+- El wrapper exige `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` (32 bytes aleatorios en base64), ejecuta el entrenamiento en un staging temporal privado, cifra con AES-256-GCM el perfil, reporte, checkpoints estadístico/neural/especialista, bundle y artefactos exactos de variantes, y persiste únicamente sobres autenticados `.enc.json` fuera del repositorio.
+- La clave nunca se guarda en el repositorio ni en los sobres. La reanudación acepta bundle/checkpoint cifrado, autentica y descifra a un archivo temporal con permisos privados antes de continuar. Si falta la clave, el entrypoint falla antes de descargar corpus o entrenar; no hay fallback de persistencia en claro.
+- Se añadieron pruebas `tests/train-encrypted-approved-literature-runtime30.test.mjs` para cifrado/descifrado, ausencia de texto en claro, bloqueo de rutas dentro del repositorio y rechazo de clave ausente/malformada. Se integraron en `verify:approved-literature-runtime30` y por extensión `verify:runtime30-all`.
+- El API de entrenamiento de bajo nivel se conserva para pruebas controladas; el comando npm de producción ya usa el wrapper cifrado. El runner debe conservar la misma clave segura para poder reanudar checkpoints.
+- La auditoría de variantes de la tanda anterior sigue mostrando 47/97 etiquetas con fuente de locale exacto (18/67 variantes); no se atribuye cobertura a etiquetas sin fuente exacta.
+- Commits de esta tanda: `a345f44`, `3e49213`, `d511a55`, `a038349`, `c130a78`, `e58f1a0`, `1a05a4a`, `3521af2`, `9eb8f64`.
+- No se ejecutaron Node/npm, adquisición ni entrenamiento real desde esta sesión; los tests nuevos están añadidos pero pendientes de ejecución en el runner. El cifrado se implementó en el entrypoint, pero su comportamiento aún requiere confirmación mediante la suite.
+
+---
 ## 2026-12-07 — auditoría exacta de disponibilidad por variante
 
 - Se añadió `scripts/audit-runtime30-variant-source-coverage.mjs` y su suite `tests/runtime30-variant-source-coverage.test.mjs`. El informe cruza la allowlist ya auditada con las 97 etiquetas BCP 47 del catálogo y no permite que una fuente del idioma base cuente como fuente de una variante regional.
