@@ -22,7 +22,7 @@ const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
- * Only exhausted transient upstream HTTP 408/425/429/5xx failures are quarantined per source; rights,
+ * Only exhausted transient upstream HTTP 408/425/429/5xx and network retry failures are quarantined per source; rights,
  * integrity, parsing and runtime-validation failures remain fatal. */
 export async function mapSourcesWithConcurrency(sources,concurrency,worker){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
@@ -37,7 +37,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker){
    try{results[index]=await worker(sources[index],index);}
    catch(error){
     const code=String(error?.code??"");
-    if(/^SOURCE_HTTP_(?:408|425|429|5\d\d)$/u.test(code)){
+    if(/^(?:SOURCE_HTTP_(?:408|425|429|5\d\d|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
      failures.push({sourceId:sources[index].sourceId,languageBase:sources[index].languageBase,errorCode:code});
      continue;
     }
