@@ -829,6 +829,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   await writePrivateFile(neuralCheckpointPath,neuralCheckpointJson,overwrite);written.push(neuralCheckpointPath);
   await writePrivateFile(specialistCheckpointPath,specialistCheckpointJson,overwrite);written.push(specialistCheckpointPath);
   if(variantSpecialistCheckpointJson){await writePrivateFile(variantSpecialistCheckpointPath,variantSpecialistCheckpointJson,overwrite);written.push(variantSpecialistCheckpointPath);}
+  if(variantNeuralCheckpointJson){await writePrivateFile(variantNeuralCheckpointPath,variantNeuralCheckpointJson,overwrite);written.push(variantNeuralCheckpointPath);}
   await writePrivateFile(checkpointBundlePath,checkpointBundleJson,overwrite);written.push(checkpointBundlePath);
   await writePrivateFile(reportPath,reportJson,overwrite);written.push(reportPath);
  }catch(error){
