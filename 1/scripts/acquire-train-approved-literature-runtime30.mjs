@@ -29,7 +29,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
  }
- const results=new Array(sources.length),failures=[];
+ const results=new Array(sources.length).fill(undefined),failures=[];
  const throwIfAborted=()=>{
   if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
  };
