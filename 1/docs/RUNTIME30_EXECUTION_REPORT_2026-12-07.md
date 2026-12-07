@@ -357,3 +357,5 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La validación del informe de adquisición ya no comprueba solo que `sourceId` esté en la allowlist: exige también que `languageBase` coincida exactamente con el idioma registrado para ese identificador.
 - Se añadió una regresión positiva para HTTP transitorios/red agotada y negativas para idioma discordante, 404, error no transitorio e ID no autorizado. La fixture de integración mantiene los campos de idioma exactos.
 - Cambio de código y prueba guardados en `main`. No se ejecutaron Node/npm ni CI; la corrección está inspeccionada en GitHub, pero aún no tiene resultado de ejecución.
+
+- Revisión final del matcher: se corrigió el escape de la expresión regular HTTP para que `5xx` reconozca dígitos reales en JavaScript (no la secuencia literal `\\d`). El ajuste quedó en `bf30572`; la ejecución de la suite sigue pendiente.
