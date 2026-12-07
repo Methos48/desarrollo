@@ -392,3 +392,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se añadió una comprobación para cada uno de los 30 idiomas presentes en el registro, verificando que el error transitorio coincidente se acepta y el mismo error con idioma alterado se rechaza.
 - Código de producción sin cambios en esta corrección: el defecto estaba en la prueba, que no protegía correctamente la condición ya implementada.
 - El commit y el contenido se verificaron en GitHub; no se ejecutaron las pruebas Node ni CI en esta sesión.
+
+
+### Corrección de atribución de licencia por obra — continuación 2026-12-07
+
+- Se detectó que el adaptador de las 102 obras del repositorio literario devolvía `CC0-1.0` como licencia de cada obra, aunque el manifiesto y el frontmatter verifican `Public domain in the United States` para la obra individual y `CC0-1.0` para la colección.
+- Se corrigió la salida de adquisición para conservar exactamente `item.license` (licencia de la obra), sin confundirla con la licencia de la colección. Esto evita atribuir a cada obra una licencia que corresponde al conjunto/infraestructura de distribución.
+- Se añadió una prueba que compara ambos campos del registro y protege contra la regresión de etiquetar las obras como CC0.
+- Cambio guardado en `main`; las pruebas aún requieren ejecución Node/CI. No representa descarga ni entrenamiento completados.
