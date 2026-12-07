@@ -143,6 +143,19 @@ function sourceMetadata(source,acquired){
   ocr:acquired.ocr??null
  };
 }
+/**
+ * Regional neural training must scale with the number of independently
+ * allowlisted locale sources. A fixed 4k budget starves each locale when
+ * several exact-variant corpora are present.
+ */
+export function resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,sourceCount){
+ if(!Number.isSafeInteger(maxCodePoints)||maxCodePoints<MIN_CODE_POINTS||maxCodePoints>MAX_TRAINING_CODE_POINTS||
+    !Number.isSafeInteger(sourceCount)||sourceCount<0){
+  fail("Variant neural budget requires a valid per-source sample limit and non-negative source count.","INVALID_ARGUMENT");
+ }
+ if(sourceCount===0)return 0;
+ return Math.min(120_000,Math.max(15_000,maxCodePoints*sourceCount));
+}
 export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget){
  if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
   fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
