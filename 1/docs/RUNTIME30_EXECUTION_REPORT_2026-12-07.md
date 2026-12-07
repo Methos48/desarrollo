@@ -383,3 +383,12 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se reemplazó la escritura secuencial por `writePrivateFilesTransaction`: prepara todos los archivos temporales con permisos privados, verifica destinos, conserva copias de respaldo durante el commit y revierte los destinos ya sustituidos si una renombración posterior falla. La limpieza de respaldos es posterior al commit y best-effort para evitar iniciar una reversión después de eliminar respaldos anteriores.
 - Se añadieron pruebas para simular un fallo durante el commit y comprobar que todos los archivos anteriores se restauran, además de rechazar destinos duplicados.
 - La verificación realizada en esta sesión confirma que los cambios y las pruebas están presentes en `main`; no ejecuté Node/npm ni CI. Por ello, el comportamiento está implementado y cubierto por pruebas escritas, pero todavía requiere ejecución en el entorno del proyecto.
+
+
+### Corrección de regresión en cuarentena de fuentes — continuación 2026-12-07
+
+- Se encontró una contradicción en la prueba de `isApprovedTransientSourceFailure`: el caso de agotamiento de reintentos estaba marcado como válido con un `languageBase` ajeno a la fuente y como inválido con el idioma correcto.
+- Se invirtieron esas expectativas para que la prueba exija coincidencia exacta entre `sourceId` y `languageBase`, tanto para HTTP transitorio como para agotamiento de red.
+- Se añadió una comprobación para cada uno de los 30 idiomas presentes en el registro, verificando que el error transitorio coincidente se acepta y el mismo error con idioma alterado se rechaza.
+- Código de producción sin cambios en esta corrección: el defecto estaba en la prueba, que no protegía correctamente la condición ya implementada.
+- El commit y el contenido se verificaron en GitHub; no se ejecutaron las pruebas Node ni CI en esta sesión.
