@@ -1,0 +1,29 @@
+# Auditoría ejecutable del registro autorizado RUNTIME-30
+
+**Alcance:** carpeta `1/`, rama `main`.  
+**Entrada:** `data/external-corpus/authorized-literature-sources-v1.json`.  
+**Herramienta:** `scripts/audit-runtime30-authorized-registry.mjs`.
+
+## Qué comprueba
+
+- Las 30 lenguas base están representadas en el registro.
+- Los identificadores de fuente no se repiten y los locales declarados corresponden a su lengua base; noruego admite `nb-NO` y `nn-NO`.
+- Common Voice exige CC0 por obra y colección, commit, ruta, Git blob SHA-1, tamaño y enlaces de licencia/procedencia/política de frases.
+- Los archivos de la colección MCM no heredan automáticamente la licencia CC0 del paquete: cada obra debe estar marcada como dominio público verificado, con jurisdicción y ruta/commit de procedencia.
+- Project Gutenberg y escaneos Wikimedia exigen evidencia de derechos por obra, URL de origen y datos de autoría/jurisdicción.
+- Se bloquean tipos de fuente desconocidos, banderas de política incompatibles y campos públicos que contengan texto bruto.
+- No altera el registro ni descarga fuentes. Una auditoría correcta valida la estructura y las evidencias declaradas, no sustituye la comprobación jurídica ni demuestra adquisición efectiva.
+
+## Ejecución
+
+Desde `1/`:
+
+```bash
+npm run audit:runtime30-authorized-registry
+```
+
+La orden ejecuta el auditor y sus pruebas negativas/positivas. El estado de adquisición, entrenamiento, inferencia e integración se debe medir por separado.
+
+## Seguridad
+
+El registro solo conserva metadatos, procedencia, licencias y hashes. No añadir texto fuente, extractos, OCR, checkpoints, pesos ni artefactos privados al repositorio público.
