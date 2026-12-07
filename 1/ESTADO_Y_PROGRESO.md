@@ -1,3 +1,13 @@
+## 2026-12-07 — cancelación cooperativa dentro de inferencia neuronal
+
+- `predictRuntime30NextCodePoint` acepta ahora un `AbortSignal` opcional y consulta la señal durante los recorridos de dimensiones, vocabulario y normalización softmax; el motor neuronal transmite la señal recibida por el orquestador.
+- Se sustituyó el `map` de logits por recorridos explícitos con puntos de comprobación de cancelación, evitando reservar matrices intermedias innecesarias en el cálculo de probabilidades.
+- Se añadió una regresión para exigir `ENGINE_ABORTED` cuando la predicción recibe una señal cancelada.
+- Commits: `7f2dc21` (inferencia neuronal) y `7b5131d` (prueba).
+- Esta cancelación sigue siendo cooperativa: el código síncrono no puede procesar una nueva señal enviada por el event loop hasta devolver el control; las comprobaciones sirven para señales ya canceladas y para futuros entornos que puedan actualizar la señal durante el cálculo.
+- La prueba está incorporada en `test:runtime30:engines`; no se afirma que haya pasado porque no hay runner/CI ejecutado para este HEAD.
+
+---
 ## 2026-12-07 — comprobaciones de cancelación tras etapas costosas
 
 - Los motores estadístico y neuronal vuelven a comprobar la señal después de calcular la evidencia/predicción, antes de construir la respuesta pública.
