@@ -262,7 +262,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="specialist-distributional-pretrained-holdout-probed-and-runtime-integrated"));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="variant-neural-pretrained-holdout-evaluated-and-runtime-integrated"&&item.neuralVariantHoldoutEvaluated));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="en-AU"&&item.exactLocaleSourceCount>0));
- assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount===0));
+ assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount>0));
+ assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hans-CN"&&item.exactLocaleSourceCount===0));
  assert.equal(result.variantTrainingStatus,report.variantTrainingStatus);
  assert.deepEqual(result.variantSpecialistTrainingSummary,report.variantSpecialistTrainingSummary);
  assert.equal(result.runtimeVariantSpecialistRoutingIntegrated,true);
