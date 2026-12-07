@@ -64,11 +64,13 @@ test("runs the full training artifact handoff and persists every engine checkpoi
     ".variant-neural-checkpoint.json",
     ".variant-specialist-checkpoint.json",
   ];
+  const trainingEvents = [];
   const result = await runEncryptedApprovedTraining(
     ["--output=" + outputPath, "--max-code-points=4000"],
     { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64") },
     {
-      trainImpl: async options => {
+      trainImpl: async (options, trainingDependencies) => {
+        trainingDependencies.onProgress({ event: "fixture-neural-training-completed", languageCount: 30 });
         const base = options.outputPath.slice(0, -".json".length);
         const paths = [options.outputPath, ...artifactSuffixes.map(suffix => base + suffix)];
         for (let index = 0; index < paths.length; index++) {
@@ -88,8 +90,12 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           variantSpecialistCheckpointPath: paths[6],
         };
       },
+      trainingDependencies: {
+        onProgress: event => trainingEvents.push(event),
+      },
     }
   );
+  assert.deepEqual(trainingEvents, [{ event: "fixture-neural-training-completed", languageCount: 30 }]);
   assert.equal(result.encryptedArtifacts.length, 7);
   assert.equal(result.plaintextCheckpointPersisted, false);
   assert.equal(result.encryption, "AES-256-GCM");
