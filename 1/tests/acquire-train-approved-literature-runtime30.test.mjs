@@ -488,3 +488,12 @@ test("rejects unsafe source acquisition concurrency settings",async()=>{
  }
 });
 
+test("preserves the per-work public-domain license instead of relabeling it CC0",async()=>{
+ const script=await readFile(new URL("../scripts/acquire-train-approved-literature-runtime30.mjs",import.meta.url),"utf8");
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const works=registry.sources.filter(source=>source.sourceType==="cc0-repository-file");
+ assert.ok(works.length>0);
+ assert.ok(works.every(source=>source.workLicense==="Public domain in the United States"&&source.collectionLicense==="CC0-1.0"));
+ assert.match(script,/license:item\.license/u);
+ assert.doesNotMatch(script,/license:"CC0-1\.0",sourceUrl:mcmUrl\(source\)/u);
+});
