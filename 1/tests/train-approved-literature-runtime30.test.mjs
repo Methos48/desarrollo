@@ -21,7 +21,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -33,7 +33,10 @@ async function temporaryDirectory(){
  return directory;
 }
 async function fakeValidation(_options,dependencies){
+ const failedSources=registry.sources.slice(0,2);
+ const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
+  if(failedSourceIds.has(source.sourceId))continue;
   const unit="Proyecto propio de prueba "+source.languageBase+" — परीक्षण 語言🙂. ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase).length;
   const perSourceTarget=Math.max(16,Math.ceil(4000/sourcesForLanguage));
@@ -477,3 +480,14 @@ test("neural epoch budget defaults to two and rejects unsafe overrides",()=>{
   assert.throws(()=>resolveRuntime30NeuralEpochs(invalid),{code:"INVALID_NEURAL_EPOCHS"});
  }
 });
+test("rejects duplicate, acquired-and-failed, or language-mismatched quarantine entries",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const source=registry.sources[0],other=registry.sources[1];
+ const valid={sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_429"};
+ assert.equal(validateAcquisitionFailureReport([valid],allowed,[]),true);
+ assert.equal(validateAcquisitionFailureReport([valid,valid],allowed,[]),false);
+ assert.equal(validateAcquisitionFailureReport([valid],allowed,[source.sourceId]),false);
+ assert.equal(validateAcquisitionFailureReport([{...valid,languageBase:"xx"}],allowed,[]),false);
+ assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_404"}],allowed,[]),false);
+});
+
