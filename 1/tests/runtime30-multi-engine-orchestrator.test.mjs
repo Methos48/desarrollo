@@ -325,7 +325,7 @@ test("integrates all three engines across the 30 canonical language tags without
     const make=(engine,layer)=>({
       kind:engine,
       ...(engine==="neural"?{modelId:"project-owned-test-model",modelVersion:"fixture-1"}:{}),
-      analyze:async()=>response(engine,[evidence(engine,"candidate",layer,engine+"-"+language.tag)]),
+      analyze:async()=>response(engine,[{...evidence(engine,"candidate",layer,engine+"-"+language.tag),languageTag}]),
     });
     const result=await analyzeWithRuntime30Engines({
       statistical:make("statistical","orthography"),
