@@ -61,6 +61,9 @@ test("all nine specialist objectives receive language-specific corpus signals in
       assert.ok(layer.observations>0);
       assert.ok(layer.distinctFeatureCount>0);
       assert.ok(layer.retainedFeatureCount>0);
+      assert.ok(layer.retainedFeatureCount<=256);
+      assert.equal(layer.storedFeatureCount,layer.distinctFeatureCount);
+      assert.ok(layer.storedFeatureCount<=20_000);
       assert.equal(typeof layer.featureCapacityReached,"boolean");
       assert.ok(Number.isSafeInteger(layer.truncatedFeatureObservations));
       assert.ok(layer.truncatedFeatureObservations>=0);
@@ -180,7 +183,9 @@ test("specialist feature-cap truncation is explicit and visible instead of silen
   assert.ok(syntax);
   assert.equal(syntax.featureCapacityReached,true);
   assert.ok(syntax.truncatedFeatureObservations>0);
-  assert.equal(syntax.retainedFeatureCount,20_000);
+  assert.equal(syntax.retainedFeatureCount,256);
+  assert.equal(syntax.storedFeatureCount,20_000);
+  assert.equal(syntax.distinctFeatureCount,20_000);
   const uncapped=result.languages[0]?.layers.pragmatics;
   assert.ok(uncapped);
   assert.equal(uncapped.featureCapacityReached,false);

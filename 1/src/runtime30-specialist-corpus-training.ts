@@ -40,8 +40,12 @@ export interface Runtime30SpecialistFeature {
 
 export interface Runtime30SpecialistLayerTrainingSummary {
   readonly observations: number;
+  /** Distinct features aggregated in memory; this is capped and may be incomplete when featureCapacityReached is true. */
   readonly distinctFeatureCount: number;
+  /** Features retained in the compact checkpoint after ranking (at most 256). */
   readonly retainedFeatureCount: number;
+  /** Features held in the bounded in-memory map before checkpoint ranking (at most 20,000). */
+  readonly storedFeatureCount: number;
   /** True when the per-layer feature budget omitted new feature observations. */
   readonly featureCapacityReached: boolean;
   /** Number of observations omitted after the bounded feature map reached capacity. */
@@ -206,6 +210,7 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
     observations: layer.observations,
     distinctFeatureCount: layer.features.size,
     retainedFeatureCount: features.length,
+    storedFeatureCount: layer.features.size,
     featureCapacityReached: layer.featureCapacityReached,
     truncatedFeatureObservations: layer.truncatedFeatureObservations,
     features: Object.freeze(features.map(item => Object.freeze(item)))
