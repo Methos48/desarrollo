@@ -1,7 +1,7 @@
 # RUNTIME-30 — política operativa de evaluación lingüística por IA
 
 **Vigente desde:** 2026-12-06  
-**Ámbito:** exclusivamente RUNTIME-30, carpeta `1/` del repositorio `jmpixelapp-jpg/desarrollo`, rama `main`.  
+**Ámbito:** exclusivamente RUNTIME-30, carpeta `1/` del repositorio `Methos48/desarrollo`, rama `main`.  
 **Autoridad:** instrucción expresa del propietario del proyecto. Este documento prevalece sobre requisitos históricos incompatibles de revisión humana.
 
 ## Decisión del propietario
