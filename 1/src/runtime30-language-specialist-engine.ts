@@ -92,7 +92,8 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     this.#corpusPretrainingSha256 = options.corpusPretrainingSha256?.toLowerCase();
   }
 
-  async analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse> {
+  async analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse> {
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     const requested = new Set(request.requestedLayers);
     const supportedRequestedLayers = PROFILE_LAYERS.some(item => requested.has(item.layer)) ||
       requested.has("idioms") || requested.has("cultural-pragmatics");
