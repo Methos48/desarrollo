@@ -1,3 +1,12 @@
+## 2026-12-07 — cierre de rutas opcionales de checkpoints regionales y prueba de flujo cifrado completo
+
+- Se detectó que el entrenador devuelve nombres de ruta para checkpoints regionales opcionales aunque no haya producido el archivo correspondiente. El wrapper cifrado intentaba cifrar cualquier ruta de tipo string y podía abortar un entrenamiento válido de idiomas base cuando no existía el artefacto regional.
+- Se corrigió el wrapper: los artefactos base (perfil, reporte, neural, especialista y bundle) siguen siendo obligatorios; los checkpoints regionales sólo se cifran cuando existen como archivos regulares no-symlink. Errores distintos de ENOENT no se silencian.
+- Se amplió la suite para probar el traspaso completo de siete artefactos simulados, descifrado autenticado de cada sobre, ausencia de perfil en claro y el caso válido sin checkpoints regionales opcionales.
+- Commits: `c1218f8` (prueba de flujo completo), `6bcfda4` (corrección de checkpoints opcionales), `1302e81` (prueba de ausencia de variantes opcionales).
+- Estas son pruebas añadidas, aún no ejecutadas: esta sesión sigue sin runner Node conectado al repositorio. No se han descargado corpus ni ejecutado entrenamiento real.
+
+---
 ## 2026-12-07 — persistencia cifrada obligatoria en el entrenamiento de producción
 
 - Se añadió `scripts/train-encrypted-approved-literature-runtime30.mjs` y se cambió `train:approved-literature-runtime30` para que el entrypoint de producción use este wrapper, no el CLI de escritura JSON en claro.
