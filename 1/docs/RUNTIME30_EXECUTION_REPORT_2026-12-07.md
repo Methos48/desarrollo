@@ -195,3 +195,5 @@ Se corrigió el marcador de procedencia de la evidencia de preentrenamiento esta
 Los nuevos tests de cifrado y las regresiones del motor especializado se incorporan a la detección automática de suites `.test.mjs` del ejecutor del proyecto. No se ha podido ejecutar todavía `npm run typecheck`, `npm run build` ni el runner de pruebas en el entorno GitHub conectado. Por tanto, los cambios están publicados, pero su estado de validación queda pendiente.
 
 Commits de esta continuación: `28f20e34`, `f5a41371`, `5962bb37`, `fbdbe17c`, `ea13cc04`, `83650b05`, `74bfed48`.
+
+Corrección posterior de seguridad: se rechazan payloads vacíos en el cifrador y se añadió la regresión correspondiente (`0ef5e59d`, `1538f978`).
