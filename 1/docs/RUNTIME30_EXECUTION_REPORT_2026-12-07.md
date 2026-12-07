@@ -375,3 +375,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se corrigió otra descripción obsoleta: la allowlist no contiene una sola obra por idioma. La inspección del manifiesto encontró 141 registros agrupados en múltiples obras por cada uno de los 30 idiomas (entre 2 y 15 títulos/autores distintos por idioma según los metadatos). Esto no garantiza equilibrio de dialectos, épocas, géneros o registros.
 - Se añadieron aserciones de regresión para que el reporte de entrenamiento no vuelva a describir erróneamente esas dos condiciones.
 - Cambios en `main`; pruebas aún no ejecutadas localmente ni en CI en esta sesión. La inspección del manifiesto cuenta obras registradas, no descargas realizadas.
+
+
+### Protección transaccional de checkpoints privados — continuación 2026-12-07
+
+- Se detectó un riesgo de pérdida de checkpoints al usar `--overwrite`: si la escritura de varios artefactos fallaba a mitad del proceso, el manejador anterior podía borrar archivos nuevos ya sustituidos sin restaurar las versiones previas.
+- Se reemplazó la escritura secuencial por `writePrivateFilesTransaction`: prepara todos los archivos temporales con permisos privados, verifica destinos, conserva copias de respaldo durante el commit y revierte los destinos ya sustituidos si una renombración posterior falla. La limpieza de respaldos es posterior al commit y best-effort para evitar iniciar una reversión después de eliminar respaldos anteriores.
+- Se añadieron pruebas para simular un fallo durante el commit y comprobar que todos los archivos anteriores se restauran, además de rechazar destinos duplicados.
+- La verificación realizada en esta sesión confirma que los cambios y las pruebas están presentes en `main`; no ejecuté Node/npm ni CI. Por ello, el comportamiento está implementado y cubierto por pruebas escritas, pero todavía requiere ejecución en el entorno del proyecto.
