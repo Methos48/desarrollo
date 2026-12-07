@@ -90,6 +90,22 @@ test("keeps incomplete, failed and inconclusive evaluations distinct", () => {
   assert.equal(inconclusiveReport.units.find(item => item.languageTag === "fr")?.aiEvaluationStatus, "partial");
 });
 
+test("aggregate coverage excludes cells with failed outcomes or failed technical gates", () => {
+  const cases = completeTagCases("es");
+  const syntaxOrdinary = cases.findIndex(item => item.dimension === "syntax" && item.scenario === "ordinary");
+  assert.ok(syntaxOrdinary >= 0);
+  cases[syntaxOrdinary] = { ...cases[syntaxOrdinary], outcome: "fail" };
+  const report = createRuntime30AIEvaluationReport(cases);
+  const morphology = report.coverageByDimension.find(item => item.cell === "morphology");
+  const syntax = report.coverageByDimension.find(item => item.cell === "syntax");
+  const ordinary = report.coverageByScenario.find(item => item.cell === "ordinary");
+  assert.equal(morphology?.tagsWithEligiblePass, 1);
+  assert.equal(syntax?.tagsWithEligiblePass, 0);
+  assert.equal(syntax?.tagsWithFailures, 1);
+  assert.equal(ordinary?.tagsWithEligiblePass, 0);
+  assert.equal(ordinary?.tagsWithFailures, 1);
+});
+
 test("rejects unregistered variants, duplicate case IDs and missing evidence references", () => {
   const one = completeTagCases("en")[0];
   assert.ok(one);
