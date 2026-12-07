@@ -318,3 +318,10 @@ Commits: coordinador `812f7ac33dca1e5057ea245ae7e5586f37d7da2a`; pruebas `ce62ca
 - Los errores 4xx permanentes (por ejemplo 404), las fallas de derechos/licencia, integridad, parseo y validación del runtime siguen deteniendo el proceso; no se convierten en éxitos ni se silencian.
 - Se añadió una regresión que verifica 408/425/429, conserva el orden de fallos y mantiene la adquisición exitosa de otras fuentes.
 - Cambio de código y test en commits consecutivos de main. La ejecución Node/npm/CI debe confirmar la suite; esta sesión no ejecutó el runtime localmente.
+
+
+### Corrección de compatibilidad entre adquisición y entrenamiento — 2026-12-07
+- Se detectó y corrigió una validación cruzada: el descargador ya aislaba 408/425/429 agotados, pero el entrenador solo aceptaba 5xx en el informe de adquisición y habría abortado al recibir esas cuarentenas válidas.
+- El entrenador ahora acepta exclusivamente 408/425/429/5xx asociados a IDs presentes en la allowlist; rechaza 404, errores de red no clasificados y cualquier fuente no autorizada.
+- Se añadió una prueba unitaria específica para los seis códigos admitidos y los casos negativos.
+- Código y prueba guardados en main. No se ha ejecutado Node/npm/CI en esta sesión.
