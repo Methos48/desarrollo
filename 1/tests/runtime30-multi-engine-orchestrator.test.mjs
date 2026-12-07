@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { analyzeWithRuntime30Engines, createRuntime30EngineRequest } from "../dist/runtime30-multi-engine-orchestrator.js";
 
 const request=createRuntime30EngineRequest({
@@ -134,6 +135,8 @@ test("rejects evidence emitted for a different locale or unrequested layer",asyn
     ])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
+  const compiledOrchestrator = await readFile(new URL("../dist/runtime30-multi-engine-orchestrator.js", import.meta.url), "utf8");
+  assert.match(compiledOrchestrator, /Reflect\.ownKeys\(bundle\)/, "the tested JavaScript must be emitted from the current TypeScript source");
   assert.deepEqual(Reflect.ownKeys(bundle),["statistical","linguisticSpecialist"]);
   assert.equal(Reflect.getOwnPropertyDescriptor(bundle,"neural"),undefined);
   const result=await analyzeWithRuntime30Engines(bundle,request);
