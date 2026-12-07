@@ -132,6 +132,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       bytes,
       languageTag: request.languageTag,
     });
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     if (result.status === "rejected" || result.status === "unavailable") {
       const failure = result as LanguageDocumentRuntimeFailure;
       return {
@@ -146,6 +147,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
 
     const evidence: Runtime30Evidence[] = [];
     for (const descriptor of PROFILE_LAYERS) {
+      if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
       if (!requested.has(descriptor.layer)) continue;
       const profiles = complete[descriptor.key] as readonly {
         readonly nodeId: string;
