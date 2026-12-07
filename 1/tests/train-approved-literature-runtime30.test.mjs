@@ -1,15 +1,16 @@
-test("accepts only allowlisted exhausted transient HTTP failures in the acquisition report",()=>{
+test("accepts only allowlisted transient failures with the matching source language",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const sourceId=registry.sources[0].sourceId;
+ const source=registry.sources[0];
  for(const status of [408,425,429,500,503,599]){
-  assert.equal(isApprovedTransientSourceFailure({sourceId,errorCode:"SOURCE_HTTP_"+status},allowed),true);
+  assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_"+status},allowed),true);
  }
- assert.equal(isApprovedTransientSourceFailure({sourceId,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
+ assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
  for(const failure of [
-  {sourceId,errorCode:"SOURCE_HTTP_404"},
-  {sourceId,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
-  {sourceId:"not-allowlisted",errorCode:"SOURCE_HTTP_503"},
-  {sourceId,errorCode:"SOURCE_HTTP_400"},
+  {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_HTTP_503"},
+  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_404"},
+  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+  {sourceId:"not-allowlisted",languageBase:source.languageBase,errorCode:"SOURCE_HTTP_503"},
+  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
   null
  ]) assert.equal(isApprovedTransientSourceFailure(failure,allowed),false);
 });
