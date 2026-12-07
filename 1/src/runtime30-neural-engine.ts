@@ -30,6 +30,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly maxVocabulary?: number;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
   readonly initialCheckpoint?: Runtime30NeuralCheckpoint;
+  /** Optional cooperative cancellation for long training runs. */
+  readonly signal?: AbortSignal;
 }
 export interface Runtime30NeuralCheckpoint {
   readonly schema: typeof RUNTIME30_NEURAL_SCHEMA;
@@ -74,6 +76,10 @@ export function trainRuntime30NeuralModel(
   documents: readonly Runtime30TrainingDocument[],
   options: Runtime30NeuralTrainingOptions,
 ): Runtime30NeuralCheckpoint {
+  const throwIfAborted = (): void => {
+    if (options.signal?.aborted) throw Object.assign(new Error("Neural training was cancelled."), { code: "ENGINE_ABORTED" });
+  };
+  throwIfAborted();
   if (documents.length === 0) throw new Error("Training requires at least one document.");
   if (!/^[a-f0-9]{64}$/iu.test(options.manifestSha256)) throw new Error("A SHA-256 manifest hash is required.");
   const sourceIds = [...new Set(documents.map((document) => document.sourceId))].sort();
@@ -107,8 +113,10 @@ export function trainRuntime30NeuralModel(
     throw new Error("Incremental neural training cannot introduce a language absent from the existing 30-language checkpoint.");
   }
   for(const document of documents){
+    throwIfAborted();
     const languageCounts=countsByLanguage.get(document.languageTag)??new Map<string,number>();
     for(const point of Array.from(normalizeUnicodeCanonical(document.text))){
+      if ((counts.size & 1023) === 0) throwIfAborted();
       counts.set(point,(counts.get(point)??0)+1);
       languageCounts.set(point,(languageCounts.get(point)??0)+1);
     }
@@ -190,6 +198,7 @@ export function trainRuntime30NeuralModel(
     return(shuffleState>>>0)/0x1_0000_0000;
   };
   for(let epoch=0;epoch<epochs;epoch++){
+    throwIfAborted();
     let loss=0,seen=0;
     const sequenceOrder=Array.from({length:sequences.length},(_,index)=>index);
     for(let index=sequenceOrder.length-1;index>0;index--){
@@ -199,9 +208,11 @@ export function trainRuntime30NeuralModel(
       sequenceOrder[swapIndex]=current;
     }
     for(const sequenceIndex of sequenceOrder){
+      if ((seen & 63) === 0) throwIfAborted();
       const sequence=sequences[sequenceIndex];
       if(!sequence)continue;
       for(let position=1;position<sequence.points.length;position++){
+        if ((seen & 255) === 0) throwIfAborted();
         const target=sequence.points[position]??vocabSize-1;
         const context=sequence.points.slice(Math.max(0,position-RUNTIME30_NEURAL_CONTEXT_WINDOW),position);
         const contextScale=1/context.length,languageOffset=sequence.language*embeddingSize;
@@ -248,6 +259,7 @@ export function trainRuntime30NeuralModel(
         seen++;
       }
     }
+    throwIfAborted();
     lossByEpoch.push(seen===0?0:loss/seen);
   }
   return {
