@@ -508,3 +508,14 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La auditoría de locales continúa separando presencia de fuentes exactas de entrenamiento y aceptación: las fuentes base no se heredan como evidencia regional. El registro de allowlist contiene 141 entradas y 30/30 idiomas base, pero eso no acredita 141 descargas ni 97 variantes entrenadas.
 - El workflow privado sigue requiriendo ejecución manual y los secretos `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`. La integración disponible en esta sesión permite leer y escribir archivos y consultar Actions, pero no ofrece `workflow_dispatch`; por ello no se afirma que el entrenamiento se haya iniciado.
 - Próxima acción operativa necesaria: ejecutar en GitHub Actions el workflow **RUNTIME-30 authorized private training** con un presupuesto inicial moderado, comprobar el manifiesto de adquisición por fuente y verificar que el almacén privado confirme escritura y recuperación autenticada de los checkpoints. Mantener fuera del repositorio los textos brutos y los pesos.
+
+## Continuación verificable — CI RUNTIME-30 #78 (2026-12-07)
+
+- Commit verificado: `9e5806d2727f87d9e819e2551ea2239fce897fba`.
+- Ejecución: [RUNTIME-30 verification #78](https://github.com/Methos48/desarrollo/actions/runs/47946008370), evento `push`, conclusión **success**.
+- Job `verify-runtime30`: build/verificación integral completada; paso `Verify RUNTIME-30 engines, corpus policy, locale coverage and evaluation` terminó en **success**.
+- Logs descargados del job `147071669873`: 12 bloques TAP, **563 pruebas aprobadas y 0 fallidas**. El bloque de motores incluye `runtime30-variant-neural-budget.test.mjs`.
+- Este resultado valida código, regresiones, política y fixtures en CI. **No** acredita adquisición nueva de corpus, ejecución del entrenamiento privado, generación de pesos en esta ejecución, persistencia remota ni validación humana.
+- El ajuste regional publicado en los commits `9417968`, `81f82ab`, `1c6db4a` y `9e5806d` hace escalar el presupuesto de muestreo neuronal exacto por cantidad de fuentes regionales distintas, con un máximo de 120.000 puntos de código. La prueba cubre escalado, límite superior, cero fuentes y argumentos inválidos.
+- La allowlist continúa siendo una lista de fuentes autorizables, no un manifiesto de descargas completadas. Las 30 lenguas base presentes en el registro no equivalen a 97 variantes adquiridas, entrenadas o evaluadas.
+- El workflow `RUNTIME-30 authorized private training` sigue siendo `workflow_dispatch` manual y requiere los secretos privados de almacenamiento/cifrado. Esta sesión no dispone de una acción GitHub para despacharlo; por tanto no se afirma que haya comenzado entrenamiento real.
