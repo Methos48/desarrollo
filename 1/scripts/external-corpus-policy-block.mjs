@@ -7,11 +7,12 @@
  */
 const message = [
   "EXTERNAL CORPUS OPERATION BLOCKED: generic and legacy corpus operations are not authorized.",
-  "Reference consultation only applies to all non-allowlisted external resources.",
-  "Only the exact 30-source CC0/public-domain allowlist may enter the dedicated statistical trainer and private project-owned neural trainer.",
-  "The 2026-12-06 neural authorization permits private project-owned checkpoints from those same 30 sources; it does not permit third-party models, weights, code, APIs, generic adapters, raw-text persistence, or product/library incorporation.",
-  "Tatoeba, Common Voice, Universal Dependencies, LitBank and StorySparkQA adapters remain disabled.",
-  "See PROJECT_PERMISSIONS.md (OWNER-CC0-PD-TRAINING-2026-12-05)."
+  "Non-allowlisted external resources remain blocked; reference consultation does not authorize acquisition, processing, evaluation, training or incorporation.",
+  "Only works individually verified as CC0 1.0 or public domain, recorded in the versioned RUNTIME-30 allowlist, may enter the dedicated statistical and private project-owned neural trainers.",
+  "The allowlist is expandable by source count, but every work requires its own verified rights, provenance, language/variant and integrity record before acquisition.",
+  "The 2026-12-06 neural authorization permits private project-owned checkpoints; it does not permit third-party models, weights, code, APIs, generic adapters, raw-text persistence, or product/library incorporation.",
+  "Tatoeba, Universal Dependencies, LitBank, StorySparkQA and every unreviewed adapter remain blocked. Common Voice is usable only through the exact individually authorized CC0 entries and dedicated trainer path.",
+  "See the RUNTIME-30 source registry and the current project permissions."
 ].join("\n");
 process.stderr.write(message + "\n");
 process.exitCode = 9;
