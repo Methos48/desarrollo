@@ -400,3 +400,12 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se corrigió la salida de adquisición para conservar exactamente `item.license` (licencia de la obra), sin confundirla con la licencia de la colección. Esto evita atribuir a cada obra una licencia que corresponde al conjunto/infraestructura de distribución.
 - Se añadió una prueba que compara ambos campos del registro y protege contra la regresión de etiquetar las obras como CC0.
 - Cambio guardado en `main`; las pruebas aún requieren ejecución Node/CI. No representa descarga ni entrenamiento completados.
+
+
+### Bloqueo de entrenamiento por discrepancia de licencia individual — continuación 2026-12-07
+
+- Se endureció el límite entre adquisición y entrenamiento: el trainer ahora exige que `acquired.license` coincida exactamente con `workLicense` de la entrada autorizada para esa obra. Una discrepancia detiene el entrenamiento antes de incorporar el texto (`SOURCE_ACQUIRED_LICENSE_MISMATCH`).
+- La identidad versionada de cada fuente/checkpoint ahora calcula el hash de licencia a partir de la licencia de la obra (`workLicense`), no de la licencia CC0 de la colección que aloja el archivo.
+- Se ajustó el fixture de entrenamiento para representar la licencia individual y se añadió una prueba negativa que fuerza una etiqueta CC0 incorrecta para una obra de dominio público y exige que el trainer la rechace.
+- Esto cierra la ruta de validación de derechos en la frontera de entrenamiento: la licencia no se limita a estar presente en el manifiesto, también debe viajar sin alteraciones desde el adaptador de adquisición hasta el trainer.
+- Cambios guardados en `main`. No se ejecutaron Node/npm ni CI en esta sesión; los tests están añadidos, no declarados aprobados.
