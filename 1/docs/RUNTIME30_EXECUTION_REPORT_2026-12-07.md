@@ -440,3 +440,12 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se añadió una barrera en el límite adquisición→entrenamiento: calcula SHA-256 de la muestra normalizada y rechaza muestras idénticas repetidas dentro del mismo idioma (`SOURCE_DUPLICATE_SAMPLE`). Así no se cuentan dos veces textos idénticos ni se presentan copias como obras independientes en el entrenamiento/holdout.
 - La regresión de entrenamiento ahora usa muestras de prueba distintas por fuente y añade un caso negativo con dos obras realmente incluidas en la allowlist del mismo idioma.
 - El rechazo es deliberadamente conservador: no intenta detectar similitud parcial o paráfrasis. La prueba se añadió al repositorio, pero todavía no se ejecutó en Node/CI. No se descargaron corpus ni se generaron checkpoints en esta sesión.
+
+
+### Protección adicional de la interpretación especializada contra segmentos copiados entre fuentes — continuación 2026-12-07
+
+- En el preentrenamiento especializado de nueve objetivos, la identidad documental ya no se usa como única barrera contra duplicados. Ahora se calcula una huella del texto normalizado NFC y se exige unicidad por idioma, incluso si el mismo pasaje llega bajo dos `sourceId` distintos.
+- Esto evita que una copia de una obra, registrada como otra fuente, aumente artificialmente `documentSupport` y la prioridad de sus patrones en los perfiles de morfología, sintaxis, relaciones, semántica, pragmática, modismos y ambigüedad.
+- Se añadió regresión explícita con dos identificadores de fuente diferentes y se actualizaron las pruebas de duplicado/NFC.
+- La protección es de igualdad exacta tras normalización NFC; no detecta fragmentos parcialmente solapados, traducciones ni paráfrasis. No convierte las señales distributivas en anotaciones lingüísticas verificadas.
+- Cambios confirmados en código y pruebas. No se ejecutó `npm test`, TypeScript ni entrenamiento en esta sesión; la validación de ejecución queda pendiente de CI/entorno Node.
