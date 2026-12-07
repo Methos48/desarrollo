@@ -1409,3 +1409,9 @@ export {
   RUNTIME30_PRIVATE_CHECKPOINT_MAX_BYTES
 } from "./runtime30-private-checkpoint-crypto.js";
 export type {Runtime30PrivateCheckpointEnvelope} from "./runtime30-private-checkpoint-crypto.js";
+
+
+export {
+  trainRuntime30NeuralModelInWorker,
+  trainRuntime30SpecialistCorpusProfilesInWorker,
+} from "./runtime30-training-worker.js";
