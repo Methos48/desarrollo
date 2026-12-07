@@ -24,7 +24,7 @@ const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPOSITORY_ROOT = path.resolve(AREA, "..");
 function isOutsideRepository(candidate) {
   const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
-  return relative === ".." || (relative !== "" && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
+  return relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative);
 }
 function fail(message, code = "RUNTIME30_ENCRYPTED_TRAINING_FAILED") {
   throw Object.assign(new Error(message), { code });
