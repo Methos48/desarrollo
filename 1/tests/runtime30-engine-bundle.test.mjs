@@ -35,9 +35,18 @@ test("executes the integrated three-engine runtime for all 97 catalogued base an
   authorizedSourceIds:new Set(trainingDocuments.map(document=>document.sourceId)),
   manifestSha256:"a".repeat(64),seed:30120626,epochs:1,embeddingSize:4,maxVocabulary:128
  });
+ const regionalTag=LANGUAGE_CATALOG.find(language=>language.tag==="en").variants[0];
+ const regionalCheckpoint=trainRuntime30NeuralModel([{
+  sourceId:"regional-fixture-en-US",languageTag:regionalTag,
+  text:"The regional colour centre organises a familiar English-language sample."
+ }],{
+  authorizedSourceIds:new Set(["regional-fixture-en-US"]),
+  manifestSha256:"b".repeat(64),seed:30120627,epochs:1,embeddingSize:4,maxVocabulary:128
+ });
  const bundle=createRuntime30EngineBundle({
   statistical:{profileJson,profileSha256:createHash("sha256").update(profileJson).digest("hex")},
-  neuralCheckpoint:checkpoint
+  neuralCheckpoint:checkpoint,
+  variantNeuralCheckpoint:regionalCheckpoint
  });
  const tags=LANGUAGE_CATALOG.flatMap(language=>[language.tag,...language.variants]);
  assert.equal(tags.length,97);
@@ -63,13 +72,18 @@ test("executes the integrated three-engine runtime for all 97 catalogued base an
   const neural=result.evidence.find(item=>item.engine==="neural");
   assert.ok(neural,languageTag);
   if(baseTags.has(languageTag)) exactNeuralLocales++;
-  else {
+  else if(languageTag===regionalTag){
+   exactNeuralLocales++;
+   assert.equal(neural.payload.languageResolution,"exact-training-locale");
+   assert.equal(neural.payload.modelLanguageTag,regionalTag);
+   assert.ok(!result.responses.find(item=>item.engine==="neural")?.diagnostics.some(item=>item.includes("base-language fallback")));
+  }else {
    baseFallbackLocales++;
    assert.ok(result.responses.find(item=>item.engine==="neural")?.diagnostics.some(item=>item.includes("base-language fallback")),languageTag);
   }
  }
- assert.equal(exactNeuralLocales,30);
- assert.equal(baseFallbackLocales,67);
+ assert.equal(exactNeuralLocales,31);
+ assert.equal(baseFallbackLocales,66);
 });
 
 test("constructs and runs all three project-owned engines from verified private assets",async()=>{
