@@ -708,7 +708,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
  }
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.10.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.11.0",
   status:"trained-and-runtime-verified",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
