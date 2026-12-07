@@ -395,7 +395,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     sourceLanguageCode:source.iso6393,
     text:chunk,
     source:document.sourceId,
-    license:source.collectionLicense??source.workLicense
+    license:source.workLicense
    });
   }
  }
