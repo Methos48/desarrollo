@@ -22,5 +22,8 @@ test("discovery target set covers all 97 exact RUNTIME-30 locale tags",async()=>
  assert.equal(RUNTIME30_COMMON_VOICE_TARGETS.length,30);
  assert.equal(new Set(exactTags).size,97);
  assert.equal(exactTags.length,97);
+ const {LANGUAGE_CATALOG}=await import("../dist/index.js");
+ assert.deepEqual(RUNTIME30_COMMON_VOICE_TARGETS.map(item=>({language:item.language,locales:[...item.locales]})),
+  LANGUAGE_CATALOG.map(item=>({language:item.tag,locales:[item.tag,...item.variants]})));
  for(const tag of ["en-US","pt-BR","zh-Hant-TW","nb-NO","ta-SG"])assert.ok(exactTags.includes(tag),tag);
 });
