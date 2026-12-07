@@ -281,6 +281,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantHoldoutProbeSamples=new Map();
  const languageSeen=new Set();
  const languageSampleCodePoints=new Map();
+ const sampleHashesByLanguage=new Map();
  const runtimeProbe=dependencies.runtimeProfileProbe??processLanguageDocument;
  const runtimeOptions={
   maxCodePoints,
@@ -294,8 +295,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    if(acquired.license!==license)fail("Acquired text license does not match the exact per-work allowlist license for "+source.sourceId,"SOURCE_ACQUIRED_LICENSE_MISMATCH");
    const sampleCodePoints=Array.from(sample).length;
    if(sampleCodePoints<MIN_SOURCE_CODE_POINTS||sampleCodePoints>maxCodePoints||acquired.sampledCodePoints!==sampleCodePoints)fail("Sample length or provenance count mismatch for "+source.languageBase,"SOURCE_SAMPLE_SIZE_INVALID");
-   languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
    const sampleHash=sha256(new TextEncoder().encode(sample));
+   const languageSampleHashes=sampleHashesByLanguage.get(source.languageBase)??new Set();
+   if(languageSampleHashes.has(sampleHash))fail("An identical normalized sample was supplied by more than one allowlisted source for "+source.languageBase+"; duplicate text must not inflate training or leak into holdout evaluation.","SOURCE_DUPLICATE_SAMPLE");
+   languageSampleHashes.add(sampleHash);
+   sampleHashesByLanguage.set(source.languageBase,languageSampleHashes);
+   languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
    const codePoints=Array.from(sample);
    const split=splitRuntime30TrainingHoldout(codePoints);
    const trainingCodePoints=split.training;
