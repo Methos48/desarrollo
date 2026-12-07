@@ -449,6 +449,22 @@ test("quarantines exhausted transient 408, 425 and 429 responses per source",asy
  assert.deepEqual(result.failures.map(item=>item.sourceId),["source-timeout","source-early-data","source-rate-limit"]);
 });
 
+test("quarantines exhausted network and TLS retry failures without discarding successful sources",async()=>{
+ const sources=[
+  {sourceId:"source-network",languageBase:"en"},
+  {sourceId:"source-tls",languageBase:"es"},
+  {sourceId:"source-success",languageBase:"fr"},
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId!=="source-success")throw Object.assign(new Error("network retries exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,undefined,"source-success"]);
+ assert.deepEqual(result.failures,[
+  {sourceId:"source-network",languageBase:"en",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+  {sourceId:"source-tls",languageBase:"es",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+ ]);
+});
 test("does not quarantine permanent or non-HTTP source acquisition failures",async()=>{
  const sources=[
   {sourceId:"source-a",languageBase:"en"},
