@@ -115,8 +115,10 @@ export function trainRuntime30NeuralModel(
   for(const document of documents){
     throwIfAborted();
     const languageCounts=countsByLanguage.get(document.languageTag)??new Map<string,number>();
-    for(const point of Array.from(normalizeUnicodeCanonical(document.text))){
-      if ((counts.size & 1023) === 0) throwIfAborted();
+    const documentPoints = Array.from(normalizeUnicodeCanonical(document.text));
+    for(let pointIndex=0;pointIndex<documentPoints.length;pointIndex++){
+      if ((pointIndex & 1023) === 0) throwIfAborted();
+      const point = documentPoints[pointIndex] ?? "";
       counts.set(point,(counts.get(point)??0)+1);
       languageCounts.set(point,(languageCounts.get(point)??0)+1);
     }
