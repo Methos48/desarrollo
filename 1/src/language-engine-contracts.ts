@@ -71,19 +71,19 @@ export interface Runtime30EngineResponse {
 
 export interface Runtime30StatisticalEngine {
   readonly kind: "statistical";
-  analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse>;
+  analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse>;
 }
 
 export interface Runtime30NeuralEngine {
   readonly kind: "neural";
   readonly modelId: string;
   readonly modelVersion: string;
-  analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse>;
+  analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse>;
 }
 
 export interface Runtime30LinguisticSpecialistEngine {
   readonly kind: "linguistic-specialist";
-  analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse>;
+  analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse>;
 }
 
 export interface Runtime30EngineBundle {
