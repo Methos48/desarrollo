@@ -4,6 +4,7 @@ test("accepts only allowlisted exhausted transient HTTP failures in the acquisit
  for(const status of [408,425,429,500,503,599]){
   assert.equal(isApprovedTransientSourceFailure({sourceId,errorCode:"SOURCE_HTTP_"+status},allowed),true);
  }
+ assert.equal(isApprovedTransientSourceFailure({sourceId,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
  for(const failure of [
   {sourceId,errorCode:"SOURCE_HTTP_404"},
   {sourceId,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
@@ -51,7 +52,7 @@ async function fakeValidation(_options,dependencies){
   languagesRuntimeValidated:30,
   languagesWithTemporaryText:30,
   worksAcquired:registry.sources.length,
-  sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_429"}],
+  sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_429"},{sourceId:registry.sources[1].sourceId,languageBase:registry.sources[1].languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}],
   trainingPerformed:false,
   layerCoverage:{morphosyntax:{executedLanguages:0}}
  };
