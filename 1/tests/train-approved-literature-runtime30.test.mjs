@@ -192,7 +192,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantTrainingMatrixSummary.independentVariantEvaluations,0);
  assert.ok(report.variantTrainingMatrix.every(item=>item.independentlyEvaluated===false));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.isBaseLanguage).every(item=>item.trainingStatus==="trained-in-base-language-model"));
- assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["specialist-distributional-pretrained-not-integrated-or-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
+ assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["specialist-distributional-pretrained-and-runtime-integrated-not-independently-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="specialist-distributional-pretrained-not-integrated-or-evaluated"));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="en-AU"&&item.exactLocaleSourceCount>0));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount===0));
@@ -212,9 +212,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantSpecialistTrainingSummary.layersTrained.length,9);
  assert.ok(report.variantSpecialistCheckpointBytes>0);
  assert.match(report.variantSpecialistCheckpointSha256,/^[a-f0-9]{64}$/u);
+ assert.equal(report.specialistRuntimeProfileLanguages,48);
+ assert.match(report.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
  const variantSpecialist=JSON.parse(await readFile(result.variantSpecialistCheckpointPath,"utf8"));
  assert.equal(variantSpecialist.languagesTrained,18);
  assert.equal(variantSpecialist.layersTrained.length,9);
+ assert.equal(result.specialistRuntimeProfileLanguages,48);
+ assert.match(result.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
  assert.ok(variantSpecialist.languages.every(language=>Object.values(language.layers).every(layer=>layer.observations>0)));
  assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>Object.values(language.layerObservations).length===9&&Object.values(language.layerObservations).every(count=>count>0)));
  assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>
