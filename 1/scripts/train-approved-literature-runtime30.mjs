@@ -504,7 +504,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"neural-training-completed",languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood}));
  neuralHoldoutDocuments.length=0;
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
-  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,Math.min(15_000,Math.max(4_000,maxCodePoints)))
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const variantNeuralCheckpoint=variantNeuralSample.documents.length>0
   ?await trainRuntime30NeuralModelInWorker(variantNeuralSample.documents,{
