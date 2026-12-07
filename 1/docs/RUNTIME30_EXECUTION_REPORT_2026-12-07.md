@@ -367,3 +367,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se corrigió una prueba previa que declaraba fallida una fuente que también había sido adquirida; la fixture ahora omite esas fuentes y recalcula el volumen por idioma usando solo las fuentes exitosas.
 - Se corrigió además el caso negativo duplicado de red agotada: ahora prueba una discordancia real de idioma.
 - Los cambios de código y pruebas están guardados en `main`; no se han ejecutado Node/npm ni CI en esta sesión. No se afirma adquisición ni entrenamiento productivo.
+
+
+### Corrección de métricas descriptivas del entrenamiento regional y cobertura de obras — continuación 2026-12-07
+
+- Se corrigió una limitación obsoleta del reporte generado: el checkpoint neuronal regional sí se enruta en inferencia para los tags canónicos exactos entrenados, y el pipeline ejecuta probes internos de selección sobre holdout. El reporte ahora lo declara sin atribuirle validación lingüística independiente.
+- Se corrigió otra descripción obsoleta: la allowlist no contiene una sola obra por idioma. La inspección del manifiesto encontró 141 registros agrupados en múltiples obras por cada uno de los 30 idiomas (entre 2 y 15 títulos/autores distintos por idioma según los metadatos). Esto no garantiza equilibrio de dialectos, épocas, géneros o registros.
+- Se añadieron aserciones de regresión para que el reporte de entrenamiento no vuelva a describir erróneamente esas dos condiciones.
+- Cambios en `main`; pruebas aún no ejecutadas localmente ni en CI en esta sesión. La inspección del manifiesto cuenta obras registradas, no descargas realizadas.
