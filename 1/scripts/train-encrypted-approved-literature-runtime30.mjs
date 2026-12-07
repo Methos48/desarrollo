@@ -3,7 +3,6 @@
  * Production entrypoint: train in a private temporary directory, then persist
  * only authenticated AES-256-GCM envelopes. Plain checkpoints never enter Git.
  */
-import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
