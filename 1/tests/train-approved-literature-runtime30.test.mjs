@@ -182,7 +182,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.sourceLocaleCoverage["en-US"]>0);
  assert.ok(report.sourceLocaleTags.includes("zh-Hant"));
  assert.ok(report.variantSourceLocaleTags.includes("en-AU"));
- assert.match(report.variantTrainingStatus,/exact catalogued locale specialist distributional profiles are pretrained separately/u);
+ assert.match(report.variantTrainingStatus,/18 exact catalogued locale specialist distributional profiles are pretrained and retained in the private checkpoint bundle/u);
  assert.equal(report.variantTrainingMatrix.length,97);
  assert.equal(new Set(report.variantTrainingMatrix.map(item=>item.languageTag)).size,97);
  assert.equal(report.variantTrainingMatrixSummary.cataloguedTags,97);
@@ -192,7 +192,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantTrainingMatrixSummary.independentVariantEvaluations,0);
  assert.ok(report.variantTrainingMatrix.every(item=>item.independentlyEvaluated===false));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.isBaseLanguage).every(item=>item.trainingStatus==="trained-in-base-language-model"));
- assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["specialist-distributional-pretrained-and-runtime-integrated-not-independently-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
+ assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["specialist-distributional-pretrained-not-integrated-or-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="specialist-distributional-pretrained-not-integrated-or-evaluated"));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="en-AU"&&item.exactLocaleSourceCount>0));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount===0));
