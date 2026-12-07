@@ -957,7 +957,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    "This run now creates self-supervised distributional pretraining profiles for all nine specialist layers; these profiles are not reviewed linguistic annotations and are not activated as production parses until exact-language specialist resources receive the required review.",
    "The statistical profile covers the 30 target languages but not every language in the broader catalog; runtime evidence is therefore correctly marked partial rather than complete.",
    "The three-engine bundle is exercised on real source-derived probes; specialist layers without reviewed resources emit explicit unavailable/abstained evidence rather than invented analyses.",
-   "One literary work per language does not represent dialect, period, genre or register diversity.",
+   "The allowlist spans multiple works per base language, but its source selection still does not guarantee balanced dialect, period, genre or register diversity.",
    "Indonesian text is derived from OCR and has not received independent transcription review.",
    "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
    "The holdout reserves every fourth block across 16 contiguous blocks from the same single literary source per language; training and evaluation preserve each block boundary to avoid artificial cross-block n-grams or neural transitions. It remains an internal diagnostic, not independent gold or cross-source generalization.",
