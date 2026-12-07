@@ -1,3 +1,13 @@
+## 2026-12-07 — comprobaciones de cancelación tras etapas costosas
+
+- Los motores estadístico y neuronal vuelven a comprobar la señal después de calcular la evidencia/predicción, antes de construir la respuesta pública.
+- El especialista vuelve a comprobarla al regresar del runtime documental y entre capas, evitando publicar evidencia parcial si la cancelación se activa durante un runtime inyectado.
+- Se añadió una prueba que aborta la señal dentro del runtime documental y exige que el especialista rechace la respuesta con `ENGINE_ABORTED`.
+- Commits: `a58f9d9` (estadístico), `3a71eb0` (neuronal), `1aebdcf` (especialista), `88e2c2c` (prueba).
+- Alcance: cancelación cooperativa entre etapas; no interrumpe una operación síncrona mientras ésta ocupa el hilo. Build y pruebas del commit aún no se han ejecutado en un runner.
+- Bloqueo de política: el repositorio consultado sólo contiene `1/`; los documentos raíz `/AGENTS.md` y `/PROJECT_PERMISSIONS.md` que `1/INSTRUCCIONES_IA.md` exige leer no están disponibles (404). No ejecuté descargas ni entrenamiento en esta sesión.
+
+---
 ## 2026-12-07 — cancelación cooperativa de motores lentos
 
 - Se amplió el contrato común de los motores estadístico, neuronal y lingüístico para aceptar un `AbortSignal` opcional.
