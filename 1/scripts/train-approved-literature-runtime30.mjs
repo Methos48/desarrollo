@@ -226,6 +226,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutDocuments=[];
  const probeSamples=new Map();
  const holdoutSamples=new Map();
+ // Exact-locale runtime probes are withheld segments from that locale's own source, never base-language samples.
+ const variantHoldoutProbeSamples=new Map();
  const languageSeen=new Set();
  const languageSampleCodePoints=new Map();
  const runtimeProbe=dependencies.runtimeProfileProbe??processLanguageDocument;
@@ -266,6 +268,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     }
    }
    const heldOutSegments=split.holdoutSegments.map(segment=>segment.join(""));
+   if(exactVariantTag){
+    const previousVariantProbe=variantHoldoutProbeSamples.get(exactVariantTag)??"";
+    variantHoldoutProbeSamples.set(exactVariantTag,(previousVariantProbe+"\\n"+heldOutSegments.join("\\n")).slice(0,12000));
+   }
    for(const segmentText of heldOutSegments){
     neuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText});
     if(exactVariantTag)variantNeuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
@@ -579,6 +585,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const runtimeProfileChecks=[];
  const runtimeEngineBundleChecks=[];
  const runtimeVariantNeuralChecks=[];
+ const runtimeVariantSpecialistChecks=[];
  for(const languageBase of EXPECTED_LANGUAGES){
   const probeText=probeSamples.get(languageBase);
   if(typeof probeText!=="string"||probeText.length===0)fail("Missing transient runtime probe for "+languageBase,"RUNTIME_PROFILE_PROBE_MISSING");
@@ -649,9 +656,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const resolution=resolveLanguageTag(exactLocaleTag);
   if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
    fail("Regional neural checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_NEURAL_TAG_INVALID");
-  const probeText=probeSamples.get(resolution.baseLanguage);
+  const probeText=variantHoldoutProbeSamples.get(exactLocaleTag);
   if(typeof probeText!=="string"||probeText.length===0)
-   fail("Missing base-language runtime probe for regional neural locale "+exactLocaleTag,"VARIANT_NEURAL_PROBE_MISSING");
+   fail("Missing exact-locale held-out runtime probe for regional neural locale "+exactLocaleTag,"VARIANT_NEURAL_PROBE_MISSING");
   const engineBundle=createRuntime30EngineBundle({
    statistical:{profileJson,profileSha256,projectId:"runtime30-regional-bundle",documentId:"runtime30-"+exactLocaleTag,revision:1},
    neuralCheckpoint,
@@ -678,7 +685,52 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    provenance:neuralEvidence.provenance
   });
  }
+ 
+for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
+  const resolution=resolveLanguageTag(exactLocaleTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
+   fail("Regional specialist checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_SPECIALIST_TAG_INVALID");
+  const probeText=variantHoldoutProbeSamples.get(exactLocaleTag);
+  if(typeof probeText!=="string"||probeText.length===0)
+   fail("Missing exact-locale held-out runtime probe for regional specialist locale "+exactLocaleTag,"VARIANT_SPECIALIST_PROBE_MISSING");
+  const engineBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-regional-specialist-bundle",documentId:"runtime30-"+exactLocaleTag,revision:1},
+   neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+  });
+  const specialistLayers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
+  const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
+   text:probeText.slice(0,1500),
+   languageTag:exactLocaleTag,
+   requestedLayers:specialistLayers
+  }));
+  const distributional=engineResult.evidence.filter(item=>
+   item.engine==="linguistic-specialist"&&item.sourceKind==="authorized-statistical-profile");
+  if(!engineResult.executedEngines.includes("linguistic-specialist")||distributional.length!==specialistLayers.length)
+   fail("Regional specialist checkpoint was not consumed for every requested layer at "+exactLocaleTag,"VARIANT_SPECIALIST_ROUTING_NOT_CONSUMED");
+  if(distributional.some(item=>item.payload?.profileLanguageTag!==exactLocaleTag||item.payload?.profileResolution!=="exact-locale"))
+   fail("Regional specialist inference borrowed a base or sibling profile for "+exactLocaleTag,"VARIANT_SPECIALIST_EXACT_LOCALE_MISMATCH");
+  runtimeVariantSpecialistChecks.push({
+   languageTag:exactLocaleTag,
+   baseLanguage:resolution.baseLanguage,
+   profileLanguageTags:[...new Set(distributional.map(item=>item.payload.profileLanguageTag))],
+   profileResolution:"exact-locale",
+   layersVerified:distributional.map(item=>item.layer).sort(),
+   matchedFeatureCounts:Object.fromEntries(distributional.map(item=>[item.layer,item.payload.matchedFeatureCount])),
+   holdoutProbeCodePoints:Array.from(probeText.slice(0,1500)).length,
+   executedEngines:engineResult.executedEngines
+  });
+ }
+ const runtimeVariantSpecialistLanguagesVerified=runtimeVariantSpecialistChecks.length;
+ if(runtimeVariantSpecialistLanguagesVerified!==variantSpecialistTrainingSummary.languagesTrained)
+  fail("Not all trained regional specialist tags were selected by runtime inference.","VARIANT_SPECIALIST_ROUTING_INCOMPLETE");
+ variantSpecialistTrainingSummary.runtimeIntegrated=runtimeVariantSpecialistLanguagesVerified>0;
+ variantSpecialistTrainingSummary.runtimeIntegratedLanguages=runtimeVariantSpecialistLanguagesVerified;
+ variantSpecialistTrainingSummary.holdoutProbedLanguages=runtimeVariantSpecialistLanguagesVerified;
  probeSamples.clear();
+ variantHoldoutProbeSamples.clear();
  if(profile.languageCount!==30||profile.totalRecords<sourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
  const runtimeEngineBundleLanguagesVerified=runtimeEngineBundleChecks.filter(item=>item.allThreeEnginesExecuted&&item.failureCount===0).length;
  const runtimeVariantNeuralLanguagesVerified=runtimeVariantNeuralChecks.length;
@@ -737,9 +789,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     exactLocaleSourceCount:exactLocaleRows.length,
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
     specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
+    specialistDistributionalHoldoutProbed:!isBase&&runtimeVariantSpecialistChecks.some(item=>item.languageTag===languageTag),
     neuralVariantPretrained:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag),
     neuralVariantHoldoutEvaluated:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag)&&variantNeuralTrainingSummary.holdoutLanguageTags.includes(languageTag),
-    trainingStatus:isBase?"trained-in-base-language-model":variantNeuralTrainingSummary.languageTags.includes(languageTag)&&runtimeVariantNeuralChecks.some(item=>item.languageTag===languageTag)?"variant-neural-pretrained-holdout-evaluated-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    trainingStatus:isBase?"trained-in-base-language-model":variantNeuralTrainingSummary.languageTags.includes(languageTag)&&runtimeVariantNeuralChecks.some(item=>item.languageTag===languageTag)?"variant-neural-pretrained-holdout-evaluated-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)&&runtimeVariantSpecialistChecks.some(item=>item.languageTag===languageTag)?"specialist-distributional-pretrained-holdout-probed-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
     independentlyEvaluated:false
    };
   })
@@ -748,7 +801,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
  }
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.11.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.12.0",
   status:"trained-and-runtime-verified",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
@@ -797,6 +850,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   runtimeVariantNeuralChecks,
   runtimeVariantNeuralLanguagesVerified,
   runtimeVariantNeuralRoutingIntegrated:runtimeVariantNeuralLanguagesVerified>0,
+  runtimeVariantSpecialistChecks,
+  runtimeVariantSpecialistLanguagesVerified,
+  runtimeVariantSpecialistRoutingIntegrated:runtimeVariantSpecialistLanguagesVerified>0,
   authorizedSourceCount:ownerRegistry.sources.length,
   worksTrained:sourceRows.length,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
@@ -813,11 +869,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    variantsWithoutExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount===0).length,
    variantsTrainedSeparately:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.trainingStatus==="trained-separately").length,
    specialistDistributionalVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalPretrained).length,
+   specialistDistributionalVariantHoldoutProbes:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalHoldoutProbed).length,
    neuralVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantPretrained).length,
    neuralVariantHoldoutEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantHoldoutEvaluated).length,
    independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
   },
-  variantTrainingStatus:"A separate regional neural checkpoint covers "+variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales with within-work holdout diagnostics; "+runtimeVariantNeuralLanguagesVerified+" exact regional neural tags are routed through runtime inference; specialist regional profiles remain stored but not consumed by specialist inference; neither result is independent gold validation",
+  variantTrainingStatus:"Separate regional neural training covers "+variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales; "+runtimeVariantNeuralLanguagesVerified+" neural locale tags are routed using exact-locale held-out probes. Regional specialist pretraining covers "+variantSpecialistTrainingSummary.languagesTrained+" exact locales; "+runtimeVariantSpecialistLanguagesVerified+" specialist profiles are consumed across all nine layers using exact-locale held-out probes. These are internal within-work diagnostics, not independent gold validation",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
