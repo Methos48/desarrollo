@@ -9,27 +9,27 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("owner permission authorizes statistical and private neural training from an expandable CC0/public-domain allowlist", async () => {
-  const permission = await readFile(new URL("../../PROJECT_PERMISSIONS.md", import.meta.url), "utf8");
-  const agent = await readFile(new URL("../../AGENTS.md", import.meta.url), "utf8");
+test("local RUNTIME-30 policy authorizes only private training from the exact expandable CC0/public-domain allowlist", async () => {
+  const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
+  const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
   assert.equal(EXTERNAL_CORPUS_POLICY_ID, "OWNER-CC0-PD-TRAINING-2026-12-05");
   assert.equal(LEGACY_REFERENCE_ONLY_POLICY_ID, "OWNER-COPYRIGHT-REFERENCE-ONLY-2026-12-03");
-  for (const document of [permission, agent]) {
-    assert.match(document, /OWNER-CC0-PD-TRAINING-2026-12-05/u);
-    assert.match(document, /authorized-literature-sources-v1\.json/u);
-    assert.match(document, /entrenamiento estadístico/u);
-    assert.match(document, /entrenamiento (?:privado )?(?:de|del).*motor neuronal|motor neuronal propio/u);
-    assert.match(document, /no versionar.*corpus bruto|No versionar.*corpus bruto/isu);
-  }
-  assert.match(permission, /perfiles (?:estadísticos )?privados derivados/u);
-  assert.match(agent, /perfiles privados de hashes\/frecuencias/u);
-  assert.match(permission, /No habrá validación humana externa obligatoria/u);
-  assert.match(permission, /not-required.*not-in-scope/u);
-  assert.match(agent, /asistente de IA.*evaluación lingüística/u);
+  assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
+  assert.equal(registry.trainingAllowed, true);
+  assert.equal(registry.modelCreationAllowed, true);
+  assert.equal(registry.neuralTrainingAllowed, true);
+  assert.equal(registry.neuralCheckpointCreationAllowed, true);
+  assert.equal(registry.neuralCheckpointPublicArtifactsAllowed, false);
+  assert.equal(registry.neuralCheckpointRepositoryCommitAllowed, false);
+  assert.equal(registry.rawTextPersistenceAllowed, false);
+  assert.equal(registry.rawTextUploadedAllowed, false);
+  assert.equal(registry.rawTextCommittedAllowed, false);
+  assert.equal(registry.productIncorporationAllowed, false);
   assert.match(evaluationPolicy, /no tendrá validación humana externa como requisito/u);
   assert.match(evaluationPolicy, /AI-evaluated/u);
-  assert.doesNotMatch(permission, /La aceptación por idioma\/variante exige casos gold, dos hablantes competentes/u);
+  assert.match(auditDoc, /assertApprovedTestValidationSource/u);
+  assert.match(auditDoc, /no source text, excerpts, OCR, checkpoints, weights nor private artifacts/u);
 });
 
 test("only exact allowlisted CC0/public-domain sources pass the test/validation source guard", () => {
