@@ -132,6 +132,51 @@ test("allows absent optional exact-variant checkpoints while requiring base engi
   assert.equal(result.encryptedArtifacts.some(item => item.artifactId.includes("variant")), false);
 });
 
+test("rejects modified ciphertext and wrong checkpoint artifact identity", async () => {
+  const input = path.join(root, "tamper-source.json");
+  const output = path.join(root, "tamper-source.enc.json");
+  await writeFile(input, JSON.stringify({ privateWeights: [1, 2, 3] }));
+  await encryptRuntime30TrainingArtifacts([
+    { inputPath: input, outputPath: output, artifactId: "runtime30-neural-checkpoint" },
+  ], key);
+  const envelope = JSON.parse(await readFile(output, "utf8"));
+  const ciphertext = Buffer.from(envelope.ciphertextBase64, "base64");
+  ciphertext[0] ^= 1;
+  envelope.ciphertextBase64 = ciphertext.toString("base64");
+  assert.throws(
+    () => decryptRuntime30PrivateCheckpoint(envelope, key, "runtime30-neural-checkpoint")
+  );
+  const original = JSON.parse(await readFile(output, "utf8"));
+  assert.throws(
+    () => decryptRuntime30PrivateCheckpoint(original, key, "runtime30-checkpoint-bundle"),
+    /metadata is invalid/
+  );
+});
+
+test("cleans private staging when setup fails before training begins", async () => {
+  let stagingPath;
+  let cleanupPath;
+  await assert.rejects(
+    () => runEncryptedApprovedTraining(
+      ["--output=" + path.join(root, "setup-failure.json")],
+      { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64") },
+      {
+        mkdtempImpl: async prefix => {
+          stagingPath = await mkdtemp(prefix);
+          return stagingPath;
+        },
+        mkdirImpl: async () => { throw Object.assign(new Error("simulated setup failure"), { code: "EIO" }); },
+        rmImpl: async (target, options) => {
+          cleanupPath = target;
+          await rm(target, options);
+        },
+      }
+    ),
+    { code: "EIO" }
+  );
+  assert.equal(cleanupPath, stagingPath);
+});
+
 test("removes private test artifacts", async () => {
   await rm(root, { recursive: true, force: true });
 });
