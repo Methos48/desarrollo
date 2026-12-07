@@ -599,3 +599,13 @@ test("neural prediction polls an AbortSignal and reports ENGINE_ABORTED",()=>{
   error=>error?.code==="ENGINE_ABORTED",
  );
 });
+
+test("neural training rejects an already-aborted training signal",()=>{
+ const controller=new AbortController();
+ controller.abort();
+ assert.throws(
+  ()=>trainRuntime30NeuralModel(docs,{...options,signal:controller.signal}),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
+
