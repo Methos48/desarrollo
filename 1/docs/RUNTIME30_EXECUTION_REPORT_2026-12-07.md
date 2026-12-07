@@ -230,3 +230,19 @@ Commits de este bloque: `90a1c774` (entrenamiento especialista por locale), `a3d
 La revisión del código del motor especialista detectó una discrepancia: `Runtime30LanguageDocumentSpecialistEngine` recibe `corpusPretraining` y `corpusPretrainingSha256` en el constructor, pero el análisis de solicitudes no utiliza esos perfiles para generar, priorizar ni puntuar evidencia. El transporte del checkpoint al bundle no demuestra consumo en inferencia. Se corrigió el estado emitido por la matriz y el resumen del entrenador para dejarlo explícito. El siguiente trabajo necesario es diseñar y probar una interfaz de señales distributivas que nunca las presente como parses revisados ni como evidencia gold; hasta entonces, los perfiles regionales cuentan como preentrenamiento privado almacenado, no como capacidad activa del runtime.
 
 Esta corrección es de trazabilidad y evita sobredeclarar integración; no constituye una nueva adquisición ni entrenamiento. La compilación y las pruebas de estos cambios aún deben ejecutarse en CI.
+
+
+## Entrenamiento neuronal regional exacto — actualización de implementación
+
+Se añadió al pipeline de adquisición un flujo neuronal regional separado del checkpoint neuronal de los 30 idiomas base:
+
+- Cada muestra cuya etiqueta regional resuelve a un tag canónico catalogado se divide en segmentos de entrenamiento y holdout conservando los límites de secuencia.
+- Los segmentos de entrenamiento regionales se agrupan por tag exacto; no se mezclan con el modelo base ni se infiere un dialecto por parentesco.
+- Se entrena un checkpoint neuronal independiente con semilla reproducible, presupuesto acotado y procedencia de fuentes autorizadas.
+- Los segmentos reservados se evalúan con NLL/top-1 y cobertura de vocabulario por variante. Es un diagnóstico *within-work* sobre la misma obra, no evaluación independiente ni gold.
+- El checkpoint regional se guarda fuera del repositorio, se incorpora al bundle privado con el resto de los checkpoints y se reportan hash, tamaño, tags, ejemplos y métricas.
+- La matriz de 97 tags diferencia ahora perfiles especialistas preentrenados de checkpoints neuronales regionales entrenados y evaluados en holdout.
+
+**Límite funcional:** el checkpoint neuronal regional todavía no se conecta al motor de inferencia de producción. El bundle conserva el modelo para la siguiente etapa de integración, pero no se afirma que el runtime ya seleccione estos parámetros al analizar documentos. La evaluación regional tampoco cuenta como validación independiente.
+
+El reporte de entrenamiento pasa a esquema `runtime30-authorized-literature-training-report/1.11.0`. La nueva ruta de entrenamiento, persistencia privada y métricas se añadieron al script y a las pruebas automatizadas; la suite no se ha ejecutado desde este entorno, por lo que compilación y resultado real permanecen pendientes.
