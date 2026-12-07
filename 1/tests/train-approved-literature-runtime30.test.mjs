@@ -42,7 +42,7 @@ async function fakeValidation(_options,dependencies){
  const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
-  const unit="Proyecto propio de prueba "+source.languageBase+" — परीक्षण 語言🙂. ";
+  const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂. ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
   const perSourceTarget=Math.max(16,Math.ceil(4000/sourcesForLanguage));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
@@ -568,4 +568,26 @@ test("enforces the exact per-work license for every authorized corpus family",as
    })
   }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
  }
+});
+
+test("rejects identical normalized samples across different works of the same language",async()=>{
+ const root=await temporaryDirectory();
+ const source=registry.sources.find(item=>item.languageBase==="en");
+ const sample="Distinct test sample for duplicate detection. ".repeat(4);
+ await assert.rejects(()=>trainApprovedLiteratureRuntime30({
+  outputPath:path.join(root,"duplicate-profile.json"),
+  reportPath:path.join(root,"duplicate-profile.report.json"),
+  maxCodePoints:4000,overwrite:false
+ },{
+  validateImpl:async(_options,dependencies)=>{
+   const acquired={
+    rawSha256:hash("raw duplicate"),textSha256:hash(sample),rawBytes:sample.length,
+    license:source.workLicense,sourceUrl:"https://example.invalid/source",
+    proofUrl:"https://example.invalid/rights",sampledCodePoints:Array.from(sample).length
+   };
+   await dependencies.onAcquiredSample(source,sample,acquired);
+   await dependencies.onAcquiredSample({...source,sourceId:source.sourceId+"-duplicate"},sample,acquired);
+   throw new Error("duplicate sample should have been rejected before this point");
+  }
+ }),{code:"SOURCE_DUPLICATE_SAMPLE"});
 });
