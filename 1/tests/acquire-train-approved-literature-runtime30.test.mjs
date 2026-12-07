@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
 test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{
@@ -402,3 +402,56 @@ test("combined text below the language minimum is rejected after all short works
   runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
  }),{code:"LANGUAGE_TEXT_TOO_SHORT"});
 });
+
+test("bounds concurrent approved-source acquisition and preserves registry order",async()=>{
+ const sources=Array.from({length:12},(_,index)=>({sourceId:"source-"+index,languageBase:"en"}));
+ let active=0,maximum=0;
+ const result=await mapSourcesWithConcurrency(sources,4,async(source,index)=>{
+  active++;
+  maximum=Math.max(maximum,active);
+  await Promise.resolve();
+  active--;
+  return source.sourceId+":"+index;
+ });
+ assert.ok(maximum<=4);
+ assert.deepEqual(result.results,sources.map((source,index)=>source.sourceId+":"+index));
+ assert.deepEqual(result.failures,[]);
+});
+
+test("quarantines only transient upstream 5xx source failures while retaining successful acquisitions",async()=>{
+ const sources=[
+  {sourceId:"source-a",languageBase:"en"},
+  {sourceId:"source-b",languageBase:"es"},
+  {sourceId:"source-c",languageBase:"fr"},
+ ];
+ const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+  if(source.sourceId==="source-b")throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_503"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,["source-a",undefined,"source-c"]);
+ assert.deepEqual(result.failures,[{sourceId:"source-b",languageBase:"es",errorCode:"SOURCE_HTTP_503"}]);
+});
+
+test("does not quarantine permanent or non-HTTP source acquisition failures",async()=>{
+ const sources=[
+  {sourceId:"source-a",languageBase:"en"},
+  {sourceId:"source-b",languageBase:"es"},
+ ];
+ await assert.rejects(
+  ()=>mapSourcesWithConcurrency(sources,2,async source=>{
+   if(source.sourceId==="source-b")throw Object.assign(new Error("rights or resource validation failure"),{code:"SOURCE_HTTP_404"});
+   return source.sourceId;
+  }),
+  {code:"SOURCE_HTTP_404"},
+ );
+});
+
+test("rejects unsafe source acquisition concurrency settings",async()=>{
+ for(const concurrency of [0,-1,5,1.5,NaN]){
+  await assert.rejects(
+   ()=>mapSourcesWithConcurrency([{sourceId:"source-a",languageBase:"en"}],concurrency,async()=>true),
+   {code:"INVALID_ARGUMENT"},
+  );
+ }
+});
+
