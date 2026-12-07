@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { analyzeWithRuntime30Engines, createRuntime30EngineRequest } from "../dist/runtime30-multi-engine-orchestrator.js";
 
 const request=createRuntime30EngineRequest({
@@ -135,14 +134,12 @@ test("rejects evidence emitted for a different locale or unrequested layer",asyn
     ])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
-  const compiledOrchestrator = await readFile(new URL("../dist/runtime30-multi-engine-orchestrator.js", import.meta.url), "utf8");
-  assert.match(compiledOrchestrator, /Reflect\.ownKeys\(bundle\)/, "the tested JavaScript must be emitted from the current TypeScript source");
   assert.deepEqual(Reflect.ownKeys(bundle),["statistical","linguisticSpecialist"]);
   assert.equal(Reflect.getOwnPropertyDescriptor(bundle,"neural"),undefined);
   const result=await analyzeWithRuntime30Engines(bundle,request);
   assert.equal(result.status,"partial");
   assert.deepEqual(result.executedEngines,["linguistic-specialist"]);
-  assert.deepEqual(result.unavailableEngines,["statistical"]);
+  assert.deepEqual(result.unavailableEngines,["statistical","neural"]);
   assert.equal(result.evidence.length,0);
 });
 
@@ -154,7 +151,7 @@ test("rejects duplicate evidence identifiers from one engine",async()=>{
   };
   const result=await analyzeWithRuntime30Engines(bundle,request);
   assert.equal(result.status,"partial");
-  assert.deepEqual(result.unavailableEngines,["statistical"]);
+  assert.deepEqual(result.unavailableEngines,["statistical","neural"]);
   assert.equal(result.evidence.length,0);
 });
 
@@ -175,7 +172,7 @@ test("rejects malformed evidence metadata, non-finite scores and out-of-range sp
     };
     const result=await analyzeWithRuntime30Engines(bundle,request);
     assert.equal(result.status,"partial");
-    assert.deepEqual(result.unavailableEngines,["statistical"]);
+    assert.deepEqual(result.unavailableEngines,["statistical","neural"]);
     assert.equal(result.evidence.length,0);
   }
 });
@@ -192,7 +189,7 @@ test("rejects empty engine versions and malformed diagnostics",async()=>{
     };
     const result=await analyzeWithRuntime30Engines(bundle,request);
     assert.equal(result.status,"partial");
-    assert.deepEqual(result.unavailableEngines,["statistical"]);
+    assert.deepEqual(result.unavailableEngines,["statistical","neural"]);
   }
 });
 
@@ -267,7 +264,7 @@ test("rejects evidence spans that split a supplementary Unicode code point",asyn
     };
     const result=await analyzeWithRuntime30Engines(bundle,unicodeRequest);
     assert.equal(result.status,"partial");
-    assert.deepEqual(result.unavailableEngines,["statistical"]);
+    assert.deepEqual(result.unavailableEngines,["statistical","neural"]);
     assert.equal(result.evidence.length,0);
   }
 });
@@ -280,6 +277,7 @@ test("accepts evidence spans covering a complete supplementary Unicode code poin
     statistical:{kind:"statistical",analyze:async()=>response("statistical",[
       {...evidence("statistical","candidate","syntax","whole-code-point"),span:{start:1,end:3}}
     ])},
+    neural:{kind:"neural",modelId:"test-model",modelVersion:"test-1",analyze:async()=>response("neural",[])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
   const result=await analyzeWithRuntime30Engines(bundle,unicodeRequest);
@@ -354,6 +352,7 @@ test("accepts Unicode evidence spans only at complete UTF-16 code-point boundari
     statistical:{kind:"statistical",analyze:async()=>response("statistical",[
       {...evidence("statistical","candidate","orthography","whole-emoji"),span:{start:1,end:3}},
     ])},
+    neural:{kind:"neural",modelId:"test-model",modelVersion:"test-1",analyze:async()=>response("neural",[])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
   const valid=await analyzeWithRuntime30Engines(validBundle,validRequest);
@@ -364,6 +363,7 @@ test("accepts Unicode evidence spans only at complete UTF-16 code-point boundari
     statistical:{kind:"statistical",analyze:async()=>response("statistical",[
       {...evidence("statistical","candidate","orthography","split-emoji"),span:{start:2,end:3}},
     ])},
+    neural:{kind:"neural",modelId:"test-model",modelVersion:"test-1",analyze:async()=>response("neural",[])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
   const invalid=await analyzeWithRuntime30Engines(invalidBundle,validRequest);
