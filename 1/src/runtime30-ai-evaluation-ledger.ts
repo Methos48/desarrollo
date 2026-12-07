@@ -226,7 +226,7 @@ export function createRuntime30AIEvaluationReport(
       const keys = required.map(other => group === "dimension" ? label + ":" + other : other + ":" + label);
       const indices = keys.map(key => coverageIndex.get(key));
       const tagsWithEligiblePass = TAGS.filter(tag => indices.every(index =>
-        index?.passed.has(tag.languageTag) === true && index.failed.has(tag.languageTag) !== true
+        index !== undefined && index.passed.has(tag.languageTag) && !index.failed.has(tag.languageTag)
       )).length;
       const tagsWithFailures = new Set(indices.flatMap(index => index ? [...index.failed] : [])).size;
       const tagsWithCases = new Set(indices.flatMap(index => index ? [...index.observed] : [])).size;
