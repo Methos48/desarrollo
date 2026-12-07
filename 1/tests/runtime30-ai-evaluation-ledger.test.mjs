@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
 import {
   RUNTIME30_AI_EVALUATION_DIMENSIONS,
   RUNTIME30_AI_EVALUATION_SCENARIOS,
@@ -43,6 +44,24 @@ test("accepts one exact locale only after all six dimensions and five scenarios 
   assert.equal(base?.aiEvaluationStatus, "pending");
   assert.equal(report.acceptedInternalTags, 1);
   assert.equal(report.evaluatedTags, 1);
+});
+
+test("evaluates base languages and regional variants as independent units across the complete 97-tag catalogue", () => {
+  const baseTags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+  assert.deepEqual(LANGUAGE_CATALOG.map(item=>item.tag),baseTags);
+  const cases=baseTags.flatMap(tag=>completeTagCases(tag,"base-"+tag));
+  const report=createRuntime30AIEvaluationReport(cases);
+  assert.equal(report.cataloguedTags,97);
+  assert.equal(report.evaluatedTags,30);
+  assert.equal(report.acceptedInternalTags,30);
+  assert.equal(report.pendingTags,67);
+  for(const tag of baseTags){
+    assert.equal(report.units.find(unit=>unit.languageTag===tag)?.aiEvaluationStatus,"accepted-internal",tag);
+  }
+  for(const unit of report.units.filter(unit=>unit.isVariant)){
+    assert.equal(unit.aiEvaluationStatus,"pending",unit.languageTag);
+    assert.equal(unit.coveredCells,0,unit.languageTag);
+  }
 });
 
 test("keeps incomplete, failed and inconclusive evaluations distinct", () => {
