@@ -1111,6 +1111,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingMode:report.neuralTrainingMode,
   specialistTrainingMode:report.specialistTrainingMode,
   variantSpecialistTrainingSummary:report.variantSpecialistTrainingSummary,
+  runtimeVariantSpecialistRoutingIntegrated:report.runtimeVariantSpecialistRoutingIntegrated,
+  runtimeVariantSpecialistLanguagesVerified:report.runtimeVariantSpecialistLanguagesVerified,
   variantNeuralTrainingSummary:report.variantNeuralTrainingSummary,
   variantNeuralCheckpointPath:report.variantNeuralCheckpointPath,
   variantSpecialistCheckpointPath:report.variantSpecialistCheckpointPath,
