@@ -573,6 +573,8 @@ test("enforces the exact per-work license for every authorized corpus family",as
 test("rejects identical normalized samples across different works of the same language",async()=>{
  const root=await temporaryDirectory();
  const source=registry.sources.find(item=>item.languageBase==="en");
+ const duplicateSource=registry.sources.find(item=>item.languageBase===source.languageBase&&item.sourceId!==source.sourceId);
+ assert.ok(duplicateSource);
  const sample="Distinct test sample for duplicate detection. ".repeat(4);
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
   outputPath:path.join(root,"duplicate-profile.json"),
@@ -586,7 +588,7 @@ test("rejects identical normalized samples across different works of the same la
     proofUrl:"https://example.invalid/rights",sampledCodePoints:Array.from(sample).length
    };
    await dependencies.onAcquiredSample(source,sample,acquired);
-   await dependencies.onAcquiredSample({...source,sourceId:source.sourceId+"-duplicate"},sample,acquired);
+   await dependencies.onAcquiredSample(duplicateSource,sample,acquired);
    throw new Error("duplicate sample should have been rejected before this point");
   }
  }),{code:"SOURCE_DUPLICATE_SAMPLE"});
