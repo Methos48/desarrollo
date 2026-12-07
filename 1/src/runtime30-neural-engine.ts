@@ -374,6 +374,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
       };
     }
     const predictions = predictRuntime30NextCodePoint(this.#checkpoint, contextualInput, this.#topK, modelLanguageTag);
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     const languageResolution = exactTrainingTag ? "exact-training-locale" : "base-language-fallback";
     return {
       engine: "neural",
