@@ -96,6 +96,29 @@ async function writePrivateFile(outputPath,content){
   try{await writeFile(temporary,content,{encoding:"utf8",flag:"wx",mode:0o600});await rename(temporary,absolute);}
   catch(error){await rm(temporary,{force:true});throw error;}
 }
+async function readPrivateCheckpointInput(inputPath){
+  const absolute=path.resolve(inputPath);
+  const relative=path.relative(ROOT,absolute);
+  const insideRepository=relative===""||
+    (relative!==".."&&!relative.startsWith(".."+path.sep)&&!path.isAbsolute(relative));
+  if(insideRepository){
+    throw new Error("Checkpoint plaintext input must remain outside the Git repository.");
+  }
+  const metadata=await lstat(absolute);
+  if(metadata.isSymbolicLink()||!metadata.isFile()){
+    throw new Error("Checkpoint plaintext input must be a regular, non-symlink file.");
+  }
+  const realFile=await realpath(absolute);
+  const realRelative=path.relative(await realpath(ROOT),realFile);
+  if(realRelative===""||
+     (realRelative!==".."&&!realRelative.startsWith(".."+path.sep)&&!path.isAbsolute(realRelative))){
+    throw new Error("Checkpoint plaintext input resolves inside the Git repository.");
+  }
+  if(process.platform!=="win32"&&(metadata.mode&0o077)!==0){
+    throw new Error("Checkpoint plaintext input permissions must be owner-only (0600).");
+  }
+  return readFile(absolute,"utf8");
+}
 function authHeaders(token,extra={}){
   if(typeof token!=="string"||token.length<16)throw new Error("RUNTIME30_CHECKPOINT_STORE_TOKEN is required.");
   return {authorization:"Bearer "+token,...extra};
@@ -136,7 +159,7 @@ export async function pullRuntime30Checkpoint({url,token,key,outputPath,fetchImp
 }
 export async function pushRuntime30Checkpoint({url,token,key,inputPath,fetchImpl=fetch}){
   const endpoint=validateEndpoint(url);
-  const plaintext=await readFile(inputPath,"utf8");
+  const plaintext=await readPrivateCheckpointInput(inputPath);
   const encrypted=encryptRuntime30Checkpoint(plaintext,key);
   if(githubContentsRepository(endpoint)!==null){
     await assertPrivateGitHubRepository(endpoint,token,fetchImpl);
