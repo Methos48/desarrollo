@@ -615,6 +615,22 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   languagesTrained:variantSpecialistCorpusCheckpoint?.languagesTrained??0,
   documentsTrained:variantSpecialistCorpusCheckpoint?.documentsTrained??0,
   exactVariantTags:variantSpecialistCorpusCheckpoint?.languages.map(item=>item.languageTag)??[],
+  localeCoverage:(variantSpecialistCorpusCheckpoint?.languages??[]).map(language=>({
+   languageTag:language.languageTag,
+   sourceCount:language.sourceCount,
+   documentCount:language.documentCount,
+   codePointCount:language.codePointCount,
+   tokenCount:language.tokenCount,
+   sentenceCount:language.sentenceCount,
+   tokenizationStrategy:language.tokenizationStrategy,
+   layers:Object.fromEntries(Object.entries(language.layers).map(([layerName,layer])=>[layerName,{
+    observations:layer.observations,
+    distinctFeatureCount:layer.distinctFeatureCount,
+    retainedFeatureCount:layer.retainedFeatureCount,
+    featureCapacityReached:layer.featureCapacityReached,
+    truncatedFeatureObservations:layer.truncatedFeatureObservations
+   }]))
+  })),
   layersTrained:variantSpecialistCorpusCheckpoint?.layersTrained??[],
   trainingMode:variantSpecialistCorpusCheckpoint?"exact-catalogued-locale-self-supervised-distributional-pretraining":"no-exact-catalogued-locale-training-data"
  };
