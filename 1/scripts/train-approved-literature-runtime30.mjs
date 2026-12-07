@@ -427,7 +427,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
   holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
   holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.codePointCoverage??null,
-  trainingMode:variantNeuralCheckpoint?"exact-catalogued-locale-independent-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
+  trainingMode:variantNeuralCheckpoint?"separate-exact-catalogued-locale-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
   runtimeIntegrated:false,
   independentlyEvaluated:false
  };
@@ -774,7 +774,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    neuralVariantHoldoutEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantHoldoutEvaluated).length,
    independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
   },
-  variantTrainingStatus:variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales have separate neural checkpoints with within-work holdout diagnostics; specialist regional profiles remain stored but not consumed by specialist inference; neither result is independent gold validation or runtime integration",
+  variantTrainingStatus:"A separate regional neural checkpoint covers "+variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales with within-work holdout diagnostics; specialist regional profiles remain stored but not consumed by specialist inference; neural regional inference is not yet integrated and neither result is independent gold validation",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
