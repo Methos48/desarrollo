@@ -444,6 +444,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantSpecialistCheckpointJson=variantSpecialistCorpusCheckpoint?JSON.stringify(variantSpecialistCorpusCheckpoint,null,2)+"\n":null;
  const variantSpecialistCheckpointSha256=variantSpecialistCheckpointJson?sha256(variantSpecialistCheckpointJson):null;
  const variantSpecialistCheckpointBytes=variantSpecialistCheckpointJson?Buffer.byteLength(variantSpecialistCheckpointJson,"utf8"):0;
+ if(variantSpecialistCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath].includes(variantSpecialistCheckpointPath))fail("Variant specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
  const checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
  const checkpointBundleSha256=sha256(checkpointBundleJson);
  const checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
