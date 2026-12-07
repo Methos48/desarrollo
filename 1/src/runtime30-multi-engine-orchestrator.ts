@@ -186,9 +186,18 @@ export async function analyzeWithRuntime30Engines(
       failures.push(failureOf(job.name, result.reason));
     }
   }
+  // A missing neural engine is a degraded runtime, not a successful
+  // three-engine execution. Keep the other engines' results as a safe fallback.
+  if (!bundle.neural) {
+    failures.push(Object.freeze({
+      engine: "neural",
+      code: "ENGINE_NOT_CONFIGURED",
+      message: "Neural engine is not configured; statistical and specialist engines continued independently.",
+    }));
+  }
   const evidence = responses.flatMap(response => response.evidence);
   const reconciliation = reconcileRuntime30Evidence(evidence);
-  const unavailableEngines = failures.map(item => item.engine);
+  const unavailableEngines = [...new Set(failures.map(item => item.engine))];
   return Object.freeze({
     status: failures.length === 0 ? "complete" : responses.length === 0 ? "failed" : "partial",
     responses: Object.freeze(responses),
