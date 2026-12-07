@@ -1,0 +1,41 @@
+name: Import RUNTIME-30 folder 1
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-runtime30-folder.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: runtime30-folder-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout destination
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Download source repository
+        run: git clone --depth 1 --branch main https://github.com/jmpixelapp-jpg/desarrollo.git /tmp/runtime30-source
+      - name: Replace destination folder 1 with source folder 1
+        run: |
+          test -d /tmp/runtime30-source/1
+          rm -rf ./1
+          cp -a /tmp/runtime30-source/1 ./1
+          echo "Files copied: $(find ./1 -type f | wc -l)"
+          du -sh ./1
+      - name: Commit imported folder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A 1
+          if git diff --cached --quiet; then
+            echo "No changes to import."
+          else
+            git commit -m "Import complete RUNTIME-30 folder 1 from jmpixelapp-jpg/desarrollo"
+            git push origin HEAD:main
+          fi
