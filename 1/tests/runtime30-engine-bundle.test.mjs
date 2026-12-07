@@ -157,7 +157,7 @@ test("forwards abort signals through exact-region and base-language neural route
   languageBase,sourceLanguageCode,text,source:"fixture",license:"project-owned"
  });
  const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
- const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const profileJson=JSON.stringify(profile,null,2)+"\n";
  const baseCheckpoint=trainRuntime30NeuralModel([
   {sourceId:"abort-base-en",languageTag:"en",text:"the base English neural sample"}
  ],{
