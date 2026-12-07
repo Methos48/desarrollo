@@ -3,38 +3,39 @@ import {writeFile} from "node:fs/promises";
 
 const API = "https://mozilladatacollective.com/api";
 const CC0_URLS = new Set(["https://creativecommons.org/publicdomain/zero/1.0/","https://spdx.org/licenses/CC0-1.0.html"]);
-const TARGETS = [
-  {language:"en", locales:["en"]},
-  {language:"zh", locales:["zh-CN"]},
-  {language:"es", locales:["es"]},
-  {language:"fr", locales:["fr"]},
-  {language:"de", locales:["de"]},
-  {language:"ru", locales:["ru"]},
-  {language:"ja", locales:["ja"]},
-  {language:"pt", locales:["pt"]},
-  {language:"it", locales:["it"]},
-  {language:"ar", locales:["ar"]},
-  {language:"ko", locales:["ko"]},
-  {language:"nl", locales:["nl"]},
-  {language:"hi", locales:["hi"]},
-  {language:"bn", locales:["bn"]},
-  {language:"ur", locales:["ur"]},
-  {language:"tr", locales:["tr"]},
-  {language:"pl", locales:["pl"]},
-  {language:"sv", locales:["sv-SE","sv"]},
-  {language:"fa", locales:["fa"]},
-  {language:"id", locales:["id"]},
-  {language:"vi", locales:["vi"]},
-  {language:"el", locales:["el"]},
-  {language:"he", locales:["he"]},
-  {language:"uk", locales:["uk"]},
-  {language:"ro", locales:["ro"]},
-  {language:"cs", locales:["cs"]},
-  {language:"th", locales:["th"]},
-  {language:"da", locales:["da"]},
-  {language:"no", locales:["nb-NO","nn-NO","no"]},
-  {language:"ta", locales:["ta"]}
-];
+export const RUNTIME30_COMMON_VOICE_TARGETS = Object.freeze([
+  {language:"en", locales:["en","en-US","en-GB","en-CA","en-AU"]},
+  {language:"zh", locales:["zh","zh-Hans","zh-Hant","zh-Hans-CN","zh-Hant-TW","zh-Hant-HK","zh-CN","zh-TW","zh-HK"]},
+  {language:"es", locales:["es","es-ES","es-MX","es-AR","es-419"]},
+  {language:"fr", locales:["fr","fr-FR","fr-CA","fr-BE"]},
+  {language:"de", locales:["de","de-DE","de-AT","de-CH"]},
+  {language:"ru", locales:["ru","ru-RU","ru-UA"]},
+  {language:"ja", locales:["ja","ja-JP"]},
+  {language:"pt", locales:["pt","pt-BR","pt-PT"]},
+  {language:"it", locales:["it","it-IT","it-CH"]},
+  {language:"ar", locales:["ar","ar-EG","ar-SA","ar-MA","ar-AE"]},
+  {language:"ko", locales:["ko","ko-KR","ko-KP"]},
+  {language:"nl", locales:["nl","nl-NL","nl-BE"]},
+  {language:"hi", locales:["hi","hi-IN"]},
+  {language:"bn", locales:["bn","bn-BD","bn-IN"]},
+  {language:"ur", locales:["ur","ur-PK","ur-IN"]},
+  {language:"tr", locales:["tr","tr-TR"]},
+  {language:"pl", locales:["pl","pl-PL"]},
+  {language:"sv", locales:["sv","sv-SE","sv-FI"]},
+  {language:"fa", locales:["fa","fa-IR","fa-AF"]},
+  {language:"id", locales:["id","id-ID"]},
+  {language:"vi", locales:["vi","vi-VN"]},
+  {language:"el", locales:["el","el-GR","el-CY"]},
+  {language:"he", locales:["he","he-IL"]},
+  {language:"uk", locales:["uk","uk-UA"]},
+  {language:"ro", locales:["ro","ro-RO","ro-MD"]},
+  {language:"cs", locales:["cs","cs-CZ"]},
+  {language:"th", locales:["th","th-TH"]},
+  {language:"da", locales:["da","da-DK"]},
+  {language:"no", locales:["no","no-NO","nb","nb-NO","nn","nn-NO"]},
+  {language:"ta", locales:["ta","ta-IN","ta-LK","ta-SG"]}
+]);
+const TARGETS = RUNTIME30_COMMON_VOICE_TARGETS;
 const RELEASE = /^Common Voice Spontaneous Speech 5\.0(?:\s|$)/iu;
 
 function fail(message, code="MDC_CATALOG_INVALID") {
@@ -148,8 +149,11 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch}
     }
   }
   const coverage = new Set(detailed.map(item=>item.languageBase));
+  const exactLocales = new Set(detailed.map(item=>item.locale));
+  const targetLocales = new Set(TARGETS.flatMap(target=>target.locales));
+  const variantLocales = new Set(TARGETS.flatMap(target=>target.locales.filter(locale=>locale!==target.language)));
   return {
-    schemaVersion:"1.0.0",
+    schemaVersion:"1.1.0",
     registryType:"discovery-candidates-not-training-allowlist",
     generatedAt:new Date().toISOString(),
     source:"Mozilla Data Collective public catalog",
@@ -163,6 +167,12 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch}
     metadataRejected,
     languagesWithVerifiedCatalogMetadata:coverage.size,
     languagesMissing:TARGETS.filter(target=>!coverage.has(target.language)).map(target=>target.language),
+    targetLocaleCount:targetLocales.size,
+    localesWithVerifiedCatalogMetadata:exactLocales.size,
+    localesMissing:[...targetLocales].filter(locale=>!exactLocales.has(locale)),
+    targetVariantLocaleCount:variantLocales.size,
+    variantsWithVerifiedCatalogMetadata:[...variantLocales].filter(locale=>exactLocales.has(locale)).length,
+    variantLocalesMissing:[...variantLocales].filter(locale=>!exactLocales.has(locale)),
     acquisitionStatus:"not-acquired",
     trainingStatus:"not-trained",
     candidates:detailed
@@ -185,6 +195,12 @@ async function main() {
     languagesWithVerifiedCatalogMetadata:result.languagesWithVerifiedCatalogMetadata,
     targetLanguageCount:result.targetLanguageCount,
     languagesMissing:result.languagesMissing,
+    targetLocaleCount:result.targetLocaleCount,
+    localesWithVerifiedCatalogMetadata:result.localesWithVerifiedCatalogMetadata,
+    localesMissing:result.localesMissing,
+    targetVariantLocaleCount:result.targetVariantLocaleCount,
+    variantsWithVerifiedCatalogMetadata:result.variantsWithVerifiedCatalogMetadata,
+    variantLocalesMissing:result.variantLocalesMissing,
     candidateDatasetCount:result.candidates.length,
     acquisitionStatus:result.acquisitionStatus,
     trainingStatus:result.trainingStatus,

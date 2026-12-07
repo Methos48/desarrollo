@@ -14,3 +14,13 @@ test("Common Voice spontaneous v5 discovery is metadata-only and CC0-gated",asyn
  assert.equal(source.verifyCroissant(metadata,detail),true);
  assert.equal(source.verifyCroissant({...metadata,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
 });
+
+
+test("discovery target set covers all 97 exact RUNTIME-30 locale tags",async()=>{
+ const {RUNTIME30_COMMON_VOICE_TARGETS}=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
+ const exactTags=RUNTIME30_COMMON_VOICE_TARGETS.flatMap(item=>item.locales);
+ assert.equal(RUNTIME30_COMMON_VOICE_TARGETS.length,30);
+ assert.equal(new Set(exactTags).size,97);
+ assert.equal(exactTags.length,97);
+ for(const tag of ["en-US","pt-BR","zh-Hant-TW","nb-NO","ta-SG"])assert.ok(exactTags.includes(tag),tag);
+});

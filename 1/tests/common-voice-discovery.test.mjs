@@ -46,3 +46,13 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
   assert.equal(verifyCroissant({...croissant,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
   assert.equal(verifyCroissant({...croissant,name:"Common Voice Scripted Speech 26.0 - English"},detail),false);
 });
+
+
+test("discovery target set covers all 97 exact RUNTIME-30 locale tags",async()=>{
+ const {RUNTIME30_COMMON_VOICE_TARGETS}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+ const exactTags=RUNTIME30_COMMON_VOICE_TARGETS.flatMap(item=>item.locales);
+ assert.equal(RUNTIME30_COMMON_VOICE_TARGETS.length,30);
+ assert.equal(new Set(exactTags).size,97);
+ assert.equal(exactTags.length,97);
+ for(const tag of ["en-US","pt-BR","zh-Hant-TW","nb-NO","ta-SG"])assert.ok(exactTags.includes(tag),tag);
+});
