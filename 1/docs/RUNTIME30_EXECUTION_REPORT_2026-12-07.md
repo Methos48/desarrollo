@@ -350,3 +350,10 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - El coordinador ahora pone en cuarentena únicamente ese código específico de reintentos de red agotados, además de HTTP 408/425/429/5xx. Los fallos de derechos, hosts, hashes, formatos, metadatos, OCR y runtime siguen siendo fatales; no se amplía la allowlist ni se relajan controles.
 - El entrenador valida ese código solo cuando el `sourceId` pertenece a la allowlist vigente. Se añadieron regresiones para la cuarentena por fuente y la aceptación controlada del informe por el entrenador.
 - Los cambios son código y pruebas añadidas; no se ejecutaron en Node/CI desde esta sesión. No se cuentan como descargas ni entrenamiento real.
+
+
+### Integridad de identidad en cuarentenas por fuente — continuación 2026-12-07
+
+- La validación del informe de adquisición ya no comprueba solo que `sourceId` esté en la allowlist: exige también que `languageBase` coincida exactamente con el idioma registrado para ese identificador.
+- Se añadió una regresión positiva para HTTP transitorios/red agotada y negativas para idioma discordante, 404, error no transitorio e ID no autorizado. La fixture de integración mantiene los campos de idioma exactos.
+- Cambio de código y prueba guardados en `main`. No se ejecutaron Node/npm ni CI; la corrección está inspeccionada en GitHub, pero aún no tiene resultado de ejecución.
