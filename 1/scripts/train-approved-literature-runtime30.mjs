@@ -587,7 +587,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   schema:"runtime30-private-checkpoint-bundle/1",
   sourceLedger:sourceRows.map(row=>{
    const source=allowedSources.get(row.sourceId);
-   const license=source?.collectionLicense??source?.workLicense??"";
+   const license=source?.workLicense??source?.collectionLicense??"";
    return {sourceVersionId:row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16),sourceId:row.sourceId,languageBase:row.languageBase,sampleSha256:row.sampleSha256,license};
   }).sort((a,b)=>a.sourceVersionId<b.sourceVersionId?-1:a.sourceVersionId>b.sourceVersionId?1:0),
   statisticalProfile:profile,
