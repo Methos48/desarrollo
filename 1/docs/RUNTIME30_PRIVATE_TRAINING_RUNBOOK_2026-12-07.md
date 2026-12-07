@@ -112,3 +112,7 @@ Commits correctivos:
 - `3e34c128`: corrección de expresión regular en prueba de política.
 
 La adquisición concurrente sigue aislando únicamente fallos transitorios agotados (HTTP 408/425/429/5xx y fallos de red reintentables). Errores de licencia, integridad, parsing o validación lingüística continúan siendo fatales.
+
+### Ajuste final de pruebas del entrenador cifrado
+
+La suite detectó que una aserción aún esperaba el nombre del entrenador no cifrado, aunque el comando de producción ya utiliza `train-encrypted-approved-literature-runtime30.mjs`. Se actualizó la prueba para exigir el punto de entrada cifrado correcto. El cambio de prueba no altera el flujo de datos ni la política de corpus. La validación de CI del commit actualizado sigue pendiente.
