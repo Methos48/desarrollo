@@ -315,10 +315,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     holdoutCodePoints:holdoutCodePoints.length
    }));
    const sourceVersionId=source.sourceId+"@"+sampleHash+"@"+sha256(license).slice(0,16);
-   const localeResolution=resolveLanguageTag(source.locale??source.languageBase);
-   if(localeResolution.status!=="catalogued"||localeResolution.canonicalTag!==(source.locale??source.languageBase))fail("Source declares an unsupported or non-canonical locale tag: "+String(source.locale??source.languageBase),"SOURCE_LOCALE_INVALID");
-   if(localeResolution.baseLanguage!==source.languageBase)fail("Source locale does not belong to its declared base language: "+String(source.locale),"SOURCE_LOCALE_BASE_MISMATCH");
-   const exactVariantTag=localeResolution.isVariant&&localeResolution.canonicalTag!==source.languageBase?localeResolution.canonicalTag:null;
+   const declaredLocale=source.locale??source.languageBase;
+   let localeLanguage;
+   try{
+    const canonicalLocale=Intl.getCanonicalLocales(declaredLocale)[0];
+    if(canonicalLocale!==declaredLocale)fail("Source locale is not a canonical BCP 47 tag: "+String(declaredLocale),"SOURCE_LOCALE_INVALID");
+    localeLanguage=new Intl.Locale(declaredLocale).language.toLowerCase();
+   }catch(error){
+    if(error?.code==="SOURCE_LOCALE_INVALID")throw error;
+    fail("Source declares an invalid BCP 47 locale tag: "+String(declaredLocale),"SOURCE_LOCALE_INVALID");
+   }
+   const localeMatchesBase=source.languageBase==="no"
+    ?["no","nb","nn"].includes(localeLanguage)
+    :localeLanguage===source.languageBase;
+   if(!localeMatchesBase)fail("Source locale does not belong to its declared base language: "+String(declaredLocale),"SOURCE_LOCALE_BASE_MISMATCH");
+   // A valid source locale need not be one of the runtime's 97 target tags.
+   // Such works still contribute to their verified base-language training
+   // profile, but never count as exact-variant training or runtime coverage.
+   const localeResolution=resolveLanguageTag(declaredLocale);
+   const exactVariantTag=localeResolution.status==="catalogued"&&
+    localeResolution.canonicalTag===declaredLocale&&localeResolution.isVariant
+      ?localeResolution.canonicalTag:null;
    for(const segment of split.trainingSegments){
     const segmentText=segment.join("");
     const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
