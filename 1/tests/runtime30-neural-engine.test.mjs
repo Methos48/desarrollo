@@ -589,3 +589,13 @@ test("uses reproducible seeded epoch shuffling without changing sequence boundar
   assert.equal(first.training.examples,otherSeed.training.examples);
   assert.ok(first.training.lossByEpoch.every(Number.isFinite));
 });
+
+test("neural prediction polls an AbortSignal and reports ENGINE_ABORTED",()=>{
+ const checkpoint=trainRuntime30NeuralModel(docs,options);
+ const controller=new AbortController();
+ controller.abort();
+ assert.throws(
+  ()=>predictRuntime30NextCodePoint(checkpoint,"the next",5,"en",controller.signal),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
