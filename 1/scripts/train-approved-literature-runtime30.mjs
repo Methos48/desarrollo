@@ -474,7 +474,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-source; one contiguous center window per interleaved source block; source and block boundaries preserved"}));
  const neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
   ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
-  :trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  :await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
    authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
    manifestSha256:provenanceSha256,
    seed:30120626,
