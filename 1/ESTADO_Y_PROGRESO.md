@@ -1,3 +1,15 @@
+## 2026-12-07 — nueva barrera ejecutable de integridad de allowlist
+
+- Se añadió `scripts/audit-runtime30-authorized-registry.mjs`, con pruebas en `tests/runtime30-authorized-registry-audit.test.mjs` y el comando `npm run audit:runtime30-authorized-registry`.
+- La auditoría distingue correctamente las tres familias de derechos presentes: Common Voice CC0 por archivo, obras MCM cuyo texto debe ser dominio público por obra aunque el paquete tenga CC0, y obras/escaneos de dominio público con prueba individual.
+- Comprueba cobertura declarada de 30 lenguas base, IDs únicos, consistencia de locales (incluidos `nb-NO`/`nn-NO`), procedencia, hashes/tamaños cuando corresponden, evidencias de licencia, política de retención y ausencia de texto bruto en el registro.
+- Documentación: `docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md`.
+- Commits en `Methos48/desarrollo/main`: `263e82f` (auditor inicial), `36f4142` (pruebas), `ab649e2` (comando), `8f21e1d` y `86867eb` (reglas específicas de obras MCM/PD), `3f3d539` (locales noruegos), `f0d868b` (documentación).
+- La inspección programática del registro confirmó 141 entradas y banderas de privacidad compatibles; todavía no se ha ejecutado Node/TypeScript ni la suite del auditor en un runner. Por ello, el resultado de la prueba queda **pendiente**, no aprobado.
+- Esta barrera fortalece el frente A (adquisición/procedencia) y el frente D (control de calidad/política). No acredita nueva descarga ni entrenamiento. Los frentes B y C siguen con sus implementaciones existentes; se mantienen pendientes la reanudación de entrenamiento con checkpoint privado cifrado y la ampliación de recursos lingüísticos exactos por variante.
+ 
+---
+
 ## 2026-12-07 — evaluación neuronal explícita de cobertura por idioma
 
 - En `1/src/runtime30-neural-engine.ts`, el informe de evaluación del motor neuronal ahora publica `missingLanguages` y `completeLanguageCoverage`. Esto impide interpretar un promedio calculado sobre dos o tres idiomas como si representara los 30.
