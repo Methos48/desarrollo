@@ -4191,3 +4191,15 @@ Commits de la mejora de fronteras y métricas: `837ac2e472eec20579e8486dbe5504cb
 - La política vigente autoriza entrenamiento privado limitado a las 141 entradas existentes de la allowlist. No se agregaron fuentes.
 - El workflow de entrenamiento `.github/workflows/runtime30-authorized-training.yml` es `workflow_dispatch`, requiere tres secretos de almacén/cifrado y no existe una acción de dispatch en la integración GitHub disponible en esta sesión. No se ha iniciado ni se presume que los secretos estén configurados.
 - Pendiente: ejecutar el ciclo privado con runner habilitado, comprobar adquisición efectiva por recurso, entrenamiento real, cifrado/persistencia/restauración y métricas separadas por los 30 idiomas y 97 tags.
+
+
+## 2026-12-07 — workers cancelables para entrenamiento neuronal y especialista
+
+- Se añadieron `src/runtime30-training-worker.ts` y `src/runtime30-training-worker-entry.ts`: los entrenadores neuronal y especialista ahora pueden ejecutarse en hilos de trabajo separados del hilo principal.
+- `scripts/train-approved-literature-runtime30.mjs` utiliza las APIs asíncronas para el entrenamiento neuronal base, el entrenamiento neuronal por locale y el preentrenamiento especialista base y regional.
+- La cancelación desde el proceso principal termina el worker activo inmediatamente; ya no depende de que el bucle síncrono ceda el event loop. La API síncrona original se conserva para compatibilidad y pruebas unitarias.
+- Se añadió `tests/runtime30-training-worker.test.mjs` con pruebas de salida neuronal, salida de las nueve capas especialistas y cancelación efectiva; el test se incorporó a `test:runtime30:engines`.
+- Commits de implementación: `4d61a6a`, `af3b1a6`, `3a7539f`, `e2db9c0`, `fc2bc96`, `d17733c`.
+- Gobernanza: los documentos raíz `AGENTS.md` y `PROJECT_PERMISSIONS.md` fueron creados en `main` mediante `f078aa1` y `fdfc90e`. Las menciones anteriores a su ausencia quedan supersedidas.
+- **No se afirma adquisición ni entrenamiento nuevo en esta ejecución.** El ciclo real necesita ejecutar `.github/workflows/runtime30-authorized-training.yml` con el almacén privado y los tres secretos configurados en GitHub. Nunca compartir esos secretos en el chat.
+- La verificación automática `RUNTIME-30 verification` debe completar sobre el último commit antes de declarar estas pruebas aprobadas.
