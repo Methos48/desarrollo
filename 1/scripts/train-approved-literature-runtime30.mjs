@@ -119,7 +119,7 @@ function sourceMetadata(source,acquired){
   sourceType:source.sourceType,
   workLicense:source.workLicense,
   collectionLicense:source.collectionLicense??null,
-  jurisdiction:source.rightsJurisdiction??"United States",
+  jurisdiction:source.rightsJurisdiction,
   sourceUrl:acquired.sourceUrl,
   rightsProofUrl:acquired.proofUrl,
   rawSourceSha256:acquired.rawSha256,
