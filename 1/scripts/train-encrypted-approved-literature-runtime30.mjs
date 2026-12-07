@@ -89,9 +89,9 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
   const privateWork = path.join(staging, "work");
   const resumeDirectory = path.join(staging, "resume");
   const fs = await import("node:fs/promises");
-  await fs.mkdir(privateWork, { recursive: true, mode: 0o700 });
-  await fs.mkdir(resumeDirectory, { recursive: true, mode: 0o700 });
   try {
+    await (dependencies.mkdirImpl ?? fs.mkdir)(privateWork, { recursive: true, mode: 0o700 });
+    await (dependencies.mkdirImpl ?? fs.mkdir)(resumeDirectory, { recursive: true, mode: 0o700 });
     const stagedProfile = path.join(privateWork, "runtime30-profile.json");
     const trainingOptions = {
       ...parsed,
@@ -116,7 +116,13 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
         "runtime30-neural-checkpoint"
       );
     }
-    const result = await (dependencies.trainImpl ?? trainApprovedLiteratureRuntime30)(trainingOptions, dependencies.trainingDependencies ?? {});
+    const progress = dependencies.trainingDependencies?.onProgress ?? (event => {
+      process.stderr.write(JSON.stringify({ type: "runtime30-training-progress", ...event }) + "\\n");
+    });
+    const result = await (dependencies.trainImpl ?? trainApprovedLiteratureRuntime30)(
+      trainingOptions,
+      { ...(dependencies.trainingDependencies ?? {}), onProgress: progress }
+    );
     const candidates = [
       ["profile", result.outputPath, "runtime30-statistical-profile", false],
       ["report", result.reportPath, "runtime30-training-report", false],
