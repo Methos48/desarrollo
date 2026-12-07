@@ -319,6 +319,7 @@ test("integrates all three engines across the 30 canonical language tags without
   assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
   for(const language of LANGUAGE_CATALOG){
     const text=samples[language.tag];
+    const languageTag=language.tag;
     const request=createRuntime30EngineRequest({
       text,languageTag:language.tag,requestedLayers:["orthography","morphology","syntax"],
     });
