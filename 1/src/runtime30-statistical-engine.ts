@@ -94,6 +94,7 @@ export class Runtime30CharacterNgramStatisticalEngine implements Runtime30Statis
         diagnostics: ["Statistical evidence rejected: " + result.error.code],
       };
     }
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     const top = result.candidates[0];
     const requestedBase = language.baseLanguage;
     const requestedIndex = result.candidates.findIndex(candidate => candidate.baseLanguage === requestedBase);
