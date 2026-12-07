@@ -821,7 +821,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    "One literary work per language does not represent dialect, period, genre or register diversity.",
    "Indonesian text is derived from OCR and has not received independent transcription review.",
    "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
-   "The holdout reserves every fourth block across 16 contiguous blocks from the same single literary source per language; training and evaluation preserve each block boundary to avoid artificial cross-block n-grams or neural transitions. It remains an internal diagnostic, not independent gold or cross-source generalization."
+   "The holdout reserves every fourth block across 16 contiguous blocks from the same single literary source per language; training and evaluation preserve each block boundary to avoid artificial cross-block n-grams or neural transitions. It remains an internal diagnostic, not independent gold or cross-source generalization.",
+   "Exact-locale neural checkpoints are trained separately from the 30-language base checkpoint and receive within-work holdout diagnostics, but are not yet selected by production inference and are not independently validated."
   ]
  };
  const reportJson=JSON.stringify(report,null,2)+"\n";
