@@ -66,19 +66,17 @@ class Runtime30NeuralCheckpointRouter implements Runtime30NeuralEngineContract {
   readonly kind = "neural" as const;
   readonly modelId: string;
   readonly modelVersion: string;
-  readonly #base: Runtime30NeuralEngineContract;
-  readonly #regional?: Runtime30NeuralEngineContract;
+  readonly #base: Runtime30NeuralEngine;
+  readonly #regional?: Runtime30NeuralEngine;
   readonly #regionalTags: ReadonlySet<string>;
 
   constructor(options: {
-    readonly base: Runtime30NeuralEngineContract;
-    readonly regional?: Runtime30NeuralEngineContract;
+    readonly base: Runtime30NeuralEngine;
+    readonly regional?: Runtime30NeuralEngine;
   }) {
     this.#base = options.base;
     this.#regional = options.regional;
-    this.#regionalTags = new Set(options.regional
-      ? (options.regional as Runtime30NeuralEngine).modelId ? [] : []
-      : []);
+    this.#regionalTags = new Set(options.regional?.languageTags ?? []);
     this.modelId = options.regional
       ? options.base.modelId + "+exact-locale"
       : options.base.modelId;
