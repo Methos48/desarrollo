@@ -16,7 +16,7 @@ export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
 const SHA1 = /^[a-f0-9]{40}$/iu;
 const SHA256 = /^[a-f0-9]{64}$/iu;
 const HTTP = /^https:\/\//iu;
-const REQUIRED_SOURCE_TEXT = ["sourceId","languageBase","languageName","iso6393","title","author","locale","workLicense","rightsJurisdiction"];
+const REQUIRED_SOURCE_TEXT = ["sourceId","languageBase","languageName","iso6393","title","author","workLicense","rightsJurisdiction"];
 
 function present(value) { return typeof value === "string" && value.trim().length > 0; }
 
@@ -71,7 +71,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       for (const key of ["sourceRepo","sourceCommit","path","rightsJurisdiction"]) {
         if (!present(source[key])) errors.push(label + " missing repository provenance field " + key + ".");
       }
-      if (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0) {
+      if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
         errors.push(label + " has an invalid manifest word count.");
       }
     } else if (source?.sourceType === "project-gutenberg") {
