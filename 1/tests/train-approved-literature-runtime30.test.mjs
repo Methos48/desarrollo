@@ -191,7 +191,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(Number.isFinite(report.variantNeuralTrainingSummary.holdoutVocabularyCoverage));
  assert.equal(report.variantTrainingMatrixSummary.neuralVariantsPretrained,18);
  assert.equal(report.variantTrainingMatrixSummary.neuralVariantHoldoutEvaluations,18);
- assert.equal(report.variantNeuralTrainingSummary.runtimeIntegrated,false);
+ assert.equal(report.variantNeuralTrainingSummary.runtimeIntegrated,true);
+ assert.equal(report.variantNeuralTrainingSummary.runtimeIntegratedLanguages,18);
+ assert.equal(report.runtimeVariantNeuralRoutingIntegrated,true);
+ assert.equal(report.runtimeVariantNeuralLanguagesVerified,18);
+ assert.equal(report.runtimeVariantNeuralChecks.length,18);
+ assert.ok(report.runtimeVariantNeuralChecks.every(item=>item.languageResolution==="exact-training-locale"&&item.selectedModelLanguageTag===item.languageTag));
  assert.equal(report.variantNeuralTrainingSummary.independentlyEvaluated,false);
  assert.ok(report.variantNeuralCheckpointBytes>0);
  assert.match(report.variantNeuralCheckpointSha256,/^[a-f0-9]{64}$/u);
@@ -204,9 +209,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantTrainingMatrixSummary.independentVariantEvaluations,0);
  assert.ok(report.variantTrainingMatrix.every(item=>item.independentlyEvaluated===false));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.isBaseLanguage).every(item=>item.trainingStatus==="trained-in-base-language-model"));
- assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["variant-neural-pretrained-holdout-evaluated-not-runtime-integrated","specialist-distributional-pretrained-not-integrated-or-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
+ assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["variant-neural-pretrained-holdout-evaluated-and-runtime-integrated","specialist-distributional-pretrained-not-integrated-or-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
  assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="specialist-distributional-pretrained-not-integrated-or-evaluated"));
- assert.ok(report.variantTrainingMatrix.filter(item=>item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="variant-neural-pretrained-holdout-evaluated-not-runtime-integrated"&&item.neuralVariantHoldoutEvaluated));
+ assert.ok(report.variantTrainingMatrix.filter(item=>item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="variant-neural-pretrained-holdout-evaluated-and-runtime-integrated"&&item.neuralVariantHoldoutEvaluated));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="en-AU"&&item.exactLocaleSourceCount>0));
  assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount===0));
  assert.equal(result.variantTrainingStatus,report.variantTrainingStatus);
