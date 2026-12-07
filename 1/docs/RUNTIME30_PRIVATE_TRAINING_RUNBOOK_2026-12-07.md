@@ -98,3 +98,17 @@ Después, ejecutar manualmente el workflow **RUNTIME-30 authorized private train
 - `7b25075` / `ef62528`: ciclo privado de entrenamiento, persistencia y verificación de recuperación.
 - `7f02338`: pruebas del ciclo de entrenamiento privado y reanudación.
 - `341c2c7`: workflow manual de entrenamiento autorizado.
+
+## Correcciones adicionales posteriores a la primera validación
+
+La ejecución CI `47811372485` llegó a compilar y superar 72 pruebas del bloque de evaluación antes de fallar en cuatro puntos concretos:
+
+- Tres pruebas de adquisición detectaron que el array de resultados conservaba huecos dispersos al poner fuentes agotadas en cuarentena. Se inicializa ahora como array denso con `undefined` explícito, conservando el orden de las fuentes.
+- Una aserción del bloqueo de adaptadores antiguos contenía una barra sin escapar en la expresión regular del path de Actions. Se corrigió el escape.
+- La validación anterior no fue verde; las correcciones no se consideran aprobadas hasta completar una ejecución posterior sobre el commit que las contiene.
+
+Commits correctivos:
+- `32dc918a`: resultados densos para adquisición concurrente.
+- `3e34c128`: corrección de expresión regular en prueba de política.
+
+La adquisición concurrente sigue aislando únicamente fallos transitorios agotados (HTTP 408/425/429/5xx y fallos de red reintentables). Errores de licencia, integridad, parsing o validación lingüística continúan siendo fatales.
