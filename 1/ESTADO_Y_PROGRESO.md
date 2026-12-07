@@ -1,3 +1,12 @@
+## 2026-12-07 — observabilidad del entrenamiento y limpieza de staging ante fallos tempranos
+
+- El entrypoint productivo cifrado ahora retransmite eventos estructurados del entrenamiento por `stderr` como JSON Lines. Incluye adquisición validada, entrenamiento estadístico, neuronal y especialista, y evaluación; no imprime textos de corpus ni fragmentos de manuscritos.
+- La creación de los subdirectorios privados de staging quedó dentro del bloque `try/finally`: si falla la preparación inicial, también se elimina el directorio temporal creado. Antes, un error de `mkdir` podía dejar staging residual.
+- Se añadieron pruebas de rechazo de ciphertext alterado, rechazo de identidad de artefacto incorrecta y limpieza de staging ante fallo de preparación.
+- Commits: `8c347aa` (progreso estructurado y cleanup), `465fe96` (salida JSON Lines), `77c8736` (pruebas de autenticación y cleanup).
+- La adquisición y entrenamiento real siguen pendientes de ejecución en un runner Node con acceso a las fuentes autorizadas. Estas pruebas están incorporadas, no ejecutadas en esta sesión.
+
+---
 ## 2026-12-07 — cierre de rutas opcionales de checkpoints regionales y prueba de flujo cifrado completo
 
 - Se detectó que el entrenador devuelve nombres de ruta para checkpoints regionales opcionales aunque no haya producido el archivo correspondiente. El wrapper cifrado intentaba cifrar cualquier ruta de tipo string y podía abortar un entrenamiento válido de idiomas base cuando no existía el artefacto regional.
