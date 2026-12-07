@@ -519,3 +519,13 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - El ajuste regional publicado en los commits `9417968`, `81f82ab`, `1c6db4a` y `9e5806d` hace escalar el presupuesto de muestreo neuronal exacto por cantidad de fuentes regionales distintas, con un máximo de 120.000 puntos de código. La prueba cubre escalado, límite superior, cero fuentes y argumentos inválidos.
 - La allowlist continúa siendo una lista de fuentes autorizables, no un manifiesto de descargas completadas. Las 30 lenguas base presentes en el registro no equivalen a 97 variantes adquiridas, entrenadas o evaluadas.
 - El workflow `RUNTIME-30 authorized private training` sigue siendo `workflow_dispatch` manual y requiere los secretos privados de almacenamiento/cifrado. Esta sesión no dispone de una acción GitHub para despacharlo; por tanto no se afirma que haya comenzado entrenamiento real.
+
+## Continuación verificable — CI RUNTIME-30 #81 (2026-12-07)
+
+- Commit verificado: `aacb481264f38350c571dbba7a63cd10ab9f3e02`.
+- Ejecución: [RUNTIME-30 verification #81](https://github.com/Methos48/desarrollo/actions/runs/47946666601), evento `push`, conclusión **success**.
+- Job `verify-runtime30`: build/verificación integral y auditoría finalizaron correctamente.
+- Logs del job `147073913603`: 12 bloques TAP, **565 pruebas aprobadas y 0 fallidas**.
+- Cambio incluido: `ccc0be9` añade un resumen de muestras neuronales por etiqueta regional exacta. El resumen separa cada locale, cuenta fuentes versionadas distintas una sola vez y registra cantidad de bloques y puntos de código sin exponer texto ni IDs privados. `aacb481` añade pruebas para separación `en-GB`/`en-US`, conteo de fuentes repetidas, Unicode suplementario y rechazo de tags base/no catalogados o documentos inválidos.
+- La prueba pasa en CI. El resumen se produce cuando el ciclo privado de entrenamiento se ejecute; esta CI no adquiere corpus ni genera checkpoints.
+- Continúa pendiente ejecutar `RUNTIME-30 authorized private training` mediante `workflow_dispatch` con el almacén privado y las claves configuradas. No hay evidencia nueva de adquisición ni entrenamiento real en esta sesión.
