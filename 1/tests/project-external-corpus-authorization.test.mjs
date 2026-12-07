@@ -29,7 +29,7 @@ test("local RUNTIME-30 policy authorizes only private training from the exact ex
   assert.match(evaluationPolicy, /no tendrá validación humana externa como requisito/u);
   assert.match(evaluationPolicy, /AI-evaluated/u);
   assert.match(auditDoc, /assertApprovedTestValidationSource/u);
-  assert.match(auditDoc, /no source text, excerpts, OCR, checkpoints, weights nor private artifacts/u);
+  assert.match(auditDoc, /No añadir texto fuente, extractos, OCR, checkpoints, pesos ni artefactos privados/u);
 });
 
 test("only exact allowlisted CC0/public-domain sources pass the test/validation source guard", () => {
