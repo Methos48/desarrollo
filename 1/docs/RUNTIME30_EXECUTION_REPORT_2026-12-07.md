@@ -457,3 +457,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Corregido: los registros estadísticos ahora conservan exclusivamente `source.workLicense`, igual que la validación de adquisición y el control de entrenamiento neural. La licencia de colección permanece como metadato separado de procedencia y no sustituye los derechos de la obra.
 - Añadida una regresión que recorre las fuentes del fixture con licencias de obra/colección distintas y exige que el perfil refleje la licencia individual.
 - Esta corrección mejora la trazabilidad jurídica de los datos que alimentan el entrenamiento estadístico; no implica que se haya descargado corpus ni ejecutado entrenamiento en esta sesión.
+
+
+### Jurisdicción explícita para cada obra de dominio público del repositorio literario — continuación 2026-12-07
+
+- La auditoría de los 102 registros `cc0-repository-file` encontró 89 obras cuya jurisdicción no estaba escrita en el manifiesto, aunque la licencia individual ya decía `Public domain in the United States`. El generador del informe completaba ese dato con un valor predeterminado; eso ocultaba que el registro no lo declaraba explícitamente.
+- Se añadieron `rightsJurisdiction: "United States"` a esos 89 registros. La política ahora exige esa declaración exacta además de la licencia individual, el indicador de verificación, el repositorio y el commit fijados.
+- Se añadió una regresión que rechaza una obra sin jurisdicción y verifica los 102 registros. No se amplió la afirmación a dominio público mundial: la base jurídica declarada sigue siendo Estados Unidos.
+- Esta es una mejora de seguridad/procedencia de la adquisición; no demuestra que los archivos hayan sido descargados ni que el entrenamiento se haya ejecutado. Pruebas aún pendientes de ejecución Node/CI.
