@@ -134,9 +134,14 @@ export async function analyzeWithRuntime30Engines(
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
     throw new RangeError("timeoutMs must be an integer between 1 and 60000.");
   }
+  // Only an own, explicitly supplied neural engine counts as configured.
+  // Inherited properties must not activate an engine through prototype pollution.
+  const neuralEngine = Object.prototype.hasOwnProperty.call(bundle, "neural")
+    ? bundle.neural
+    : undefined;
   const jobs = [
     { name: "statistical" as const, run: (signal: AbortSignal) => bundle.statistical.analyze(safeRequest, signal) },
-    ...(bundle.neural ? [{ name: "neural" as const, run: (signal: AbortSignal) => bundle.neural!.analyze(safeRequest, signal) }] : []),
+    ...(neuralEngine ? [{ name: "neural" as const, run: (signal: AbortSignal) => neuralEngine.analyze(safeRequest, signal) }] : []),
     { name: "linguistic-specialist" as const, run: (signal: AbortSignal) => bundle.linguisticSpecialist.analyze(safeRequest, signal) },
   ];
   const settled = await Promise.allSettled(jobs.map(async job => {
@@ -188,7 +193,7 @@ export async function analyzeWithRuntime30Engines(
   }
   // A missing neural engine is a degraded runtime, not a successful
   // three-engine execution. Keep the other engines' results as a safe fallback.
-  if (!bundle.neural) {
+  if (!neuralEngine) {
     failures.push(Object.freeze({
       engine: "neural",
       code: "ENGINE_NOT_CONFIGURED",
