@@ -208,7 +208,9 @@
     "discover:common-voice-spontaneous-cc0": "node scripts/discover-common-voice-spontaneous-cc0-candidates.mjs --check",
     "test:common-voice-spontaneous-discovery": "node --test tests/common-voice-spontaneous-discovery.test.mjs",
     "audit:runtime30-authorized-registry": "node scripts/audit-runtime30-authorized-registry.mjs && node --test tests/runtime30-authorized-registry-audit.test.mjs",
-    "verify:runtime30-all": "npm run audit:runtime30-authorized-registry && npm run build && npm run test:runtime30:engines && npm run verify:runtime-30 && npm run verify:approved-literature-runtime30"
+    "verify:runtime30-all": "npm run audit:runtime30-authorized-registry && npm run audit:runtime30-variant-source-coverage && npm run build && npm run test:runtime30:engines && npm run verify:runtime-30 && npm run verify:approved-literature-runtime30 && npm run test:runtime30-variant-source-coverage",
+    "audit:runtime30-variant-source-coverage": "npm run build && node scripts/audit-runtime30-variant-source-coverage.mjs",
+    "test:runtime30-variant-source-coverage": "npm run build && node --test tests/runtime30-variant-source-coverage.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
