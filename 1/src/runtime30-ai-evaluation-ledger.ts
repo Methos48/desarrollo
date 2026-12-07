@@ -45,6 +45,8 @@ export interface Runtime30AIEvaluationUnit {
   readonly isVariant: boolean;
   readonly cases: number;
   readonly passedCases: number;
+  /** Passing cases eligible to support linguistic acceptance after provenance and execution gates. */
+  readonly eligiblePassingCases: number;
   readonly failedCases: number;
   readonly inconclusiveCases: number;
   readonly coveredCells: number;
@@ -133,6 +135,14 @@ export function createRuntime30AIEvaluationReport(
   const units = TAGS.map(tag => {
     const selected = casesByTag.get(tag.languageTag) ?? [];
     const passedCases = selected.filter(item => item.outcome === "pass").length;
+    const eligiblePassingCases = selected.filter(item =>
+      item.outcome === "pass" &&
+      item.sourceClass !== "synthetic-contract" &&
+      item.sourceClass !== "real-unannotated" &&
+      item.implementationStatus === "implemented" &&
+      item.runtimeExecutionStatus === "executed" &&
+      item.technicalCiStatus === "passed"
+    ).length;
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
     // Contract fixtures and unannotated real text can exercise the pipeline,
@@ -171,7 +181,7 @@ export function createRuntime30AIEvaluationReport(
         ? "accepted-internal" : "partial";
     return Object.freeze({
       languageTag: tag.languageTag, baseLanguage: tag.baseLanguage, isVariant: tag.isVariant,
-      cases: selected.length, passedCases, failedCases, inconclusiveCases,
+      cases: selected.length, passedCases, eligiblePassingCases, failedCases, inconclusiveCases,
       coveredCells: passingCells.size, requiredCells: REQUIRED_CELLS.length,
       implementationStatus, runtimeExecutionStatus, technicalCiStatus,
       aiEvaluationStatus, missingCells: Object.freeze(missingCells),
