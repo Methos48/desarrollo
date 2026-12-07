@@ -79,6 +79,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(pullCount, 2);
   assert.equal(pushCount, 1);
   assert.equal(trainingArgs.some(value => value.startsWith("--resume-checkpoint-bundle=")), false);
+  const storedPlaintext = decryptRuntime30Checkpoint(stored, key);
   assert.deepEqual(result.checkpointPersistence, {
     mode: "initial-private-checkpoint",
     encrypted: true,
@@ -86,8 +87,8 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     destinationPrivacyVerifiedByStore: true,
     persisted: true,
     roundTripVerified: true,
-    sha256: sha256(stored),
-    bytes: Buffer.byteLength(stored, "utf8"),
+    sha256: sha256(storedPlaintext),
+    bytes: Buffer.byteLength(storedPlaintext, "utf8"),
     plaintextCheckpointPersisted: false,
     publicArtifactsCreated: false,
   });
