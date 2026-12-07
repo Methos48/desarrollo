@@ -17,7 +17,7 @@
 
 ## RUNTIME-30
 
-Para `1/`, leer y seguir `1/INSTRUCCIONES_IA.md` y la directiva de trabajo real y cierre que esta referencia. Preservar el texto canónico, límites, offsets, estructura documental y metadatos lingüísticos necesarios para COMPRENSIÓN-30. RUNTIME-30 no debe atribuirse la interpretación literaria final.
+Para `1/`, leer y seguir `1/INSTRUCCIONES_IA.md`. Su política transversal del 2026-12-06 es la instrucción vigente sobre corpus y entrenamiento y sustituye las secciones históricas incompatibles de `1/DIRECTIVA_TRABAJO_REAL_Y_CIERRE_2026-12-03.md`; esa directiva se conserva para trazabilidad y no revoca la autorización posterior. Preservar el texto canónico, límites, offsets, estructura documental y metadatos lingüísticos necesarios para COMPRENSIÓN-30. RUNTIME-30 no debe atribuirse la interpretación literaria final.
 
 ## Veracidad de informes
 
