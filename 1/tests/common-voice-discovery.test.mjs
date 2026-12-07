@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 
 test("Common Voice v27 discovery source is explicitly metadata-only and CC0-gated", async()=>{
   const source=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
@@ -16,13 +17,8 @@ test("the discovery implementation derives all 30 target language bases from the
     LANGUAGE_CATALOG.map(item=>item.tag)
   );
   assert.equal(RUNTIME30_COMMON_VOICE_TARGETS.length,30);
-  assert.match((await import("node:fs/promises")).readFile
-    ? await (await import("node:fs/promises")).readFile(new URL("../scripts/discover-common-voice-cc0-candidates.mjs",import.meta.url),"utf8")
-    : "",
-    /CC0-1\.0/u
-  );
-  const {readFile}=await import("node:fs/promises");
   const content=await readFile(new URL("../scripts/discover-common-voice-cc0-candidates.mjs",import.meta.url),"utf8");
+  assert.match(content,/CC0-1\.0/u);
   assert.match(content,/registryType:"discovery-candidates-not-training-allowlist"/u);
   assert.match(content,/acquisitionStatus:"not-acquired"/u);
   assert.match(content,/trainingStatus:"not-trained"/u);
