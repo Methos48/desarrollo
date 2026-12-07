@@ -136,7 +136,10 @@ export async function analyzeWithRuntime30Engines(
   }
   // Only an own, explicitly supplied neural engine counts as configured.
   // Inherited properties must not activate an engine through prototype pollution.
-  const neuralDescriptor = Reflect.getOwnPropertyDescriptor(bundle, "neural");
+  const hasOwnNeuralKey = Reflect.ownKeys(bundle).some(key => key === "neural");
+  const neuralDescriptor = hasOwnNeuralKey
+    ? Reflect.getOwnPropertyDescriptor(bundle, "neural")
+    : undefined;
   const neuralCandidate = neuralDescriptor && "value" in neuralDescriptor
     ? neuralDescriptor.value
     : undefined;
