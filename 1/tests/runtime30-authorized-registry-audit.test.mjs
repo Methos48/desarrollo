@@ -48,3 +48,16 @@ test("rejects duplicate IDs, malformed source hashes and incomplete language cov
   assert.ok(report.errors.some(error => error.includes("invalid Git blob SHA-1")));
   assert.ok(report.missingLanguages.includes("ta"));
 });
+
+test("rejects registry identity drift and any source not matching the canonical pinned allowlist", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const changedPolicy = structuredClone(registry);
+  changedPolicy.policyId = "UNAPPROVED-POLICY";
+  assert.equal(auditRuntime30AuthorizedRegistry(changedPolicy).valid, false);
+
+  const changedSource = structuredClone(registry);
+  changedSource.sources[0].sourceCommit = "main";
+  const report = auditRuntime30AuthorizedRegistry(changedSource);
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.includes("canonical source allowlist policy")));
+});
