@@ -615,3 +615,33 @@ test("neural training rejects an already-aborted training signal",()=>{
  );
 });
 
+test("snapshots and freezes caller-owned checkpoint arrays before neural inference",async()=>{
+ const checkpoint=trainRuntime30NeuralModel(docs,options);
+ const engine=new Runtime30NeuralEngine({checkpoint});
+ const request={text:"the cat sat near the old garden",languageTag:"en",requestedLayers:["orthography"]};
+ const before=await engine.analyze(request);
+ const beforeEvidence=before.evidence[0];
+ assert.ok(beforeEvidence);
+ assert.equal(Object.isFrozen(engine.languageTags),true);
+ assert.equal(Object.isFrozen(checkpoint),false,"the engine must not freeze caller-owned objects");
+
+ checkpoint.sourceIds[0]="spoofed-source";
+ checkpoint.languageTags[0]="fr";
+ checkpoint.vocabulary[0]="spoofed-token";
+ checkpoint.languageEmbeddings[0]+=1000;
+ checkpoint.positionEmbeddings[0]+=1000;
+ checkpoint.embeddings[0]+=1000;
+ checkpoint.outputWeights[0]+=1000;
+ checkpoint.outputBias[0]+=1000;
+ checkpoint.manifestSha256="f".repeat(64);
+ checkpoint.training.examples=0;
+ checkpoint.training.finalLoss=999;
+ checkpoint.training.lossByEpoch[0]=999;
+
+ const after=await engine.analyze(request);
+ const afterEvidence=after.evidence[0];
+ assert.ok(afterEvidence);
+ assert.deepEqual(afterEvidence.payload,beforeEvidence.payload);
+ assert.deepEqual(afterEvidence.provenance,beforeEvidence.provenance);
+ assert.equal(afterEvidence.languageTag,beforeEvidence.languageTag);
+});

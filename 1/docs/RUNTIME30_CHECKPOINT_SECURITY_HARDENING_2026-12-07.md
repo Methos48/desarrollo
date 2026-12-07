@@ -19,3 +19,11 @@ La suite añade regresiones para la ruta interna y los permisos demasiado abiert
 Este cambio no crea credenciales, no configura un proveedor remoto y no demuestra un ciclo pull/push real. El endpoint, token y clave siguen siendo secretos operativos que deben configurarse fuera del repositorio. No se deben guardar checkpoints, corpus, texto de manuscritos ni claves en Git.
 
 El código y las pruebas se han actualizado directamente en `Methos48/desarrollo`, rama `main`. **La ejecución de typecheck/build/tests queda pendiente**: la edición vía GitHub no ejecuta Node.js ni sustituye una ejecución de la suite. No declarar esta modificación validada en runtime hasta que el workflow o un entorno local ejecute al menos `node --test tests/runtime30-private-checkpoint-store.test.mjs` y el conjunto de pruebas del proyecto.
+
+## Snapshot defensivo del checkpoint en el motor de inferencia — 2026-12-07
+
+El constructor de `Runtime30NeuralEngine` valida y crea ahora una copia profunda de las estructuras mutables del checkpoint antes de conservarlo. Las matrices de embeddings, pesos, sesgos, vocabulario, etiquetas, procedencia y el ledger de entrenamiento quedan separados del objeto entregado por el llamador y congelados en la copia interna.
+
+La prueba `snapshots and freezes caller-owned checkpoint arrays before neural inference` modifica deliberadamente el checkpoint original después de construir el motor y comprueba que las predicciones, la procedencia y la etiqueta usadas por la inferencia no cambian. El motor tampoco congela ni modifica el objeto que pertenece al llamador.
+
+Este endurecimiento protege la integridad en memoria tras la validación inicial; no sustituye el cifrado autenticado, la auditoría de allowlist ni la persistencia privada. La validación CI del commit que contiene este cambio debe quedar registrada antes de considerar cerrada esta mejora.

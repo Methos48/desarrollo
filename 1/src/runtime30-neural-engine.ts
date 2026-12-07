@@ -345,6 +345,32 @@ export function parseRuntime30NeuralCheckpoint(serialized: string): Runtime30Neu
   return parsed;
 }
 
+/**
+ * Validate once and detach inference from caller-owned mutable checkpoint
+ * objects. A verified checkpoint must not become untrusted after construction
+ * because another component mutates one of its arrays or nested ledgers.
+ */
+function snapshotRuntime30NeuralCheckpoint(
+  checkpoint: Runtime30NeuralCheckpoint,
+): Runtime30NeuralCheckpoint {
+  validateCheckpoint(checkpoint);
+  return Object.freeze({
+    ...checkpoint,
+    sourceIds: Object.freeze([...checkpoint.sourceIds]),
+    languageTags: Object.freeze([...checkpoint.languageTags]),
+    vocabulary: Object.freeze([...checkpoint.vocabulary]),
+    languageEmbeddings: Object.freeze([...checkpoint.languageEmbeddings]),
+    positionEmbeddings: Object.freeze([...checkpoint.positionEmbeddings]),
+    embeddings: Object.freeze([...checkpoint.embeddings]),
+    outputWeights: Object.freeze([...checkpoint.outputWeights]),
+    outputBias: Object.freeze([...checkpoint.outputBias]),
+    training: Object.freeze({
+      ...checkpoint.training,
+      lossByEpoch: Object.freeze([...checkpoint.training.lossByEpoch]),
+    }),
+  });
+}
+
 export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
   readonly kind = "neural" as const;
   readonly modelId: string;
@@ -355,15 +381,15 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
   #requestSequence = 0;
 
   constructor(options: Runtime30NeuralEngineOptions) {
-    validateCheckpoint(options.checkpoint);
+    const checkpoint = snapshotRuntime30NeuralCheckpoint(options.checkpoint);
     const topK = options.topK ?? 5;
     if (!Number.isInteger(topK) || topK < 1 || topK > 32) {
       throw new Error("topK must be an integer between 1 and 32.");
     }
-    this.#checkpoint = options.checkpoint;
-    this.modelId = options.checkpoint.modelId;
-    this.modelVersion = options.checkpoint.modelVersion;
-    this.languageTags = Object.freeze([...options.checkpoint.languageTags]);
+    this.#checkpoint = checkpoint;
+    this.modelId = checkpoint.modelId;
+    this.modelVersion = checkpoint.modelVersion;
+    this.languageTags = checkpoint.languageTags;
     this.#topK = topK;
   }
 
