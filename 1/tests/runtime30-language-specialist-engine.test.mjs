@@ -64,6 +64,43 @@ test("pretrains and routes provisional Unicode corpus profiles across all 30 bas
  }
 });
 
+test("uses exact specialist locale profiles or the canonical base only, never a sibling locale", async () => {
+ const build = (languageTag) => trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"locale-a-"+languageTag,languageTag,text:"una frase distinta para comprobar perfiles"},
+  {sourceId:"locale-b-"+languageTag,languageTag,text:"otra frase narrativa para el perfil"},
+ ]);
+ const siblingCheckpoint = build("pt-PT");
+ const siblingEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:siblingCheckpoint,corpusPretrainingSha256:"a".repeat(64),
+ });
+ const siblingResult = await siblingEngine.analyze({
+  text:"uma frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ assert.equal(siblingResult.evidence.some(item=>item.sourceKind==="authorized-statistical-profile"),false);
+
+ const baseCheckpoint = build("pt");
+ const baseEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:baseCheckpoint,corpusPretrainingSha256:"b".repeat(64),
+ });
+ const baseResult = await baseEngine.analyze({
+  text:"una frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ const baseEvidence = baseResult.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(baseEvidence?.payload.profileLanguageTag,"pt");
+ assert.equal(baseEvidence?.payload.profileResolution,"base-language-fallback");
+
+ const exactCheckpoint = build("pt-BR");
+ const exactEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:exactCheckpoint,corpusPretrainingSha256:"c".repeat(64),
+ });
+ const exactResult = await exactEngine.analyze({
+  text:"uma frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ const exactEvidence = exactResult.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(exactEvidence?.payload.profileLanguageTag,"pt-BR");
+ assert.equal(exactEvidence?.payload.profileResolution,"exact-locale");
+});
+
 test("maps only requested layers from the actual runtime result to candidate evidence",async()=>{
  const engine=new Runtime30LanguageDocumentSpecialistEngine({
   runtime:()=>({
