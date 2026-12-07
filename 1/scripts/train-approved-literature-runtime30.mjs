@@ -577,6 +577,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  };
  const runtimeProfileChecks=[];
  const runtimeEngineBundleChecks=[];
+ const runtimeVariantNeuralChecks=[];
  for(const languageBase of EXPECTED_LANGUAGES){
   const probeText=probeSamples.get(languageBase);
   if(typeof probeText!=="string"||probeText.length===0)fail("Missing transient runtime probe for "+languageBase,"RUNTIME_PROFILE_PROBE_MISSING");
@@ -644,8 +645,42 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   });
   probeSamples.delete(languageBase);
  }
+ for(const exactLocaleTag of variantNeuralCheckpoint?.languageTags??[]){
+  const resolution=resolveLanguageTag(exactLocaleTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
+   fail("Regional neural checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_NEURAL_TAG_INVALID");
+  const probeText=probeSamples.get(resolution.baseLanguage);
+  if(typeof probeText!=="string"||probeText.length===0)
+   fail("Missing base-language runtime probe for regional neural locale "+exactLocaleTag,"VARIANT_NEURAL_PROBE_MISSING");
+  const engineBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-regional-bundle",documentId:"runtime30-"+exactLocaleTag,revision:1},
+   neuralCheckpoint,
+   variantNeuralCheckpoint,
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+  });
+  const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
+   text:probeText.slice(0,1500),
+   languageTag:exactLocaleTag,
+   requestedLayers:["orthography"]
+  }));
+  const neuralEvidence=engineResult.evidence.find(item=>item.engine==="neural");
+  const neuralPayload=neuralEvidence?.payload;
+  if(!neuralEvidence||neuralPayload?.languageResolution!=="exact-training-locale"||neuralPayload?.modelLanguageTag!==exactLocaleTag)
+   fail("Regional neural checkpoint was not selected for exact locale "+exactLocaleTag,"VARIANT_NEURAL_ROUTING_NOT_CONSUMED");
+  runtimeVariantNeuralChecks.push({
+   languageTag:exactLocaleTag,
+   baseLanguage:resolution.baseLanguage,
+   selectedModelLanguageTag:neuralPayload.modelLanguageTag,
+   languageResolution:neuralPayload.languageResolution,
+   engineVersion:neuralEvidence.engineVersion,
+   provenance:neuralEvidence.provenance
+  });
+ }
  if(profile.languageCount!==30||profile.totalRecords<sourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
  const runtimeEngineBundleLanguagesVerified=runtimeEngineBundleChecks.filter(item=>item.allThreeEnginesExecuted&&item.failureCount===0).length;
+ const runtimeVariantNeuralLanguagesVerified=runtimeVariantNeuralChecks.length;
+ if(runtimeVariantNeuralLanguagesVerified!==(variantNeuralCheckpoint?.languageTags.length??0))fail("Not all trained regional neural tags were selected by runtime inference.","VARIANT_NEURAL_ROUTING_INCOMPLETE");
  if(profileBytes>64*1024*1024)fail("Derived profile exceeds the runtime's 64 MiB validation limit.","RUNTIME_PROFILE_TOO_LARGE");
  const sourceLocaleDeclaredLabels=Object.fromEntries(
   [...sourceRows.reduce((counts,row)=>{
@@ -755,6 +790,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   runtimeProfileEvidencePartialLanguages:runtimeProfileChecks.filter(item=>item.evidenceCoverageStatus==="partial").length,
   runtimeEngineBundleChecks,
   runtimeEngineBundleLanguagesVerified,
+  runtimeVariantNeuralChecks,
+  runtimeVariantNeuralLanguagesVerified,
+  runtimeVariantNeuralRoutingIntegrated:runtimeVariantNeuralLanguagesVerified>0,
   authorizedSourceCount:ownerRegistry.sources.length,
   worksTrained:sourceRows.length,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
