@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/**
+ * Private RUNTIME-30 training cycle.
+ *
+ * Pulls the previous three-engine bundle from a verified private store,
+ * resumes training with the approved CC0/public-domain allowlist, then
+ * encrypts and round-trip verifies the new bundle before the runner is cleaned.
+ * Raw corpus text and plaintext checkpoints never enter Git or public artifacts.
+ */
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  encryptRuntime30PrivateCheckpoint,
+  decryptRuntime30PrivateCheckpoint,
+} from "../dist/runtime30-private-checkpoint-crypto.js";
+import { runEncryptedApprovedTraining } from "./train-encrypted-approved-literature-runtime30.mjs";
+import {
+  pullRuntime30Checkpoint,
+  pushRuntime30Checkpoint,
+} from "./runtime30-private-checkpoint-store.mjs";
+
+const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPOSITORY_ROOT = path.resolve(AREA, "..");
+const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
+const URL_ENV = "RUNTIME30_CHECKPOINT_STORE_URL";
+const TOKEN_ENV = "RUNTIME30_CHECKPOINT_STORE_TOKEN";
+
+function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
+  throw Object.assign(new Error(message), { code });
+}
+function isOutsideRepository(candidate) {
+  const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
+  return relative === ".." || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative));
+}
+function readPrivateStoreConfig(env) {
+  const url = env[URL_ENV];
+  const token = env[TOKEN_ENV];
+  const encodedKey = env[KEY_ENV];
+  if (typeof url !== "string" || !url.trim()) fail(URL_ENV + " is required; training will not start without private checkpoint storage.", "PRIVATE_STORE_URL_MISSING");
+  if (typeof token !== "string" || token.length < 16) fail(TOKEN_ENV + " is required; training will not start without private checkpoint storage.", "PRIVATE_STORE_TOKEN_MISSING");
+  if (typeof encodedKey !== "string" || !/^[A-Za-z0-9+/]{43}=$/u.test(encodedKey)) fail(KEY_ENV + " must be a base64-encoded random 32-byte key.", "ENCRYPTION_KEY_MISSING");
+  const key = Buffer.from(encodedKey, "base64");
+  if (key.length !== 32 || key.toString("base64") !== encodedKey) fail(KEY_ENV + " must decode to exactly 32 bytes.", "ENCRYPTION_KEY_INVALID");
+  let endpoint;
+  try { endpoint = new URL(url); } catch { fail(URL_ENV + " must be a valid HTTPS URL.", "PRIVATE_STORE_URL_INVALID"); }
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) fail(URL_ENV + " must be HTTPS without embedded credentials or fragments.", "PRIVATE_STORE_URL_INVALID");
+  return Object.freeze({ url: endpoint.toString(), token, encodedKey, key });
+}
+
+function assertTrainingArguments(args) {
+  if (!Array.isArray(args)) fail("Training arguments must be an array.", "INVALID_ARGUMENT");
+  for (const arg of args) {
+    if (typeof arg !== "string" || arg.startsWith("--output=") ||
+        arg.startsWith("--resume-checkpoint-bundle=") || arg.startsWith("--resume-neural-checkpoint=")) {
+      fail("Output and resume paths are managed by the private training cycle.", "INVALID_ARGUMENT");
+    }
+  }
+}
+
+export async function runRuntime30PrivateTrainingCycle(args = [], env = process.env, dependencies = {}) {
+  const config = readPrivateStoreConfig(env);
+  assertTrainingArguments(args);
+  const makeTemp = dependencies.mkdtempImpl ?? mkdtemp;
+  const removeTemp = dependencies.rmImpl ?? rm;
+  const read = dependencies.readFileImpl ?? readFile;
+  const write = dependencies.writeFileImpl ?? writeFile;
+  const setMode = dependencies.chmodImpl ?? chmod;
+  const pull = dependencies.pullImpl ?? pullRuntime30Checkpoint;
+  const push = dependencies.pushImpl ?? pushRuntime30Checkpoint;
+  const train = dependencies.trainImpl ?? runEncryptedApprovedTraining;
+
+  const staging = await makeTemp(path.join(os.tmpdir(), "runtime30-private-training-cycle-"));
+  await setMode(staging, 0o700);
+  const resumePlainPath = path.join(staging, "resume-checkpoint-bundle.json");
+  const resumeEnvelopePath = path.join(staging, "resume-checkpoint-bundle.enc.json");
+  const outputPath = path.join(staging, "runtime30-profile.json");
+  const nextBundlePlainPath = path.join(staging, "next-checkpoint-bundle.json");
+  const verifyPath = path.join(staging, "verified-checkpoint-bundle.json");
+
+  try {
+    for (const candidate of [resumePlainPath, resumeEnvelopePath, outputPath, nextBundlePlainPath, verifyPath]) {
+      if (!isOutsideRepository(candidate)) fail("Private training staging path resolved inside the repository.", "OUTPUT_PATH_INSIDE_REPOSITORY");
+    }
+
+    const previous = await pull({
+      url: config.url, token: config.token, key: config.encodedKey,
+      outputPath: resumePlainPath,
+      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
+    });
+    const trainingArgs = [...args, "--output=" + outputPath];
+    if (previous.found) {
+      const previousBytes = await read(resumePlainPath);
+      const resumeEnvelope = encryptRuntime30PrivateCheckpoint(previousBytes, config.key, "runtime30-checkpoint-bundle");
+      await write(resumeEnvelopePath, JSON.stringify(resumeEnvelope) + "\n", { encoding: "utf8", flag: "wx", mode: 0o600 });
+      await setMode(resumeEnvelopePath, 0o600);
+      trainingArgs.push("--resume-checkpoint-bundle=" + resumeEnvelopePath);
+    }
+
+    const training = await train(trainingArgs, env, dependencies.trainingDependencies ?? {});
+    const encryptedBundlePath = outputPath.replace(/\.json$/u, ".checkpoint-bundle.enc.json");
+    const encryptedBundle = JSON.parse(await read(encryptedBundlePath, "utf8"));
+    const nextBundleBytes = decryptRuntime30PrivateCheckpoint(
+      encryptedBundle, config.key, "runtime30-checkpoint-bundle"
+    );
+    await write(nextBundlePlainPath, nextBundleBytes, { flag: "wx", mode: 0o600 });
+    await setMode(nextBundlePlainPath, 0o600);
+
+    const persisted = await push({
+      url: config.url, token: config.token, key: config.encodedKey,
+      inputPath: nextBundlePlainPath,
+      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
+    });
+    const verified = await pull({
+      url: config.url, token: config.token, key: config.encodedKey,
+      outputPath: verifyPath,
+      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
+    });
+    if (!verified.found || verified.sha256 !== persisted.sha256) {
+      fail("Private checkpoint round-trip verification failed; the new training bundle is not accepted as persisted.", "PRIVATE_CHECKPOINT_ROUNDTRIP_FAILED");
+    }
+
+    return Object.freeze({
+      ...training,
+      checkpointPersistence: Object.freeze({
+        mode: previous.found ? "resumed-and-replaced" : "initial-private-checkpoint",
+        encrypted: true,
+        encryption: "AES-256-GCM",
+        destinationPrivacyVerifiedByStore: true,
+        persisted: true,
+        roundTripVerified: true,
+        sha256: persisted.sha256,
+        bytes: persisted.bytes,
+        plaintextCheckpointPersisted: false,
+        publicArtifactsCreated: false,
+      }),
+    });
+  } finally {
+    await removeTemp(staging, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const result = await runRuntime30PrivateTrainingCycle(process.argv.slice(2));
+  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+}
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  main().catch(error => {
+    process.stderr.write(JSON.stringify({
+      code: error?.code ?? "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED",
+      message: String(error?.message ?? error),
+    }) + "\n");
+    process.exitCode = 1;
+  });
+}
