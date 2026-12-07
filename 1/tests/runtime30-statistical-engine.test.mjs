@@ -30,7 +30,7 @@ test("builds and queries Unicode character profiles for all 30 base-language tag
  assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
  const accumulator=createCharacterNgramAccumulator();
  for(const language of LANGUAGE_CATALOG){
-  const text=samples[language.tag];
+  const text=samples[language.tag][0];
   for(let repetition=0;repetition<2;repetition++){
    addCharacterNgramRecord(accumulator,{
     languageBase:language.tag,sourceLanguageCode:samples[language.tag][1],
