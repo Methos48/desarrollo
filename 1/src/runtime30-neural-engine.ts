@@ -261,7 +261,12 @@ export function trainRuntime30NeuralModel(
 
 export function predictRuntime30NextCodePoint(
   checkpoint: Runtime30NeuralCheckpoint, context: string, topK = 5, languageTag?: string,
+  signal?: AbortSignal,
 ): readonly Runtime30NeuralPrediction[] {
+  const throwIfAborted = (): void => {
+    if (signal?.aborted) throw Object.assign(new Error("Neural prediction was cancelled."), { code: "ENGINE_ABORTED" });
+  };
+  throwIfAborted();
   validateCheckpoint(checkpoint);
   if(!Number.isInteger(topK)||topK<1||topK>32)throw new Error("topK must be between 1 and 32.");
   const points=Array.from(normalizeUnicodeCanonical(context));if(points.length===0)return [];
@@ -283,6 +288,7 @@ export function predictRuntime30NextCodePoint(
   const contextScale=1/inputs.length,{vocabulary,embeddingSize}=checkpoint,hidden=new Float64Array(embeddingSize);
   const languageOffset=languageIndex*embeddingSize;
   for(let d=0;d<embeddingSize;d++){
+    if ((d & 7) === 0) throwIfAborted();
     let activation=checkpoint.languageEmbeddings[languageOffset+d]??0;
     for(let contextIndex=0;contextIndex<inputs.length;contextIndex++){
       const input=inputs[contextIndex]??checkpoint.vocabulary.length-1;
@@ -291,14 +297,27 @@ export function predictRuntime30NextCodePoint(
     }
     hidden[d]=Math.tanh(activation);
   }
-  const logits=vocabulary.map((_,token)=>{
+  const logits:number[]=[];
+  for(let token=0;token<vocabulary.length;token++){
+    if ((token & 63) === 0) throwIfAborted();
     let value=checkpoint.outputBias[token]??0;
     for(let d=0;d<embeddingSize;d++)value+=(checkpoint.outputWeights[token*embeddingSize+d]??0)*(hidden[d]??0);
-    return value;
-  });
-  const maxLogit=Math.max(...logits),exp=logits.map(value=>Math.exp(value-maxLogit)),denominator=exp.reduce((sum,value)=>sum+value,0);
-  return exp.map((value,i)=>({codePoint:vocabulary[i]==="<unk>"?"�":vocabulary[i]??"�",score:value/denominator}))
+    logits.push(value);
+  }
+  throwIfAborted();
+  const maxLogit=Math.max(...logits);
+  const exp:number[]=[];
+  let denominator=0;
+  for(let index=0;index<logits.length;index++){
+    if ((index & 63) === 0) throwIfAborted();
+    const value=Math.exp((logits[index]??0)-maxLogit);
+    exp.push(value);
+    denominator+=value;
+  }
+  const predictions=exp.map((value,i)=>({codePoint:vocabulary[i]==="<unk>"?"�":vocabulary[i]??"�",score:value/denominator}))
     .sort((a,b)=>b.score-a.score||compareOrdinal(a.codePoint,b.codePoint)).slice(0,topK);
+  throwIfAborted();
+  return predictions;
 }
 
 export function serializeRuntime30NeuralCheckpoint(checkpoint: Runtime30NeuralCheckpoint): string {
@@ -373,7 +392,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
         diagnostics: ["No exact or same-base language embedding exists in this checkpoint; neural inference abstained for " + requestedTag + "."],
       };
     }
-    const predictions = predictRuntime30NextCodePoint(this.#checkpoint, contextualInput, this.#topK, modelLanguageTag);
+    const predictions = predictRuntime30NextCodePoint(this.#checkpoint, contextualInput, this.#topK, modelLanguageTag, signal);
     if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     const languageResolution = exactTrainingTag ? "exact-training-locale" : "base-language-fallback";
     return {
