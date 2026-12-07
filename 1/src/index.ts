@@ -1401,3 +1401,11 @@ export type {
   Runtime30SpecialistLanguageTrainingSummary,
   Runtime30SpecialistCorpusTrainingResult
 } from "./runtime30-specialist-corpus-training.js";
+
+export {
+  encryptRuntime30PrivateCheckpoint,
+  decryptRuntime30PrivateCheckpoint,
+  RUNTIME30_PRIVATE_CHECKPOINT_ENVELOPE_SCHEMA,
+  RUNTIME30_PRIVATE_CHECKPOINT_MAX_BYTES
+} from "./runtime30-private-checkpoint-crypto.js";
+export type {Runtime30PrivateCheckpointEnvelope} from "./runtime30-private-checkpoint-crypto.js";
