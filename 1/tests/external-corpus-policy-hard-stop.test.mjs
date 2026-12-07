@@ -34,7 +34,7 @@ test("the historical Tatoeba registry remains independently suspended", async ()
 });
 
 test("the dedicated private trainer acquires the exact allowlist and never writes artifacts into the repository", async () => {
-  const packageJson = JSON.parse(await read("../../package.json", "utf8"));
+  const packageJson = JSON.parse(await read("../package.json", "utf8"));
   const trainer = await read("../scripts/train-approved-literature-runtime30.mjs");
   const acquisition = await read("../scripts/acquire-train-approved-literature-runtime30.mjs");
   assert.match(packageJson.scripts["train:approved-literature-runtime30"], /audit:runtime30-authorized-registry/u);
@@ -42,7 +42,7 @@ test("the dedicated private trainer acquires the exact allowlist and never write
   assert.match(trainer, /validateApprovedLiteratureRuntime30/u);
   assert.match(trainer, /auditRuntime30AuthorizedRegistry/u);
   assert.match(trainer, /OUTPUT_PATH_INSIDE_REPOSITORY/u);
-  assert.match(trainer, /RUNNER_TEMP??tmpdir\(\)/u);
+  assert.match(trainer, /RUNNER_TEMP[?][?]tmpdir/u);
   assert.match(acquisition, /assertApprovedTestValidationSource/u);
   assert.doesNotMatch(trainer, /upload-artifact|actions/upload-artifact/u);
   assert.doesNotMatch(acquisition, /writeFile\([^\n]*(?:rawText|sourceText|corpusText)/u);
