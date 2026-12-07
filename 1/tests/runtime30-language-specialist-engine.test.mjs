@@ -431,3 +431,15 @@ test("honors cancellation raised while the injected document runtime is executin
   error=>error?.code==="ENGINE_ABORTED",
  );
 });
+
+test("specialist corpus pretraining rejects an already-aborted signal",()=>{
+ const controller=new AbortController();
+ controller.abort();
+ assert.throws(
+  ()=>trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"approved-test-source",languageTag:"en",text:"A small training sentence."},
+  ],controller.signal),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
+
