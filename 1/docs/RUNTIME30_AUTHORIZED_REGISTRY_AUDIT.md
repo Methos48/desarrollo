@@ -11,6 +11,8 @@
 - Common Voice exige CC0 por obra y colección, commit, ruta, Git blob SHA-1, tamaño y enlaces de licencia/procedencia/política de frases.
 - Los archivos de la colección MCM no heredan automáticamente la licencia CC0 del paquete: cada obra debe estar marcada como dominio público verificado, con jurisdicción y ruta/commit de procedencia.
 - Project Gutenberg y escaneos Wikimedia exigen evidencia de derechos por obra, URL de origen y datos de autoría/jurisdicción.
+- Se delega la identidad exacta de cada obra al validador canónico `assertApprovedTestValidationSource`: repositorio, commit, ruta, identificador, locale, obra, autor, jurisdicción y documentos de licencia deben coincidir con los pins de la allowlist; no basta con que el registro declare una licencia.
+- Se comprueba la identidad exacta de la autorización y todas sus banderas de entrenamiento privado, prohibición de publicación de checkpoints, prohibición de persistencia del texto bruto y prohibición de incorporación al producto.
 - Se bloquean tipos de fuente desconocidos, banderas de política incompatibles y campos públicos que contengan texto bruto.
 - No altera el registro ni descarga fuentes. Una auditoría correcta valida la estructura y las evidencias declaradas, no sustituye la comprobación jurídica ni demuestra adquisición efectiva.
 
