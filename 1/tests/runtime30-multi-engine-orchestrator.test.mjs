@@ -134,6 +134,8 @@ test("rejects evidence emitted for a different locale or unrequested layer",asyn
     ])},
     linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
   };
+  assert.deepEqual(Reflect.ownKeys(bundle),["statistical","linguisticSpecialist"]);
+  assert.equal(Reflect.getOwnPropertyDescriptor(bundle,"neural"),undefined);
   const result=await analyzeWithRuntime30Engines(bundle,request);
   assert.equal(result.status,"partial");
   assert.deepEqual(result.executedEngines,["linguistic-specialist"]);
