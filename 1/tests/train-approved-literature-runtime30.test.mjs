@@ -51,7 +51,7 @@ async function fakeValidation(_options,dependencies){
   languagesRuntimeValidated:30,
   languagesWithTemporaryText:30,
   worksAcquired:registry.sources.length,
-  sourceFailures:[],
+  sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_429"}],
   trainingPerformed:false,
   layerCoverage:{morphosyntax:{executedLanguages:0}}
  };
