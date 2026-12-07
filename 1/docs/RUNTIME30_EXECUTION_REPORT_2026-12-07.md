@@ -274,3 +274,15 @@ La evidencia distributiva del especialista ahora expone métricas descriptivas a
 Estas cantidades permiten distinguir una coincidencia aislada de un solapamiento más extendido, pero no son precisión, confianza calibrada, significancia estadística ni prueba de que una característica sea morfológica/sintáctica/semántica. Los rasgos siguen siendo claves hash no etiquetadas y la evidencia sigue marcada como provisional. Se añadieron aserciones de regresión para los límites y tipos de estas métricas.
 
 **Verificación:** los cambios de motor y test están en GitHub. No se ejecutó build ni suite Node en esta sesión; por tanto, la compilación y el resultado de las pruebas siguen pendientes.
+
+
+## Adquisición verificable por locale exacto — 2026-12-07
+
+El pipeline ahora valida y reporta la adquisición de corpus por etiqueta regional exacta:
+
+- Cada fuente debe declarar un locale canónico admitido por el catálogo; si declara un tag no admitido, no canónico o perteneciente a otro idioma base, la adquisición se rechaza en lugar de atribuir el texto silenciosamente al idioma base.
+- `exactLocaleAcquisitionSummary` informa por locale la cantidad de fuentes, puntos de código adquiridos, puntos destinados a entrenamiento y puntos reservados para holdout, además de los identificadores de fuente.
+- La matriz de idiomas/variantes incluye cantidades regionales separadas para entrenamiento y holdout. Los identificadores y la procedencia se derivan de la allowlist ya autorizada; esto no agrega fuentes ni amplía permisos.
+- Se añadieron aserciones para asegurar que los 18 locales regionales actualmente representados tengan fuente, datos de entrenamiento y holdout, y que las cantidades se reconcilien.
+
+La comprobación de estos campos se realizará cuando se ejecute el pipeline. El cambio de código no demuestra por sí solo que se haya descargado corpus adicional ni que se haya completado un nuevo entrenamiento. Los datos crudos y checkpoints permanecen fuera del repositorio.
