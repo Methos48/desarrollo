@@ -33,6 +33,37 @@ test("safely abstains for all 30 base languages when no reviewed linguistic reso
  }
 });
 
+test("pretrains and routes provisional Unicode corpus profiles across all 30 base languages", async () => {
+ const samples = {
+  en:"the quiet garden",zh:"汉字中文语言",es:"ñandú canción",fr:"éèçœ",de:"äöüß",
+  ru:"Жизнь язык",ja:"日本語かな漢字",pt:"ação coração",it:"perché città",ar:"العربية لغة",
+  ko:"한국어 문자",nl:"ijsselmeerë",hi:"हिन्दी भाषा",bn:"বাংলা ভাষা",ur:"اردو زبان",
+  tr:"İğdır ş ç",pl:"Łódź żółć",sv:"åäö",fa:"فارسی زبان",id:"bahasa indonesia",
+  vi:"tiếng việt đ",el:"ελληνικά γλώσσα",he:"עברית שפה",uk:"українська мова",
+  ro:"șțăîâ",cs:"příliš žluťoučký",th:"ภาษาไทย",da:"rødgrød æøå",no:"norsk språk æøå",ta:"தமிழ் மொழி",
+ };
+ assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
+ const documents=LANGUAGE_CATALOG.flatMap(language=>[
+  {sourceId:"specialist-unicode-"+language.tag+"-a",languageTag:language.tag,text:samples[language.tag]+" narrative"},
+  {sourceId:"specialist-unicode-"+language.tag+"-b",languageTag:language.tag,text:samples[language.tag]+" literature"},
+ ]);
+ const checkpoint=trainRuntime30SpecialistCorpusProfiles(documents);
+ assert.equal(checkpoint.languagesTrained,30);
+ assert.equal(checkpoint.documentsTrained,60);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:checkpoint,corpusPretrainingSha256:"e".repeat(64),
+ });
+ for(const language of LANGUAGE_CATALOG){
+  const result=await engine.analyze({
+   text:samples[language.tag],languageTag:language.tag,requestedLayers:["morphology","syntax"],
+  });
+  const evidence=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+  assert.equal(evidence.length,2,"missing specialist pretraining evidence for "+language.tag);
+  assert.ok(evidence.every(item=>item.payload.profileLanguageTag===language.tag));
+  assert.ok(evidence.every(item=>item.payload.evidenceKind==="self-supervised-distributional-observation"));
+ }
+});
+
 test("maps only requested layers from the actual runtime result to candidate evidence",async()=>{
  const engine=new Runtime30LanguageDocumentSpecialistEngine({
   runtime:()=>({
