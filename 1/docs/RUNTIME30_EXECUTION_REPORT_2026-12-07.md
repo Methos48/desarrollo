@@ -484,3 +484,15 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Estas dos ejecuciones son verificaciones técnicas. No descargaron textos, no entrenaron los motores, no crearon nuevos checkpoints y no verificaron persistencia privada.
 - El workflow de entrenamiento actual es manual (`workflow_dispatch`) y requiere los tres secretos del almacén privado. En este entorno de trabajo no hay una acción disponible para despacharlo; no se afirma que haya sido iniciado ni que los secretos estén configurados.
 - El inventario de 141 entradas es una allowlist auditada por metadatos; no se cuenta como 141 fuentes adquiridas. La cobertura de fuentes por locale no equivale a entrenamiento independiente de 97 variantes.
+
+
+## Actualización verificable — CI de commit 39faf1a6
+
+- GitHub Actions run [#47915974226](https://github.com/Methos48/desarrollo/actions/runs/47915974226), asociado exactamente a `39faf1a61849e9bad51b8f54c3e69bb168e48b86`, terminó en **success** el 2026-12-07.
+- Job `verify-runtime30`: setup, checkout, Node.js, instalación de dependencias y paso integral `Verify RUNTIME-30 engines, corpus policy, locale coverage and evaluation` completados correctamente.
+- Los logs muestran 12 bloques de pruebas con **555 aprobaciones y 0 fallos** (sumatoria de los resúmenes de cada proceso). La ejecución también completó el paso de verificación TypeScript/build y la auditoría de la allowlist según el workflow.
+- La suite incluye la regresión corregida de propagación de cancelación al checkpoint regional exacto y al fallback base. La fixture estadística se ajustó para usar el perfil bilingüe canónico y el sufijo JSON LF requerido.
+- **Alcance de esta CI:** verificación de código, políticas y fixtures. No ejecutó el workflow manual `RUNTIME-30 authorized private training`; no descargó corpus, no produjo pesos/checkpoints de esta ejecución y no probó persistencia remota.
+- La política vigente sí autoriza entrenamiento privado con las 141 entradas ya existentes de la allowlist, sujetas a auditoría efectiva por recurso. No se amplió la allowlist.
+- El ciclo privado sigue sin poder iniciarse desde esta sesión: la integración GitHub disponible permite consultar y editar archivos, pero no ofrece `workflow_dispatch`. Tampoco permite consultar el contenido de los secretos. El workflow requiere `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`.
+- No se debe inferir entrenamiento de 30 idiomas ni 97 variantes a partir de esta CI verde. La adquisición, entrenamiento, recuperación cifrada y evaluación por locale siguen pendientes de ejecución verificable en el runner privado.
