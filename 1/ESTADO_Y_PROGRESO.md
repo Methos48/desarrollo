@@ -1,3 +1,12 @@
+## 2026-12-07 — regresiones adicionales del ledger de evaluación
+
+- Se añadió una prueba donde existe un pase válido y, simultáneamente, un segundo registro de la misma celda con CI fallido. La cobertura agregada debe excluir ese tag para el grupo afectado y el estado individual debe quedar fallido.
+- Se añadió una prueba del ledger vacío: las seis dimensiones y los cinco escenarios deben mostrar cero tags observados, aprobados o fallidos, con denominador explícito de 97.
+- Commit: `5257bad`.
+- Política: `1/INSTRUCCIONES_IA.md` confirma que el propietario autoriza usos externos lícitos cuando la licencia cubra cada operación y exige manifiestos, hashes, separación de splits y cuarentena de incertidumbres. Sin embargo, el mismo documento exige leer `/AGENTS.md` y `/PROJECT_PERMISSIONS.md`; ambos continúan ausentes de la raíz. No se inicia adquisición ni entrenamiento sin esos documentos.
+- Build, pruebas y CI no se ejecutaron en este entorno; estos cambios son código y pruebas añadidas, no resultados de ejecución.
+
+---
 ## 2026-12-07 — cobertura agregada exacta y sensible a fallos
 
 - Se corrigió el cálculo agregado por dimensión y escenario: una etiqueta solo cuenta como cubierta si tiene pase elegible en cada cruce requerido de ese grupo y ninguno de esos cruces tiene fallo funcional o de CI.
