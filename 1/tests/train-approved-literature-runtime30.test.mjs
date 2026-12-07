@@ -167,7 +167,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.12.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.13.0");
  assert.ok(report.sourceLocaleDeclaredLabels.Danish>0);
  assert.ok(report.sourceLocaleDeclaredLabels.Dutch>0);
  assert.equal(report.sourceLocaleCoverage.Danish,undefined);
@@ -198,6 +198,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.variantSpecialistTrainingSummary.runtimeIntegratedLanguages,18);
  assert.equal(report.variantSpecialistTrainingSummary.holdoutProbedLanguages,18);
  assert.equal(report.runtimeVariantSpecialistRoutingIntegrated,true);
+ assert.equal(report.exactLocaleAcquisitionLanguages,18);
+ assert.equal(report.exactLocaleAcquisitionSummaryRows.length,18);
+ assert.ok(report.exactLocaleAcquisitionSummaryRows.every(item=>item.sourceCount>0&&item.sampledCodePoints===item.trainingCodePoints+item.holdoutCodePoints&&item.trainingCodePoints>0&&item.holdoutCodePoints>0));
+ assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleAcquired).every(item=>item.exactLocaleSourceCount>0&&item.exactLocaleTrainingCodePoints>0&&item.exactLocaleHoldoutCodePoints>0));
  assert.equal(report.runtimeVariantSpecialistLanguagesVerified,18);
  assert.equal(report.runtimeVariantSpecialistChecks.length,18);
  assert.ok(report.runtimeVariantSpecialistChecks.every(item=>item.profileResolution==="exact-locale"&&item.profileLanguageTags.length===1&&item.profileLanguageTags[0]===item.languageTag&&item.layersVerified.length===9&&item.holdoutProbeCodePoints>0));
