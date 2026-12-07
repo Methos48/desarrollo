@@ -19,6 +19,7 @@ import {
 import {
   validateApprovedLiteratureRuntime30
 } from "./acquire-train-approved-literature-runtime30.mjs";
+import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const REPOSITORY_ROOT=path.resolve(AREA,"..");
@@ -233,6 +234,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(isWithin(REPOSITORY_ROOT,outputPath)||isWithin(REPOSITORY_ROOT,reportPath))fail("Profile and report must remain outside the repository.","OUTPUT_PATH_INSIDE_REPOSITORY");
  if(outputPath===reportPath)fail("Profile and provenance report must be separate files.","OUTPUT_PATH_COLLISION");
  const ownerRegistry=JSON.parse(await readFile(OWNER_ALLOWLIST,"utf8"));
+ const registryAudit=auditRuntime30AuthorizedRegistry(ownerRegistry);
+ if(!registryAudit.valid)fail("Authorized source registry failed the canonical audit: "+registryAudit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
  let previousCheckpointBundle=null;
  let previousNeuralCheckpoint=null;
  let previousStatisticalProfile=null;
