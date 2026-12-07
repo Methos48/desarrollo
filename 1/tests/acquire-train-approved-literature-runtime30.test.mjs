@@ -432,6 +432,23 @@ test("quarantines only transient upstream 5xx source failures while retaining su
  assert.deepEqual(result.failures,[{sourceId:"source-b",languageBase:"es",errorCode:"SOURCE_HTTP_503"}]);
 });
 
+test("quarantines exhausted transient 408, 425 and 429 responses per source",async()=>{
+ const sources=[
+  {sourceId:"source-timeout",languageBase:"en"},
+  {sourceId:"source-early-data",languageBase:"es"},
+  {sourceId:"source-rate-limit",languageBase:"fr"},
+  {sourceId:"source-ok",languageBase:"de"},
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
+  if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
+ assert.deepEqual(result.failures.map(item=>item.errorCode),["SOURCE_HTTP_408","SOURCE_HTTP_425","SOURCE_HTTP_429"]);
+ assert.deepEqual(result.failures.map(item=>item.sourceId),["source-timeout","source-early-data","source-rate-limit"]);
+});
+
 test("does not quarantine permanent or non-HTTP source acquisition failures",async()=>{
  const sources=[
   {sourceId:"source-a",languageBase:"en"},
