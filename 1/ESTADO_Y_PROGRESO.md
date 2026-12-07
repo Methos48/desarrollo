@@ -1,3 +1,11 @@
+## 2026-12-07 — integración multilingüe y límites Unicode de evidencia
+
+- Se añadió una prueba de integración que ejecuta los tres contratos de motor a través del orquestador para cada uno de los 30 tags base del catálogo. Verifica que la evidencia conserva el idioma solicitado, que se ejecutan los tres motores y que no se produce deriva de locale en el límite de integración.
+- Se añadió una prueba de spans Unicode que acepta el rango completo de un carácter suplementario y rechaza un rango que divide un par sustituto UTF-16. Esto protege offsets de evidencia en textos con emoji y otros caracteres fuera del BMP.
+- Commit: `28c21f0`.
+- Son pruebas de contrato con respuestas de fixture, no una medición de precisión lingüística ni una ejecución de adquisición/entrenamiento con corpus externos. Permanecen pendientes build, ejecución de tests, adquisición y entrenamiento reales en un runner Node.
+
+---
 ## 2026-12-07 — cobertura de repertorios Unicode en los tres motores
 
 - Se añadieron pruebas de entrenamiento neuronal con repertorios de caracteres representativos para los 30 idiomas base. Comprueban que NFC y el vocabulario del checkpoint conservan cada punto de código de los ejemplos por idioma, sin confundir unidades UTF-16 con puntos de código.
