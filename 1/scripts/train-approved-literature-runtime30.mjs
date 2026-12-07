@@ -1061,6 +1061,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,
   specialistLanguagesTrained:specialistCorpusCheckpoint.languagesTrained,
+  specialistDocumentsTrained:specialistCorpusCheckpoint.documentsTrained,
+  specialistDuplicateSegmentsSkipped:report.specialistDuplicateSegmentsSkipped,
   specialistTokenizationByLanguage:specialistCorpusCheckpoint.languages.map(language=>({
    languageTag:language.languageTag,
    tokenizationStrategy:language.tokenizationStrategy,
