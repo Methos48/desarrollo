@@ -1,7 +1,7 @@
 # RUNTIME-30 — informe verificable de ejecución
 
 **Fecha del registro:** 2026-12-07  
-**Repositorio:** `jmpixelapp-jpg/desarrollo`  
+**Repositorio:** `Methos48/desarrollo`  
 **Rama:** `main`  
 **Workflow:** [#47754018866](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47754018866)  
 **Job:** [146413155345](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47754018866/job/146413155345)  
@@ -197,3 +197,16 @@ Los nuevos tests de cifrado y las regresiones del motor especializado se incorpo
 Commits de esta continuación: `28f20e34`, `f5a41371`, `5962bb37`, `fbdbe17c`, `ea13cc04`, `83650b05`, `74bfed48`.
 
 Corrección posterior de seguridad: se rechazan payloads vacíos en el cifrador y se añadió la regresión correspondiente (`0ef5e59d`, `1538f978`).
+
+## Entrenamiento especialista separado por locale exacto — 2026-12-07
+
+El entrenador ahora conserva dos flujos distintos de documentos:
+
+- Los 30 perfiles base estadísticos y neuronales siguen recibiendo sus documentos bajo el tag base, sin mezclar el entrenamiento neuronal base con etiquetas regionales.
+- Un flujo adicional envía al preentrenador especialista solo documentos cuyo `source.locale` resuelve a una variante exacta y canónica aceptada por `LANGUAGE_CATALOG`. Las etiquetas no catalogadas (por ejemplo `en-IN`, `en-IE`, `en-JM`, `en-NZ` y `en-ZA`) no se promueven a variantes aceptadas ni se renombran como otra región.
+
+En la allowlist vigente de 141 recursos hay datos exactos para 18 variantes catalogadas: `de-AT`, `de-DE`, `en-AU`, `en-CA`, `en-GB`, `en-US`, `es-ES`, `es-MX`, `fr-CA`, `fr-FR`, `nb-NO`, `nn-NO`, `pt-BR`, `pt-PT`, `sv-SE`, `zh-CN`, `zh-Hans` y `zh-Hant`. El pipeline genera un checkpoint especialista privado adicional con observaciones distributivas de las nueve capas para esos locales, registra sus etiquetas, documentos, hash y bytes, y lo incluye en el bundle privado.
+
+**Alcance que no debe sobreinterpretarse:** esto es preentrenamiento especialista auto-supervisado por locale exacto. No equivale a entrenamiento neuronal regional, análisis lingüístico revisado, integración automática de este checkpoint en el runtime especialista ni evaluación independiente de las variantes. La matriz de 97 tags registra `specialist-distributional-pretrained-not-integrated-or-evaluated` para las variantes con checkpoint; la evaluación independiente sigue en cero.
+
+Se añadieron aserciones para los 18 locales exactos, nueve capas, salida privada, hash y presencia en el bundle. La compilación y la suite completa siguen pendientes de ejecución; el conector GitHub no ofrece aquí un entorno de ejecución de Node para este repositorio.
