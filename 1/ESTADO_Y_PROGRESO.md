@@ -1,3 +1,13 @@
+## 2026-12-07 — cobertura de repertorios Unicode en los tres motores
+
+- Se añadieron pruebas de entrenamiento neuronal con repertorios de caracteres representativos para los 30 idiomas base. Comprueban que NFC y el vocabulario del checkpoint conservan cada punto de código de los ejemplos por idioma, sin confundir unidades UTF-16 con puntos de código.
+- Se añadieron pruebas del motor estadístico que construyen perfiles de n-gramas para los 30 tags base usando códigos ISO 639-3 y comprueban que el motor produce evidencia ortográfica para cada uno.
+- Se añadieron pruebas del preentrenamiento lingüístico distribucional con 60 documentos de fixture (dos por idioma), comprobando que el checkpoint cubre 30 perfiles y que el motor enruta evidencia provisional al tag correspondiente.
+- Se reforzó el test del entrypoint cifrado para verificar que los eventos de progreso del entrenamiento llegan al consumidor de telemetría.
+- Commits: `ab4e570` (telemetría comprobada), `c35f636` (repertorios Unicode neuronales), `b856ab7`, `d0da8b1`, `9538991` (perfiles estadísticos Unicode y códigos ISO corregidos), `9ce4fc9` (preentrenamiento especialista de 30 idiomas).
+- Los nuevos casos usan fixtures de prueba propios, no sustituyen ni simulan la adquisición de corpus autorizados. Son pruebas añadidas y todavía no ejecutadas en esta sesión; no constituyen evidencia de entrenamiento real con corpus externos.
+
+---
 ## 2026-12-07 — observabilidad del entrenamiento y limpieza de staging ante fallos tempranos
 
 - El entrypoint productivo cifrado ahora retransmite eventos estructurados del entrenamiento por `stderr` como JSON Lines. Incluye adquisición validada, entrenamiento estadístico, neuronal y especialista, y evaluación; no imprime textos de corpus ni fragmentos de manuscritos.
