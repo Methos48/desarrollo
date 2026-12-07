@@ -150,10 +150,11 @@ test("wires the private specialist pretraining checkpoint through the public thr
 
 test("forwards abort signals through exact-region and base-language neural routes",async()=>{
  const accumulator=createCharacterNgramAccumulator();
- addCharacterNgramRecord(accumulator,{
-  languageBase:"en",sourceLanguageCode:"eng",
-  text:"the quiet garden stands beside the old stone wall",
-  source:"abort-signal-integration-fixture",license:"project-owned"
+ for(const [languageBase,sourceLanguageCode,text] of [
+  ["en","eng","the quiet garden glows beside the old stone wall"],
+  ["es","spa","la casa tranquila brilla junto al muro de piedra"],
+ ]) addCharacterNgramRecord(accumulator,{
+  languageBase,sourceLanguageCode,text,source:"fixture",license:"project-owned"
  });
  const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
  const profileJson=JSON.stringify(profile,null,2)+"\\n";
