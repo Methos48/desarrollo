@@ -305,3 +305,63 @@ test("redacts exact manuscript and adjacent-context echoes from engine diagnosti
   assert.equal(specialist?.diagnostics.length,2);
   assert.ok(specialist?.diagnostics.every(item=>item==="Engine diagnostic withheld because it echoed private source text."));
 });
+
+test("integrates all three engines across the 30 canonical language tags without locale drift",async()=>{
+  const { LANGUAGE_CATALOG } = await import("../dist/language-catalog.js");
+  const samples={
+    en:"the quick fox",zh:"汉字中文",es:"ñandú canción",fr:"éèçœ",de:"äöüß",
+    ru:"Жизнь язык",ja:"日本語かな漢字",pt:"ação coração",it:"perché città",ar:"العربية لغة",
+    ko:"한국어 문자",nl:"ijsselmeerë",hi:"हिन्दी भाषा",bn:"বাংলা ভাষা",ur:"اردو زبان",
+    tr:"İğdır ş ç",pl:"Łódź żółć",sv:"åäö",fa:"فارسی زبان",id:"bahasa indonesia",
+    vi:"tiếng việt đ",el:"ελληνικά γλώσσα",he:"עברית שפה",uk:"українська мова",
+    ro:"șțăîâ",cs:"příliš žluťoučký",th:"ภาษาไทย",da:"rødgrød æøå",no:"norsk språk æøå",ta:"தமிழ் மொழி",
+  };
+  assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
+  for(const language of LANGUAGE_CATALOG){
+    const text=samples[language.tag];
+    const request=createRuntime30EngineRequest({
+      text,languageTag:language.tag,requestedLayers:["orthography","morphology","syntax"],
+    });
+    const make=(engine,layer)=>({
+      kind:engine,
+      ...(engine==="neural"?{modelId:"project-owned-test-model",modelVersion:"fixture-1"}:{}),
+      analyze:async()=>response(engine,[evidence(engine,"candidate",layer,engine+"-"+language.tag)]),
+    });
+    const result=await analyzeWithRuntime30Engines({
+      statistical:make("statistical","orthography"),
+      neural:make("neural","morphology"),
+      linguisticSpecialist:make("linguistic-specialist","syntax"),
+    },request);
+    assert.equal(result.status,"complete",language.tag);
+    assert.equal(result.evidence.length,3,language.tag);
+    assert.ok(result.evidence.every(item=>item.languageTag===language.tag),language.tag);
+    assert.deepEqual(result.executedEngines,["statistical","neural","linguistic-specialist"]);
+  }
+});
+
+test("accepts Unicode evidence spans only at complete UTF-16 code-point boundaries",async()=>{
+  const text="A😀漢字";
+  const validRequest=createRuntime30EngineRequest({
+    text,languageTag:"en",requestedLayers:["orthography"],
+  });
+  const validBundle={
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[
+      {...evidence("statistical","candidate","orthography","whole-emoji"),span:{start:1,end:3}},
+    ])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  };
+  const valid=await analyzeWithRuntime30Engines(validBundle,validRequest);
+  assert.equal(valid.status,"complete");
+  assert.deepEqual(valid.evidence[0].span,{start:1,end:3});
+
+  const invalidBundle={
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[
+      {...evidence("statistical","candidate","orthography","split-emoji"),span:{start:2,end:3}},
+    ])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  };
+  const invalid=await analyzeWithRuntime30Engines(invalidBundle,validRequest);
+  assert.equal(invalid.status,"partial");
+  assert.deepEqual(invalid.unavailableEngines,["statistical"]);
+  assert.equal(invalid.evidence.length,0);
+});
