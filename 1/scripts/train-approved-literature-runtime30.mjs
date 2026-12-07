@@ -425,6 +425,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   epochs:variantNeuralCheckpoint?.epochs??0,
   finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
   holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
+  holdoutLanguageTags:variantNeuralHoldoutEvaluation?.perLanguage.map(item=>item.languageTag)??[],
   holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
   holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.codePointCoverage??null,
   trainingMode:variantNeuralCheckpoint?"separate-exact-catalogued-locale-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
@@ -737,7 +738,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
     specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
     neuralVariantPretrained:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag),
-    neuralVariantHoldoutEvaluated:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag)&&variantNeuralTrainingSummary.holdoutExamples>0,
+    neuralVariantHoldoutEvaluated:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag)&&variantNeuralTrainingSummary.holdoutLanguageTags.includes(languageTag),
     trainingStatus:isBase?"trained-in-base-language-model":variantNeuralTrainingSummary.languageTags.includes(languageTag)&&runtimeVariantNeuralChecks.some(item=>item.languageTag===languageTag)?"variant-neural-pretrained-holdout-evaluated-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
     independentlyEvaluated:false
    };
