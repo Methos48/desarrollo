@@ -20,12 +20,12 @@ function makeProfile(){
 test("builds and queries Unicode character profiles for all 30 base-language tags", async () => {
  const { LANGUAGE_CATALOG } = await import("../dist/language-catalog.js");
  const samples = {
-  en:"the quiet garden",zh:"汉字中文语言",es:"ñandú canción",fr:"éèçœ",de:"äöüß",
-  ru:"Жизнь язык",ja:"日本語かな漢字",pt:"ação coração",it:"perché città",ar:"العربية لغة",
-  ko:"한국어 문자",nl:"ijsselmeerë",hi:"हिन्दी भाषा",bn:"বাংলা ভাষা",ur:"اردو زبان",
-  tr:"İğdır ş ç",pl:"Łódź żółć",sv:"åäö",fa:"فارسی زبان",id:"bahasa indonesia",
-  vi:"tiếng việt đ",el:"ελληνικά γλώσσα",he:"עברית שפה",uk:"українська мова",
-  ro:"șțăîâ",cs:"příliš žluťoučký",th:"ภาษาไทย",da:"rødgrød æøå",no:"norsk språk æøå",ta:"தமிழ் மொழி",
+  en:["the quiet garden","eng"],zh:["汉字中文语言","zho"],es:["ñandú canción","spa"],fr:["éèçœ","fra"],de:["äöüß","deu"],
+  ru:["Жизнь язык","rus"],ja:["日本語かな漢字","jpn"],pt:["ação coração","por"],it:["perché città","ita"],ar:["العربية لغة","ara"],
+  ko:["한국어 문자","kor"],nl:["ijsselmeerë","nld"],hi:["हिन्दी भाषा","hin"],bn:["বাংলা ভাষা","ben"],ur:["اردو زبان","urd"],
+  tr:["İğdır ş ç","tur"],pl:["Łódź żółć","pol"],sv:["åäö","swe"],fa:["فارسی زبان","fas"],id:["bahasa indonesia","ind"],
+  vi:["tiếng việt đ","vie"],el:["ελληνικά γλώσσα","ell"],he:["עברית שפה","heb"],uk:["українська мова","ukr"],
+  ro:["șțăîâ","ron"],cs:["příliš žluťoučký","ces"],th:["ภาษาไทย","tha"],da:["rødgrød æøå","dan"],no:["norsk språk æøå","nor"],ta:["தமிழ் மொழி","tam"],
  };
  assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
  const accumulator=createCharacterNgramAccumulator();
@@ -33,7 +33,7 @@ test("builds and queries Unicode character profiles for all 30 base-language tag
   const text=samples[language.tag];
   for(let repetition=0;repetition<2;repetition++){
    addCharacterNgramRecord(accumulator,{
-    languageBase:language.tag,sourceLanguageCode:language.tag,
+    languageBase:language.tag,sourceLanguageCode:samples[language.tag][1],
     text:text+" "+(repetition===0?"story":"narrative"),
     source:"project-owned-unicode-fixture",license:"project-owned",
    });
@@ -45,7 +45,7 @@ test("builds and queries Unicode character profiles for all 30 base-language tag
  const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
  for(const language of LANGUAGE_CATALOG){
   const result=await engine.analyze({
-   text:samples[language.tag],languageTag:language.tag,requestedLayers:["orthography"],
+   text:samples[language.tag][0],languageTag:language.tag,requestedLayers:["orthography"],
   });
   assert.equal(result.evidence.length,1,"missing statistical evidence for "+language.tag);
   assert.equal(result.evidence[0].languageTag,language.tag);
