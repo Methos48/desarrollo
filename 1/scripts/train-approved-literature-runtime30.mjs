@@ -256,7 +256,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    }));
    const sourceVersionId=source.sourceId+"@"+sampleHash+"@"+sha256(license).slice(0,16);
    const localeResolution=resolveLanguageTag(source.locale??source.languageBase);
-   const exactVariantTag=localeResolution.status==="catalogued"&&localeResolution.isVariant&&localeResolution.canonicalTag!==source.languageBase?localeResolution.canonicalTag:null;
+   if(localeResolution.status!=="catalogued"||localeResolution.canonicalTag!==(source.locale??source.languageBase))fail("Source declares an unsupported or non-canonical locale tag: "+String(source.locale??source.languageBase),"SOURCE_LOCALE_INVALID");
+   if(localeResolution.baseLanguage!==source.languageBase)fail("Source locale does not belong to its declared base language: "+String(source.locale),"SOURCE_LOCALE_BASE_MISMATCH");
+   const exactVariantTag=localeResolution.isVariant&&localeResolution.canonicalTag!==source.languageBase?localeResolution.canonicalTag:null;
    for(const segment of split.trainingSegments){
     const segmentText=segment.join("");
     const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
@@ -738,6 +740,25 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  variantNeuralTrainingSummary.runtimeIntegrated=runtimeVariantNeuralLanguagesVerified>0;
  variantNeuralTrainingSummary.runtimeIntegratedLanguages=runtimeVariantNeuralLanguagesVerified;
  if(profileBytes>64*1024*1024)fail("Derived profile exceeds the runtime's 64 MiB validation limit.","RUNTIME_PROFILE_TOO_LARGE");
+ const exactLocaleAcquisitionSummary=Object.fromEntries(
+  [...sourceRows.reduce((summary,row)=>{
+   const source=allowedSources.get(row.sourceId);
+   const declaredTag=source?.locale??source?.languageBase;
+   const resolution=resolveLanguageTag(declaredTag);
+   if(resolution.status!=="catalogued"||resolution.canonicalTag!==declaredTag||!resolution.isVariant)return summary;
+   const current=summary.get(declaredTag)??{languageTag:declaredTag,baseLanguage:resolution.baseLanguage,sourceCount:0,sampledCodePoints:0,trainingCodePoints:0,holdoutCodePoints:0,sourceIds:[]};
+   current.sourceCount++;
+   current.sampledCodePoints+=row.sampledCodePoints;
+   current.trainingCodePoints+=row.trainingCodePoints;
+   current.holdoutCodePoints+=row.holdoutCodePoints;
+   current.sourceIds.push(row.sourceId);
+   summary.set(declaredTag,current);
+   return summary;
+  },new Map()).entries()]
+   .sort(([left],[right])=>left.localeCompare(right))
+   .map(([tag,item])=>[tag,{...item,sourceIds:item.sourceIds.sort()}])
+ );
+ const exactLocaleAcquisitionSummaryRows=Object.values(exactLocaleAcquisitionSummary);
  const sourceLocaleDeclaredLabels=Object.fromEntries(
   [...sourceRows.reduce((counts,row)=>{
    const label=row.locale??row.languageBase;
@@ -788,6 +809,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
     baseLanguageSourceCount:isBase?baseRows.length:0,
     exactLocaleSourceCount:exactLocaleRows.length,
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
+    exactLocaleTrainingCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.trainingCodePoints,0),
+    exactLocaleHoldoutCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.holdoutCodePoints,0),
+    exactLocaleAcquired:exactLocaleRows.length>0,
     specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
     specialistDistributionalHoldoutProbed:!isBase&&runtimeVariantSpecialistChecks.some(item=>item.languageTag===languageTag),
     neuralVariantPretrained:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag),
@@ -801,7 +825,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
  }
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.12.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.13.0",
   status:"trained-and-runtime-verified",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
@@ -853,6 +877,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   runtimeVariantSpecialistChecks,
   runtimeVariantSpecialistLanguagesVerified,
   runtimeVariantSpecialistRoutingIntegrated:runtimeVariantSpecialistLanguagesVerified>0,
+  exactLocaleAcquisitionSummary,
+  exactLocaleAcquisitionSummaryRows,
+  exactLocaleAcquisitionLanguages:exactLocaleAcquisitionSummaryRows.length,
   authorizedSourceCount:ownerRegistry.sources.length,
   worksTrained:sourceRows.length,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
