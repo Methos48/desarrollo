@@ -260,3 +260,17 @@ La integración del especialista regional fue ampliada en el pipeline para que l
 
 **Estado de ejecución:** se actualizaron el script y sus aserciones de regresión en la rama `main`. En esta sesión no se ejecutaron adquisición, entrenamiento, build, typecheck ni tests; tampoco hay una ejecución de Actions acreditada para estos commits. Por ello, el nuevo resultado esperado es una condición del pipeline, no un resultado ya obtenido. El siguiente paso de verificación es ejecutar el pipeline en el entorno Node del proyecto y revisar los campos `runtimeVariantSpecialistRoutingIntegrated`, `runtimeVariantSpecialistChecks` y `variantSpecialistTrainingSummary`.
 
+
+
+## Métricas de solapamiento del especialista — 2026-12-07
+
+La evidencia distributiva del especialista ahora expone métricas descriptivas adicionales por capa:
+
+- `matchedFeatureCoverage`: proporción de hashes de rasgos distintos observados en la entrada que también aparecen en el perfil seleccionado.
+- `matchedObservedOccurrences`: ocurrencias en la entrada actual correspondientes a los rasgos coincidentes.
+- `matchedProfileOccurrenceSupport`: frecuencia acumulada de esos rasgos en el corpus de entrenamiento.
+- `matchedProfileDocumentSupport`: suma del soporte por documentos de entrenamiento para los rasgos coincidentes.
+
+Estas cantidades permiten distinguir una coincidencia aislada de un solapamiento más extendido, pero no son precisión, confianza calibrada, significancia estadística ni prueba de que una característica sea morfológica/sintáctica/semántica. Los rasgos siguen siendo claves hash no etiquetadas y la evidencia sigue marcada como provisional. Se añadieron aserciones de regresión para los límites y tipos de estas métricas.
+
+**Verificación:** los cambios de motor y test están en GitHub. No se ejecutó build ni suite Node en esta sesión; por tanto, la compilación y el resultado de las pruebas siguen pendientes.
