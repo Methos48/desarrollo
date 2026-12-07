@@ -1,10 +1,25 @@
+test("accepts only allowlisted exhausted transient HTTP failures in the acquisition report",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const sourceId=registry.sources[0].sourceId;
+ for(const status of [408,425,429,500,503,599]){
+  assert.equal(isApprovedTransientSourceFailure({sourceId,errorCode:"SOURCE_HTTP_"+status},allowed),true);
+ }
+ for(const failure of [
+  {sourceId,errorCode:"SOURCE_HTTP_404"},
+  {sourceId,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+  {sourceId:"not-allowlisted",errorCode:"SOURCE_HTTP_503"},
+  {sourceId,errorCode:"SOURCE_HTTP_400"},
+  null
+ ]) assert.equal(isApprovedTransientSourceFailure(failure,allowed),false);
+});
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
