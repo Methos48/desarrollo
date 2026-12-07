@@ -4181,3 +4181,13 @@ Commits de la mejora de fronteras y métricas: `837ac2e472eec20579e8486dbe5504cb
 - La integración transversal #47759418803 seguía ejecutándose: las áreas 1 y 2, auditoría de paquetes de 30 idiomas, muestras originales e ingestión de recursos ya habían pasado; el build y las pruebas restantes de Área 3 e integración seguían pendientes.
 - El ciclo de adquisición y entrenamiento #47759372765 permanecía en estado pending sin job asignado al último chequeo. Por ello **no** se afirma que el entrenamiento de dos épocas haya ocurrido. El último entrenamiento real demostrado continúa siendo el ciclo de una época #47754018866.
 - El evaluador neuronal ya genera métricas de holdout por idioma en el reporte; la próxima lectura del ciclo nuevo debe revisar esas métricas, no solo el promedio global.
+
+
+## 2026-12-07 — cierre CI del commit 39faf1a6
+- Run [#47915974226](https://github.com/Methos48/desarrollo/actions/runs/47915974226) terminó **success** sobre el HEAD exacto `39faf1a61849e9bad51b8f54c3e69bb168e48b86`.
+- Job integral: setup, checkout, Node.js, instalación, typecheck/build, auditoría de corpus y suite de motores/política/cobertura completados. Los logs contienen 12 resúmenes de pruebas: **555 PASS, 0 FAIL**.
+- La regresión de cancelación para el router neuronal regional y fallback queda ahora validada por CI; también queda validada la fixture de perfil bilingüe con JSON canónico.
+- Esto es verificación técnica. No hubo adquisición de corpus ni entrenamiento privado en ese run.
+- La política vigente autoriza entrenamiento privado limitado a las 141 entradas existentes de la allowlist. No se agregaron fuentes.
+- El workflow de entrenamiento `.github/workflows/runtime30-authorized-training.yml` es `workflow_dispatch`, requiere tres secretos de almacén/cifrado y no existe una acción de dispatch en la integración GitHub disponible en esta sesión. No se ha iniciado ni se presume que los secretos estén configurados.
+- Pendiente: ejecutar el ciclo privado con runner habilitado, comprobar adquisición efectiva por recurso, entrenamiento real, cifrado/persistencia/restauración y métricas separadas por los 30 idiomas y 97 tags.
