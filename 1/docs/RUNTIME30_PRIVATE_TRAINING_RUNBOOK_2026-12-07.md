@@ -78,8 +78,8 @@ Después, ejecutar manualmente el workflow **RUNTIME-30 authorized private train
 ## Estado verificable y límites
 
 - Código de orquestación de entrenamiento privado: implementado.
-- Pruebas automatizadas del ciclo privado: añadidas; resultado CI de esta entrega pendiente de confirmación.
-- Allowlist: 141 entradas y 30 idiomas; auditoría de metadatos ya pasó en CI previo.
+- Pruebas automatizadas del ciclo privado: añadidas; la suite completa de verificación RUNTIME-30 pasó en CI para el commit `30933c49915efe9e55158908dedcf622a640011b` (run `47815967267`).
+- Allowlist: 141 entradas y 30 idiomas; auditoría del registro, cobertura regional, build, pruebas de los tres motores, integración, entrenamiento y ledger de evaluación pasaron en ese mismo run.
 - Adquisición efectiva de las 141 fuentes en `Methos48/desarrollo`: pendiente de ejecutar el workflow.
 - Entrenamiento estadístico/neural/especialista nuevo en este repositorio: pendiente de ejecutar el workflow.
 - Persistencia remota y recuperación real: pendientes de configurar los tres secretos y completar una ejecución.
@@ -87,6 +87,15 @@ Después, ejecutar manualmente el workflow **RUNTIME-30 authorized private train
 - El motor neuronal sigue siendo un predictor contextual propio de siguiente punto de código; no es un LLM ni demuestra comprensión general.
 - Los perfiles especialistas son señales distributivas autosupervisadas, no análisis lingüísticos revisados. Las capas sin recursos exactos deben abstenerse.
 - No existe validación gold independiente acreditada por esta entrega.
+
+### Estado de ingeniería verificado al 2026-12-07
+
+- `2509bd12`: el informe neuronal distingue holdout interno del mismo origen frente a evaluación con fuentes independientes, e informa solapamiento de fuentes.
+- `aef43c12`: el motor estadístico se abstiene cuando el perfil verificado no contiene el idioma solicitado, en vez de presentar la puntuación de otra lengua como evidencia.
+- `30933c49`: el ledger de evaluación exige identidad, licencia, referencias de derechos/origen y SHA-256 para casos externos; solo admite CC0 1.0 o dominio público con verificación y jurisdicción declaradas. El ledger valida estructura y formato; la auditoría del registro canónico y la adquisición son las que verifican las fuentes.
+- CI del commit `30933c49`: [run 47815967267](https://github.com/Methos48/desarrollo/actions/runs/47815967267), resultado `success`.
+- Estas mejoras son de código y validación. No incrementan el contador de fuentes descargadas, idiomas entrenados ni checkpoints persistidos.
+
 
 ## Commits principales de esta fase
 
