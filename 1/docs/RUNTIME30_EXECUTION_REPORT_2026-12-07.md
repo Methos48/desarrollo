@@ -152,3 +152,22 @@ Ejecuciones: [matriz y QA #47763075665](https://github.com/jmpixelapp-jpg/desarr
 - Se añadió una regresión que simula un 504 en una fuente inglesa y verifica que el resto puede completar la validación 30/30 sin rebajar derechos.
 - La verificación sintética y de política RUNTIME-30 #47766312977 terminó en success. La nueva adquisición/entrenamiento privado #47766313100 superó compilación y allowlist y estaba en la etapa de adquisición/entrenamiento al registrar esta actualización; todavía no se publican cifras nuevas de entrenamiento.
 - No se habilitaron Tatoeba, UD ni Common Voice genérico: sus pasos continúan deshabilitados por la política vigente. La ruta externa activa sigue limitada a las obras individualmente verificadas CC0/dominio público de la allowlist.
+
+## Matriz explícita de entrenamiento por etiqueta — implementación 2026-12-07
+
+Se actualizó `scripts/train-approved-literature-runtime30.mjs` para emitir `variantTrainingMatrix` con una fila para cada una de las **97 etiquetas exactas** del catálogo. La matriz separa:
+
+- fuentes asignadas al modelo base de cada uno de los 30 idiomas;
+- fuentes cuyo locale coincide exactamente con una variante;
+- puntos de código asociados a ese locale exacto;
+- variantes con datos de locale disponibles pero todavía asignados al modelo base;
+- variantes sin fuente específica registrada;
+- entrenamiento separado y evaluación independiente (ambos permanecen en cero hasta que existan ejecuciones verificables).
+
+El reporte pasa a esquema `1.10.0`. Se añadieron regresiones para exigir 97 tags únicos, 30 modelos base, cero variantes falsamente declaradas como entrenadas y cero evaluaciones independientes inventadas. Esta implementación mejora la trazabilidad y evita inferir entrenamiento regional a partir de metadatos; **no ejecuta por sí misma un entrenamiento nuevo por variante**.
+
+Commits en `Methos48/desarrollo/main`:
+- `7369a1a4` — matriz de preparación de las 97 etiquetas en el entrenador.
+- `66f57af6` — regresiones de cobertura y estado por variante.
+
+**Verificación de esta modificación:** los blobs publicados fueron recuperados y comparados con los commits. No hay ejecuciones de GitHub Actions asociadas a estos commits en el repositorio destino; por tanto, build y pruebas de esta modificación quedan pendientes de ejecución. La última evidencia de entrenamiento real de corpus sigue siendo el workflow documentado anteriormente, no esta modificación de reporte.
