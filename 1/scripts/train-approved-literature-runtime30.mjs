@@ -199,14 +199,16 @@ export async function writePrivateFilesTransaction(entries,overwrite=false,depen
     if(!overwrite)fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");
    }
    const temporary=target+".tmp-"+token+"-"+index;
-   await fs.writeFile(temporary,entries[index].content,{encoding:"utf8",flag:"wx",mode:0o600});
    staged.push({target,temporary,hadOriginal:Boolean(existing),backup:target+".bak-"+token+"-"+index});
+   await fs.writeFile(temporary,entries[index].content,{encoding:"utf8",flag:"wx",mode:0o600});
   }
   for(const item of staged){
    if(item.hadOriginal){await fs.rename(item.target,item.backup);backups.push(item);}
   }
   for(const item of staged){await fs.rename(item.temporary,item.target);committed.push(item);}
-  for(const item of backups)await fs.rm(item.backup,{force:true});
+  // Backup cleanup is best-effort after the new bundle is committed. A cleanup
+  // failure must never trigger rollback after an earlier backup was deleted.
+  for(const item of backups)await fs.rm(item.backup,{force:true}).catch(()=>{});
   return Object.freeze(targets);
  }catch(error){
   for(const item of committed.reverse())await fs.rm(item.target,{force:true}).catch(()=>{});
@@ -217,9 +219,7 @@ export async function writePrivateFilesTransaction(entries,overwrite=false,depen
  }finally{
   for(const item of staged){
    await fs.rm(item.temporary,{force:true}).catch(()=>{});
-   if(committed.includes(item))continue;
-   // A backup is preserved only when rollback itself failed.
-   if(backups.includes(item)&&!await fs.access(item.backup).then(()=>true,()=>false))continue;
+   // If restoration failed, leave its backup in place for manual recovery.
   }
  }
 }
