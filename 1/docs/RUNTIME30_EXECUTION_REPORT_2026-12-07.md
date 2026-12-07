@@ -496,3 +496,15 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La política vigente sí autoriza entrenamiento privado con las 141 entradas ya existentes de la allowlist, sujetas a auditoría efectiva por recurso. No se amplió la allowlist.
 - El ciclo privado sigue sin poder iniciarse desde esta sesión: la integración GitHub disponible permite consultar y editar archivos, pero no ofrece `workflow_dispatch`. Tampoco permite consultar el contenido de los secretos. El workflow requiere `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`.
 - No se debe inferir entrenamiento de 30 idiomas ni 97 variantes a partir de esta CI verde. La adquisición, entrenamiento, recuperación cifrada y evaluación por locale siguen pendientes de ejecución verificable en el runner privado.
+
+
+### Continuación verificable — CI RUNTIME-30 #47941238950
+
+- La rama `main` está en el commit `2f500d41932a34138bf2340ce9d33adddde2e683`; la ejecución [RUNTIME-30 verification #47941238950](https://github.com/Methos48/desarrollo/actions/runs/47941238950) corresponde exactamente a ese commit y terminó en **success**.
+- El job `verify-runtime30` completó build/TypeScript, auditoría de fuentes y políticas, pruebas de los motores, integración, cobertura exacta de locales y ledger de evaluación.
+- Los logs contienen 12 bloques de pruebas: **560 aprobaciones, 0 fallos** (suma de los resúmenes TAP de cada bloque). Desglose: 5 + 141 + 4 + 2 + 247 + 27 + 11 + 23 + 5 + 80 + 3 + 12.
+- La corrección del orquestador ahora deja explícito el estado degradado cuando no existe un motor neuronal opcional; las regresiones ya no confunden la ausencia del motor con una ejecución neural exitosa. Los casos que necesitan salida completa usan un motor simulado válido.
+- La CI es evidencia de compilación y verificación técnica. **No** ejecutó el workflow manual de adquisición/entrenamiento, no descargó corpus, no produjo nuevos pesos y no recuperó checkpoints del almacén privado.
+- La auditoría de locales continúa separando presencia de fuentes exactas de entrenamiento y aceptación: las fuentes base no se heredan como evidencia regional. El registro de allowlist contiene 141 entradas y 30/30 idiomas base, pero eso no acredita 141 descargas ni 97 variantes entrenadas.
+- El workflow privado sigue requiriendo ejecución manual y los secretos `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`. La integración disponible en esta sesión permite leer y escribir archivos y consultar Actions, pero no ofrece `workflow_dispatch`; por ello no se afirma que el entrenamiento se haya iniciado.
+- Próxima acción operativa necesaria: ejecutar en GitHub Actions el workflow **RUNTIME-30 authorized private training** con un presupuesto inicial moderado, comprobar el manifiesto de adquisición por fuente y verificar que el almacén privado confirme escritura y recuperación autenticada de los checkpoints. Mantener fuera del repositorio los textos brutos y los pesos.
