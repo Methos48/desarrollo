@@ -238,7 +238,7 @@ Se añadió al pipeline de adquisición un flujo neuronal regional separado del 
 
 - Cada muestra cuya etiqueta regional resuelve a un tag canónico catalogado se divide en segmentos de entrenamiento y holdout conservando los límites de secuencia.
 - Los segmentos de entrenamiento regionales se agrupan por tag exacto; no se mezclan con el modelo base ni se infiere un dialecto por parentesco.
-- Se entrena un checkpoint neuronal independiente con semilla reproducible, presupuesto acotado y procedencia de fuentes autorizadas.
+- Se entrena un checkpoint neuronal regional separado del modelo base, con embeddings regionales independientes, semilla reproducible, presupuesto acotado (hasta 15.000 puntos de código, vocabulario de 2.048 unidades y embedding de dimensión 4) y procedencia de fuentes autorizadas.
 - Los segmentos reservados se evalúan con NLL/top-1 y cobertura de vocabulario por variante. Es un diagnóstico *within-work* sobre la misma obra, no evaluación independiente ni gold.
 - El checkpoint regional se guarda fuera del repositorio, se incorpora al bundle privado con el resto de los checkpoints y se reportan hash, tamaño, tags, ejemplos y métricas.
 - La matriz de 97 tags diferencia ahora perfiles especialistas preentrenados de checkpoints neuronales regionales entrenados y evaluados en holdout.
