@@ -770,9 +770,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    variantsWithoutExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount===0).length,
    variantsTrainedSeparately:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.trainingStatus==="trained-separately").length,
    specialistDistributionalVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalPretrained).length,
+   neuralVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantPretrained).length,
+   neuralVariantHoldoutEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantHoldoutEvaluated).length,
    independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
   },
-  variantTrainingStatus:"18 exact catalogued locale specialist distributional profiles are pretrained and retained in the private checkpoint bundle; current specialist runtime stores but does not consume these profiles as analysis evidence; neural and statistical models remain at 30 base languages; independent variant evaluation remains pending",
+  variantTrainingStatus:variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales have separate neural checkpoints with within-work holdout diagnostics; specialist regional profiles remain stored but not consumed by specialist inference; neither result is independent gold validation or runtime integration",
   allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
   withinWorkHoldoutEvaluation,
   holdoutSplit:{
@@ -890,6 +892,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   neuralTrainingMode:report.neuralTrainingMode,
   specialistTrainingMode:report.specialistTrainingMode,
   variantSpecialistTrainingSummary:report.variantSpecialistTrainingSummary,
+  variantNeuralTrainingSummary:report.variantNeuralTrainingSummary,
+  variantNeuralCheckpointPath:report.variantNeuralCheckpointPath,
   variantSpecialistCheckpointPath:report.variantSpecialistCheckpointPath,
   variantSpecialistCheckpointSha256:report.variantSpecialistCheckpointSha256,
   variantSpecialistCheckpointBytes:report.variantSpecialistCheckpointBytes,
