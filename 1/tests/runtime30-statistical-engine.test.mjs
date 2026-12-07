@@ -17,6 +17,42 @@ function makeProfile(){
  return {profileJson,profileSha256:createHash("sha256").update(profileJson).digest("hex")};
 }
 
+test("builds and queries Unicode character profiles for all 30 base-language tags", async () => {
+ const { LANGUAGE_CATALOG } = await import("../dist/language-catalog.js");
+ const samples = {
+  en:"the quiet garden",zh:"汉字中文语言",es:"ñandú canción",fr:"éèçœ",de:"äöüß",
+  ru:"Жизнь язык",ja:"日本語かな漢字",pt:"ação coração",it:"perché città",ar:"العربية لغة",
+  ko:"한국어 문자",nl:"ijsselmeerë",hi:"हिन्दी भाषा",bn:"বাংলা ভাষা",ur:"اردو زبان",
+  tr:"İğdır ş ç",pl:"Łódź żółć",sv:"åäö",fa:"فارسی زبان",id:"bahasa indonesia",
+  vi:"tiếng việt đ",el:"ελληνικά γλώσσα",he:"עברית שפה",uk:"українська мова",
+  ro:"șțăîâ",cs:"příliš žluťoučký",th:"ภาษาไทย",da:"rødgrød æøå",no:"norsk språk æøå",ta:"தமிழ் மொழி",
+ };
+ assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
+ const accumulator=createCharacterNgramAccumulator();
+ for(const language of LANGUAGE_CATALOG){
+  const text=samples[language.tag];
+  for(let repetition=0;repetition<2;repetition++){
+   addCharacterNgramRecord(accumulator,{
+    languageBase:language.tag,sourceLanguageCode:language.tag,
+    text:text+" "+(repetition===0?"story":"narrative"),
+    source:"project-owned-unicode-fixture",license:"project-owned",
+   });
+  }
+ }
+ const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"b".repeat(64)});
+ const profileJson=JSON.stringify(profile,null,2)+"\n";
+ const profileSha256=createHash("sha256").update(profileJson).digest("hex");
+ const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
+ for(const language of LANGUAGE_CATALOG){
+  const result=await engine.analyze({
+   text:samples[language.tag],languageTag:language.tag,requestedLayers:["orthography"],
+  });
+  assert.equal(result.evidence.length,1,"missing statistical evidence for "+language.tag);
+  assert.equal(result.evidence[0].languageTag,language.tag);
+  assert.equal(result.evidence[0].sourceKind,"authorized-statistical-profile");
+ }
+});
+
 test("adapts the verified statistical profile to the common engine contract",async()=>{
  const {profileJson,profileSha256}=makeProfile();
  const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
