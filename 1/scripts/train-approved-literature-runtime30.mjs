@@ -43,6 +43,9 @@ const NEURAL_INITIAL_EXAMPLE_BUDGET=1_500_000;
 const NEURAL_MAX_VOCABULARY=8192;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+export function isApprovedTransientSourceFailure(item,allowedSources){
+ return Boolean(item&&allowedSources instanceof Map&&allowedSources.has(item.sourceId)&&typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:408|425|429|5\\d\\d)$/u.test(item.errorCode));
+}
 function isWithin(parent,candidate){
  const relative=path.relative(path.resolve(parent),path.resolve(candidate));
  return relative===""||(relative!==".."&&!relative.startsWith(".."+path.sep)&&!path.isAbsolute(relative));
