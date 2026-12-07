@@ -21,7 +21,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -495,3 +495,25 @@ test("rejects duplicate, acquired-and-failed, or language-mismatched quarantine 
  assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_404"}],allowed,[]),false);
 });
 
+
+test("private output transaction restores every previous checkpoint when a later commit rename fails",async()=>{
+ const root=await temporaryDirectory();
+ const first=path.join(root,"profile.json"),second=path.join(root,"checkpoint.json");
+ await writeFile(first,"old-profile");await writeFile(second,"old-checkpoint");
+ let renameCalls=0;
+ await assert.rejects(()=>writePrivateFilesTransaction([
+  {target:first,content:"new-profile"},{target:second,content:"new-checkpoint"}
+ ],true,{renameImpl:async(from,to)=>{
+  renameCalls++;
+  if(renameCalls===4)throw Object.assign(new Error("simulated commit failure"),{code:"EIO"});
+  const fs=await import("node:fs/promises");return fs.rename(from,to);
+ }}),/simulated commit failure/u);
+ assert.equal(await readFile(first,"utf8"),"old-profile");
+ assert.equal(await readFile(second,"utf8"),"old-checkpoint");
+});
+test("private output transaction rejects duplicate targets before writing",async()=>{
+ const root=await temporaryDirectory(),target=path.join(root,"same.json");
+ await assert.rejects(()=>writePrivateFilesTransaction([
+  {target,content:"one"},{target,content:"two"}
+ ]),{code:"OUTPUT_PATH_COLLISION"});
+});
