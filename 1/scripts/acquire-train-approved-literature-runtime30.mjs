@@ -360,7 +360,7 @@ async function acquireCc0(source,proof,deps){
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==source.title||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
  const text=stripMarkdownFrontmatter(file.text);
- return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:"CC0-1.0",sourceUrl:mcmUrl(source),proofUrl:source.licenseProofUrl,ocr:null};
+ return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:mcmUrl(source),proofUrl:source.licenseProofUrl,ocr:null};
 }
 async function acquireGutenberg(source,deps){
  assertApprovedTestValidationSource(source);
