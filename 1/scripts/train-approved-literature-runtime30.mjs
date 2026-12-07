@@ -1109,7 +1109,7 @@ export function approvedTrainingUsage(){
   "El entrypoint de producción entrena en un directorio temporal privado, cifra con AES-256-GCM el perfil, checkpoints y reporte, persiste sólo sobres cifrados y elimina el staging al finalizar.",
   "El registro de entrenamiento conserva procedencia y métricas, no texto bruto. Los perfiles especialistas son señales autosupervisadas, no anotaciones revisadas ni análisis de producción validados.",
   "El motor neuronal sigue siendo un predictor de siguiente punto de código, no un LLM; las capas sin recursos lingüísticos exactos revisados deben abstenerse."
- ].join("\\n");
+ ].join("\n");
 }
 async function main(){
  const options=parseApprovedTrainingOptions(process.argv.slice(2));
