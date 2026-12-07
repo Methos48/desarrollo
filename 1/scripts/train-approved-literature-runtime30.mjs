@@ -171,18 +171,57 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
  });
 }
 
-async function writePrivateFile(target,content,overwrite){
- const directory=path.dirname(target);
- await mkdir(directory,{recursive:true,mode:0o700});
- const stat=await import("node:fs/promises").then(fs=>fs.lstat(directory));
- if(!stat.isDirectory()||stat.isSymbolicLink())fail("Private output directory is not a real directory.","OUTPUT_DIRECTORY_INVALID");
- try{await access(target);if(!overwrite)fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");}
- catch(error){if(error?.code!=="ENOENT")throw error;}
- const temporary=target+".tmp-"+process.pid;
+export async function writePrivateFilesTransaction(entries,overwrite=false,dependencies={}){
+ if(!Array.isArray(entries)||entries.length===0||entries.some(item=>!item||typeof item.target!=="string"||!item.target||typeof item.content!=="string"))
+  fail("Private output transaction requires non-empty target/content entries.","OUTPUT_TRANSACTION_INVALID");
+ const targets=entries.map(item=>path.resolve(item.target));
+ if(new Set(targets).size!==targets.length)fail("Private output transaction contains duplicate targets.","OUTPUT_PATH_COLLISION");
+ const fs={
+  access:dependencies.accessImpl??access,
+  lstat:dependencies.lstatImpl??(await import("node:fs/promises")).lstat,
+  mkdir:dependencies.mkdirImpl??mkdir,
+  rename:dependencies.renameImpl??rename,
+  rm:dependencies.rmImpl??rm,
+  writeFile:dependencies.writeFileImpl??writeFile
+ };
+ const staged=[],backups=[],committed=[];
+ const token=process.pid+"-"+Date.now()+"-"+Math.random().toString(16).slice(2);
  try{
-  await writeFile(temporary,content,{encoding:"utf8",flag:"wx",mode:0o600});
-  await rename(temporary,target);
- }catch(error){await rm(temporary,{force:true});throw error;}
+  for(let index=0;index<entries.length;index++){
+   const target=targets[index],directory=path.dirname(target);
+   await fs.mkdir(directory,{recursive:true,mode:0o700});
+   const directoryStat=await fs.lstat(directory);
+   if(!directoryStat.isDirectory()||directoryStat.isSymbolicLink())fail("Private output directory is not a real directory.","OUTPUT_DIRECTORY_INVALID");
+   let existing=null;
+   try{existing=await fs.lstat(target);}catch(error){if(error?.code!=="ENOENT")throw error;}
+   if(existing){
+    if(existing.isSymbolicLink()||!existing.isFile())fail("Private output target must be a regular non-symlink file.","OUTPUT_TARGET_INVALID");
+    if(!overwrite)fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");
+   }
+   const temporary=target+".tmp-"+token+"-"+index;
+   await fs.writeFile(temporary,entries[index].content,{encoding:"utf8",flag:"wx",mode:0o600});
+   staged.push({target,temporary,hadOriginal:Boolean(existing),backup:target+".bak-"+token+"-"+index});
+  }
+  for(const item of staged){
+   if(item.hadOriginal){await fs.rename(item.target,item.backup);backups.push(item);}
+  }
+  for(const item of staged){await fs.rename(item.temporary,item.target);committed.push(item);}
+  for(const item of backups)await fs.rm(item.backup,{force:true});
+  return Object.freeze(targets);
+ }catch(error){
+  for(const item of committed.reverse())await fs.rm(item.target,{force:true}).catch(()=>{});
+  for(const item of backups.reverse()){
+   try{await fs.rename(item.backup,item.target);}catch(restoreError){error.restoreError=restoreError;}
+  }
+  throw error;
+ }finally{
+  for(const item of staged){
+   await fs.rm(item.temporary,{force:true}).catch(()=>{});
+   if(committed.includes(item))continue;
+   // A backup is preserved only when rollback itself failed.
+   if(backups.includes(item)&&!await fs.access(item.backup).then(()=>true,()=>false))continue;
+  }
+ }
 }
 export async function trainApprovedLiteratureRuntime30(options={},dependencies={}){
  const parsed=options.outputPath?options:parseApprovedTrainingOptions([]);
@@ -965,19 +1004,16 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   ]
  };
  const reportJson=JSON.stringify(report,null,2)+"\n";
- const written=[];
- try{
-  await writePrivateFile(outputPath,profileJson,overwrite);written.push(outputPath);
-  await writePrivateFile(neuralCheckpointPath,neuralCheckpointJson,overwrite);written.push(neuralCheckpointPath);
-  await writePrivateFile(specialistCheckpointPath,specialistCheckpointJson,overwrite);written.push(specialistCheckpointPath);
-  if(variantSpecialistCheckpointJson){await writePrivateFile(variantSpecialistCheckpointPath,variantSpecialistCheckpointJson,overwrite);written.push(variantSpecialistCheckpointPath);}
-  if(variantNeuralCheckpointJson){await writePrivateFile(variantNeuralCheckpointPath,variantNeuralCheckpointJson,overwrite);written.push(variantNeuralCheckpointPath);}
-  await writePrivateFile(checkpointBundlePath,checkpointBundleJson,overwrite);written.push(checkpointBundlePath);
-  await writePrivateFile(reportPath,reportJson,overwrite);written.push(reportPath);
- }catch(error){
-  for(const target of written)await rm(target,{force:true});
-  throw error;
- }
+ const outputEntries=[
+  {target:outputPath,content:profileJson},
+  {target:neuralCheckpointPath,content:neuralCheckpointJson},
+  {target:specialistCheckpointPath,content:specialistCheckpointJson},
+  ...(variantSpecialistCheckpointJson?[{target:variantSpecialistCheckpointPath,content:variantSpecialistCheckpointJson}]:[]),
+  ...(variantNeuralCheckpointJson?[{target:variantNeuralCheckpointPath,content:variantNeuralCheckpointJson}]:[]),
+  {target:checkpointBundlePath,content:checkpointBundleJson},
+  {target:reportPath,content:reportJson}
+ ];
+ await writePrivateFilesTransaction(outputEntries,overwrite,dependencies);
  return {
   status:report.status,
   trainingKind:report.trainingKind,
