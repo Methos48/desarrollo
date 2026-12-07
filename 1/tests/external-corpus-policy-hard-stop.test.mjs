@@ -33,12 +33,19 @@ test("the historical Tatoeba registry remains independently suspended", async ()
   assert.equal(tatoeba.languageCodes.length, 30);
 });
 
-test("the dedicated real-text workflow trains every individually verified registry work and never uploads source texts", async () => {
-  const workflow = await read("../../.github/workflows/area-1-runtime30-licensed-literature-training.yml");
-  assert.match(workflow, /acquire all individually verified CC0\/public-domain works and train all own engines/u);
-  assert.match(workflow, /train:approved-literature-runtime30/u);
-  assert.doesNotMatch(workflow, /upload-artifact|source text.*upload|raw-text.*artifact/u);
-  assert.match(workflow, /rm -rf "\$TEMP_TRAINING_DIR"/u);
+test("the dedicated private trainer acquires the exact allowlist and never writes artifacts into the repository", async () => {
+  const packageJson = JSON.parse(await read("../../package.json", "utf8"));
+  const trainer = await read("../scripts/train-approved-literature-runtime30.mjs");
+  const acquisition = await read("../scripts/acquire-train-approved-literature-runtime30.mjs");
+  assert.match(packageJson.scripts["train:approved-literature-runtime30"], /audit:runtime30-authorized-registry/u);
+  assert.match(packageJson.scripts["train:approved-literature-runtime30"], /train-approved-literature-runtime30.mjs/u);
+  assert.match(trainer, /validateApprovedLiteratureRuntime30/u);
+  assert.match(trainer, /auditRuntime30AuthorizedRegistry/u);
+  assert.match(trainer, /OUTPUT_PATH_INSIDE_REPOSITORY/u);
+  assert.match(trainer, /RUNNER_TEMP??tmpdir\(\)/u);
+  assert.match(acquisition, /assertApprovedTestValidationSource/u);
+  assert.doesNotMatch(trainer, /upload-artifact|actions/upload-artifact/u);
+  assert.doesNotMatch(acquisition, /writeFile\([^\n]*(?:rawText|sourceText|corpusText)/u);
 });
 
 test("generic corpus guard reflects the expandable per-work allowlist", async () => {
