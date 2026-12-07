@@ -425,3 +425,10 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La adquisición ahora utiliza redirecciones manuales, valida HTTPS, host incluido en allowlist y ausencia de credenciales antes de cada salto, limita la cadena a cinco redirecciones y comprueba que la URL final reportada coincida con la cadena validada.
 - Se añadieron pruebas para bloquear un destino externo antes de solicitarlo, permitir un salto relativo dentro de un host autorizado y rechazar URLs con credenciales.
 - Esto protege las descargas de las cuatro familias de fuentes sin ampliar la allowlist. Las pruebas se añadieron, pero no se ejecutaron en Node ni en CI durante esta sesión.
+
+
+### Cobertura adicional de límites de redirección — continuación 2026-12-07
+
+- Se amplió la regresión de adquisición para verificar que una cadena superior a cinco saltos se detiene antes de solicitar el sexto destino y que una respuesta de redirección sin cabecera `Location` se rechaza sin reintentos ni seguimiento.
+- Los casos complementan las pruebas de destino externo, redirección relativa dentro de un host permitido y URL con credenciales. Las pruebas permanecen pendientes de ejecución en Node/CI; la inspección de archivos no sustituye su ejecución.
+- El cambio no descarga corpus ni modifica checkpoints. Mantiene las fuentes autorizadas y sus pruebas de licencia intactas.
