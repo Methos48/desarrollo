@@ -361,7 +361,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
  const currentSourceVersionIds=new Set(sourceRows.map(row=>{
   const source=allowedSources.get(row.sourceId);
-  const license=source?.collectionLicense??source?.workLicense??"";
   return row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
  }));
  const previousVersionIds=new Set([
