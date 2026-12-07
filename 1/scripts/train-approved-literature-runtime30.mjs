@@ -221,6 +221,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralTrainingDocuments=[];
  const specialistTrainingDocuments=[];
  const variantSpecialistTrainingDocuments=[];
+ const variantNeuralTrainingDocuments=[];
+ const variantNeuralHoldoutDocuments=[];
  const neuralHoldoutDocuments=[];
  const probeSamples=new Map();
  const holdoutSamples=new Map();
@@ -258,11 +260,15 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
     neuralTrainingDocuments.push(trainingDocument);
     specialistTrainingDocuments.push(trainingDocument);
-    if(exactVariantTag)variantSpecialistTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+    if(exactVariantTag){
+     variantSpecialistTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+     variantNeuralTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+    }
    }
    const heldOutSegments=split.holdoutSegments.map(segment=>segment.join(""));
    for(const segmentText of heldOutSegments){
     neuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText});
+    if(exactVariantTag)variantNeuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
    }
    const probe=split.trainingSegments[0]?.slice(0,2000).join("")??"";
    if(probe.length===0||heldOutSegments.length===0||heldOutSegments.some(segment=>segment.length===0))fail("Training/holdout split is empty for "+source.languageBase,"RUNTIME_HOLDOUT_SPLIT_INVALID");
@@ -390,6 +396,44 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,neuralHoldoutDocuments);
  dependencies.onProgress?.(Object.freeze({event:"neural-training-completed",languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood}));
  neuralHoldoutDocuments.length=0;
+ const variantNeuralSample=variantNeuralTrainingDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,Math.min(300_000,Math.max(30_000,maxCodePoints*3)))
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ const variantNeuralCheckpoint=variantNeuralSample.documents.length>0
+  ?trainRuntime30NeuralModel(variantNeuralSample.documents,{
+   authorizedSourceIds:new Set(variantNeuralSample.documents.map(document=>document.sourceId)),
+   manifestSha256:provenanceSha256,
+   seed:30120627,
+   epochs:resolveRuntime30NeuralEpochs(),
+   learningRate:0.02,
+   embeddingSize:8,
+   maxVocabulary:NEURAL_MAX_VOCABULARY
+  })
+  :null;
+ const variantNeuralHoldoutEvaluation=variantNeuralCheckpoint
+  ?evaluateRuntime30NeuralModel(variantNeuralCheckpoint,variantNeuralHoldoutDocuments)
+  :null;
+ const variantNeuralVocabularyCoverage=variantNeuralCheckpoint
+  ?evaluateRuntime30NeuralVocabularyCoverage(variantNeuralCheckpoint,variantNeuralHoldoutDocuments)
+  :null;
+ const variantNeuralTrainingSummary={
+  languagesTrained:variantNeuralCheckpoint?.languageTags.length??0,
+  languageTags:variantNeuralCheckpoint?.languageTags??[],
+  sourceCount:variantNeuralSample.sourceCount,
+  codePointsUsed:variantNeuralSample.codePointsUsed,
+  trainingExamples:variantNeuralCheckpoint?.training.examples??0,
+  epochs:variantNeuralCheckpoint?.epochs??0,
+  finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
+  holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
+  holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
+  holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.overallCodePointCoverage??null,
+  trainingMode:variantNeuralCheckpoint?"exact-catalogued-locale-independent-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
+  runtimeIntegrated:false,
+  independentlyEvaluated:false
+ };
+ dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,runtimeIntegrated:false}));
+ variantNeuralTrainingDocuments.length=0;
+ variantNeuralHoldoutDocuments.length=0;
  const previousSpecialistLedger=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
  const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&previousSpecialistLedger.size===currentSourceVersionIds.size&&[...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
  let specialistCorpusCheckpoint;
@@ -435,6 +479,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralCheckpointPath=outputPath.replace(/\.json$/iu,".neural-checkpoint.json");
  const checkpointBundlePath=outputPath.replace(/\.json$/iu,".checkpoint-bundle.json");
  if([neuralCheckpointPath,checkpointBundlePath,specialistCheckpointPath].some(target=>target===outputPath||target===reportPath)||new Set([outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath]).size!==5)fail("Private checkpoint paths collide with another output.","OUTPUT_PATH_COLLISION");
+ const variantNeuralCheckpointJson=variantNeuralCheckpoint?serializeRuntime30NeuralCheckpoint(variantNeuralCheckpoint)+"\n":null;
+ const variantNeuralCheckpointSha256=variantNeuralCheckpointJson?sha256(variantNeuralCheckpointJson):null;
+ const variantNeuralCheckpointBytes=variantNeuralCheckpointJson?Buffer.byteLength(variantNeuralCheckpointJson,"utf8"):0;
+ const variantNeuralCheckpointPath=outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json");
  const checkpointBundle={
   schema:"runtime30-private-checkpoint-bundle/1",
   sourceLedger:sourceRows.map(row=>{
@@ -444,6 +492,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }).sort((a,b)=>a.sourceVersionId<b.sourceVersionId?-1:a.sourceVersionId>b.sourceVersionId?1:0),
   statisticalProfile:profile,
   neuralCheckpoint,
+  variantNeuralCheckpoint,
   specialistCheckpoint:specialistCorpusCheckpoint,
   variantSpecialistCheckpoint:variantSpecialistCorpusCheckpoint
  };
@@ -451,7 +500,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantSpecialistCheckpointJson=variantSpecialistCorpusCheckpoint?JSON.stringify(variantSpecialistCorpusCheckpoint,null,2)+"\n":null;
  const variantSpecialistCheckpointSha256=variantSpecialistCheckpointJson?sha256(variantSpecialistCheckpointJson):null;
  const variantSpecialistCheckpointBytes=variantSpecialistCheckpointJson?Buffer.byteLength(variantSpecialistCheckpointJson,"utf8"):0;
- if(variantSpecialistCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath].includes(variantSpecialistCheckpointPath))fail("Variant specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
+ if(variantSpecialistCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantNeuralCheckpointPath].includes(variantSpecialistCheckpointPath))fail("Variant specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
+ if(variantNeuralCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantSpecialistCheckpointPath].includes(variantNeuralCheckpointPath))fail("Variant neural checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
  const checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
  const checkpointBundleSha256=sha256(checkpointBundleJson);
  const checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
@@ -647,7 +697,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     exactLocaleSourceCount:exactLocaleRows.length,
     exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
     specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
-    trainingStatus:isBase?"trained-in-base-language-model":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    neuralVariantPretrained:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag),
+    neuralVariantHoldoutEvaluated:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag)&&variantNeuralTrainingSummary.holdoutExamples>0,
+    trainingStatus:isBase?"trained-in-base-language-model":variantNeuralTrainingSummary.languageTags.includes(languageTag)?"variant-neural-pretrained-holdout-evaluated-not-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
     independentlyEvaluated:false
    };
   })
@@ -670,6 +722,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   neuralTrainingSamplingPolicy:"balanced-by-source; contiguous center window per interleaved source block; cumulative cap 2000000 examples with 1500000 initial budget",
   specialistTrainingMode,
   variantSpecialistTrainingSummary,
+  variantNeuralTrainingSummary,
+  variantNeuralCheckpointPath:variantNeuralCheckpointJson?variantNeuralCheckpointPath:null,
+  variantNeuralCheckpointSha256,
+  variantNeuralCheckpointBytes,
   variantSpecialistCheckpointPath:variantSpecialistCheckpointJson?variantSpecialistCheckpointPath:null,
   variantSpecialistCheckpointSha256,
   variantSpecialistCheckpointBytes,
