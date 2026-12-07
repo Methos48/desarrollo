@@ -96,6 +96,7 @@ export function assertApprovedTestValidationSource(source) {
   if (source.sourceType === "cc0-repository-file") {
     if (source.collectionLicense !== "CC0-1.0" ||
         source.workLicense !== "Public domain in the United States" ||
+        source.rightsJurisdiction !== "United States" ||
         source.publicDomainVerified !== true ||
         source.sourceRepo !== CC0_REPOSITORY ||
         source.sourceCommit !== CC0_COMMIT ||
