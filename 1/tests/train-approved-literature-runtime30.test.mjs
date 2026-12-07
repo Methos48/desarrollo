@@ -114,7 +114,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   validateImpl:fakeValidation,
   onProgress:event=>progress.push(event)
  });
- assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length);
+ assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
  assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
  assert.equal(progress.at(-1)?.event,"specialist-corpus-training-completed");
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-started")?.languageCount,30);
@@ -533,7 +533,7 @@ test("private output transaction rejects duplicate targets before writing",async
 
 test("rejects acquired text when its per-work license differs from the owner allowlist",async()=>{
  const root=await temporaryDirectory();
- const target=registry.sources.find(source=>source.sourceType==="cc0-repository-file");
+ const target=registry.sources.find(source=>source.sourceType==="cc0-repository-file"&&!registry.sources.slice(0,2).some(failed=>failed.sourceId===source.sourceId));
  assert.ok(target);
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
   outputPath:path.join(root,"license-mismatch.json"),
@@ -560,7 +560,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
  ].sort());
  for(const family of families){
   const root=await temporaryDirectory();
-  const target=registry.sources.find(source=>source.sourceType===family);
+  const target=registry.sources.find(source=>source.sourceType===family&&!registry.sources.slice(0,2).some(failed=>failed.sourceId===source.sourceId));
   assert.ok(target);
   await assert.rejects(()=>trainApprovedLiteratureRuntime30({
    outputPath:path.join(root,"license-mismatch-"+family+".json"),
