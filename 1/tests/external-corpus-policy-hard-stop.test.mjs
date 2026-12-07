@@ -44,7 +44,7 @@ test("the dedicated private trainer acquires the exact allowlist and never write
   assert.match(trainer, /OUTPUT_PATH_INSIDE_REPOSITORY/u);
   assert.match(trainer, /RUNNER_TEMP[?][?]tmpdir/u);
   assert.match(acquisition, /assertApprovedTestValidationSource/u);
-  assert.doesNotMatch(trainer, /upload-artifact|actions/upload-artifact/u);
+  assert.doesNotMatch(trainer, /upload-artifact|actions\/upload-artifact/u);
   assert.doesNotMatch(acquisition, /writeFile\([^\n]*(?:rawText|sourceText|corpusText)/u);
 });
 
