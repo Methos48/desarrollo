@@ -409,3 +409,11 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se ajustó el fixture de entrenamiento para representar la licencia individual y se añadió una prueba negativa que fuerza una etiqueta CC0 incorrecta para una obra de dominio público y exige que el trainer la rechace.
 - Esto cierra la ruta de validación de derechos en la frontera de entrenamiento: la licencia no se limita a estar presente en el manifiesto, también debe viajar sin alteraciones desde el adaptador de adquisición hasta el trainer.
 - Cambios guardados en `main`. No se ejecutaron Node/npm ni CI en esta sesión; los tests están añadidos, no declarados aprobados.
+
+
+### Cobertura del control de licencia en las cuatro familias de corpus — continuación 2026-12-07
+
+- Se amplió la regresión del límite adquisición→entrenamiento para las cuatro familias actualmente presentes en la allowlist: Common Voice sentence collector (CC0), archivos de obras de dominio público alojadas en colección CC0, escaneo de dominio público de Indonesia y Project Gutenberg.
+- La prueba altera deliberadamente la licencia declarada por el adaptador para una fuente de cada familia y exige que el entrenador rechace la muestra (`SOURCE_ACQUIRED_LICENSE_MISMATCH`). Esto comprueba el contrato común de licencia para todas las familias, no descarga corpus ni simula una ejecución productiva de OCR o entrenamiento.
+- El manifiesto actual contiene 141 entradas distribuidas en esas cuatro familias. La presencia de entradas autorizadas no demuestra que los 141 recursos hayan sido descargados ni procesados.
+- La prueba nueva está incorporada al repositorio; no se ejecutaron Node/npm ni GitHub Actions en esta sesión.
