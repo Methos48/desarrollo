@@ -711,3 +711,8 @@ La referencia operativa es [ESTADO_FASE_1_30_IDIOMAS.md](ESTADO_FASE_1_30_IDIOMA
 ## Registro histórico de permisos RUNTIME-30 — 2026-12-05
 
 En el corte del 2026-12-05 se describía una autorización temporal de entrenamiento/evaluación RUNTIME-30 para un pipeline Tatoeba específico. Esa configuración quedó sustituida por las autorizaciones específicas de RUNTIME-30 del 2026-12-05/06 y su allowlist exacta de 30 fuentes. No debe leerse como permiso vigente para entrenar RUNTIME-30 con CC BY 2.0 FR ni como límite del permiso transversal de DATA-30/COMPRENSIÓN-30. La autorización transversal actual está en [PROJECT_PERMISSIONS.md](../PROJECT_PERMISSIONS.md); los usos se determinan por fuente/release y finalidad.
+
+
+## Seguridad del checkpoint privado — 2026-12-07
+
+La subida rechaza archivos de texto plano dentro del repositorio, enlaces simbólicos y archivos con permisos POSIX más abiertos que `0600`. La prueba de regresión correspondiente está en `tests/runtime30-private-checkpoint-store.test.mjs`. La ejecución de la suite para este cambio queda pendiente; detalles y límites en [RUNTIME30_CHECKPOINT_SECURITY_HARDENING_2026-12-07.md](docs/RUNTIME30_CHECKPOINT_SECURITY_HARDENING_2026-12-07.md).
