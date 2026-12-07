@@ -334,7 +334,8 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
     this.#topK = topK;
   }
 
-  async analyze(request: Runtime30EngineRequest): Promise<Runtime30EngineResponse> {
+  async analyze(request: Runtime30EngineRequest, signal?: AbortSignal): Promise<Runtime30EngineResponse> {
+    if (signal?.aborted) throw Object.assign(new Error("Engine analysis was cancelled."), { code: "ENGINE_ABORTED" });
     if (!request.requestedLayers.includes("orthography")) {
       return {
         engine: "neural",
