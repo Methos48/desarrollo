@@ -135,20 +135,24 @@ export async function analyzeWithRuntime30Engines(
     throw new RangeError("timeoutMs must be an integer between 1 and 60000.");
   }
   const jobs = [
-    { name: "statistical" as const, run: () => bundle.statistical.analyze(safeRequest) },
-    ...(bundle.neural ? [{ name: "neural" as const, run: () => bundle.neural!.analyze(safeRequest) }] : []),
-    { name: "linguistic-specialist" as const, run: () => bundle.linguisticSpecialist.analyze(safeRequest) },
+    { name: "statistical" as const, run: (signal: AbortSignal) => bundle.statistical.analyze(safeRequest, signal) },
+    ...(bundle.neural ? [{ name: "neural" as const, run: (signal: AbortSignal) => bundle.neural!.analyze(safeRequest, signal) }] : []),
+    { name: "linguistic-specialist" as const, run: (signal: AbortSignal) => bundle.linguisticSpecialist.analyze(safeRequest, signal) },
   ];
   const settled = await Promise.allSettled(jobs.map(async job => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
     try {
       return await Promise.race([
-        job.run(),
+        job.run(controller.signal),
         new Promise<Runtime30EngineResponse>((_, reject) => {
           timer = setTimeout(() => {
             const error = new Error("Engine exceeded its " + timeoutMs + " ms execution deadline.");
             Object.assign(error, {code:"ENGINE_TIMEOUT"});
             reject(error);
+            // Cooperative engines can stop pending work instead of continuing
+            // expensive analysis after their result has become unusable.
+            controller.abort(error);
           }, timeoutMs);
         }),
       ]);
