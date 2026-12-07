@@ -1,3 +1,13 @@
+## 2026-12-07 — cobertura agregada exacta y sensible a fallos
+
+- Se corrigió el cálculo agregado por dimensión y escenario: una etiqueta solo cuenta como cubierta si tiene pase elegible en cada cruce requerido de ese grupo y ninguno de esos cruces tiene fallo funcional o de CI.
+- Los fallos se agregan por grupo sin permitir que un pase duplicado oculte un caso fallido. Los casos sintéticos y el texto real sin anotación siguen excluidos de cobertura lingüística aceptada.
+- Se indexan los casos por celda una sola vez para evitar volver a recorrer el conjunto completo por cada dimensión/escenario.
+- Se añadió una regresión que combina un fallo de sintaxis con el resto de casos aprobados y verifica que la cobertura de sintaxis y del escenario ordinario no se infle.
+- Commits: `03f8882` (cálculo exacto) y `1779672` (regresión).
+- Los documentos de permisos requeridos `AGENTS.md` y `PROJECT_PERMISSIONS.md` siguen sin estar en la raíz. No se ejecutó adquisición ni entrenamiento. Build, pruebas y CI no se han ejecutado en este entorno.
+
+---
 ## 2026-12-07 — métricas globales de evaluación por dimensión y escenario
 
 - El ledger de evaluación ahora expone cobertura agregada por cada una de las seis dimensiones y cinco escenarios, manteniendo los 97 tags como denominador explícito.
