@@ -573,6 +573,11 @@ export interface Runtime30NeuralEvaluationReport {
   readonly examples: number;
   readonly meanNegativeLogLikelihood: number;
   readonly nextCodePointTop1Accuracy: number;
+  /** Explicitly distinguishes a within-source interleaved holdout from independent works. */
+  readonly holdoutScope: "same-source-internal" | "independent-sources";
+  /** Number of distinct evaluation source IDs that also occur in the training checkpoint. */
+  readonly trainingSourceOverlapCount: number;
+  readonly evaluationSourceCount: number;
   readonly languagesEvaluated: number;
   /** Base languages absent from this evaluation batch; never infer coverage from a partial average. */
   readonly missingLanguages: readonly string[];
@@ -728,14 +733,24 @@ export function evaluateRuntime30NeuralModel(
   options: Runtime30NeuralEvaluationOptions = {},
 ): Runtime30NeuralEvaluationReport {
   validateCheckpoint(checkpoint);
+  if (!Array.isArray(documents) || documents.length === 0) {
+    throw new Error("Neural holdout evaluation requires non-empty evaluation documents.");
+  }
   const approved = resolveEvaluationSourceIds(checkpoint, options);
+  const trainingSources = new Set(checkpoint.sourceIds);
+  const evaluationSources = new Set<string>();
   const vocabulary=new Map(checkpoint.vocabulary.map((point,index)=>[point,index]));
   const unknownIndex=checkpoint.vocabulary.length-1;
   const perLanguage=new Map<string,{examples:number;loss:number;correct:number}>();
   for(const document of documents){
+    if (!document || typeof document.sourceId !== "string" || document.sourceId.trim().length === 0 ||
+        typeof document.languageTag !== "string" || typeof document.text !== "string" || document.text.length === 0) {
+      throw new Error("Neural holdout documents require a source ID, exact language tag and non-empty text.");
+    }
     if(!approved.has(document.sourceId))throw new Error("Evaluation blocked: source is not in the checkpoint provenance.");
     const languageIndex=checkpoint.languageTags.indexOf(document.languageTag);
     if(languageIndex<0)throw new Error("Evaluation language is not represented by the checkpoint.");
+    evaluationSources.add(document.sourceId);
     const points=Array.from(normalizeUnicodeCanonical(document.text));
     if(points.length<2)continue;
     const metrics=perLanguage.get(document.languageTag)??{examples:0,loss:0,correct:0};
@@ -785,6 +800,10 @@ export function evaluateRuntime30NeuralModel(
   return Object.freeze({
     examples,meanNegativeLogLikelihood:totalLoss/examples,
     nextCodePointTop1Accuracy:totalCorrect/examples,
+    holdoutScope: options.authorizedEvaluationSourceIds === undefined
+      ? "same-source-internal" : "independent-sources",
+    trainingSourceOverlapCount: [...evaluationSources].filter(sourceId => trainingSources.has(sourceId)).length,
+    evaluationSourceCount: evaluationSources.size,
     languagesEvaluated:rows.length,
     missingLanguages:Object.freeze(missingLanguages),
     completeLanguageCoverage:missingLanguages.length===0,

@@ -216,12 +216,15 @@ test("exposes neural evidence to the common runtime contract without claiming se
   assert.match(response.diagnostics[0] ?? "", /not yet a semantic or syntactic parser/);
 });
 
-test("evaluates disjoint holdout data with per-language metrics and provenance guard",()=>{
+test("labels same-source interleaved holdout explicitly and reports training-source overlap",()=>{
   const checkpoint=trainRuntime30NeuralModel(docs,options);
   const report=evaluateRuntime30NeuralModel(checkpoint,[
     {sourceId:"source-en",languageTag:"en",text:"the cat slept by the door"},
     {sourceId:"source-es",languageTag:"es",text:"el gato duerme junto a la puerta"},
   ]);
+  assert.equal(report.holdoutScope,"same-source-internal");
+  assert.equal(report.trainingSourceOverlapCount,2);
+  assert.equal(report.evaluationSourceCount,2);
   assert.equal(report.languagesEvaluated,2);
   assert.deepEqual(report.missingLanguages, LANGUAGE_CATALOG.map(language => language.tag).filter(tag => !["en","es"].includes(tag)).sort());
   assert.equal(report.completeLanguageCoverage, false);
@@ -244,6 +247,9 @@ test("evaluates genuinely disjoint approved holdout sources and rejects training
     authorizedEvaluationSourceIds,requireDisjointSources:true
   });
   assert.equal(report.languagesEvaluated,2);
+  assert.equal(report.holdoutScope,"independent-sources");
+  assert.equal(report.trainingSourceOverlapCount,0);
+  assert.equal(report.evaluationSourceCount,2);
   assert.ok(report.examples>0);
   assert.throws(()=>evaluateRuntime30NeuralModel(checkpoint,[
     {...holdout[0],sourceId:"source-en"}

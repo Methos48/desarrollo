@@ -81,3 +81,8 @@ Los checkpoints especialistas 1.3.0 no son compatibles con el esquema 1.4.0: el 
 ## Cobertura de CI del preentrenamiento especialista — 2026-12-07
 
 Se incorpora `runtime30-specialist-corpus-training.test.mjs` al conjunto obligatorio `test:runtime30:engines`. Antes, las pruebas del adaptador especialista se ejecutaban, pero la suite del entrenador distribucional de nueve capas no estaba incluida en ese comando de CI. Se aclara además la distinción de métricas: `distinctFeatureCount`/`storedFeatureCount` describe el mapa de agregación (máximo 20.000); `retainedFeatureCount` describe las características serializadas tras ranking (máximo 256). La señal de truncación indica que el mapa llegó a su límite y que no representa todas las características distintas presentes en el corpus.
+
+
+## Trazabilidad del alcance de holdout neuronal — 2026-12-07
+
+Los informes de evaluación del predictor neuronal identifican explícitamente `holdoutScope`: `same-source-internal` cuando se evalúan bloques reservados de las mismas obras que alimentaron el entrenamiento, o `independent-sources` cuando se suministra una allowlist de evaluación independiente y se exige separación de fuentes. El informe también expone `trainingSourceOverlapCount` y `evaluationSourceCount`. Esto evita que el holdout intercalado interno se confunda con generalización entre obras independientes. La evaluación rechaza lotes vacíos y documentos sin identificador, idioma o texto.
