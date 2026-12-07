@@ -607,6 +607,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const engineBundle=createRuntime30EngineBundle({
    statistical:{profileJson,profileSha256,projectId:"runtime30-trained-bundle",documentId:"runtime30-"+languageBase,revision:1},
    neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
    specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
   });
