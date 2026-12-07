@@ -53,18 +53,27 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
     }
     if (!present(source?.sourceType)) errors.push(label + " missing sourceType.");
-    if (source?.sourceType === "common-voice-sentence-collector" || source?.sourceType === "cc0-repository-file") {
+    if (source?.sourceType === "common-voice-sentence-collector") {
       if (source.workLicense !== "CC0-1.0" || source.cc0Verified !== true || source.collectionLicense !== "CC0-1.0") {
         errors.push(label + " CC0 source lacks individual work/collection verification.");
       }
-      for (const key of ["sourceRepo","sourceCommit","path","blobSha","licenseProofUrl","sourceProofUrl"]) {
+      for (const key of ["sourceRepo","sourceCommit","path","blobSha","licenseProofUrl","sourceProofUrl","sentencePolicyUrl"]) {
         if (!present(source[key])) errors.push(label + " missing CC0 provenance field " + key + ".");
       }
-      if (source.sourceType === "common-voice-sentence-collector" && !present(source.sentencePolicyUrl)) {
-        errors.push(label + " missing sentence policy proof.");
-      }
-      if (present(source.blobSha) && !SHA1.test(source.blobSha)) errors.push(label + " has an invalid Git blob SHA-1.");
+      if (!SHA1.test(source.blobSha ?? "")) errors.push(label + " has an invalid Git blob SHA-1.");
       if (!Number.isSafeInteger(source.blobSize) || source.blobSize <= 0) errors.push(label + " has an invalid source blob size.");
+    } else if (source?.sourceType === "cc0-repository-file") {
+      // CC0 applies to the collection/packaging, not automatically to the text.
+      if (source.publicDomainVerified !== true || !/^Public domain in /u.test(source.workLicense ?? "") ||
+          source.collectionLicense !== "CC0-1.0" || !present(source.licenseProofUrl)) {
+        errors.push(label + " repository work lacks individual public-domain evidence.");
+      }
+      for (const key of ["sourceRepo","sourceCommit","path","rightsJurisdiction"]) {
+        if (!present(source[key])) errors.push(label + " missing repository provenance field " + key + ".");
+      }
+      if (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0) {
+        errors.push(label + " has an invalid manifest word count.");
+      }
     } else if (source?.sourceType === "project-gutenberg") {
       if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
           !present(source.sourceUrl) || !Number.isInteger(source.authorDeathYear)) {
