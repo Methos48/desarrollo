@@ -226,3 +226,39 @@ Commits: `610a6f7` (fallback), `a84139c` (workflow), `a47ec3c` (pruebas).
 | Entrenamiento de motores | En curso; sin métricas finales |
 | Persistencia y round-trip de checkpoint | Pendiente del cierre del ciclo |
 | Comprensión lingüística independiente 30/30 | No acreditada |
+
+## Auditoría de arquitectura lingüística — 2026-12-08
+
+Esta auditoría corrige una posible lectura incompleta del estado técnico: RUNTIME-30 **sí contiene módulos de análisis lingüístico especializados**. La brecha principal no es la ausencia de todos esos módulos, sino la cobertura y calidad de los recursos revisados por idioma, su conexión efectiva con los datos adquiridos y la validación independiente de sus salidas.
+
+### Componentes existentes verificados en `main`
+
+| Área | Módulo | Función técnica observada | Límite que no debe ocultarse |
+|---|---|---|---|
+| Morfología | `src/language-morphology.ts` | Analiza candidatos y formas mediante entradas y paradigmas aprobados | No implica cobertura completa de los 30 idiomas |
+| Morfosintaxis | `src/language-morphosyntax-relations.ts` | Reconcilia evidencia de rasgos y relaciones gramaticales | Depende de anotaciones y evidencia compatibles |
+| Sintaxis | `src/language-syntax.ts` | Valida y analiza tokens, dependencias, constituyentes y cláusulas | No genera por sí solo un parser universal desde texto crudo |
+| Contexto semántico | `src/language-semantic-context.ts` | Detecta candidatos contextuales mediante recursos aprobados | La calidad depende de cobertura y revisión de entradas |
+| Relaciones semánticas | `src/language-semantic-relations.ts` | Evalúa marcos y roles semánticos con evidencia morfológica | No equivale a comprensión abierta/general |
+| Pragmática | `src/language-pragmatics.ts` | Analiza patrones pragmáticos y señales contextuales | Idiomas/registros sin recursos deben abstenerse |
+| Integración | `src/runtime30-multi-engine-orchestrator.ts` | Ejecuta motores en paralelo, preserva evidencia, registra fallos y reconcilia resultados | La concurrencia de motores no demuestra precisión lingüística |
+| Adaptador especialista | `src/runtime30-language-specialist-engine.ts` | Conecta el runtime lingüístico al contrato común y emite abstenciones explícitas | Los perfiles de corpus se mantienen provisionales; no son análisis gold |
+
+### Distinción crítica del entrenamiento
+
+- `runtime30-specialist-corpus-training.ts` extrae perfiles de características y observaciones de los documentos aprobados. El propio código describe sus unidades de tokenización como heurísticas y no como tokenización revisada para cada idioma.
+- El modelo neuronal actual sigue siendo un baseline de predicción de siguiente carácter/punto de código. Su pérdida o exactitud de predicción no debe presentarse como comprensión semántica.
+- Los módulos lingüísticos existentes pueden producir análisis de mayor valor cuando reciben paquetes lingüísticos revisados. La adquisición de libros por sí sola no crea automáticamente lexicones, paradigmas, árboles sintácticos ni marcos semánticos gold.
+- La orquestación paralela ya está implementada para motores estadístico, neuronal y especialista. Las optimizaciones pesadas permanecen aisladas en workers por control de memoria; no convertir esa decisión en paralelismo ilimitado.
+
+### Trabajo técnico prioritario después del ciclo activo
+
+1. Medir por idioma y capa qué recursos aprobados están realmente cargados, cuántas entradas utilizables tienen y qué porcentaje de análisis termina en abstención.
+2. Construir paquetes lingüísticos desde fuentes con licencia CC0/dominio público verificable, con manifiesto, URL, versión, fecha, hash, idioma, granularidad y procedencia. No convertir texto bruto en anotaciones gold sin validación.
+3. Añadir evaluación independiente por capa: morfología, sintaxis, contexto/desambiguación, relaciones semánticas, pragmática, modismos y coherencia. Separar resultados internos de certificación externa.
+4. Reforzar el motor neuronal hacia representaciones contextuales y tareas de comprensión verificables; conservar el baseline de caracteres como componente auxiliar, no como prueba de entendimiento.
+5. Mantener las salidas de motores con procedencia, estado de evidencia y abstención explícita; nunca resolver contradicciones solo por frecuencia de corpus.
+
+### Regla de reporte
+
+Los registros de fuentes, idiomas catalogados, corpus adquiridos, documentos procesados, pasos de entrenamiento, recursos lingüísticos revisados y pruebas independientes son contadores distintos. Ninguno puede sustituir a otro. No declarar un idioma comprendido hasta que sus pruebas independientes por dimensión alcancen los criterios establecidos.
