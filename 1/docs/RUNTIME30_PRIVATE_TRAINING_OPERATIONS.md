@@ -1,0 +1,106 @@
+# RUNTIME-30 — puesta en marcha del entrenamiento privado
+
+**Estado:** instrucciones operativas para el flujo vigente de RUNTIME-30.  
+**Alcance:** solo fuentes de `1/data/external-corpus/authorized-literature-sources-v1.json`. No ampliar la allowlist desde este procedimiento.
+
+## Qué está implementado
+
+El workflow `.github/workflows/runtime30-authorized-training.yml` ejecuta, en `main`:
+
+1. Auditoría de la allowlist exacta.
+2. Compilación y pruebas de los motores.
+3. Adquisición de las fuentes autorizadas.
+4. Entrenamiento de los motores estadístico, neuronal propio y especialista.
+5. Cifrado AES-256-GCM de los checkpoints.
+6. Persistencia en un repositorio de checkpoints separado y privado.
+7. Descarga de comprobación y verificación SHA-256 del checkpoint persistido.
+
+El workflow es manual (`workflow_dispatch`). Un commit o el CI ordinario **no** inicia adquisición ni entrenamiento. El preflight local tampoco descarga ni entrena: solo valida configuración y registro.
+
+## Requisitos previos
+
+### 1. Repositorio privado de checkpoints
+
+Crear un repositorio GitHub separado, por ejemplo `runtime30-private-checkpoints`, y establecer su visibilidad como **Private**. No usar `Methos48/desarrollo` ni otro repositorio público como destino.
+
+La ruta del endpoint de almacenamiento debe seguir este formato:
+
+```text
+https://api.github.com/repos/OWNER/PRIVATE_REPOSITORY/contents/runtime30/checkpoint-bundle.json
+```
+
+Sustituir OWNER y PRIVATE_REPOSITORY por el propietario y nombre reales del repositorio privado. No colocar credenciales en la URL.
+
+### 2. Token de acceso
+
+Crear un token de acceso de alcance mínimo, limitado al repositorio privado de checkpoints, con permiso de Contents de lectura y escritura. El token debe poder leer, crear y actualizar el archivo del checkpoint. No usar un token con permisos generales innecesarios.
+
+### 3. Clave de cifrado
+
+Generar una clave aleatoria de 32 bytes y codificarla en Base64. En PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Guardar el resultado en un gestor de secretos. No publicarlo, no enviarlo por chat y no guardarlo en archivos del repositorio. Perder esta clave puede impedir recuperar los checkpoints cifrados.
+
+## Configurar los secretos del repositorio de proyecto
+
+En `Methos48/desarrollo`:
+
+1. Abrir **Settings → Secrets and variables → Actions**.
+2. Crear estos tres Repository secrets con los valores correspondientes:
+
+| Nombre | Valor |
+|---|---|
+| `RUNTIME30_CHECKPOINT_STORE_URL` | URL HTTPS del Contents API del repositorio privado |
+| `RUNTIME30_CHECKPOINT_STORE_TOKEN` | Token limitado al repositorio privado, Contents read/write |
+| `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` | Clave aleatoria Base64 de 32 bytes |
+
+No añadir los valores al código, issues, commits, logs ni archivos de configuración. No compartirlos con el asistente.
+
+## Validación previa
+
+Desde la carpeta `1/`, con Node.js y dependencias instaladas:
+
+```bash
+npm run preflight:runtime30-private-training
+```
+
+El resultado esperado es `ready-to-start`. Esto confirma presencia y formato de configuración y validez de la allowlist, pero **no** acredita que el destino sea privado hasta que el ciclo de entrenamiento compruebe el repositorio remoto. Tampoco acredita adquisición o entrenamiento.
+
+## Iniciar entrenamiento real
+
+1. Abrir **Actions** en `Methos48/desarrollo`.
+2. Seleccionar **RUNTIME-30 authorized private training**.
+3. Elegir **Run workflow** sobre la rama `main`.
+4. Empezar con el presupuesto de 4.000 code points por fuente para comprobar el recorrido completo. Tras revisar el resultado, ejecutar lotes mayores (20.000, 60.000 y hasta 120.000) según tiempo y recursos.
+5. Revisar los logs del job y confirmar que la adquisición, los tres entrenadores, el cifrado, la persistencia privada y la recuperación terminaron correctamente.
+
+No lanzar ejecuciones concurrentes. El workflow usa un grupo de concurrencia sin cancelación para evitar carreras sobre el checkpoint.
+
+## Evidencia necesaria para declarar progreso real
+
+Registrar por ejecución:
+
+- ID y SHA del workflow run.
+- Fuentes intentadas, adquiridas, rechazadas y motivo de rechazo.
+- Idioma y variante exacta de cada fuente; no contar fallback de idioma base como variante exacta.
+- Cantidad de code points procesados por motor e idioma.
+- Métricas separadas de entrenamiento y evaluación retenida.
+- Hashes SHA-256 de artefactos cifrados y resultado de recuperación.
+- Confirmación de que el destino remoto es privado.
+- Incidencias, idiomas/variantes pendientes y errores.
+
+Una allowlist con fuentes registradas no equivale a archivos descargados. Una adquisición correcta no equivale a entrenamiento. Un perfil estadístico no demuestra comprensión lingüística. La cobertura y calidad de cada idioma deben informarse con esas distinciones.
+
+## Política de datos
+
+- Usar exclusivamente fuentes presentes en la allowlist vigente y con licencia/procedencia verificadas.
+- No incorporar nuevas fuentes ni ampliar variantes sin autorización.
+- Mantener textos brutos y checkpoints en almacenamiento temporal privado; no subirlos al repositorio de proyecto ni como artefactos públicos.
+- Conservar procedencia, licencia y hashes; respetar límites de uso de cada fuente.
+- Los checkpoints cifrados deben permanecer en el repositorio privado separado.
