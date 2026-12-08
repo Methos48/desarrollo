@@ -77,3 +77,31 @@ Esta sección prevalece sobre los estados operativos anteriores cuando exista co
 ### Interpretación obligatoria del avance
 
 Mantener separados: (1) fuentes registradas, (2) descargas verificadas por idioma, (3) puntos de código/documentos consumidos por cada motor, (4) checkpoints generados y recuperados, (5) cobertura funcional del runtime y (6) evaluación lingüística independiente. El soporte técnico de 30 idiomas y el entrenamiento autosupervisado no demuestran comprensión semántica completa de 30 idiomas. No declarar finalización hasta disponer de evidencia independiente por idioma y dimensión.
+
+
+## Revisión operativa posterior — 2026-12-08
+
+Esta es la actualización más reciente del estado de GitHub Actions y prevalece sobre los estados operativos anteriores de este documento.
+
+- HEAD de `main inspeccionado: `d03035f3d52e620a2ea44e6ab24b59c38de3db91`.
+- Verificación completa #47992889685: **success** sobre ese HEAD. Pasaron instalación de dependencias y la verificación integral de motores RUNTIME-30, política de corpus, cobertura de locales y evaluación. Esto acredita el estado técnico del commit; no equivale a entrenamiento ni a comprensión lingüística.
+- Entrenamiento autorizado/efímero #47991879173: **in_progress**, iniciado el 2026-12-08 a las 05:08:19 UTC sobre `f901fa4c7900500e4ddcd787e9c7aca4e883f3dc`. La auditoría exacta de la allowlist CC0/dominio público, compilación, pruebas de motores/integración/checkpoints, instalación/verificación de PDF y OCR indonesio y prueba del ciclo de checkpoints terminaron en **success**. La etapa de adquisición de corpus, entrenamiento de los motores y verificación del consumo por el runtime sigue **in_progress**. No hay todavía resultado final que permita contar corpus entrenado o modelos verificados.
+- Entrenamiento #47992457010: **pending**, en espera por la concurrencia del workflow; no se cuenta como ejecución iniciada.
+- La lista de artefactos de #47991879173 no devuelve artefactos publicados. El diseño vigente cifra los checkpoints de forma efímera y elimina el staging; no se espera publicar texto bruto ni checkpoints.
+- La descarga de logs de los jobs devolvió un error 404 de almacenamiento de logs (`BlobNotFound`); no se infiere de ello un error del entrenamiento ni se inventan métricas de progreso.
+
+### Estado que se puede afirmar
+
+| Dimensión | Evidencia actual |
+|---|---|
+| Fuentes registradas | 150 referencias en allowlist; no son 150 descargas |
+| Preflight del entrenamiento | Pasó |
+| Compilación y regresiones | Pasaron en #47991879173 |
+| Verificación integral de código | Pasó en #47992889685 |
+| Adquisición de corpus | En curso; conteo final aún no disponible |
+| Entrenamiento estadístico/neural/especialista | En curso; no acreditado como completado |
+| Consumo de checkpoints por runtime | Pendiente del resultado final del ciclo |
+| Evaluación lingüística independiente | No acreditada |
+| Comprensión semántica certificada 30/30 | No acreditada |
+
+No cambiar los estados de adquisición, entrenamiento o comprensión hasta leer el resultado final del job y su reporte de evidencia.
