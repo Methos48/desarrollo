@@ -180,7 +180,8 @@ test("LibriVox-Indonesia is recorded as a CC0 Indonesian transcript candidate bu
   assert.equal(candidate.sourceLocale, "ind-Latn");
   assert.equal(candidate.packageLicense, "CC0-1.0");
   assert.equal(candidate.packageSha256, "0ce3954f4ae098660c01aba65de3fc4290a273ee84376293b828954319a450b2");
-  assert.match(candidate.status, /^candidate-awaiting-/u);
+  assert.match(candidate.status, /^candidate-quarantined-/u);
+  assert.match(candidate.underlyingTextRights, /personal\/sensitive-information|privacy blocker/iu);
   assert.match(candidate.textScope, /Indonesian language rows only/u);
   assert.match(candidate.textScope, /no audio/u);
   assert.match(candidate.underlyingTextRights, /public-domain work/u);

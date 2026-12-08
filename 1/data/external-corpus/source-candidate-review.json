@@ -511,7 +511,7 @@
       "packageSha256": "0ce3954f4ae098660c01aba65de3fc4290a273ee84376293b828954319a450b2",
       "packageLicense": "CC0-1.0",
       "workRights": "The release describes readings of public-domain books; use transcript rows only and retain source attribution metadata.",
-      "underlyingTextRights": "Provider states the underlying LibriVox books are public domain and the dataset is CC0-1.0. Before training, verify each Indonesian manifest row maps to a public-domain work and exclude any row whose work provenance is missing or ambiguous.",
+      "underlyingTextRights": "Provider states the underlying LibriVox books are public domain and the dataset is CC0-1.0. However, the dataset card marks its Personal and Sensitive Information section as More Information Needed. Before training, verify each Indonesian manifest row maps to a public-domain work, audit transcript text for personal/sensitive data, and exclude rows with missing or ambiguous provenance.",
       "providerSteward": "University of Hawaii at Manoa",
       "datasetId": "cmwcnachv003007o1frm0lclz",
       "releaseDate": "2026-11-11",
@@ -520,12 +520,13 @@
       "url": "https://mozilladatacollective.com/datasets/cmwcnachv003007o1frm0lclz",
       "upstreamDatasetUrl": "https://huggingface.co/datasets/indonesian-nlp/librivox-indonesia",
       "licenseProofUrl": "https://spdx.org/licenses/CC0-1.0.html",
-      "status": "candidate-awaiting-manifest-row-provenance-and-text-only-adapter",
+      "status": "candidate-quarantined-pending-row-provenance-and-privacy-audit",
       "notes": [
         "The provider declares CC0-1.0 for the released package and states the recordings are readings of public-domain books.",
         "The archive contains audio; RUNTIME-30 must not ingest or persist audio. Only transcript rows from Indonesian manifest records may be considered.",
         "The provider page publishes a package SHA-256; independently verify downloaded archive and extracted manifest checksums before acquisition.",
-        "Do not count this source as acquired or trained until a pinned manifest parser, row-level work mapping, language filter, privacy scan, source hashes and regression tests pass."
+        "Do not count this source as acquired or trained until a pinned manifest parser, row-level work mapping, language filter, privacy scan, source hashes and regression tests pass.",
+        "The upstream dataset card does not provide a completed personal/sensitive-information assessment. Treat this as a privacy blocker even though the audio is excluded; transcript-only ingestion still requires content-level screening."
       ]
     }
   ]
