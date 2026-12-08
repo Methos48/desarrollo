@@ -2999,6 +2999,38 @@
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
       "expectedLanguage": "Romanian"
+    },
+    {
+      "languageBase": "ro",
+      "languageName": "Romanian",
+      "iso6393": "ron",
+      "sourceId": "project-gutenberg-ro-poezii-35323",
+      "sourceType": "project-gutenberg",
+      "title": "Poezii",
+      "author": "Mihai Eminescu",
+      "authorDeathYear": 1889,
+      "ebookId": 35323,
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/35323/pg35323.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/35323",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Romanian"
+    },
+    {
+      "languageBase": "da",
+      "languageName": "Danish",
+      "iso6393": "dan",
+      "sourceId": "project-gutenberg-da-det-graa-hus-12987",
+      "sourceType": "project-gutenberg",
+      "title": "Det graa Hus",
+      "author": "Herman Bang",
+      "authorDeathYear": 1912,
+      "ebookId": 12987,
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/12987/pg12987.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/12987",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Danish"
     }
   ],
   "trainingAllowed": true,
