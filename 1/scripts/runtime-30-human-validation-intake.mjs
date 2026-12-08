@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const RUNTIME30_HUMAN_REVIEW_SCHEMA_VERSION="1.0.0";
-export const RUNTIME30_HUMAN_REVIEW_DIMENSIONS=Object.freeze(["morphology","syntax","contextual-sense","semantic-relations","pragmatics-cultural"]);
+export const RUNTIME30_HUMAN_REVIEW_DIMENSIONS=Object.freeze(["morphology","syntax","contextual-sense","semantic-relations","idiom","pragmatics-cultural"]);
 export const RUNTIME30_HUMAN_REVIEW_LANGUAGES=Object.freeze(["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"]);
 const CASE_KEYS=["schemaVersion","caseId","languageTag","dimension","inputText","expectedValue","sourceReference"];
 const REVIEW_KEYS=["schemaVersion","caseId","languageTag","dimension","reviewerSlot","reviewerReference","competenceEvidenceReference","variantExpertiseEvidenceReference","reviewEvidenceReference","independenceDeclaration","decision","reviewedAt"];
