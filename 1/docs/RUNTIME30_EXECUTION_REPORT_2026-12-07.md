@@ -602,5 +602,6 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 ### Verificación
 
 - [RUNTIME-30 verification #308](https://github.com/Methos48/desarrollo/actions/runs/48057289997): cuatro jobs success; **610 pruebas aprobadas, 0 fallidas** para la corrección de cuarentena OCR, el nuevo presupuesto predeterminado y las regresiones asociadas.
-- La reducción del rango de páginas de `Manoesia` y su expectativa de test se verifican en [RUNTIME-30 verification #309](https://github.com/Methos48/desarrollo/actions/runs/48057460766), en curso al registrar esta nota.
-- Próximo entrenamiento privado: [run #48057431631](https://github.com/Methos48/desarrollo/actions/runs/48057431631), pendiente. Debe comprobarse que adquiere las fuentes restantes, procesa el corpus, entrena los motores y persiste el checkpoint cifrado antes de declarar éxito.
+- La primera verificación posterior al cambio de páginas, [#309](https://github.com/Methos48/desarrollo/actions/runs/48057460766), falló porque la allowlist canónica en `external-corpus-policy.mjs` todavía fijaba el rango 5–15. Se sincronizó la autorización canónica con el rango 5–10 en el commit `b576ba9406cbbead6cf7118eebe14dc2106be9af`; la política no se debilitó.
+- La verificación de esa sincronización y el siguiente ciclo de entrenamiento quedan pendientes de las ejecuciones creadas desde el último commit de código. Los runs pendientes anteriores fueron cancelados al ser reemplazados por ejecuciones más nuevas en la cola de la misma rama.
+- Próximo entrenamiento privado: debe comprobarse que adquiere las fuentes restantes, procesa el corpus, entrena los motores y persiste el checkpoint cifrado antes de declarar éxito.
