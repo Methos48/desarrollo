@@ -576,7 +576,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let specialistCorpusCheckpointPromise;
  if(sourceLedgerUnchanged){
   specialistTrainingMode="reused-unchanged-checkpoint";
-  specialistCorpusCheckpointPromise=Promise.resolve(previousCheckpointBundle.specialistCheckpoint);
+  specialistCorpusCheckpointPromise=Promise.resolve({checkpoint:previousCheckpointBundle.specialistCheckpoint});
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:previousCheckpointBundle.specialistCheckpoint.documentsTrained}));
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
@@ -584,14 +584,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining",parallelWith:"neural-training"}));
   specialistCorpusCheckpointPromise=trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents).then(checkpoint=>{
    specialistTrainingMode=previousCheckpointBundle?"full-corpus-rebuild-after-source-expansion":"initial-full-corpus-rebuild";
-   return checkpoint;
-  });
+   return {checkpoint};
+  },error=>({error}));
  }
  const deduplicatedVariantSpecialist=deduplicateSpecialistTrainingDocuments(variantSpecialistTrainingDocuments);
  specialistDuplicateSegmentsSkipped+=deduplicatedVariantSpecialist.duplicatesSkipped;
  const variantSpecialistCorpusCheckpointPromise=deduplicatedVariantSpecialist.documents.length>0
-  ?trainRuntime30SpecialistCorpusProfilesInWorker(deduplicatedVariantSpecialist.documents)
-  :Promise.resolve(null);
+  ?trainRuntime30SpecialistCorpusProfilesInWorker(deduplicatedVariantSpecialist.documents).then(checkpoint=>({checkpoint}),error=>({error}))
+  :Promise.resolve({checkpoint:null});
  const previousNeuralSources=new Set(previousNeuralCheckpoint?.sourceIds??[]);
  const unseenNeuralDocuments=neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
  if(unseenNeuralDocuments.length>0){
@@ -713,9 +713,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  variantNeuralTrainingDocuments.length=0;
  variantNeuralHoldoutDocuments.length=0;
- const specialistCorpusCheckpoint=await specialistCorpusCheckpointPromise;
+ const specialistOutcome=await specialistCorpusCheckpointPromise;
+ if(specialistOutcome.error)throw specialistOutcome.error;
+ const specialistCorpusCheckpoint=specialistOutcome.checkpoint;
  specialistTrainingDocuments.length=0;
- const variantSpecialistCorpusCheckpoint=await variantSpecialistCorpusCheckpointPromise;
+ const variantSpecialistOutcome=await variantSpecialistCorpusCheckpointPromise;
+ if(variantSpecialistOutcome.error)throw variantSpecialistOutcome.error;
+ const variantSpecialistCorpusCheckpoint=variantSpecialistOutcome.checkpoint;
  const variantSpecialistTrainingSummary={
   languagesTrained:variantSpecialistCorpusCheckpoint?.languagesTrained??0,
   documentsTrained:variantSpecialistCorpusCheckpoint?.documentsTrained??0,
