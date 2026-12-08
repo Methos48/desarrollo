@@ -13,12 +13,30 @@ test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async
  });
  assert.equal(result.stdout,"tesseract 5.3.0");
  assert.equal(captured.command,"tesseract");
- assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,300_000,"slow scanned pages receive a five-minute bounded OCR window");
+ assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,900_000,"large scanned books receive a bounded fifteen-minute OCR window");
  assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
  assert.equal(captured.options.killSignal,"SIGKILL");
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
   throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
  }),{code:"SOURCE_OCR_TIMEOUT"});
+});
+
+test("cancels a queued Indonesian OCR document immediately without blocking later FIFO work",async()=>{
+ const firstController=new AbortController();
+ let releaseFirst,releaseSecond,releaseFourth,fourthStarted;
+ const fourthHasStarted=new Promise(resolve=>{fourthStarted=resolve;});
+ const first=withRuntime30IndonesianOcrSlot(undefined,()=>new Promise(resolve=>{releaseFirst=resolve;}));
+ const second=withRuntime30IndonesianOcrSlot(undefined,()=>new Promise(resolve=>{releaseSecond=resolve;}));
+ const cancelled=withRuntime30IndonesianOcrSlot(firstController.signal,async()=>assert.fail("cancelled queued OCR must not start"));
+ const fourth=withRuntime30IndonesianOcrSlot(undefined,()=>{fourthStarted();return new Promise(resolve=>{releaseFourth=resolve;});});
+ await new Promise(resolve=>setImmediate(resolve));
+ firstController.abort();
+ await assert.rejects(()=>cancelled,{code:"SOURCE_ACQUISITION_ABORTED"});
+ releaseFirst();
+ await fourthHasStarted;
+ releaseSecond();
+ releaseFourth();
+ await Promise.all([first,second,fourth]);
 });
 
 test("runs two Indonesian OCR documents concurrently with a bounded four-page-worker ceiling",async()=>{
@@ -179,7 +197,7 @@ test("Wikimedia fallback rejects redirects outside the pinned upload host",async
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("approved corpus downloads stop after four bounded network failures",async()=>{
+test("approved corpus downloads stop after six bounded network failures",async()=>{
  let calls=0;const delays=[];
  const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
   fetchImpl:async()=>{calls++;throw new Error("temporary network outage");},
@@ -187,10 +205,10 @@ test("approved corpus downloads stop after four bounded network failures",async(
  }).then(()=>null,caught=>caught);
  assert.ok(error instanceof Error);
  assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
- assert.match(error.message,/after four bounded attempts/u);
+ assert.match(error.message,/after six bounded attempts/u);
  assert.doesNotMatch(error.message,/eight bounded attempts/u);
- assert.equal(calls,4);
- assert.deepEqual(delays,[500,1000,2000]);
+ assert.equal(calls,6);
+ assert.deepEqual(delays,[500,1000,2000,4000,8000]);
 });
 
 test("extractors strip only metadata and transport markers",()=>{

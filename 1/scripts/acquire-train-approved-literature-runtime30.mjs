@@ -11,30 +11,62 @@ import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./ex
 import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
-export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=300_000;
+export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=900_000;
 
-// Run at most two scanned documents concurrently. Each document uses at
-// most two Tesseract page workers, bounding OCR to four CPU-heavy processes
-// while avoiding the old one-document-at-a-time queue that delayed acquisition.
+// Two scanned documents may run concurrently, each with at most two Tesseract
+// page workers. Queued acquisitions are cancellable and cannot hold a slot.
 const MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS=2;
 let activeIndonesianOcrDocuments=0;
 const queuedIndonesianOcrDocuments=[];
+function runtime30OcrAbortError(){
+ return Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+}
 export async function withRuntime30IndonesianOcrSlot(signal,worker){
  if(typeof worker!=="function")throw new TypeError("OCR slot worker must be a function.");
- if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ if(signal?.aborted)throw runtime30OcrAbortError();
+ let acquired=false;
  if(activeIndonesianOcrDocuments<MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS){
   activeIndonesianOcrDocuments++;
+  acquired=true;
  }else{
-  await new Promise(resolve=>queuedIndonesianOcrDocuments.push(resolve));
+  await new Promise((resolve,reject)=>{
+   const entry={signal,resolve:null,reject,onAbort:null};
+   entry.resolve=()=>{
+    signal?.removeEventListener("abort",entry.onAbort);
+    acquired=true;
+    resolve();
+   };
+   entry.onAbort=()=>{
+    const index=queuedIndonesianOcrDocuments.indexOf(entry);
+    if(index<0)return;
+    queuedIndonesianOcrDocuments.splice(index,1);
+    signal?.removeEventListener("abort",entry.onAbort);
+    reject(runtime30OcrAbortError());
+   };
+   queuedIndonesianOcrDocuments.push(entry);
+   signal?.addEventListener("abort",entry.onAbort,{once:true});
+   if(signal?.aborted)entry.onAbort();
+  });
  }
  const release=()=>{
+  if(!acquired)return;
+  acquired=false;
   activeIndonesianOcrDocuments--;
-  const next=queuedIndonesianOcrDocuments.shift();
-  if(next){activeIndonesianOcrDocuments++;next();}
+  while(queuedIndonesianOcrDocuments.length){
+   const next=queuedIndonesianOcrDocuments.shift();
+   next.signal?.removeEventListener("abort",next.onAbort);
+   if(next.signal?.aborted){
+    next.reject(runtime30OcrAbortError());
+    continue;
+   }
+   activeIndonesianOcrDocuments++;
+   next.resolve();
+   break;
+  }
  };
  if(signal?.aborted){
   release();
-  throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+  throw runtime30OcrAbortError();
  }
  try{return await worker();}
  finally{release();}
@@ -210,9 +242,9 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  let lastNetworkError=null;
  // A complete 30-language acquisition is expensive; tolerate brief upstream
  // outages without weakening source, licence, redirect or hash validation.
- // Four bounded attempts limit the time lost to an unavailable upstream.
- // Delays for network errors: 0.5/1/2 seconds; each request is capped at 30 seconds.
- const maxAttempts=4;
+ // Six bounded attempts tolerate rate limiting from large public archives.
+ // Retry-After is honored up to 30 seconds; exponential fallback remains bounded.
+ const maxAttempts=6;
  for(let attempt=0;attempt<maxAttempts;attempt++){
   throwIfAborted();
   let response,requestUrl=sourceUrl.href;
@@ -300,7 +332,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
   }
  }
- fail(label+" network acquisition failed after four bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ fail(label+" network acquisition failed after six bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 async function getText(url,label,max=12*1024*1024,deps={}){
  const bytes=await getBytes(url,label,max,deps);let text;
