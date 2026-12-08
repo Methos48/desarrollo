@@ -115,12 +115,14 @@ export function trainRuntime30NeuralModel(
   for(const document of documents){
     throwIfAborted();
     const languageCounts=countsByLanguage.get(document.languageTag)??new Map<string,number>();
-    const documentPoints = Array.from(normalizeUnicodeCanonical(document.text));
-    for(let pointIndex=0;pointIndex<documentPoints.length;pointIndex++){
+    let pointIndex=0;
+    // Iterate normalized Unicode directly: avoid a second full code-point array
+    // while preserving cooperative cancellation and per-language counts.
+    for(const point of normalizeUnicodeCanonical(document.text)){
       if ((pointIndex & 1023) === 0) throwIfAborted();
-      const point = documentPoints[pointIndex] ?? "";
       counts.set(point,(counts.get(point)??0)+1);
       languageCounts.set(point,(languageCounts.get(point)??0)+1);
+      pointIndex++;
     }
     countsByLanguage.set(document.languageTag,languageCounts);
   }
