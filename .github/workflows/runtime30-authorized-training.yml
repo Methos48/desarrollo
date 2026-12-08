@@ -44,9 +44,6 @@ jobs:
       - name: Audit the exact owner-approved corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
-      - name: Build and run engine, integration, and private-storage regressions
-        working-directory: 1
-        run: npm run test:runtime30:engines
       - name: Verify private checkpoint configuration
         shell: bash
         run: |
@@ -59,6 +56,11 @@ jobs:
             exit 1
           fi
           echo "Private checkpoint configuration is present; secret values were not printed."
+        working-directory: 1
+        run: node scripts/preflight-runtime30-private-training.mjs
+      - name: Build and run engine, integration, and private-storage regressions
+        working-directory: 1
+        run: npm run test:runtime30:engines
       - name: Acquire approved sources, train all three engines, encrypt, persist, and verify recovery
         working-directory: 1
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
