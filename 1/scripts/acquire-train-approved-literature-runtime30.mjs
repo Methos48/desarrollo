@@ -292,7 +292,9 @@ export function sampleTextEvenly(value,max=DEFAULT_MAX){
  return sample.join("\n");
 }
 function codePointLength(value){
- return Array.from(value).length;
+ let count=0;
+ for(const _point of value)count++;
+ return count;
 }
 
 /**
@@ -322,7 +324,7 @@ export function splitRuntimeChunks(value,locale="und"){
   currentCodePoints=0;
  };
  const appendCodePoints=(text)=>{
-  for(const point of Array.from(text)){
+  for(const point of text){
    if(currentCodePoints===RUNTIME_CHUNK)flush();
    current+=point;
    currentCodePoints++;
