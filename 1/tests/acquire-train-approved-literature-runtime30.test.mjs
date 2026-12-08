@@ -21,16 +21,34 @@ test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async
  }),{code:"SOURCE_OCR_TIMEOUT"});
 });
 
-test("serializes Indonesian OCR documents while allowing the active document's page workers",async()=>{
- let active=0,maximum=0;
+test("runs two Indonesian OCR documents concurrently with a bounded four-page-worker ceiling",async()=>{
+ let active=0,maximum=0,releaseFirst,releaseSecond,releaseThird,thirdStarted;
  const order=[];
- await Promise.all(["first","second","third"].map(name=>withRuntime30IndonesianOcrSlot(undefined,async()=>{
-  active++;maximum=Math.max(maximum,active);order.push(name+"-start");
-  await new Promise(resolve=>setTimeout(resolve,5));
-  order.push(name+"-end");active--;
- })));
- assert.equal(maximum,1);
- assert.deepEqual(order,["first-start","first-end","second-start","second-end","third-start","third-end"]);
+ const thirdHasStarted=new Promise(resolve=>{thirdStarted=resolve;});
+ const first=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("first-start");
+  await new Promise(resolve=>{releaseFirst=resolve;});
+  order.push("first-end");active--;
+ });
+ const second=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("second-start");
+  await new Promise(resolve=>{releaseSecond=resolve;});
+  order.push("second-end");active--;
+ });
+ const third=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("third-start");thirdStarted();
+  await new Promise(resolve=>{releaseThird=resolve;});
+  order.push("third-end");active--;
+ });
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(maximum,2,"two OCR documents may run at once; each is internally capped at two Tesseract workers");
+ assert.deepEqual(order,["first-start","second-start"]);
+ releaseFirst();
+ await thirdHasStarted;
+ assert.equal(maximum,2,"the queued document receives the released slot without exceeding the cap");
+ releaseSecond();releaseThird();
+ await Promise.all([first,second,third]);
+ assert.deepEqual(order,["first-start","second-start","first-end","third-start","second-end","third-end"]);
  await assert.rejects(()=>withRuntime30IndonesianOcrSlot({aborted:true},async()=>assert.fail("cancelled OCR worker must not start")),{code:"SOURCE_ACQUISITION_ABORTED"});
 });
 
