@@ -169,6 +169,42 @@ function countUnicodeCodePoints(value){
  for(const _point of value)count++;
  return count;
 }
+const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
+ ["Latin",/\\p{Script=Latin}/u],["Cyrillic",/\\p{Script=Cyrillic}/u],
+ ["Han",/\\p{Script=Han}/u],["Arabic",/\\p{Script=Arabic}/u],
+ ["Hangul",/\\p{Script=Hangul}/u],["Devanagari",/\\p{Script=Devanagari}/u],
+ ["Bengali",/\\p{Script=Bengali}/u],["Greek",/\\p{Script=Greek}/u],
+ ["Hebrew",/\\p{Script=Hebrew}/u],["Thai",/\\p{Script=Thai}/u],
+ ["Tamil",/\\p{Script=Tamil}/u],["Hiragana",/\\p{Script=Hiragana}/u],
+ ["Katakana",/\\p{Script=Katakana}/u]
+]);
+const RUNTIME30_EXPECTED_SCRIPTS=Object.freeze({
+ en:["Latin"],zh:["Han"],es:["Latin"],fr:["Latin"],de:["Latin"],ru:["Cyrillic"],
+ ja:["Han","Hiragana","Katakana"],pt:["Latin"],it:["Latin"],ar:["Arabic"],
+ ko:["Hangul"],nl:["Latin"],hi:["Devanagari"],bn:["Bengali"],ur:["Arabic"],
+ tr:["Latin"],pl:["Latin"],sv:["Latin"],fa:["Arabic"],id:["Latin"],vi:["Latin"],
+ el:["Greek"],he:["Hebrew"],uk:["Cyrillic"],ro:["Latin"],cs:["Latin"],
+ th:["Thai"],da:["Latin"],no:["Latin"],ta:["Tamil"]
+});
+function summarizeRuntime30Scripts(text,languageTag){
+ const counts=new Map();
+ let letterCodePoints=0;
+ for(const point of text){
+  if(!/\\p{Letter}/u.test(point))continue;
+  letterCodePoints++;
+  const match=RUNTIME30_SCRIPT_PATTERNS.find(([,pattern])=>pattern.test(point));
+  const script=match?.[0]??"Other";
+  counts.set(script,(counts.get(script)??0)+1);
+ }
+ const expected=RUNTIME30_EXPECTED_SCRIPTS[languageTag]??[];
+ const expectedCodePoints=expected.reduce((sum,script)=>sum+(counts.get(script)??0),0);
+ return Object.freeze({
+  letterCodePoints,expectedScripts:expected,
+  expectedScriptCodePoints:expectedCodePoints,
+  expectedScriptRatio:letterCodePoints?Math.round(expectedCodePoints/letterCodePoints*10000)/10000:0,
+  observedScripts:Object.fromEntries([...counts.entries()].sort(([a],[b])=>a.localeCompare(b)))
+ });
+}
 /** Visit bounded code-point chunks without materializing a full Unicode array. */
 export function forEachRuntime30UnicodeChunk(value,maxCodePoints,visit){
  if(typeof value!=="string"||!Number.isSafeInteger(maxCodePoints)||maxCodePoints<1||typeof visit!=="function"){
@@ -671,16 +707,23 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralTrainingLanguageCoverage=(()=>{
   const coverage=new Map();
   for(const document of selectedNeuralDocuments){
-   const item=coverage.get(document.languageTag)??{sources:new Set(),documents:0,codePoints:0};
+   const item=coverage.get(document.languageTag)??{sources:new Set(),documents:0,codePoints:0,text:""};
    item.sources.add(document.sourceId);
    item.documents++;
    item.codePoints+=countUnicodeCodePoints(document.text);
+   item.text+=document.text;
    coverage.set(document.languageTag,item);
   }
   return Object.freeze([...coverage.entries()].sort(([left],[right])=>left.localeCompare(right))
-   .map(([languageTag,item])=>Object.freeze({
-    languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints
-   })));
+   .map(([languageTag,item])=>{
+    const scripts=summarizeRuntime30Scripts(item.text,languageTag);
+    return Object.freeze({
+     languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints,
+     letterCodePoints:scripts.letterCodePoints,expectedScripts:scripts.expectedScripts,
+     expectedScriptCodePoints:scripts.expectedScriptCodePoints,
+     expectedScriptRatio:scripts.expectedScriptRatio,observedScripts:scripts.observedScripts
+    });
+   }));
  })();
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
