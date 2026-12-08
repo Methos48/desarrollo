@@ -953,7 +953,8 @@ export function analyzeLanguageSemanticContext(input: unknown): LanguageSemantic
   const resolvedCount = occurrences.filter(item => item.decision === "resolved").length;
   const ambiguousCount = occurrences.filter(item => item.decision === "ambiguous").length;
   const abstainedCount = occurrences.filter(item => item.decision === "abstained").length;
-  const complete = ambiguousCount === 0 && abstainedCount === 0;
+  // An empty match set is absence of semantic coverage, not a successful analysis.
+  const complete = occurrences.length > 0 && ambiguousCount === 0 && abstainedCount === 0;
   return Object.freeze({
     schemaVersion: LANGUAGE_SEMANTIC_CONTEXT_SCHEMA_VERSION,
     engineVersion: LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION,
@@ -983,7 +984,8 @@ export function analyzeLanguageSemanticContext(input: unknown): LanguageSemantic
     occurrences: Object.freeze(occurrences),
     warnings: Object.freeze([
       ...(ambiguousCount > 0 ? ["contextual-sense-remains-ambiguous"] : []),
-      ...(abstainedCount > 0 ? ["contextual-sense-abstained-for-insufficient-evidence"] : [])
+      ...(abstainedCount > 0 ? ["contextual-sense-abstained-for-insufficient-evidence"] : []),
+      ...(occurrences.length === 0 ? ["no-reviewed-semantic-sense-occurrence-matched-target-text"] : [])
     ]),
     limitations: LIMITATIONS
   });

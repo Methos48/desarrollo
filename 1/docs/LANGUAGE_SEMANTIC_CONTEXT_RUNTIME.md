@@ -39,3 +39,8 @@ La evidencia se limita al mismo bloque/oración; no se buscan referencias en ora
 ## Pruebas
 
 `tests/language-semantic-context.test.mjs` cubre selección contextual, ambigüedad, abstención, Unicode, offsets, límites de pistas y los dos casos de margen mínimo: un diferencial insuficiente conserva ambigüedad; un diferencial suficiente permite resolver. Son fixtures sintéticos del contrato, no validación humana independiente.
+
+
+## 2026-12-08 — Empty semantic matches are not successful coverage
+
+The contextual sense resolver previously reported `complete` when no reviewed surface form occurred in the target text, because zero ambiguous and zero abstained occurrences satisfied its completion predicate. This was a false-positive coverage signal. Completion now requires at least one matched semantic occurrence; a zero-match analysis is `partial` and carries the warning `no-reviewed-semantic-sense-occurrence-matched-target-text`. A regression test covers this case. This improves reporting integrity; it does not add language knowledge or claim human-validated comprehension.

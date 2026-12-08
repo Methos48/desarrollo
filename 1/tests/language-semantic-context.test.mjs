@@ -744,3 +744,17 @@ test("document runtime supplies same-paragraph context to each target sentence w
   ));
   assert.equal(text.slice(occurrence.startUtf16, occurrence.endUtf16), "bank");
 });
+
+test("semantic context reports partial coverage when no reviewed sense occurs in the text", async () => {
+  const { loaded } = await loadEnglishBankEntries();
+  assert.equal(loaded.status, "loaded", loaded.error?.message);
+  const text = "Mara walked home after the rain.";
+  const result = analyzeLanguageSemanticContext({
+    languageTag: "en", startUtf16: 0, text, entries: loaded.entries
+  });
+  assert.equal(result.status, "partial");
+  assert.equal(result.coverage.occurrenceCount, 0);
+  assert.equal(result.coverage.resolvedCount, 0);
+  assert.equal(result.coverage.complete, false);
+  assert.ok(result.warnings.includes("no-reviewed-semantic-sense-occurrence-matched-target-text"));
+});
