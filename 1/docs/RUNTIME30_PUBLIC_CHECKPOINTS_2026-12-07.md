@@ -1,3 +1,5 @@
+> **FLUJO SUPERSEDIDO:** este documento describe una alternativa anterior de checkpoints públicos sin cifrar. El workflow activo `/.github/workflows/runtime30-authorized-training.yml` usa `run-runtime30-private-training-cycle.mjs`, almacenamiento privado externo y checkpoints cifrados AES-256-GCM. No seguir estas instrucciones para nuevas ejecuciones. La visibilidad pública de un checkpoint expone el modelo y su historial.
+
 # RUNTIME-30 — checkpoints públicos en el repositorio existente
 
 Fecha: 2026-12-07
