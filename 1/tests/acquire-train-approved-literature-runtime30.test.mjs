@@ -184,7 +184,7 @@ test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network
   sleepImpl:async()=>{},
   wikimediaCurlImpl:async(url,max)=>{curlCalls++;assert.equal(max,100);return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
  });
- assert.equal(calls,4);
+ assert.equal(calls,6,"Wikimedia network fallback uses all six bounded fetch attempts before curl");
  assert.equal(curlCalls,1);
  assert.equal(new TextDecoder().decode(bytes),"%PDF-1.4");
 });
