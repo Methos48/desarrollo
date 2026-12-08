@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {runRuntime30PrivateTrainingPreflight} from "../scripts/preflight-runtime30-private-training.mjs";
 
 const key=Buffer.alloc(32,19).toString("base64");
@@ -14,7 +15,8 @@ test("private training preflight reports configuration readiness without claimin
   assert.equal(result.status,"ready-to-start");
   assert.equal(result.trainingPerformed,false);
   assert.equal(result.acquisitionPerformed,false);
-  assert.equal(result.authorizedSourceCount,141);
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  assert.equal(result.authorizedSourceCount,registry.sources.length);
   assert.equal(result.baseLanguagesCovered,30);
   assert.equal(result.privateStoreEndpointValidated,true);
   assert.equal(result.privateStoreDestinationPrivacyVerified,false);
