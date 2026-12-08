@@ -83,10 +83,9 @@ export interface LanguageGoldPackageBlocked {
 
 export type LanguageGoldPackageLoadResult = LanguageGoldPackageLoaded | LanguageGoldPackageBlocked;
 
-export interface LanguageGoldObservation {
-  readonly caseId: string;
-  readonly observedValue: LanguageGoldJsonValue;
-}
+export type LanguageGoldObservation =
+  | { readonly caseId: string; readonly status?: "answered"; readonly observedValue: LanguageGoldJsonValue }
+  | { readonly caseId: string; readonly status: "abstained"; readonly observedValue?: never };
 
 export interface LanguageIndependentValidationSuccess {
   readonly schemaVersion: typeof LANGUAGE_INDEPENDENT_VALIDATION_SCHEMA_VERSION;
@@ -105,12 +104,19 @@ export interface LanguageIndependentValidationSuccess {
     readonly correctCases: number;
     readonly incorrectCases: number;
     readonly missingCases: number;
+    readonly abstainedCases: number;
     readonly extraCases: number;
   };
   readonly metrics: {
     readonly accuracy: number;
     readonly coverage: number;
     readonly exactAgreement: number;
+    /** Exact-match precision over emitted predictions; abstentions are not predictions. */
+    readonly precision: number;
+    /** Exact-match recall over all adjudicated gold cases; abstentions and missing outputs count as misses. */
+    readonly recall: number;
+    readonly f1: number;
+    readonly abstentionRate: number;
   };
   readonly qualityGate: {
     readonly status: "pass" | "fail";
@@ -128,7 +134,7 @@ export interface LanguageIndependentValidationSuccess {
     readonly caseId: string;
     readonly expectedValue: LanguageGoldJsonValue;
     readonly observedValue: LanguageGoldJsonValue | null;
-    readonly reason: "value-mismatch" | "observation-missing";
+    readonly reason: "value-mismatch" | "observation-missing" | "observation-abstained";
   }[];
   readonly warnings: readonly string[];
 }
@@ -499,13 +505,17 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
   const observations = new Map<string, LanguageGoldJsonValue>();
   const extraIds = new Set<string>();
   for (const raw of input.observations as unknown[]) {
-    if (!isRecord(raw) || !onlyKeys(raw, ["caseId", "observedValue"]) ||
-        !validLabel(raw.caseId, 256) || canonicalJson(raw.observedValue) === null ||
+    if (!isRecord(raw) || !onlyKeys(raw, ["caseId", "observedValue", "status"]) ||
+        !validLabel(raw.caseId, 256) ||
+        (raw.status !== undefined && raw.status !== "answered" && raw.status !== "abstained") ||
+        (raw.status === "abstained"
+          ? Object.prototype.hasOwnProperty.call(raw, "observedValue")
+          : canonicalJson(raw.observedValue) === null) ||
         observations.has(raw.caseId)) {
       return failure("invalid-language-gold-observation",
         "Each observation needs one unique case ID and a JSON-compatible value.");
     }
-    observations.set(raw.caseId, raw.observedValue as LanguageGoldJsonValue);
+    observations.set(raw.caseId, raw as unknown as LanguageGoldObservation);
     if (!goldCases.some(item => item.caseId === raw.caseId)) extraIds.add(raw.caseId);
   }
 
@@ -513,11 +523,12 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
     caseId: string;
     expectedValue: LanguageGoldJsonValue;
     observedValue: LanguageGoldJsonValue | null;
-    reason: "value-mismatch" | "observation-missing";
+    reason: "value-mismatch" | "observation-missing" | "observation-abstained";
   }> = [];
   let correctCases = 0;
   let incorrectCases = 0;
   let missingCases = 0;
+  let abstainedCases = 0;
   const reviewerReferences = new Set<string>();
   let casesWithAdjudicationReference = 0;
   for (const goldCase of goldCases) {
@@ -534,7 +545,19 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
       }));
       continue;
     }
-    const observedValue = observations.get(goldCase.caseId)!;
+    const observation = observations.get(goldCase.caseId)!;
+    if (observation.status === "abstained") {
+      abstainedCases++;
+      incorrectCases++;
+      mismatches.push(Object.freeze({
+        caseId: goldCase.caseId,
+        expectedValue: goldCase.expectedValue,
+        observedValue: null,
+        reason: "observation-abstained"
+      }));
+      continue;
+    }
+    const observedValue = observation.observedValue;
     if (canonicalJson(goldCase.expectedValue) === canonicalJson(observedValue)) {
       correctCases++;
     } else {
@@ -549,12 +572,19 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
   }
   const observedCases = observations.size;
   const extraCases = extraIds.size;
-  const coverage = (goldCases.length - missingCases) / goldCases.length;
+  const answeredGoldCases = goldCases.length - missingCases - abstainedCases;
+  const coverage = answeredGoldCases / goldCases.length;
   const accuracy = correctCases / goldCases.length;
-  const exactAgreement = observedCases === 0 ? 0 : correctCases / observedCases;
+  const answeredWrongCases = answeredGoldCases - correctCases;
+  const predictionCount = correctCases + answeredWrongCases + extraCases;
+  const precision = predictionCount === 0 ? 0 : correctCases / predictionCount;
+  const recall = correctCases / goldCases.length;
+  const f1 = precision + recall === 0 ? 0 : 2 * precision * recall / (precision + recall);
+  const exactAgreement = correctCases + answeredWrongCases === 0 ? 0 : correctCases / (correctCases + answeredWrongCases);
+  const abstentionRate = abstainedCases / goldCases.length;
   const minimumCases = (input.minimumCases as number | undefined) ?? DEFAULT_MINIMUM_GOLD_CASES_PER_DIMENSION;
   const minimumAccuracy = (input.minimumAccuracy as number | undefined) ?? DEFAULT_MINIMUM_GOLD_ACCURACY;
-  const coverageComplete = missingCases === 0 && extraCases === 0 &&
+  const coverageComplete = missingCases === 0 && abstainedCases === 0 && extraCases === 0 &&
     observedCases === goldCases.length;
   const gatePass = goldCases.length >= minimumCases &&
     accuracy >= minimumAccuracy && coverageComplete;
@@ -575,9 +605,10 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
       correctCases,
       incorrectCases,
       missingCases,
+      abstainedCases,
       extraCases
     }),
-    metrics: Object.freeze({ accuracy, coverage, exactAgreement }),
+    metrics: Object.freeze({ accuracy, coverage, exactAgreement, precision, recall, f1, abstentionRate }),
     qualityGate: Object.freeze({
       status: gatePass ? "pass" : "fail",
       minimumCases,
@@ -594,6 +625,7 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
     warnings: Object.freeze([
       ...(goldCases.length < minimumCases ? ["gold-case-count-below-minimum"] : []),
       ...(accuracy < minimumAccuracy ? ["exact-agreement-below-minimum"] : []),
+      ...(abstainedCases > 0 ? ["runtime-abstained-on-gold-cases"] : []),
       ...(!coverageComplete ? ["gold-observation-coverage-incomplete-or-extra-cases-present"] : []),
       "metrics-do-not-certify-reviewer-competence-or-accredited-language-acceptance"
     ])
