@@ -74,6 +74,14 @@ Esta política no amplía ni sustituye `PROJECT_PERMISSIONS.md`, `AGENTS.md` ni 
 Las referencias anteriores a validación humana obligatoria, doble revisión, adjudicación externa, autenticación de hablantes o contadores 0/30 y 0/97 se conservan únicamente como registro histórico de la política anterior. No son tareas pendientes, no son puertas de aceptación y no pueden bloquear el desarrollo actual. Si un documento operativo contradice esta política, esta política vigente prevalece y el documento contradictorio debe actualizarse.
 
 
+## Corrección de la puerta de aceptación interna — 2026-12-08
+
+La implementación inicial del ledger exigía dos anotadores humanos distintos para que un caso pudiera contar como aprobado. Esa condición contradecía la decisión operativa vigente de que la evaluación IA interna no depende de revisores externos. Se corrigió `isEligiblePassingCase`: la anotación humana doble sigue admitida y validada cuando se proporciona, pero es opcional y no bloquea la aceptación interna.
+
+La elegibilidad ahora exige simultáneamente: resultado aprobado, procedencia admisible (no `synthetic-contract` ni `real-unannotated`), capacidad implementada, ejecución real del runtime y CI aprobada. Los casos `authorized-external` siguen exigiendo autorización CC0 o dominio público estructurada, prueba de licencia/procedencia y SHA-256. La aceptación se denomina siempre `accepted-internal`; no equivale a gold humano ni a certificación independiente.
+
+La regresión cubre matrices completas `ai-original` y `project-original` sin anotación humana, y confirma que los casos sintéticos/de texto real sin anotación no pueden aprobar. La anotación humana mal formada sigue rechazándose. Commits: `204e6e6` (puerta), `ea5d934` (pruebas), `f901fa4` (contrato de anotación opcional). Build y suite deben pasar en CI antes de atribuir la corrección como validada.
+
 ## Implementación del ledger de evaluación por IA — 2026-12-06
 
 Se incorporó `src/runtime30-ai-evaluation-ledger.ts` y su exportación pública. El componente deriva el estado por tag exacto del catálogo, sin heredar aceptación desde el idioma base hacia una variante ni en sentido inverso.
