@@ -1,4 +1,4 @@
-name: RUNTIME-30 authorized private training
+name: RUNTIME-30 authorized training with public checkpoints
 
 on:
   workflow_dispatch:
@@ -15,10 +15,10 @@ on:
           - "120000"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: runtime30-authorized-private-training-${{ github.ref }}
+  group: runtime30-authorized-public-training-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,9 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
-      RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
-      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -38,32 +37,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.13.0"
-      - name: Install audited project dependencies
+      - name: Install project dependencies
         working-directory: 1
         run: npm install --no-audit --no-fund
       - name: Audit the exact owner-approved corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
-      - name: Build runtime for private training preflight
+      - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
-      - name: Verify private checkpoint configuration
-        working-directory: 1
-        shell: bash
-        run: |
-          missing=()
-          [[ -n "${RUNTIME30_CHECKPOINT_STORE_URL}" ]] || missing+=(RUNTIME30_CHECKPOINT_STORE_URL)
-          [[ -n "${RUNTIME30_CHECKPOINT_STORE_TOKEN}" ]] || missing+=(RUNTIME30_CHECKPOINT_STORE_TOKEN)
-          [[ -n "${RUNTIME30_CHECKPOINT_ENCRYPTION_KEY}" ]] || missing+=(RUNTIME30_CHECKPOINT_ENCRYPTION_KEY)
-          if (( ${#missing[@]} > 0 )); then
-            printf '::error title=Private training is blocked::Configure these repository Actions secrets: %s\\n' "${missing[*]}"
-            exit 1
-          fi
-          echo "Private checkpoint configuration is present; secret values were not printed."
-          node scripts/preflight-runtime30-private-training.mjs
-      - name: Build and run engine, integration, and private-storage regressions
+      - name: Run engine, integration, and checkpoint regression tests
         working-directory: 1
         run: npm run test:runtime30:engines
-      - name: Acquire approved sources, train all three engines, encrypt, persist, and verify recovery
+      - name: Acquire approved sources, train engines, publish public checkpoint, and verify recovery
         working-directory: 1
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
+        run: node scripts/run-runtime30-public-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
