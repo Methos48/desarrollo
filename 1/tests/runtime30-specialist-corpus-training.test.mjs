@@ -39,7 +39,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
   assert.equal(result.languagesTrained,30);
   assert.equal(result.documentsTrained,30);
   assert.deepEqual(result.layersTrained,RUNTIME30_SPECIALIST_TRAINING_LAYERS);
-  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.4.0");
+  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.5.0");
   assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
   assert.equal(result.privacy.rawTextStored,false);
   assert.equal(result.privacy.literalFeaturesStored,false);
@@ -53,10 +53,14 @@ test("all nine specialist objectives receive language-specific corpus signals in
     }
     assert.equal(language.tokenizationStrategy,
       ["zh","ja","th"].includes(language.languageTag)
-        ? "project-deterministic-codepoint-fallback"
+        ? "project-deterministic-script-character-ngrams"
         : "project-deterministic-letter-number-runs",
       language.languageTag + ": tokenizer strategy must reflect actual locale-aware segmentation availability");
     assert.ok(language.tokenCount>0);
+    if(["zh","ja","th"].includes(language.languageTag)) {
+      assert.ok(language.tokenCount<language.codePointCount,
+        language.languageTag+": overlapping character bigrams must replace isolated code-point units");
+    }
     for(const layer of Object.values(language.layers)){
       assert.ok(layer.observations>0);
       assert.ok(layer.distinctFeatureCount>0);
@@ -83,15 +87,23 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
     ["ur","یہ اردو زبان کا ایک امتحان ہے۔","project-deterministic-letter-number-runs"],
     ["ta","இது தமிழ் மொழி சோதனை.","project-deterministic-letter-number-runs"],
     ["ru","Это проверка русского языка.","project-deterministic-letter-number-runs"],
-    ["zh","语言结构和上下文。","project-deterministic-codepoint-fallback"],
-    ["ja","これは日本語の文章です。","project-deterministic-codepoint-fallback"],
-    ["th","นี่คือข้อความภาษาไทย","project-deterministic-codepoint-fallback"]
+    ["zh","语言结构和上下文。","project-deterministic-script-character-ngrams"],
+    ["ja","これは日本語の文章です。","project-deterministic-script-character-ngrams"],
+    ["th","นี่คือข้อความภาษาไทย","project-deterministic-script-character-ngrams"]
   ];
   for(const [languageTag,text,strategy] of samples){
     const result=trainRuntime30SpecialistCorpusProfiles([{sourceId:"deterministic-"+languageTag,languageTag,text}]);
     assert.equal(result.languages[0].tokenizationStrategy,strategy,languageTag);
     assert.ok(result.languages[0].tokenCount>1,languageTag+": deterministic training units must be produced");
   }
+  const thai=trainRuntime30SpecialistCorpusProfiles([{
+    sourceId:"thai-combining-cluster",
+    languageTag:"th",
+    text:"กิขุ"
+  }]).languages[0];
+  assert.equal(thai.codePointCount,4);
+  assert.equal(thai.tokenCount,1,
+    "Thai combining vowels must remain attached to their base character before bigram creation");
 });
 
 
