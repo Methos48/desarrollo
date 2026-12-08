@@ -163,3 +163,7 @@ La prueba de integración de entrenamiento comprueba 30 filas, orden determinist
 La política del informe se actualizó para indicar el reparto por idioma y luego por fuente. El dato es cobertura efectiva de muestras de entrenamiento, no una medida de comprensión. La evaluación de siguiente punto de código sigue siendo ortográfica y no sustituye Gold lingüístico independiente.
 
 El contrato del informe se versionó como `runtime30-authorized-literature-training-report/1.14.0` para incluir estos campos sin presentar el formato anterior como si no hubiera cambiado. La prueba de integración valida la nueva versión.
+
+## Auditoría de escritura Unicode de las muestras neuronales — 2026-12-08
+
+El informe privado `runtime30-authorized-literature-training-report/1.15.0` amplía el desglose por idioma con recuento de letras, escrituras Unicode observadas, escrituras esperadas para cada idioma y proporción de letras en dichas escrituras. La comprobación es descriptiva: ayuda a detectar corpus mal etiquetados, muestras vacías o desajustes de escritura, pero no certifica idioma, calidad gramatical ni comprensión. Los idiomas con escrituras compartidas o textos históricos pueden contener mezclas legítimas; el indicador no se usa por sí solo para excluir datos.
