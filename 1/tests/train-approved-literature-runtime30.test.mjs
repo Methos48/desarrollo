@@ -119,6 +119,9 @@ test("caps neural samples by Unicode code points without splitting surrogate pai
 });
 
 test("training options are bounded and require private output outside the repository",()=>{
+ const defaults=parseApprovedTrainingOptions([]);
+ assert.equal(defaults.maxCodePoints,20000,
+  "automatic training must ingest a useful real-text budget per language instead of the 4,000-code-point smoke-test budget");
  const parsed=parseApprovedTrainingOptions(["--max-code-points=4000"]);
  assert.equal(parsed.maxCodePoints,4000);
  assert.equal(parseApprovedTrainingOptions(["--max-code-points=6000"]).maxCodePoints,6000);
