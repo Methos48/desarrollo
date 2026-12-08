@@ -25,7 +25,7 @@ export function parseEphemeralTrainingArguments(args) {
   const seen = new Set();
   const output = [];
   for (const arg of args) {
-    const match = typeof arg === "string" && /^--max-code-points=(\\d+)$/u.exec(arg);
+    const match = typeof arg === "string" && /^--max-code-points=(\d+)$/u.exec(arg);
     if (!match || seen.has("max-code-points")) {
       fail("Only one --max-code-points=N option is accepted.", "INVALID_ARGUMENT");
     }
@@ -91,7 +91,7 @@ export async function runRuntime30EphemeralTrainingCycle(args = [], dependencies
 
 async function main() {
   const result = await runRuntime30EphemeralTrainingCycle(process.argv.slice(2));
-  process.stdout.write(JSON.stringify(result, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
 }
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   main().catch(error => {
@@ -99,7 +99,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       code: error?.code ?? "RUNTIME30_EPHEMERAL_TRAINING_FAILED",
       message: String(error?.message ?? error),
       checkpointPersistence: "not-persisted"
-    }) + "\\n");
+    }) + "\n");
     process.exitCode = 1;
   });
 }
