@@ -153,3 +153,11 @@ La auditoría del manifiesto de fuentes autorizadas (152 registros, 30 idiomas) 
 Los registros de tipo Common Voice sentence collector son referencias de adquisición; no se cuentan como texto entrenable solo por figurar en el manifiesto. Cada fuente debe acreditar descarga real, licencia CC0/dominio público, hash, idioma, longitud útil y deduplicación antes de entrar al lote. Los conteos anteriores no prueban adquisición.
 
 La verificación de integración del commit `4f571400034cc892efea06cdaca5aead9deb34fb` terminó con sus cuatro jobs en `success`, incluida la suite de motores y checkpoints. La ejecución de entrenamiento autorizada `48070178579` seguía en curso en el último chequeo; no se afirma aquí que haya terminado.
+
+## Visibilidad del entrenamiento neuronal efectivo por idioma — 2026-12-08
+
+El informe privado de entrenamiento ahora incluye `neuralTrainingByLanguage`: por cada tag lingüístico presente en el lote, registra cantidad de fuentes, documentos y puntos de código efectivamente seleccionados para el entrenamiento neuronal. Incluye además `neuralTrainingLanguageCount` y verifica que la suma por idioma coincida con el total de puntos de código usados.
+
+La prueba de integración de entrenamiento comprueba 30 filas, orden determinista, valores positivos por idioma y consistencia de la suma. Esto permite detectar si algún idioma quedó sin datos reales en el lote, aunque el registro de fuentes lo enumere.
+
+La política del informe se actualizó para indicar el reparto por idioma y luego por fuente. El dato es cobertura efectiva de muestras de entrenamiento, no una medida de comprensión. La evaluación de siguiente punto de código sigue siendo ortográfica y no sustituye Gold lingüístico independiente.
