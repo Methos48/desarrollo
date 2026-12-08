@@ -1,4 +1,4 @@
-name: RUNTIME-30 authorized training with private encrypted checkpoints
+name: RUNTIME-30 authorized corpus training (ephemeral encrypted checkpoints)
 
 on:
   push:
@@ -28,17 +28,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime30-authorized-private-training-${{ github.ref }}
+  group: runtime30-authorized-training-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  train-and-persist:
+  verify-and-train:
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    env:
-      RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
-      RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
-      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -51,7 +47,7 @@ jobs:
       - name: Install project dependencies
         working-directory: 1
         run: npm install --no-audit --no-fund
-      - name: Audit the exact owner-approved corpus allowlist
+      - name: Audit the exact owner-approved CC0 and public-domain corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
       - name: Build RUNTIME-30
@@ -67,9 +63,9 @@ jobs:
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
-      - name: Preflight private checkpoint secrets and approved corpus registry
+      - name: Acquire approved corpus, train all engines, and verify runtime consumption
         working-directory: 1
-        run: node scripts/preflight-runtime30-private-training.mjs
-      - name: Acquire approved sources, train engines, persist encrypted private checkpoint, and verify recovery
-        working-directory: 1
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
+        run: node scripts/run-runtime30-ephemeral-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
+      - name: Confirm no training output was committed or uploaded
+        run: |
+          test -z "$(git status --porcelain -- 1)"
