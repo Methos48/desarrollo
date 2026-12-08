@@ -17,6 +17,12 @@ Por tanto, la afirmación anterior de que se ampliaron los intentos de cinco a o
 ## Cambio reciente y validación técnica
 El commit `26639d1a75c5710a7fc94f5ea8a66c05bc140e71` ajustó el primer retardo de reintento de errores de red de 1.000 a 500 ms. El workflow **RUNTIME-30 verification** `47982897631` terminó en `success` para ese commit; compilación y pruebas técnicas del workflow pasaron. La ejecución separada de adquisición/entrenamiento `47982897619` estaba en curso al momento de esta actualización, por lo que todavía no se atribuyen nuevos conteos de adquisición ni resultados de entrenamiento a ese ciclo.
 
+## Refuerzo adicional del fallback Wikimedia — 2026-12-08
+
+El fallback de `curl` para el PDF indonesio estaba limitado a una sola ejecución, aun después de agotar los cuatro intentos de Node fetch. Se añadió una política propia de hasta tres reintentos transitorios de curl, con espera de un segundo y ventana máxima de reintentos de 90 segundos. No se habilitó `--retry-all-errors`: los errores HTTP permanentes no se convierten en reintentables por esta vía. Se mantienen `--fail`, HTTPS-only para protocolo y redirecciones, máximo de cinco redirecciones, timeout por solicitud, límite de bytes, validación posterior del host final y eliminación del directorio temporal privado.
+
+La construcción de argumentos quedó extraída en `createWikimediaCurlArguments` y cubierta por regresión para los límites de reintento, HTTPS, host, tamaño y argumentos inválidos. Commits: `dea1d83` y `2991b32` (implementación), `c381c36` (pruebas). El éxito de adquisición solo se atribuirá cuando el workflow de entrenamiento registre el resultado y el SHA-256 de los bytes adquiridos.
+
 ## Alcance y cautelas
 La política actual mejora la tolerancia a fallos transitorios dentro de cuatro intentos; no garantiza que un servidor remoto vuelva a estar disponible. Si una fuente falla de forma persistente, no se debe inventar cobertura 30/30 ni entrenar como si esa fuente hubiera sido adquirida. No se modifican los controles de derechos ni integridad para conseguir que el proceso termine.
 
