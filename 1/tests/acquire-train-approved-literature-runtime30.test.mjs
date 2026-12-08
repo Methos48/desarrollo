@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
 test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{
@@ -92,6 +92,20 @@ test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
   sleepImpl:async()=>{throw new Error("must not sleep for a permanent 404");}
  }),{code:"SOURCE_HTTP_404"});
  assert.equal(calls,1);
+});
+
+test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTTPS, host or byte limits",()=>{
+ const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
+ assert.ok(args.includes("--retry"));
+ assert.equal(args[args.indexOf("--retry")+1],"3");
+ assert.equal(args[args.indexOf("--retry-delay")+1],"1");
+ assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
+ assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+ assert.equal(args[args.indexOf("--proto")+1],"=https");
+ assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+ assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
+ assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network errors",async()=>{
