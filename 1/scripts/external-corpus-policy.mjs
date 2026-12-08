@@ -115,7 +115,7 @@ const INDONESIAN_SCANS = new Map([
     rightsProofUrl:"https://commons.wikimedia.org/w/index.php?title=File:Manoesia.pdf&oldid=1019942427",
     authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
     lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
-    pdfPageRange:{from:5,to:15},ocrLanguage:"ind",maxBytes:20*1024*1024,
+    pdfPageRange:{from:5,to:10},ocrLanguage:"ind",maxBytes:20*1024*1024,
     expectedFileSha1:null,expectedFileBytes:null,
     sourceVariety:"Peranakan Indonesian (historical spelling; 1930)"
   }]
