@@ -4,7 +4,7 @@
  */
 import { LANGUAGE_CATALOG } from "./language-catalog.js";
 
-export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.1.0" as const;
+export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.2.0" as const;
 export const RUNTIME30_AI_EVALUATION_DIMENSIONS = [
   "morphology", "syntax", "semantics", "pragmatics", "integration", "robustness",
 ] as const;
@@ -52,6 +52,14 @@ export interface Runtime30AIEvaluationCase {
   readonly sourceClass: Runtime30AIEvaluationSourceClass;
   /** Required structured rights provenance fields when sourceClass is authorized-external. */
   readonly sourceAuthorization?: Runtime30AIExternalSourceAuthorization;
+  /** Two independent pseudonymous reviewers and recorded adjudication; no personal data. */
+  readonly humanAnnotation?: {
+    readonly reviewerIds: readonly [string, string];
+    readonly guidelineVersion: string;
+    readonly adjudicationRef: string;
+    readonly doubleAnnotated: true;
+    readonly disagreementsResolved: true;
+  };
   readonly outcome: Runtime30AIEvaluationOutcome;
   readonly implementationStatus: Runtime30AIImplementationStatus;
   readonly runtimeExecutionStatus: Runtime30AIRuntimeStatus;
@@ -122,6 +130,21 @@ function validText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
+  const review = item.humanAnnotation;
+  return review !== undefined && Array.isArray(review.reviewerIds) && review.reviewerIds.length === 2 &&
+    validText(review.reviewerIds[0]) && validText(review.reviewerIds[1]) && review.reviewerIds[0] !== review.reviewerIds[1] &&
+    validText(review.guidelineVersion) && validText(review.adjudicationRef) &&
+    review.doubleAnnotated === true && review.disagreementsResolved === true;
+}
+
+function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
+  return item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
+    item.sourceClass !== "real-unannotated" && hasVerifiedHumanAnnotation(item) &&
+    item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
+    item.technicalCiStatus === "passed";
+}
+
 /**
  * Derive status only from recorded evidence. No case means pending, never pass.
  * A tag is accepted internally only after all 30 dimension/scenario cells have
@@ -168,6 +191,9 @@ export function createRuntime30AIEvaluationReport(
     } else if (item.sourceAuthorization !== undefined) {
       throw new Error("Source authorization metadata is only valid for authorized-external evaluation cases.");
     }
+    if (item.humanAnnotation !== undefined && !hasVerifiedHumanAnnotation(item)) {
+      throw new Error("Human annotation requires two distinct pseudonymous reviewers, a guideline version, an adjudication reference, double annotation and resolved disagreements.");
+    }
     if (!Array.isArray(item.evidenceRefs) || item.evidenceRefs.length === 0 ||
         item.evidenceRefs.some((reference: string) => !validText(reference))) {
       throw new Error("Every evaluation case requires at least one evidence reference.");
@@ -190,27 +216,15 @@ export function createRuntime30AIEvaluationReport(
   const units = TAGS.map(tag => {
     const selected = casesByTag.get(tag.languageTag) ?? [];
     const passedCases = selected.filter(item => item.outcome === "pass").length;
-    const eligiblePassingCases = selected.filter(item =>
-      item.outcome === "pass" &&
-      item.sourceClass !== "synthetic-contract" &&
-      item.sourceClass !== "real-unannotated" &&
-      item.implementationStatus === "implemented" &&
-      item.runtimeExecutionStatus === "executed" &&
-      item.technicalCiStatus === "passed"
-    ).length;
+    const eligiblePassingCases = selected.filter(isEligiblePassingCase).length;
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
     // Contract fixtures and unannotated real text can exercise the pipeline,
     // but cannot establish linguistic correctness. Only reviewed project/AI
     // originals or rights-verified authorized external cases count as passes.
-    const passingCells = new Set(selected.filter(item =>
-      item.outcome === "pass" &&
-      item.sourceClass !== "synthetic-contract" &&
-      item.sourceClass !== "real-unannotated" &&
-      item.implementationStatus === "implemented" &&
-      item.runtimeExecutionStatus === "executed" &&
-      item.technicalCiStatus === "passed"
-    ).map(item => item.dimension + ":" + item.scenario));
+    // Every passing cell requires independent double annotation and adjudication.
+    const passingCells = new Set(selected.filter(isEligiblePassingCase)
+      .map(item => item.dimension + ":" + item.scenario));
     const missingCells = REQUIRED_CELLS.filter(cell => !passingCells.has(cell));
     const implementationStatus: Runtime30AIImplementationStatus = selected.length === 0 ||
       selected.every(item => item.implementationStatus === "not-implemented")
@@ -257,11 +271,7 @@ export function createRuntime30AIEvaluationReport(
     }
     index.observed.add(item.languageTag);
     if (item.outcome === "fail" || item.technicalCiStatus === "failed") index.failed.add(item.languageTag);
-    if (item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
-        item.sourceClass !== "real-unannotated" && item.implementationStatus === "implemented" &&
-        item.runtimeExecutionStatus === "executed" && item.technicalCiStatus === "passed") {
-      index.passed.add(item.languageTag);
-    }
+    if (isEligiblePassingCase(item)) index.passed.add(item.languageTag);
   }
   const coverageFor = (group: "dimension" | "scenario"): Runtime30AIEvaluationCellCoverage[] => {
     const labels = group === "dimension" ? RUNTIME30_AI_EVALUATION_DIMENSIONS : RUNTIME30_AI_EVALUATION_SCENARIOS;
