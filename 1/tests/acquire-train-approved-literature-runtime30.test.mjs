@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
 
@@ -18,6 +18,19 @@ test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
   throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
  }),{code:"SOURCE_OCR_TIMEOUT"});
+});
+
+test("serializes Indonesian OCR documents while allowing the active document's page workers",async()=>{
+ let active=0,maximum=0;
+ const order=[];
+ await Promise.all(["first","second","third"].map(name=>withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push(name+"-start");
+  await new Promise(resolve=>setTimeout(resolve,5));
+  order.push(name+"-end");active--;
+ })));
+ assert.equal(maximum,1);
+ assert.deepEqual(order,["first-start","first-end","second-start","second-end","third-start","third-end"]);
+ await assert.rejects(()=>withRuntime30IndonesianOcrSlot({aborted:true},async()=>assert.fail("cancelled OCR worker must not start")),{code:"SOURCE_ACQUISITION_ABORTED"});
 });
 
 test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{

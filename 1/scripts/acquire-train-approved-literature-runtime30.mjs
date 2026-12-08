@@ -12,6 +12,22 @@ import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-reg
 
 const execFile=promisify(execCb);
 export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=120_000;
+
+// Indonesian scanned works are expensive to OCR. Keep source-level OCR work
+// serialized while preserving two page workers within the active document;
+// this prevents three PDFs from spawning six CPU-heavy Tesseract processes.
+let indonesianOcrQueue=Promise.resolve();
+export async function withRuntime30IndonesianOcrSlot(signal,worker){
+ if(typeof worker!=="function")throw new TypeError("OCR slot worker must be a function.");
+ let release;
+ const previous=indonesianOcrQueue;
+ indonesianOcrQueue=new Promise(resolve=>{release=resolve;});
+ await previous;
+ try{
+  if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+  return await worker();
+ }finally{release();}
+}
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
   return await execute(command,args,{...options,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
@@ -499,23 +515,25 @@ async function acquireIndonesian(source,deps){
     (source.expectedFileSha1&&createHash("sha1").update(pdf).digest("hex")!==source.expectedFileSha1)) {
   fail("Indonesian PDF differs from its pinned Commons file size/SHA-1.","SOURCE_FILE_HASH_MISMATCH");
  }
- const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-id-"));
- try{
-  await chmod(directory,0o700);
-  const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
-  await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
-  const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
-  if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
-  await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","100","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
-  const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
-  if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
-  const textPages=new Array(images.length);let cursor=0;
-  await Promise.all(Array.from({length:2},async()=>{while(cursor<images.length){const index=cursor++;const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000});textPages[index]=page.stdout;}}));
-  const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
-  if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
-  const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
-  return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
- }finally{await rm(directory,{recursive:true,force:true});}
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-id-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","100","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
+   const textPages=new Array(images.length);let cursor=0;
+   await Promise.all(Array.from({length:2},async()=>{while(cursor<images.length){const index=cursor++;const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000});textPages[index]=page.stdout;}}));
+   const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
+   if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
 }
 async function acquire(source,proof,deps){
  if(source.sourceType==="cc0-repository-file")return acquireCc0(source,proof,deps);
