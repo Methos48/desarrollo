@@ -345,7 +345,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.sourceLocaleCoverage["en-US"]>0);
  assert.ok(report.sourceLocaleTags.includes("zh-Hant"));
  assert.ok(report.variantSourceLocaleTags.includes("en-AU"));
- assert.match(report.variantTrainingStatus,/regional neural training covers 18 exact catalogued locales.*18 neural locale tags.*exact-locale held-out probes/u);
+ assert.match(report.variantTrainingStatus,/regional neural training covers 19 exact catalogued locales.*19 neural locale tags.*exact-locale held-out probes/u);
  assert.equal(report.variantNeuralTrainingSummary.languagesTrained,18);
  assert.equal(report.variantNeuralTrainingSummary.languageTags.length,18);
  assert.equal(report.variantNeuralTrainingSummary.holdoutLanguageTags.length,18);
