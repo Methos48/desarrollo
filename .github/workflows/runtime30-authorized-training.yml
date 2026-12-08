@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime30-authorized-public-training-${{ github.ref }}
+  group: runtime30-authorized-private-training-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,6 +54,9 @@ jobs:
       - name: Audit the exact owner-approved corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
+      - name: Preflight private checkpoint secrets and approved corpus registry
+        working-directory: 1
+        run: node scripts/preflight-runtime30-private-training.mjs
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
@@ -67,6 +70,6 @@ jobs:
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
-      - name: Acquire approved sources, train engines, publish public checkpoint, and verify recovery
+      - name: Acquire approved sources, train engines, persist encrypted private checkpoint, and verify recovery
         working-directory: 1
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
