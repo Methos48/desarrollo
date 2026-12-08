@@ -183,3 +183,37 @@ Se añadió [RUNTIME30_INDONESIAN_CORPUS_SOURCE_REVIEW_2026-12-08.md](RUNTIME30_
 ## Evaluación multilingüe adicional — Common Corpus (2026-12-08)
 
 Se añadió [RUNTIME30_MULTILINGUAL_COMMON_CORPUS_SOURCE_REVIEW_2026-12-08.md](RUNTIME30_MULTILINGUAL_COMMON_CORPUS_SOURCE_REVIEW_2026-12-08.md). Common Corpus anuncia cobertura multilingüe extensa y metadatos de licencia/procedencia por documento, pero el conjunto contiene licencias diversas y no es íntegramente CC0. Se considera candidato prioritario solo para extraer un subconjunto estrictamente CC0-1.0 o de dominio público verificable por documento, con auditoría PII multilingüe, deduplicación, partición por obra y hashes. No se añadió a la allowlist, no se descargó ni se usó en entrenamiento. No se relaja la política de corpus.
+
+
+## Estado operativo corregido — 2026-12-08 14:52 UTC
+
+Esta sección sustituye cualquier estado previo de este runbook que indique que el ciclo `48082535729` está detenido en el paso OCR. Ese paso ya terminó correctamente.
+
+### Registro autorizado actual
+
+Auditoría de lectura de `1/data/external-corpus/authorized-literature-sources-v1.json` en HEAD `6682f306e5d5477522af6d36ced30550794ec0e3`:
+
+- 153 registros autorizados en la allowlist, repartidos entre los 30 idiomas base.
+- Tipos: 102 `cc0-repository-file`, 31 `common-voice-sentence-collector`, 3 `commons-public-domain-scan`, 17 `project-gutenberg`.
+- Conteos por idioma: en 15, zh 9, es 8, fr 7, de 7, ru 4, ja 6, pt 8, it 5, ar 4, ko 5, nl 4, hi 4, bn 4, ur 4, tr 2, pl 4, sv 5, fa 4, id 4, vi 4, el 4, he 4, uk 4, ro 4, cs 4, th 4, da 4, no 4, ta 4.
+- Estos son registros de autorización, no recuentos de descargas ni obras entrenadas.
+
+### Ciclo activo
+
+- Run `48082535729`, job `147538311371`, SHA `07151dd3da1fbf43a217bc78b6f46b153aecb779`: sigue `in_progress`.
+- Pasos 1–10 completados correctamente. Paso 11/13 (adquisición, entrenamiento y persistencia) sigue `in_progress`; pasos 12 y 13 pendientes.
+- Inicio: `2026-12-08T14:32:04Z`. El metadato de actualización del run no cambia desde `14:37:57Z`.
+- Los logs siguen devolviendo `BlobNotFound` y no hay artefactos publicados. No es posible concluir si el subproceso sigue avanzando o está bloqueado; no se inventan métricas ni se declara fallo sin evidencia.
+- El run `48084569043` sigue `pending` en la cola de concurrencia. No se inició otra ejecución manual.
+
+### Verificación
+
+- Run `48085613111` para SHA `c2cfee0`: `success`, cuatro bloques.
+- Run `48085830973` para SHA `3449f9a`: `success`, cuatro bloques.
+- Run `48086150969` para SHA `6682f306`: `in_progress`; cobertura de registro y bloque de morfología/sintaxis/semántica/pragmática completados; motores y adquisición/evaluación todavía en ejecución al último sondeo.
+
+### Fuentes externas y siguiente puerta
+
+- La documentación oficial de Common Voice confirma que los datasets actuales se obtienen exclusivamente por Mozilla Data Collective y que la licencia CC0 debe comprobarse por dataset; por tanto, el plan de voz 27.0 sigue seleccionado pero no adquirido mientras falten identificadores/versiones exactos del catálogo, manifiestos y hashes. No se debe contar como texto adquirido ni entrenado. Véase `runtime30-common-voice-manifest-selection-v1.json`.
+- Common Corpus permanece como candidato de selección por documento, no como fuente activa. Solo registros CC0-1.0 o de dominio público verificable pueden pasar la política; no importar el conjunto completo ni inferir licencia por colección.
+- La prioridad técnica inmediata sigue siendo cerrar el paso 11, inspeccionar sus métricas reales y resolver el destino privado de checkpoint (HTTP 401) mediante la configuración del secreto por el propietario. La caché cifrada de Actions no equivale a almacenamiento privado duradero.
