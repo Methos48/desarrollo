@@ -57,6 +57,33 @@ Registro activo actual: dos fuentes turcas:
 
 No se añade ninguna fuente candidata de esta revisión al registro activo. La cifra de dos fuentes se mantiene honesta hasta que haya adquisición efectiva y validación del material nuevo.
 
+
+### Kitaplar-TR — traducciones automáticas de obras de Project Gutenberg
+
+- Dataset card: https://huggingface.co/datasets/crudfab/kitaplar-tr
+- La ficha declara 28,261 libros ingleses de Project Gutenberg traducidos automáticamente al turco, con 3.27 mil millones de tokens Llama 3.2 y 10.97 mil millones de caracteres.
+- El autor declara dedicar a CC0 1.0 los derechos que pueda ostentar sobre las traducciones, en la medida permitida por la ley.
+- El filtro de derechos de las obras originales se basó en datos de catálogo y año de fallecimiento de colaboradores (1955 o anterior); la propia ficha advierte que no garantiza dominio público en todas las jurisdicciones.
+- Las traducciones no fueron evaluadas ni corregidas por personas. La validación automática de calidad y una puntuación FLORES+ de sistema no certifican fidelidad ni comprensión lingüística de cada libro.
+
+**Decisión: candidato secundario, NO incorporado al entrenamiento activo.** Puede servir en el futuro como material suplementario para pruebas de fluidez y cobertura turca, pero no como sustituto de textos turcos originales ni como evidencia Gold. Antes de admitirlo se debe fijar el commit exacto del dataset, recuperar manifiesto libro-a-libro, verificar la condición de dominio público de cada obra en la jurisdicción aplicable, comprobar exclusiones de datos personales y descargar una muestra con SHA-256. Las traducciones automáticas deben etiquetarse explícitamente como sintéticas/traducidas para evitar contaminar métricas de adquisición de texto nativo.
+ 
+### Turkish Wikisource — colección de literatura turca
+
+- Dataset derivado y manifiesto: https://huggingface.co/datasets/PiotrSty/trwikisource-literature-turkish
+- El snapshot indicado es el dump de Turkish Wikisource del 2026-10-01, con 6,743 registros retenidos.
+- La ficha declara que la capa de Wikisource está bajo CC BY-SA 4.0.
+
+**Decisión: excluido.** Aunque algunas obras subyacentes puedan ser de dominio público, la transcripción/capa editorial de la fuente está declarada CC BY-SA 4.0. La política del proyecto no admite CC BY-SA en la allowlist de entrenamiento.
+
+### LATOC — Latin-transliterated Ottoman Turkish Corpus
+
+- Registro Zenodo: https://zenodo.org/records/19444044
+- Catálogo de datos de la Universidad de Helsinki: https://datakatalogi.helsinki.fi/items/e5b07535-a1f9-4e49-84bb-0319e4e5359d
+- Describe 143 libros otomanos transliterados y estructurados; la ficha indica restricciones de copyright y que el repositorio no incluye los textos en bruto.
+
+**Decisión: no adquirido.** La ausencia de los textos y las restricciones declaradas impiden tratarlo como corpus de entrenamiento CC0/PD disponible. Puede servir como pista bibliográfica, no como fuente activa.
+
 ## Próximo trabajo técnico
 
 - Priorizar MaCoCu-tr 1.0 si se obtiene acceso autorizado: tamaño de muestra potencialmente más manejable que HPLT.
