@@ -129,3 +129,13 @@ Una allowlist con fuentes registradas no equivale a archivos descargados. Una ad
 - La razón no contiene URLs, tokens, respuestas del proveedor ni datos del corpus. Permite distinguir un problema de lectura remota de uno de escritura remota.
 - Una caché cifrada con round-trip verificado sigue siendo un fallback temporal; no se debe presentar como persistencia en el repositorio privado.
 - Una ejecución nueva en `main` cancela una ejecución de entrenamiento anterior del mismo grupo. El último checkpoint cifrado ya guardado en caché se recupera por prefijo; el trabajo no persistido de una ejecución cancelada se vuelve a procesar.
+
+
+### Eventos de resultado y persistencia
+
+Cada ciclo privado emite dos eventos JSON de progreso después de completar sus operaciones:
+
+- `training-summary-ready`: informa fuentes/obras adquiridas, registros de entrenamiento, modos y cantidad de fuentes nuevas para los motores estadístico y neuronal, ejemplos neuronales, estado de preentrenamiento especialista y número de idiomas cuyo bundle fue consumido por el runtime. También deja explícito si existe validación gold independiente.
+- `checkpoint-persistence-verified`: informa el destino real (repositorio privado o caché cifrada), motivo HTTP sanitizado del fallback, round-trip y tamaño del checkpoint.
+
+Estos eventos no incluyen texto de corpus, rutas privadas, URL del almacén, tokens ni claves. Su objetivo es hacer verificables los resultados del entrenamiento y evitar que una ejecución exitosa oculte si los motores reutilizaron checkpoints sin incorporar datos nuevos.

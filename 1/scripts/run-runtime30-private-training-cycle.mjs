@@ -193,6 +193,28 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
 
     const trainingEnv = { ...env, [KEY_ENV]: config.encodedKey };
     const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
+    dependencies.onProgress?.(Object.freeze({
+      event: "training-summary-ready",
+      status: training.status ?? "unknown",
+      trainingKind: training.trainingKind ?? "unknown",
+      languagesTrained: training.languagesTrained ?? 0,
+      worksTrained: training.worksTrained ?? 0,
+      recordsUsedForTraining: training.recordsUsedForTraining ?? 0,
+      statisticalTrainingMode: training.statisticalTrainingMode ?? "unreported",
+      statisticalNewSourceCount: training.statisticalNewSourceCount ?? 0,
+      neuralTrainingMode: training.neuralTrainingMode ?? "unreported",
+      neuralNewSourceCount: training.neuralNewSourceCount ?? 0,
+      neuralTrainingExamples: training.neuralTrainingExamples ?? 0,
+      neuralTrainingCodePointsUsed: training.neuralTrainingCodePointsUsed ?? 0,
+      specialistTrainingMode: training.specialistTrainingMode ?? "unreported",
+      specialistCorpusPretrainingTrained: training.specialistCorpusPretrainingTrained === true,
+      specialistCorpusCheckpointReused: training.specialistCorpusCheckpointReused === true,
+      specialistLanguagesTrained: training.specialistLanguagesTrained ?? 0,
+      specialistDocumentsTrained: training.specialistDocumentsTrained ?? 0,
+      runtimeEngineBundleLanguagesVerified: training.runtimeEngineBundleLanguagesVerified ?? 0,
+      independentGoldValidation: training.independentGoldValidation === true,
+      encryptedArtifactCount: Array.isArray(training.encryptedArtifacts) ? training.encryptedArtifacts.length : 0,
+    }));
     const encryptedBundlePath = outputPath.replace(/\.json$/u, ".checkpoint-bundle.enc.json");
     const encryptedBundle = JSON.parse(await read(encryptedBundlePath, "utf8"));
     const nextBundleBytes = decryptRuntime30PrivateCheckpoint(
@@ -213,6 +235,15 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       fail("Private checkpoint round-trip verification failed; the new training bundle is not accepted as persisted.", "PRIVATE_CHECKPOINT_ROUNDTRIP_FAILED");
     }
 
+    dependencies.onProgress?.(Object.freeze({
+      event: "checkpoint-persistence-verified",
+      destination: persisted.destination === "encrypted-actions-cache" ? "encrypted-actions-cache" : "private-github-repository",
+      fallbackReason: persisted.fallbackReason ?? verified.fallbackReason ?? previous.fallbackReason ?? null,
+      roundTripVerified: true,
+      encrypted: true,
+      bytes: persisted.bytes,
+      plaintextCheckpointPersisted: false,
+    }));
     const { encryptedArtifacts, ...trainingSummary } = training;
     return Object.freeze({
       ...trainingSummary,
@@ -239,7 +270,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
 }
 
 async function main() {
-  const result = await runRuntime30PrivateTrainingCycle(process.argv.slice(2));
+  const result = await runRuntime30PrivateTrainingCycle(process.argv.slice(2), process.env, {
+    onProgress: event => process.stderr.write(JSON.stringify({ type: "runtime30-training-progress", ...event }) + "\n"),
+  });
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
 }
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

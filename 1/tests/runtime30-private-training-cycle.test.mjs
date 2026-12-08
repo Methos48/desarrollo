@@ -39,7 +39,9 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   let pullCount = 0;
   let pushCount = 0;
   let trainingArgs = [];
+  const progressEvents = [];
   const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], env, {
+    onProgress: event => progressEvents.push(event),
     pullImpl: async ({ outputPath }) => {
       pullCount++;
       if (stored === null) return Object.freeze({ found: false });
@@ -58,7 +60,27 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         "runtime30-checkpoint-bundle",
       );
       await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope), { flag: "wx", mode: 0o600 });
-      return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [{ outputPath: "temporary-path" }] };
+      return {
+        status: "trained-and-runtime-verified",
+        trainingKind: "fixture",
+        languagesTrained: 30,
+        worksTrained: 149,
+        recordsUsedForTraining: 12000,
+        statisticalTrainingMode: "incremental-delta-merged",
+        statisticalNewSourceCount: 4,
+        neuralTrainingMode: "incremental-checkpoint-resume",
+        neuralNewSourceCount: 4,
+        neuralTrainingExamples: 40000,
+        neuralTrainingCodePointsUsed: 80000,
+        specialistTrainingMode: "full-corpus-rebuild-after-source-expansion",
+        specialistCorpusPretrainingTrained: true,
+        specialistCorpusCheckpointReused: false,
+        specialistLanguagesTrained: 30,
+        specialistDocumentsTrained: 1200,
+        runtimeEngineBundleLanguagesVerified: 30,
+        independentGoldValidation: false,
+        encryptedArtifacts: [{ outputPath: "temporary-path" }],
+      };
     },
     pushImpl: async ({ inputPath }) => {
       pushCount++;
@@ -72,6 +94,14 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(result.languagesTrained, 30);
   assert.equal(result.encryptedArtifactCount, 1);
   assert.equal(Object.hasOwn(result, "encryptedArtifacts"), false);
+  const trainingEvent = progressEvents.find(event => event.event === "training-summary-ready");
+  assert.equal(trainingEvent?.worksTrained, 149);
+  assert.equal(trainingEvent?.neuralTrainingMode, "incremental-checkpoint-resume");
+  assert.equal(trainingEvent?.neuralNewSourceCount, 4);
+  assert.equal(trainingEvent?.specialistCorpusPretrainingTrained, true);
+  const persistenceEvent = progressEvents.find(event => event.event === "checkpoint-persistence-verified");
+  assert.equal(persistenceEvent?.destination, "private-github-repository");
+  assert.equal(persistenceEvent?.roundTripVerified, true);
   assert.equal(pullCount, 2);
   assert.equal(pushCount, 1);
   assert.equal(trainingArgs.some(value => value.startsWith("--resume-checkpoint-bundle=")), false);

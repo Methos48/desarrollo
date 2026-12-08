@@ -80,6 +80,21 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           status: "trained",
           trainingKind: "fixture",
           languagesTrained: 30,
+          worksTrained: 149,
+          recordsUsedForTraining: 12000,
+          statisticalTrainingMode: "incremental-delta-merged",
+          statisticalNewSourceCount: 4,
+          neuralTrainingMode: "incremental-checkpoint-resume",
+          neuralNewSourceCount: 4,
+          neuralTrainingExamples: 40000,
+          neuralTrainingCodePointsUsed: 80000,
+          specialistTrainingMode: "full-corpus-rebuild-after-source-expansion",
+          specialistCorpusPretrainingTrained: true,
+          specialistCorpusCheckpointReused: false,
+          specialistLanguagesTrained: 30,
+          specialistDocumentsTrained: 1200,
+          runtimeEngineBundleLanguagesVerified: 30,
+          independentGoldValidation: false,
           variantTrainingMatrixSummary: { total: 97 },
           outputPath: paths[0],
           reportPath: paths[1],
@@ -97,6 +112,21 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   );
   assert.deepEqual(trainingEvents, [{ event: "fixture-neural-training-completed", languageCount: 30 }]);
   assert.equal(result.encryptedArtifacts.length, 7);
+  assert.equal(result.worksTrained, 149);
+  assert.equal(result.recordsUsedForTraining, 12000);
+  assert.equal(result.statisticalTrainingMode, "incremental-delta-merged");
+  assert.equal(result.statisticalNewSourceCount, 4);
+  assert.equal(result.neuralTrainingMode, "incremental-checkpoint-resume");
+  assert.equal(result.neuralNewSourceCount, 4);
+  assert.equal(result.neuralTrainingExamples, 40000);
+  assert.equal(result.neuralTrainingCodePointsUsed, 80000);
+  assert.equal(result.specialistTrainingMode, "full-corpus-rebuild-after-source-expansion");
+  assert.equal(result.specialistCorpusPretrainingTrained, true);
+  assert.equal(result.specialistCorpusCheckpointReused, false);
+  assert.equal(result.specialistLanguagesTrained, 30);
+  assert.equal(result.specialistDocumentsTrained, 1200);
+  assert.equal(result.runtimeEngineBundleLanguagesVerified, 30);
+  assert.equal(result.independentGoldValidation, false);
   assert.equal(result.plaintextCheckpointPersisted, false);
   assert.equal(result.encryption, "AES-256-GCM");
   for (const item of result.encryptedArtifacts) {
