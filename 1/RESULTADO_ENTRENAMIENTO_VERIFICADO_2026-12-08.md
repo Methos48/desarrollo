@@ -105,3 +105,51 @@ El nuevo orden de asignación es:
 Se rechaza una identidad de fuente que aparezca asociada a más de un idioma, y se exige presupuesto suficiente para representar cada fuente sin eliminar idiomas silenciosamente. La política de muestreo queda reflejada en el informe de entrenamiento. Se añadieron pruebas con dos idiomas y distinta cantidad de fuentes, además de conflicto de idioma por fuente.
 
 Esta corrección mejora la equidad del uso del presupuesto; no equivale a igualar la calidad, diversidad, cantidad de texto disponible ni comprensión lingüística. La evaluación Gold independiente sigue siendo necesaria. El motor neuronal continúa siendo un predictor del siguiente punto de código, no un modelo de comprensión semántica abierta.
+
+## Auditoría de desequilibrio de corpus por idioma — 2026-12-08
+
+La auditoría del manifiesto de fuentes autorizadas (152 registros, 30 idiomas) detectó una diferencia importante entre cobertura nominal y volumen declarado. Los siguientes valores son la suma de `manifestWordCount` del registro; **no son conteos de texto descargado ni de texto efectivamente entrenado**:
+
+| Idioma | Fuentes | Palabras declaradas |
+|---|---:|---:|
+| Inglés (en) | 15 | 506.806 |
+| Chino mandarín (zh) | 9 | 1.401 |
+| Español (es) | 8 | 235.705 |
+| Francés (fr) | 7 | 218.320 |
+| Alemán (de) | 7 | 71.807 |
+| Ruso (ru) | 4 | 16.535 |
+| Japonés (ja) | 6 | 199 |
+| Portugués (pt) | 8 | 212.046 |
+| Italiano (it) | 5 | 40.823 |
+| Árabe (ar) | 4 | 24.704 |
+| Coreano (ko) | 5 | 11.514 |
+| Neerlandés (nl) | 4 | 37.805 |
+| Hindi (hi) | 4 | 6.353 |
+| Bengalí (bn) | 4 | 36.478 |
+| Urdu (ur) | 4 | 30.528 |
+| Turco (tr) | 2 | 0 |
+| Polaco (pl) | 4 | 6.768 |
+| Sueco (sv) | 5 | 76.207 |
+| Persa (fa) | 4 | 12.232 |
+| Indonesio (id) | 4 | 0 |
+| Vietnamita (vi) | 4 | 4.729 |
+| Griego (el) | 4 | 0 |
+| Hebreo (he) | 4 | 16.434 |
+| Ucraniano (uk) | 4 | 24.082 |
+| Rumano (ro) | 4 | 0 |
+| Checo (cs) | 3 | 18.092 |
+| Tailandés (th) | 4 | 994 |
+| Danés (da) | 4 | 0 |
+| Noruego (no) | 4 | 0 |
+| Tamil (ta) | 4 | 21.606 |
+
+### Prioridad de adquisición
+
+1. **Crítica:** turco, indonesio, griego, rumano, danés y noruego: el manifiesto declara cero palabras para sus fuentes.
+2. **Muy alta:** japonés, tailandés y chino mandarín: volumen declarado extremadamente bajo.
+3. **Alta:** hindi, vietnamita, polaco y coreano.
+4. **Después:** aumentar diversidad de registros, estilos y dominios de todos los idiomas, incluidos los que ya tienen más volumen.
+
+Los registros de tipo Common Voice sentence collector son referencias de adquisición; no se cuentan como texto entrenable solo por figurar en el manifiesto. Cada fuente debe acreditar descarga real, licencia CC0/dominio público, hash, idioma, longitud útil y deduplicación antes de entrar al lote. Los conteos anteriores no prueban adquisición.
+
+La verificación de integración del commit `4f571400034cc892efea06cdaca5aead9deb34fb` terminó con sus cuatro jobs en `success`, incluida la suite de motores y checkpoints. La ejecución de entrenamiento autorizada `48070178579` seguía en curso en el último chequeo; no se afirma aquí que haya terminado.
