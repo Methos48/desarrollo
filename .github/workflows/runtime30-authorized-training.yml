@@ -44,6 +44,9 @@ jobs:
       - name: Audit the exact owner-approved corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
+      - name: Build runtime for private training preflight
+        working-directory: 1
+        run: npm run build
       - name: Verify private checkpoint configuration
         working-directory: 1
         shell: bash
