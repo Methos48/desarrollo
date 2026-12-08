@@ -257,3 +257,9 @@ Los logs descargados después de cancelar el run `48082535729` permiten precisar
 - La compilación del ciclo de entrenamiento `48087862163` ya terminó correctamente y las pruebas de motores están en curso al último sondeo; la nueva ejecución todavía no ha llegado al paso OCR ni al entrenamiento. La verificación específica de la prueba actual está en cola como run `48087903068`.
 - Los resultados del ciclo previo confirman 151/153 fuentes validadas, con cobertura de los 30 idiomas; dos documentos indonesios quedaron pendientes de OCR. El entrenamiento no había comenzado antes de la cancelación. No se atribuye ningún checkpoint nuevo a ese ciclo.
 - La nueva concurrencia solo se considerará validada cuando pase la prueba automatizada y el siguiente ciclo complete las 153 fuentes, emita eventos de entrenamiento estadístico/especializado/neural y persista un checkpoint cifrado recuperable.
+
+## Fuentes multilingües adicionales evaluadas — 2026-12-08
+
+- Se añadió `1/docs/RUNTIME30_ADDITIONAL_MULTILINGUAL_CORPUS_REVIEW_2026-12-08.md` con evaluación de PleIAs Common Corpus, BYOB Public-Domain Book Corpus, Harvard Library Public Domain Corpus y United Nations Parallel Corpus.
+- Ningún paquete se incorpora automáticamente a la allowlist: Common Corpus y BYOB requieren verificación de licencia/dominio público por obra; Harvard impone restricciones de uso no lucrativo y acceso por solicitud; ONU es candidato acotado para seis idiomas y registro formal, no sustituto de corpus narrativo.
+- La revisión es documental, no acredita adquisición ni entrenamiento. Se mantiene la política estricta CC0-1.0/dominio público verificable, procedencia, jurisdicción, hash, revisión PII y separación de validación.
