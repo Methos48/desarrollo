@@ -702,8 +702,7 @@ function analyzeFrameCandidate(
           expectedArgumentUpos: mapping.expectedArgumentUpos,
           status,
           supported: !mappingAmbiguous && (status === "syntax-supported" ||
-            status === "morphology-confirmed" || status === "morphology-ambiguous" ||
-            status === "morphology-unmatched")
+            status === "morphology-confirmed" || status === "morphology-ambiguous")
         }));
       }
     }
