@@ -267,7 +267,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":16,"commons-public-domain-scan":3});
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":17,"commons-public-domain-scan":3});
  const manoesia=registry.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
  assert.equal(manoesia.maxBytes,20*1024*1024);
  assert.deepEqual(manoesia.pdfPageRange,{from:5,to:10});
