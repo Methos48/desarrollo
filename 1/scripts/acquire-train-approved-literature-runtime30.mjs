@@ -84,8 +84,11 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      relayCallerAbort();
      return;
     }
-    if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
-     failures.push({sourceId:sources[index].sourceId,languageBase:sources[index].languageBase,errorCode:code});
+    const source=sources[index];
+    const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&
+     source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
+    if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout){
+     failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
      continue;
     }
     // Rights, integrity, parsing and other permanent failures invalidate the
