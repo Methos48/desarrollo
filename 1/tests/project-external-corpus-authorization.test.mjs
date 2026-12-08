@@ -82,7 +82,13 @@ test("the expandable training registry covers all 30 languages and permitted sou
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.ok(types["cc0-repository-file"] > 75, "the CC0 source family must remain expandable beyond its initial batch");
-  assert.equal(types["project-gutenberg"], 16);
+  assert.equal(types["project-gutenberg"], 17);
+  const czechGutenberg = registry.sources.find(item => item.sourceId === "project-gutenberg-cs-sto-jisker-ethickych-68828");
+  assert.ok(czechGutenberg, "the newly approved Czech literary source must remain in the registry");
+  assert.equal(czechGutenberg.languageBase, "cs");
+  assert.equal(czechGutenberg.title, "Sto jisker ethických");
+  assert.equal(czechGutenberg.publicDomainVerified, true);
+  assert.equal(czechGutenberg.rightsJurisdiction, "United States");
   assert.equal(types["commons-public-domain-scan"], 3);
   const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
   assert.equal(manoesia.title, "Manoesia");
