@@ -125,7 +125,12 @@ export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockC
   trainingCodePoints:training.length,holdoutCodePoints:holdout.length,blockCount,holdoutEvery
  });
 }
-function countUnicodeCodePoints(value){\n let count=0;\n for(const _point of value)count++;\n return count;\n}\nfunction sourceMetadata(source,acquired){
+function countUnicodeCodePoints(value){
+ let count=0;
+ for(const _point of value)count++;
+ return count;
+}
+function sourceMetadata(source,acquired){
  return {
   languageBase:source.languageBase,
   iso6393:source.iso6393,
