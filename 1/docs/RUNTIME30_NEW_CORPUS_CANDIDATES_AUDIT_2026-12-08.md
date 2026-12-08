@@ -208,3 +208,37 @@ No añadir todavía sus 144 obras a la allowlist global: primero producir un man
 | Indonesio | Índices Buku Indonesia y Poddium | Solo descubrimiento; los textos necesitan autorización/dominio público individual |
 
 Estas fuentes no aumentan todavía el contador de recursos aprobados ni de corpus adquiridos. El siguiente paso técnico es integrarlas en una rama de adquisición controlada mediante un manifiesto de candidatos, con una puerta de derechos/privacidad/idioma/hash antes de permitir que cualquier archivo llegue al entrenador.
+
+
+## Ampliación DraCor: candidatos CC0 por idioma (auditoría de repositorios y archivos TEI)
+
+Fecha de consulta: 2026-12-08. Se inspeccionaron los metadatos `corpus.xml`, los árboles Git fijados por sus SHA y un archivo TEI representativo por repositorio. Los siguientes repositorios declaran CC0 en los metadatos del corpus:
+
+| Idioma | Repositorio | Archivos TEI en el árbol consultado | Evidencia adicional de muestra |
+|---|---|---:|---|
+| Neerlandés | https://github.com/dracor-org/dutchdracor | 216 | TEI muestra CC0 1.0 y fuente histórica de 1539 declarada de dominio público |
+| Alemán | https://github.com/dracor-org/gerdracor | 790 | TEI muestra CC0 1.0 y obra/edición de 1842 declarada de dominio público |
+| Polaco | https://github.com/dracor-org/poldracor | 50 | TEI muestra CC0 1.0 y fuente de 1851 declarada de dominio público |
+| Ruso | https://github.com/dracor-org/rusdracor | 212 | TEI muestra CC0 1.0; muestra usa edición de 1951, requiere revisión de derechos editoriales y territoriales |
+| Ucraniano | https://github.com/dracor-org/udracor | 49 | TEI muestra CC0 1.0; muestra usa fuente de 1958, requiere revisión de derechos editoriales y territoriales |
+| Rumano | https://github.com/dracor-org/rodracor | 93 | TEI muestra CC0 1.0 y fuente Wikisource de 1863 declarada de dominio público |
+
+Los conteos corresponden a archivos `tei/*.xml` en los árboles consultados, no a obras ya descargadas por RUNTIME-30 ni a archivos aprobados. Las referencias de árbol consultadas son:
+
+- Dutch: `abd7ec8f01e12cdec7b7a5f27a9d109c0e5bf088`
+- German: `c0dee5b195221a660b0fcd89f8f5fa822eda993a`
+- Polish: `24ea7d846968af62d54043c5eb431da07f64b426`
+- Russian: `cb06b3a211cc36ed0806c9ae85a94ede5da99557`
+- Ukrainian: `2f67579dbf57dbcc0c9b6c201026dfc3a54323d4`
+- Romanian: `973767c79485fc66d27c13cb0b87b798c6481dfc`
+
+**No se debe admitir un repositorio completo por la sola licencia de `corpus.xml`.** Antes de incorporar cada obra, el adaptador debe fijar commit, leer TEI individual, exigir `xml:lang` esperado, licencia CC0 del archivo y declaración de dominio público de la fuente subyacente o prueba equivalente por obra/edición, validar tamaño/estructura, deduplicar y registrar SHA-256 del contenido descargado. Obras con edición moderna, derechos inciertos o falta de evidencia quedan en cuarentena. No copiar código del repositorio externo.
+
+### Exclusiones verificadas
+
+- Swedish DraCor declara CC BY-SA 3.0: excluido por la política CC0/dominio público estricta.
+- Spanish DraCor no declara una licencia global en `corpus.xml`; requiere prueba por obra y no se admite por etiqueta de repositorio.
+- Ibsen DraCor declara CC0 para la codificación, pero su corpus incluye manuscritos inéditos y versiones modernizadas; no admitir el conjunto sin análisis individual de derechos de cada texto/versión.
+- Los corpus DraCor pueden incluir derechos distintos por obra incluso dentro de un repositorio; la metadata de red también advierte esta variación. La selección debe ser archivo por archivo.
+
+**Valor de cobertura:** estos candidatos pueden ampliar notablemente neerlandés, alemán, polaco, ruso, ucraniano y rumano, además de mejorar diversidad de géneros y registros. No modifican todavía el registro de entrenamiento ni los contadores de adquisición.
