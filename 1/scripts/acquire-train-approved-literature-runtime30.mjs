@@ -138,7 +138,21 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  throwIfAborted();
  const sourceUrl=new URL(url);
  const fetchImpl=deps.fetchImpl??fetch;
- const sleep=deps.sleepImpl??(milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds)));
+ const sleep=deps.sleepImpl??((milliseconds,signal)=>new Promise((resolve,reject)=>{
+  if(signal?.aborted){
+   reject(Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"}));
+   return;
+  }
+  const timer=setTimeout(()=>{
+   signal?.removeEventListener("abort",onAbort);
+   resolve();
+  },milliseconds);
+  const onAbort=()=>{
+   clearTimeout(timer);
+   reject(Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"}));
+  };
+  signal?.addEventListener("abort",onAbort,{once:true});
+ }));
  let lastNetworkError=null;
  // A complete 30-language acquisition is expensive; tolerate brief upstream
  // outages without weakening source, licence, redirect or hash validation.
@@ -170,14 +184,14 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
-   await sleep(Math.min(1000*(2**attempt),10000));
+   await sleep(Math.min(1000*(2**attempt),10000),externalSignal);
    throwIfAborted();
    continue;
   }
   if(!response.ok){
    const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
    if(retryable&&attempt<maxAttempts-1){
-    await sleep(resolveRetryAfterMilliseconds(response.headers?.get?.("retry-after")) ?? Math.min(250*(2**attempt),30000));
+    await sleep(resolveRetryAfterMilliseconds(response.headers?.get?.("retry-after")) ?? Math.min(250*(2**attempt),30000),externalSignal);
     throwIfAborted();
     continue;
    }
@@ -191,7 +205,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
-   await sleep(250*(2**attempt));
+   await sleep(250*(2**attempt),externalSignal);
    throwIfAborted();
    continue;
   }
@@ -207,7 +221,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
   try{
    let bytes,finalUrl;
    if(typeof deps.wikimediaCurlImpl==="function"){
-    const result=await deps.wikimediaCurlImpl(sourceUrl.href,max);
+    const result=await deps.wikimediaCurlImpl(sourceUrl.href,max,externalSignal);
     bytes=result?.bytes;
     finalUrl=result?.finalUrl;
    }else{
@@ -218,7 +232,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
      "--fail","--location","--max-redirs","5","--max-time","90",
      "--max-filesize",String(max),"--proto","=https","--proto-redir","=https",
      "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl.href
-    ],{encoding:"utf8",maxBuffer:100000});
+    ],{encoding:"utf8",maxBuffer:100000,signal:externalSignal});
     finalUrl=String(response.stdout??"").trim();
     bytes=await readFile(outputPath);
    }
