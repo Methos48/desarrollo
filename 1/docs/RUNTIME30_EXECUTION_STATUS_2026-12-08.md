@@ -5,7 +5,7 @@
 - Repositorio: `Methos48/desarrollo`.
 - Rama: `main`.
 - Carpeta de implementación: `1/`.
-- HEAD revisado al redactar este informe: `f49db2b42975c1fa501e90f3f09fac3e56514faa`.
+- HEAD revisado: `db54296bd10d2f2f65ddaa5636bfda28d72f5265`.
 - No se añadieron fuentes a la allowlist ni se copiaron textos de corpus, perfiles, pesos o checkpoints al repositorio.
 
 ## Adquisición autorizada: inventario, no descarga
@@ -32,14 +32,15 @@ Estas capacidades describen la implementación del pipeline. No equivalen por s�
 
 ## Integración y CI
 
-- La ejecución de verificación RUNTIME-30 #91 terminó correctamente en el commit `05a1904caa6cc932e4854edc77bf71ce2c40c807`.
-- Esa ejecución verificó el flujo automatizado de motores, política de corpus, cobertura de locales y ledger de evaluación.
-- No se ha confirmado una ejecución de CI para el HEAD de este informe después de las últimas operaciones de repositorio.
-- El workflow de entrenamiento privado `.github/workflows/runtime30-authorized-training.yml` permanece como flujo manual `workflow_dispatch`; no se encontró una ejecución nueva de ese workflow asociada a esta revisión.
+- La verificación RUNTIME-30 #141 terminó correctamente en el commit `d075f52e9efe8a31c640b4fc8c64ed0745174aaa`.
+- La verificación RUNTIME-30 #142 terminó correctamente en el HEAD actual `db54296bd10d2f2f65ddaa5636bfda28d72f5265` (8 de diciembre de 2026): [ejecución #142](https://github.com/Methos48/desarrollo/actions/runs/47972329042).
+- La CI #142 verificó los motores RUNTIME-30, la política de corpus, la cobertura de locales y la evaluación; no es una ejecución de entrenamiento.
+- La rama `main` contiene dos optimizaciones recientes del motor neuronal: secuencias de entrenamiento con `Uint16Array` para IDs de vocabulario acotados a 8192 y un índice de vocabulario validado/cacheado por instancia para inferencia en vivo.
+- El workflow de entrenamiento privado `.github/workflows/runtime30-authorized-training.yml` permanece como flujo manual `workflow_dispatch`; no hay una ejecución nueva de ese workflow acreditada en esta revisión.
 
 ## Entrenamiento real y bloqueo operativo
 
-**Estado: no acreditado en esta revisión.** No hay una ejecución nueva confirmada que demuestre adquisición, entrenamiento estadístico/neural/especialista, persistencia privada y recuperación de checkpoints.
+**Estado: no acreditado en esta revisión.** No hay una ejecución confirmada que demuestre adquisición, entrenamiento estadístico/neural/especialista, persistencia privada y recuperación de checkpoints. La CI #142 solo acredita compilación/verificación automatizada.
 
 El workflow privado requiere estos secretos configurados en GitHub Actions:
 - `RUNTIME30_CHECKPOINT_STORE_URL`
