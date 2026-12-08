@@ -429,7 +429,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
 
  assert.ok(report.variantSpecialistCheckpointBytes>0);
  assert.match(report.variantSpecialistCheckpointSha256,/^[a-f0-9]{64}$/u);
- assert.equal(report.specialistRuntimeProfileLanguages,48);
+ assert.equal(report.specialistRuntimeProfileLanguages,30+report.variantSpecialistTrainingSummary.languagesTrained);
  assert.match(report.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
  const variantNeural=JSON.parse(await readFile(result.variantNeuralCheckpointPath,"utf8"));
  assert.equal(variantNeural.languageTags.length,19);
@@ -437,7 +437,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const variantSpecialist=JSON.parse(await readFile(result.variantSpecialistCheckpointPath,"utf8"));
  assert.equal(variantSpecialist.languagesTrained,19);
  assert.equal(variantSpecialist.layersTrained.length,9);
- assert.equal(result.specialistRuntimeProfileLanguages,48);
+ assert.equal(result.specialistRuntimeProfileLanguages,30+report.variantSpecialistTrainingSummary.languagesTrained);
  assert.match(result.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
  assert.ok(variantSpecialist.languages.every(language=>Object.values(language.layers).every(layer=>layer.observations>0)));
  assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>Object.values(language.layerObservations).length===9&&Object.values(language.layerObservations).every(count=>count>0)));
@@ -755,6 +755,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "cc0-repository-file",
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
+  "librivox-indonesia-metadata",
   "project-gutenberg"
  ].sort());
  for(const family of families){
