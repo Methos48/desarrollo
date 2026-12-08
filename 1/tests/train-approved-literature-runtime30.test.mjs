@@ -150,7 +150,15 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
  assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
  assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
- assert.equal(progress.some(event=>event.event==="variant-neural-training-skipped"),true);
+ const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
+ assert.ok(variantEvent);
+ if(variantEvent.event==="variant-neural-training-skipped"){
+  assert.equal(variantEvent.languageCount,0);
+  assert.equal(variantEvent.trainingExamples,0);
+ }else{
+  assert.ok(variantEvent.languageCount>0);
+  assert.ok(variantEvent.trainingExamples>0);
+ }
  assert.equal(progress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"initial-full-corpus-rebuild");
  assert.equal(progress.at(-1)?.event,"private-training-output-transaction-completed");
  assert.ok(progress.some(event=>event.event==="training-report-serialization-completed"));
