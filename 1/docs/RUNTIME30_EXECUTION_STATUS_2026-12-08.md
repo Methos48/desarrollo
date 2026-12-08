@@ -564,3 +564,14 @@ Los puntos de código son unidades de muestreo de texto Unicode, no palabras, or
 - No hay evaluación lingüística independiente ni aceptación semántica certificada. La NLL mide predicción del siguiente punto de código, no exactitud de interpretación.
 
 **Conclusión:** este ciclo acredita adquisición verificada, entrenamiento estadístico/neural/especialista y sondas de runtime para los 30 idiomas base. No acredita comprensión lingüística profunda 30/30. Mantener ese objetivo abierto y priorizar pruebas contrastivas de significado, roles semánticos, ambigüedad, correferencia, idiomaticidad y pragmática.
+
+
+## Corrección semántica — 2026-12-08 (main)
+
+Se corrigió un falso positivo de completitud en `language-semantic-relations.ts`: cuando el caller proporcionaba análisis morfológico pero un argumento quedaba `unmatched`, la relación se marcaba como `supported=true` y podía contribuir indebidamente a un análisis completo. Ahora `morphology-unmatched` conserva la evidencia y la relación detectada, pero no se presenta como respaldada. Si no se proporciona morfología, el sistema mantiene el estado explícito `syntax-supported`; no se penaliza la ausencia de un motor que el caller no solicitó.
+
+Se añadió una regresión que comprueba dos argumentos no resueltos, cero relaciones respaldadas, estado `partial` y `complete=false`. Commits:
+- `c84bc07aed428a831f2e791353bffd83d811a8c3` — corrección.
+- `c2925c45b521bd71acb8f71800d3a16b9f352bba` — prueba de regresión.
+
+La validación CI se debe considerar pendiente hasta que el workflow asociado a `c2925c45` termine. Esta corrección mejora la honestidad de la evaluación de roles semánticos; no aumenta por sí sola la cobertura lingüística ni acredita comprensión adicional.
