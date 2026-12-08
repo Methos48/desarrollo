@@ -307,6 +307,8 @@ test("computes only the requested specialist distributional layers during infere
  const distributional = result.evidence.filter(item => item.sourceKind === "authorized-statistical-profile");
  assert.deepEqual(distributional.map(item => item.layer),["morphology"]);
  assert.ok(distributional[0].payload.inputFeatureCount > 0);
+ assert.ok(distributional[0].provenance.includes("checkpoint-sha256:not-supplied"));
+ assert.ok(result.diagnostics.some(item => item.includes("artifact integrity is not independently verified")));
 });
 
 test("consumes private corpus pretraining as provisional distributional evidence only",async()=>{
