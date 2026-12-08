@@ -19,14 +19,25 @@ export function createRuntime30VariantSourceCoverage(registry, catalog = LANGUAG
     error.code = "SOURCE_REGISTRY_INVALID";
     throw error;
   }
+  const unmappedSourceLocaleTags = new Set();
   for (const source of registry.sources) {
     const declaredTag = source.locale ?? source.languageBase;
     const resolution = resolveLanguageTag(declaredTag);
-    if (resolution.status !== "catalogued" ||
-        resolution.canonicalTag !== declaredTag ||
-        resolution.baseLanguage !== source.languageBase) {
-      const error = new Error("Allowlisted source locale is not an exact catalogued tag for its base language: " + declaredTag);
-      error.code = "SOURCE_LOCALE_NOT_CATALOGUED";
+    if (resolution.status === "catalogued") {
+      if (resolution.canonicalTag !== declaredTag ||
+          resolution.baseLanguage !== source.languageBase) {
+        const error = new Error("Allowlisted source locale has a canonical-tag or base-language mismatch: " + declaredTag);
+        error.code = "SOURCE_LOCALE_BASE_MISMATCH";
+        throw error;
+      }
+    } else if (resolution.status === "unsupported-variant" &&
+               resolution.baseLanguage === source.languageBase) {
+      // Valid BCP 47 tag, but intentionally outside the curated 97-tag product catalog.
+      // Keep it visible for acquisition planning; never count it as exact catalog coverage.
+      unmappedSourceLocaleTags.add(declaredTag);
+    } else {
+      const error = new Error("Allowlisted source locale is invalid or belongs to another base language: " + declaredTag);
+      error.code = "SOURCE_LOCALE_INVALID";
       throw error;
     }
   }
@@ -71,6 +82,7 @@ export function createRuntime30VariantSourceCoverage(registry, catalog = LANGUAG
     ).length,
     variantsWithExactAuthorizedSources: variants.filter(unit => unit.exactSourceCount > 0).length,
     variantsMissingExactAuthorizedSources: variants.filter(unit => unit.exactSourceCount === 0).length,
+    sourceLocalesOutsideCatalog: Object.freeze([...unmappedSourceLocaleTags].sort()),
     units: Object.freeze(units),
   });
 }
