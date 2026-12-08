@@ -107,3 +107,28 @@ Fuentes oficiales revisadas:
 - La ficha v3.0 declara 198 idiomas, origen en Internet Archive/Common Crawl, anotación PII y metadatos de procedencia; sus términos v2.0 dicen expresamente que HPLT no posee los textos y que CC0 se aplica al empaquetado. La auditoría no trata esto como una autorización de los textos individuales.
 
 **Impacto:** HPLT no incrementa el contador de fuentes autorizadas, documentos adquiridos ni datos entrenados. Esta exclusión preserva la política de derechos del proyecto y evita introducir contenido web sin licencia subyacente verificada.
+
+
+## Harvard Library Public Domain Corpus — evaluación de uso condicionado
+
+- Ficha oficial: https://library.harvard.edu/services-tools/harvard-library-public-domain-corpus
+- Escala declarada: alrededor de un millón de libros digitalizados, 350 millones de imágenes de página y 220 mil millones de tokens.
+- Cobertura declarada: más de 230 idiomas, con predominio de inglés, alemán y francés.
+- Acceso: requiere solicitud y aceptación de términos.
+- **Restricción decisiva:** la política de uso limita el corpus a fines no lucrativos, educativos y de investigación. También advierte que el dominio público en Estados Unidos no garantiza dominio público en otros territorios y que pueden existir restricciones de privacidad, publicidad, donantes u otros derechos.
+
+**Decisión RUNTIME-30:** no admitirlo al entrenamiento del producto ni descargarlo como si fuera CC0 universal. Solo podría utilizarse en un entorno de investigación no lucrativo que acepte sus términos y tras revisión individual de jurisdicción, obra y restricciones adicionales. Los metadatos bibliográficos sí se declaran CC0, pero eso no convierte automáticamente los textos en CC0. No cuenta en las fuentes autorizadas activas ni en los datos entrenados.
+
+## Priorización de cobertura del registro actual
+
+El inventario vigente tiene 150 referencias, no 150 corpus descargados. Su distribución evidencia una prioridad de adquisición para los idiomas con menos referencias:
+
+| Idioma base | Referencias |
+|---|---:|
+| Turco (tr) | 2 |
+| Indonesio (id) | 2 |
+| Checo (cs) | 3 |
+| Ruso (ru), árabe (ar), neerlandés (nl), hindi (hi), bengalí (bn), urdu (ur), polaco (pl), persa (fa), griego (el), hebreo (he), ucraniano (uk), rumano (ro), tailandés (th), tamil (ta) | 4 cada uno |
+| Italiano (it), coreano (ko), sueco (sv), vietnamita (vi), danés (da), noruego (no) | 5 cada uno |
+
+Esta tabla mide únicamente registros bibliográficos del manifiesto, no descargas, documentos validados, volumen de texto ni entrenamiento. La prioridad operativa es ampliar primero turco e indonesio; luego checo y los idiomas con cuatro referencias. No rebajar la verificación de licencia para aumentar cifras.
