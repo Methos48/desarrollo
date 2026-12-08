@@ -87,24 +87,44 @@ test("streams statistical training chunks on Unicode code-point boundaries",()=>
  assert.throws(()=>forEachRuntime30UnicodeChunk(textValue,0,()=>{}),{code:"UNICODE_CHUNK_ARGUMENT_INVALID"});
 });
 
-test("caps neural samples evenly by source while preserving each block as a contiguous window",()=>{
+test("balances neural samples by language before source while preserving contiguous Unicode windows",()=>{
  const documents=[];
- for(const sourceId of ["source-a","source-b"]){
-  for(let block=0;block<12;block++){
-   documents.push({sourceId,languageTag:"en",text:"0123456789".repeat(10)});
+ for(const [languageTag,sourceIds] of [["en",["en-a","en-b"]],["tr",["tr-a","tr-b","tr-c","tr-d"]]]){
+  for(const sourceId of sourceIds){
+   for(let block=0;block<12;block++){
+    documents.push({sourceId,languageTag,text:"0123456789".repeat(10)});
+   }
   }
  }
  const capped=capRuntime30NeuralTrainingDocuments(documents,240);
- assert.equal(capped.sourceCount,2);
+ assert.equal(capped.sourceCount,6);
+ assert.equal(capped.languageCount,2);
+ assert.equal(capped.perLanguageBudget,120);
  assert.ok(capped.codePointsUsed<=240);
- assert.equal(capped.documents.length,24);
- for(const sourceId of ["source-a","source-b"]){
+ assert.equal(capped.documents.length,72);
+ const byLanguage=new Map();
+ for(const item of capped.documents){
+  const bucket=byLanguage.get(item.languageTag)??[];
+  bucket.push(item);
+  byLanguage.set(item.languageTag,bucket);
+  assert.ok("0123456789".repeat(10).includes(item.text));
+ }
+ for(const languageTag of ["en","tr"]){
+  const samples=byLanguage.get(languageTag);
+  const total=samples.reduce((sum,item)=>sum+Array.from(item.text).length,0);
+  assert.equal(samples.length,36);
+  assert.equal(total,120);
+ }
+ for(const sourceId of ["en-a","en-b","tr-a","tr-b","tr-c","tr-d"]){
   const sourceDocs=capped.documents.filter(item=>item.sourceId===sourceId);
   assert.equal(sourceDocs.length,12);
-  assert.ok(sourceDocs.every(item=>item.text.length===10));
-  assert.ok(sourceDocs.every(item=>"0123456789".repeat(10).includes(item.text)));
+  assert.ok(sourceDocs.every(item=>item.text.length===5));
  }
  assert.throws(()=>capRuntime30NeuralTrainingDocuments(documents,1),{code:"NEURAL_TRAINING_CAPACITY_EXHAUSTED"});
+ assert.throws(()=>capRuntime30NeuralTrainingDocuments([
+  {sourceId:"shared",languageTag:"en",text:"abcdef"},
+  {sourceId:"shared",languageTag:"tr",text:"abcdef"}
+ ],120),{code:"NEURAL_SAMPLING_SOURCE_LANGUAGE_CONFLICT"});
 });
 
 
