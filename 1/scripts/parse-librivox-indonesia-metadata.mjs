@@ -1,0 +1,73 @@
+const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_ROWS = 20_000;
+const ALLOWED_LANGUAGES = new Set(["ace","ban","bug","ind","min","jav","sun"]);
+function invalid(message, code = "LIBRIVOX_METADATA_INVALID") {
+  throw Object.assign(new Error(message), { code });
+}
+function parseCsv(value) {
+  const rows = [];
+  let row = [], field = "", quoted = false, closedQuote = false;
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (quoted) {
+      if (char === '"') {
+        if (value[i + 1] === '"') { field += '"'; i++; }
+        else { quoted = false; closedQuote = true; }
+      } else field += char;
+      continue;
+    }
+    if (closedQuote && char !== "," && char !== "\r" && char !== "\n") invalid("Unexpected character after a quoted CSV field.");
+    if (char === '"' && field.length === 0 && !closedQuote) quoted = true;
+    else if (char === ",") { row.push(field); field = ""; closedQuote = false; }
+    else if (char === "\n" || char === "\r") {
+      if (char === "\r" && value[i + 1] === "\n") i++;
+      row.push(field);
+      if (row.some(cell => cell.length > 0)) rows.push(row);
+      row = []; field = ""; closedQuote = false;
+      if (rows.length > MAX_ROWS + 1) invalid("CSV contains too many rows.", "LIBRIVOX_ROW_LIMIT");
+    } else {
+      if (closedQuote) invalid("Unexpected character after a quoted CSV field.");
+      field += char;
+    }
+  }
+  if (quoted) invalid("CSV ends inside a quoted field.");
+  if (field.length || row.length) { row.push(field); if (row.some(cell => cell.length > 0)) rows.push(row); }
+  return rows;
+}
+function validateRelativeAudioPath(value) {
+  if (typeof value !== "string" || value.length === 0 || value.includes("\\") || value.startsWith("/") || /^[a-z]+:\/\//iu.test(value)) {
+    invalid("LibriVox metadata contains an unsafe audio path.", "LIBRIVOX_PATH_INVALID");
+  }
+  const parts = value.split("/");
+  if (parts.length < 4 || parts[0] !== "librivox-indonesia" || parts.some(part => part === "" || part === "." || part === "..") || !parts.at(-1).toLowerCase().endsWith(".mp3")) {
+    invalid("LibriVox metadata path is not a safe relative audio path.", "LIBRIVOX_PATH_INVALID");
+  }
+  return parts[1].toLowerCase();
+}
+export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
+  if (typeof value !== "string" || value.length === 0 || Buffer.byteLength(value, "utf8") > MAX_BYTES) invalid("Metadata CSV must be non-empty UTF-8 and no larger than 8 MiB.");
+  const rows = parseCsv(value.replace(/^\uFEFF/u, ""));
+  if (rows.length < 2 || rows.length - 1 > MAX_ROWS) invalid("Metadata CSV row count is outside the supported range.");
+  const header = rows.shift().map(cell => cell.trim().toLowerCase());
+  const required = ["path","sentence","reader","language"];
+  if (header.length !== required.length || required.some((name, index) => header[index] !== name)) invalid("Metadata CSV header must be path,sentence,reader,language.");
+  const languageRowCounts = Object.create(null), selected = [], seen = new Set();
+  for (let index = 0; index < rows.length; index++) {
+    const cells = rows[index];
+    if (cells.length !== header.length) invalid("Metadata CSV row " + (index + 2) + " has the wrong column count.");
+    const [audioPath, sentence, reader, languageRaw] = cells;
+    const language = languageRaw.trim().toLowerCase();
+    if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
+    languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
+    const directory = validateRelativeAudioPath(audioPath);
+    if (language !== "ind") continue;
+    if (directory !== "indonesian" && directory !== "ind") invalid("Indonesian language label does not match the audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
+    if (seen.has(audioPath)) invalid("Metadata CSV contains a duplicate Indonesian audio path.", "LIBRIVOX_DUPLICATE_FILE");
+    seen.add(audioPath);
+    const transcript = sentence.trim();
+    if (!transcript || transcript.length > 4000 || !reader.trim()) invalid("Indonesian metadata row has an empty or oversized transcript/reader.", "LIBRIVOX_TRANSCRIPT_INVALID");
+    selected.push(Object.freeze({ path: audioPath, sentence: transcript }));
+  }
+  if (selected.length < 25) invalid("Metadata CSV has fewer than 25 Indonesian transcript rows.", "LIBRIVOX_INDONESIAN_ROWS_MISSING");
+  return Object.freeze({ schemaVersion:"runtime30-librivox-indonesia-csv/1.0.0", selectedLanguage:"ind", selectedRowCount:selected.length, languageRowCounts:Object.freeze({...languageRowCounts}), rows:Object.freeze(selected) });
+}

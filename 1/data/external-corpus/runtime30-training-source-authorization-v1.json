@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-07",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-08",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
   "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
   "sourceRegistryBaselineCommit": "e43948a7fb4f6b6a303d811e8d11056e344cc966",
-  "authorizedSourceCount": 141,
+  "authorizedSourceCount": 142,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -38,6 +38,7 @@
     "common-voice-sentence-collector-vi",
     "common-voice-sentence-collector-zh-cn",
     "commons-id-si-djamin-dan-si-djohan-1918",
+    "librivox-indonesia-metadata-train-id",
     "mcm-add-ar-7242da4a",
     "mcm-add-ar-fc3ab7b7",
     "mcm-add-bn-5c15bd5e",

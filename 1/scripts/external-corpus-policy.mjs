@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 141-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 142-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
@@ -71,10 +71,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 141 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 142 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 141-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 142-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -84,7 +84,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 141 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 142 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -134,6 +134,28 @@ export function assertApprovedTestValidationSource(source) {
         source.termsProofUrl !== "https://commonvoice.mozilla.org/terms/en.html" ||
         source.rightsJurisdiction !== "Worldwide") {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Common Voice sentence source is not pinned to the CC0 sentence-collector file and its proof documents.");
+    }
+    return true;
+  }
+  if (source.sourceType === "librivox-indonesia-metadata") {
+    const commit = "a030062f4487b349481bf9c7cf8e107a910ebb68";
+    const base = "https://huggingface.co/datasets/cahya/librivox-indonesia/";
+    if (source.sourceId !== "librivox-indonesia-metadata-train-id" ||
+        source.languageBase !== "id" || source.locale !== "id-ID" ||
+        source.title !== "LibriVox Indonesia 1.0 — Indonesian metadata training split" ||
+        source.author !== "Cahya / Indonesian NLP contributors" ||
+        source.sourceRepo !== "cahya/librivox-indonesia" || source.sourceCommit !== commit ||
+        source.path !== "data/metadata_train.csv.gz" ||
+        source.sourceUrl !== base + "resolve/" + commit + "/data/metadata_train.csv.gz" ||
+        source.blobSha256 !== "f8269deca88ca1a90efc485e70f160a83151c988dff6ab30b5be14614f04d077" ||
+        source.workLicense !== "CC0-1.0" || source.collectionLicense !== "CC0-1.0" ||
+        source.cc0Verified !== true || source.rightsJurisdiction !== "Worldwide" ||
+        source.licenseProofUrl !== base + "blob/" + commit + "/README.md" ||
+        source.sourceProofUrl !== base + "tree/" + commit + "/data" ||
+        source.rightsProofUrl !== "https://librivox.org/pages/public-domain/" ||
+        source.termsProofUrl !== "https://creativecommons.org/publicdomain/zero/1.0/" ||
+        source.sourceScope !== "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun") {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","LibriVox Indonesian metadata is not pinned to its CC0 dataset card, exact revision, file hash and Indonesian-only scope.");
     }
     return true;
   }

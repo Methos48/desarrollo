@@ -31,15 +31,15 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-05" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 141 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-07" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 142 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-08" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "e43948a7fb4f6b6a303d811e8d11056e344cc966" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 141 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 142 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 141 ||
-      AUTHORIZED_SOURCE_IDS.size !== 141 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 142 ||
+      AUTHORIZED_SOURCE_IDS.size !== 142 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -97,6 +97,16 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
         errors.push(label + " has an invalid manifest word count.");
       }
+    } else if (source?.sourceType === "librivox-indonesia-metadata") {
+      if (source.workLicense !== "CC0-1.0" || source.collectionLicense !== "CC0-1.0" ||
+          source.cc0Verified !== true || source.rightsJurisdiction !== "Worldwide" ||
+          !present(source.sourceRepo) || !present(source.sourceCommit) || !present(source.path) ||
+          !present(source.sourceUrl) || !present(source.licenseProofUrl) ||
+          !present(source.sourceProofUrl) || !present(source.rightsProofUrl) ||
+          !present(source.termsProofUrl) || !/^[a-f0-9]{64}$/u.test(source.blobSha256 ?? "") ||
+          source.sourceScope !== "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun") {
+        errors.push(label + " LibriVox metadata lacks pinned CC0 provenance, checksum or language scope.");
+      }
     } else if (source?.sourceType === "project-gutenberg") {
       if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
           !present(source.sourceUrl) || !Number.isInteger(source.authorDeathYear)) {
@@ -121,7 +131,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 141-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 142-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
