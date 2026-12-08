@@ -127,8 +127,8 @@ export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
  if(new URL(sourceUrl).hostname!=="upload.wikimedia.org")fail("Wikimedia fallback requires the pinned upload host.","SOURCE_HOST_NOT_ALLOWLISTED");
  if(typeof outputPath!=="string"||outputPath.length===0||!Number.isSafeInteger(maxBytes)||maxBytes<1)fail("Wikimedia fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
  return [
-  "--fail","--location","--max-redirs","5","--max-time","30",
-  "--retry","3","--retry-delay","1","--retry-max-time","90",
+  "--fail","--location","--max-redirs","5","--max-time",String(maxBytes>20*1024*1024?120:30),
+  "--retry","3","--retry-delay","1","--retry-max-time",String(maxBytes>20*1024*1024?360:90),
   "--max-filesize",String(maxBytes),"--proto","=https","--proto-redir","=https",
   "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl
  ];
@@ -190,7 +190,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    for(let redirectCount=0;redirectCount<=5;redirectCount++){
     safeUrl(requestUrl);
     throwIfAborted();
-    const timeoutSignal=AbortSignal.timeout(30000);
+    const timeoutSignal=AbortSignal.timeout(max>20*1024*1024?120000:30000);
     const requestSignal=externalSignal?AbortSignal.any([externalSignal,timeoutSignal]):timeoutSignal;
     response=await fetchImpl(requestUrl,{redirect:"manual",signal:requestSignal,headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
     if(![301,302,303,307,308].includes(response.status))break;

@@ -105,9 +105,19 @@ const INDONESIAN_SCANS = new Map([
     rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Hidoep.pdf",
     authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
     lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
-    pdfPageRange:{from:10,to:20},ocrLanguage:"ind",maxBytes:60*1024*1024,
+    pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:60*1024*1024,
     expectedFileSha1:"3d40396c16e804d4d529720e7444195cc5ed9e74",expectedFileBytes:51338543,
     sourceVariety:"Peranakan Indonesian (historical spelling; 1940)"
+  }],
+  ["commons-id-manoesia-1930", {
+    title:"Manoesia",author:"Liem Khing Hoo",publicationYear:1930,authorDeathYear:1945,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/w/index.php?title=File:Manoesia.pdf&oldid=1019942427",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:5,to:15},ocrLanguage:"ind",maxBytes:20*1024*1024,
+    expectedFileSha1:null,expectedFileBytes:null,
+    sourceVariety:"Peranakan Indonesian (historical spelling; 1930)"
   }]
 ]);
 

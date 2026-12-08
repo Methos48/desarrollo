@@ -83,7 +83,16 @@ test("the expandable training registry covers all 30 languages and permitted sou
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.ok(types["cc0-repository-file"] > 75, "the CC0 source family must remain expandable beyond its initial batch");
   assert.equal(types["project-gutenberg"], 16);
-  assert.equal(types["commons-public-domain-scan"], 2);
+  assert.equal(types["commons-public-domain-scan"], 3);
+  const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
+  assert.equal(manoesia.title, "Manoesia");
+  assert.equal(manoesia.publicationYear, 1930);
+  assert.equal(manoesia.authorDeathYear, 1945);
+  assert.equal(manoesia.sourceVariety, "Peranakan Indonesian (historical spelling; 1930)");
+  assert.equal(assertApprovedTestValidationSource(manoesia), true);
+  assert.throws(() => assertApprovedTestValidationSource({...manoesia,rightsProofUrl:"https://example.invalid/File:Manoesia.pdf"}), {code:"SOURCE_NOT_ALLOWLISTED"});
+  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
+  assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
   const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
   assert.equal(hidoep.title, "Hidoep");
   assert.equal(hidoep.sourceVariety, "Peranakan Indonesian (historical spelling; 1940)");

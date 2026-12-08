@@ -270,3 +270,17 @@ Los conteos corresponden a archivos `tei/*.xml` en los árboles consultados, no 
 - Evidencia: ficha Commons del archivo, página de autor https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo y ley indonesia https://www.wipo.int/wipolex/en/legislation/details/15600.
 
 **Estado:** la fuente está añadida a la allowlist con un adaptador específico y hash/tamaño fijados. No se contabiliza como adquirida ni entrenada hasta que el siguiente ciclo confirme la descarga, OCR, idioma, reconstrucción y consumo por los motores.
+
+
+## Segunda obra peranakan indonesia: Manoesia (1930)
+
+- Archivo: https://commons.wikimedia.org/wiki/File:Manoesia.pdf
+- Original PDF: https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf
+- Autor: Liem Khing Hoo (1905–1945), confirmado en la ficha biográfica de Wikisource.
+- Publicación: Surabaya, Hahn & Co., 1930; catálogo digital de la Universidad de Leiden.
+- Commons declara dominio público en Indonesia conforme al artículo 58 de la Ley 28/2014.
+- Variedad: Peranakan Indonesian histórico; no confundir con indonesio moderno estándar.
+- Archivo: 70 páginas, 13,54 MB; se limita la adquisición a páginas 5–15 con OCR Tesseract `ind`, límite 20 MiB.
+- La página de derechos se fija en la revisión Commons `oldid=1019942427`; el hash SHA-256 del archivo se registra tras la adquisición y validación, sin guardar el texto fuente.
+
+**Estado:** añadido a la allowlist y al adaptador de escaneos indonesios; todavía no se contabiliza como adquirido o entrenado hasta completar el próximo ciclo.

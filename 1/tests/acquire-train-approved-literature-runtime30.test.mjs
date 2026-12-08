@@ -120,6 +120,9 @@ test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTT
  assert.equal(args[args.indexOf("--proto")+1],"=https");
  assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
  assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
+ const largeArgs=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf","/tmp/runtime30-large.pdf",60*1024*1024);
+ assert.equal(largeArgs[largeArgs.indexOf("--max-time")+1],"120");
+ assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"360");
  assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
 });
@@ -237,7 +240,11 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":16,"commons-public-domain-scan":2});
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":16,"commons-public-domain-scan":3});
+ const manoesia=registry.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
+ assert.equal(manoesia.maxBytes,20*1024*1024);
+ assert.deepEqual(manoesia.pdfPageRange,{from:5,to:15});
+ assert.equal(manoesia.sourceVariety,"Peranakan Indonesian (historical spelling; 1930)");
  const hidoep=registry.sources.find(source=>source.sourceId==="commons-id-hidoep-1940");
  assert.equal(hidoep.maxBytes,60*1024*1024);
  assert.deepEqual(hidoep.pdfPageRange,{from:10,to:20});
