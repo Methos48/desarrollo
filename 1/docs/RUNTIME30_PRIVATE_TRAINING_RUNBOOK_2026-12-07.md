@@ -226,3 +226,10 @@ Auditoría de lectura de `1/data/external-corpus/authorized-literature-sources-v
 - El entrenamiento `48082535729` continúa en paso 11/13. Los pasos 9 y 10 también constan como completados; 12 y 13 siguen pendientes. Sigue sin haber artefactos.
 - El intento más reciente de obtener los logs devuelve de nuevo `BlobNotFound`; el estado no ofrece evidencia suficiente para atribuir un bloqueo al código de adquisición. El límite del paso 11 es de 75 minutos, por lo que se espera el desenlace de ese límite antes de alterar la ruta de ejecución.
 - La ejecución posterior `48084569043` permanece pendiente detrás de la concurrencia exclusiva.
+
+## Ajuste de velocidad del primer ciclo — 2026-12-08
+
+- En el commit `3320b278dc1ace4efc480edb6edb06d6f729c1cd` se redujo el presupuesto automático de adquisición/entrenamiento de `60.000` a `20.000` puntos de código Unicode por idioma (600.000 total para 30 idiomas). La selección manual de 4.000, 20.000, 60.000 y 120.000 permanece disponible. El objetivo es completar primero una pasada real y reanudable con menos tiempo de CPU; no se declara menor o mayor comprensión por el tamaño del lote.
+- La ejecución nueva asociada al commit es `48087248561`, estado `queued`, porque la concurrencia de entrenamiento sigue reservada por `48082535729`.
+- A la última consulta, el run `48082535729` continúa en `in_progress` con paso 11 activo y metadatos sin actualizar desde `14:37:57Z`; el endpoint de logs devuelve `BlobNotFound`. No existe evidencia suficiente para conocer su punto interno ni para declarar entrenamiento completado. No se alteraron los motores ni la allowlist durante esa ejecución.
+- Las verificaciones del commit anterior `10400fbbc116b5bbb48dc679c2ea510d7e7bbc21` concluyeron correctamente en los cuatro bloques; esa aprobación valida el código, no acredita obras adquiridas ni entrenamiento efectivo.
