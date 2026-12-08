@@ -1,4 +1,4 @@
-name: RUNTIME-30 authorized training with public checkpoints
+name: RUNTIME-30 authorized training with private encrypted checkpoints
 
 on:
   push:
@@ -25,7 +25,7 @@ on:
           - "120000"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: runtime30-authorized-public-training-${{ github.ref }}
@@ -36,8 +36,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      GITHUB_TOKEN: ${{ github.token }}
-      GITHUB_REPOSITORY: ${{ github.repository }}
+      RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
+      RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
+      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -68,4 +69,4 @@ jobs:
           tesseract --list-langs | grep -Fx ind
       - name: Acquire approved sources, train engines, publish public checkpoint, and verify recovery
         working-directory: 1
-        run: node scripts/run-runtime30-public-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
+        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
