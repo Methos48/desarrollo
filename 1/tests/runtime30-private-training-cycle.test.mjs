@@ -158,6 +158,7 @@ test("falls back to encrypted Actions cache on private-store authorization failu
       pullImpl: unauthorized, pushImpl: unauthorized, trainImpl: train,
     });
     assert.equal(first.checkpointPersistence.storageFallback, "encrypted-actions-cache");
+    assert.equal(first.checkpointPersistence.storageFallbackReason, "remote-push-http-401");
     assert.equal(first.checkpointPersistence.destinationPrivacyVerifiedByStore, false);
     assert.equal(first.checkpointPersistence.roundTripVerified, true);
     const cachedEnvelope = await readFile(cachePath, "utf8");
@@ -168,6 +169,7 @@ test("falls back to encrypted Actions cache on private-store authorization failu
     });
     assert.equal(second.checkpointPersistence.mode, "resumed-and-replaced");
     assert.equal(second.checkpointPersistence.storageFallback, "encrypted-actions-cache");
+    assert.equal(second.checkpointPersistence.storageFallbackReason, "remote-push-http-401");
     assert.equal(second.checkpointPersistence.roundTripVerified, true);
     assert.equal(generation, 2);
   } finally {

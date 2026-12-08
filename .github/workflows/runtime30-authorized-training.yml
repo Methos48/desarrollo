@@ -29,9 +29,9 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
-  # The previous ephemeral run cannot persist learning; replace it so the resumable
-  # private-checkpoint workflow can start immediately instead of waiting up to 180 min.
-  cancel-in-progress: false
+  # A newer main commit supersedes stale acquisition runs. The encrypted Actions
+  # cache is restored by prefix, so completed checkpoints survive cancellation.
+  cancel-in-progress: true
 
 jobs:
   verify-and-train:

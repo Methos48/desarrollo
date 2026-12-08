@@ -121,3 +121,11 @@ Una allowlist con fuentes registradas no equivale a archivos descargados. Una ad
 - `variant-neural-training-skipped` significa que no hubo documentos para una variante exacta; no se debe interpretar como un modelo entrenado.
 - `specialist-corpus-training-completed` solo se emite después de un entrenamiento/reconstrucción real. La reutilización emite `specialist-corpus-checkpoint-reused` y `specialist-corpus-checkpoint-ready`, nunca un evento de entrenamiento completado.
 - En el informe, `specialistCorpusPretrainingTrained` es falso cuando se reutiliza sin cambios; `specialistCorpusCheckpointReused` queda verdadero. El total de documentos históricos del checkpoint no se presenta como documentos entrenados en el ciclo actual.
+
+
+### Diagnóstico de almacenamiento alternativo
+
+- Si el almacenamiento privado remoto responde con HTTP 401, 403 o 404 y se activa la caché cifrada de Actions, el informe conserva una razón sanitizada: `remote-pull-http-<status>` o `remote-push-http-<status>`.
+- La razón no contiene URLs, tokens, respuestas del proveedor ni datos del corpus. Permite distinguir un problema de lectura remota de uno de escritura remota.
+- Una caché cifrada con round-trip verificado sigue siendo un fallback temporal; no se debe presentar como persistencia en el repositorio privado.
+- Una ejecución nueva en `main` cancela una ejecución de entrenamiento anterior del mismo grupo. El último checkpoint cifrado ya guardado en caché se recupera por prefijo; el trabajo no persistido de una ejecución cancelada se vuelve a procesar.

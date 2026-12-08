@@ -107,12 +107,18 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
   const setMode = dependencies.chmodImpl ?? chmod;
   const remotePull = dependencies.pullImpl ?? pullRuntime30Checkpoint;
   const remotePush = dependencies.pushImpl ?? pushRuntime30Checkpoint;
-  const isRemoteAuthorizationFailure = error => /HTTP (?:401|403|404)\b/u.test(String(error?.message ?? error));
-  const pullLocalCache = async ({ outputPath }) => {
+  const remoteAuthorizationStatus = error => {
+    const match = /HTTP (401|403|404)\b/u.exec(String(error?.message ?? error));
+    return match ? Number(match[1]) : null;
+  };
+  const pullLocalCache = async ({ outputPath, fallbackReason = null }) => {
     if (!config.cachePath) throw new Error("No local encrypted checkpoint cache is configured.");
     let metadata;
     try { metadata = await lstat(config.cachePath); }
-    catch (error) { if (error?.code === "ENOENT") return Object.freeze({ found: false }); throw error; }
+    catch (error) {
+      if (error?.code === "ENOENT") return Object.freeze({ found: false, source: "none", fallbackReason });
+      throw error;
+    }
     if (!metadata.isFile() || metadata.isSymbolicLink()) {
       fail("Local checkpoint cache must be a regular non-symlink file.", "CHECKPOINT_CACHE_FILE_INVALID");
     }
@@ -121,9 +127,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     await write(outputPath, plaintext, { encoding: "utf8", flag: "wx", mode: 0o600 });
     await setMode(outputPath, 0o600);
     const bytes = Buffer.from(plaintext, "utf8");
-    return Object.freeze({ found: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, source: "encrypted-actions-cache" });
+    return Object.freeze({ found: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, source: "encrypted-actions-cache", fallbackReason });
   };
-  const pushLocalCache = async ({ inputPath }) => {
+  const pushLocalCache = async ({ inputPath, fallbackReason = null }) => {
     if (!config.cachePath) throw new Error("No local encrypted checkpoint cache is configured.");
     const plaintext = await read(inputPath, "utf8");
     const encrypted = encryptRuntime30Checkpoint(plaintext, config.encodedKey);
@@ -139,20 +145,22 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       throw error;
     }
     const bytes = Buffer.from(plaintext, "utf8");
-    return Object.freeze({ uploaded: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, destination: "encrypted-actions-cache" });
+    return Object.freeze({ uploaded: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, destination: "encrypted-actions-cache", fallbackReason });
   };
   const pull = async args => {
     try { return await remotePull({ ...args, url: config.url, token: config.token, key: config.encodedKey }); }
     catch (error) {
-      if (!config.cachePath || !isRemoteAuthorizationFailure(error)) throw error;
-      return pullLocalCache(args);
+      const status = remoteAuthorizationStatus(error);
+      if (!config.cachePath || status === null) throw error;
+      return pullLocalCache({ ...args, fallbackReason: "remote-pull-http-" + status });
     }
   };
   const push = async args => {
     try { return await remotePush({ ...args, url: config.url, token: config.token, key: config.encodedKey }); }
     catch (error) {
-      if (!config.cachePath || !isRemoteAuthorizationFailure(error)) throw error;
-      return pushLocalCache(args);
+      const status = remoteAuthorizationStatus(error);
+      if (!config.cachePath || status === null) throw error;
+      return pushLocalCache({ ...args, fallbackReason: "remote-push-http-" + status });
     }
   };
   const train = dependencies.trainImpl ?? runEncryptedApprovedTraining;
@@ -215,6 +223,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
         encryption: "AES-256-GCM",
         keyDerivation: config.keySource,
         storageFallback: persisted.destination === "encrypted-actions-cache" ? "encrypted-actions-cache" : "private-github-repository",
+        storageFallbackReason: persisted.fallbackReason ?? verified.fallbackReason ?? previous.fallbackReason ?? null,
         destinationPrivacyVerifiedByStore: persisted.destination !== "encrypted-actions-cache",
         persisted: true,
         roundTripVerified: true,
