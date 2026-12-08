@@ -139,3 +139,33 @@ El código rechaza repositorios públicos y el propio repositorio Methos48/desar
 - La existencia de un checkpoint persistido permite acumular entrenamiento autosupervisado; no demuestra por sí sola comprensión semántica. Se mantienen las métricas de evaluación independiente por idioma y dimensión como criterio separado.
 
 Esta sección prevalece sobre la descripción anterior que calificaba el flujo efímero como mecanismo operativo vigente.
+
+
+## Diagnóstico operativo más reciente — 2026-12-08 (run #47993878091)
+
+Esta actualización prevalece sobre los estados anteriores de entrenamiento.
+
+- HEAD ejecutado: `f9a8b91c7ab5eb94d11044577bef585a58a2b9dd`.
+- Verificación completa de código #47993535128: **success**.
+- Entrenamiento privado incremental #47993878091: **failure** en el paso de inicio del ciclo, antes de descargar corpus o entrenar.
+- La auditoría de allowlist CC0/dominio público, build, pruebas de motores/integración y pruebas de checkpoints terminaron correctamente. Las pruebas específicas de checkpoint fueron **11/11**.
+- El ejecutor informó `ENCRYPTION_KEY_MISSING`: `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` no coincide con una clave Base64 canónica de 32 bytes. La variable llegó enmascarada a Actions, pero el programa rechazó su formato. No se puede inferir ni inspeccionar el valor desde esta sesión.
+- En consecuencia, para esta ejecución: fuentes descargadas = 0 acreditadas; motores entrenados = 0 acreditados; checkpoint nuevo persistido = no.
+
+### Corrección requerida para desbloquear el entrenamiento
+
+En Windows PowerShell, generar localmente una clave aleatoria nueva de 32 bytes y codificarla en Base64:
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+```
+
+Copiar la salida completa (44 caracteres, normalmente terminada en `=`) directamente al valor del secreto `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` en **Settings → Secrets and variables → Actions** de `Methos48/desarrollo`. No añadir comillas, espacios, prefijos ni saltos de línea. No pegar la clave en el chat ni en archivos del repositorio. Guardar una copia segura: perderla vuelve irrecuperables los checkpoints cifrados previos.
+
+Mantener `RUNTIME30_CHECKPOINT_STORE_URL` y `RUNTIME30_CHECKPOINT_STORE_TOKEN` como secretos independientes. No regenerar la clave si ya existe un checkpoint cifrado que deba conservarse, salvo que se acepte perder acceso a ese checkpoint.
+
+Después de corregir el secreto, volver a ejecutar **RUNTIME-30 authorized corpus training (resumable private encrypted checkpoints)** en `main`. El job debe pasar el preflight, adquirir fuentes, entrenar y confirmar la persistencia cifrada antes de contar cualquier avance de aprendizaje.
+
+No se modificó la allowlist ni se relajaron las reglas CC0/dominio público. No se declara entrenamiento real ni comprensión 30/30 hasta disponer de los reportes de ejecución y evaluación.
