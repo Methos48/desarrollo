@@ -51,13 +51,13 @@ test("pins the audited exact-locale allowlist coverage so base-language fallback
     "en-CA", "en-GB", "en-US", "es", "es-ES", "es-MX", "fa", "fr", "fr-CA",
     "fr-FR", "he", "hi", "id", "it", "ja", "ko", "nl", "no", "pl", "pt",
     "pt-BR", "pt-PT", "ro", "ru", "sv", "sv-SE", "ta", "th", "tr", "uk",
-    "ur", "vi", "zh-CN", "zh-Hans", "zh-Hant", "nb-NO", "nn-NO"
+    "ur", "vi", "zh-CN", "zh-Hans", "zh-Hant", "nb-NO", "nn-NO", "id-ID"
   ].sort();
   assert.deepEqual(covered, expectedCovered);
-  assert.equal(report.exactSourceCoveredTags, 47);
-  assert.equal(report.exactSourceMissingTags, 50);
-  assert.equal(report.variantsWithExactAuthorizedSources, 18);
-  assert.equal(report.variantsMissingExactAuthorizedSources, 49);
+  assert.equal(report.exactSourceCoveredTags, 48);
+  assert.equal(report.exactSourceMissingTags, 49);
+  assert.equal(report.variantsWithExactAuthorizedSources, 19);
+  assert.equal(report.variantsMissingExactAuthorizedSources, 48);
   for (const unit of report.units) {
     assert.equal(
       unit.acquisitionStatus === "exact-locale-source-allowlisted",
