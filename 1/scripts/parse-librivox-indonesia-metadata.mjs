@@ -50,12 +50,20 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
   if (rows.length < 2 || rows.length - 1 > MAX_ROWS) invalid("Metadata CSV row count is outside the supported range.");
   const header = rows.shift().map(cell => cell.trim().toLowerCase());
   const required = ["path","sentence","reader","language"];
-  if (header.length !== required.length || required.some((name, index) => header[index] !== name)) invalid("Metadata CSV header must be path,sentence,reader,language.");
+  if (header.length !== required.length ||
+      new Set(header).size !== required.length ||
+      required.some(name => !header.includes(name))) {
+    invalid("Metadata CSV header must contain exactly path,language,reader,sentence.");
+  }
+  const column = Object.fromEntries(required.map(name => [name, header.indexOf(name)]));
   const languageRowCounts = Object.create(null), selected = [], seen = new Set();
   for (let index = 0; index < rows.length; index++) {
     const cells = rows[index];
     if (cells.length !== header.length) invalid("Metadata CSV row " + (index + 2) + " has the wrong column count.");
-    const [audioPath, sentence, reader, languageRaw] = cells;
+    const audioPath = cells[column.path];
+    const sentence = cells[column.sentence];
+    const reader = cells[column.reader];
+    const languageRaw = cells[column.language];
     const language = languageRaw.trim().toLowerCase();
     if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
     languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
