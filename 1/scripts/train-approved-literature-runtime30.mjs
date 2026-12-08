@@ -100,6 +100,7 @@ export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockC
  if(!Array.isArray(codePoints)||codePoints.length<4)fail("A split requires at least four code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  const training=[],holdout=[],trainingSegments=[],holdoutSegments=[];
+ let partitionedCodePoints=0;
  for(let block=0;block<blockCount;block++){
   const start=Math.floor(block*codePoints.length/blockCount);
   const end=Math.floor((block+1)*codePoints.length/blockCount);
@@ -107,18 +108,24 @@ export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockC
   const isHoldout=block%holdoutEvery===holdoutEvery-1;
   const target=isHoldout?holdout:training;
   const targetSegments=isHoldout?holdoutSegments:trainingSegments;
-  target.push(...segment);
+  // Append iteratively: avoid argument spreading and temporary flattened/joined
+  // copies when processing the largest approved per-source training samples.
+  for(let index=0;index<segment.length;index++)target.push(segment[index]);
+  partitionedCodePoints+=end-start;
   targetSegments.push(segment);
  }
- if(training.length===0||holdout.length===0||training.length+holdout.length!==codePoints.length)fail("Training/holdout split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
- if(trainingSegments.flat().join("")!==training.join("")||holdoutSegments.flat().join("")!==holdout.join(""))fail("Training/holdout segment boundaries are inconsistent.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const trainingSegmentCodePoints=trainingSegments.reduce((total,segment)=>total+segment.length,0);
+ const holdoutSegmentCodePoints=holdoutSegments.reduce((total,segment)=>total+segment.length,0);
+ if(training.length===0||holdout.length===0||training.length+holdout.length!==codePoints.length||
+    partitionedCodePoints!==codePoints.length||trainingSegmentCodePoints!==training.length||
+    holdoutSegmentCodePoints!==holdout.length)fail("Training/holdout split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  return Object.freeze({
   training:Object.freeze(training),holdout:Object.freeze(holdout),
   trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),
   trainingCodePoints:training.length,holdoutCodePoints:holdout.length,blockCount,holdoutEvery
  });
 }
-function sourceMetadata(source,acquired){
+function countUnicodeCodePoints(value){\n let count=0;\n for(const _point of value)count++;\n return count;\n}\nfunction sourceMetadata(source,acquired){
  return {
   languageBase:source.languageBase,
   iso6393:source.iso6393,
@@ -175,7 +182,7 @@ export function summarizeRuntime30VariantNeuralDocuments(documents){
   const entry=locales.get(document.languageTag)??{sources:new Set(),documentCount:0,codePointsUsed:0};
   entry.sources.add(document.sourceId);
   entry.documentCount++;
-  entry.codePointsUsed+=Array.from(document.text).length;
+  entry.codePointsUsed+=countUnicodeCodePoints(document.text);
   locales.set(document.languageTag,entry);
  }
  return Object.freeze([...locales.entries()]
@@ -350,7 +357,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const license=source.workLicense;
    if(typeof license!=="string"||license.length===0)fail("Per-work source license missing.","SOURCE_LICENSE_MISSING");
    if(acquired.license!==license)fail("Acquired text license does not match the exact per-work allowlist license for "+source.sourceId,"SOURCE_ACQUIRED_LICENSE_MISMATCH");
-   const sampleCodePoints=Array.from(sample).length;
+   const sampleCodePoints=countUnicodeCodePoints(sample);
    if(sampleCodePoints<MIN_SOURCE_CODE_POINTS||sampleCodePoints>maxCodePoints||acquired.sampledCodePoints!==sampleCodePoints)fail("Sample length or provenance count mismatch for "+source.languageBase,"SOURCE_SAMPLE_SIZE_INVALID");
    const sampleHash=sha256(new TextEncoder().encode(sample));
    const languageSampleHashes=sampleHashesByLanguage.get(source.languageBase)??new Set();
