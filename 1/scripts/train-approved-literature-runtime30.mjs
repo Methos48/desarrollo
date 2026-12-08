@@ -825,11 +825,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   rawTextStored:false,
   rawTextPrinted:false
  };
+ dependencies.onProgress?.(Object.freeze({event:"runtime-engine-validation-started",baseLanguageCount:EXPECTED_LANGUAGES.length,variantNeuralCount:variantNeuralTrainingSummary.languagesTrained,variantSpecialistCount:variantSpecialistTrainingSummary.languagesTrained}));
  const runtimeProfileChecks=[];
  const runtimeEngineBundleChecks=[];
  const runtimeVariantNeuralChecks=[];
  const runtimeVariantSpecialistChecks=[];
  for(const languageBase of EXPECTED_LANGUAGES){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-base-language-probe-started",languageBase}));
   const probeText=probeSamples.get(languageBase);
   if(typeof probeText!=="string"||probeText.length===0)fail("Missing transient runtime probe for "+languageBase,"RUNTIME_PROFILE_PROBE_MISSING");
   const result=runtimeProbe({
@@ -894,8 +896,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    specialistLayerStatuses,
    reconciliationStatus:engineResult.reconciliation.status
   });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-base-language-probe-completed",languageBase,executedEngines:engineResult.executedEngines.length,evidenceCount:engineResult.evidence.length}));
  }
  for(const exactLocaleTag of variantNeuralCheckpoint?.languageTags??[]){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-neural-probe-started",languageTag:exactLocaleTag}));
   const resolution=resolveLanguageTag(exactLocaleTag);
   if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
    fail("Regional neural checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_NEURAL_TAG_INVALID");
@@ -927,9 +931,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    engineVersion:neuralEvidence.engineVersion,
    provenance:neuralEvidence.provenance
   });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-neural-probe-completed",languageTag:exactLocaleTag}));
  }
  
 for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-specialist-probe-started",languageTag:exactLocaleTag}));
   const resolution=resolveLanguageTag(exactLocaleTag);
   if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
    fail("Regional specialist checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_SPECIALIST_TAG_INVALID");
@@ -965,6 +971,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    holdoutProbeCodePoints:Array.from(probeText.slice(0,1500)).length,
    executedEngines:engineResult.executedEngines
   });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-specialist-probe-completed",languageTag:exactLocaleTag}));
  }
  const runtimeVariantSpecialistLanguagesVerified=runtimeVariantSpecialistChecks.length;
  if(runtimeVariantSpecialistLanguagesVerified!==variantSpecialistTrainingSummary.languagesTrained)
@@ -1194,7 +1201,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    "Exact-locale neural checkpoints are trained separately from the 30-language base checkpoint and are selected by runtime inference only for their exact canonical locale tags, with internal within-work holdout routing probes; they are not independently validated and these probes do not establish linguistic accuracy."
   ]
  };
+ dependencies.onProgress?.(Object.freeze({event:"training-report-serialization-started",sourceCount:sourceRows.length,languageCount:report.languagesTrained}));
  const reportJson=JSON.stringify(report,null,2)+"\n";
+ dependencies.onProgress?.(Object.freeze({event:"training-report-serialization-completed",reportBytes:Buffer.byteLength(reportJson,"utf8")}));
  const outputEntries=[
   {target:outputPath,content:profileJson},
   {target:neuralCheckpointPath,content:neuralCheckpointJson},
@@ -1204,7 +1213,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   {target:checkpointBundlePath,content:checkpointBundleJson},
   {target:reportPath,content:reportJson}
  ];
+ dependencies.onProgress?.(Object.freeze({event:"private-training-output-transaction-started",artifactCount:outputEntries.length,totalBytes:outputEntries.reduce((sum,item)=>sum+Buffer.byteLength(item.content,"utf8"),0)}));
  await writePrivateFilesTransaction(outputEntries,overwrite,dependencies);
+ dependencies.onProgress?.(Object.freeze({event:"private-training-output-transaction-completed",artifactCount:outputEntries.length}));
  return {
   status:report.status,
   trainingKind:report.trainingKind,
@@ -1307,7 +1318,7 @@ async function main(){
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
  main().catch(error=>{
-  process.stderr.write(JSON.stringify({code:error?.code??"runtime30-training-error",message:String(error?.message??error)})+"\n");
+  process.stderr.write(JSON.stringify({code:error?.code??"runtime30-training-error",message:String(error?.message??error),stack:String(error?.stack??"").split("\n").slice(0,16).join("\n")})+"\n");
   process.exitCode=1;
  });
 }

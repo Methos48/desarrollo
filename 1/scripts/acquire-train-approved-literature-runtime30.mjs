@@ -11,7 +11,7 @@ import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./ex
 import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
-export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=90_000;
+export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=120_000;
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
   return await execute(command,args,{...options,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
@@ -494,7 +494,7 @@ async function acquireIndonesian(source,deps){
   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
   if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
-  await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","140","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
+  await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","100","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
   const textPages=new Array(images.length);let cursor=0;

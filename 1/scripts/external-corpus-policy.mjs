@@ -185,7 +185,7 @@ export function assertApprovedTestValidationSource(source) {
         source.rightsJurisdiction !== "Indonesia" ||
         source.publicationYear !== 1918 || source.author !== "Merari Siregar" ||
         source.authorDeathYear !== 1941 || source.sourceUrl !== INDONESIAN_SOURCE_URL ||
-        source.pdfPageRange?.from !== 15 || source.pdfPageRange?.to !== 45 ||
+        source.pdfPageRange?.from !== 15 || source.pdfPageRange?.to !== 22 ||
         source.ocrLanguage !== "ind" ||
         source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Si_Djamin_dan_si_Djohan.pdf" ||
         source.authorProofUrl !== "https://id.wikisource.org/wiki/Pengarang:Merari_Siregar" ||

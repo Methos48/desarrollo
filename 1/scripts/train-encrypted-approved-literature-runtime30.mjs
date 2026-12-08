@@ -178,6 +178,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     process.stderr.write(JSON.stringify({
       code: error?.code ?? "runtime30-encrypted-training-error",
       message: String(error?.message ?? error),
+      stack: String(error?.stack ?? "").split("\n").slice(0, 16).join("\n"),
     }) + "\n");
     process.exitCode = 1;
   });

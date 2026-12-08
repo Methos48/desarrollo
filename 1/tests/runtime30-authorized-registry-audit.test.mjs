@@ -17,6 +17,14 @@ test("current allowlist has complete 30-language coverage and item-level provena
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
 });
 
+test("Indonesian OCR acquisition is bounded to a fast, validated page window", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const source = registry.sources.find(item => item.sourceId === "commons-id-si-djamin-dan-si-djohan-1918");
+  assert.ok(source);
+  assert.deepEqual(source.pdfPageRange, {from:15,to:22});
+  assert.equal(source.ocrLanguage, "ind");
+});
+
 test("expanded European Gutenberg sources are individually pinned", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
