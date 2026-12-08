@@ -21,8 +21,25 @@ test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
  assert.equal(resolveRetryAfterMilliseconds("Tue, 08 Dec 2026 00:00:05 GMT",now),5000);
  assert.equal(resolveRetryAfterMilliseconds("120",now),30000);
  assert.equal(resolveRetryAfterMilliseconds("-1",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("+1",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("-0.5",now),null);
  assert.equal(resolveRetryAfterMilliseconds("not-a-date",now),null);
  assert.equal(resolveRetryAfterMilliseconds("0",now),0);
+});
+
+test("invalid signed Retry-After values use the bounded exponential fallback",async()=>{
+ let calls=0;const delays=[];
+ await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","invalid retry-after fixture",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return calls===1
+    ?{ok:false,status:429,headers:{get:name=>name==="retry-after"?"-1":null}}
+    :{ok:true,status:200,url:"https://raw.githubusercontent.com/owner/repo/file.txt",arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ });
+ assert.equal(calls,2);
+ assert.deepEqual(delays,[250]);
 });
 
 test("transient HTTP retries honor Retry-After but retain bounded fallback backoff",async()=>{
