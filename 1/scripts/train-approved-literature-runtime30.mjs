@@ -4,7 +4,7 @@ import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,RUNTIME30_SPECIALIST_CORPUS_SCHEMA,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -375,7 +375,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      !Array.isArray(previousCheckpointBundle.statisticalProfile?.languages)||
      previousCheckpointBundle.statisticalProfile.languages.length!==30||
      !previousCheckpointBundle.neuralCheckpoint||
-     previousCheckpointBundle.specialistCheckpoint?.schema!=="runtime30-specialist-corpus-pretraining/1.4.0"||
+     !["runtime30-specialist-corpus-pretraining/1.4.0",RUNTIME30_SPECIALIST_CORPUS_SCHEMA].includes(previousCheckpointBundle.specialistCheckpoint?.schema)||
      previousCheckpointBundle.specialistCheckpoint?.languagesTrained!==30||
      previousCheckpointBundle.specialistCheckpoint?.layersTrained?.length!==9)fail("Private checkpoint bundle schema or required engine snapshots are invalid.","CHECKPOINT_BUNDLE_INVALID");
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(JSON.stringify(previousCheckpointBundle.neuralCheckpoint));
@@ -686,7 +686,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  variantNeuralTrainingDocuments.length=0;
  variantNeuralHoldoutDocuments.length=0;
  const previousSpecialistLedger=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
- const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&previousSpecialistLedger.size===currentSourceVersionIds.size&&[...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
+ const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&
+  previousCheckpointBundle.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA&&
+  previousSpecialistLedger.size===currentSourceVersionIds.size&&
+  [...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
  let specialistCorpusCheckpoint;
  let specialistTrainingMode;
  let specialistDuplicateSegmentsSkipped=0;
