@@ -92,9 +92,8 @@ test("the expandable training registry covers all 30 languages and permitted sou
   assert.equal(assertApprovedTestValidationSource(manoesia), true);
   assert.throws(() => assertApprovedTestValidationSource({...manoesia,rightsProofUrl:"https://example.invalid/File:Manoesia.pdf"}), {code:"SOURCE_NOT_ALLOWLISTED"});
   const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
-  assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
-  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
   assert.equal(hidoep.title, "Hidoep");
+  assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
   assert.equal(hidoep.sourceVariety, "Peranakan Indonesian (historical spelling; 1940)");
   assert.equal(hidoep.expectedFileSha1, "3d40396c16e804d4d529720e7444195cc5ed9e74");
   assert.equal(hidoep.expectedFileBytes, 51338543);

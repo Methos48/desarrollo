@@ -247,7 +247,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(manoesia.sourceVariety,"Peranakan Indonesian (historical spelling; 1930)");
  const hidoep=registry.sources.find(source=>source.sourceId==="commons-id-hidoep-1940");
  assert.equal(hidoep.maxBytes,60*1024*1024);
- assert.deepEqual(hidoep.pdfPageRange,{from:10,to:20});
+ assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
  assert.equal(hidoep.expectedFileBytes,51338543);
  assert.equal(hidoep.sourceVariety,"Peranakan Indonesian (historical spelling; 1940)");
  for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
