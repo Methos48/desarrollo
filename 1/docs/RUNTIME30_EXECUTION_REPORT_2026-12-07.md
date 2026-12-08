@@ -579,3 +579,28 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - El muestreo equilibrado iguala el techo de puntos de código por idioma, pero no iguala diversidad de autores, géneros, períodos, registros o variedades.
 - Prioridad de ampliación de fuentes: turco y checo primero; después idiomas con cuatro fuentes. No se añade un corpus grande sin verificar licencia, procedencia por obra, filtros de privacidad, formato y coste de ingestión.
 - Esta auditoría cuenta entradas del registro; no afirma que las 152 fuentes ya hayan sido descargadas o entrenadas en el ciclo #110.
+
+
+## Incidencia de adquisición OCR y corrección — 2026-12-08
+
+### Evidencia del ciclo #110
+
+- El ciclo privado #110 terminó en **failure** durante adquisición, no durante compilación ni entrenamiento.
+- El log confirma **151 de 152 fuentes adquiridas**, con al menos una fuente válida en **30/30 idiomas**.
+- Única fuente fallida: `commons-id-manoesia-1930` (indonesio), código `SOURCE_OCR_TIMEOUT`, tiempo total de espera/proceso 510.146 ms. El timeout de una herramienta Tesseract abortó el lote completo aunque el resto de fuentes ya se había adquirido.
+- No se completó el entrenamiento ni se guardó un nuevo checkpoint a partir de ese lote. No contar #110 como entrenamiento completado.
+
+### Correcciones incorporadas en main
+
+- `SOURCE_OCR_TIMEOUT` ahora puede ponerse en cuarentena únicamente cuando procede de una fuente allowlisted de tipo `commons-public-domain-scan` del idioma indonesio. No se relajan controles de licencia, hashes, formato, identidad de obra ni errores permanentes.
+- El validador de fallos del entrenador aplica la misma restricción por tipo de fuente e idioma; las regresiones comprueban que el mismo código no se acepte para fuentes textuales ni para idiomas distintos.
+- Se acotó el OCR de `Manoesia` a las páginas 5–10 (antes 5–15) para reducir el coste de la próxima adquisición; el archivo PDF y sus pruebas de derechos/hash permanecen fijados.
+- El presupuesto automático pasó de 4.000 a **20.000 puntos de código por idioma**, distribuido entre sus fuentes autorizadas. El presupuesto neuronal global sigue limitado por su propia política; el aumento amplía principalmente los datos disponibles para perfiles estadísticos y preentrenamiento especialista.
+- El workflow de entrenamiento automático y el valor predeterminado del CLI quedaron alineados en 20.000; el modo manual conserva las opciones 4.000/20.000/60.000/120.000.
+- La fuente OCR que falle queda registrada como fallo de fuente y se reintentará en ciclos futuros; no se declara adquirida ni entrenada.
+
+### Verificación
+
+- [RUNTIME-30 verification #308](https://github.com/Methos48/desarrollo/actions/runs/48057289997): cuatro jobs success; **610 pruebas aprobadas, 0 fallidas** para la corrección de cuarentena OCR, el nuevo presupuesto predeterminado y las regresiones asociadas.
+- La reducción del rango de páginas de `Manoesia` y su expectativa de test se verifican en [RUNTIME-30 verification #309](https://github.com/Methos48/desarrollo/actions/runs/48057460766), en curso al registrar esta nota.
+- Próximo entrenamiento privado: [run #48057431631](https://github.com/Methos48/desarrollo/actions/runs/48057431631), pendiente. Debe comprobarse que adquiere las fuentes restantes, procesa el corpus, entrena los motores y persiste el checkpoint cifrado antes de declarar éxito.
