@@ -59,9 +59,20 @@ jobs:
         working-directory: 1
         run: npm run test:runtime30:engines
       - name: Install and verify PDF and Indonesian OCR tools
+        timeout-minutes: 12
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind
+          set -euo pipefail
+          missing=0
+          command -v pdfinfo >/dev/null 2>&1 || missing=1
+          command -v pdftoppm >/dev/null 2>&1 || missing=1
+          command -v tesseract >/dev/null 2>&1 || missing=1
+          if command -v tesseract >/dev/null 2>&1; then
+            tesseract --list-langs 2>/dev/null | grep -Fxq ind || missing=1
+          fi
+          if [ "$missing" -eq 1 ]; then
+            sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25
+            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind
+          fi
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
