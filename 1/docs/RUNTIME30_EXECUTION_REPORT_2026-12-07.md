@@ -540,3 +540,20 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Se elevó el esquema de perfiles especialistas a `runtime30-specialist-corpus-pretraining/1.5.0`.
 - Las regresiones cubren los 30 idiomas, las tres escrituras sin espacios, las vocales combinantes tailandesas y la nueva estrategia declarada.
 - Verificación de estos commits: workflow #291/#292 pendiente al momento de esta actualización. No declarar las pruebas aprobadas hasta que finalicen.
+
+
+## Verificación integral posterior — RUNTIME-30 #295 (2026-12-08)
+
+- Commit evaluado: `a869b0897f5ed2236d7eadcff6bb340005b8d3b0`.
+- Ejecución: [RUNTIME-30 verification #295](https://github.com/Methos48/desarrollo/actions/runs/48055218264), conclusión **success**.
+- Los cuatro grupos terminaron correctamente: motores estadístico/neural/especialista/checkpoints; cobertura de fuentes; morfología/sintaxis/semántica/pragmática/integración; adquisición y ledger.
+- Logs TAP: **601 pruebas aprobadas, 0 fallidas** (310 integración/capas, 167 motores y checkpoints, 7 cobertura, 117 adquisición/ledger).
+- La prueba incluye el esquema especialista `1.5.0`, bigramas contextuales para zh/ja/th, marcas combinantes tailandesas y reconstrucción de checkpoints especialistas antiguos.
+- Esto demuestra build y regresiones técnicas del código. No equivale a gold validation ni a comprensión aceptada.
+
+## Entrenamiento privado en curso — RUNTIME-30 authorized training #110
+
+- Ejecución: [workflow #48055218085](https://github.com/Methos48/desarrollo/actions/runs/48055218085).
+- Auditoría CC0/dominio público, build, suite de motores/integración/checkpoints, instalación/verificación OCR, ciclo de cifrado de checkpoints y restauración del checkpoint cache: **success**.
+- El paso de adquisición de corpus y entrenamiento multi-motor está **in_progress**; la persistencia del checkpoint y la comprobación final de ausencia de texto plano todavía están pendientes.
+- Hasta que finalice, no afirmar que se adquirieron todas las fuentes ni que se completó un nuevo entrenamiento.
