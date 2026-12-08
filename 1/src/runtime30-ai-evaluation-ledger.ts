@@ -4,7 +4,7 @@
  */
 import { LANGUAGE_CATALOG } from "./language-catalog.js";
 
-export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.2.0" as const;
+export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.3.0" as const;
 export const RUNTIME30_AI_EVALUATION_DIMENSIONS = [
   "morphology", "syntax", "semantics", "pragmatics", "integration", "robustness",
 ] as const;
@@ -139,10 +139,10 @@ function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
 }
 
 function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
-  // Internal AI evaluation does not depend on external human reviewers.
-  // Optional annotations are validated when supplied, but never gate acceptance.
+  // A model cannot validate its own linguistic correctness. Every passing cell
+  // needs recorded double annotation by two distinct reviewers and adjudication.
   return item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
-    item.sourceClass !== "real-unannotated" &&
+    item.sourceClass !== "real-unannotated" && hasVerifiedHumanAnnotation(item) &&
     item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
     item.technicalCiStatus === "passed";
 }
@@ -221,11 +221,10 @@ export function createRuntime30AIEvaluationReport(
     const eligiblePassingCases = selected.filter(isEligiblePassingCase).length;
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
-    // Contract fixtures and unannotated real text can exercise the pipeline,
-    // but cannot establish linguistic correctness. Project/AI originals count
-    // for internal evaluation when implementation, execution and CI evidence pass.
-    // Authorized external cases additionally require validated rights provenance.
-    // Human double annotation is optional corroborating evidence, not a gate.
+    // Contract fixtures, unannotated real text and model-authored cases can
+    // exercise the pipeline, but cannot establish linguistic correctness.
+    // Every eligible pass requires verified double-review and resolved adjudication;
+    // authorized external cases additionally require validated rights provenance.
     const passingCells = new Set(selected.filter(isEligiblePassingCase)
       .map(item => item.dimension + ":" + item.scenario));
     const missingCells = REQUIRED_CELLS.filter(cell => !passingCells.has(cell));

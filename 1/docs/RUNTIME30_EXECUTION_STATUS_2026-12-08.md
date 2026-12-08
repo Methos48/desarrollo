@@ -625,3 +625,16 @@ Esperar el resultado final del run activo y comprobar: fuentes autorizadas adqui
 - El endpoint de logs del job devuelve `BlobNotFound` (404) repetidamente mientras el job permanece activo; no se puede inspeccionar el progreso interno ni atribuir una causa concreta. Esto no demuestra por sí solo que el proceso esté bloqueado.
 - La siguiente ejecución de entrenamiento `48084569043` permanece `pending` por la concurrencia secuencial configurada. No se ha iniciado una ejecución paralela.
 - Se inspeccionó el código del ciclo: adquisición de fuentes con pool acotado a cuatro, progreso JSON por fuente, validación runtime y entrenamiento estadístico/neural/especializado con el preentrenamiento especializado ejecutándose en paralelo con el neural. No se cambia este pipeline sin un fallo reproducible o métricas finales que justifiquen una modificación.
+
+
+## Corrección crítica del criterio de aceptación lingüística — 2026-12-08
+
+Se detectó y corrigió un falso positivo en `runtime30-ai-evaluation-ledger.ts`: casos de origen `ai-original` o `project-original` podían contar como evidencia lingüística aprobada aunque no tuvieran revisión humana. El modelo no puede validar por sí mismo que su interpretación sea correcta.
+
+Desde el esquema `runtime30-ai-evaluation-ledger/1.3.0`:
+- Cada caso que cubra una celda aprobada debe incluir doble anotación registrada, dos identificadores de revisores distintos, versión de guía y referencia de adjudicación con desacuerdos resueltos.
+- Las pruebas sintéticas, texto real sin anotación y casos escritos por la IA siguen sirviendo para probar el pipeline, pero no suman cobertura lingüística aceptada.
+- La procedencia/licencia exacta sigue siendo obligatoria para casos de corpus externo autorizado.
+- Se actualizaron regresiones para comprobar que 20.000 casos sin revisión no generan ni una celda aceptada, y que la misma cobertura solo se acepta tras revisión doble registrada.
+
+Importante: el ledger valida la estructura y consistencia del registro de revisión; no autentica por sí solo la identidad real de los revisores. La procedencia de los anotadores y las adjudicaciones debe auditarse fuera del runtime. Esta corrección reduce falsos positivos y puede disminuir el porcentaje de aceptación reportado anteriormente; no significa que el motor haya perdido capacidad.

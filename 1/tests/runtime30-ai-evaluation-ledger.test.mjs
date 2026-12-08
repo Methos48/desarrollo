@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
 import {
+  RUNTIME30_AI_EVALUATION_SCHEMA,
   RUNTIME30_AI_EVALUATION_DIMENSIONS,
   RUNTIME30_AI_EVALUATION_SCENARIOS,
   createRuntime30AIEvaluationReport,
@@ -32,7 +33,8 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
     }))
   );
 
-test("catalogs all 30 base languages and their 97 exact tags without inheriting variant acceptance", () => {
+test("uses the independently reviewed evidence ledger schema and catalogs all 30 base languages", () => {
+  assert.equal(RUNTIME30_AI_EVALUATION_SCHEMA, "runtime30-ai-evaluation-ledger/1.3.0");
   const report = createRuntime30AIEvaluationReport([]);
   assert.equal(report.cataloguedLanguages, 30);
   assert.equal(report.cataloguedTags, 97);
@@ -232,32 +234,35 @@ test("indexes large evaluation batches by exact locale without inflating covered
   const english = report.units.find(item => item.languageTag === "en");
   assert.equal(report.caseCount, 20_000);
   assert.equal(english?.cases, 20_000);
-  assert.equal(english?.eligiblePassingCases, 20_000);
-  assert.equal(english?.coveredCells, 1);
+  assert.equal(english?.eligiblePassingCases, 0);
+  assert.equal(english?.coveredCells, 0);
   assert.equal(english?.aiEvaluationStatus, "partial");
   assert.equal(report.pendingTags, 96);
 });
 
-test("AI-authored and project-original cases can establish internal acceptance without external reviewers", () => {
+test("requires independent double-review before any AI-authored or project-original case can establish acceptance", () => {
   for (const sourceClass of ["ai-original", "project-original"]) {
     const unreviewed = completeTagCases("en").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
     const accepted = createRuntime30AIEvaluationReport(unreviewed).units.find(item => item.languageTag === "en");
     assert.equal(accepted?.passedCases, 30);
-    assert.equal(accepted?.eligiblePassingCases, 30);
-    assert.equal(accepted?.coveredCells, 30);
-    assert.equal(accepted?.aiEvaluationStatus, "accepted-internal");
+    assert.equal(accepted?.eligiblePassingCases, 0);
+    assert.equal(accepted?.coveredCells, 0);
+    assert.equal(accepted?.aiEvaluationStatus, "partial");
 
     const reviewed = unreviewed.map((item, index) => ({
       ...item,
       humanAnnotation: {
         reviewerIds: ["reviewer-a", "reviewer-b"],
         guidelineVersion: "runtime30-gold-guidelines/1.0",
-        adjudicationRef: "optional-adjudication:" + index,
+        adjudicationRef: "independent-adjudication:" + index,
         doubleAnnotated: true,
         disagreementsResolved: true,
       },
     }));
-    assert.equal(createRuntime30AIEvaluationReport(reviewed).units.find(item => item.languageTag === "en")?.aiEvaluationStatus, "accepted-internal");
+    const reviewedUnit = createRuntime30AIEvaluationReport(reviewed).units.find(item => item.languageTag === "en");
+    assert.equal(reviewedUnit?.eligiblePassingCases, 30);
+    assert.equal(reviewedUnit?.coveredCells, 30);
+    assert.equal(reviewedUnit?.aiEvaluationStatus, "accepted-internal");
   }
   for (const sourceClass of ["synthetic-contract", "real-unannotated"]) {
     const cases = completeTagCases("es").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
