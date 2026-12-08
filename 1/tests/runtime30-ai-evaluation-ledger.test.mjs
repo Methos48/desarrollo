@@ -238,16 +238,23 @@ test("indexes large evaluation batches by exact locale without inflating covered
   assert.equal(report.pendingTags, 96);
 });
 
-test("AI-authored and project-original cases do not count without independent human annotation", () => {
+test("AI-authored and project-original evaluation can be accepted internally without external human reviewers", () => {
   for (const sourceClass of ["ai-original", "project-original"]) {
     const cases = completeTagCases("en").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
     const unit = createRuntime30AIEvaluationReport(cases).units.find(item => item.languageTag === "en");
     assert.equal(unit?.passedCases, 30);
+    assert.equal(unit?.eligiblePassingCases, 30);
+    assert.equal(unit?.coveredCells, 30);
+    assert.equal(unit?.aiEvaluationStatus, "accepted-internal");
+  }
+  for (const sourceClass of ["synthetic-contract", "real-unannotated"]) {
+    const cases = completeTagCases("es").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
+    const unit = createRuntime30AIEvaluationReport(cases).units.find(item => item.languageTag === "es");
     assert.equal(unit?.eligiblePassingCases, 0);
     assert.equal(unit?.coveredCells, 0);
     assert.equal(unit?.aiEvaluationStatus, "partial");
   }
-  const malformed = completeTagCases("en").map(item => ({
+  const malformed = completeTagCases("de").map(item => ({
     ...item,
     humanAnnotation: { ...item.humanAnnotation, reviewerIds: ["same-reviewer", "same-reviewer"] },
   }));
