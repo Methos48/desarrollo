@@ -88,6 +88,6 @@ test("public training cycle resumes, publishes plaintext checkpoint, and verifie
   assert.equal(result.checkpointPersistence.roundTripVerified,true);
   assert.equal(pullCount,2);
   assert.equal(pushCount,1);
-  assert.equal(resumeSeen,false);
+  assert.equal(resumeSeen,true);
   assert.equal(JSON.parse(stored.toString("utf8")).generation,2);
 });
