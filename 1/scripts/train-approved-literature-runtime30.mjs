@@ -572,9 +572,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   contiguousSequencesPerLanguage:12,
   contextWindowSize:8
  }));
+ const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??NEURAL_MAX_VOCABULARY;
+ const neuralComputeScale=NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
+ const neuralInitialBudget=Math.max(1_200,Math.floor(NEURAL_INITIAL_EXAMPLE_BUDGET*neuralComputeScale));
  const neuralCodePointBudget=previousNeuralCheckpoint
-  ?NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples
-  :NEURAL_INITIAL_EXAMPLE_BUDGET;
+  ?Math.min(NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples,neuralInitialBudget)
+  :neuralInitialBudget;
  const sampledNeural=unseenNeuralDocuments.length>0
   ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget)
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
@@ -594,8 +597,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   });
  neuralTrainingDocuments.length=0;
  selectedNeuralDocuments.length=0;
- const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,neuralHoldoutDocuments);
- const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,neuralHoldoutDocuments);
+ const neuralHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const sampledNeuralHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,neuralHoldoutBudget);
+ dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-source; bounded internal diagnostic"}));
+ const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+ const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  dependencies.onProgress?.(Object.freeze({event:"neural-training-completed",languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood}));
  neuralHoldoutDocuments.length=0;
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
@@ -612,13 +618,17 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    maxVocabulary:1024
   })
   :null;
+ const sampledVariantNeuralHoldout=variantNeuralCheckpoint&&variantNeuralHoldoutDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralHoldoutDocuments,VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET)
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const variantNeuralHoldoutEvaluation=variantNeuralCheckpoint
-  ?evaluateRuntime30NeuralModel(variantNeuralCheckpoint,variantNeuralHoldoutDocuments)
+  ?evaluateRuntime30NeuralModel(variantNeuralCheckpoint,sampledVariantNeuralHoldout.documents)
   :null;
  const variantNeuralVocabularyCoverage=variantNeuralCheckpoint
-  ?evaluateRuntime30NeuralVocabularyCoverage(variantNeuralCheckpoint,variantNeuralHoldoutDocuments)
+  ?evaluateRuntime30NeuralVocabularyCoverage(variantNeuralCheckpoint,sampledVariantNeuralHoldout.documents)
   :null;
  const variantNeuralTrainingSummary={
+  holdoutCodePointsUsed:sampledVariantNeuralHoldout.codePointsUsed,
   languagesTrained:variantNeuralCheckpoint?.languageTags.length??0,
   languageTags:variantNeuralCheckpoint?.languageTags??[],
   sourceCount:variantNeuralSample.sourceCount,
@@ -1264,7 +1274,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralCheckpointSha256,
   neuralCheckpointBytes,
   neuralTrainingExamples:neuralCheckpoint.training.examples,
-   neuralVocabularyLimit:NEURAL_MAX_VOCABULARY,
+   neuralVocabularyLimit:neuralVocabularyLimit,
    neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
