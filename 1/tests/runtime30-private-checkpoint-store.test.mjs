@@ -7,7 +7,9 @@ import {
   encryptRuntime30Checkpoint,
   decryptRuntime30Checkpoint,
   pullRuntime30Checkpoint,
-  pushRuntime30Checkpoint
+  pushRuntime30Checkpoint,
+  fetchRuntime30CheckpointWithTimeout,
+  RUNTIME30_CHECKPOINT_REQUEST_TIMEOUT_MS
 } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key=Buffer.alloc(32,7).toString("base64");
@@ -145,5 +147,17 @@ test("refuses to upload plaintext checkpoints from the repository or with broad 
       fetchImpl:async()=>{throw new Error("network must not be reached");}
     }),/owner-only \(0600\)/u);
   }
+});
+test("bounds checkpoint HTTP requests and aborts stalled transports",async()=>{
+  assert.equal(RUNTIME30_CHECKPOINT_REQUEST_TIMEOUT_MS,15_000);
+  await assert.rejects(()=>fetchRuntime30CheckpointWithTimeout(
+    (_url,{signal})=>new Promise((_resolve,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true})),
+    "https://private.example/checkpoint",{},5
+  ),/timed out after 5 ms/u);
+  const response=await fetchRuntime30CheckpointWithTimeout(
+    (_url,init)=>{assert.ok(init.signal instanceof AbortSignal);return Promise.resolve(new Response(null,{status:204}));},
+    "https://private.example/checkpoint",{},100
+  );
+  assert.equal(response.status,204);
 });
 test("removes private test files",async()=>{await rm(temp,{recursive:true,force:true});});

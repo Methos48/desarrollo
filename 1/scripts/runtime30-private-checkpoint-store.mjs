@@ -15,8 +15,25 @@ const AAD="RUNTIME30-PRIVATE-CHECKPOINT/1";
 const MAX_COMPRESSED_BYTES=50*1024*1024;
 const MAX_PLAINTEXT_BYTES=128*1024*1024;
 const MAX_ENVELOPE_BYTES=Math.ceil(MAX_COMPRESSED_BYTES*4/3)+16_384;
+export const RUNTIME30_CHECKPOINT_REQUEST_TIMEOUT_MS=15_000;
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
 
+
+export async function fetchRuntime30CheckpointWithTimeout(fetchImpl,url,init={},timeoutMs=RUNTIME30_CHECKPOINT_REQUEST_TIMEOUT_MS){
+  if(typeof fetchImpl!=="function")throw new TypeError("Checkpoint fetch implementation must be a function.");
+  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1)throw new TypeError("Checkpoint request timeout must be a positive integer.");
+  const timeoutSignal=AbortSignal.timeout(timeoutMs);
+  const signal=init.signal?AbortSignal.any([init.signal,timeoutSignal]):timeoutSignal;
+  try{return await fetchImpl(url,{...init,signal});}
+  catch(error){
+    if(timeoutSignal.aborted){
+      const timeoutError=new Error("RUNTIME-30 private checkpoint request timed out after "+timeoutMs+" ms.");
+      timeoutError.cause=error;
+      throw timeoutError;
+    }
+    throw error;
+  }
+}
 function sha256(value){return createHash("sha256").update(value).digest("hex");}
 function requiredKey(value){
   if(typeof value!=="string"||!value)throw new Error("RUNTIME30_CHECKPOINT_ENCRYPTION_KEY is required.");
@@ -133,7 +150,7 @@ async function assertPrivateGitHubRepository(endpoint,token,fetchImpl){
   const target=githubContentsRepository(endpoint);
   if(!target)return;
   const url="https://api.github.com/repos/"+encodeURIComponent(target.owner)+"/"+encodeURIComponent(target.repository);
-  const response=await fetchImpl(url,{method:"GET",headers:githubHeaders(token)});
+  const response=await fetchRuntime30CheckpointWithTimeout(fetchImpl,url,{method:"GET",headers:githubHeaders(token)});
   if(!response.ok)throw new Error("Private checkpoint repository verification failed with HTTP "+response.status+".");
   let repository;
   try{repository=await response.json();}catch{throw new Error("Private checkpoint repository metadata is invalid.");}
@@ -149,7 +166,7 @@ export async function pullRuntime30Checkpoint({url,token,key,outputPath,fetchImp
   const pullHeaders=githubContents
     ?authHeaders(token,{"accept":"application/vnd.github.raw+json","x-github-api-version":"2022-11-28"})
     :authHeaders(token,{accept:"application/json"});
-  const response=await fetchImpl(endpoint,{method:"GET",headers:pullHeaders});
+  const response=await fetchRuntime30CheckpointWithTimeout(fetchImpl,endpoint,{method:"GET",headers:pullHeaders});
   if(response.status===404||response.status===204)return Object.freeze({found:false});
   if(!response.ok)throw new Error("Private checkpoint download failed with HTTP "+response.status+".");
   const encryptedPayload=await response.text();
@@ -163,7 +180,7 @@ export async function pushRuntime30Checkpoint({url,token,key,inputPath,fetchImpl
   const encrypted=encryptRuntime30Checkpoint(plaintext,key);
   if(githubContentsRepository(endpoint)!==null){
     await assertPrivateGitHubRepository(endpoint,token,fetchImpl);
-    const current=await fetchImpl(endpoint,{method:"GET",headers:githubHeaders(token)});
+    const current=await fetchRuntime30CheckpointWithTimeout(fetchImpl,endpoint,{method:"GET",headers:githubHeaders(token)});
     let existingSha;
     if(current.ok){
       const record=await current.json();
@@ -173,10 +190,10 @@ export async function pushRuntime30Checkpoint({url,token,key,inputPath,fetchImpl
       throw new Error("Private checkpoint lookup before update failed with HTTP "+current.status+".");
     }
     const body={message:"RUNTIME-30 encrypted multi-engine checkpoint bundle update",content:Buffer.from(encrypted,"utf8").toString("base64"),branch:"main",...(existingSha?{sha:existingSha}:{})};
-    const response=await fetchImpl(endpoint,{method:"PUT",headers:githubHeaders(token,{"content-type":"application/json"}),body:JSON.stringify(body)});
+    const response=await fetchRuntime30CheckpointWithTimeout(fetchImpl,endpoint,{method:"PUT",headers:githubHeaders(token,{"content-type":"application/json"}),body:JSON.stringify(body)});
     if(!response.ok)throw new Error("Private GitHub checkpoint update failed with HTTP "+response.status+".");
   }else{
-    const response=await fetchImpl(endpoint,{method:"PUT",headers:authHeaders(token,{"content-type":"application/json","accept":"application/json"}),body:encrypted});
+    const response=await fetchRuntime30CheckpointWithTimeout(fetchImpl,endpoint,{method:"PUT",headers:authHeaders(token,{"content-type":"application/json","accept":"application/json"}),body:encrypted});
     if(!response.ok)throw new Error("Private checkpoint upload failed with HTTP "+response.status+".");
   }
   return Object.freeze({uploaded:true,sha256:sha256(plaintext),bytes:Buffer.byteLength(plaintext,"utf8")});
