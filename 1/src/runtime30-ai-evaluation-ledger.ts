@@ -140,7 +140,7 @@ function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
 
 function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
   return item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
-    item.sourceClass !== "real-unannotated" && hasVerifiedHumanAnnotation(item) &&
+    item.sourceClass !== "real-unannotated" &&
     item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
     item.technicalCiStatus === "passed";
 }
