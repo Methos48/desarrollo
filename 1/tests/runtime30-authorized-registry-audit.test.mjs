@@ -13,7 +13,7 @@ test("current allowlist has complete 30-language coverage and item-level provena
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, registry.sources.length);
   assert.ok(report.sourceCount >= 30);
-  assert.deepEqual(report.languagesBelowFourSources, ["tr","id","el","ro","cs","sv","da","no"]);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","da","el","id","no","ro","sv","tr"]);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
 });
 
