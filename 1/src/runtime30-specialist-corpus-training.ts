@@ -168,6 +168,12 @@ function observe(language: MutableLanguage, layerName: Runtime30SpecialistTraini
   item.documents.add(documentId);
 }
 
+function countUnicodeCodePoints(text: string): number {
+  let count = 0;
+  for (const _codePoint of text) count++;
+  return count;
+}
+
 function tokenize(text: string, languageTag: string): string[] {
   const base = languageTag.split("-")[0] ?? "";
   if (["zh", "ja", "th"].includes(base)) {
@@ -276,7 +282,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
     }
     language.sources.add(document.sourceId);
     language.documents.add(documentId);
-    language.codePointCount += Array.from(document.text).length;
+    language.codePointCount += countUnicodeCodePoints(document.text);
 
     const sentences = splitSentences(document.text, document.languageTag);
     language.sentenceCount += sentences.length;
@@ -299,7 +305,9 @@ export function trainRuntime30SpecialistCorpusProfiles(
       // For scripts without whitespace-delimited words, retain within-sentence
       // character-sequence candidates instead of silently leaving morphology untrained.
       if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
-        const scriptUnits = Array.from(sentence).filter(character => /[\p{L}\p{M}\p{N}]/u.test(character));
+        // tokenize() already produced these exact code-point units; reuse
+        // them instead of allocating and filtering the same sentence again.
+        const scriptUnits = tokens;
         for (let width = 2; width <= 4 && width <= scriptUnits.length; width++) {
           for (let index = 0; index + width <= scriptUnits.length; index++) {
             observe(language, "morphology", "script-sequence:" + scriptUnits.slice(index, index + width).join(""), documentId);
