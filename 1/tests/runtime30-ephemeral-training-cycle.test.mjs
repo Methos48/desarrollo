@@ -72,3 +72,26 @@ test("ephemeral training deletes staging after a failed or incomplete run", asyn
   }), { code: "RUNTIME30_TRAINING_INCOMPLETE" });
   assert.equal(removed, true);
 });
+
+
+test("ephemeral training removes staging when setup permissions fail", async () => {
+  let removed = false;
+  await assert.rejects(() => runRuntime30EphemeralTrainingCycle([], {
+    mkdtempImpl: async () => path.join(os.tmpdir(), "runtime30-test-chmod-failure"),
+    chmodImpl: async () => { throw new Error("chmod failed"); },
+    rmImpl: async () => { removed = true; }
+  }), /chmod failed/u);
+  assert.equal(removed, true);
+});
+
+test("ephemeral training removes staging and rejects an invalid key", async () => {
+  let removed = false;
+  await assert.rejects(() => runRuntime30EphemeralTrainingCycle([], {
+    mkdtempImpl: async () => path.join(os.tmpdir(), "runtime30-test-invalid-key"),
+    chmodImpl: async () => {},
+    randomBytesImpl: () => Buffer.alloc(31),
+    trainingRunner: async () => { throw new Error("training must not start"); },
+    rmImpl: async () => { removed = true; }
+  }), { code: "EPHEMERAL_KEY_INVALID" });
+  assert.equal(removed, true);
+});
