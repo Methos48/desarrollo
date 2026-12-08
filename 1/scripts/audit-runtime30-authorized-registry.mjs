@@ -109,6 +109,8 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
   if (missingLanguages.length) errors.push("No authorized source registered for: " + missingLanguages.join(", ") + ".");
   if (registry.sources.length === 0) errors.push("Allowlist is empty.");
+  const languagesBelowFourSources = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] > 0 && perLanguage[code] < 4);
+  if (languagesBelowFourSources.length) warnings.push("Low registered-source count (<4; not a quality score) for: " + languagesBelowFourSources.map(code => code + "=" + perLanguage[code]).join(", ") + ". Prioritize independently licensed corpus acquisition for these languages.");
   const sourceCount = registry.sources.length;
   const languageCount = RUNTIME30_BASE_LANGUAGES.length - missingLanguages.length;
   return Object.freeze({
@@ -118,6 +120,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
     sourceCount,
     languageCount,
     missingLanguages:Object.freeze(missingLanguages),
+    languagesBelowFourSources:Object.freeze(languagesBelowFourSources),
     perLanguage:Object.freeze(perLanguage),
   });
 }
