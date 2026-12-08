@@ -276,6 +276,9 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     const diagnostics = [
       ...complete.warnings,
       ...complete.limitations,
+      ...(this.#corpusPretraining && !this.#corpusPretrainingSha256
+        ? ["Corpus-pretraining checkpoint digest was not supplied; distributional evidence is provisional and its artifact integrity is not independently verified by this adapter."]
+        : []),
       ...(!contextAccepted ? ["External context was omitted because the combined context window exceeded the configured UTF-16 limit."] : []),
       ...((contextBefore.length > 0 || contextAfter.length > 0) ? ["Caller-supplied context is interpreted as belonging to the exact requested languageTag; mixed-locale context is not detected automatically."] : []),
       ...(evidence.length === 0 || evidence.every(item => item.status === "unavailable") ? ["Requested linguistic layers have no reviewed matching resource; explicit abstentions are preserved."] : []),
@@ -378,7 +381,9 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           "authorized-CC0-or-public-domain-corpus-pretraining",
           "profile-language:" + profile.languageTag,
           "profile-resolution:" + profileResolution,
-          ...(this.#corpusPretrainingSha256 ? ["checkpoint-sha256:" + this.#corpusPretrainingSha256] : []),
+          ...(this.#corpusPretrainingSha256
+            ? ["checkpoint-sha256:" + this.#corpusPretrainingSha256]
+            : ["checkpoint-sha256:not-supplied"]),
         ],
         uncertainty: "Distributional matches are provisional candidates and must not resolve contradictions or be promoted to reviewed linguistic facts.",
         ...(matches.length === 0 ? {abstentionReason:"No feature hash matched the selected private corpus profile."} : {}),
