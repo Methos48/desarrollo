@@ -3084,9 +3084,7 @@
         "to": 15
       },
       "ocrLanguage": "ind",
-      "maxBytes": 20971520,
-      "expectedFileSha1": null,
-      "expectedFileBytes": null
+      "maxBytes": 20971520
     }
   ],
   "trainingAllowed": true,
