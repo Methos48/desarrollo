@@ -426,3 +426,22 @@ test("does not activate an inherited neural engine from the bundle prototype",as
   assert.deepEqual(result.unavailableEngines,["neural"]);
   assert.equal(result.evidence.length,0);
 });
+
+
+test("accepts every exact canonical tag in the 97-tag catalogue at the orchestration boundary",async()=>{
+  const { LANGUAGE_CATALOG } = await import("../dist/language-catalog.js");
+  const tags=LANGUAGE_CATALOG.flatMap(language=>[language.tag,...language.variants]);
+  assert.equal(LANGUAGE_CATALOG.length,30);
+  assert.equal(tags.length,97);
+  assert.equal(new Set(tags).size,97,"the catalogue must not contain duplicate canonical tags");
+  for(const languageTag of tags){
+    const request=createRuntime30EngineRequest({
+      text:"RUNTIME-30 locale boundary check",
+      languageTag,
+      requestedLayers:["orthography","morphology","syntax"],
+    });
+    assert.equal(request.languageTag,languageTag,languageTag);
+    assert.ok(Object.isFrozen(request),languageTag);
+    assert.ok(Object.isFrozen(request.requestedLayers),languageTag);
+  }
+});
