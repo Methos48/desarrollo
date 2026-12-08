@@ -94,6 +94,15 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
   }
 });
 
+
+test("counts Unicode code points without changing supplementary and combining-character accounting",()=>{
+  const text="A😀e\u0301世界。";
+  const result=trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"unicode-count-source",languageTag:"en",text}
+  ]);
+  assert.equal(result.languages[0].codePointCount,Array.from(text).length);
+});
+
 test("specialist pretraining rejects duplicate source/language content",()=>{
   const duplicate=[
     {sourceId:"same-approved-source",languageTag:"en",text:"A first sentence."},
