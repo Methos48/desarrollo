@@ -15,6 +15,33 @@ test("approved corpus downloads retry transient server errors with bounded backo
  assert.deepEqual(delays,[250,500]);
 });
 
+test("aborts a pending transient-retry wait immediately when the acquisition is cancelled",async()=>{
+ const controller=new AbortController();
+ let notifySleepStarted;
+ const sleepStarted=new Promise(resolve=>{notifySleepStarted=resolve;});
+ const pending=getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled retry fixture",100,{
+  signal:controller.signal,
+  fetchImpl:async()=>({ok:false,status:503}),
+  sleepImpl:async(milliseconds,signal)=>{
+   notifySleepStarted({milliseconds,signal});
+   await new Promise((resolve,reject)=>{
+    if(signal?.aborted){
+     reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+     return;
+    }
+    signal?.addEventListener("abort",()=>reject(
+     Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"})
+    ),{once:true});
+   });
+  }
+ });
+ const waiting=await sleepStarted;
+ assert.equal(waiting.milliseconds,250);
+ assert.equal(waiting.signal,controller.signal);
+ controller.abort();
+ await assert.rejects(pending,error=>error?.code==="SOURCE_ACQUISITION_ABORTED");
+});
+
 test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
  const now=Date.parse("2026-12-08T00:00:00.000Z");
  assert.equal(resolveRetryAfterMilliseconds("2",now),2000);
