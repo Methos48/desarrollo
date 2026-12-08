@@ -268,3 +268,40 @@ La ejecución documental [48073046885](https://github.com/Methos48/desarrollo/ac
 4. Completar evaluación Gold independiente por idioma y dimensión con adjudicación humana competente. No declarar comprensión hasta superar esos criterios.
 
 **Estado:** adquisición de 152 fuentes en 30 idiomas verificada; integración verificada; entrenamiento incremental nuevo en esta reejecución: cero; persistencia remota: bloqueada por HTTP 401; comprensión Gold independiente: pendiente.
+
+## Revalidación del registro autorizado vigente — 2026-12-08 16:17 UTC
+
+La ejecución privada [48103464899](https://github.com/Methos48/desarrollo/actions/runs/48103464899), sobre el HEAD `6910b62efc04a57f592dc5f5a11584d1cea448b7`, terminó correctamente. Su log estructurado acredita:
+
+- **141/141 fuentes** del registro autorizado vigente adquiridas, validadas y verificadas por el runtime.
+- **30/30 idiomas base** presentes en la adquisición y en las sondas del bundle.
+- **599.154 puntos de código** muestreados, con separación de muestras de entrenamiento/holdout por fuente.
+- **1.692 registros/documentos** disponibles en el checkpoint estadístico/especialista.
+- **18 variantes regionales** con sondas de runtime neuronal y especialista; 49 variantes del catálogo no tenían fuente exacta en este lote.
+- **7 artefactos/checkpoints cifrados** incluidos en la transacción privada, con round-trip verificado.
+
+### No hubo entrenamiento nuevo en esta revalidación
+
+El mismo resumen indica expresamente:
+
+- `engineTrainingExecuted.statistical=false`
+- `engineTrainingExecuted.neural=false`
+- `engineTrainingExecuted.specialist=false`
+- `worksTrainedThisCycle=0`
+- `neuralTrainingCodePointsUsed=0`
+- Los tres motores usaron `reused-unchanged-checkpoint`.
+
+Por tanto, este run acredita una nueva adquisición/validación de las 141 fuentes y la verificación del bundle existente, **no un nuevo ciclo de aprendizaje**. El entrenamiento real más reciente que sí reconstruyó los tres motores con el registro exacto de 141 fuentes sigue siendo el run [48102323183](https://github.com/Methos48/desarrollo/actions/runs/48102323183), descrito en `RUNTIME30_EXECUTION_STATUS_2026-12-08.md`: 1.692 registros estadísticos, 80.000 puntos de código neuronales, 78.311 ejemplos neuronales y 1.692 documentos de preentrenamiento especialista en nueve capas.
+
+### Verificación técnica del HEAD actual
+
+La ejecución [48103464785](https://github.com/Methos48/desarrollo/actions/runs/48103464785) terminó `success` con sus cuatro jobs: cobertura del registro, adquisición/ledger, morfología-sintaxis-semántica-pragmática-integración y motores/checkpoints. El run de entrenamiento también completó build, auditoría exacta de allowlist, regresiones y controles de privacidad. No se encontró artefacto público de corpus ni checkpoint en texto plano.
+
+### Estado que no debe confundirse
+
+- Adquisición vigente: 141/141 fuentes verificadas en el run 48103464899.
+- Entrenamiento real vigente: acreditado por el run 48102323183; el run 48103464899 no añadió entrenamiento.
+- Comprensión lingüística Gold independiente: no acreditada (`independentGoldValidation=false`).
+- Persistencia privada remota: continúa bloqueada por HTTP 401; el fallback es caché cifrada de GitHub Actions, no almacenamiento remoto duradero.
+
+Los registros históricos con 152/153 fuentes pertenecen a ejecuciones/allowlists anteriores y no sustituyen el registro autorizado vigente de 141 IDs. No deben sumarse como cobertura actual ni utilizarse para afirmar entrenamiento autorizado adicional.
