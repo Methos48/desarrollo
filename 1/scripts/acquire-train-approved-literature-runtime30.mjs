@@ -57,7 +57,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      relayCallerAbort();
      return;
     }
-    if(/^(?:SOURCE_HTTP_(?:408|425|429|5\\d\\d)|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
+    if(/^(?:SOURCE_HTTP_(?:408|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
      failures.push({sourceId:sources[index].sourceId,languageBase:sources[index].languageBase,errorCode:code});
      continue;
     }
