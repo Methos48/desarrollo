@@ -670,3 +670,29 @@ El almacén privado remoto devolvió HTTP 401; el checkpoint v2 quedó únicamen
 El run `48098760851` terminó `success` técnicamente sobre el commit `2af7b2fc59076f751cc861aea55fee19c5f0e3ad`, pero ese commit contenía 153 entradas y, por tanto, 12 IDs fuera de la autorización específica de 141. El ciclo adquirió/procesó 153 fuentes y ejecutó entrenamiento: 599.151 puntos de código muestreados, 80.000 puntos usados por el entrenamiento neuronal, 78.167 ejemplos neuronales, 1.836 documentos de especialista y validación de runtime para 30 idiomas. El checkpoint cifrado de 37.790.798 bytes pasó round-trip, pero solo se guardó en Actions Cache porque el almacén remoto devolvió HTTP 401.
 
 **Este resultado no se acepta como entrenamiento autorizado ni como progreso válido de corpus** por la discrepancia de alcance. El resumen mostró `worksAcquiredAndValidated=0` y `worksTrainedThisCycle=0` pese a los eventos de adquisición y entrenamiento; se corrigió la propagación de métricas en el commit `932338c89b31460ba01c42887bda5033df4629c5`. El checkpoint v2 queda invalidado y la nueva ejecución v3 debe reconstruir únicamente con los 141 IDs autorizados. No sumar estos resultados al porcentaje de finalización.
+
+
+## Ejecución autorizada RUNTIME-30 — resultado verificado 2026-12-08 16:12 UTC
+
+La ejecución de entrenamiento `48102323183` terminó `success` sobre el commit `9e14c1207890ee2ede29467ef5edd056346a805a`. La verificación completa `48102576799` terminó `success` sobre `1054c64eb43cd374fa4dd1ff46b1bb16c40ed5bd` (el cambio entre ambos commits solo ajustó un fixture de prueba; el código de adquisición y entrenamiento fue el mismo).
+
+Resultados estructurados del entrenamiento:
+
+- 141/141 fuentes exactas adquiridas y validadas; 141/141 incorporadas al ciclo de entrenamiento.
+- 30/30 idiomas base con ejecución de los tres motores.
+- Estadístico: reconstrucción completa, 1.692 registros añadidos.
+- Neuronal: entrenamiento inicial real, 80.000 puntos de código de entrenamiento, 20.000 reservados para holdout interno, 78.311 ejemplos añadidos.
+- Especialista: reconstrucción inicial con 1.692 documentos, nueve capas y 30 idiomas.
+- 599.154 puntos de código muestreados; 712 eventos estructurados; 7 artefactos cifrados.
+- Bundle cifrado guardado en GitHub Actions Cache v3, 37.637.279 bytes, round-trip verificado; no se persistió checkpoint en texto plano.
+
+Distribución de las 141 fuentes: en 15, zh 9, es 8, pt 8, fr 7, de 7, ja 6, it 5, ko 5; ru/ar/nl/hi/bn/ur/pl/fa/vi/he/uk/th/ta tienen 4; sv/cs/no tienen 3; tr/id/el/ro/da tienen 2. El auditor advierte cobertura de fuente baja en idiomas con menos de cuatro fuentes. Esto no invalida que el runtime haya ejecutado en esos idiomas, pero sí identifica dónde ampliar el corpus autorizado cuando exista aprobación de nuevas fuentes.
+
+Límites que siguen abiertos:
+- `independentGoldValidation=false`: el holdout es interno y no sustituye una evaluación independiente con anotación humana.
+- El almacén privado remoto continúa respondiendo HTTP 401; la caché cifrada de Actions es un fallback temporal, no persistencia privada duradera.
+- El resultado acredita adquisición, entrenamiento estadístico/neuronal/especialista y ejecución runtime; no demuestra por sí solo comprensión semántica humana-equivalente.
+
+## Mantenimiento de CI — 2026-12-08
+
+Se actualizaron las acciones de GitHub a versiones compatibles con Node.js 24: `actions/checkout@v7.0.1`, `actions/setup-node@v7.2.0` y `actions/cache@v6.1.0`. Esto elimina la advertencia de que las acciones fijadas a Node.js 20 están siendo forzadas a Node.js 24. Las advertencias deprecadas `punycode` y `url.parse()` provienen de dependencias/herramientas ejecutadas en el runner y quedan pendientes de identificar en el árbol de dependencias; no se atribuyen al código del runtime sin evidencia.
