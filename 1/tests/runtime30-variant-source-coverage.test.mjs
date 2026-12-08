@@ -68,11 +68,14 @@ test("pins the audited exact-locale allowlist coverage so base-language fallback
   }
 });
 
-test("rejects allowlisted source locales that are not exact catalogued language tags", async () => {
+test("reports valid source locales outside the curated 97-tag catalog without counting them as exact coverage", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
-  const malformed = structuredClone(registry);
-  malformed.sources[0].locale = malformed.sources[0].languageBase + "-ZZ";
-  assert.throws(() => createRuntime30VariantSourceCoverage(malformed), {
-    code: "SOURCE_LOCALE_NOT_CATALOGUED",
-  });
+  const extended = structuredClone(registry);
+  const source = extended.sources.find(item => item.languageBase === "en" && item.locale === "en-US");
+  assert.ok(source);
+  source.locale = "en-IE";
+  const report = createRuntime30VariantSourceCoverage(extended);
+  assert.ok(report.sourceLocalesOutsideCatalog.includes("en-IE"));
+  assert.equal(report.units.find(unit => unit.languageTag === "en-US")?.exactSourceCount, 0);
+  assert.equal(report.units.find(unit => unit.languageTag === "en")?.exactSourceCount > 0, true);
 });
