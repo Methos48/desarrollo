@@ -85,6 +85,17 @@ test("caps neural samples evenly by source while preserving each block as a cont
  assert.throws(()=>capRuntime30NeuralTrainingDocuments(documents,1),{code:"NEURAL_TRAINING_CAPACITY_EXHAUSTED"});
 });
 
+
+test("caps neural samples by Unicode code points without splitting surrogate pairs",()=>{
+ const source="A😀B🧠CéD世界E";
+ const documents=[{sourceId:"unicode-source",languageTag:"en",text:source}];
+ const capped=capRuntime30NeuralTrainingDocuments(documents,5);
+ assert.equal(capped.codePointsUsed,5);
+ assert.equal(Array.from(capped.documents[0].text).length,5);
+ assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u.test(capped.documents[0].text));
+ assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(capped.documents[0].text));
+});
+
 test("training options are bounded and require private output outside the repository",()=>{
  const parsed=parseApprovedTrainingOptions(["--max-code-points=4000"]);
  assert.equal(parsed.maxCodePoints,4000);
