@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from an expandable, individually verified CC0/public-domain source registry.
+ * from the exact 141-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
@@ -52,46 +52,6 @@ const GUTENBERG = new Map([
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
     expectedLanguage:"Danish",authorDeathYear:1931
   }],
-  ["project-gutenberg-el-yperanthropos-31437", {
-    ebookId:31437,title:"Υπεράνθρωπος: Διήγημα",author:"Kostantinos Chatzopoulos",
-    expectedLanguage:"Greek",authorDeathYear:1920
-  }],
-  ["project-gutenberg-el-palies-agapes-31444", {
-    ebookId:31444,title:"Παλιές Αγάπες",author:"Andreas Karkavitsas",
-    expectedLanguage:"Greek",authorDeathYear:1922
-  }],
-  ["project-gutenberg-da-enkens-son-12167", {
-    ebookId:12167,title:"Enkens Søn",author:"Herman Bang",
-    expectedLanguage:"Danish",authorDeathYear:1912
-  }],
-  ["project-gutenberg-no-vildanden-13041", {
-    ebookId:13041,title:"Vildanden",author:"Henrik Ibsen",
-    expectedLanguage:"Norwegian",authorDeathYear:1906
-  }],
-  ["project-gutenberg-sv-murgroenan-46844", {
-    ebookId:46844,title:"Murgrönan",author:"Fredrika Wilhelmina Carstens",
-    expectedLanguage:"Swedish",authorDeathYear:1888
-  }],
-  ["project-gutenberg-sv-leonna-53253", {
-    ebookId:53253,title:"Leonna: En skildring ur lifvet",author:"Charlotta Falkman",
-    expectedLanguage:"Swedish",authorDeathYear:1882
-  }],
-  ["project-gutenberg-ro-povesti-62916", {
-    ebookId:62916,title:"Povești",author:"Ioan Slavici",
-    expectedLanguage:"Romanian",authorDeathYear:1925
-  }],
-  ["project-gutenberg-ro-poezii-35323", {
-    ebookId:35323,title:"Poezii",author:"Mihai Eminescu",
-    expectedLanguage:"Romanian",authorDeathYear:1889
-  }],
-  ["project-gutenberg-cs-sto-jisker-ethickych-68828", {
-    ebookId:68828,title:"Sto jisker ethických",author:"Alexandr Batěk",
-    expectedLanguage:"Czech",authorDeathYear:1944
-  }],
-  ["project-gutenberg-da-det-graa-hus-12987", {
-    ebookId:12987,title:"Det graa Hus",author:"Herman Bang",
-    expectedLanguage:"Danish",authorDeathYear:1912
-  }]
 ]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
@@ -103,26 +63,6 @@ const INDONESIAN_SCANS = new Map([
     pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:15*1024*1024,
     expectedFileSha1:null,expectedFileBytes:null,sourceVariety:null
   }],
-  ["commons-id-hidoep-1940", {
-    title:"Hidoep",author:"Liem Khing Hoo",publicationYear:1940,authorDeathYear:1945,
-    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf",
-    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Hidoep.pdf",
-    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
-    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
-    pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:60*1024*1024,
-    expectedFileSha1:"3d40396c16e804d4d529720e7444195cc5ed9e74",expectedFileBytes:51338543,
-    sourceVariety:"Peranakan Indonesian (historical spelling; 1940)"
-  }],
-  ["commons-id-manoesia-1930", {
-    title:"Manoesia",author:"Liem Khing Hoo",publicationYear:1930,authorDeathYear:1945,
-    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
-    rightsProofUrl:"https://commons.wikimedia.org/w/index.php?title=File:Manoesia.pdf&oldid=1019942427",
-    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
-    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
-    pdfPageRange:{from:5,to:10},ocrLanguage:"ind",maxBytes:20*1024*1024,
-    expectedFileSha1:null,expectedFileBytes:null,
-    sourceVariety:"Peranakan Indonesian (historical spelling; 1930)"
-  }]
 ]);
 
 function rejectSource(sourceId, code, message) {
@@ -131,20 +71,20 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is expandable by source count. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 141 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified, expandable CC0/public-domain source registry."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 141-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
 }
 
-/** Block broad legacy adapters; this does not cap the dedicated registry's source count. */
+/** Block broad legacy adapters; this does not expand the closed 141-source authorization. */
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use any number of individually verified CC0/public-domain works recorded in the versioned registry. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 141 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

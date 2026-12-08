@@ -6,6 +6,7 @@
  * This checks registry metadata; it does not fetch sources or prove rights itself.
  */
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID } from "./external-corpus-policy.mjs";
@@ -14,6 +15,8 @@ export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
   "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
 ]);
+const AUTHORIZATION_SNAPSHOT = JSON.parse(readFileSync(new URL("../data/external-corpus/runtime30-training-source-authorization-v1.json", import.meta.url), "utf8"));
+const AUTHORIZED_SOURCE_IDS = new Set(AUTHORIZATION_SNAPSHOT.sourceIds);
 const SHA1 = /^[a-f0-9]{40}$/iu;
 const REQUIRED_SOURCE_TEXT = ["sourceId","languageBase","languageName","iso6393","title","author","workLicense","rightsJurisdiction"];
 
@@ -28,7 +31,15 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-05" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "unbounded-by-source-count statistical, private own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, using any individually verified CC0/public-domain works in the versioned allowlist" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 141 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-07" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "e43948a7fb4f6b6a303d811e8d11056e344cc966" ||
+      AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
+      AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 141 ||
+      !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 141 ||
+      AUTHORIZED_SOURCE_IDS.size !== 141 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -105,6 +116,13 @@ export function auditRuntime30AuthorizedRegistry(registry) {
         errors.push(label + " contains raw corpus text in the public registry.");
       }
     }
+  }
+  const unexpectedSourceIds = [...ids].filter(id => !AUTHORIZED_SOURCE_IDS.has(id));
+  const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
+  if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
+      unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
+    errors.push("Registry source IDs do not exactly match the 141-item owner authorization snapshot (unexpected=" +
+      unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
   if (missingLanguages.length) errors.push("No authorized source registered for: " + missingLanguages.join(", ") + ".");

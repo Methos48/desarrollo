@@ -656,8 +656,17 @@ La persistencia remota devolvió HTTP 401. Se guardó el bundle cifrado AES-256-
 Desde el reporte runtime30-authorized-literature-training-report/1.17.0, el estado diferencia explícitamente adquisición con checkpoints reutilizados de entrenamiento nuevo. worksAcquiredAndValidated y worksTrainedThisCycle también se informan por separado para evitar contar una adquisición como nuevo entrenamiento.
 
 
-## Migración de checkpoint v1 a v2 — 2026-12-08
+## Migración de checkpoints v1/v2 a v3 — 2026-12-08
 
-Se cambia el prefijo de caché cifrada de runtime30-private-checkpoint- a runtime30-private-checkpoint-v2-. El checkpoint v1 se conserva como rollback y no se restaura en el nuevo ciclo. Esta migración fuerza una reconstrucción completa única a partir de las 153 fuentes CC0/dominio público autorizadas, para aplicar el presupuesto neuronal de 80.000 puntos de código y registrar explícitamente qué motores entrenan en el ciclo. Los ciclos posteriores reutilizarán el nuevo checkpoint v2 de forma incremental.
+El checkpoint v1 se conserva únicamente como referencia/rollback técnico. La caché v2 queda invalidada porque el ciclo que la generó usó el registro de 153 fuentes, 12 más que las 141 autorizadas. El nuevo prefijo v3 fuerza una reconstrucción sin restaurar esa caché. El entrenador también compara las versiones de fuente del checkpoint con el conjunto adquirido actual y reinicia los agregados si detecta fuentes retiradas, modificadas o no coincidentes.
 
-La migración no cambia la allowlist ni incorpora material nuevo. El entrenamiento solo comenzará tras la auditoría CC0/PD y las pruebas del pipeline. Si el almacén remoto privado continúa devolviendo HTTP 401, el checkpoint nuevo permanecerá únicamente en la caché cifrada de Actions hasta corregir las credenciales del almacén privado.
+El almacén privado remoto devolvió HTTP 401; el checkpoint v2 quedó únicamente en GitHub Actions Cache cifrada. No se debe reutilizar. El siguiente ciclo debe pasar la auditoría exacta de 141 IDs y crear un checkpoint v3 desde ese conjunto.
+
+
+
+
+## Resultado técnico del ciclo fuera de alcance — 2026-12-08
+
+El run `48098760851` terminó `success` técnicamente sobre el commit `2af7b2fc59076f751cc861aea55fee19c5f0e3ad`, pero ese commit contenía 153 entradas y, por tanto, 12 IDs fuera de la autorización específica de 141. El ciclo adquirió/procesó 153 fuentes y ejecutó entrenamiento: 599.151 puntos de código muestreados, 80.000 puntos usados por el entrenamiento neuronal, 78.167 ejemplos neuronales, 1.836 documentos de especialista y validación de runtime para 30 idiomas. El checkpoint cifrado de 37.790.798 bytes pasó round-trip, pero solo se guardó en Actions Cache porque el almacén remoto devolvió HTTP 401.
+
+**Este resultado no se acepta como entrenamiento autorizado ni como progreso válido de corpus** por la discrepancia de alcance. El resumen mostró `worksAcquiredAndValidated=0` y `worksTrainedThisCycle=0` pese a los eventos de adquisición y entrenamiento; se corrigió la propagación de métricas en el commit `932338c89b31460ba01c42887bda5033df4629c5`. El checkpoint v2 queda invalidado y la nueva ejecución v3 debe reconstruir únicamente con los 141 IDs autorizados. No sumar estos resultados al porcentaje de finalización.

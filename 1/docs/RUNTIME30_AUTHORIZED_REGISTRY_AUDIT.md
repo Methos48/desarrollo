@@ -30,3 +30,8 @@ La orden ejecuta el auditor y sus pruebas negativas/positivas. El estado de adqu
 ## Seguridad
 
 El registro solo conserva metadatos, procedencia, licencias y hashes. No añadir texto fuente, extractos, OCR, checkpoints, pesos ni artefactos privados al repositorio público.
+
+
+## Ciclo técnico excluido por desajuste de autorización — 2026-12-08
+
+El entrenamiento `48098760851` completó técnicamente con 153 fuentes y entrenamiento estadístico/neural/especializado, pero su commit contenía 12 IDs fuera de la autorización específica de 141. No se cuenta como adquisición/entrenamiento autorizado ni se reutiliza su checkpoint cifrado v2. La reconstrucción v3 parte del snapshot exacto de 141 IDs y requiere pasar el auditor antes de adquirir datos.

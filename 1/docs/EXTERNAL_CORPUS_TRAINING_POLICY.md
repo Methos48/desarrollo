@@ -132,3 +132,8 @@ Se añadieron cinco obras concretas a la allowlist versionada, cada una con fich
 - Neerlandés — *Specialiteiten*, Multatuli (ebook 10664): https://www.gutenberg.org/ebooks/10664. La ficha identifica autor, idioma neerlandés y dominio público en EE. UU.; el texto fuente indica la edición de 1878.
 
 La adquisición y el entrenamiento de estas cinco entradas **no** se cuentan todavía: quedan pendientes de la próxima ejecución del pipeline, que debe verificar de nuevo los derechos y la integridad del contenido. El inventario pasa de 136 a 141 recursos registrados; no significa que haya 141 libros ni que los cinco nuevos recursos ya hayan sido descargados o entrenados.
+
+
+## Integridad de la allowlist — corrección 2026-12-08
+
+La autorización de entrenamiento de RUNTIME-30 en esta ejecución queda cerrada a los 141 IDs del snapshot `data/external-corpus/runtime30-training-source-authorization-v1.json`. El registro llegó a contener 153 entradas por diez títulos Gutenberg y dos escaneos indonesios incorporados después del corte autorizado. Se retiraron de la allowlist de entrenamiento; no se consideran adquiridos ni entrenables en esta ejecución. El catálogo o una ficha individual de dominio público no amplían por sí solos el permiso específico. El auditor verifica igualdad exacta de IDs y rechaza cualquier fuente adicional o sustitución.

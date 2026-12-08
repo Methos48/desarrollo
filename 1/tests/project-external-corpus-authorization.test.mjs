@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact expandable CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 141-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -63,7 +63,7 @@ test("external model/profile training and generic corpus operations fail closed"
   }
 });
 
-test("the expandable training registry covers all 30 languages and permitted source families", async () => {
+test("the closed training registry contains only the exact 141 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -78,35 +78,12 @@ test("the expandable training registry covers all 30 languages and permitted sou
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))], expected);
-  assert.ok(registry.sources.length > 30);
+  assert.equal(registry.sources.length, 141);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
-  assert.ok(types["cc0-repository-file"] > 75, "the CC0 source family must remain expandable beyond its initial batch");
-  assert.equal(types["project-gutenberg"], 17);
-  const czechGutenberg = registry.sources.find(item => item.sourceId === "project-gutenberg-cs-sto-jisker-ethickych-68828");
-  assert.ok(czechGutenberg, "the newly approved Czech literary source must remain in the registry");
-  assert.equal(czechGutenberg.languageBase, "cs");
-  assert.equal(czechGutenberg.title, "Sto jisker ethických");
-  assert.equal(czechGutenberg.workLicense, "Public domain in the USA");
-  assert.equal(czechGutenberg.expectedLanguage, "Czech");
-  assert.equal(czechGutenberg.rightsJurisdiction, "United States");
-  assert.equal(types["commons-public-domain-scan"], 3);
-  const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
-  assert.equal(manoesia.title, "Manoesia");
-  assert.equal(manoesia.publicationYear, 1930);
-  assert.equal(manoesia.authorDeathYear, 1945);
-  assert.equal(manoesia.sourceVariety, "Peranakan Indonesian (historical spelling; 1930)");
-  assert.equal(assertApprovedTestValidationSource(manoesia), true);
-  assert.throws(() => assertApprovedTestValidationSource({...manoesia,rightsProofUrl:"https://example.invalid/File:Manoesia.pdf"}), {code:"SOURCE_NOT_ALLOWLISTED"});
-  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
-  assert.equal(hidoep.title, "Hidoep");
-  assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
-  assert.equal(hidoep.sourceVariety, "Peranakan Indonesian (historical spelling; 1940)");
-  assert.equal(hidoep.expectedFileSha1, "3d40396c16e804d4d529720e7444195cc5ed9e74");
-  assert.equal(hidoep.expectedFileBytes, 51338543);
-  assert.equal(assertApprovedTestValidationSource(hidoep), true);
-  assert.throws(() => assertApprovedTestValidationSource({...hidoep,sourceUrl:"https://example.invalid/Hidoep.pdf"}), {code:"SOURCE_NOT_ALLOWLISTED"});
-  assert.throws(() => assertApprovedTestValidationSource({...hidoep,expectedFileSha1:"a".repeat(40)}), {code:"SOURCE_NOT_ALLOWLISTED"});
+  assert.equal(types["cc0-repository-file"], 102);
+  assert.equal(types["project-gutenberg"], 7);
+  assert.equal(types["commons-public-domain-scan"], 1);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(new Set(registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector").map(item=>item.languageBase)).size, 30);
   for (const source of registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector")) {

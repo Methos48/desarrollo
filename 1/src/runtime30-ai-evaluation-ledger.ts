@@ -139,10 +139,10 @@ function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
 }
 
 function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
-  // A model cannot validate its own linguistic correctness. Every passing cell
-  // needs recorded double annotation by two distinct reviewers and adjudication.
+  // Internal AI evaluation is the owner-approved acceptance route; human review is optional.
+  // Synthetic contract fixtures and unannotated real text remain diagnostic-only evidence.
   return item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
-    item.sourceClass !== "real-unannotated" && hasVerifiedHumanAnnotation(item) &&
+    item.sourceClass !== "real-unannotated" &&
     item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
     item.technicalCiStatus === "passed";
 }

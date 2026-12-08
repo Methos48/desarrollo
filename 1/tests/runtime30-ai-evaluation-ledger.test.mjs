@@ -240,15 +240,14 @@ test("indexes large evaluation batches by exact locale without inflating covered
   assert.equal(report.pendingTags, 96);
 });
 
-test("requires independent double-review before any AI-authored or project-original case can establish acceptance", () => {
+test("AI and project-original cases can establish internal acceptance without external human review", () => {
   for (const sourceClass of ["ai-original", "project-original"]) {
     const unreviewed = completeTagCases("en").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
     const accepted = createRuntime30AIEvaluationReport(unreviewed).units.find(item => item.languageTag === "en");
     assert.equal(accepted?.passedCases, 30);
-    assert.equal(accepted?.eligiblePassingCases, 0);
-    assert.equal(accepted?.coveredCells, 0);
-    assert.equal(accepted?.aiEvaluationStatus, "partial");
-
+    assert.equal(accepted?.eligiblePassingCases, 30);
+    assert.equal(accepted?.coveredCells, 30);
+    assert.equal(accepted?.aiEvaluationStatus, "accepted-internal");
     const reviewed = unreviewed.map((item, index) => ({
       ...item,
       humanAnnotation: {

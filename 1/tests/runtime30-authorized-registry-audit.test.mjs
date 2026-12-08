@@ -5,64 +5,65 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("current allowlist has complete 30-language coverage and item-level provenance", async () => {
+test("the closed owner allowlist has exactly 141 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, registry.sources.length);
-  assert.ok(report.sourceCount >= 30);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["tr"]);
-  assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.sourceCount, 141);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","da","el","id","no","ro","sv","tr"]);
+  assert.equal(report.perLanguage.id, 2);
   assert.equal(report.perLanguage.tr, 2);
-  assert.equal(report.perLanguage.cs, 4);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
+  const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
+  assert.deepEqual(types, {
+    "cc0-repository-file": 102,
+    "common-voice-sentence-collector": 31,
+    "project-gutenberg": 7,
+    "commons-public-domain-scan": 1
+  });
 });
 
-test("Indonesian OCR acquisitions are pinned to bounded, validated page windows", async () => {
+test("the one authorized Indonesian scan is pinned to a bounded OCR page window", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
-  const siDjamin = registry.sources.find(item => item.sourceId === "commons-id-si-djamin-dan-si-djohan-1918");
-  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
-  const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
-  assert.ok(siDjamin && hidoep && manoesia);
-  assert.deepEqual(siDjamin.pdfPageRange, {from:15,to:22});
-  assert.deepEqual(hidoep.pdfPageRange, {from:15,to:22});
-  assert.equal(hidoep.expectedFileSha1, "3d40396c16e804d4d529720e7444195cc5ed9e74");
-  assert.equal(hidoep.expectedFileBytes, 51338543);
-  assert.deepEqual(manoesia.pdfPageRange, {from:5,to:10});
-  assert.equal(manoesia.maxBytes, 20*1024*1024);
-  assert.match(manoesia.rightsProofUrl, /oldid=1019942427/u);
-  for (const source of [siDjamin,hidoep,manoesia]) assert.equal(source.ocrLanguage, "ind");
+  const scan = registry.sources.find(item => item.sourceId === "commons-id-si-djamin-dan-si-djohan-1918");
+  assert.ok(scan);
+  assert.deepEqual(scan.pdfPageRange, {from:15,to:22});
+  assert.equal(scan.ocrLanguage, "ind");
+  assert.equal(scan.rightsJurisdiction, "Indonesia");
 });
 
-test("expanded European Gutenberg sources are individually pinned", async () => {
+test("the seven authorized Project Gutenberg works remain individually pinned", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
-    "project-gutenberg-el-yperanthropos-31437",
-    "project-gutenberg-el-palies-agapes-31444",
-    "project-gutenberg-da-enkens-son-12167",
-    "project-gutenberg-no-vildanden-13041",
-    "project-gutenberg-sv-murgroenan-46844",
-    "project-gutenberg-sv-leonna-53253",
-    "project-gutenberg-ro-povesti-62916",
-    "project-gutenberg-ro-poezii-35323",
-    "project-gutenberg-da-det-graa-hus-12987",
-    "project-gutenberg-cs-sto-jisker-ethickych-68828"
+    "project-gutenberg-ro-nuvele-64597",
+    "project-gutenberg-da-hans-raaskov-41956",
+    "project-gutenberg-fr-voyage-centre-terre-4791",
+    "project-gutenberg-es-don-quijote-2000",
+    "project-gutenberg-pt-papeis-avulsos-57001",
+    "project-gutenberg-it-divina-commedia-1012",
+    "project-gutenberg-nl-specialiteiten-10664"
   ];
-  const actual = registry.sources.filter(source => expected.includes(source.sourceId));
-  assert.equal(actual.length, expected.length);
-  const czech = registry.sources.find(source => source.sourceId === "project-gutenberg-cs-sto-jisker-ethickych-68828");
-  assert.equal(czech?.title, "Sto jisker ethických");
-  assert.equal(czech?.authorDeathYear, 1944);
-  assert.equal(czech?.expectedLanguage, "Czech");
-  for (const source of actual) {
-    assert.equal(source.sourceType, "project-gutenberg");
+  assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
+  for (const source of registry.sources.filter(item => item.sourceType === "project-gutenberg")) {
     assert.equal(source.rightsJurisdiction, "United States");
     assert.equal(source.workLicense, "Public domain in the USA");
-    assert.equal(source.sourceUrl, `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
+    assert.equal(source.sourceUrl, source.ebookId === 4791
+      ? "https://www.gutenberg.org/ebooks/4791.txt.utf-8"
+      : `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
     assert.equal(source.rightsProofUrl, `https://www.gutenberg.org/ebooks/${source.ebookId}`);
   }
+});
+
+test("rejects any extra source ID even when its metadata otherwise resembles a pinned CC0 source", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const copy = structuredClone(registry);
+  const source = copy.sources.find(item => item.sourceType === "cc0-repository-file");
+  copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
+  const report = auditRuntime30AuthorizedRegistry(copy);
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.includes("141-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
@@ -98,7 +99,7 @@ test("rejects duplicate IDs, malformed source hashes and incomplete language cov
   assert.ok(report.missingLanguages.includes("ta"));
 });
 
-test("rejects registry identity drift and any source not matching the canonical pinned allowlist", async () => {
+test("rejects registry identity drift and modified source identities", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const changedPolicy = structuredClone(registry);
   changedPolicy.policyId = "UNAPPROVED-POLICY";
