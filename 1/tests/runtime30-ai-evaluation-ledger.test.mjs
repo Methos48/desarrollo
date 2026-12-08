@@ -15,13 +15,6 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
       dimension,
       scenario,
       sourceClass: "ai-original",
-    humanAnnotation: {
-      reviewerIds: ["reviewer-a", "reviewer-b"],
-      guidelineVersion: "runtime30-gold-guidelines/1.0",
-      adjudicationRef: "gold-adjudication:load-test",
-      doubleAnnotated: true,
-      disagreementsResolved: true,
-    },
       humanAnnotation: {
         reviewerIds: ["reviewer-a", "reviewer-b"],
         guidelineVersion: "runtime30-gold-guidelines/1.0",
