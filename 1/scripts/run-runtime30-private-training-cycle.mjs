@@ -34,7 +34,7 @@ function isOutsideRepository(candidate) {
   const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
   return relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative);
 }
-function readPrivateStoreConfig(env) {
+export function readPrivateStoreConfig(env) {
   const url = env[URL_ENV];
   const token = env[TOKEN_ENV];
   const encodedKey = env[KEY_ENV];
