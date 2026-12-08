@@ -217,11 +217,20 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
   const sourceStart=selected.length;
   const perDocumentBudget=Math.max(2,Math.floor(perSourceBudget/sourceDocuments.length));
   for(const document of sourceDocuments){
-   const points=Array.from(document.text);
-   const take=Math.min(points.length,perDocumentBudget);
+   const pointCount=countUnicodeCodePoints(document.text);
+   const take=Math.min(pointCount,perDocumentBudget);
    if(take<2)continue;
-   const start=Math.floor((points.length-take)/2);
-   const text=points.slice(start,start+take).join("");
+   const start=Math.floor((pointCount-take)/2);
+   const end=start+take;
+   let pointIndex=0,utf16Offset=0,utf16Start=0,utf16End=document.text.length;
+   for(const point of document.text){
+    if(pointIndex===start)utf16Start=utf16Offset;
+    if(pointIndex===end){utf16End=utf16Offset;break;}
+    utf16Offset+=point.length;
+    pointIndex++;
+   }
+   const text=document.text.slice(utf16Start,utf16End);
+   if(countUnicodeCodePoints(text)!==take)fail("Neural sampling split a Unicode code point or selected an inconsistent window.","NEURAL_SAMPLING_UNICODE_BOUNDARY");
    selected.push({...document,text});
    codePointsUsed+=take;
   }
