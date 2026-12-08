@@ -27,6 +27,11 @@ on:
         required: true
         type: boolean
         default: false
+      force_full_retrain:
+        description: Rebuild statistical, neural and nine-layer specialist engines from the exact currently approved corpus
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -102,7 +107,7 @@ jobs:
           RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
           RUNTIME30_CHECKPOINT_CACHE_PATH: ${{ runner.temp }}/runtime30-checkpoint-cache/checkpoint-bundle.enc.json
           RUNTIME30_FORCE_NEURAL_RETRAIN: ${{ inputs.force_neural_retrain || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') }}
-          RUNTIME30_FORCE_FULL_RETRAIN: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN') }}
+          RUNTIME30_FORCE_FULL_RETRAIN: ${{ inputs.force_full_retrain || (github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN')) }}
         # Use the default 20k per base language on automatic main pushes for a fast, resumable first pass (600k sampled code points total). Larger 60k/120k passes remain available by manual dispatch after the first checkpoint is verified.
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
       - name: Persist encrypted checkpoint cache for the next training cycle
