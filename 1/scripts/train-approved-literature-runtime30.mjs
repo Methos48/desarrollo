@@ -565,13 +565,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"statistical-profile-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
  const previousNeuralSources=new Set(previousNeuralCheckpoint?.sourceIds??[]);
  const unseenNeuralDocuments=neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
- dependencies.onProgress?.(Object.freeze({
-  event:"neural-training-started",
-  languageCount:30,
-  trainingDocuments:unseenNeuralDocuments.length,
-  contiguousSequencesPerLanguage:12,
-  contextWindowSize:8
- }));
+ if(unseenNeuralDocuments.length>0){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-training-started",
+   languageCount:30,
+   trainingDocuments:unseenNeuralDocuments.length,
+   contiguousSequencesPerLanguage:12,
+   contextWindowSize:8,
+   trainingMode:previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
+  }));
+ }else if(previousNeuralCheckpoint){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-training-reused",
+   languageCount:30,
+   sourceCount:previousNeuralCheckpoint.sourceIds.length,
+   trainingExamples:previousNeuralCheckpoint.training.examples,
+   reason:"no-new-approved-source-versions",
+   trainingMode:"reused-unchanged-checkpoint"
+  }));
+ }else{
+  fail("No new neural documents or reusable neural checkpoint are available.","NEURAL_TRAINING_EMPTY");
+ }
  const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??NEURAL_MAX_VOCABULARY;
  const neuralComputeScale=NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
  const neuralInitialBudget=Math.max(1_200,Math.floor(NEURAL_INITIAL_EXAMPLE_BUDGET*neuralComputeScale));
@@ -582,7 +596,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget)
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const selectedNeuralDocuments=sampledNeural.documents;
- dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-source; one contiguous center window per interleaved source block; source and block boundaries preserved"}));
+ if(unseenNeuralDocuments.length>0){
+  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-source; one contiguous center window per interleaved source block; source and block boundaries preserved"}));
+ }
  const neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
   ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
   :await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{

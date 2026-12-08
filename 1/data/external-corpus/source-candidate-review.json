@@ -1,6 +1,6 @@
 {
   "schemaVersion": "external-corpus-candidate-review/1.0.0",
-  "reviewedAt": "2026-12-03",
+  "reviewedAt": "2026-12-08",
   "purpose": "training-only",
   "status": "candidate-metadata-only-no-acquisition",
   "rules": [
@@ -9,7 +9,8 @@
     "Do not treat large package size or word count as usable/approved text volume.",
     "Do not put corpus archives, extracts, manifests containing private data, or derived training data in Git.",
     "HPLT v3.0 is a newer candidate for Tamil and Urdu than v2.0, but its CC0 grant covers packaging only; it does not establish rights to the source texts. Keep both target-language candidates blocked until source-level rights and privacy filters are demonstrated.",
-    "HPLT v3 Norwegian Bokmål, Norwegian Nynorsk, Swedish and separate simplified/traditional Mandarin packages are candidate metadata only; never merge language varieties or script-specific datasets into a base-language package without an explicit reviewed mapping."
+    "HPLT v3 Norwegian Bokmål, Norwegian Nynorsk, Swedish and separate simplified/traditional Mandarin packages are candidate metadata only; never merge language varieties or script-specific datasets into a base-language package without an explicit reviewed mapping.",
+    "The LibriVox-Indonesia CC0 release is a text-transcript candidate for Indonesian only: acquire and parse manifest.tsv, retain only Indonesian rows, ignore audio and other Indonesian archipelago languages, verify archive and manifest hashes, and keep it out of the training allowlist until the dedicated text-only adapter and regression tests are implemented."
   ],
   "candidates": [
     {
@@ -496,6 +497,35 @@
         "The 5,000-row preview is not the complete 33 GB corpus described by the provider.",
         "Do not treat the aggregate licence as a warranty for every underlying source text.",
         "Do not use as gold or evaluation data without a separately held-out and reviewed partition."
+      ]
+    },
+    {
+      "candidateId": "librivox-indonesia-cc0-transcripts",
+      "source": "LibriVox-Indonesia / Mozilla Data Collective",
+      "sourceVersion": "Mozilla Data Collective release 2026-11-11; package librivox-indonesia-read-audiobooks-seven-04fcf196.tar.gz",
+      "projectLanguageBase": "id",
+      "sourceLocale": "ind-Latn",
+      "language": "Indonesian",
+      "format": "tar.gz containing MP3 audio and manifest.tsv transcripts",
+      "packageBytes": 277820000,
+      "packageSha256": "0ce3954f4ae098660c01aba65de3fc4290a273ee84376293b828954319a450b2",
+      "packageLicense": "CC0-1.0",
+      "workRights": "The release describes readings of public-domain books; use transcript rows only and retain source attribution metadata.",
+      "underlyingTextRights": "Provider states the underlying LibriVox books are public domain and the dataset is CC0-1.0. Before training, verify each Indonesian manifest row maps to a public-domain work and exclude any row whose work provenance is missing or ambiguous.",
+      "providerSteward": "University of Hawaii at Manoa",
+      "datasetId": "cmwcnachv003007o1frm0lclz",
+      "releaseDate": "2026-11-11",
+      "reportedContents": "7,061 clips / 8.68 hours across Indonesian, Javanese, Balinese, Sundanese, Acehnese, Minangkabau and Buginese",
+      "textScope": "manifest.tsv transcript field only; Indonesian language rows only; no audio, speaker attributes or other languages",
+      "url": "https://mozilladatacollective.com/datasets/cmwcnachv003007o1frm0lclz",
+      "upstreamDatasetUrl": "https://huggingface.co/datasets/indonesian-nlp/librivox-indonesia",
+      "licenseProofUrl": "https://spdx.org/licenses/CC0-1.0.html",
+      "status": "candidate-awaiting-manifest-row-provenance-and-text-only-adapter",
+      "notes": [
+        "The provider declares CC0-1.0 for the released package and states the recordings are readings of public-domain books.",
+        "The archive contains audio; RUNTIME-30 must not ingest or persist audio. Only transcript rows from Indonesian manifest records may be considered.",
+        "The provider page publishes a package SHA-256; independently verify downloaded archive and extracted manifest checksums before acquisition.",
+        "Do not count this source as acquired or trained until a pinned manifest parser, row-level work mapping, language filter, privacy scan, source hashes and regression tests pass."
       ]
     }
   ]

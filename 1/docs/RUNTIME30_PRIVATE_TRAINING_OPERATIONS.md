@@ -104,3 +104,11 @@ Una allowlist con fuentes registradas no equivale a archivos descargados. Una ad
 - Mantener textos brutos y checkpoints en almacenamiento temporal privado; no subirlos al repositorio de proyecto ni como artefactos públicos.
 - Conservar procedencia, licencia y hashes; respetar límites de uso de cada fuente.
 - Los checkpoints cifrados deben permanecer en el repositorio privado separado.
+
+
+### Interpretación de los eventos del entrenamiento neuronal
+
+- `neural-training-started` y `neural-training-sample-selected` aparecen cuando hay versiones de fuentes autorizadas nuevas que todavía no están en el checkpoint neuronal.
+- `neural-training-reused` significa que la adquisición y validación del ciclo se ejecutaron, pero todas las versiones de fuentes ya estaban registradas en el checkpoint; por eso no se duplican los ejemplos ni se vuelve a entrenar con el mismo material.
+- El evento de reutilización informa los idiomas cubiertos, fuentes retenidas y ejemplos existentes. Un `sourceCount: 0` en una muestra no debe interpretarse como cero fuentes adquiridas en el ciclo; se debe contrastar con `source-acquired-and-validated` y el modo `reused-unchanged-checkpoint` del informe.
+- La reutilización no es entrenamiento incremental ni mejora nueva del modelo. Para ampliarlo hace falta adquirir nuevas obras autorizadas, actualizar la allowlist y pasar los controles de derechos, idioma, privacidad y hash.

@@ -155,6 +155,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
  assert.equal(progress.find(event=>event.event==="neural-training-started")?.languageCount,30);
  assert.equal(progress.find(event=>event.event==="neural-training-started")?.contextWindowSize,8);
+ assert.ok(progress.find(event=>event.event==="neural-training-started")?.trainingDocuments>0);
+ assert.ok(progress.find(event=>event.event==="neural-training-sample-selected")?.sourceCount>0);
+ assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);
  assert.ok(progress.filter(event=>event.event==="source-acquired-and-validated").every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")));
  assert.equal(result.status,"trained-and-runtime-verified");
  assert.equal(result.trainingKind,"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining");
@@ -424,6 +427,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(serialized.includes("ngram"),true);
  assert.ok(result.profileBytes>0);
  const secondOutput=path.join(root,"runtime30-resumed-profile.json");
+ const resumedProgress=[];
  const resumed=await trainApprovedLiteratureRuntime30({
   outputPath:secondOutput,
   reportPath:secondOutput.replace(/\.json$/u,".report.json"),
@@ -431,7 +435,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   maxCodePoints:4000,
   overwrite:false
  },{
-  validateImpl:fakeValidation
+  validateImpl:fakeValidation,
+  onProgress:event=>resumedProgress.push(event)
  });
  const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
  const bundle=JSON.parse(await readFile(bundlePath,"utf8"));
@@ -447,6 +452,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.deepEqual(resumedNeural.sourceIds,neural.sourceIds);
  assert.equal(resumed.statisticalTrainingMode,"reused-unchanged-checkpoint");
  assert.equal(resumed.neuralTrainingMode,"reused-unchanged-checkpoint");
+ const reuseEvent=resumedProgress.find(event=>event.event==="neural-training-reused");
+ assert.equal(reuseEvent?.languageCount,30);
+ assert.equal(reuseEvent?.sourceCount,neural.sourceIds.length);
+ assert.equal(reuseEvent?.trainingExamples,neural.training.examples);
+ assert.equal(reuseEvent?.reason,"no-new-approved-source-versions");
+ assert.equal(resumedProgress.some(event=>event.event==="neural-training-started"),false);
+ assert.equal(resumedProgress.some(event=>event.event==="neural-training-sample-selected"),false);
  assert.equal(resumed.specialistTrainingMode,"reused-unchanged-checkpoint");
  assert.equal(resumed.recordsUsedForTraining,result.recordsUsedForTraining);
  assert.equal(resumed.neuralLanguagesTrained,30);

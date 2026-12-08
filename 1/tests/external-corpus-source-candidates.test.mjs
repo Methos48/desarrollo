@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 19);
+  assert.equal(registry.candidates.length, 20);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -170,3 +170,18 @@ test("registra alternativas adicionales Tamil/Urdu sin aprobarlas por la licenci
   assert.match(urdu.status, /^blocked-/u);
 });
 
+
+
+test("LibriVox-Indonesia is recorded as a CC0 Indonesian transcript candidate but is not yet training-approved", async () => {
+  const { candidates } = await loadCandidates();
+  const candidate = candidates.find(item => item.candidateId === "librivox-indonesia-cc0-transcripts");
+  assert.ok(candidate);
+  assert.equal(candidate.projectLanguageBase, "id");
+  assert.equal(candidate.sourceLocale, "ind-Latn");
+  assert.equal(candidate.packageLicense, "CC0-1.0");
+  assert.equal(candidate.packageSha256, "0ce3954f4ae098660c01aba65de3fc4290a273ee84376293b828954319a450b2");
+  assert.match(candidate.status, /^candidate-awaiting-/u);
+  assert.match(candidate.textScope, /Indonesian language rows only/u);
+  assert.match(candidate.textScope, /no audio/u);
+  assert.match(candidate.underlyingTextRights, /public-domain work/u);
+});

@@ -242,3 +242,17 @@ Los conteos corresponden a archivos `tei/*.xml` en los árboles consultados, no 
 - Los corpus DraCor pueden incluir derechos distintos por obra incluso dentro de un repositorio; la metadata de red también advierte esta variación. La selección debe ser archivo por archivo.
 
 **Valor de cobertura:** estos candidatos pueden ampliar notablemente neerlandés, alemán, polaco, ruso, ucraniano y rumano, además de mejorar diversidad de géneros y registros. No modifican todavía el registro de entrenamiento ni los contadores de adquisición.
+
+
+## Nuevo candidato indonesio: LibriVox-Indonesia (CC0-1.0)
+
+- Publicación: Mozilla Data Collective, 2026-11-11; steward: University of Hawaii at Manoa.
+- Dataset ID: `cmwcnachv003007o1frm0lclz`.
+- Paquete: `librivox-indonesia-read-audiobooks-seven-04fcf196.tar.gz`, 277.82 MB.
+- SHA-256 publicado por el proveedor: `0ce3954f4ae098660c01aba65de3fc4290a273ee84376293b828954319a450b2`.
+- Contenido declarado: 7.061 clips y 8,68 horas; Indonesian, Javanese, Balinese, Sundanese, Acehnese, Minangkabau y Buginese.
+- Licencia declarada: CC0-1.0. El proveedor indica que son lecturas de libros de dominio público.
+- Fuente: https://mozilladatacollective.com/datasets/cmwcnachv003007o1frm0lclz
+- Dataset upstream: https://huggingface.co/datasets/indonesian-nlp/librivox-indonesia
+
+**Decisión:** candidato favorable para ampliar el indonesio. Solo se considerará la columna de transcripción del `manifest.tsv`, filtrando filas de indonesio y verificando la obra de dominio público asociada a cada fila. Excluir audio, atributos de hablantes y las otras seis lenguas. El SHA-256 publicado aún debe comprobarse contra el archivo descargado. Permanece fuera de la allowlist hasta implementar y probar el adaptador de texto y la verificación de procedencia por fila.
