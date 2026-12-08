@@ -54,12 +54,12 @@ jobs:
       - name: Audit the exact owner-approved corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
-      - name: Preflight private checkpoint secrets and approved corpus registry
-        working-directory: 1
-        run: node scripts/preflight-runtime30-private-training.mjs
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
+      - name: Preflight private checkpoint secrets and approved corpus registry
+        working-directory: 1
+        run: node scripts/preflight-runtime30-private-training.mjs
       - name: Run engine, integration, and checkpoint regression tests
         working-directory: 1
         run: npm run test:runtime30:engines
