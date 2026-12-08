@@ -469,3 +469,26 @@ test("does not treat candidate-only engine output as a resolved interpretation",
   assert.equal(result.status,"complete");
   assert.equal(result.interpretationStatus,"insufficient-evidence");
 });
+
+test("ignores inherited and accessor-backed statistical and specialist engines without invoking getters",async()=>{
+  let getterCalls=0;
+  const neural={
+    kind:"neural",modelId:"own-model",modelVersion:"0.1",
+    analyze:async()=>response("neural",[]),
+  };
+  const inheritedSpecialist={
+    kind:"linguistic-specialist",
+    analyze:async()=>response("linguistic-specialist",[evidence("linguistic-specialist","supported","syntax")]),
+  };
+  const bundle=Object.create({linguisticSpecialist:inheritedSpecialist});
+  Object.defineProperty(bundle,"statistical",{get(){getterCalls++;return {
+    kind:"statistical",analyze:async()=>response("statistical",[]),
+  };}});
+  Object.defineProperty(bundle,"neural",{value:neural,enumerable:true});
+  const result=await analyzeWithRuntime30Engines(bundle,request);
+  assert.equal(getterCalls,0);
+  assert.deepEqual(result.executedEngines,["neural"]);
+  assert.deepEqual(result.unavailableEngines,["statistical","linguistic-specialist"]);
+  assert.equal(result.status,"partial");
+  assert.equal(result.evidence.length,0);
+});

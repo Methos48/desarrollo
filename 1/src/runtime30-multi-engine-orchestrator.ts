@@ -111,6 +111,22 @@ function sanitizeDiagnostics(
   );
 }
 
+/** Read only own data properties: never execute getters or accept prototype-inherited engines. */
+function ownDataProperty(target: unknown, key: string): unknown {
+  if ((typeof target !== "object" && typeof target !== "function") || target === null) return undefined;
+  const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+  return descriptor && "value" in descriptor ? descriptor.value : undefined;
+}
+
+function isConfiguredEngine<T extends { readonly kind: string; analyze: (...args: never[]) => unknown }>(
+  candidate: unknown,
+  kind: T["kind"],
+): candidate is T {
+  if (!candidate || typeof candidate !== "object") return false;
+  const value = candidate as { kind?: unknown; analyze?: unknown };
+  return value.kind === kind && typeof value.analyze === "function";
+}
+
 function failureOf(engine: Runtime30EngineFailure["engine"], error: unknown): Runtime30EngineFailure {
   const value = error instanceof Error ? error : new Error(String(error));
   return Object.freeze({
@@ -137,23 +153,33 @@ export async function analyzeWithRuntime30Engines(
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
     throw new RangeError("timeoutMs must be an integer between 1 and 60000.");
   }
-  // Only an own, explicitly supplied neural engine counts as configured.
-  // Inherited properties must not activate an engine through prototype pollution.
-  const hasOwnNeuralKey = Reflect.ownKeys(bundle).some(key => key === "neural");
-  const neuralDescriptor = hasOwnNeuralKey
-    ? Reflect.getOwnPropertyDescriptor(bundle, "neural")
-    : undefined;
-  const neuralCandidate = neuralDescriptor && "value" in neuralDescriptor
-    ? neuralDescriptor.value
-    : undefined;
-  const neuralEngine = neuralCandidate && typeof neuralCandidate === "object" &&
-    neuralCandidate.kind === "neural" && typeof neuralCandidate.analyze === "function"
-    ? neuralCandidate as Runtime30EngineBundle["neural"]
-    : undefined;
+  // Every engine must be an own data property. This prevents inherited engines
+  // and accessor properties from executing attacker-controlled getters.
+  const statisticalCandidate = ownDataProperty(bundle, "statistical");
+  const neuralCandidate = ownDataProperty(bundle, "neural");
+  const specialistCandidate = ownDataProperty(bundle, "linguisticSpecialist");
+  const statisticalEngine = isConfiguredEngine<Runtime30EngineBundle["statistical"]>(
+    statisticalCandidate, "statistical",
+  ) ? statisticalCandidate : undefined;
+  const neuralEngine = isConfiguredEngine<NonNullable<Runtime30EngineBundle["neural"]>>(
+    neuralCandidate, "neural",
+  ) ? neuralCandidate : undefined;
+  const specialistEngine = isConfiguredEngine<Runtime30EngineBundle["linguisticSpecialist"]>(
+    specialistCandidate, "linguistic-specialist",
+  ) ? specialistCandidate : undefined;
   const jobs = [
-    { name: "statistical" as const, run: (signal: AbortSignal) => bundle.statistical.analyze(safeRequest, signal) },
-    ...(neuralEngine ? [{ name: "neural" as const, run: (signal: AbortSignal) => neuralEngine.analyze(safeRequest, signal) }] : []),
-    { name: "linguistic-specialist" as const, run: (signal: AbortSignal) => bundle.linguisticSpecialist.analyze(safeRequest, signal) },
+    ...(statisticalEngine ? [{
+      name: "statistical" as const,
+      run: (signal: AbortSignal) => statisticalEngine.analyze(safeRequest, signal),
+    }] : []),
+    ...(neuralEngine ? [{
+      name: "neural" as const,
+      run: (signal: AbortSignal) => neuralEngine.analyze(safeRequest, signal),
+    }] : []),
+    ...(specialistEngine ? [{
+      name: "linguistic-specialist" as const,
+      run: (signal: AbortSignal) => specialistEngine.analyze(safeRequest, signal),
+    }] : []),
   ];
   const settled = await Promise.allSettled(jobs.map(async job => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -202,13 +228,18 @@ export async function analyzeWithRuntime30Engines(
       failures.push(failureOf(job.name, result.reason));
     }
   }
-  // A missing neural engine is a degraded runtime, not a successful
-  // three-engine execution. Keep the other engines' results as a safe fallback.
-  if (!neuralEngine) {
+  // Missing or malformed engines degrade the runtime independently; available
+  // engines continue, and no missing engine is silently treated as successful.
+  const unavailableConfiguration = [
+    ...(!statisticalEngine ? [{ engine: "statistical" as const, label: "Statistical" }] : []),
+    ...(!neuralEngine ? [{ engine: "neural" as const, label: "Neural" }] : []),
+    ...(!specialistEngine ? [{ engine: "linguistic-specialist" as const, label: "Linguistic specialist" }] : []),
+  ];
+  for (const missing of unavailableConfiguration) {
     failures.push(Object.freeze({
-      engine: "neural",
+      engine: missing.engine,
       code: "ENGINE_NOT_CONFIGURED",
-      message: "Neural engine is not configured; statistical and specialist engines continued independently.",
+      message: missing.label + " engine is not configured as an own data property; available engines continued independently.",
     }));
   }
   const evidence = responses.flatMap(response => response.evidence);

@@ -176,3 +176,8 @@ El resultado de este workflow es evidencia de adquisición y entrenamiento real;
 ## 2026-12-08 — Separate engine execution from linguistic interpretation
 
 The orchestrator's `status` reports only execution health (`complete`, `partial`, or `failed`). A complete execution can still produce no evidence, candidates only, unresolved ambiguity, or contradictory readings. The result now exposes `interpretationStatus`, copied from conservative evidence reconciliation (`resolved`, `ambiguous`, or `insufficient-evidence`). Consumers must use this field—not execution `status`—when deciding whether an interpretation exists. Regression tests cover zero evidence and candidate-only output. This is a reporting/contract correction, not a claim that any language has achieved comprehension.
+
+
+## 2026-12-08 — Harden all three engine registration boundaries
+
+The orchestrator previously guarded the optional neural engine against inherited/accessor-backed properties, but accessed the required statistical and linguistic-specialist engines directly. It now accepts all three engines only through own data properties with the expected kind and callable `analyze` method. Inherited engines and getters are ignored without invocation; each missing/malformed engine is reported independently while remaining valid engines continue. A regression test covers an accessor-backed statistical engine and inherited specialist engine. This hardens runtime configuration; it does not add linguistic capability.
