@@ -6,10 +6,10 @@ import {
 } from "../scripts/train-approved-literature-runtime30.mjs";
 
 test("regional neural budget scales with exact-locale source count", () => {
-  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 1), 15_000);
-  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 18), 72_000);
-  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 30), 120_000);
-  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(120_000, 18), 120_000);
+  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 1), 8_000);
+  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 18), 24_000);
+  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(4_000, 30), 24_000);
+  assert.equal(resolveRuntime30VariantNeuralCodePointBudget(120_000, 18), 24_000);
 });
 
 test("regional neural budget is zero when no exact-locale source was acquired", () => {
