@@ -367,8 +367,6 @@ export function trainRuntime30SpecialistCorpusProfiles(
         observe(language, "cultural-pragmatics", "locale-context:" + first + ":" + last + ":" + ending, documentId);
       }
       }
-
-      }
       if (activeLayers.has("idioms")) {
       // Idioms: repeated contiguous multi-token sequences, without assigning idiomatic meaning.
       for (let width = 2; width <= 4 && width <= tokens.length; width++) {
@@ -417,7 +415,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
     trainingMode: "self-supervised-distributional-pretraining",
     languagesTrained: summaries.length,
     documentsTrained: seenDocuments.size,
-    layersTrained: RUNTIME30_SPECIALIST_TRAINING_LAYERS,
+    layersTrained: Object.freeze(RUNTIME30_SPECIALIST_TRAINING_LAYERS.filter(layer => activeLayers.has(layer))),
     languages: Object.freeze(summaries),
     privacy: Object.freeze({
       rawTextStored: false,
