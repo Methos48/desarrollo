@@ -79,15 +79,16 @@ jobs:
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1
         run: node --test tests/runtime30-private-training-cycle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs
+      # v2 intentionally rebuilds once from the authorized corpus: the v1 checkpoint predates the expanded neural budget and per-engine execution ledger.
       - name: Restore the latest encrypted checkpoint cache (fallback when private storage is unavailable)
         timeout-minutes: 3
         continue-on-error: true
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/runtime30-checkpoint-cache
-          key: ${{ runner.os }}-runtime30-private-checkpoint-${{ github.run_id }}
+          key: ${{ runner.os }}-runtime30-private-checkpoint-v2-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-runtime30-private-checkpoint-
+            ${{ runner.os }}-runtime30-private-checkpoint-v2-
       - name: Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint
         timeout-minutes: 75
         working-directory: 1
@@ -103,7 +104,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/runtime30-checkpoint-cache
-          key: ${{ runner.os }}-runtime30-private-checkpoint-${{ github.run_id }}
+          key: ${{ runner.os }}-runtime30-private-checkpoint-v2-${{ github.run_id }}
       - name: Confirm no plaintext training output was committed or uploaded
         run: |
           if test -n "$(git status --porcelain -- 1)"; then

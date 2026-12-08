@@ -654,3 +654,10 @@ La ejecución 48095511326 finalizó correctamente (success) en GitHub Actions. S
 La persistencia remota devolvió HTTP 401. Se guardó el bundle cifrado AES-256-GCM en GitHub Actions Cache y se verificó el round-trip; no se guardó texto plano. La caché es un respaldo temporal, no almacenamiento privado duradero. La validación Gold independiente continúa sin acreditación.
 
 Desde el reporte runtime30-authorized-literature-training-report/1.17.0, el estado diferencia explícitamente adquisición con checkpoints reutilizados de entrenamiento nuevo. worksAcquiredAndValidated y worksTrainedThisCycle también se informan por separado para evitar contar una adquisición como nuevo entrenamiento.
+
+
+## Migración de checkpoint v1 a v2 — 2026-12-08
+
+Se cambia el prefijo de caché cifrada de runtime30-private-checkpoint- a runtime30-private-checkpoint-v2-. El checkpoint v1 se conserva como rollback y no se restaura en el nuevo ciclo. Esta migración fuerza una reconstrucción completa única a partir de las 153 fuentes CC0/dominio público autorizadas, para aplicar el presupuesto neuronal de 80.000 puntos de código y registrar explícitamente qué motores entrenan en el ciclo. Los ciclos posteriores reutilizarán el nuevo checkpoint v2 de forma incremental.
+
+La migración no cambia la allowlist ni incorpora material nuevo. El entrenamiento solo comenzará tras la auditoría CC0/PD y las pruebas del pipeline. Si el almacén remoto privado continúa devolviendo HTTP 401, el checkpoint nuevo permanecerá únicamente en la caché cifrada de Actions hasta corregir las credenciales del almacén privado.
