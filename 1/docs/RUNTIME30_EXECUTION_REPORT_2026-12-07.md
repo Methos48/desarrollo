@@ -569,3 +569,13 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Logs TAP: **607 pruebas aprobadas, 0 fallidas** (310 capas e integración, 167 motores/checkpoints, 7 cobertura, 123 adquisición/ledger).
 - Esta optimización reduce serialización entre motores; no cambia el nivel de evidencia lingüística ni convierte el preentrenamiento autosupervisado en comprensión validada.
 - El ciclo privado #110 continúa en adquisición/entrenamiento. El siguiente ciclo #112 queda en cola para incorporar la ejecución paralela; no se debe atribuir esta optimización al ciclo #110, que comenzó antes de estos commits.
+
+
+## Auditoría de diversidad de fuentes por idioma — 2026-12-08
+
+- El registro contiene **152 entradas autorizadas** y al menos dos fuentes por cada idioma base.
+- La distribución observada es desigual: inglés 15; chino 9; español y portugués 8; francés y alemán 7; japonés 6; italiano, coreano y sueco 5; la mayoría 4; checo 3; turco 2.
+- Cada idioma dispone de un origen Common Voice CC0 verificado; el resto de la distribución combina los textos CC0 fijados, obras de dominio público verificadas y, para indonesio, escaneos de dominio público con OCR.
+- El muestreo equilibrado iguala el techo de puntos de código por idioma, pero no iguala diversidad de autores, géneros, períodos, registros o variedades.
+- Prioridad de ampliación de fuentes: turco y checo primero; después idiomas con cuatro fuentes. No se añade un corpus grande sin verificar licencia, procedencia por obra, filtros de privacidad, formato y coste de ingestión.
+- Esta auditoría cuenta entradas del registro; no afirma que las 152 fuentes ya hayan sido descargadas o entrenadas en el ciclo #110.
