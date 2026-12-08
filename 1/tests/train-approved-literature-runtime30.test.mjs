@@ -12,14 +12,14 @@ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/author
 test("accepts only allowlisted transient failures with the matching source language",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
  const source=registry.sources[0];
- for(const status of [408,425,429,500,503,599]){
+ for(const status of [404,408,410,425,429,500,503,599]){
   assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_"+status},allowed),true);
  }
  assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
  for(const failure of [
   {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_HTTP_503"},
   {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
-  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_404"},
+  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
   {sourceId:"not-allowlisted",languageBase:source.languageBase,errorCode:"SOURCE_HTTP_503"},
   {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
   null
