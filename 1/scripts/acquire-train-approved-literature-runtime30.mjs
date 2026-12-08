@@ -13,20 +13,30 @@ import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-reg
 const execFile=promisify(execCb);
 export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=300_000;
 
-// Indonesian scanned works are expensive to OCR. Keep source-level OCR work
-// serialized while preserving two page workers within the active document;
-// this prevents three PDFs from spawning six CPU-heavy Tesseract processes.
-let indonesianOcrQueue=Promise.resolve();
+// Run at most two scanned documents concurrently. Each document uses at
+// most two Tesseract page workers, bounding OCR to four CPU-heavy processes
+// while avoiding the old one-document-at-a-time queue that delayed acquisition.
+const MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS=2;
+let activeIndonesianOcrDocuments=0;
+const queuedIndonesianOcrDocuments=[];
 export async function withRuntime30IndonesianOcrSlot(signal,worker){
  if(typeof worker!=="function")throw new TypeError("OCR slot worker must be a function.");
- let release;
- const previous=indonesianOcrQueue;
- indonesianOcrQueue=new Promise(resolve=>{release=resolve;});
- await previous;
- try{
-  if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
-  return await worker();
- }finally{release();}
+ if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ if(activeIndonesianOcrDocuments>=MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS){
+  await new Promise(resolve=>queuedIndonesianOcrDocuments.push(resolve));
+ }
+ if(signal?.aborted){
+  const next=queuedIndonesianOcrDocuments.shift();
+  if(next)next();
+  throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ }
+ activeIndonesianOcrDocuments++;
+ try{return await worker();}
+ finally{
+  activeIndonesianOcrDocuments--;
+  const next=queuedIndonesianOcrDocuments.shift();
+  if(next){activeIndonesianOcrDocuments++;next();}
+ }
 }
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
