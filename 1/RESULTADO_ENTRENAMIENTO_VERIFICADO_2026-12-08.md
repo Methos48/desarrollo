@@ -72,3 +72,22 @@ El job terminó correctamente después de guardar la caché cifrada. No se encon
 ## Regla de estado
 
 Los 30 idiomas pueden contabilizarse como entrenados en el ciclo identificado arriba. Ninguno debe marcarse como idioma con comprensión independiente demostrada hasta que supere la evaluación independiente y los criterios humanos establecidos.
+
+## Correcciones de comprensión y evaluación — 2026-12-08
+
+Cambios integrados posteriormente en `main`:
+
+1. **Evaluación Gold con abstención explícita.** `LanguageGoldObservation` admite respuestas emitidas y abstenciones explícitas sin valor predicho. El evaluador distingue abstención de respuesta incorrecta y de observación ausente.
+2. **Métricas ampliadas por idioma y dimensión.** El resultado incluye precisión exact-match sobre predicciones emitidas, recall sobre todos los casos Gold, F1 y tasa de abstención, además de accuracy, cobertura y exactAgreement. Las abstenciones y salidas ausentes reducen cobertura/recall; los casos extra penalizan precisión; la puerta de calidad no pasa con abstenciones.
+3. **Regresión de seguridad.** Se rechaza una observación marcada como abstención si incluye un valor predicho oculto.
+4. **Cobertura de revisión humana.** Se añadió explícitamente la dimensión `idiom` al kit de validación humana. El tamaño de la matriz y el contador de dimensiones se derivan ahora de la lista de dimensiones, no de un número fijo.
+
+Pruebas nuevas: abstención frente a respuesta incorrecta, cálculo de precisión/recall/F1/cobertura, y rechazo de valores asociados a abstenciones. La verificación de GitHub Actions `48063786114` terminó en `success` para el commit `f7550315f374e0c17f095e79b16a1ff345d941ab`; sus cuatro jobs pasaron. El commit posterior `b77e36df4103024f143aa741b930373c542c965a` solo actualizó el texto descriptivo de un test y tenía una nueva verificación en cola al registrar este documento.
+
+## Entrenamiento siguiente
+
+La ejecución de entrenamiento `48063320687` había superado auditoría del registro autorizado, build, regresiones de motores y ciclo de checkpoints cifrados; su paso de adquisición/entrenamiento seguía activo. Una ejecución posterior quedó en cola para recoger los cambios de `main`. No se atribuyen nuevas cifras de entrenamiento hasta que el job emita su informe final y verifique la persistencia cifrada.
+
+## Alcance de las métricas
+
+Las métricas nuevas son un mecanismo de medición, no evidencia de comprensión por sí solas. Para declarar resultados independientes todavía hacen falta paquetes Gold auténticos, independientes de entrenamiento, revisados por personas competentes y adjudicados. La revisión humana del kit tampoco certifica por sí sola la identidad o competencia de los revisores.
