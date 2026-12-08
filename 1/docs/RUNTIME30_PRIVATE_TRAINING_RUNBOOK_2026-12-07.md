@@ -217,3 +217,12 @@ Auditoría de lectura de `1/data/external-corpus/authorized-literature-sources-v
 - La documentación oficial de Common Voice confirma que los datasets actuales se obtienen exclusivamente por Mozilla Data Collective y que la licencia CC0 debe comprobarse por dataset; por tanto, el plan de voz 27.0 sigue seleccionado pero no adquirido mientras falten identificadores/versiones exactos del catálogo, manifiestos y hashes. No se debe contar como texto adquirido ni entrenado. Véase `runtime30-common-voice-manifest-selection-v1.json`.
 - Common Corpus permanece como candidato de selección por documento, no como fuente activa. Solo registros CC0-1.0 o de dominio público verificable pueden pasar la política; no importar el conjunto completo ni inferir licencia por colección.
 - La prioridad técnica inmediata sigue siendo cerrar el paso 11, inspeccionar sus métricas reales y resolver el destino privado de checkpoint (HTTP 401) mediante la configuración del secreto por el propietario. La caché cifrada de Actions no equivale a almacenamiento privado duradero.
+
+
+## Sondeo incremental — 2026-12-08 14:54 UTC
+
+- La verificación del commit `6682f306` (run `48086150969`) ya finalizó con **success** en los cuatro jobs: registro/cobertura, motores estadístico-neuronal-especialista/checkpoint, corpus/evaluación y morfología-sintaxis-semántica-pragmática/integración.
+- La actualización documental de este runbook produjo el run `48086418945`, que está en cola; al ser documentación, no activa un nuevo ciclo de entrenamiento.
+- El entrenamiento `48082535729` continúa en paso 11/13. Los pasos 9 y 10 también constan como completados; 12 y 13 siguen pendientes. Sigue sin haber artefactos.
+- El intento más reciente de obtener los logs devuelve de nuevo `BlobNotFound`; el estado no ofrece evidencia suficiente para atribuir un bloqueo al código de adquisición. El límite del paso 11 es de 75 minutos, por lo que se espera el desenlace de ese límite antes de alterar la ruta de ejecución.
+- La ejecución posterior `48084569043` permanece pendiente detrás de la concurrencia exclusiva.
