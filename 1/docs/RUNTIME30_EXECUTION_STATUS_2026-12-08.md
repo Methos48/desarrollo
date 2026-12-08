@@ -417,3 +417,12 @@ El ciclo de adquisición tardó especialmente en la fuente OCR indonesia (649.46
 ### Limitación crítica aún pendiente
 
 El error de desbordamiento de pila se produjo después de que las nueve capas especialistas terminaran, durante la fase posterior de validación/ensamblaje del resultado. El nuevo ciclo permitirá comprobar si se reproduce con el presupuesto reducido. Si vuelve a ocurrir, el siguiente cambio debe instrumentar las fronteras de ensamblaje/runtime y registrar un stack de excepción acotado y libre de contenido, para aislar el punto exacto antes de modificar serialización o reconciliación.
+
+
+## Candidatos DraCor CC0: cobertura adicional verificada a nivel de repositorio
+
+La auditoría de los repositorios DraCor identificó seis colecciones con licencia CC0 declarada y árboles TEI con estos tamaños: neerlandés 216, alemán 790, polaco 50, ruso 212, ucraniano 49 y rumano 93 (1.410 archivos TEI en total). Se verificó un archivo representativo de cada repositorio; algunos ejemplos declaran CC0 1.0 y dominio público de su fuente subyacente. Esto **no** autoriza todavía importar los 1.410 archivos: la admisión será por obra/edición, con licencia TEI individual, idioma, fuente subyacente, jurisdicción y hash.
+
+Swedish DraCor se excluye por CC BY-SA; Spanish DraCor no declara licencia global y queda en cuarentena; Ibsen DraCor requiere revisión de versiones modernizadas/manuscritos inéditos. Detalles, SHA de árboles y fuentes se encuentran en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDIT_2026-12-08.md`.
+
+La adquisición medida del ciclo #47998582150 se completó antes del fallo de persistencia: 150 fuentes, 30 idiomas, 2.804.954 puntos de código muestreados y 143.550.988 bytes descargados. Este volumen es adquisición transitoria del runner; no se guarda texto bruto en el producto ni se cuenta como corpus durable.
