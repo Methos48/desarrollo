@@ -83,7 +83,8 @@ jobs:
           RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
           RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
           RUNTIME30_CHECKPOINT_CACHE_PATH: ${{ runner.temp }}/runtime30-checkpoint-cache/checkpoint-bundle.enc.json
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
+        # Use 60k per base language on automatic main pushes: 1.8M sampled code points total, with a 75/25 train/holdout split, within the neural engine's 2M cumulative example ceiling.
+        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '60000' }}
       - name: Persist encrypted checkpoint cache for the next training cycle
         if: success()
         uses: actions/cache/save@v4
