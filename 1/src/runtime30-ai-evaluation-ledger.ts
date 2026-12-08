@@ -75,7 +75,7 @@ export interface Runtime30AIEvaluationUnit {
   readonly isVariant: boolean;
   readonly cases: number;
   readonly passedCases: number;
-  /** Passing cases eligible to support linguistic acceptance after provenance and execution gates. */
+  /** Passing cases eligible after source provenance, independent double-review, runtime execution and CI gates. */
   readonly eligiblePassingCases: number;
   readonly failedCases: number;
   readonly inconclusiveCases: number;
@@ -139,8 +139,10 @@ function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
 }
 
 function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
+  // A model or project author cannot certify its own linguistic correctness.
+  // Every accepted cell needs recorded double-review by two distinct reviewers.
   return item.outcome === "pass" && item.sourceClass !== "synthetic-contract" &&
-    item.sourceClass !== "real-unannotated" &&
+    item.sourceClass !== "real-unannotated" && hasVerifiedHumanAnnotation(item) &&
     item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
     item.technicalCiStatus === "passed";
 }
@@ -148,7 +150,7 @@ function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
 /**
  * Derive status only from recorded evidence. No case means pending, never pass.
  * A tag is accepted internally only after all 30 dimension/scenario cells have
- * at least one passing, implemented, executed and CI-passed case.
+ * at least one passing, double-reviewed, implemented, executed and CI-passed case.
  */
 export function createRuntime30AIEvaluationReport(
   cases: readonly Runtime30AIEvaluationCase[],

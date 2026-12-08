@@ -31,7 +31,7 @@ concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
   # The previous ephemeral run cannot persist learning; replace it so the resumable
   # private-checkpoint workflow can start immediately instead of waiting up to 180 min.
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify-and-train:
