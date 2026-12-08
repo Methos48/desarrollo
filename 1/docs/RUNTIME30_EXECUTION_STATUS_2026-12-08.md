@@ -439,3 +439,11 @@ El mismo commit incorpora eventos de progreso acotados para cada comprobación r
 - Verificación #48001477490: en ejecución.
 
 El cambio de ocho páginas es una muestra OCR parcial de una obra de dominio público; no se presenta como transcripción completa ni como anotación gold. Se exige al menos el umbral de texto del idioma antes de permitir que avance el entrenador.
+
+
+## Estado de la nueva ejecución después de corregir las pruebas (2026-12-08)
+
+- El fallo de CI #48001477490 era una aserción de test que esperaba que el último evento de progreso fuera `specialist-corpus-training-completed`. La nueva instrumentación añade eventos posteriores de serialización y transacción privada; se corrigió la expectativa para exigir `private-training-output-transaction-completed` y la serialización del informe.
+- La ejecución #48001640480, commit `842ee71443cceb93da4a85fa2435eee7bad885a9`, superó build, auditoría de fuentes, suite de motores/checkpoints, instalación de OCR y pruebas de ciclo cifrado. El paso 11 de adquisición/entrenamiento/persistencia está en curso; pasos 12–13 aún pendientes.
+- La verificación paralela #48001640460 está en curso.
+- Todavía no se confirma si la muestra OCR de ocho páginas proporciona el mínimo de texto requerido ni si el entrenamiento completa la validación de motores, serialización y checkpoint. No se declara éxito hasta ver los pasos 11–13 y verificar SHA-256/lectura de retorno.
