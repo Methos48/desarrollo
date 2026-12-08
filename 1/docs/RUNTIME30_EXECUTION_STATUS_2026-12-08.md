@@ -262,3 +262,7 @@ Esta auditoría corrige una posible lectura incompleta del estado técnico: RUNT
 ### Regla de reporte
 
 Los registros de fuentes, idiomas catalogados, corpus adquiridos, documentos procesados, pasos de entrenamiento, recursos lingüísticos revisados y pruebas independientes son contadores distintos. Ninguno puede sustituir a otro. No declarar un idioma comprendido hasta que sus pruebas independientes por dimensión alcancen los criterios establecidos.
+
+## Verificación acelerada en paralelo — 2026-12-08
+
+Se dividió la verificación general de RUNTIME-30 en cuatro trabajos independientes de GitHub Actions, ejecutables en paralelo y sin cancelar ejecuciones anteriores: (1) auditoría del registro y cobertura de fuentes/variantes; (2) motores estadístico, neuronal, especialista y persistencia de checkpoints; (3) morfología, sintaxis, semántica, pragmática e integración; (4) descubrimiento/adquisición de corpus, validación de literatura y ledger de evaluación. Cada trabajo instala dependencias y compila antes de ejecutar su suite. Esto reduce el tiempo de espera para detectar regresiones entre frentes sin mezclar sus resultados ni alterar el workflow de entrenamiento privado activo. El cambio no afirma que las pruebas ya hayan pasado: sus resultados se publican cuando GitHub Actions termine.
