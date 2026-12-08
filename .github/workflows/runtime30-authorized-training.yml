@@ -47,7 +47,7 @@ jobs:
           node-version: "22.13.0"
       - name: Install project dependencies
         working-directory: 1
-        run: npm install --no-audit --no-fund
+        run: npm install --no-package-lock --no-audit --no-fund
       - name: Audit the exact owner-approved CC0 and public-domain corpus allowlist
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
@@ -72,4 +72,8 @@ jobs:
         run: node scripts/run-runtime30-ephemeral-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
       - name: Confirm no training output was committed or uploaded
         run: |
-          test -z "$(git status --porcelain -- 1)"
+          if test -n "$(git status --porcelain -- 1)"; then
+            git status --short -- 1
+            echo "::error::Unexpected files were created or modified under 1/; training outputs must remain outside the repository."
+            exit 1
+          fi
