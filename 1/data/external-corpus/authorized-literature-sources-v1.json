@@ -3085,6 +3085,22 @@
       },
       "ocrLanguage": "ind",
       "maxBytes": 20971520
+    },
+    {
+      "languageBase": "cs",
+      "languageName": "Czech",
+      "iso6393": "ces",
+      "sourceId": "project-gutenberg-cs-sto-jisker-ethickych-68828",
+      "sourceType": "project-gutenberg",
+      "title": "Sto jisker ethických",
+      "author": "Alexandr Batěk",
+      "authorDeathYear": 1944,
+      "ebookId": 68828,
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/68828/pg68828.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/68828",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Czech"
     }
   ],
   "trainingAllowed": true,

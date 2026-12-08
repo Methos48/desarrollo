@@ -84,6 +84,10 @@ const GUTENBERG = new Map([
     ebookId:35323,title:"Poezii",author:"Mihai Eminescu",
     expectedLanguage:"Romanian",authorDeathYear:1889
   }],
+  ["project-gutenberg-cs-sto-jisker-ethickych-68828", {
+    ebookId:68828,title:"Sto jisker ethických",author:"Alexandr Batěk",
+    expectedLanguage:"Czech",authorDeathYear:1944
+  }],
   ["project-gutenberg-da-det-graa-hus-12987", {
     ebookId:12987,title:"Det graa Hus",author:"Herman Bang",
     expectedLanguage:"Danish",authorDeathYear:1912

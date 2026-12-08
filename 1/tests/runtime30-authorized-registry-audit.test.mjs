@@ -13,9 +13,10 @@ test("current allowlist has complete 30-language coverage and item-level provena
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, registry.sources.length);
   assert.ok(report.sourceCount >= 30);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","tr"]);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["tr"]);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.tr, 2);
+  assert.equal(report.perLanguage.cs, 4);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
 });
 
@@ -46,10 +47,15 @@ test("expanded European Gutenberg sources are individually pinned", async () => 
     "project-gutenberg-sv-leonna-53253",
     "project-gutenberg-ro-povesti-62916",
     "project-gutenberg-ro-poezii-35323",
-    "project-gutenberg-da-det-graa-hus-12987"
+    "project-gutenberg-da-det-graa-hus-12987",
+    "project-gutenberg-cs-sto-jisker-ethickych-68828"
   ];
   const actual = registry.sources.filter(source => expected.includes(source.sourceId));
   assert.equal(actual.length, expected.length);
+  const czech = registry.sources.find(source => source.sourceId === "project-gutenberg-cs-sto-jisker-ethickych-68828");
+  assert.equal(czech?.title, "Sto jisker ethických");
+  assert.equal(czech?.authorDeathYear, 1944);
+  assert.equal(czech?.expectedLanguage, "Czech");
   for (const source of actual) {
     assert.equal(source.sourceType, "project-gutenberg");
     assert.equal(source.rightsJurisdiction, "United States");
