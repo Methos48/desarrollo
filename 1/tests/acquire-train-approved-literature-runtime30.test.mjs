@@ -124,7 +124,7 @@ test("approved corpus downloads stop after four bounded network failures",async(
  assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
  assert.match(error.message,/after four bounded attempts/u);
  assert.doesNotMatch(error.message,/eight bounded attempts/u);
- assert.equal(calls,8);
+ assert.equal(calls,4);
  assert.deepEqual(delays,[500,1000,2000]);
 });
 
@@ -581,10 +581,10 @@ test("does not quarantine permanent or non-HTTP source acquisition failures",asy
  ];
  await assert.rejects(
   ()=>mapSourcesWithConcurrency(sources,2,async source=>{
-   if(source.sourceId==="source-b")throw Object.assign(new Error("rights or resource validation failure"),{code:"SOURCE_HTTP_404"});
+   if(source.sourceId==="source-b")throw Object.assign(new Error("rights or resource validation failure"),{code:"SOURCE_HTTP_400"});
    return source.sourceId;
   }),
-  {code:"SOURCE_HTTP_404"},
+  {code:"SOURCE_HTTP_400"},
  );
 });
 

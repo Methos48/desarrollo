@@ -250,7 +250,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
   }
  }
- fail(label+" network acquisition failed after eight bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ fail(label+" network acquisition failed after four bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 async function getText(url,label,max=12*1024*1024,deps={}){
  const bytes=await getBytes(url,label,max,deps);let text;
