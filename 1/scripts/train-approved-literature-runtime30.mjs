@@ -57,7 +57,13 @@ export function validateAcquisitionFailureReport(failures,allowedSources,acquire
  return true;
 }
 export function isApprovedTransientSourceFailure(item,allowedSources){
- return Boolean(item&&allowedSources instanceof Map&&allowedSources.has(item.sourceId)&&item.languageBase===allowedSources.get(item.sourceId).languageBase&&((typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:404|408|410|425|429|5\d\d)$/u.test(item.errorCode))||item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED"));
+ if(!item||!(allowedSources instanceof Map)||!allowedSources.has(item.sourceId))return false;
+ const source=allowedSources.get(item.sourceId);
+ if(item.languageBase!==source.languageBase)return false;
+ if(typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:404|408|410|425|429|5\d\d)$/u.test(item.errorCode))return true;
+ if(item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED")return true;
+ return item.errorCode==="SOURCE_OCR_TIMEOUT"&&
+  source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
 }
 function deduplicateSpecialistTrainingDocuments(documents){
  const seen=new Set(),unique=[];
