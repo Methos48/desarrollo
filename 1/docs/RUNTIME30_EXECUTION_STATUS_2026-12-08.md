@@ -337,3 +337,22 @@ Esta sección prevalece sobre los estados anteriores de este informe.
 | Comprensión independiente certificada | No acreditada para 30/30 |
 
 No modificar scripts/workflow mientras #47998582150 continúe activo salvo que se identifique un fallo crítico: el grupo de concurrencia puede cancelar el ciclo. Los cambios documentales no alteran el proceso de entrenamiento. Al concluir, inspeccionar logs, reporte y metadatos del checkpoint antes de actualizar cualquier contador.
+
+
+## Corte operativo — seguimiento y priorización (2026-12-08, posterior a HEAD 6c436d9)
+
+- El ciclo de entrenamiento #47998582150 continúa reportado por GitHub como `in_progress`, en el paso 11 de 13. El último `updated_at` observado es `2026-12-08T05:59:57Z`; el job no muestra cambios de estado posteriores.
+- La descarga de logs sigue devolviendo `BlobNotFound` y el run no publica artefactos. Esto no permite saber si el runner está descargando, procesando o bloqueado. No se acreditan todavía documentos, codepoints, pasos de optimización completados ni checkpoint nuevo.
+- Los pasos 1–10 constan como correctos; el 11 sigue activo; 12 y 13 no han comenzado.
+- La verificación documental #47999981074 se ejecuta sobre el commit `6c436d9fd60fe66b60e4574d36cc46d1ba804a35`. No se atribuye éxito antes de su conclusión.
+
+### Ampliación de auditoría y cobertura
+
+- El manifiesto de fuentes tiene 150 referencias. Distribución más baja: turco 2, indonesio 2, checo 3; catorce idiomas tienen 4 referencias cada uno. Son referencias bibliográficas, no corpus adquiridos.
+- HPLT v2 declara expresamente que no posee los textos extraídos y que CC0 cubre el empaquetado; se mantiene excluido hasta probar derechos sobre cada texto subyacente.
+- Harvard Library Public Domain Corpus tiene acceso por solicitud y términos limitados a usos no lucrativos, educativos y de investigación; además advierte que el dominio público estadounidense no garantiza dominio público en otros territorios. No se admite como fuente del producto ni como CC0 universal.
+- Se documentó la prioridad de adquisición: turco e indonesio primero, después checo y los idiomas con cuatro referencias. La política de licencia no se relaja.
+
+### Próxima puerta técnica
+
+Cuando el ciclo activo termine o expire, inspeccionar su conclusión, logs, informe y hash/round-trip del checkpoint. Si el job concluye sin checkpoint verificable, corregir el cuello de botella de adquisición/entrenamiento y lanzar un ciclo reanudable más pequeño usando el control de ejecución existente. No tocar `src/`, `scripts/`, `tests/` ni el workflow mientras el ciclo siga activo porque cualquier push en esas rutas cancela el entrenamiento por la política de concurrencia `cancel-in-progress: true`.
