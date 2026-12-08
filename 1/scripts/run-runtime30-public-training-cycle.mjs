@@ -13,7 +13,7 @@ import {encryptRuntime30PrivateCheckpoint,decryptRuntime30PrivateCheckpoint} fro
 import {runEncryptedApprovedTraining} from "./train-encrypted-approved-literature-runtime30.mjs";
 const OWNER="Methos48";
 const REPOSITORY="desarrollo";
-const CHECKPOINT_PATH="runtime30-checkpoints/checkpoint-bundle.json";
+const CHECKPOINT_PATH="1/runtime30-checkpoints/checkpoint-bundle.json";
 const MAX_CHECKPOINT_BYTES=50*1024*1024;
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
 const sha256=value=>createHash("sha256").update(value).digest("hex");
