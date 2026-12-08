@@ -39,11 +39,16 @@ export function resolveRuntime30NeuralEpochs(rawValue=process.env.RUNTIME30_NEUR
  if(!Number.isInteger(epochs)||epochs<1||epochs>20)fail("RUNTIME30_NEURAL_EPOCHS must be an integer between 1 and 20.","INVALID_NEURAL_EPOCHS");
  return epochs;
 }
-const NEURAL_INITIAL_CODE_POINT_BUDGET=80_000;
+export function resolveRuntime30ForceNeuralRetrain(rawValue=process.env.RUNTIME30_FORCE_NEURAL_RETRAIN){
+ if(rawValue===undefined||rawValue===null||rawValue===""||rawValue===false||rawValue==="false"||rawValue==="0")return false;
+ if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
+ fail("RUNTIME30_FORCE_NEURAL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_NEURAL_RETRAIN");
+}
+const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
 // Bound the full-softmax training cost so a 30-language cycle completes on a hosted runner.
 // The model remains a character-context baseline; this budget does not certify semantics.
 const NEURAL_MAX_VOCABULARY=1024;
-const NEURAL_HOLDOUT_CODE_POINT_BUDGET=20_000;
+const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
@@ -600,6 +605,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
   dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; old aggregates cannot be subtracted safely"}));
+ }
+ const forceNeuralRetrain=options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
+ if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
+ if(forceNeuralRetrain&&previousNeuralCheckpoint){
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({event:"neural-checkpoint-invalidated-for-budget-upgrade",reason:"explicit full neural rebuild requested; statistical and specialist checkpoints remain independently resumable"}));
  }
  const previousStatisticalSourceIds=new Set((previousStatisticalProfile?.languages??[]).flatMap(language=>language.sources??[]));
  for(const document of specialistTrainingDocuments){
@@ -1232,7 +1243,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.17.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.18.0",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
@@ -1249,7 +1260,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
-  neuralTrainingSamplingPolicy:"balanced-by-language-then-source; contiguous center window per interleaved source block; 80000 initial code-point budget; cumulative cap 2000000 examples",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source; contiguous center window per interleaved source block; 300000 initial code-point budget; 60000 internal holdout code-point budget; cumulative cap 2000000 examples",
   neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.length,
   neuralTrainingByLanguage:neuralTrainingLanguageCoverage,
   specialistTrainingMode,

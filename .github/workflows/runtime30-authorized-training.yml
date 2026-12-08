@@ -22,6 +22,11 @@ on:
           - "20000"
           - "60000"
           - "120000"
+      force_neural_retrain:
+        description: Rebuild the neural checkpoint from all currently approved source versions using the expanded 300k code-point budget
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,6 +101,7 @@ jobs:
           RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
           RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
           RUNTIME30_CHECKPOINT_CACHE_PATH: ${{ runner.temp }}/runtime30-checkpoint-cache/checkpoint-bundle.enc.json
+          RUNTIME30_FORCE_NEURAL_RETRAIN: ${{ inputs.force_neural_retrain || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') }}
         # Use the default 20k per base language on automatic main pushes for a fast, resumable first pass (600k sampled code points total). Larger 60k/120k passes remain available by manual dispatch after the first checkpoint is verified.
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
       - name: Persist encrypted checkpoint cache for the next training cycle

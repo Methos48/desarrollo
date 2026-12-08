@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -177,6 +177,13 @@ test("training options are bounded and require private output outside the reposi
  assert.equal(parseApprovedTrainingOptions(["--resume-checkpoint-bundle="+resumePath]).resumeCheckpointBundlePath,resumePath);
  assert.throws(()=>parseApprovedTrainingOptions(["--resume-neural-checkpoint="+path.resolve("1/private.json")]),{code:"OUTPUT_PATH_INSIDE_REPOSITORY"});
 });
+test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
+ assert.equal(resolveRuntime30ForceNeuralRetrain("false"),false);
+ assert.equal(resolveRuntime30ForceNeuralRetrain("0"),false);
+ assert.equal(resolveRuntime30ForceNeuralRetrain("true"),true);
+ assert.equal(resolveRuntime30ForceNeuralRetrain("1"),true);
+ assert.throws(()=>resolveRuntime30ForceNeuralRetrain("yes"),{code:"INVALID_FORCE_NEURAL_RETRAIN"});
+});
 test("multi-source allowlisted training aggregates works across 30 languages and verifies private runtime engines",async()=>{
  const root=await temporaryDirectory();
  const outputPath=path.join(root,"runtime30-profile.json");
@@ -264,9 +271,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.neuralLanguagesTrained,30);
  assert.ok(result.neuralTrainingExamples>0);
  assert.ok(result.neuralTrainingCodePointsUsed>0);
- assert.ok(result.neuralTrainingExamples<=80_000);
- assert.equal(result.neuralTrainingCodePointBudget,80_000);
- assert.equal(result.neuralHoldoutCodePointBudget,20_000);
+ assert.ok(result.neuralTrainingExamples<=300_000);
+ assert.equal(result.neuralTrainingCodePointBudget,300_000);
+ assert.equal(result.neuralHoldoutCodePointBudget,60_000);
  const neural=JSON.parse(await readFile(neuralPath,"utf8"));
  assert.equal(neural.schema,"runtime30-position-aware-char-context-v4");
  assert.equal(result.neuralVocabularyLimit,1024);
@@ -303,7 +310,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.17.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.18.0");
  assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
  assert.equal(report.neuralTrainingLanguageCount,30);
  assert.equal(report.neuralTrainingByLanguage.length,30);
