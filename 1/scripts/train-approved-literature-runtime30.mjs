@@ -32,16 +32,19 @@ const RECORD_CHUNK_CODE_POINTS=1000;
 const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
-const DEFAULT_NEURAL_EPOCHS=2;
+const DEFAULT_NEURAL_EPOCHS=1;
 export function resolveRuntime30NeuralEpochs(rawValue=process.env.RUNTIME30_NEURAL_EPOCHS){
  if(rawValue===undefined||rawValue===null||rawValue==="")return DEFAULT_NEURAL_EPOCHS;
  const epochs=Number(rawValue);
  if(!Number.isInteger(epochs)||epochs<1||epochs>20)fail("RUNTIME30_NEURAL_EPOCHS must be an integer between 1 and 20.","INVALID_NEURAL_EPOCHS");
  return epochs;
 }
-const NEURAL_INITIAL_EXAMPLE_BUDGET=1_500_000;
-// Reserve substantially more code points per language/script than the original 128-slot pilot.
-const NEURAL_MAX_VOCABULARY=8192;
+const NEURAL_INITIAL_EXAMPLE_BUDGET=40_000;
+// Bound the full-softmax training cost so a 30-language cycle completes on a hosted runner.
+// The model remains a character-context baseline; this budget does not certify semantics.
+const NEURAL_MAX_VOCABULARY=1024;
+const NEURAL_HOLDOUT_CODE_POINT_BUDGET=12_000;
+const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 export function validateAcquisitionFailureReport(failures,allowedSources,acquiredSourceIds=[]){
@@ -213,7 +216,7 @@ export function resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,sourc
   fail("Variant neural budget requires a valid per-source sample limit and non-negative source count.","INVALID_ARGUMENT");
  }
  if(sourceCount===0)return 0;
- return Math.min(120_000,Math.max(15_000,maxCodePoints*sourceCount));
+ return Math.min(24_000,Math.max(8_000,maxCodePoints*sourceCount));
 }
 /**
  * Produce an auditable, text-free breakdown of exact-locale neural samples.
@@ -606,7 +609,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
    embeddingSize:4,
-   maxVocabulary:2048
+   maxVocabulary:1024
   })
   :null;
  const variantNeuralHoldoutEvaluation=variantNeuralCheckpoint
@@ -1262,6 +1265,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralCheckpointBytes,
   neuralTrainingExamples:neuralCheckpoint.training.examples,
    neuralVocabularyLimit:NEURAL_MAX_VOCABULARY,
+   neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
   neuralTrainingSamplingPolicy:report.neuralTrainingSamplingPolicy,
