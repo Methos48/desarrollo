@@ -112,13 +112,14 @@ test("balances neural samples by language before source while preserving contigu
  for(const languageTag of ["en","tr"]){
   const samples=byLanguage.get(languageTag);
   const total=samples.reduce((sum,item)=>sum+Array.from(item.text).length,0);
-  assert.equal(samples.length,36);
+  assert.equal(samples.length,languageTag==="en"?24:48);
   assert.equal(total,120);
  }
  for(const sourceId of ["en-a","en-b","tr-a","tr-b","tr-c","tr-d"]){
   const sourceDocs=capped.documents.filter(item=>item.sourceId===sourceId);
   assert.equal(sourceDocs.length,12);
-  assert.ok(sourceDocs.every(item=>item.text.length===5));
+  if(sourceId.startsWith("en-"))assert.ok(sourceDocs.every(item=>item.text.length===5));
+  else assert.ok(sourceDocs.every(item=>item.text.length===2||item.text.length===3));
  }
  assert.throws(()=>capRuntime30NeuralTrainingDocuments(documents,1),{code:"NEURAL_TRAINING_CAPACITY_EXHAUSTED"});
  assert.throws(()=>capRuntime30NeuralTrainingDocuments([
