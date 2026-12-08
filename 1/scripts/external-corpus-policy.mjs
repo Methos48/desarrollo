@@ -79,6 +79,14 @@ const GUTENBERG = new Map([
   ["project-gutenberg-ro-povesti-62916", {
     ebookId:62916,title:"Povești",author:"Ioan Slavici",
     expectedLanguage:"Romanian",authorDeathYear:1925
+  }],
+  ["project-gutenberg-ro-poezii-35323", {
+    ebookId:35323,title:"Poezii",author:"Mihai Eminescu",
+    expectedLanguage:"Romanian",authorDeathYear:1889
+  }],
+  ["project-gutenberg-da-det-graa-hus-12987", {
+    ebookId:12987,title:"Det graa Hus",author:"Herman Bang",
+    expectedLanguage:"Danish",authorDeathYear:1912
   }]
 ]);
 const INDONESIAN_SOURCE_ID = "commons-id-si-djamin-dan-si-djohan-1918";
