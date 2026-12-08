@@ -17,7 +17,7 @@ on:
         description: Maximum Unicode code points sampled per individually approved source
         required: true
         type: choice
-        default: "120000"
+        default: "4000"
         options:
           - "4000"
           - "20000"
@@ -76,13 +76,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-runtime30-private-checkpoint-
       - name: Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint
+        timeout-minutes: 75
         working-directory: 1
         env:
           RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
           RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
           RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
           RUNTIME30_CHECKPOINT_CACHE_PATH: ${{ runner.temp }}/runtime30-checkpoint-cache/checkpoint-bundle.enc.json
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
+        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
       - name: Persist encrypted checkpoint cache for the next training cycle
         if: success()
         uses: actions/cache/save@v4

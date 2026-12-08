@@ -1,8 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
+
+
+test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async()=>{
+ let captured;
+ const result=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8"},async(command,args,options)=>{
+  captured={command,args,options};
+  return {stdout:"tesseract 5.3.0",stderr:""};
+ });
+ assert.equal(result.stdout,"tesseract 5.3.0");
+ assert.equal(captured.command,"tesseract");
+ assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
+ assert.equal(captured.options.killSignal,"SIGKILL");
+ await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
+  throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
+ }),{code:"SOURCE_OCR_TIMEOUT"});
+});
 
 test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{
  let calls=0;const delays=[];
