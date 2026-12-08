@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime30-${{ github.workflow }}-${{ github.ref }}
+  group: runtime30-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
   # Do not discard a full 30-language verification when parallel work updates main.
   cancel-in-progress: false
 
