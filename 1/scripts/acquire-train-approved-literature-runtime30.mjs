@@ -484,9 +484,21 @@ async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
  const [rightsPage,authorPage,lawPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps),getText(source.lawProofUrl,"Indonesian copyright law",2000000,deps)]);
  const rights=htmlText(rightsPage.text),author=htmlText(authorPage.text),law=htmlText(lawPage.text);
- if(!/Public domain in Indonesia/iu.test(rights)||!/Article 58/iu.test(rights)||!author.includes("Merari Siregar")||!author.includes("1941")||!(/70/.test(law)&&/(death|meninggal)/iu.test(law)))fail("Indonesian work rights/author term not verified.","SOURCE_LICENSE_UNVERIFIED");
- const pdf=await getBytes(source.sourceUrl,source.sourceId,15*1024*1024,deps);
+ const rightsFileSizeVerified=source.expectedFileBytes===undefined||
+  rights.replace(/,/gu,"").includes(String(source.expectedFileBytes));
+ if(!/Public domain in Indonesia/iu.test(rights)||!/Article 58/iu.test(rights)||
+    !rights.includes(source.title)||!rights.includes(source.author)||!rightsFileSizeVerified||
+    (source.expectedFileSha1&&!rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase()))||
+    !author.includes(source.author)||!author.includes(String(source.authorDeathYear))||
+    !(/70/.test(law)&&/(death|meninggal)/iu.test(law))) {
+  fail("Indonesian work rights, exact file identity or author term not verified.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes??15*1024*1024,deps);
  if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Indonesian source is not a PDF.","SOURCE_SCAN_INVALID");
+ if((source.expectedFileBytes!==undefined&&pdf.length!==source.expectedFileBytes)||
+    (source.expectedFileSha1&&createHash("sha1").update(pdf).digest("hex")!==source.expectedFileSha1)) {
+  fail("Indonesian PDF differs from its pinned Commons file size/SHA-1.","SOURCE_FILE_HASH_MISMATCH");
+ }
  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-id-"));
  try{
   await chmod(directory,0o700);
@@ -502,7 +514,7 @@ async function acquireIndonesian(source,deps){
   const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
   if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
-  return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,unreviewed:true}};
+  return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
  }finally{await rm(directory,{recursive:true,force:true});}
 }
 async function acquire(source,proof,deps){

@@ -189,6 +189,7 @@ function sourceMetadata(source,acquired){
   sourceId:source.sourceId,
   title:source.title,
   author:source.author,
+  sourceVariety:source.sourceVariety??null,
   sourceType:source.sourceType,
   workLicense:source.workLicense,
   collectionLicense:source.collectionLicense??null,

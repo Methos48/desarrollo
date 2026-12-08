@@ -256,3 +256,17 @@ Los conteos corresponden a archivos `tei/*.xml` en los árboles consultados, no 
 - Dataset upstream: https://huggingface.co/datasets/indonesian-nlp/librivox-indonesia
 
 **Decisión:** candidato favorable para ampliar el indonesio. Solo se considerará la columna de transcripción del `manifest.tsv`, filtrando filas de indonesio y verificando la obra de dominio público asociada a cada fila. Excluir audio, atributos de hablantes y las otras seis lenguas. El SHA-256 publicado aún debe comprobarse contra el archivo descargado. Permanece fuera de la allowlist y en cuarentena hasta implementar y probar el adaptador de texto, verificar procedencia por fila y completar una auditoría de privacidad: la tarjeta upstream marca su apartado de información personal/sensible como pendiente.
+
+
+## Nueva fuente indonesia aprobada para adquisición: Hidoep (1940)
+
+- Archivo: https://commons.wikimedia.org/wiki/File:Hidoep.pdf
+- Original PDF: https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf
+- Autor: Liem Khing Hoo (1905–1945); la ficha de autor de Wikisource confirma el fallecimiento en 1945.
+- Obra publicada en 1940; Commons declara dominio público en Indonesia conforme al artículo 58 de la Ley 28/2014.
+- Variedad: Peranakan Indonesian histórico; se conserva esta etiqueta y no se presenta como prosa moderna estándar.
+- Archivo fijado: 51.338.543 bytes; SHA-1 `3d40396c16e804d4d529720e7444195cc5ed9e74`.
+- Adquisición acotada: páginas 10–20, OCR Tesseract `ind`, límite de descarga 60 MiB; texto bruto transitorio y sin guardar.
+- Evidencia: ficha Commons del archivo, página de autor https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo y ley indonesia https://www.wipo.int/wipolex/en/legislation/details/15600.
+
+**Estado:** la fuente está añadida a la allowlist con un adaptador específico y hash/tamaño fijados. No se contabiliza como adquirida ni entrenada hasta que el siguiente ciclo confirme la descarga, OCR, idioma, reconstrucción y consumo por los motores.

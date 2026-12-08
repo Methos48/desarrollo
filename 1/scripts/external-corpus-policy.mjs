@@ -89,8 +89,27 @@ const GUTENBERG = new Map([
     expectedLanguage:"Danish",authorDeathYear:1912
   }]
 ]);
-const INDONESIAN_SOURCE_ID = "commons-id-si-djamin-dan-si-djohan-1918";
-const INDONESIAN_SOURCE_URL = "https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf";
+const INDONESIAN_SCANS = new Map([
+  ["commons-id-si-djamin-dan-si-djohan-1918", {
+    title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Si_Djamin_dan_si_Djohan.pdf",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Merari_Siregar",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:15*1024*1024,
+    expectedFileSha1:null,expectedFileBytes:null,sourceVariety:null
+  }],
+  ["commons-id-hidoep-1940", {
+    title:"Hidoep",author:"Liem Khing Hoo",publicationYear:1940,authorDeathYear:1945,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Hidoep.pdf",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:10,to:20},ocrLanguage:"ind",maxBytes:60*1024*1024,
+    expectedFileSha1:"3d40396c16e804d4d529720e7444195cc5ed9e74",expectedFileBytes:51338543,
+    sourceVariety:"Peranakan Indonesian (historical spelling; 1940)"
+  }]
+]);
 
 function rejectSource(sourceId, code, message) {
   const error = new Error(message + " (source: " + sourceId + ")");
@@ -180,17 +199,25 @@ export function assertApprovedTestValidationSource(source) {
     return true;
   }
   if (source.sourceType === "commons-public-domain-scan") {
-    if (id !== INDONESIAN_SOURCE_ID ||
+    const approved = INDONESIAN_SCANS.get(id);
+    if (!approved ||
         source.workLicense !== "Public domain in Indonesia" ||
         source.rightsJurisdiction !== "Indonesia" ||
-        source.publicationYear !== 1918 || source.author !== "Merari Siregar" ||
-        source.authorDeathYear !== 1941 || source.sourceUrl !== INDONESIAN_SOURCE_URL ||
-        source.pdfPageRange?.from !== 15 || source.pdfPageRange?.to !== 22 ||
-        source.ocrLanguage !== "ind" ||
-        source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Si_Djamin_dan_si_Djohan.pdf" ||
-        source.authorProofUrl !== "https://id.wikisource.org/wiki/Pengarang:Merari_Siregar" ||
-        source.lawProofUrl !== "https://www.wipo.int/wipolex/en/legislation/details/15600") {
-      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its specifically verified source and rights record.");
+        source.title !== approved.title || source.author !== approved.author ||
+        source.publicationYear !== approved.publicationYear ||
+        source.authorDeathYear !== approved.authorDeathYear ||
+        source.sourceUrl !== approved.sourceUrl ||
+        source.rightsProofUrl !== approved.rightsProofUrl ||
+        source.authorProofUrl !== approved.authorProofUrl ||
+        source.lawProofUrl !== approved.lawProofUrl ||
+        source.pdfPageRange?.from !== approved.pdfPageRange.from ||
+        source.pdfPageRange?.to !== approved.pdfPageRange.to ||
+        source.ocrLanguage !== approved.ocrLanguage ||
+        (source.maxBytes ?? 15*1024*1024) !== approved.maxBytes ||
+        (source.expectedFileSha1 ?? null) !== approved.expectedFileSha1 ||
+        (source.expectedFileBytes ?? null) !== approved.expectedFileBytes ||
+        (source.sourceVariety ?? null) !== approved.sourceVariety) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its pinned file, OCR range and individually verified rights record.");
     }
     return true;
   }

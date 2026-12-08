@@ -3031,6 +3031,34 @@
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
       "expectedLanguage": "Danish"
+    },
+    {
+      "languageBase": "id",
+      "languageName": "Indonesian",
+      "iso6393": "ind",
+      "sourceId": "commons-id-hidoep-1940",
+      "sourceType": "commons-public-domain-scan",
+      "locale": "id",
+      "title": "Hidoep",
+      "author": "Liem Khing Hoo",
+      "publicationYear": 1940,
+      "authorDeathYear": 1945,
+      "sourceVariety": "Peranakan Indonesian (historical spelling; 1940)",
+      "workLicense": "Public domain in Indonesia",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Hidoep.pdf",
+      "authorProofUrl": "https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+      "lawProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
+      "rightsJurisdiction": "Indonesia",
+      "publicDomainVerified": true,
+      "pdfPageRange": {
+        "from": 10,
+        "to": 20
+      },
+      "ocrLanguage": "ind",
+      "maxBytes": 62914560,
+      "expectedFileSha1": "3d40396c16e804d4d529720e7444195cc5ed9e74",
+      "expectedFileBytes": 51338543
     }
   ],
   "trainingAllowed": true,

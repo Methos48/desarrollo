@@ -83,7 +83,15 @@ test("the expandable training registry covers all 30 languages and permitted sou
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.ok(types["cc0-repository-file"] > 75, "the CC0 source family must remain expandable beyond its initial batch");
   assert.equal(types["project-gutenberg"], 16);
-  assert.equal(types["commons-public-domain-scan"], 1);
+  assert.equal(types["commons-public-domain-scan"], 2);
+  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
+  assert.equal(hidoep.title, "Hidoep");
+  assert.equal(hidoep.sourceVariety, "Peranakan Indonesian (historical spelling; 1940)");
+  assert.equal(hidoep.expectedFileSha1, "3d40396c16e804d4d529720e7444195cc5ed9e74");
+  assert.equal(hidoep.expectedFileBytes, 51338543);
+  assert.equal(assertApprovedTestValidationSource(hidoep), true);
+  assert.throws(() => assertApprovedTestValidationSource({...hidoep,sourceUrl:"https://example.invalid/Hidoep.pdf"}), {code:"SOURCE_NOT_ALLOWLISTED"});
+  assert.throws(() => assertApprovedTestValidationSource({...hidoep,expectedFileSha1:"a".repeat(40)}), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(new Set(registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector").map(item=>item.languageBase)).size, 30);
   for (const source of registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector")) {
