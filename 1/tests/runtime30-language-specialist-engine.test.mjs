@@ -296,6 +296,19 @@ test("keeps specialist evidence non-assertive across every catalogued language v
  assert.equal(checked,97);
 });
 
+test("computes only the requested specialist distributional layers during inference", async () => {
+ const text = "The quiet garden opened at dawn.";
+ const checkpoint = trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"selective-layer-a",languageTag:"en",text},
+  {sourceId:"selective-layer-b",languageTag:"en",text:"The quiet river opened at dawn."},
+ ]);
+ const engine = new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:checkpoint});
+ const result = await engine.analyze({text,languageTag:"en",requestedLayers:["morphology"]});
+ const distributional = result.evidence.filter(item => item.sourceKind === "authorized-statistical-profile");
+ assert.deepEqual(distributional.map(item => item.layer),["morphology"]);
+ assert.ok(distributional[0].payload.inputFeatureCount > 0);
+});
+
 test("consumes private corpus pretraining as provisional distributional evidence only",async()=>{
  const text="The quiet cat follows the old road.";
  const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
