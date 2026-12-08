@@ -35,14 +35,42 @@ function assertArtifactId(value:string):void {
 }
 function sha256(value:Uint8Array):string{return createHash("sha256").update(value).digest("hex");}
 function aad(artifactId:string):Buffer{return Buffer.from(RUNTIME30_PRIVATE_CHECKPOINT_ENVELOPE_SCHEMA+"\u0000"+artifactId,"utf8");}
+function base64Sextet(code:number):number {
+ if(code>=65&&code<=90)return code-65;
+ if(code>=97&&code<=122)return code-97+26;
+ if(code>=48&&code<=57)return code-48+52;
+ if(code===43)return 62;
+ if(code===47)return 63;
+ return -1;
+}
 function decodeBase64(value:string,label:string,expectedBytes?:number):Buffer {
- if(typeof value!=="string"||value.length===0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)){
-  throw new TypeError("Invalid checkpoint "+label+" encoding.");
+ const invalid=()=>new TypeError("Invalid checkpoint "+label+" length or encoding.");
+ if(typeof value!=="string"||value.length===0||value.length%4!==0||
+    value.length>4*Math.ceil(RUNTIME30_PRIVATE_CHECKPOINT_MAX_BYTES/3)||
+    (expectedBytes!==undefined&&(!Number.isSafeInteger(expectedBytes)||expectedBytes<0||
+      value.length!==4*Math.ceil(expectedBytes/3)))){
+  throw invalid();
  }
+ // Do not run one giant regular expression over checkpoint ciphertext. A full
+ // three-engine bundle can be tens of megabytes; V8's regexp engine can exhaust
+ // its call stack on a single 100MB base64 string. Validate in a linear scan.
+ let paddingStarted=false;
+ for(let index=0;index<value.length;index++){
+  const code=value.charCodeAt(index);
+  if(code===61){
+   if(index<value.length-2)throw invalid();
+   paddingStarted=true;
+  }else{
+   if(paddingStarted||base64Sextet(code)<0)throw invalid();
+  }
+ }
+ const hasTwoPadding=value.charCodeAt(value.length-2)===61;
+ const hasOnePadding=!hasTwoPadding&&value.charCodeAt(value.length-1)===61;
+ if(hasTwoPadding&&(value.charCodeAt(value.length-1)!==61||
+    (base64Sextet(value.charCodeAt(value.length-3))&15)!==0))throw invalid();
+ if(hasOnePadding&&(base64Sextet(value.charCodeAt(value.length-2))&3)!==0)throw invalid();
  const decoded=Buffer.from(value,"base64");
- if(decoded.toString("base64")!==value||(expectedBytes!==undefined&&decoded.length!==expectedBytes)){
-  throw new TypeError("Invalid checkpoint "+label+" length or encoding.");
- }
+ if(expectedBytes!==undefined&&decoded.length!==expectedBytes)throw invalid();
  return decoded;
 }
 
@@ -88,7 +116,7 @@ export function decryptRuntime30PrivateCheckpoint(
  }
  const iv=decodeBase64(envelope.ivBase64,"IV",IV_BYTES);
  const tag=decodeBase64(envelope.authTagBase64,"authentication tag",TAG_BYTES);
- const ciphertext=decodeBase64(envelope.ciphertextBase64,"ciphertext");
+ const ciphertext=decodeBase64(envelope.ciphertextBase64,"ciphertext",envelope.plaintextBytes);
  if(ciphertext.byteLength!==envelope.plaintextBytes)throw new TypeError("Checkpoint ciphertext length does not match its metadata.");
  const decipher=createDecipheriv(ALGORITHM,secret,iv,{authTagLength:TAG_BYTES});
  decipher.setAAD(aad(expectedArtifactId));

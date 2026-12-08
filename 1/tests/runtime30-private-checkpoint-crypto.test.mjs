@@ -26,6 +26,21 @@ test("private checkpoint rejects wrong keys, artifact substitution and tampering
  assert.throws(()=>decryptRuntime30PrivateCheckpoint(changed,key,"runtime30-specialist-v1"));
 });
 
+test("private checkpoint round-trips large ciphertext without regex stack overflow",()=>{
+ const largePayload=Buffer.alloc(48*1024*1024,0x61);
+ const envelope=encryptRuntime30PrivateCheckpoint(largePayload,key,"runtime30-large-checkpoint");
+ const restored=Buffer.from(decryptRuntime30PrivateCheckpoint(envelope,key,"runtime30-large-checkpoint"));
+ assert.equal(restored.length,largePayload.length);
+ assert.equal(restored[0],0x61);
+ assert.equal(restored.at(-1),0x61);
+});
+
+test("private checkpoint rejects non-canonical base64 padding and alphabet",()=>{
+ const envelope=encryptRuntime30PrivateCheckpoint(payload,key,"runtime30-base64-validation");
+ assert.throws(()=>decryptRuntime30PrivateCheckpoint({...envelope,ciphertextBase64:envelope.ciphertextBase64+"!"},key,"runtime30-base64-validation"));
+ assert.throws(()=>decryptRuntime30PrivateCheckpoint({...envelope,ciphertextBase64:envelope.ciphertextBase64.slice(0,-1)+"B"},key,"runtime30-base64-validation"));
+});
+
 test("private checkpoint validates key size, artifact IDs and envelope shape",()=>{
  assert.throws(()=>encryptRuntime30PrivateCheckpoint(payload,Buffer.alloc(16),"runtime30-test"));
  assert.throws(()=>encryptRuntime30PrivateCheckpoint(payload,key,"../checkpoint"));
