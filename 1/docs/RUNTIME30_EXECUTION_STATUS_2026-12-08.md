@@ -369,3 +369,20 @@ El inventario actual de RUNTIME-30 sigue en 150 referencias bibliográficas; el 
 ## Seguimiento del entrenamiento activo
 
 El run #47998582150 continúa reportado `in_progress` en el paso 11, con logs inaccesibles y sin artefactos publicados. No hay evidencia suficiente para distinguir descarga lenta de bloqueo. Pasos 12 y 13 siguen pendientes. No modificar las rutas de código que disparan el workflow de entrenamiento hasta que el run termine o expire.
+
+
+## Ampliación de fuentes de cobertura (2026-12-08, commit posterior)
+
+Se localizaron y documentaron candidatos específicos para los tres idiomas ausentes del corpus de 27 lenguas:
+
+- **Rumano:** DraCor Romanian Drama Corpus declara CC0 y contiene 30 obras teatrales de 1849–1944. Pasa a revisión selectiva de TEI, commit, integridad, hashes, idioma y procedencia.
+- **Danés:** Royal Danish Library declara libre de copyright su conjunto ADL de 156 obras (1851–1945), en TEI P5 con OCR. Requiere control de edición y OCR. Danish-PD (3.113 títulos, 322 millones de palabras declarados) queda como candidato secundario sujeto a derechos por obra.
+- **Indonesio:** Buku Indonesia es catálogo de metadatos CC0, no corpus de textos. Poddium identifica obras de dominio público, pero requiere comprobar derechos territoriales por obra. Ambos son índices de descubrimiento; no se entrenará con metadatos como si fueran texto ni con obras modernas sin derechos verificados.
+
+La auditoría de estos candidatos está en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDIT_2026-12-08.md`. No se incrementan todavía contadores de corpus aprobados/adquiridos/entrenados.
+
+### Anomalía del ciclo de entrenamiento #47998582150
+
+El workflow declara `timeout-minutes: 180`; el run sigue reportado `in_progress` con `updated_at=2026-12-08T05:59:57Z`, sin avance en el paso 11 ni logs/artefactos accesibles en las consultas realizadas. Ese estado supera el límite de tiempo configurado según el inicio reportado. Se registra como anomalía de runner/API, no como entrenamiento exitoso ni como evidencia de progreso. No se publicará un checkpoint ni se contabilizará adquisición hasta verificar el informe, el hash y la lectura de retorno cifrada.
+
+Las actualizaciones recientes son solo documentales y no cambian código, datos de entrenamiento ni el workflow activo. La verificación de CI correspondiente a los commits documentales sigue su curso.
