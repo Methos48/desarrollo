@@ -1,4 +1,4 @@
-name: RUNTIME-30 authorized corpus training (ephemeral encrypted checkpoints)
+name: RUNTIME-30 authorized corpus training (resumable private encrypted checkpoints)
 
 on:
   push:
