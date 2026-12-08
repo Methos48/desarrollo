@@ -209,6 +209,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       neuralNewSourceCount: training.neuralNewSourceCount ?? 0,
       neuralTrainingExamples: training.neuralTrainingExamples ?? 0,
       neuralTrainingCodePointsUsed: training.neuralTrainingCodePointsUsed ?? 0,
+      neuralTrainingCodePointBudget: training.neuralTrainingCodePointBudget ?? 0,
+      neuralHoldoutCodePointBudget: training.neuralHoldoutCodePointBudget ?? 0,
       specialistTrainingMode: training.specialistTrainingMode ?? "unreported",
       specialistCorpusPretrainingTrained: training.specialistCorpusPretrainingTrained === true,
       specialistCorpusCheckpointReused: training.specialistCorpusCheckpointReused === true,

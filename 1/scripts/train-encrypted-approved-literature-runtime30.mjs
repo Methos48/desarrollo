@@ -168,6 +168,8 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       neuralNewSourceCount: result.neuralNewSourceCount,
       neuralTrainingExamples: result.neuralTrainingExamples,
       neuralTrainingCodePointsUsed: result.neuralTrainingCodePointsUsed,
+      neuralTrainingCodePointBudget: result.neuralTrainingCodePointBudget,
+      neuralHoldoutCodePointBudget: result.neuralHoldoutCodePointBudget,
       specialistTrainingMode: result.specialistTrainingMode,
       specialistCorpusPretrainingTrained: result.specialistCorpusPretrainingTrained,
       specialistCorpusCheckpointReused: result.specialistCorpusCheckpointReused,
