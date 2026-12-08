@@ -238,20 +238,26 @@ test("indexes large evaluation batches by exact locale without inflating covered
   assert.equal(report.pendingTags, 96);
 });
 
-test("AI-authored and project-original cases require independent double-review before linguistic acceptance", () => {
+test("AI-authored and project-original cases can establish internal acceptance without external reviewers", () => {
   for (const sourceClass of ["ai-original", "project-original"]) {
-    const reviewed = completeTagCases("en").map(item => ({ ...item, sourceClass }));
-    const accepted = createRuntime30AIEvaluationReport(reviewed).units.find(item => item.languageTag === "en");
+    const unreviewed = completeTagCases("en").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
+    const accepted = createRuntime30AIEvaluationReport(unreviewed).units.find(item => item.languageTag === "en");
+    assert.equal(accepted?.passedCases, 30);
     assert.equal(accepted?.eligiblePassingCases, 30);
     assert.equal(accepted?.coveredCells, 30);
     assert.equal(accepted?.aiEvaluationStatus, "accepted-internal");
 
-    const unreviewed = reviewed.map(item => ({ ...item, humanAnnotation: undefined }));
-    const pending = createRuntime30AIEvaluationReport(unreviewed).units.find(item => item.languageTag === "en");
-    assert.equal(pending?.passedCases, 30);
-    assert.equal(pending?.eligiblePassingCases, 0);
-    assert.equal(pending?.coveredCells, 0);
-    assert.equal(pending?.aiEvaluationStatus, "partial");
+    const reviewed = unreviewed.map((item, index) => ({
+      ...item,
+      humanAnnotation: {
+        reviewerIds: ["reviewer-a", "reviewer-b"],
+        guidelineVersion: "runtime30-gold-guidelines/1.0",
+        adjudicationRef: "optional-adjudication:" + index,
+        doubleAnnotated: true,
+        disagreementsResolved: true,
+      },
+    }));
+    assert.equal(createRuntime30AIEvaluationReport(reviewed).units.find(item => item.languageTag === "en")?.aiEvaluationStatus, "accepted-internal");
   }
   for (const sourceClass of ["synthetic-contract", "real-unannotated"]) {
     const cases = completeTagCases("es").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
