@@ -16,13 +16,6 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
       dimension,
       scenario,
       sourceClass: "ai-original",
-      humanAnnotation: {
-        reviewerIds: ["reviewer-a", "reviewer-b"],
-        guidelineVersion: "runtime30-gold-guidelines/1.0",
-        adjudicationRef: "gold-adjudication:" + prefix,
-        doubleAnnotated: true,
-        disagreementsResolved: true,
-      },
       outcome: "pass",
       implementationStatus: "implemented",
       runtimeExecutionStatus: "executed",
@@ -33,7 +26,7 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
     }))
   );
 
-test("uses the independently reviewed evidence ledger schema and catalogs all 30 base languages", () => {
+test("uses the AI-internal evidence ledger schema and catalogs all 30 base languages", () => {
   assert.equal(RUNTIME30_AI_EVALUATION_SCHEMA, "runtime30-ai-evaluation-ledger/1.3.0");
   const report = createRuntime30AIEvaluationReport([]);
   assert.equal(report.cataloguedLanguages, 30);
