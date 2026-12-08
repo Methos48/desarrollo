@@ -170,13 +170,13 @@ function countUnicodeCodePoints(value){
  return count;
 }
 const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
- ["Latin",/\\p{Script=Latin}/u],["Cyrillic",/\\p{Script=Cyrillic}/u],
- ["Han",/\\p{Script=Han}/u],["Arabic",/\\p{Script=Arabic}/u],
- ["Hangul",/\\p{Script=Hangul}/u],["Devanagari",/\\p{Script=Devanagari}/u],
- ["Bengali",/\\p{Script=Bengali}/u],["Greek",/\\p{Script=Greek}/u],
- ["Hebrew",/\\p{Script=Hebrew}/u],["Thai",/\\p{Script=Thai}/u],
- ["Tamil",/\\p{Script=Tamil}/u],["Hiragana",/\\p{Script=Hiragana}/u],
- ["Katakana",/\\p{Script=Katakana}/u]
+ ["Latin",/\p{Script=Latin}/u],["Cyrillic",/\p{Script=Cyrillic}/u],
+ ["Han",/\p{Script=Han}/u],["Arabic",/\p{Script=Arabic}/u],
+ ["Hangul",/\p{Script=Hangul}/u],["Devanagari",/\p{Script=Devanagari}/u],
+ ["Bengali",/\p{Script=Bengali}/u],["Greek",/\p{Script=Greek}/u],
+ ["Hebrew",/\p{Script=Hebrew}/u],["Thai",/\p{Script=Thai}/u],
+ ["Tamil",/\p{Script=Tamil}/u],["Hiragana",/\p{Script=Hiragana}/u],
+ ["Katakana",/\p{Script=Katakana}/u]
 ]);
 const RUNTIME30_EXPECTED_SCRIPTS=Object.freeze({
  en:["Latin"],zh:["Han"],es:["Latin"],fr:["Latin"],de:["Latin"],ru:["Cyrillic"],
@@ -190,7 +190,7 @@ function summarizeRuntime30Scripts(text,languageTag){
  const counts=new Map();
  let letterCodePoints=0;
  for(const point of text){
-  if(!/\\p{Letter}/u.test(point))continue;
+  if(!/\p{Letter}/u.test(point))continue;
   letterCodePoints++;
   const match=RUNTIME30_SCRIPT_PATTERNS.find(([,pattern])=>pattern.test(point));
   const script=match?.[0]??"Other";
