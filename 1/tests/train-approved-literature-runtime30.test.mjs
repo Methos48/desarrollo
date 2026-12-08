@@ -507,6 +507,22 @@ test("only exact owner-listed sources enter the trainer",async()=>{
   }
  }),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
+test("accepts OCR timeouts only for allowlisted Indonesian public-domain scan sources",()=>{
+ const scan=registry.sources.find(source=>source.sourceType==="commons-public-domain-scan");
+ const text=registry.sources.find(source=>source.sourceType!=="commons-public-domain-scan");
+ assert.ok(scan);
+ assert.ok(text);
+ assert.equal(isApprovedTransientSourceFailure({
+  sourceId:scan.sourceId,languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"
+ },new Map(registry.sources.map(source=>[source.sourceId,source]))),true);
+ assert.equal(isApprovedTransientSourceFailure({
+  sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"
+ },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
+ assert.equal(isApprovedTransientSourceFailure({
+  sourceId:scan.sourceId,languageBase:"en",errorCode:"SOURCE_OCR_TIMEOUT"
+ },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
+});
+
 test("rejects permanent source failures even when the source ID is allowlisted",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
