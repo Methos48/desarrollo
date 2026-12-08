@@ -87,7 +87,8 @@ test("the expandable training registry covers all 30 languages and permitted sou
   assert.ok(czechGutenberg, "the newly approved Czech literary source must remain in the registry");
   assert.equal(czechGutenberg.languageBase, "cs");
   assert.equal(czechGutenberg.title, "Sto jisker ethických");
-  assert.equal(czechGutenberg.publicDomainVerified, true);
+  assert.equal(czechGutenberg.workLicense, "Public domain in the USA");
+  assert.equal(czechGutenberg.expectedLanguage, "Czech");
   assert.equal(czechGutenberg.rightsJurisdiction, "United States");
   assert.equal(types["commons-public-domain-scan"], 3);
   const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
