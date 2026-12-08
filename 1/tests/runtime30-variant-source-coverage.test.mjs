@@ -38,3 +38,32 @@ test("never treats a base-language source as an exact regional variant source", 
   assert.equal(report.units.find(unit => unit.languageTag === "en-US")?.exactSourceCount, 0);
   assert.equal(report.units.find(unit => unit.languageTag === "en")?.exactSourceCount > 0, true);
 });
+
+test("pins the audited exact-locale allowlist coverage so base-language fallbacks cannot inflate it", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const report = createRuntime30VariantSourceCoverage(registry);
+  const covered = report.units
+    .filter(unit => unit.exactSourceCount > 0)
+    .map(unit => unit.languageTag)
+    .sort();
+  const expectedCovered = [
+    "ar", "bn", "cs", "da", "de", "de-AT", "de-DE", "el", "en", "en-AU",
+    "en-CA", "en-GB", "en-US", "es", "es-ES", "es-MX", "fa", "fr", "fr-CA",
+    "fr-FR", "he", "hi", "id", "it", "ja", "ko", "nl", "no", "pl", "pt",
+    "pt-BR", "pt-PT", "ro", "ru", "sv", "sv-SE", "ta", "th", "tr", "uk",
+    "ur", "vi", "zh-CN", "zh-Hans", "zh-Hant", "nb-NO", "nn-NO"
+  ].sort();
+  assert.deepEqual(covered, expectedCovered);
+  assert.equal(report.exactSourceCoveredTags, 47);
+  assert.equal(report.exactSourceMissingTags, 50);
+  assert.equal(report.variantsWithExactAuthorizedSources, 18);
+  assert.equal(report.variantsMissingExactAuthorizedSources, 49);
+  for (const unit of report.units) {
+    assert.equal(
+      unit.acquisitionStatus === "exact-locale-source-allowlisted",
+      unit.exactSourceCount > 0,
+      "exact locale evidence must agree for " + unit.languageTag
+    );
+    assert.equal(unit.trainingStatus, "not-measured-by-source-coverage-audit");
+  }
+});
