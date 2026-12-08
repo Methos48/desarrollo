@@ -386,3 +386,34 @@ La auditoría de estos candidatos está en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDI
 El workflow declara `timeout-minutes: 180`; el run sigue reportado `in_progress` con `updated_at=2026-12-08T05:59:57Z`, sin avance en el paso 11 ni logs/artefactos accesibles en las consultas realizadas. Ese estado supera el límite de tiempo configurado según el inicio reportado. Se registra como anomalía de runner/API, no como entrenamiento exitoso ni como evidencia de progreso. No se publicará un checkpoint ni se contabilizará adquisición hasta verificar el informe, el hash y la lectura de retorno cifrada.
 
 Las actualizaciones recientes son solo documentales y no cambian código, datos de entrenamiento ni el workflow activo. La verificación de CI correspondiente a los commits documentales sigue su curso.
+
+
+## Resultado medido del ciclo #47998582150 — logs completos recuperados (2026-12-08)
+
+El run terminó en **failure**, no en bloqueo. Al quedar completado, GitHub permitió recuperar los logs. Se analizaron sus eventos estructurados:
+
+- 150/150 fuentes del registro adquiridas y validadas.
+- 30/30 idiomas base con adquisición.
+- 150/150 validaciones de runtime completadas con reconstrucción exacta.
+- 2.804.954 puntos de código muestreados en total; 2.103.691 asignados a entrenamiento y 701.263 reservados para holdout interno.
+- 143.550.988 bytes descargados en total.
+- 3.396 registros del perfil estadístico; perfil resultante de 35.239.719 bytes.
+- Modelo neuronal de siguiente punto de código: 37.799 ejemplos, una época, pérdida final 4,4716499; holdout interno de 11.401 ejemplos con NLL 3,9597526.
+- Modelo neuronal regional: 18 etiquetas exactas, 23.184 ejemplos, holdout interno de 7.728 ejemplos.
+- Preentrenamiento especialista autosupervisado: 30 idiomas, 1.800 documentos, nueve capas (morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, modismos y ambigüedad); checkpoint de 13.098.694 bytes generado con SHA-256 `23885575ba1a508ee76a2721dea634be604b7291e47593d5c97885a304847f6c`.
+
+**Fallo exacto:** después de completar el preentrenamiento especialista, el proceso terminó con `Maximum call stack size exceeded` (exit code 1). Por tanto, los artefactos se generaron en el runner temporal, pero no se confirmó la creación del bundle cifrado ni su persistencia/lectura de retorno. No se acredita checkpoint durable.
+
+El ciclo de adquisición tardó especialmente en la fuente OCR indonesia (649.462 ms para la validación de esa fuente). El OCR se procesa localmente y el texto se elimina al terminar. Se añadió un límite de 90 segundos a cada subproceso OCR para impedir que PDF/OCR pueda quedar indefinidamente bloqueado.
+
+## Corrección operativa aplicada — commit fd8d0c4
+
+- Se añadió timeout duro de 90 segundos y terminación SIGKILL a `pdfinfo`, `pdftoppm` y cada ejecución de Tesseract.
+- Se añadió una prueba de timeout/terminación de subproceso OCR.
+- El paso de adquisición/entrenamiento ahora tiene timeout propio de 75 minutos.
+- El ciclo inicial por defecto baja de 20.000 a 4.000 puntos de código por fuente para conseguir un primer ciclo reanudable más rápido; el workflow permite seleccionar presupuestos mayores explícitamente.
+- El run #48000856717 está ejecutándose sobre `fd8d0c4`; al último chequeo se encontraba en el paso 7 de 13. No se declara aún aprobado ni entrenado con éxito.
+
+### Limitación crítica aún pendiente
+
+El error de desbordamiento de pila se produjo después de que las nueve capas especialistas terminaran, durante la fase posterior de validación/ensamblaje del resultado. El nuevo ciclo permitirá comprobar si se reproduce con el presupuesto reducido. Si vuelve a ocurrir, el siguiente cambio debe instrumentar las fronteras de ensamblaje/runtime y registrar un stack de excepción acotado y libre de contenido, para aislar el punto exacto antes de modificar serialización o reconciliación.
