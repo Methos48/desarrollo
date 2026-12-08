@@ -487,8 +487,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     sampledCodePoints:sampleCodePoints,
     rawSourceBytes:acquired.rawBytes,
     sourceSha256:acquired.rawSha256,
-    trainingCodePoints:trainingCodePoints.length,
-    holdoutCodePoints:holdoutCodePoints.length,
+    trainingCodePoints:split.trainingCodePoints,
+    holdoutCodePoints:split.holdoutCodePoints,
     acquiredLanguageCount:languageSeen.size,
     targetLanguageCount:30
    }));
