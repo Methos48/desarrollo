@@ -239,3 +239,13 @@ Auditoría de lectura de `1/data/external-corpus/authorized-literature-sources-v
 - Commit `a4d48463af902a30ff61739993b1c5afb7961777`: se ajustó la concurrencia del workflow para que una ejecución nueva de `main` pueda cancelar/sustituir un ciclo obsoleto, en lugar de dejar indefinidamente esperando a los siguientes ciclos. La política de cancelación se comprobará en la ejecución real; no se presume que ya haya cancelado el runner anterior.
 - Run nuevo asociado: `48087334951`, `pending` al último sondeo. Run anterior `48082535729` todavía aparece `in_progress` sin actualización de metadatos desde `14:37:57Z`; su paso 11 sigue activo, sin logs ni métricas recuperables. El run intermedio `48087248561` fue cancelado por reemplazo de cola. No afirmar que el runner anterior ya fue cancelado hasta que GitHub lo confirme.
 - El presupuesto automático del primer ciclo quedó reducido a 20.000 puntos por idioma en el commit `3320b278dc1ace4efc480edb6edb06d6f729c1cd`; los tamaños manuales 4k/20k/60k/120k siguen disponibles. Esto reduce el lote inicial, pero no rebaja los controles de licencia, procedencia, hash, PII o validación.
+
+## Corrección con logs recuperados del ciclo cancelado — 2026-12-08
+
+Los logs descargados después de cancelar el run `48082535729` permiten precisar el punto exacto:
+
+- Se iniciaron 153 adquisiciones, se completaron y validaron 151 fuentes y se observaron los 30 idiomas base.
+- No hubo errores de licencia/integridad reportados en esos logs. Dos fuentes indonesias escaneadas (`commons-id-hidoep-1940` y `commons-id-manoesia-1930`) seguían esperando su turno de OCR cuando se canceló el job. La fuente `commons-id-si-djamin-dan-si-djohan-1918` necesitó aproximadamente 379 segundos en OCR/adquisición. Por tanto, no es correcto afirmar que se adquirieron las 153 fuentes.
+- El flujo no llegó a emitir eventos `statistical-profile-trained`, `specialist-corpus-training-started` ni `neural-training-started`; el entrenamiento real no había comenzado. Tampoco se creó ni persistió un nuevo checkpoint.
+- El job anterior fue cancelado explícitamente al sustituir el ciclo obsoleto. Run de entrenamiento nuevo `48087334951` ya está en ejecución; al último sondeo tenía pasos 1–6 completados y pruebas de motores en curso. Se usa el presupuesto automático de 20.000 puntos por idioma.
+- Esta corrección reemplaza cualquier resumen anterior que describiera la adquisición de las 153 fuentes como terminada o que atribuyera el atasco a la fase de entrenamiento. El cuello de botella observado fue el OCR secuencial de las tres obras indonesias escaneadas, antes del inicio de entrenamiento.
