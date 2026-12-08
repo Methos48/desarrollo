@@ -676,7 +676,10 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
  const runtimeByLanguage=new Map();
  const sampledCodePointsByLanguage=new Map();
- const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex)=>{
+ const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex,signal)=>{
+  // Pass the pool-owned abort signal through every source adapter so a fatal
+  // rights/integrity failure can stop active HTTP requests and OCR work.
+  const acquisitionDeps={...deps,signal};
   let acquired=null,sample="";
   const acquisitionStartedAt=Date.now();
   deps.onProgress?.(Object.freeze({
@@ -687,7 +690,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    totalSources:registry.sources.length
   }));
   try{
-   acquired=await(deps.acquireImpl??acquire)(source,proof,deps);
+   acquired=await(acquisitionDeps.acquireImpl??acquire)(source,proof,acquisitionDeps);
    deps.onProgress?.(Object.freeze({
     event:"source-acquisition-completed",
     sourceId:source.sourceId,
