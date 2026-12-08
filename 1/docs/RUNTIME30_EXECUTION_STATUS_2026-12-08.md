@@ -426,3 +426,16 @@ La auditoría de los repositorios DraCor identificó seis colecciones con licenc
 Swedish DraCor se excluye por CC BY-SA; Spanish DraCor no declara licencia global y queda en cuarentena; Ibsen DraCor requiere revisión de versiones modernizadas/manuscritos inéditos. Detalles, SHA de árboles y fuentes se encuentran en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDIT_2026-12-08.md`.
 
 La adquisición medida del ciclo #47998582150 se completó antes del fallo de persistencia: 150 fuentes, 30 idiomas, 2.804.954 puntos de código muestreados y 143.550.988 bytes descargados. Este volumen es adquisición transitoria del runner; no se guarda texto bruto en el producto ni se cuenta como corpus durable.
+
+
+## Corrección OCR y diagnóstico por etapas — commit 59a4135
+
+El ciclo #48000856717 verificó que el nuevo límite OCR funciona, pero reveló que el rango de 31 páginas (15–45) del libro indonesio hacía que un subproceso Tesseract excediera 90 segundos y abortara toda la adquisición con `SOURCE_OCR_TIMEOUT`. Se redujo la adquisición OCR a ocho páginas (15–22), se bajó la resolución de 140 a 100 DPI y se amplió el límite individual a 120 segundos. Se conserva la validación de PDF, los límites de tamaño, la verificación legal, el idioma `ind`, la longitud mínima de texto y la limpieza del staging.
+
+El mismo commit incorpora eventos de progreso acotados para cada comprobación runtime por idioma/variante, serialización del informe y transacción de artefactos. Los tres entrypoints de entrenamiento ahora imprimen hasta 16 líneas de stack en caso de excepción; el stack no incluye el texto del corpus y permite identificar la función exacta que cause un nuevo desbordamiento.
+
+- Build, auditoría de allowlist y tests de motores del run #48001477336: al último chequeo, build y auditoría correctos; suite de regresión en ejecución.
+- Paso de adquisición/entrenamiento del run #48001477336: pendiente de comenzar.
+- Verificación #48001477490: en ejecución.
+
+El cambio de ocho páginas es una muestra OCR parcial de una obra de dominio público; no se presenta como transcripción completa ni como anotación gold. Se exige al menos el umbral de texto del idioma antes de permitir que avance el entrenador.
