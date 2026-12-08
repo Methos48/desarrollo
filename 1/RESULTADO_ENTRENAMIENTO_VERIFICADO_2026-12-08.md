@@ -167,3 +167,59 @@ El contrato del informe se versionó como `runtime30-authorized-literature-train
 ## Auditoría de escritura Unicode de las muestras neuronales — 2026-12-08
 
 El informe privado `runtime30-authorized-literature-training-report/1.15.0` amplía el desglose por idioma con recuento de letras, escrituras Unicode observadas, escrituras esperadas para cada idioma y proporción de letras en dichas escrituras. La comprobación es descriptiva: ayuda a detectar corpus mal etiquetados, muestras vacías o desajustes de escritura, pero no certifica idioma, calidad gramatical ni comprensión. Los idiomas con escrituras compartidas o textos históricos pueden contener mezclas legítimas; el indicador no se usa por sí solo para excluir datos.
+
+## Adquisición efectiva verificada de 152 fuentes en los 30 idiomas — 2026-12-08
+
+La ejecución privada de entrenamiento [48070178579](https://github.com/Methos48/desarrollo/actions/runs/48070178579), sobre el commit `374cd06563c388cdfeea88486cc85794e5b4e6a3`, emitió 152 eventos `source-acquired-and-validated`. El log permite agregar las muestras por idioma sin revelar texto del corpus:
+
+| Idioma | Fuentes adquiridas y validadas | Puntos de código muestreados |
+|---|---:|---:|
+| Inglés (en) | 15 | 20.010 |
+| Chino mandarín (zh) | 9 | 19.125 |
+| Español (es) | 8 | 20.000 |
+| Francés (fr) | 7 | 20.006 |
+| Alemán (de) | 7 | 20.006 |
+| Ruso (ru) | 4 | 20.000 |
+| Japonés (ja) | 6 | 20.004 |
+| Portugués (pt) | 8 | 20.000 |
+| Italiano (it) | 5 | 20.000 |
+| Árabe (ar) | 4 | 20.000 |
+| Coreano (ko) | 5 | 20.000 |
+| Neerlandés (nl) | 4 | 20.000 |
+| Hindi (hi) | 4 | 20.000 |
+| Bengalí (bn) | 4 | 20.000 |
+| Urdu (ur) | 4 | 20.000 |
+| Turco (tr) | 2 | 20.000 |
+| Polaco (pl) | 4 | 20.000 |
+| Sueco (sv) | 5 | 20.000 |
+| Persa (fa) | 4 | 20.000 |
+| Indonesio (id) | 4 | 20.000 |
+| Vietnamita (vi) | 4 | 20.000 |
+| Griego (el) | 4 | 20.000 |
+| Hebreo (he) | 4 | 20.000 |
+| Ucraniano (uk) | 4 | 20.000 |
+| Rumano (ro) | 4 | 20.000 |
+| Checo (cs) | 3 | 20.001 |
+| Tailandés (th) | 4 | 20.000 |
+| Danés (da) | 4 | 20.000 |
+| Noruego (no) | 4 | 20.000 |
+| Tamil (ta) | 4 | 20.000 |
+| **Total** | **152** | **599.152** |
+
+Los registros muestran para cada fuente descarga completada, hash SHA-256, muestra dividida entre entrenamiento y holdout, y validación de reconstrucción exacta en el runtime. Esto corrige la lectura anterior basada únicamente en `manifestWordCount`: los seis idiomas que tenían cero palabras declaradas en el manifiesto sí produjeron muestras verificadas en esta ejecución.
+
+### Entrenamiento de motores y persistencia observados
+
+El evento `training-summary-ready` del mismo job registró:
+
+- 30 idiomas base cubiertos por el entrenamiento y 30 idiomas verificados en el bundle de motores.
+- 1.824 registros usados por el entrenamiento; el especialista reconstruyó su corpus con 1.824 documentos.
+- Perfil estadístico: actualización incremental con una fuente nueva respecto del checkpoint reanudado.
+- Modelo neuronal: reanudación incremental con una fuente nueva, 41.788 ejemplos acumulados y 3.748 puntos de código nuevos usados en esta actualización. El valor incremental no representa el total histórico del checkpoint.
+- Especialista: preentrenamiento autosupervisado de nueve capas, reconstruido tras la expansión de fuentes.
+- Siete artefactos cifrados; persistencia de checkpoint cifrado de 37.769.317 bytes y recuperación de ida y vuelta verificada.
+- El almacenamiento remoto devolvió HTTP 401; se usó el fallback de caché cifrada de Actions. No se guardó checkpoint en texto plano ni se creó artefacto público.
+
+### Límite de la evidencia
+
+Este ciclo prueba adquisición y procesamiento real de las fuentes enumeradas, entrenamiento técnico de los motores y verificación del bundle. No prueba comprensión humana independiente: `independentGoldValidation=false`. El muestreo por idioma también es una cota de muestra de este ciclo, no una afirmación de que cada fuente completa haya entrado al entrenamiento. El nuevo ciclo sobre el commit `fd838570f4f05291e881eb6c911f523701ca699d` es la ejecución [48071849294](https://github.com/Methos48/desarrollo/actions/runs/48071849294), cuyo resultado debe registrarse por separado cuando termine.
