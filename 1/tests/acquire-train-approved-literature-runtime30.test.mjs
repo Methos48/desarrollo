@@ -269,7 +269,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":16,"commons-public-domain-scan":3});
  const manoesia=registry.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
  assert.equal(manoesia.maxBytes,20*1024*1024);
- assert.deepEqual(manoesia.pdfPageRange,{from:5,to:15});
+ assert.deepEqual(manoesia.pdfPageRange,{from:5,to:10});
  assert.equal(manoesia.sourceVariety,"Peranakan Indonesian (historical spelling; 1930)");
  const hidoep=registry.sources.find(source=>source.sourceId==="commons-id-hidoep-1940");
  assert.equal(hidoep.maxBytes,60*1024*1024);
