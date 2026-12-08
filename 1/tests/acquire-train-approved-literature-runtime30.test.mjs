@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
 
@@ -179,6 +179,19 @@ test("extractors strip only metadata and transport markers",()=>{
  assert.equal(stripProjectGutenberg("*** START OF THE PROJECT GUTENBERG EBOOK X ***\nStory.\n*** END OF THE PROJECT GUTENBERG EBOOK X ***"),"Story.");
  assert.throws(()=>stripProjectGutenberg("no markers"),{code:"SOURCE_FORMAT_INVALID"});
 });
+test("divides each language's corpus budget across its authorized sources",()=>{
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,2),2000);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,4),1000);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,15),267);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(20000,5),4000);
+ assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(3999,4),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(4000,0),{code:"INVALID_ARGUMENT"});
+ const source="A😀漢字—".repeat(1000);
+ const sample=sampleTextEvenly(source,267,16);
+ assert.equal(Array.from(sample).length,267);
+ assert.ok(sample.length>0);
+});
+
 test("sampling is bounded by Unicode code points and preserves real text only in memory",()=>{
  const value="あ🙂".repeat(5000),sample=sampleTextEvenly(value,4000);
  assert.equal(Array.from(sample).length,4000);
