@@ -10,7 +10,7 @@ El propietario autorizó expresamente guardar checkpoints de entrenamiento **sin
 
 - Repositorio: `Methos48/desarrollo`
 - Rama: `main`
-- Archivo: `runtime30-checkpoints/checkpoint-bundle.json` (raíz del repositorio)
+- Archivo: `1/runtime30-checkpoints/checkpoint-bundle.json` (raíz del repositorio)
 - Escritura: GitHub Contents API con el token automático `GITHUB_TOKEN` de GitHub Actions.
 - Permiso del workflow: `contents: write`.
 - No requiere un segundo repositorio, token personal, URL de almacenamiento ni clave persistente.
