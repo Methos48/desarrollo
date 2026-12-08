@@ -183,7 +183,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
-   await sleep(Math.min(1000*(2**attempt),10000),externalSignal);
+   await sleep(Math.min(500*(2**attempt),10000),externalSignal);
    throwIfAborted();
    continue;
   }
