@@ -747,6 +747,35 @@ test("follows only explicitly validated HTTPS redirects within the source host a
   {url:"https://raw.githubusercontent.com/owner/repo/pinned.txt",redirect:"manual"}
  ]);
 });
+test("allows only the exact documented Hugging Face AWS CDN redirect host",async()=>{
+ const requested=[];
+ const bytes=await getBytes("https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz","Hugging Face fixture",100,{
+  fetchImpl:async(url,options)=>{
+   requested.push({url,redirect:options.redirect});
+   if(requested.length===1)return {ok:false,status:302,headers:{get:()=>"https://us.aws.cdn.hf.co/xet-bridge-us/fixture/data.csv.gz"}};
+   return {ok:true,status:200,url,arrayBuffer:async()=>new TextEncoder().encode("pinned bytes").buffer};
+  },
+  sleepImpl:async()=>{}
+ });
+ assert.equal(new TextDecoder().decode(bytes),"pinned bytes");
+ assert.deepEqual(requested,[
+  {url:"https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz",redirect:"manual"},
+  {url:"https://us.aws.cdn.hf.co/xet-bridge-us/fixture/data.csv.gz",redirect:"manual"}
+ ]);
+});
+
+test("does not wildcard-allow unlisted Hugging Face CDN subdomains",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz","invalid Hugging Face redirect",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return {ok:false,status:302,headers:{get:()=>"https://evil.us.aws.cdn.hf.co/data.csv.gz"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,1);
+});
+
 test("rejects credential-bearing source URLs",async()=>{
  let calls=0;
  await assert.rejects(()=>getBytes("https://user:pass@raw.githubusercontent.com/owner/repo/file.txt","credential fixture",100,{
