@@ -221,10 +221,11 @@ export function createRuntime30AIEvaluationReport(
     const eligiblePassingCases = selected.filter(isEligiblePassingCase).length;
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
-    // Contract fixtures, unannotated real text and model-authored cases can
-    // exercise the pipeline, but cannot establish linguistic correctness.
-    // Every eligible pass requires verified double-review and resolved adjudication;
-    // authorized external cases additionally require validated rights provenance.
+    // Synthetic contract fixtures and unannotated real text are diagnostic-only.
+    // AI-original and project-original cases may contribute to owner-approved
+    // internal evaluation, but accepted-internal is not independent gold or
+    // external certification. Human annotations are optional and validated
+    // when supplied; authorized external cases require verified rights provenance.
     const passingCells = new Set(selected.filter(isEligiblePassingCase)
       .map(item => item.dimension + ":" + item.scenario));
     const missingCells = REQUIRED_CELLS.filter(cell => !passingCells.has(cell));
