@@ -18,7 +18,7 @@ test("approved corpus downloads retry transient server errors with bounded backo
 test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
  const now=Date.parse("2026-12-08T00:00:00.000Z");
  assert.equal(resolveRetryAfterMilliseconds("2",now),2000);
- assert.equal(resolveRetryAfterMilliseconds("Wed, 08 Dec 2026 00:00:05 GMT",now),5000);
+ assert.equal(resolveRetryAfterMilliseconds("Tue, 08 Dec 2026 00:00:05 GMT",now),5000);
  assert.equal(resolveRetryAfterMilliseconds("120",now),30000);
  assert.equal(resolveRetryAfterMilliseconds("-1",now),null);
  assert.equal(resolveRetryAfterMilliseconds("not-a-date",now),null);
