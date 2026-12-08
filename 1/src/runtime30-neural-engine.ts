@@ -199,6 +199,12 @@ export function trainRuntime30NeuralModel(
     shuffleState^=shuffleState<<5;
     return(shuffleState>>>0)/0x1_0000_0000;
   };
+  // Reuse scratch buffers across training examples. Every forward pass overwrites
+  // hidden/logits; hiddenGradient is explicitly cleared before backpropagation.
+  // This avoids three typed-array allocations and one context slice per code point.
+  const hidden=new Float64Array(embeddingSize);
+  const logits=new Float64Array(vocabSize);
+  const hiddenGradient=new Float64Array(embeddingSize);
   for(let epoch=0;epoch<epochs;epoch++){
     throwIfAborted();
     let loss=0,seen=0;
@@ -216,15 +222,15 @@ export function trainRuntime30NeuralModel(
       for(let position=1;position<sequence.points.length;position++){
         if ((seen & 255) === 0) throwIfAborted();
         const target=sequence.points[position]??vocabSize-1;
-        const context=sequence.points.slice(Math.max(0,position-RUNTIME30_NEURAL_CONTEXT_WINDOW),position);
-        const contextScale=1/context.length,languageOffset=sequence.language*embeddingSize;
-        const hidden=new Float64Array(embeddingSize),logits=new Float64Array(vocabSize);
+        const contextStart=Math.max(0,position-RUNTIME30_NEURAL_CONTEXT_WINDOW);
+        const contextLength=position-contextStart;
+        const contextScale=1/contextLength,languageOffset=sequence.language*embeddingSize;
         let maxLogit=Number.NEGATIVE_INFINITY;
         for(let d=0;d<embeddingSize;d++){
           let activation=languageEmbeddings[languageOffset+d]??0;
-          for(let contextIndex=0;contextIndex<context.length;contextIndex++){
-            const input=context[contextIndex]??vocabSize-1;
-            const distance=context.length-1-contextIndex;
+          for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
+            const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
+            const distance=contextLength-1-contextIndex;
             activation+=((embeddings[input*embeddingSize+d]??0)+(positionEmbeddings[distance*embeddingSize+d]??0))*contextScale;
           }
           hidden[d]=Math.tanh(activation);
@@ -237,7 +243,7 @@ export function trainRuntime30NeuralModel(
         let denominator=0;
         for(let token=0;token<vocabSize;token++){const value=Math.exp((logits[token]??0)-maxLogit);logits[token]=value;denominator+=value;}
         loss-=Math.log(Math.max(Number.EPSILON,(logits[target]??0)/denominator));
-        const hiddenGradient=new Float64Array(embeddingSize);
+        hiddenGradient.fill(0);
         for(let token=0;token<vocabSize;token++){
           const probability=(logits[token]??0)/denominator,gradient=probability-(token===target?1:0);
           outputBias[token]=(outputBias[token]??0)-learningRate*gradient;
@@ -250,9 +256,9 @@ export function trainRuntime30NeuralModel(
         for(let d=0;d<embeddingSize;d++){
           const value=hidden[d]??0,gradient=(hiddenGradient[d]??0)*(1-value*value);
           languageEmbeddings[languageOffset+d]=(languageEmbeddings[languageOffset+d]??0)-learningRate*gradient;
-          for(let contextIndex=0;contextIndex<context.length;contextIndex++){
-            const input=context[contextIndex]??vocabSize-1;
-            const distance=context.length-1-contextIndex;
+          for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
+            const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
+            const distance=contextLength-1-contextIndex;
             const ei=input*embeddingSize+d,pi=distance*embeddingSize+d;
             embeddings[ei]=(embeddings[ei]??0)-learningRate*gradient*contextScale;
             positionEmbeddings[pi]=(positionEmbeddings[pi]??0)-learningRate*gradient*contextScale;
