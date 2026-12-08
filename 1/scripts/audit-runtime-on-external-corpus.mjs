@@ -9,9 +9,11 @@
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import {
-  processLanguageDocumentimport { assertExternalCorpusOperationDisabled } from "./external-corpus-policy.mjs";
-
+  processLanguageDocument
 } from "../dist/index.js";
+import {
+  assertExternalCorpusOperationDisabled
+} from "./external-corpus-policy.mjs";
 import {
   consumeExternalTrainingRecords
 } from "./read-external-training-manifest.mjs";
