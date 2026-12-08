@@ -162,7 +162,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"initial-full-corpus-rebuild");
  assert.equal(progress.at(-1)?.event,"private-training-output-transaction-completed");
  assert.ok(progress.some(event=>event.event==="training-report-serialization-completed"));
- assert.equal(progress.find(event=>event.event==="specialist-corpus-training-started")?.languageCount,30);
+ const specialistStartIndex=progress.findIndex(event=>event.event==="specialist-corpus-training-started");
+ const neuralStartIndex=progress.findIndex(event=>event.event==="neural-training-started");
+ assert.equal(progress[specialistStartIndex]?.languageCount,30);
+ assert.ok(specialistStartIndex>=0&&neuralStartIndex>specialistStartIndex,
+  "specialist pretraining must launch before neural training so both worker pipelines overlap");
+ assert.equal(progress[specialistStartIndex]?.parallelWith,"neural-training");
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
  assert.equal(progress.find(event=>event.event==="neural-training-started")?.languageCount,30);
  assert.equal(progress.find(event=>event.event==="neural-training-started")?.contextWindowSize,8);
