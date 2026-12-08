@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
@@ -127,4 +129,47 @@ test("private training resumes only from an authenticated encrypted checkpoint b
   assert.equal(resumedPlaintext, previousBundle);
   assert.equal(result.checkpointPersistence.mode, "resumed-and-replaced");
   assert.equal(result.checkpointPersistence.roundTripVerified, true);
+});
+
+
+test("falls back to encrypted Actions cache on private-store authorization failure and resumes it next run", async () => {
+  const staging = await mkdtemp(path.join(os.tmpdir(), "runtime30-actions-cache-test-"));
+  const cachePath = path.join(staging, "checkpoint-bundle.enc.json");
+  const cacheEnv = { ...env, RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: "", RUNTIME30_CHECKPOINT_CACHE_PATH: cachePath };
+  const config = readPrivateStoreConfig(cacheEnv);
+  let generation = 0;
+  const train = async args => {
+    if (generation > 0) {
+      assert.ok(args.some(value => value.startsWith("--resume-checkpoint-bundle=")));
+    }
+    const output = args.find(value => value.startsWith("--output="))?.slice("--output=".length);
+    assert.ok(output);
+    const bundle = JSON.stringify({ schema: "runtime30-test-bundle/1", generation: ++generation });
+    const envelope = encryptRuntime30PrivateCheckpoint(
+      new TextEncoder().encode(bundle), config.key, "runtime30-checkpoint-bundle",
+    );
+    await writeFile(output.replace(/\\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\\n", { flag: "wx", mode: 0o600 });
+    return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [] };
+  };
+  const unauthorized = async () => { throw new Error("Private checkpoint repository verification failed with HTTP 401."); };
+  try {
+    const first = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], cacheEnv, {
+      pullImpl: unauthorized, pushImpl: unauthorized, trainImpl: train,
+    });
+    assert.equal(first.checkpointPersistence.storageFallback, "encrypted-actions-cache");
+    assert.equal(first.checkpointPersistence.destinationPrivacyVerifiedByStore, false);
+    assert.equal(first.checkpointPersistence.roundTripVerified, true);
+    const cachedEnvelope = await readFile(cachePath, "utf8");
+    assert.equal(JSON.parse(cachedEnvelope).algorithm, "AES-256-GCM");
+
+    const second = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], cacheEnv, {
+      pullImpl: unauthorized, pushImpl: unauthorized, trainImpl: train,
+    });
+    assert.equal(second.checkpointPersistence.mode, "resumed-and-replaced");
+    assert.equal(second.checkpointPersistence.storageFallback, "encrypted-actions-cache");
+    assert.equal(second.checkpointPersistence.roundTripVerified, true);
+    assert.equal(generation, 2);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 });
