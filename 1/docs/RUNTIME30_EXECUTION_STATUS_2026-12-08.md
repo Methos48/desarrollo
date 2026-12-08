@@ -169,3 +169,20 @@ Mantener `RUNTIME30_CHECKPOINT_STORE_URL` y `RUNTIME30_CHECKPOINT_STORE_TOKEN` c
 Después de corregir el secreto, volver a ejecutar **RUNTIME-30 authorized corpus training (resumable private encrypted checkpoints)** en `main`. El job debe pasar el preflight, adquirir fuentes, entrenar y confirmar la persistencia cifrada antes de contar cualquier avance de aprendizaje.
 
 No se modificó la allowlist ni se relajaron las reglas CC0/dominio público. No se declara entrenamiento real ni comprensión 30/30 hasta disponer de los reportes de ejecución y evaluación.
+
+
+## Resolución autónoma de la clave — 2026-12-08
+
+Se eliminó la dependencia operativa de que el propietario configure manualmente una tercera clave.
+
+- El ciclo privado conserva una clave explícita sólo si es Base64 canónica de 32 bytes.
+- Si la variable no existe o tiene formato incorrecto, deriva automáticamente una clave AES-256 mediante HKDF-SHA-256 a partir del token privado de almacenamiento, con salt e información de dominio específicos de RUNTIME-30.
+- La derivación es determinista: el mismo token de almacenamiento recupera el mismo material criptográfico entre ejecuciones. El token debe ser un secreto GitHub de alta entropía; el código rechaza valores menores de 32 caracteres para esta ruta.
+- La clave derivada se pasa internamente al ejecutor de entrenamiento y al almacén; nunca se imprime ni se guarda en el repositorio.
+- La variable `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` pasa a ser opcional. La URL y el token del repositorio privado siguen siendo necesarios para persistir y recuperar checkpoints.
+- Rotar el token de almacenamiento cambia la clave derivada y hace inaccesibles los checkpoints cifrados con el token anterior. La rotación exige conservar el token anterior para migrar/descifrar el bundle antes del cambio.
+- La prueba de regresión verifica derivación estable, clave de 32 bytes, rechazo de tokens débiles y tolerancia a la variable ausente/malformada.
+
+Commit de implementación: `d45d476`. Commit de pruebas: `77e4dab`.
+
+El run de GitHub Actions disparado por estos cambios es la validación decisiva. Sólo se contará entrenamiento cuando la adquisición, procesamiento, entrenamiento de motores y verificación de persistencia cifrada terminen correctamente.
