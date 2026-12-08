@@ -10,7 +10,7 @@ import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.4.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.5.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
@@ -59,7 +59,7 @@ export interface Runtime30SpecialistLanguageTrainingSummary {
   readonly documentCount: number;
   readonly codePointCount: number;
   readonly tokenCount: number;
-  readonly tokenizationStrategy: "project-deterministic-codepoint-fallback" | "project-deterministic-letter-number-runs";
+  readonly tokenizationStrategy: "project-deterministic-script-character-ngrams" | "project-deterministic-letter-number-runs";
   readonly sentenceCount: number;
   readonly layers: Readonly<Record<Runtime30SpecialistTrainingLayer, Runtime30SpecialistLayerTrainingSummary>>;
 }
@@ -121,7 +121,7 @@ function createLayer(): MutableLayer {
 function tokenizationStrategy(languageTag: string): Runtime30SpecialistLanguageTrainingSummary["tokenizationStrategy"] {
   const base = languageTag.split("-")[0] ?? "";
   return ["zh", "ja", "th"].includes(base)
-    ? "project-deterministic-codepoint-fallback"
+    ? "project-deterministic-script-character-ngrams"
     : "project-deterministic-letter-number-runs";
 }
 
@@ -177,8 +177,34 @@ function countUnicodeCodePoints(text: string): number {
 function tokenize(text: string, languageTag: string): string[] {
   const base = languageTag.split("-")[0] ?? "";
   if (["zh", "ja", "th"].includes(base)) {
-    // These are explicitly code-point units, not claimed lexical words.
-    return Array.from(text).filter(character => /[\p{L}\p{M}\p{N}]/u.test(character));
+    // Deterministic overlapping character bigrams for scripts without reliable
+    // whitespace word boundaries. Combining marks stay attached to their base
+    // character (important for Thai and decomposed Japanese dakuten). These
+    // units encode local context; they are NOT claimed to be lexical words.
+    const runs: string[][] = [];
+    let run: string[] = [];
+    for (const point of text.normalize("NFC")) {
+      if (/[\p{L}\p{N}]/u.test(point)) {
+        run.push(point);
+      } else if (/\p{M}/u.test(point) && run.length > 0) {
+        run[run.length - 1] = (run[run.length - 1] ?? "") + point;
+      } else if (run.length > 0) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length > 0) runs.push(run);
+    const tokens: string[] = [];
+    for (const units of runs) {
+      if (units.length === 1) {
+        tokens.push(units[0] ?? "");
+        continue;
+      }
+      for (let index = 0; index + 1 < units.length; index++) {
+        tokens.push((units[index] ?? "") + (units[index + 1] ?? ""));
+      }
+    }
+    return tokens;
   }
   // Deterministic Unicode letter/mark/number runs. This is a training unit
   // heuristic, not a reviewed word tokenizer or morphological analyzer.
@@ -302,18 +328,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
           observe(language, "morphology", "suf:" + points.slice(-width).join(""), documentId);
         }
       }
-      // For scripts without whitespace-delimited words, retain within-sentence
-      // character-sequence candidates instead of silently leaving morphology untrained.
-      if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
-        // tokenize() already produced these exact code-point units; reuse
-        // them instead of allocating and filtering the same sentence again.
-        const scriptUnits = tokens;
-        for (let width = 2; width <= 4 && width <= scriptUnits.length; width++) {
-          for (let index = 0; index + width <= scriptUnits.length; index++) {
-            observe(language, "morphology", "script-sequence:" + scriptUnits.slice(index, index + width).join(""), documentId);
-          }
-        }
-      }
+      // Overlapping script bigrams already carry local context into all layers.
 
       }
       if (activeLayers.has("syntax")) {
