@@ -42,7 +42,7 @@ export async function pullRuntime30PublicCheckpoint({token,endpoint,fetchImpl=fe
   try{bundle=JSON.parse(text);}catch{throw new Error("Public checkpoint is not valid JSON.");}
   if(!bundle||typeof bundle!=="object"||Array.isArray(bundle))throw new Error("Public checkpoint root must be a JSON object.");
   await writeFileImpl(outputPath,bytes,{flag:"wx",mode:0o600});
-  return Object.freeze({found:true,sha256:sha256(bytes),bytes:bytes.length,blobSha:record.sha});
+  return Object.freeze({found:true,sha256:sha256(bytes),bytes:bytes.length});
 }
 export async function pushRuntime30PublicCheckpoint({token,endpoint,inputPath,fetchImpl=fetch,readFileImpl=readFile}) {
   const bytes=await readFileImpl(inputPath);
