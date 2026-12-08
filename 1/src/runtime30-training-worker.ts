@@ -30,8 +30,15 @@ function runTrainingWorker<T>(request: WorkerRequest, signal?: AbortSignal): Pro
       callback();
     };
     const onAbort = (): void => {
-      void worker.terminate().catch(() => undefined);
-      finish(() => reject(abortedError()));
+      if (settled) return;
+      // Do not let the caller clean up private staging files or start a
+      // replacement training cycle until the CPU-bound worker has exited.
+      settled = true;
+      cleanup();
+      void worker.terminate().then(
+        () => reject(abortedError()),
+        () => reject(abortedError()),
+      );
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     worker.once("message", (message: WorkerResponse<T>) => {
