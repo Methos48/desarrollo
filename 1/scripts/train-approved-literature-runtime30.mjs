@@ -1210,17 +1210,40 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  if(variantTrainingMatrix.length!==97||new Set(variantTrainingMatrix.map(item=>item.languageTag)).size!==97){
   fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
  }
+ const statisticalTrainingMode=previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild";
+ const statisticalNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
+ const neuralTrainingMode=previousNeuralCheckpoint?(unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint"):"initial-training";
+ const neuralNewSourceCount=new Set(unseenNeuralDocuments.map(document=>document.sourceId)).size;
+ const engineTrainingExecuted=Object.freeze({
+  statistical:statisticalTrainingMode!=="reused-unchanged-checkpoint",
+  neural:neuralTrainingMode!=="reused-unchanged-checkpoint",
+  specialist:specialistTrainingMode!=="reused-unchanged-checkpoint"
+ });
+ const trainingExecuted=Object.values(engineTrainingExecuted).some(Boolean);
+ const newlyTrainedSourceIds=new Set();
+ if(engineTrainingExecuted.statistical){
+  for(const bucket of accumulator.languages.values())for(const sourceId of bucket.sources)newlyTrainedSourceIds.add(sourceId);
+ }
+ if(engineTrainingExecuted.neural)for(const document of unseenNeuralDocuments)newlyTrainedSourceIds.add(document.sourceId);
+ if(engineTrainingExecuted.specialist)for(const document of specialistTrainingDocuments)newlyTrainedSourceIds.add(document.sourceId);
+ const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
+ const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
+  ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.16.0",
-  status:"trained-and-runtime-verified",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.17.0",
+  status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
-  trainingExecuted:true,
+  acquisitionExecuted:true,
+  trainingPipelineExecuted:true,
+  trainingExecuted,
+  allEngineCheckpointsReused:!trainingExecuted,
+  engineTrainingExecuted,
   trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining",
-  statisticalTrainingMode:previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild",
-  statisticalNewSourceCount:[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0),
-  neuralTrainingMode:previousNeuralCheckpoint?(unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint"):"initial-training",
-  neuralNewSourceCount:new Set(unseenNeuralDocuments.map(document=>document.sourceId)).size,
+  statisticalTrainingMode,
+  statisticalNewSourceCount,
+  neuralTrainingMode,
+  neuralNewSourceCount,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
@@ -1251,6 +1274,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   targetLanguages:30,
   languagesTrained:profile.languageCount,
   recordsUsedForTraining:profile.totalRecords,
+  statisticalRecordsAddedThisCycle:accumulator.totalRecords,
+  neuralTrainingExamplesAddedThisCycle,
+  specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:sourceRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
   totalRawSourceBytes:sourceRows.reduce((sum,row)=>sum+row.rawSourceBytes,0),
   provenanceSha256,
@@ -1273,7 +1299,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   exactLocaleAcquisitionSummaryRows,
   exactLocaleAcquisitionLanguages:exactLocaleAcquisitionSummaryRows.length,
   authorizedSourceCount:ownerRegistry.sources.length,
-  worksTrained:sourceRows.length,
+  worksAcquiredAndValidated:sourceRows.length,
+  worksTrained:worksTrainedThisCycle,
+  worksTrainedThisCycle,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
   sourceLocaleDeclaredLabels,
   sourceLocaleUnmappedLabels,

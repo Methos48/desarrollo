@@ -68,7 +68,7 @@ export async function runRuntime30EphemeralTrainingCycle(args = [], dependencies
     }
     const env = { ...(dependencies.env ?? process.env), RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: Buffer.from(key).toString("base64") };
     const result = await train([...trainingArgs, "--output=" + outputPath], env, dependencies.trainingDependencies ?? {});
-    if (!result || result.status !== "trained-and-runtime-verified" || result.languagesTrained !== 30) {
+    if (!result || !["trained-and-runtime-verified", "acquired-and-runtime-verified-checkpoints-reused"].includes(result.status) || result.languagesTrained !== 30) {
       fail("Training did not verify all 30 base languages in the runtime.", "RUNTIME30_TRAINING_INCOMPLETE");
     }
     const { encryptedArtifacts, ...summary } = result;

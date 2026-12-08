@@ -303,7 +303,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.16.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.17.0");
  assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
  assert.equal(report.neuralTrainingLanguageCount,30);
  assert.equal(report.neuralTrainingByLanguage.length,30);
@@ -429,7 +429,16 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>Object.values(language.layerObservations).length===9&&Object.values(language.layerObservations).every(count=>count>0)));
  assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>
   typeof language.tokenizationStrategy==="string"&&language.tokenCount>0&&language.sentenceCount>0));
+ assert.equal(report.acquisitionExecuted,true);
+ assert.equal(report.trainingPipelineExecuted,true);
  assert.equal(report.trainingExecuted,true);
+ assert.equal(report.allEngineCheckpointsReused,false);
+ assert.deepEqual(report.engineTrainingExecuted,{statistical:true,neural:true,specialist:true});
+ assert.equal(report.worksAcquiredAndValidated,registry.sources.length-2);
+ assert.equal(report.worksTrained,registry.sources.length-2);
+ assert.ok(report.statisticalRecordsAddedThisCycle>0);
+ assert.ok(report.neuralTrainingExamplesAddedThisCycle>0);
+ assert.ok(report.specialistTrainingDocumentsUsedThisCycle>0);
  assert.deepEqual(report.holdoutSplit,{
   strategy:"interleaved-contiguous-blocks-with-separate-sequences",
   blockCount:16,holdoutEvery:4,trainingFraction:0.75,holdoutFraction:0.25,
@@ -528,6 +537,18 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(resumedNeural.epochs,neural.epochs,"unchanged source versions must not be trained twice");
  assert.equal(resumedNeural.training.examples,neural.training.examples);
  assert.deepEqual(resumedNeural.sourceIds,neural.sourceIds);
+ assert.equal(resumed.status,"acquired-and-runtime-verified-checkpoints-reused");
+ assert.equal(resumed.acquisitionExecuted,true);
+ assert.equal(resumed.trainingPipelineExecuted,true);
+ assert.equal(resumed.trainingExecuted,false);
+ assert.equal(resumed.allEngineCheckpointsReused,true);
+ assert.deepEqual(resumed.engineTrainingExecuted,{statistical:false,neural:false,specialist:false});
+ assert.equal(resumed.worksAcquiredAndValidated,registry.sources.length-2);
+ assert.equal(resumed.worksTrained,0);
+ assert.equal(resumed.worksTrainedThisCycle,0);
+ assert.equal(resumed.statisticalRecordsAddedThisCycle,0);
+ assert.equal(resumed.neuralTrainingExamplesAddedThisCycle,0);
+ assert.equal(resumed.specialistTrainingDocumentsUsedThisCycle,0);
  assert.equal(resumed.statisticalTrainingMode,"reused-unchanged-checkpoint");
  assert.equal(resumed.neuralTrainingMode,"reused-unchanged-checkpoint");
  const reuseEvent=resumedProgress.find(event=>event.event==="neural-training-reused");

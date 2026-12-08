@@ -638,3 +638,19 @@ Desde el esquema `runtime30-ai-evaluation-ledger/1.3.0`:
 - Se actualizaron regresiones para comprobar que 20.000 casos sin revisión no generan ni una celda aceptada, y que la misma cobertura solo se acepta tras revisión doble registrada.
 
 Importante: el ledger valida la estructura y consistencia del registro de revisión; no autentica por sí solo la identidad real de los revisores. La procedencia de los anotadores y las adjudicaciones debe auditarse fuera del runtime. Esta corrección reduce falsos positivos y puede disminuir el porcentaje de aceptación reportado anteriormente; no significa que el motor haya perdido capacidad.
+
+
+## Resultado de adquisición y reutilización — 2026-12-08
+
+La ejecución 48095511326 finalizó correctamente (success) en GitHub Actions. Sus logs estructurados acreditan:
+
+- 153/153 fuentes de la allowlist adquiridas, validadas y verificadas por el runtime; cero fallos de adquisición.
+- 30/30 idiomas base; 18 variantes regionales verificadas por las rutas neuronal y especialista.
+- 599.151 puntos de código muestreados y 1.836 documentos disponibles en el checkpoint especialista, con nueve capas.
+- El checkpoint neuronal conservó 38.166 ejemplos acumulados.
+
+**Límite esencial:** en este ciclo los motores estadístico, neuronal y especialista reutilizaron checkpoints sin cambios. El entrenamiento neuronal añadió 0 puntos de código y el especialista no ejecutó un nuevo preentrenamiento. Por tanto, este ciclo acredita adquisición y validación del corpus, más comprobación de runtime; no acredita aprendizaje nuevo de los tres motores.
+
+La persistencia remota devolvió HTTP 401. Se guardó el bundle cifrado AES-256-GCM en GitHub Actions Cache y se verificó el round-trip; no se guardó texto plano. La caché es un respaldo temporal, no almacenamiento privado duradero. La validación Gold independiente continúa sin acreditación.
+
+Desde el reporte runtime30-authorized-literature-training-report/1.17.0, el estado diferencia explícitamente adquisición con checkpoints reutilizados de entrenamiento nuevo. worksAcquiredAndValidated y worksTrainedThisCycle también se informan por separado para evitar contar una adquisición como nuevo entrenamiento.
