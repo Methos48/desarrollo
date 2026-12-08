@@ -296,8 +296,16 @@ async function getText(url,label,max=12*1024*1024,deps={}){
 function htmlText(v){return String(v).replace(/<script\b[\s\S]*?<\/script>/giu," ").replace(/<style\b[\s\S]*?<\/style>/giu," ").replace(/<[^>]+>/gu," ").replace(/&nbsp;/giu," ").replace(/&amp;/giu,"&").replace(/&quot;/giu,'"').replace(/&#39;|&apos;/giu,"'").replace(/&lt;/giu,"<").replace(/&gt;/giu,">").replace(/\s+/gu," ").trim();}
 export function stripMarkdownFrontmatter(v){return String(v).replace(/^\uFEFF/u,"").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n)?/u,"").replace(/<!--[\s\S]*?-->/gu," ").replace(/!\[[^\]]*\]\([^)]+\)/gu," ").replace(/\[([^\]]+)\]\([^)]+\)/gu,"$1").replace(/^#{1,6}\s*/gmu,"").replace(/^\s*[-*_]{3,}\s*$/gmu," ").replace(/(?:\*\*|__|[*_])/gu,"").replace(/[ \t]+/gu," ").replace(/\n{3,}/gu,"\n\n").trim();}
 export function stripProjectGutenberg(v){const s=String(v).replace(/^\uFEFF/u,"");const start=/\*{3}\s*START OF (?:THE )?PROJECT GUTENBERG EBOOK[^\n]*\*{3}/iu.exec(s);if(!start)fail("Gutenberg start marker missing.","SOURCE_FORMAT_INVALID");const body=s.slice(start.index+start[0].length);const end=/\*{3}\s*END OF (?:THE )?PROJECT GUTENBERG EBOOK/iu.exec(body);if(!end)fail("Gutenberg end marker missing.","SOURCE_FORMAT_INVALID");return body.slice(0,end.index).trim();}
-export function sampleTextEvenly(value,max=DEFAULT_MAX){
- if(!Number.isSafeInteger(max)||max<MIN)fail("Sample size is invalid.","INVALID_ARGUMENT");
+export function resolveRuntime30BalancedSourceSampleBudget(maxCodePoints,sourceCount){
+ if(!Number.isSafeInteger(maxCodePoints)||maxCodePoints<MIN||maxCodePoints>500000||
+    !Number.isSafeInteger(sourceCount)||sourceCount<1||sourceCount>10000){
+  fail("Balanced source sampling requires a valid per-language budget and source count.","INVALID_ARGUMENT");
+ }
+ return Math.max(MIN_SOURCE_SAMPLE,Math.ceil(maxCodePoints/sourceCount));
+}
+export function sampleTextEvenly(value,max=DEFAULT_MAX,minimum=MIN){
+ if(!Number.isSafeInteger(max)||max<MIN_SOURCE_SAMPLE||!Number.isSafeInteger(minimum)||
+    minimum<MIN_SOURCE_SAMPLE||minimum>max)fail("Sample size is invalid.","INVALID_ARGUMENT");
  const source=String(value).replace(/\u0000/gu,"").trim();
  let totalPoints=0;
  for(const point of source){void point;totalPoints++;}
@@ -741,6 +749,11 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
  const runtimeByLanguage=new Map();
  const sampledCodePointsByLanguage=new Map();
+ const sourceCountByLanguage=new Map();
+ for(const source of registry.sources)sourceCountByLanguage.set(source.languageBase,(sourceCountByLanguage.get(source.languageBase)??0)+1);
+ const perSourceBudgetByLanguage=new Map([...sourceCountByLanguage].map(([languageBase,count])=>[
+  languageBase,resolveRuntime30BalancedSourceSampleBudget(options.maxCodePoints??DEFAULT_MAX,count)
+ ]));
  const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex,signal)=>{
   // Pass the pool-owned abort signal through every source adapter so a fatal
   // rights/integrity failure can stop active HTTP requests and OCR work.
@@ -767,7 +780,10 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }));
    if(typeof acquired?.text!=="string")fail("Source did not produce a transient text string: "+source.sourceId,"SOURCE_TEXT_INVALID");
    const rawText=acquired.text;
-   sample=sampleTextEvenly(rawText,options.maxCodePoints??DEFAULT_MAX);
+   // The configured budget is per language, not per source. Divide it across
+   // that language's authorized works so languages with many sources cannot
+   // dominate statistical, neural and specialist training.
+   sample=sampleTextEvenly(rawText,perSourceBudgetByLanguage.get(source.languageBase)??MIN_SOURCE_SAMPLE,MIN_SOURCE_SAMPLE);
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
@@ -832,7 +848,12 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
   sourceFailures:acquisition.failures,
   languagesWithTemporaryText:new Set(sources.filter(Boolean).map(source=>source.languageBase)).size,languagesRuntimeValidated:runtime.filter(item=>item.allReconstructedExactly).length,
   totalSourceBytes:totalBytes,totalSampledCodePoints,totalRuntimeSegmentsTested:totalSegments,
-  maxConcurrentSources,layerCoverage:summarizeRuntimeLayerCoverage(runtime),
+  maxConcurrentSources,
+  samplingPolicy:"balanced-by-language; per-language code-point budget divided evenly across its authorized sources",
+  perLanguageSampleBudgets:Object.freeze(Object.fromEntries([...perSourceBudgetByLanguage].map(([languageBase,perSourceBudget])=>[
+   languageBase,Object.freeze({authorizedSourceCount:sourceCountByLanguage.get(languageBase)??0,perSourceCodePointCap:perSourceBudget,languageCodePointCap:options.maxCodePoints??DEFAULT_MAX})
+  ]))),
+  layerCoverage:summarizeRuntimeLayerCoverage(runtime),
   independentGoldValidation:false,independentHumanReview:false,
   trainingPerformed:false,externalModelCreated:false,derivedProfileCreated:false,productIncorporation:false,
   rawTextPersisted:false,rawTextPrinted:false,rawTextUploaded:false,rawTextCommitted:false,
