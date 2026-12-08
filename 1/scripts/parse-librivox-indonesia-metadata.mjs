@@ -43,21 +43,22 @@ function parseCsv(value) {
   if (field.length || row.length) { row.push(field); if (row.some(cell => cell.length > 0)) rows.push(row); }
   return rows;
 }
-function validateRelativeAudioPath(value, language) {
+function validateRelativeAudioPath(value) {
   if (typeof value !== "string" || value.length === 0 ||
       value.includes("\\") || value.startsWith("/") ||
       /^[a-z]+:\/\//iu.test(value)) {
     invalid("LibriVox metadata contains an unsafe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
   const parts = value.split("/");
-  const expectedDirectories = LANGUAGE_DIRECTORIES[language];
-  if (!expectedDirectories || parts.length < 3 ||
+  const directory = parts[0]?.toLowerCase();
+  const knownDirectory = Object.values(LANGUAGE_DIRECTORIES).some(allowed => allowed.has(directory));
+  if (parts.length < 3 ||
       parts.some(part => part === "" || part === "." || part === "..") ||
       !parts.at(-1).toLowerCase().endsWith(".mp3") ||
-      !expectedDirectories.has(parts[0].toLowerCase())) {
-    invalid("LibriVox metadata path is not a safe relative path for its declared language.", "LIBRIVOX_PATH_INVALID");
+      !knownDirectory) {
+    invalid("LibriVox metadata path is not a safe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
-  return parts[0].toLowerCase();
+  return directory;
 }
 export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
   if (typeof value !== "string" || value.length === 0 || Buffer.byteLength(value, "utf8") > MAX_BYTES) invalid("Metadata CSV must be non-empty UTF-8 and no larger than 8 MiB.");
@@ -82,7 +83,7 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
     const language = languageRaw.trim().toLowerCase();
     if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
     languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
-    const directory = validateRelativeAudioPath(audioPath, language);
+    const directory = validateRelativeAudioPath(audioPath);
     if (language !== "ind") continue;
     if (directory !== "indonesian" && directory !== "ind") invalid("Indonesian language label does not match the audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
     if (seen.has(audioPath)) invalid("Metadata CSV contains a duplicate Indonesian audio path.", "LIBRIVOX_DUPLICATE_FILE");
