@@ -15,6 +15,7 @@
 - Se comprueba la identidad exacta de la autorización y todas sus banderas de entrenamiento privado, prohibición de publicación de checkpoints, prohibición de persistencia del texto bruto y prohibición de incorporación al producto.
 - Se bloquean tipos de fuente desconocidos, banderas de política incompatibles y campos públicos que contengan texto bruto.
 - No altera el registro ni descarga fuentes. Una auditoría correcta valida la estructura y las evidencias declaradas, no sustituye la comprobación jurídica ni demuestra adquisición efectiva.
+- También informa como advertencia los idiomas con menos de cuatro fuentes registradas. En el registro actual son turco (2), indonesio (2), griego (2), rumano (2), checo (3), sueco (3), danés (2) y noruego (3). Es una señal para priorizar nuevas adquisiciones, no una medida de calidad ni una afirmación de que el material ya se descargó.
 
 ## Ejecución
 
