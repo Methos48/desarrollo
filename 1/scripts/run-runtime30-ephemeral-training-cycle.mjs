@@ -55,13 +55,17 @@ export async function runRuntime30EphemeralTrainingCycle(args = [], dependencies
   const train = dependencies.trainingRunner ?? runEncryptedApprovedTraining;
 
   const staging = await makeTemp(path.join(os.tmpdir(), "runtime30-ephemeral-training-"));
-  assertOutsideRepository(staging);
-  await setMode(staging, 0o700);
-  const outputPath = path.join(staging, "runtime30-profile.json");
-  const key = createKey(32);
-  if (!key || key.length !== 32) fail("Could not create a one-run 256-bit checkpoint key.", "EPHEMERAL_KEY_INVALID");
-
+  let key = null;
   try {
+    // Enter cleanup protection immediately after creating staging: permission,
+    // path-validation and key-generation failures must not strand private data.
+    assertOutsideRepository(staging);
+    await setMode(staging, 0o700);
+    const outputPath = path.join(staging, "runtime30-profile.json");
+    key = createKey(32);
+    if (!(key instanceof Uint8Array) || key.byteLength !== 32) {
+      fail("Could not create a one-run 256-bit checkpoint key.", "EPHEMERAL_KEY_INVALID");
+    }
     const env = { ...(dependencies.env ?? process.env), RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: Buffer.from(key).toString("base64") };
     const result = await train([...trainingArgs, "--output=" + outputPath], env, dependencies.trainingDependencies ?? {});
     if (!result || result.status !== "trained-and-runtime-verified" || result.languagesTrained !== 30) {
@@ -84,7 +88,7 @@ export async function runRuntime30EphemeralTrainingCycle(args = [], dependencies
       })
     });
   } finally {
-    key.fill(0);
+    if (key instanceof Uint8Array) key.fill(0);
     await removeTemp(staging, { recursive: true, force: true });
   }
 }
