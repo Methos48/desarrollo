@@ -59,3 +59,21 @@ Registrar por separado, con ID de ejecución y evidencia:
 5. Métricas de evaluación interna y sus límites.
 
 No contar como entrenamiento las pruebas unitarias, la presencia de código, la cobertura de la allowlist ni el éxito del workflow general de CI. Mantener los textos brutos y checkpoints en claro fuera del repositorio y de los artefactos públicos.
+
+
+## Actualización de ejecución y correcciones — 2026-12-08 (HEAD 706a159)
+
+Esta sección prevalece sobre los estados operativos anteriores cuando exista contradicción.
+
+- Registro canónico inspeccionado en HEAD: **150 registros de fuente** distribuidos en los **30 idiomas base**. La allowlist contiene referencias aprobadas; este recuento no representa 150 descargas.
+- La verificación completa #47992317109 terminó con **success** en `dea1d83910ec9f415eb9d5e00188ea0792758e9b`. Es evidencia de compilación, auditorías y pruebas del estado de código de ese commit, no de entrenamiento ni de comprensión lingüística.
+- La verificación #47992474642 para HEAD `706a1599a3f7aaad0b9026618f26596fb40bb182` estaba **in_progress** al registrar esta actualización.
+- El entrenamiento autorizado/efímero #47991879173 estaba **in_progress** en `f901fa4c7900500e4ddcd787e9c7aca4e883f3dc`. Su auditoría de allowlist, build, pruebas de motores/integración/checkpoints y verificación de herramientas PDF/OCR habían pasado; la etapa de adquisición, entrenamiento y consumo por runtime seguía ejecutándose. No se atribuye todavía adquisición o entrenamiento completo.
+- Una nueva ejecución de entrenamiento #47992457010 estaba **pending** para el commit `c381c3680f7f43100bab97805a0166f98df02c95`, en espera de la ejecución anterior por la política de concurrencia `cancel-in-progress: false`.
+- El workflow vigente es `.github/workflows/runtime30-authorized-training.yml` y ejecuta `run-runtime30-ephemeral-training-cycle.mjs`: no requiere el almacén privado remoto ni los tres secretos citados en la sección histórica de bloqueo. Usa clave aleatoria de una sola ejecución, cifra checkpoints AES-256-GCM y elimina el staging al finalizar. Por tanto, el bloqueo histórico `PRIVATE_STORE_URL_MISSING` describe una ejecución anterior del workflow privado y no debe presentarse como el requisito actual de este flujo efímero.
+- La descarga Wikimedia recibió reintentos transitorios adicionales, con host HTTPS fijado, límites de tamaño/tiempo y pruebas de argumentos; el commit `dea1d83` superó CI antes de la extracción de la función y pruebas añadidas en commits posteriores. La validación final de esos cambios depende de la CI de HEAD.
+- Los candidatos MaCoCu-tr y open-rdl-books siguen siendo candidatos de auditoría; no se incorporan ni entrenan hasta verificar licencia exacta, procedencia, idioma, contenido y hash. Czech-PD y Cleanesia no se incorporan como agregados por falta de prueba granular suficiente.
+
+### Interpretación obligatoria del avance
+
+Mantener separados: (1) fuentes registradas, (2) descargas verificadas por idioma, (3) puntos de código/documentos consumidos por cada motor, (4) checkpoints generados y recuperados, (5) cobertura funcional del runtime y (6) evaluación lingüística independiente. El soporte técnico de 30 idiomas y el entrenamiento autosupervisado no demuestran comprensión semántica completa de 30 idiomas. No declarar finalización hasta disponer de evidencia independiente por idioma y dimensión.
