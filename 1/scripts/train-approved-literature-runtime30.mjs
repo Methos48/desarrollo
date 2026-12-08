@@ -669,7 +669,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const selectedNeuralDocuments=sampledNeural.documents;
  if(unseenNeuralDocuments.length>0){
-  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-source; one contiguous center window per interleaved source block; source and block boundaries preserved"}));
+  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
  const neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
   ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
@@ -687,7 +687,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  selectedNeuralDocuments.length=0;
  const neuralHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
  const sampledNeuralHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,neuralHoldoutBudget);
- dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-source; bounded internal diagnostic"}));
+ dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-language-then-source; bounded internal diagnostic"}));
  const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
