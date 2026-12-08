@@ -502,7 +502,7 @@ export function evaluateLanguageGoldCases(input: unknown): LanguageIndependentVa
       "The verified gold collection must contain only cases for the exact locale and requested dimension.");
   }
 
-  const observations = new Map<string, LanguageGoldJsonValue>();
+  const observations = new Map<string, LanguageGoldObservation>();
   const extraIds = new Set<string>();
   for (const raw of input.observations as unknown[]) {
     if (!isRecord(raw) || !onlyKeys(raw, ["caseId", "observedValue", "status"]) ||
