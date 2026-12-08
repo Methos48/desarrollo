@@ -516,16 +516,15 @@ test("aborts already-running source downloads after a permanent acquisition fail
  ];
  const started=[];
  let inFlightSignal;
- const result=mapSourcesWithConcurrency(sources,2,async source=>{
+ const result=mapSourcesWithConcurrency(sources,2,async(source,_index,signal)=>{
   started.push(source.sourceId);
   if(source.sourceId==="source-fatal"){
    await Promise.resolve();
    throw Object.assign(new Error("source integrity failure"),{code:"SOURCE_HASH_MISMATCH"});
   }
   if(source.sourceId==="source-in-flight"){
+   inFlightSignal=signal;
    return await new Promise((resolve,reject)=>{
-    inFlightSignal=arguments;
-    const signal=arguments[0];
     if(signal.aborted)return reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"}));
     signal.addEventListener("abort",()=>reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"})),{once:true});
    });
