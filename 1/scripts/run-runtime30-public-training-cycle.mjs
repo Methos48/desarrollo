@@ -15,7 +15,7 @@ import {runEncryptedApprovedTraining} from "./train-encrypted-approved-literatur
 const OWNER="Methos48";
 const REPOSITORY="desarrollo";
 const CHECKPOINT_PATH="runtime30-checkpoints/checkpoint-bundle.json";
-const MAX_CHECKPOINT_BYTES=256*1024*1024;
+const MAX_CHECKPOINT_BYTES=50*1024*1024;
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 
