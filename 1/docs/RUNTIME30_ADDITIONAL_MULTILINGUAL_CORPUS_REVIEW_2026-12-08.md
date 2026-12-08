@@ -49,3 +49,20 @@ Se identificaron tres recursos con potencial de acelerar la cobertura, pero ning
 ## Regla de seguridad y veracidad
 
 Esta revisión no cambia la allowlist, no descarga textos, no modifica el modelo y no acredita obras adquiridas. Cada recurso pasa a entrenamiento solo tras cumplir la política RUNTIME-30: CC0-1.0 o dominio público verificable por obra, procedencia, jurisdicción, licencia, hash SHA-256, revisión PII y registro reproducible. Mantener métricas separadas de fuentes registradas, adquiridas, validadas, procesadas, entrenadas y evaluadas.
+
+## Verificación adicional del recurso oficial de Naciones Unidas
+
+Consulta de la página oficial DGACM y su página de descarga:
+
+- Corpus UN v1.0: https://www.un.org/dgacm/en/node/5471
+- Descarga oficial: https://www.un.org/dgacm/en/content/uncorpus/Download
+- Documentación y términos: https://www.un.org/dgacm/en/content/uncorpus
+- El corpus contiene registros oficiales y otros documentos parlamentarios de dominio público de la ONU, principalmente en árabe, chino, inglés, francés, ruso y español.
+- Periodo de publicación del contenido: 1990–2014; documentos traducidos manualmente y alineados a nivel de oración.
+- La ficha oficial informa 799.276 documentos y 1.727.539 pares de documentos alineados. La distribución ofrece XML TEI por idioma, bitextos de texto plano y un subconjunto alineado en seis idiomas.
+- Los documentos de 2015 se reservaron para conjuntos oficiales de desarrollo y prueba. RUNTIME-30 debe mantenerlos fuera del entrenamiento si se utiliza esa partición, para evitar contaminación de evaluación.
+- La descarga oficial divide algunos archivos en partes de hasta 1 GB; el ensamblado debe verificar que todas las partes requeridas estén presentes antes de extraer.
+- Debe conservarse la atribución obligatoria a Naciones Unidas y la cita bibliográfica Ziemski, Juncys-Dowmunt y Pouliquen (LREC 2016), además del descargo oficial. El recurso no declara otras restricciones de uso.
+- **Aplicación recomendada:** entrenamiento/validación de alineación, terminología institucional, registro formal y contrastes sintácticos entre los seis idiomas. No es corpus de ficción y no puede acreditar comprensión narrativa, personajes, trama o pragmática literaria.
+
+La página de Hugging Face `Helsinki-NLP/un_pc` no debe sustituir la descarga original: su campo de licencia aparece como `other` y su ficha de privacidad/metadatos es incompleta. Si se integra, adquirir desde el portal oficial DGACM, conservar la partición de 2015 separada y generar un manifiesto local de hashes por cada archivo y documento.
