@@ -447,3 +447,21 @@ El cambio de ocho páginas es una muestra OCR parcial de una obra de dominio pú
 - La ejecución #48001640480, commit `842ee71443cceb93da4a85fa2435eee7bad885a9`, superó build, auditoría de fuentes, suite de motores/checkpoints, instalación de OCR y pruebas de ciclo cifrado. El paso 11 de adquisición/entrenamiento/persistencia está en curso; pasos 12–13 aún pendientes.
 - La verificación paralela #48001640460 está en curso.
 - Todavía no se confirma si la muestra OCR de ocho páginas proporciona el mínimo de texto requerido ni si el entrenamiento completa la validación de motores, serialización y checkpoint. No se declara éxito hasta ver los pasos 11–13 y verificar SHA-256/lectura de retorno.
+
+
+## Fallo del checkpoint grande y corrección del decodificador Base64 — 2026-12-08
+
+La ejecución #48001640480 completó la adquisición, el entrenamiento de los motores y las sondas de ejecución de los 30 idiomas. Produjo un informe de 432.310 bytes y siete artefactos privados (75.920.586 bytes en total), pero falló al verificar el bundle cifrado: `RangeError: Maximum call stack size exceeded` en `decodeBase64`, al ejecutar una expresión regular monolítica sobre el ciphertext Base64 de gran tamaño.
+
+En el commit `04545a728d5d7503a6a5fc0533f0f01d3bc1b44a` se reemplazó esa expresión regular por validación lineal carácter a carácter, con comprobación anticipada del tamaño codificado y del tamaño en bytes esperado, validación estricta del alfabeto/padding y rechazo de codificaciones no canónicas. El descifrado ahora pasa el tamaño de plaintext esperado al decodificador para rechazar ciphertext con longitud incorrecta antes de asignar memoria adicional.
+
+Se añadió una prueba de ida y vuelta AES-256-GCM con 48 MiB de datos, más pruebas de alfabeto y padding inválidos. En la nueva ejecución #48002255296:
+- auditoría CC0/dominio público: aprobada;
+- build: aprobada;
+- suite de motores, integración y checkpoints: aprobada;
+- instalación/verificación de PDF y OCR indonesio: aprobada;
+- ciclo de pruebas de checkpoint privado cifrado: aprobado;
+- restauración de caché cifrada: aprobada;
+- adquisición, entrenamiento y persistencia: en ejecución al momento de esta actualización.
+
+La verificación paralela #48002255309 terminó correctamente. El ciclo de entrenamiento no se considera terminado hasta que pasen también la persistencia cifrada de caché y la comprobación de ausencia de salidas en texto plano.
