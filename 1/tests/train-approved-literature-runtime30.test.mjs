@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -66,6 +66,16 @@ async function fakeValidation(_options,dependencies){
  };
 }
 
+test("splits source text into interleaved holdout spans without a code-point array",()=>{
+ const source="A😀B🧠CéD世界E".repeat(100);
+ const split=splitRuntime30TrainingHoldoutText(source,4,16);
+ assert.equal(split.trainingCodePoints+split.holdoutCodePoints,Array.from(source).length);
+ assert.equal(split.trainingSegments.length,12);
+ assert.equal(split.holdoutSegments.length,4);
+ assert.equal(split.trainingCodePoints,Array.from(split.trainingSegments.join("")).length);
+ assert.equal(split.holdoutCodePoints,Array.from(split.holdoutSegments.join("")).length);
+ assert.throws(()=>splitRuntime30TrainingHoldoutText("abc",4,16),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
+});
 test("streams statistical training chunks on Unicode code-point boundaries",()=>{
  const points=["A","😀","B","🧠","C","é","D","世界","E"];
  const textValue=points.join("");

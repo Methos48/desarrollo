@@ -125,6 +125,36 @@ export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockC
   trainingCodePoints:training.length,holdoutCodePoints:holdout.length,blockCount,holdoutEvery
  });
 }
+/**
+ * Partition source text into interleaved training/holdout spans without
+ * materializing a full code-point array. Segment strings preserve exact Unicode.
+ */
+export function splitRuntime30TrainingHoldoutText(value,holdoutEvery=4,blockCount=16){
+ if(typeof value!=="string")fail("A text split requires a string.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const totalCodePoints=countUnicodeCodePoints(value);
+ if(totalCodePoints<Math.max(4,blockCount))fail("A text split requires at least one code point per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const trainingSegments=[],holdoutSegments=[];
+ let trainingCodePoints=0,holdoutCodePoints=0,block=0,blockStart=0;
+ let blockEnd=Math.floor(totalCodePoints/blockCount),segment="",segmentCodePoints=0,observed=0;
+ for(const point of value){
+  segment+=point;segmentCodePoints++;observed++;
+  if(observed===blockEnd){
+   if(segmentCodePoints!==blockEnd-blockStart)fail("Training/holdout text split lost Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+   if(block%holdoutEvery===holdoutEvery-1){holdoutSegments.push(segment);holdoutCodePoints+=segmentCodePoints;}
+   else{trainingSegments.push(segment);trainingCodePoints+=segmentCodePoints;}
+   segment="";segmentCodePoints=0;block++;blockStart=blockEnd;
+   blockEnd=Math.floor((block+1)*totalCodePoints/blockCount);
+  }
+ }
+ if(block!==blockCount||segment.length!==0||observed!==totalCodePoints||
+    trainingCodePoints+holdoutCodePoints!==totalCodePoints||
+    trainingSegments.length!==blockCount-blockCount/holdoutEvery||
+    holdoutSegments.length!==blockCount/holdoutEvery){
+  fail("Training/holdout text split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ }
+ return Object.freeze({trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),trainingCodePoints,holdoutCodePoints,blockCount,holdoutEvery});
+}
 function countUnicodeCodePoints(value){
  let count=0;
  for(const _point of value)count++;
@@ -396,15 +426,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    languageSampleHashes.add(sampleHash);
    sampleHashesByLanguage.set(source.languageBase,languageSampleHashes);
    languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
-   const codePoints=Array.from(sample);
-   const split=splitRuntime30TrainingHoldout(codePoints);
-   const trainingCodePoints=split.training;
-   const holdoutCodePoints=split.holdout;
+   const split=splitRuntime30TrainingHoldoutText(sample);
    sourceRows.push(sourceMetadata(source,{
     ...acquired,
     sampleSha256:sampleHash,
-    trainingCodePoints:trainingCodePoints.length,
-    holdoutCodePoints:holdoutCodePoints.length
+    trainingCodePoints:split.trainingCodePoints,
+    holdoutCodePoints:split.holdoutCodePoints
    }));
    const sourceVersionId=source.sourceId+"@"+sampleHash+"@"+sha256(license).slice(0,16);
    const declaredLocale=source.locale??source.languageBase;
@@ -428,8 +455,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const exactVariantTag=localeResolution.status==="catalogued"&&
     localeResolution.canonicalTag===declaredLocale&&localeResolution.isVariant
       ?localeResolution.canonicalTag:null;
-   for(const segment of split.trainingSegments){
-    const segmentText=segment.join("");
+   for(const segmentText of split.trainingSegments){
     const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
     neuralTrainingDocuments.push(trainingDocument);
     specialistTrainingDocuments.push(trainingDocument);
@@ -438,7 +464,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      variantNeuralTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
     }
    }
-   const heldOutSegments=split.holdoutSegments.map(segment=>segment.join(""));
+   const heldOutSegments=split.holdoutSegments;
    if(exactVariantTag){
     const previousVariantProbe=variantHoldoutProbeSamples.get(exactVariantTag)??"";
     variantHoldoutProbeSamples.set(exactVariantTag,(previousVariantProbe+"\n"+heldOutSegments.join("\n")).slice(0,12000));
@@ -447,7 +473,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     neuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText});
     if(exactVariantTag)variantNeuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
    }
-   const probe=split.trainingSegments[0]?.slice(0,2000).join("")??"";
+   const probe=split.trainingSegments[0]?.slice(0,2000)??"";
    if(probe.length===0||heldOutSegments.length===0||heldOutSegments.some(segment=>segment.length===0))fail("Training/holdout split is empty for "+source.languageBase,"RUNTIME_HOLDOUT_SPLIT_INVALID");
    const existingProbe=probeSamples.get(source.languageBase)??"";
    probeSamples.set(source.languageBase,(existingProbe+"\n"+probe).slice(0,12000));
