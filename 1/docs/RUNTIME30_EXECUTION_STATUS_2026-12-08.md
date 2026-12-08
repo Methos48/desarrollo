@@ -186,3 +186,19 @@ Se eliminó la dependencia operativa de que el propietario configure manualmente
 Commit de implementación: `d45d476`. Commit de pruebas: `77e4dab`.
 
 El run de GitHub Actions disparado por estos cambios es la validación decisiva. Sólo se contará entrenamiento cuando la adquisición, procesamiento, entrenamiento de motores y verificación de persistencia cifrada terminen correctamente.
+
+
+## Fallback automático de persistencia — 2026-12-08
+
+La ejecución #47994547384 confirmó que el token configurado para el repositorio privado devuelve HTTP 401. Para que ese rechazo no vuelva a detener la adquisición y el entrenamiento, se añadió un segundo destino automático:
+
+- El repositorio privado externo sigue siendo el destino preferido.
+- Ante rechazo de autorización HTTP 401/403/404, el ciclo utiliza un archivo de checkpoint cifrado AES-256-GCM en el caché de GitHub Actions.
+- El workflow restaura el último caché con prefijo de RUNTIME-30 antes de entrenar y guarda una nueva versión cifrada al completar correctamente.
+- El caché contiene únicamente el sobre cifrado; los checkpoints en claro permanecen en staging temporal y se eliminan al finalizar.
+- La misma clave derivada HKDF-SHA-256 del token secreto permite descifrar y reanudar el caché entre ejecuciones, aunque el token no autorice el repositorio remoto.
+- Se añadió una prueba de ciclo completo que simula 401, guarda un checkpoint cifrado, lo recupera y verifica que la segunda ejecución reanuda desde él.
+
+Limitación: GitHub Actions cache tiene política de retención/evicción y no equivale a almacenamiento privado permanente. Es un mecanismo de continuidad para no detener el trabajo; el repositorio privado externo continúa siendo preferible cuando la autorización esté disponible. Nunca se guarda texto de corpus ni checkpoint en claro en el caché.
+
+Commits: `610a6f7` (fallback), `a84139c` (workflow), `a47ec3c` (pruebas).
