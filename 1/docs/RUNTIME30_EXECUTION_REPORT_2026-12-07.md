@@ -557,3 +557,15 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Auditoría CC0/dominio público, build, suite de motores/integración/checkpoints, instalación/verificación OCR, ciclo de cifrado de checkpoints y restauración del checkpoint cache: **success**.
 - El paso de adquisición de corpus y entrenamiento multi-motor está **in_progress**; la persistencia del checkpoint y la comprobación final de ausencia de texto plano todavía están pendientes.
 - Hasta que finalice, no afirmar que se adquirieron todas las fuentes ni que se completó un nuevo entrenamiento.
+
+
+## Optimización de ejecución paralela de motores — 2026-12-08
+
+- Commits: `cbdaf73a6e1ebab51fee62c79da7971ad909300` (lanzamiento paralelo) y `677f057c99a6c4144c945ab9ab10f3203891d300` (captura segura de errores de workers).
+- El preentrenamiento especialista de las nueve capas y sus perfiles regionales se inicia inmediatamente después del perfil estadístico, antes de comenzar el entrenamiento neuronal. Los workers especialistas y neuronal progresan en paralelo sobre muestras ya adquiridas, verificadas y con procedencia comprobada.
+- Los fallos asíncronos de ambos workers se capturan y propagan explícitamente al punto de sincronización; no se silencian ni quedan como rechazos de promesas sin manejar.
+- Se añadió una regresión que exige que el evento de inicio especialista aparezca antes del inicio neuronal y que declare el solapamiento.
+- Verificación: [RUNTIME-30 #299](https://github.com/Methos48/desarrollo/actions/runs/48056188591), todos los cuatro jobs **success**.
+- Logs TAP: **607 pruebas aprobadas, 0 fallidas** (310 capas e integración, 167 motores/checkpoints, 7 cobertura, 123 adquisición/ledger).
+- Esta optimización reduce serialización entre motores; no cambia el nivel de evidencia lingüística ni convierte el preentrenamiento autosupervisado en comprensión validada.
+- El ciclo privado #110 continúa en adquisición/entrenamiento. El siguiente ciclo #112 queda en cola para incorporar la ejecución paralela; no se debe atribuir esta optimización al ciclo #110, que comenzó antes de estos commits.
