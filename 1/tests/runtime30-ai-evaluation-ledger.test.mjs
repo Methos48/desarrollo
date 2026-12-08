@@ -265,14 +265,7 @@ test("AI-authored and project-original cases require independent double-review b
     humanAnnotation: { ...item.humanAnnotation, reviewerIds: ["same-reviewer", "same-reviewer"] },
   }));
   assert.throws(() => createRuntime30AIEvaluationReport(malformed), /two distinct pseudonymous reviewers/);
-});ort assert from "node:assert/strict";
-import test from "node:test";
-import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
-import {
-  RUNTIME30_AI_EVALUATION_DIMENSIONS,
-  RUNTIME30_AI_EVALUATION_SCENARIOS,
-  createRuntime30AIEvaluationReport,
-} from "../dist/runtime30-ai-evaluation-ledger.js";
+});
 
 const completeTagCases = (languageTag, prefix = languageTag) =>
   RUNTIME30_AI_EVALUATION_DIMENSIONS.flatMap(dimension =>
