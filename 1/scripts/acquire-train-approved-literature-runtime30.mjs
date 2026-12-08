@@ -242,8 +242,8 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  let lastNetworkError=null;
  // A complete 30-language acquisition is expensive; tolerate brief upstream
  // outages without weakening source, licence, redirect or hash validation.
- // Six bounded attempts tolerate rate limiting from large public archives.
- // Retry-After is honored up to 30 seconds; exponential fallback remains bounded.
+ // Eight bounded attempts tolerate rate limiting from large public archives.
+ // Retry-After is honored up to 60 seconds; exponential fallback remains bounded.
  const maxAttempts=8;
  for(let attempt=0;attempt<maxAttempts;attempt++){
   throwIfAborted();
