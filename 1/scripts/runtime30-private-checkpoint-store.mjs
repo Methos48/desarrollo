@@ -22,17 +22,18 @@ const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
 export async function fetchRuntime30CheckpointWithTimeout(fetchImpl,url,init={},timeoutMs=RUNTIME30_CHECKPOINT_REQUEST_TIMEOUT_MS){
   if(typeof fetchImpl!=="function")throw new TypeError("Checkpoint fetch implementation must be a function.");
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1)throw new TypeError("Checkpoint request timeout must be a positive integer.");
-  const timeoutSignal=AbortSignal.timeout(timeoutMs);
-  const signal=init.signal?AbortSignal.any([init.signal,timeoutSignal]):timeoutSignal;
+  const timeoutController=new AbortController();
+  const timeoutHandle=setTimeout(()=>timeoutController.abort(new Error("Checkpoint request deadline exceeded.")),timeoutMs);
+  const signal=init.signal?AbortSignal.any([init.signal,timeoutController.signal]):timeoutController.signal;
   try{return await fetchImpl(url,{...init,signal});}
   catch(error){
-    if(timeoutSignal.aborted){
+    if(timeoutController.signal.aborted){
       const timeoutError=new Error("RUNTIME-30 private checkpoint request timed out after "+timeoutMs+" ms.");
       timeoutError.cause=error;
       throw timeoutError;
     }
     throw error;
-  }
+  }finally{clearTimeout(timeoutHandle);}
 }
 function sha256(value){return createHash("sha256").update(value).digest("hex");}
 function requiredKey(value){
