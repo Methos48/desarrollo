@@ -266,3 +266,51 @@ Los registros de fuentes, idiomas catalogados, corpus adquiridos, documentos pro
 ## Verificación acelerada en paralelo — 2026-12-08
 
 Se dividió la verificación general de RUNTIME-30 en cuatro trabajos independientes de GitHub Actions, ejecutables en paralelo y sin cancelar ejecuciones anteriores: (1) auditoría del registro y cobertura de fuentes/variantes; (2) motores estadístico, neuronal, especialista y persistencia de checkpoints; (3) morfología, sintaxis, semántica, pragmática e integración; (4) descubrimiento/adquisición de corpus, validación de literatura y ledger de evaluación. Cada trabajo instala dependencias y compila antes de ejecutar su suite. Esto reduce el tiempo de espera para detectar regresiones entre frentes sin mezclar sus resultados ni alterar el workflow de entrenamiento privado activo. El cambio no afirma que las pruebas ya hayan pasado: sus resultados se publican cuando GitHub Actions termine.
+
+## Última actualización verificada — optimización y CI paralela (2026-12-08, HEAD c73ffb9)
+
+Esta sección prevalece sobre los estados anteriores.
+
+### Verificación técnica paralela
+
+La ejecución [#47998582122](https://github.com/Methos48/desarrollo/actions/runs/47998582122) terminó con **success** en los cuatro trabajos paralelos. Los cuatro trabajos compilaron el proyecto y las suites reportaron:
+
+| Frente | Pruebas aprobadas |
+|---|---:|
+| Registro y cobertura de fuentes/idiomas | 6 |
+| Motores estadístico, neuronal, especialista y checkpoints | 163 |
+| Descubrimiento Common Voice, adquisición, validación de literatura, variantes y ledger | 119 |
+| Morfología, sintaxis, semántica, pragmática e integración | 308 |
+| **Total de las cuatro suites** | **596** |
+
+Resultado de las suites: 596 aprobadas, 0 fallidas. Esta evidencia valida código y contratos automatizados; no acredita por sí sola corpus descargados, entrenamiento terminado ni comprensión lingüística independiente.
+
+### Optimización del coste neuronal
+
+La ejecución anterior #47995755652 permaneció bloqueada en adquisición/entrenamiento sin checkpoint final confirmado y fue reemplazada por un ciclo nuevo. La inspección del entrenador identificó un coste excesivo: softmax completo con hasta 1,5 millones de ejemplos, vocabulario de 8.192 unidades y dos épocas por defecto.
+
+Cambios publicados:
+- presupuesto inicial del modelo base: 40.000 puntos de código;
+- vocabulario inicial: 1.024 unidades;
+- una época por defecto;
+- presupuesto de evaluación interna base: 12.000 puntos de código;
+- entrenamiento neuronal regional limitado a 24.000 puntos de código y evaluación regional limitada a 8.000;
+- al reanudar un checkpoint previo con vocabulario mayor, el presupuesto se escala inversamente al tamaño de ese vocabulario, preservando su compatibilidad y limitando el coste.
+
+Los límites son una optimización del predictor neuronal de siguiente punto de código, no una afirmación de comprensión semántica. El entrenamiento conserva los 30 idiomas base, la procedencia de fuentes y la separación de muestras por fuente.
+
+### Entrenamiento actual
+
+La ejecución [#47998582150](https://github.com/Methos48/desarrollo/actions/runs/47998582150), sobre este HEAD, pasó:
+- auditoría exacta de la allowlist CC0/dominio público;
+- compilación;
+- 163 pruebas de motores, integración y checkpoints;
+- instalación/verificación de herramientas PDF y OCR indonesio;
+- pruebas del ciclo de checkpoint cifrado;
+- restauración del cache cifrado.
+
+La etapa de adquisición, entrenamiento y persistencia del checkpoint seguía **in_progress** al registrar esta actualización. No hay todavía resultado final ni conteo acreditado de obras adquiridas, puntos de código entrenados o checkpoint recuperado. Los 150 registros del inventario cubren los 30 idiomas base; siguen siendo referencias registradas, no descargas.
+
+### Estado de comprensión
+
+Los módulos de morfología, sintaxis, semántica, relaciones semánticas y pragmática están implementados y sus pruebas pasan. El runtime usa recursos lingüísticos propios revisados cuando están disponibles y se abstiene cuando falta evidencia. Los perfiles autosupervisados de corpus son evidencia distribucional provisional, no anotaciones lingüísticas revisadas. La certificación independiente de comprensión en los 30 idiomas sigue pendiente.
