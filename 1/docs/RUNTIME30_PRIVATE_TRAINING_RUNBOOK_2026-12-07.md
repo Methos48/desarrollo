@@ -315,5 +315,15 @@ Commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` en `main`:
 
 - La primera verificación del commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` detectó una aserción desactualizada en la prueba del fallback Wikimedia: el código ya hacía seis intentos, pero esa prueba todavía esperaba cuatro. No fue un fallo de adquisición ni del semáforo OCR.
 - Se corrigió la expectativa en el commit `0da909b7b7d8357228ac64e375b65af03b6b93c5`; el test ahora exige seis intentos acotados antes del fallback curl.
-- Verificación de la versión corregida: run `48090268502`, pendiente al último sondeo. La verificación intermedia `48090111732` corresponde al commit documental anterior a esa corrección.
+- Verificación de la versión corregida: run `48090268502`, **success**. Los cuatro jobs paralelos terminaron correctamente: adquisición/validación del corpus y ledger; registro/cobertura de idiomas; motores estadístico, neural, especialista y checkpoint; morfología, sintaxis, semántica, pragmática e integración. La verificación intermedia `48090111732` corresponde al commit documental anterior a esa corrección.
 - El entrenamiento del commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d`, run `48090011399`, ya superó auditoría de allowlist, build y pruebas de motores; está en el paso 11 de adquisición, entrenamiento y checkpoint. Los logs del job activo aún no están disponibles.
+
+
+### Verificación completada y endurecimiento pendiente de Wikimedia — 2026-12-08
+
+- Run de verificación `48090268502` (commit `0da909b7b7d8357228ac64e375b65af03b6b93c5`): **success**, con los cuatro jobs paralelos completados.
+- El entrenamiento `48090011399` sigue en el paso de adquisición/entrenamiento/checkpoint; la auditoría de allowlist, build, pruebas de motores, OCR y ciclo de checkpoint previo terminaron correctamente. El job activo todavía no expone logs ni artefactos; no se presupone resultado de adquisición.
+- Revisión del cliente HTTP detecta dos mejoras concretas antes del siguiente ciclo: el User-Agent de las consultas aún es genérico/de prueba y el reintento 429 sin Retry-After comienza con esperas inferiores a las recomendaciones oficiales. El código también limita Retry-After a 30 segundos, por lo que se debe evitar reintentar antes del plazo indicado por el servidor.
+- La documentación oficial de Wikimedia consultada el 2026-12-08 recomienda identificar el cliente con User-Agent y contacto, mantener tres o menos solicitudes simultáneas y respetar Retry-After; si el servidor no lo proporciona, esperar al menos cinco segundos o aplicar backoff exponencial. Referencia: https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
+- Próximo cambio de código, después de cerrar el run activo: User-Agent descriptivo del proyecto con URL pública; backoff de al menos cinco segundos para 429 sin Retry-After; respetar el Retry-After real dentro de un presupuesto máximo explícito (si excede el presupuesto, poner la fuente en cuarentena sin reintentar prematuramente); y serializar las páginas de metadatos de cada escaneo indonesio sin quitar el paralelismo limitado entre obras.
+- Este commit modifica solo documentación y no activa el workflow de entrenamiento (el filtro de rutas de ese workflow incluye scripts, fuentes, dependencias y allowlist, no `1/docs/**`).
