@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       max_code_points:
-        description: Maximum Unicode code points sampled per individually approved source
+        description: Maximum Unicode code points per target language, distributed across its individually approved sources
         required: true
         type: choice
         default: "20000"
