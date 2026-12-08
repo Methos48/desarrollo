@@ -202,3 +202,27 @@ La ejecución #47994547384 confirmó que el token configurado para el repositori
 Limitación: GitHub Actions cache tiene política de retención/evicción y no equivale a almacenamiento privado permanente. Es un mecanismo de continuidad para no detener el trabajo; el repositorio privado externo continúa siendo preferible cuando la autorización esté disponible. Nunca se guarda texto de corpus ni checkpoint en claro en el caché.
 
 Commits: `610a6f7` (fallback), `a84139c` (workflow), `a47ec3c` (pruebas).
+
+
+## Seguimiento de ejecución — 2026-12-08 (HEAD `0575cc526e6c01dddc3e817950e7b9cf823e421b`)
+
+- La corrección de la prueba de fallback eliminó el sufijo literal que estaba corrompiendo el JSON de checkpoint simulado. Commit: `0575cc526e6c01dddc3e817950e7b9cf823e421b`.
+- Verificación RUNTIME-30 #47995755696: **success**. La matriz de evaluación ejecutó **13/13 pruebas aprobadas**, junto con auditoría de política de corpus, cobertura de locales, compilación y verificaciones de motores.
+- Entrenamiento autorizado reanudable #47995755652: **in_progress** al momento de esta actualización. Auditoría de allowlist, compilación, pruebas de motores/integración/checkpoints, instalación/verificación de OCR y restauración de caché cifrada: **success**. El paso de adquisición, reanudación de motores y persistencia del checkpoint sigue **in_progress**.
+- Todavía no hay resultado final disponible del job de entrenamiento; por tanto, no se atribuyen cantidades de corpus adquiridas, idiomas entrenados, métricas finales ni checkpoint persistido a esta ejecución.
+- La ejecución anterior #47995384483 fue cancelada al entrar el nuevo commit, antes de poder acreditar su finalización. No se cuenta como entrenamiento completado.
+- El entrenamiento realiza adquisición concurrente limitada (hasta cuatro fuentes a la vez) y acumula las entradas de los motores estadístico, neuronal y especialista durante la ingestión. Las etapas de optimización neuronal/especialista usan workers aislados; no se fuerza paralelismo ilimitado de entrenamiento porque elevaría el consumo de memoria y podría invalidar la ejecución completa.
+- La caché de Actions es únicamente un respaldo cifrado y temporal ante el rechazo HTTP del almacén remoto; no se considera persistencia permanente. La recuperación definitiva sigue dependiendo de un almacén privado accesible o de la retención disponible de la caché cifrada.
+
+### Estado verificable en este corte
+
+| Dimensión | Estado |
+|---|---|
+| Corrección de regresión de JSON de checkpoint | Corregida en `0575cc5` |
+| Verificación de código | **Aprobada** (#47995755696) |
+| Pruebas de matriz de evaluación | **13/13** |
+| Auditoría de fuentes CC0/dominio público | **Aprobada** en #47995755652 |
+| Adquisición de corpus | En curso; sin conteo final |
+| Entrenamiento de motores | En curso; sin métricas finales |
+| Persistencia y round-trip de checkpoint | Pendiente del cierre del ciclo |
+| Comprensión lingüística independiente 30/30 | No acreditada |
