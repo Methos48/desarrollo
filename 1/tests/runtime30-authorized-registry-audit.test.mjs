@@ -13,8 +13,29 @@ test("current allowlist has complete 30-language coverage and item-level provena
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, registry.sources.length);
   assert.ok(report.sourceCount >= 30);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","da","el","id","no","ro","sv","tr"]);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","da","id","ro","tr"]);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
+});
+
+test("new Greek, Danish, Norwegian and Swedish Gutenberg sources are individually pinned", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const expected = [
+    "project-gutenberg-el-yperanthropos-31437",
+    "project-gutenberg-el-palies-agapes-31444",
+    "project-gutenberg-da-enkens-son-12167",
+    "project-gutenberg-no-vildanden-13041",
+    "project-gutenberg-sv-murgroenan-46844",
+    "project-gutenberg-sv-leonna-53253"
+  ];
+  const actual = registry.sources.filter(source => expected.includes(source.sourceId));
+  assert.equal(actual.length, expected.length);
+  for (const source of actual) {
+    assert.equal(source.sourceType, "project-gutenberg");
+    assert.equal(source.rightsJurisdiction, "United States");
+    assert.equal(source.workLicense, "Public domain in the USA");
+    assert.equal(source.sourceUrl, `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
+    assert.equal(source.rightsProofUrl, `https://www.gutenberg.org/ebooks/${source.ebookId}`);
+  }
 });
 
 test("rejects sources without individual license evidence", async () => {

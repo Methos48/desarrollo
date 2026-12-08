@@ -51,6 +51,30 @@ const GUTENBERG = new Map([
   ["project-gutenberg-da-hans-raaskov-41956", {
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
     expectedLanguage:"Danish",authorDeathYear:1931
+  }],
+  ["project-gutenberg-el-yperanthropos-31437", {
+    ebookId:31437,title:"Υπεράνθρωπος: Διήγημα",author:"Kostantinos Chatzopoulos",
+    expectedLanguage:"Greek",authorDeathYear:1920
+  }],
+  ["project-gutenberg-el-palies-agapes-31444", {
+    ebookId:31444,title:"Παλιές Αγάπες",author:"Andreas Karkavitsas",
+    expectedLanguage:"Greek",authorDeathYear:1922
+  }],
+  ["project-gutenberg-da-enkens-son-12167", {
+    ebookId:12167,title:"Enkens Søn",author:"Herman Bang",
+    expectedLanguage:"Danish",authorDeathYear:1912
+  }],
+  ["project-gutenberg-no-vildanden-13041", {
+    ebookId:13041,title:"Vildanden",author:"Henrik Ibsen",
+    expectedLanguage:"Norwegian",authorDeathYear:1906
+  }],
+  ["project-gutenberg-sv-murgroenan-46844", {
+    ebookId:46844,title:"Murgrönan",author:"Fredrika Wilhelmina Carstens",
+    expectedLanguage:"Swedish",authorDeathYear:1888
+  }],
+  ["project-gutenberg-sv-leonna-53253", {
+    ebookId:53253,title:"Leonna: En skildring ur lifvet",author:"Charlotta Falkman",
+    expectedLanguage:"Swedish",authorDeathYear:1882
   }]
 ]);
 const INDONESIAN_SOURCE_ID = "commons-id-si-djamin-dan-si-djohan-1918";

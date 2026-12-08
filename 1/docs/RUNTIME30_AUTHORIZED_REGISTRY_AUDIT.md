@@ -15,7 +15,7 @@
 - Se comprueba la identidad exacta de la autorización y todas sus banderas de entrenamiento privado, prohibición de publicación de checkpoints, prohibición de persistencia del texto bruto y prohibición de incorporación al producto.
 - Se bloquean tipos de fuente desconocidos, banderas de política incompatibles y campos públicos que contengan texto bruto.
 - No altera el registro ni descarga fuentes. Una auditoría correcta valida la estructura y las evidencias declaradas, no sustituye la comprobación jurídica ni demuestra adquisición efectiva.
-- También informa como advertencia los idiomas con menos de cuatro fuentes registradas. En el registro actual son turco (2), indonesio (2), griego (2), rumano (2), checo (3), sueco (3), danés (2) y noruego (3). Es una señal para priorizar nuevas adquisiciones, no una medida de calidad ni una afirmación de que el material ya se descargó.
+- También informa como advertencia los idiomas con menos de cuatro fuentes registradas. Tras ampliar las fuentes Project Gutenberg el 8 de diciembre de 2026, el registro pasa a 147 fuentes: turco (2), indonesio (2), rumano (2), checo (3) y danés (3) siguen por debajo de cuatro; griego pasa a 4, noruego a 4 y sueco a 5. Las seis fuentes nuevas tienen verificación individual de título, autor, idioma y estado de dominio público declarado por Project Gutenberg en Estados Unidos. La incorporación al registro no demuestra aún que hayan sido descargadas o entrenadas. Es una señal para priorizar nuevas adquisiciones, no una medida de calidad ni una afirmación de que el material ya se descargó.
 
 ## Ejecución
 
