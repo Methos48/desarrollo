@@ -83,7 +83,7 @@ Mantener separados: (1) fuentes registradas, (2) descargas verificadas por idiom
 
 Esta es la actualización más reciente del estado de GitHub Actions y prevalece sobre los estados operativos anteriores de este documento.
 
-- HEAD de `main inspeccionado: `d03035f3d52e620a2ea44e6ab24b59c38de3db91`.
+- HEAD de `main` inspeccionado: `d03035f3d52e620a2ea44e6ab24b59c38de3db91`.
 - Verificación completa #47992889685: **success** sobre ese HEAD. Pasaron instalación de dependencias y la verificación integral de motores RUNTIME-30, política de corpus, cobertura de locales y evaluación. Esto acredita el estado técnico del commit; no equivale a entrenamiento ni a comprensión lingüística.
 - Entrenamiento autorizado/efímero #47991879173: **in_progress**, iniciado el 2026-12-08 a las 05:08:19 UTC sobre `f901fa4c7900500e4ddcd787e9c7aca4e883f3dc`. La auditoría exacta de la allowlist CC0/dominio público, compilación, pruebas de motores/integración/checkpoints, instalación/verificación de PDF y OCR indonesio y prueba del ciclo de checkpoints terminaron en **success**. La etapa de adquisición de corpus, entrenamiento de los motores y verificación del consumo por el runtime sigue **in_progress**. No hay todavía resultado final que permita contar corpus entrenado o modelos verificados.
 - Entrenamiento #47992457010: **pending**, en espera por la concurrencia del workflow; no se cuenta como ejecución iniciada.
@@ -105,3 +105,37 @@ Esta es la actualización más reciente del estado de GitHub Actions y prevalece
 | Comprensión semántica certificada 30/30 | No acreditada |
 
 No cambiar los estados de adquisición, entrenamiento o comprensión hasta leer el resultado final del job y su reporte de evidencia.
+
+
+## Corrección prioritaria: persistencia real del entrenamiento — 2026-12-08
+
+La revisión del código detectó que el workflow efímero anterior (run-runtime30-ephemeral-training-cycle.mjs) generaba checkpoints cifrados, pero eliminaba todo el staging al finalizar. Por diseño, no podía reanudar el aprendizaje en la ejecución siguiente. Esa ejecución sigue siendo válida como prueba de adquisición/entrenamiento de una sola sesión, pero no constituye persistencia acumulativa.
+
+Se restableció el ciclo privado incremental ya implementado y cubierto por pruebas:
+
+- Workflow actualizado: .github/workflows/runtime30-authorized-training.yml.
+- Ejecutor: 1/scripts/run-runtime30-private-training-cycle.mjs.
+- Antes de entrenar, recupera el bundle previo desde un repositorio GitHub separado y comprueba que sea privado.
+- Descifra temporalmente el bundle autenticado; reanuda los motores con las fuentes autorizadas y vuelve a cifrar los resultados con AES-256-GCM.
+- Sube sólo el checkpoint cifrado, vuelve a descargarlo y comprueba el hash para verificar el ciclo de persistencia.
+- Elimina el staging y los checkpoints en claro al finalizar. No sube texto de corpus, claves ni checkpoints en claro al repositorio del proyecto ni a artefactos públicos.
+- El workflow ahora pasa los tres secretos al ejecutor privado y se activa también cuando cambia su propia definición.
+
+### Configuración necesaria en GitHub Actions
+
+El ciclo incremental requiere que el propietario configure estos tres repository secrets en Methos48/desarrollo:
+
+1. RUNTIME30_CHECKPOINT_STORE_URL: endpoint HTTPS de Contents API del repositorio privado separado.
+2. RUNTIME30_CHECKPOINT_STORE_TOKEN: token con permiso de lectura/escritura de Contents únicamente en el repositorio privado de checkpoints.
+3. RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: clave aleatoria base64 de exactamente 32 bytes; conservarla de forma segura, ya que perderla impide recuperar checkpoints anteriores.
+
+El código rechaza repositorios públicos y el propio repositorio Methos48/desarrollo. Los valores de los secretos no se imprimen en los logs. La sesión no puede leer ni confirmar si los secretos están configurados; la ejecución de CI será la que lo verifique sin revelar sus valores.
+
+### Ejecuciones y alcance
+
+- La ejecución #47991879173 que ya estaba activa fue iniciada con el ejecutor efímero antiguo. No se afirma que su resultado vaya a persistir.
+- La ejecución pendiente anterior puede ser reemplazada por el nuevo push debido a la política de concurrencia de GitHub; el estado debe verificarse por ID antes de atribuirle resultados.
+- Los commits 0dd90b64 y 60610ff8 cambian el workflow para usar persistencia privada incremental. La CI y el entrenamiento disparados por estos cambios deben pasar antes de declarar el mecanismo operativo.
+- La existencia de un checkpoint persistido permite acumular entrenamiento autosupervisado; no demuestra por sí sola comprensión semántica. Se mantienen las métricas de evaluación independiente por idioma y dimensión como criterio separado.
+
+Esta sección prevalece sobre la descripción anterior que calificaba el flujo efímero como mecanismo operativo vigente.
