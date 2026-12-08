@@ -19,6 +19,17 @@ export function createRuntime30VariantSourceCoverage(registry, catalog = LANGUAG
     error.code = "SOURCE_REGISTRY_INVALID";
     throw error;
   }
+  for (const source of registry.sources) {
+    const declaredTag = source.locale ?? source.languageBase;
+    const resolution = resolveLanguageTag(declaredTag);
+    if (resolution.status !== "catalogued" ||
+        resolution.canonicalTag !== declaredTag ||
+        resolution.baseLanguage !== source.languageBase) {
+      const error = new Error("Allowlisted source locale is not an exact catalogued tag for its base language: " + declaredTag);
+      error.code = "SOURCE_LOCALE_NOT_CATALOGUED";
+      throw error;
+    }
+  }
   const units = catalog.flatMap(language => [
     { languageTag: language.tag, baseLanguage: language.tag, isVariant: false },
     ...language.variants.map(languageTag => ({
