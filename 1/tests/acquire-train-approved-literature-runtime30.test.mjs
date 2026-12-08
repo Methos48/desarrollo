@@ -581,6 +581,20 @@ test("quarantines only transient upstream 5xx source failures while retaining su
  assert.deepEqual(result.failures,[{sourceId:"source-b",languageBase:"es",errorCode:"SOURCE_HTTP_503"}]);
 });
 
+test("quarantines only Indonesian public-domain scan OCR timeouts and keeps other sources running",async()=>{
+ const sources=[
+  {sourceId:"id-scan-slow",languageBase:"id",sourceType:"commons-public-domain-scan"},
+  {sourceId:"en-text",languageBase:"en",sourceType:"cc0-repository-file"},
+  {sourceId:"id-text",languageBase:"id",sourceType:"common-voice-sentence-collector"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId==="id-scan-slow")throw Object.assign(new Error("Tesseract timeout"),{code:"SOURCE_OCR_TIMEOUT"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"en-text","id-text"]);
+ assert.deepEqual(result.failures,[{sourceId:"id-scan-slow",languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+});
+
 test("quarantines exhausted transient 408, 425 and 429 responses per source",async()=>{
  const sources=[
   {sourceId:"source-timeout",languageBase:"en"},
