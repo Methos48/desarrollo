@@ -29,8 +29,9 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
-  # Long corpus downloads and model training must not be killed by routine pushes.
-  cancel-in-progress: false
+  # The previous ephemeral run cannot persist learning; replace it so the resumable
+  # private-checkpoint workflow can start immediately instead of waiting up to 180 min.
+  cancel-in-progress: true
 
 jobs:
   verify-and-train:
