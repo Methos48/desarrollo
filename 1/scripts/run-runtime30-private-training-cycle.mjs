@@ -8,6 +8,7 @@
  * Raw corpus text and plaintext checkpoints never enter Git or public artifacts.
  */
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { hkdfSync } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -34,22 +35,47 @@ function isOutsideRepository(candidate) {
   const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
   return relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative);
 }
+export function deriveRuntime30CheckpointKey(token) {
+  if (typeof token !== "string" || token.length < 32) {
+    fail(TOKEN_ENV + " must be a high-entropy GitHub token (at least 32 characters) to derive the checkpoint key automatically.", "PRIVATE_STORE_TOKEN_WEAK");
+  }
+  // GitHub tokens are high-entropy secrets. HKDF derives a stable, domain-separated
+  // AES key so the owner does not need to provision a second secret manually.
+  return Buffer.from(hkdfSync(
+    "sha256",
+    Buffer.from(token, "utf8"),
+    Buffer.from("Methos48/RUNTIME-30/private-checkpoint/v1", "utf8"),
+    Buffer.from("AES-256-GCM checkpoint encryption key", "utf8"),
+    32
+  ));
+}
+
 export function readPrivateStoreConfig(env) {
   const url = env[URL_ENV];
   const token = env[TOKEN_ENV];
   const encodedKey = env[KEY_ENV];
   if (typeof url !== "string" || !url.trim()) fail(URL_ENV + " is required; training will not start without private checkpoint storage.", "PRIVATE_STORE_URL_MISSING");
   if (typeof token !== "string" || token.length < 16) fail(TOKEN_ENV + " is required; training will not start without private checkpoint storage.", "PRIVATE_STORE_TOKEN_MISSING");
-  if (typeof encodedKey !== "string" || !/^[A-Za-z0-9+/]{43}=$/u.test(encodedKey)) fail(KEY_ENV + " must be a base64-encoded random 32-byte key.", "ENCRYPTION_KEY_MISSING");
-  const key = Buffer.from(encodedKey, "base64");
-  if (key.length !== 32 || key.toString("base64") !== encodedKey) fail(KEY_ENV + " must decode to exactly 32 bytes.", "ENCRYPTION_KEY_INVALID");
+  let key;
+  let keySource;
+  if (typeof encodedKey === "string" && /^[A-Za-z0-9+/]{43}=$/u.test(encodedKey)) {
+    const supplied = Buffer.from(encodedKey, "base64");
+    if (supplied.length === 32 && supplied.toString("base64") === encodedKey) {
+      key = supplied;
+      keySource = "configured-encryption-secret";
+    }
+  }
+  if (!key) {
+    key = deriveRuntime30CheckpointKey(token);
+    keySource = "hkdf-derived-from-private-store-token";
+  }
   let endpoint;
   try { endpoint = new URL(url); } catch { fail(URL_ENV + " must be a valid HTTPS URL.", "PRIVATE_STORE_URL_INVALID"); }
   const endpointParts = endpoint.pathname.split("/").filter(Boolean);
   const isContentsApi = endpointParts.length >= 5 && endpointParts[0] === "repos" && endpointParts[3] === "contents";
   const isPublicProjectRepository = endpointParts[1]?.toLowerCase() === "methos48" && endpointParts[2]?.toLowerCase() === "desarrollo";
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.hostname !== "api.github.com" || !isContentsApi || isPublicProjectRepository) fail(URL_ENV + " must target the Contents API of a separate GitHub repository so private visibility can be verified.", "PRIVATE_STORE_URL_INVALID");
-  return Object.freeze({ url: endpoint.toString(), token, encodedKey, key });
+  return Object.freeze({ url: endpoint.toString(), token, encodedKey: key.toString("base64"), key, keySource });
 }
 
 function assertTrainingArguments(args) {
@@ -101,7 +127,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       trainingArgs.push("--resume-checkpoint-bundle=" + resumeEnvelopePath);
     }
 
-    const training = await train(trainingArgs, env, dependencies.trainingDependencies ?? {});
+    const trainingEnv = { ...env, [KEY_ENV]: config.encodedKey };
+    const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
     const encryptedBundlePath = outputPath.replace(/\.json$/u, ".checkpoint-bundle.enc.json");
     const encryptedBundle = JSON.parse(await read(encryptedBundlePath, "utf8"));
     const nextBundleBytes = decryptRuntime30PrivateCheckpoint(
@@ -132,6 +159,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
         mode: previous.found ? "resumed-and-replaced" : "initial-private-checkpoint",
         encrypted: true,
         encryption: "AES-256-GCM",
+        keyDerivation: config.keySource,
         destinationPrivacyVerifiedByStore: true,
         persisted: true,
         roundTripVerified: true,
