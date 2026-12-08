@@ -82,6 +82,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     encryption: "AES-256-GCM",
     keyDerivation: "configured-encryption-secret",
     storageFallback: "private-github-repository",
+    storageFallbackReason: null,
     destinationPrivacyVerifiedByStore: true,
     persisted: true,
     roundTripVerified: true,
