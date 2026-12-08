@@ -130,6 +130,23 @@ function countUnicodeCodePoints(value){
  for(const _point of value)count++;
  return count;
 }
+/** Visit bounded code-point chunks without materializing a full Unicode array. */
+export function forEachRuntime30UnicodeChunk(value,maxCodePoints,visit){
+ if(typeof value!=="string"||!Number.isSafeInteger(maxCodePoints)||maxCodePoints<1||typeof visit!=="function"){
+  fail("Unicode chunking requires text, a positive code-point limit and a visitor.","UNICODE_CHUNK_ARGUMENT_INVALID");
+ }
+ let chunk="",count=0;
+ for(const point of value){
+  chunk+=point;
+  count++;
+  if(count===maxCodePoints){
+   visit(chunk);
+   chunk="";
+   count=0;
+  }
+ }
+ if(chunk)visit(chunk);
+}
 function sourceMetadata(source,acquired){
  return {
   languageBase:source.languageBase,
@@ -481,10 +498,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const sourceId=document.sourceId.slice(0,document.sourceId.indexOf("@"));
   const source=allowedSources.get(sourceId);
   if(!source)fail("Versioned statistical training document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
-  const characters=Array.from(document.text);
-  for(let offset=0;offset<characters.length;offset+=RECORD_CHUNK_CODE_POINTS){
-   const chunk=characters.slice(offset,offset+RECORD_CHUNK_CODE_POINTS).join("");
-   if(!chunk)continue;
+  forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
    addCharacterNgramRecord(accumulator,{
     languageBase:source.languageBase,
     sourceLanguageCode:source.iso6393,
@@ -492,7 +506,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     source:document.sourceId,
     license:source.workLicense
    });
-  }
+  });
  }
  for(const languageBase of EXPECTED_LANGUAGES){
   if((languageSampleCodePoints.get(languageBase)??0)<MIN_CODE_POINTS)fail("Combined training text is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
