@@ -13,6 +13,7 @@ test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async
  });
  assert.equal(result.stdout,"tesseract 5.3.0");
  assert.equal(captured.command,"tesseract");
+ assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,300_000,"slow scanned pages receive a five-minute bounded OCR window");
  assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
  assert.equal(captured.options.killSignal,"SIGKILL");
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{

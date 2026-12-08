@@ -11,7 +11,7 @@ import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./ex
 import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
-export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=120_000;
+export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=300_000;
 
 // Indonesian scanned works are expensive to OCR. Keep source-level OCR work
 // serialized while preserving two page workers within the active document;
