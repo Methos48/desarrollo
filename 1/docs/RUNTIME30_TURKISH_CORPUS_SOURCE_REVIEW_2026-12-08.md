@@ -68,6 +68,18 @@ No se añade ninguna fuente candidata de esta revisión al registro activo. La c
 
 **Decisión: candidato secundario, NO incorporado al entrenamiento activo.** Puede servir en el futuro como material suplementario para pruebas de fluidez y cobertura turca, pero no como sustituto de textos turcos originales ni como evidencia Gold. Antes de admitirlo se debe fijar el commit exacto del dataset, recuperar manifiesto libro-a-libro, verificar la condición de dominio público de cada obra en la jurisdicción aplicable, comprobar exclusiones de datos personales y descargar una muestra con SHA-256. Las traducciones automáticas deben etiquetarse explícitamente como sintéticas/traducidas para evitar contaminar métricas de adquisición de texto nativo.
  
+
+### Kitaplar-TR — corpus suplementario de traducción automática (revisión ampliada)
+
+- Ficha del dataset: https://huggingface.co/datasets/crudfab/kitaplar-tr
+- La ficha declara 28.261 libros en turco traducidos automáticamente desde obras de Project Gutenberg, 3.27 mil millones de tokens Llama 3.2 y 10.97 mil millones de caracteres.
+- La persona publicadora dedica a CC0 1.0 los derechos que pueda ostentar sobre las traducciones, hasta donde la ley lo permite. La selección de obras usa un filtro de catálogo por años de fallecimiento, pero la ficha advierte que no garantiza dominio público mundial.
+- No hubo revisión ni edición humana de las traducciones. La ficha describe fragmentos eliminados o marcados como `[…]`, y recomienda mantener separadas las ediciones y obras cercanas al construir particiones de evaluación.
+
+**Decisión: candidato de entrenamiento suplementario, no incorporado aún.** Su licencia declarada y el filtro de obras lo hacen más prometedor que los corpus web de derechos heterogéneos, pero requiere fijar revisión/commit del dataset, inspeccionar manifiestos y metadatos por obra, aplicar el filtro de gaps, verificar las fuentes originales y calcular hashes del material descargado. Si se incorpora, etiquetar cada muestra como `machine-translated`; no mezclarla con texto nativo turco, no usarla para Gold humano ni presentarla como prueba independiente de comprensión. Una traducción automática puede reforzar patrones de idioma, pero también transferir errores de traducción y calcos del inglés.
+
+**Prioridad de ingestión propuesta:** obtener una muestra pequeña reproducible de la revisión fijada, comprobar que las obras fuente cumplen la política territorial adoptada, separar entrenamiento/holdout por obra y evaluar en un conjunto turco nativo independiente antes de habilitar una ingestión mayor.
+
 ### Turkish Wikisource — colección de literatura turca
 
 - Dataset derivado y manifiesto: https://huggingface.co/datasets/PiotrSty/trwikisource-literature-turkish
