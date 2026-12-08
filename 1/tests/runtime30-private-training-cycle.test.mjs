@@ -64,7 +64,10 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         status: "trained-and-runtime-verified",
         trainingKind: "fixture",
         languagesTrained: 30,
+        authorizedSourceCount: 151,
         worksTrained: 149,
+        sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
+        totalSampledCodePoints: 600000,
         recordsUsedForTraining: 12000,
         statisticalTrainingMode: "incremental-delta-merged",
         statisticalNewSourceCount: 4,
@@ -95,7 +98,10 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(result.encryptedArtifactCount, 1);
   assert.equal(Object.hasOwn(result, "encryptedArtifacts"), false);
   const trainingEvent = progressEvents.find(event => event.event === "training-summary-ready");
+  assert.equal(trainingEvent?.authorizedSourceCount, 151);
   assert.equal(trainingEvent?.worksTrained, 149);
+  assert.deepEqual(trainingEvent?.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
+  assert.equal(trainingEvent?.totalSampledCodePoints, 600000);
   assert.equal(trainingEvent?.neuralTrainingMode, "incremental-checkpoint-resume");
   assert.equal(trainingEvent?.neuralNewSourceCount, 4);
   assert.equal(trainingEvent?.specialistCorpusPretrainingTrained, true);

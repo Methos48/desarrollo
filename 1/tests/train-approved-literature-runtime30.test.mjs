@@ -232,6 +232,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(result.specialistCheckpointBytes>0);
  assert.match(result.specialistCheckpointSha256,/^[a-f0-9]{64}$/u);
  assert.equal(result.languagesTrained,30);
+ assert.equal(result.authorizedSourceCount,registry.sources.length);
+ assert.equal(result.worksTrained,registry.sources.length-2);
+ assert.equal(Object.values(result.sourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksTrained);
  assert.equal(result.runtimeProfileLanguagesVerified,30);
  assert.equal(result.runtimeEngineBundleLanguagesVerified,30);
  assert.equal(result.allThreeEnginesExecutedPerLanguage,true);

@@ -80,7 +80,10 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           status: "trained",
           trainingKind: "fixture",
           languagesTrained: 30,
+          authorizedSourceCount: 151,
           worksTrained: 149,
+          sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
+          totalSampledCodePoints: 600000,
           recordsUsedForTraining: 12000,
           statisticalTrainingMode: "incremental-delta-merged",
           statisticalNewSourceCount: 4,
@@ -112,7 +115,10 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   );
   assert.deepEqual(trainingEvents, [{ event: "fixture-neural-training-completed", languageCount: 30 }]);
   assert.equal(result.encryptedArtifacts.length, 7);
+  assert.equal(result.authorizedSourceCount, 151);
   assert.equal(result.worksTrained, 149);
+  assert.deepEqual(result.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
+  assert.equal(result.totalSampledCodePoints, 600000);
   assert.equal(result.recordsUsedForTraining, 12000);
   assert.equal(result.statisticalTrainingMode, "incremental-delta-merged");
   assert.equal(result.statisticalNewSourceCount, 4);
