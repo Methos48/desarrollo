@@ -132,3 +132,44 @@ El inventario vigente tiene 150 referencias, no 150 corpus descargados. Su distr
 | Italiano (it), coreano (ko), sueco (sv), vietnamita (vi), danés (da), noruego (no) | 5 cada uno |
 
 Esta tabla mide únicamente registros bibliográficos del manifiesto, no descargas, documentos validados, volumen de texto ni entrenamiento. La prioridad operativa es ampliar primero turco e indonesio; luego checo y los idiomas con cuatro referencias. No rebajar la verificación de licencia para aumentar cifras.
+
+
+## Candidato prioritario: multilingual-classics-markdown (revisión de manifiesto fijado)
+
+Repositorio de datos: https://github.com/tideswellgroup/multilingual-classics-markdown  
+Commit auditado: `9b46e42725b2a7409d057eed93498682a3801099`  
+Manifiesto: `manifest.json`, Git blob SHA `0b9990527dbcce9a55ca2a84542506c7fc6aece5`.
+
+### Cobertura comprobada contra los 30 idiomas RUNTIME-30
+
+El manifiesto fija 144 obras y 66 locales. Al cruzar el campo de idioma de cada registro con los 30 idiomas objetivo, aparecen obras para **27 de los 30 idiomas**; no aparecen indonesio (`id`), rumano (`ro`) ni danés (`da`).
+
+| Idioma base | Obras listadas |
+|---|---:|
+| Inglés | 14 |
+| Chino mandarín (simplificado/tradicional) | 8 |
+| Español | 7 |
+| Alemán | 6 |
+| Portugués | 6 |
+| Francés | 5 |
+| Japonés | 5 |
+| Coreano | 4 |
+| Árabe, bengalí, persa, hindi, italiano, polaco, ruso, sueco, tailandés, tamil, turco, ucraniano, urdu y vietnamita | 3 cada uno |
+| Checo y neerlandés | 2 cada uno |
+| Griego y noruego | 1 cada uno |
+
+El conteo se obtiene de los 144 registros del manifiesto en el commit indicado; no significa que esas obras ya estén descargadas ni entrenadas en RUNTIME-30.
+
+### Licencia y exclusiones obligatorias
+
+El repositorio declara CC0 1.0 para la colección y cada archivo incluye fuente, URL, edición/año y declaración de dominio público estadounidense. La licencia de contenido aclara que CC0 cubre los aportes del repositorio, pero no derechos editoriales que el repositorio no posea. La documentación identifica dos excepciones: la transcripción tibetana `bo` tiene capa editorial CC BY 4.0 y el texto swahili *Utendi wa Mwana Kupona* proviene de una edición académica de 1971 con posible capa editorial subsistente. **Ambos quedan excluidos** por la política RUNTIME-30.
+
+Además, el registro español `es-MX` *Los de abajo* declara que la obra sigue protegida en México hasta aproximadamente 2053 aunque sea de dominio público en EE. UU.; **también se excluye** para no convertir dominio público estadounidense en permiso universal. Las obras restantes requieren comprobación individual en los territorios de uso previstos, junto con revisión de sus notas de calidad y procedencia.
+
+El propio corpus advierte que la mayoría de los textos no ha sido revisada por lectores humanos que dominen el idioma y que existen defectos conocidos en `QUALITY.md`. Por tanto, no se trata como corpus gold ni como anotación lingüística. Debe hacerse control de idioma, duplicados, integridad, edición, OCR/transcripción y calidad antes de entrenar.
+
+### Decisión operativa
+
+**Prioridad alta para adquisición selectiva**, usando solo archivos bajo `books/`; no copiar ni ejecutar scripts MIT del repositorio externo. Fijar el commit anterior, verificar hash SHA-256 real de cada archivo descargado, parsear el frontmatter, rechazar las tres exclusiones indicadas y cualquier licencia/territorio incierto, y mantener la procedencia por obra. El candidato podría reforzar 27 idiomas y es especialmente útil donde el registro actual es escaso; no cubre id, ro ni da, que necesitan fuentes adicionales.
+
+No añadir todavía sus 144 obras a la allowlist global: primero producir un manifiesto filtrado por obra, con base legal y hash comprobados, y pruebas que garanticen que los archivos excluidos nunca entran al entrenador.
