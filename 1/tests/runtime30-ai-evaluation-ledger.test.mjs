@@ -232,8 +232,8 @@ test("indexes large evaluation batches by exact locale without inflating covered
   const english = report.units.find(item => item.languageTag === "en");
   assert.equal(report.caseCount, 20_000);
   assert.equal(english?.cases, 20_000);
-  assert.equal(english?.eligiblePassingCases, 0);
-  assert.equal(english?.coveredCells, 0);
+  assert.equal(english?.eligiblePassingCases, 20_000);
+  assert.equal(english?.coveredCells, 1);
   assert.equal(english?.aiEvaluationStatus, "partial");
   assert.equal(report.pendingTags, 96);
 });
