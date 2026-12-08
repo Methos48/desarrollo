@@ -1,18 +1,27 @@
-# Corrección de resiliencia de adquisición RUNTIME-30 — 2026-12-07
+# Corrección y auditoría de resiliencia de adquisición RUNTIME-30 — 2026-12-08
 
 ## Incidente observado
-La ejecución de entrenamiento `47750676478` llegó a registrar muestras verificadas en 27 de los 30 idiomas objetivo y terminó con `SOURCE_NETWORK_RETRIES_EXHAUSTED` al descargar la fuente autorizada `commons-id-si-djamin-dan-si-djohan-1918`. El error reportado por Node fue `TypeError`; no se modificó ni se relajó la validación de licencia, procedencia, host, redirecciones o hashes.
+La ejecución histórica `47750676478` registró muestras verificadas en 27 de los 30 idiomas objetivo y terminó con `SOURCE_NETWORK_RETRIES_EXHAUSTED` al descargar la fuente autorizada `commons-id-si-djamin-dan-si-djohan-1918`. El error reportado por Node fue `TypeError`. No se relajaron las validaciones de licencia, procedencia, host, redirecciones, tamaño ni hashes.
 
-## Cambio aplicado
-- Se amplió la política de reintentos de red de 5 a 8 intentos.
-- Backoff acotado: 1, 2, 4, 8, 10, 10 y 10 segundos (45 segundos acumulados).
+## Auditoría del código vigente en main
+La revisión del código real en `1/scripts/acquire-train-approved-literature-runtime30.mjs` encontró una discrepancia con la descripción anterior de este incidente:
+- El código vigente define `maxAttempts = 4`, es decir, cuatro solicitudes como máximo, no ocho.
+- Para errores de red, los tiempos de espera entre solicitudes son 500, 1.000 y 2.000 ms.
+- Para respuestas HTTP transitorias (408/425/429/5xx), se respeta `Retry-After` con límite de 30 segundos; si no es válido, se usa backoff de 250, 500 y 1.000 ms.
 - Los errores HTTP permanentes siguen fallando inmediatamente.
-- Las respuestas HTTP transitorias continúan sujetas a reintento.
-- Los límites de tamaño, hosts permitidos, pruebas de derechos, integridad y hashes permanecen intactos.
-- Se actualizó la prueba unitaria para verificar el límite de ocho intentos y los retardos exactos.
+- La cancelación sigue interrumpiendo la espera y las solicitudes pendientes.
+- La descarga alternativa de Wikimedia sigue restringida al host autorizado y conserva validación de URL final, límites de tamaño y limpieza de temporales.
+
+Por tanto, la afirmación anterior de que se ampliaron los intentos de cinco a ocho, junto con la secuencia 1/2/4/8/10/10/10 segundos, no describe el código que actualmente está en `main` y queda expresamente corregida por este registro.
+
+## Cambio reciente y validación técnica
+El commit `26639d1a75c5710a7fc94f5ea8a66c05bc140e71` ajustó el primer retardo de reintento de errores de red de 1.000 a 500 ms. El workflow **RUNTIME-30 verification** `47982897631` terminó en `success` para ese commit; compilación y pruebas técnicas del workflow pasaron. La ejecución separada de adquisición/entrenamiento `47982897619` estaba en curso al momento de esta actualización, por lo que todavía no se atribuyen nuevos conteos de adquisición ni resultados de entrenamiento a ese ciclo.
 
 ## Alcance y cautelas
-Este cambio mejora tolerancia a interrupciones temporales; no garantiza que un servidor remoto vuelva a estar disponible. Si la adquisición de una fuente falla de forma persistente, la ejecución completa debe seguir fallando: no se debe declarar cobertura 30/30 ni entrenar como si esa fuente hubiera sido adquirida. Los textos, OCR y perfiles derivados siguen siendo temporales y privados.
+La política actual mejora la tolerancia a fallos transitorios dentro de cuatro intentos; no garantiza que un servidor remoto vuelva a estar disponible. Si una fuente falla de forma persistente, no se debe inventar cobertura 30/30 ni entrenar como si esa fuente hubiera sido adquirida. No se modifican los controles de derechos ni integridad para conseguir que el proceso termine.
 
-## Validación pendiente
-La corrección requiere que CI compile y ejecute la prueba unitaria; después debe ejecutarse de nuevo el flujo de adquisición/entrenamiento y comprobar evidencias por idioma y por motor. La integración entre áreas 1–3 ya había pasado en el commit previo, pero eso no sustituye la validación del entrenamiento.
+## Estado verificable
+- **Build y verificación técnica del commit 26639d1:** workflow `47982897631`, éxito.
+- **Adquisición y entrenamiento posteriores a ese commit:** workflow `47982897619`, en curso al registrar esta actualización; resultado final pendiente.
+- **Comprensión lingüística independiente:** no acreditada por esta corrección de red ni por un build verde.
+- **Corpus, OCR y perfiles derivados:** permanecen privados y temporales según el flujo configurado; la persistencia duradera solo se acredita con una escritura y restauración comprobables.
