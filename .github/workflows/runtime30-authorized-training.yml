@@ -47,6 +47,18 @@ jobs:
       - name: Build and run engine, integration, and private-storage regressions
         working-directory: 1
         run: npm run test:runtime30:engines
+      - name: Verify private checkpoint configuration
+        shell: bash
+        run: |
+          missing=()
+          [[ -n "${RUNTIME30_CHECKPOINT_STORE_URL}" ]] || missing+=(RUNTIME30_CHECKPOINT_STORE_URL)
+          [[ -n "${RUNTIME30_CHECKPOINT_STORE_TOKEN}" ]] || missing+=(RUNTIME30_CHECKPOINT_STORE_TOKEN)
+          [[ -n "${RUNTIME30_CHECKPOINT_ENCRYPTION_KEY}" ]] || missing+=(RUNTIME30_CHECKPOINT_ENCRYPTION_KEY)
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error title=Private training is blocked::Configure these repository Actions secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          echo "Private checkpoint configuration is present; secret values were not printed."
       - name: Acquire approved sources, train all three engines, encrypt, persist, and verify recovery
         working-directory: 1
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
