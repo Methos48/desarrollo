@@ -515,7 +515,7 @@ test("runtime validation aggregates multiple individually allowlisted works unde
  const second={...first,sourceId:"mcm-test-second-en-work",title:"Second approved test work",path:"books/en-test/second-work.md"};
  const registry={...base,sources:[...base.sources,second]};
  const report=await validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
-  registry,cc0Proof:{manifest:{books:[]}},
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
    const text=("Distinct work "+source.sourceId+" — real text 🙂. ").repeat(500);
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense,sourceUrl:"https://example.invalid/"+source.sourceId,proofUrl:"https://example.invalid/rights",ocr:null};
@@ -550,7 +550,7 @@ test("short works are accepted when their combined language sample reaches the m
  const registry={...base,sources:[...base.sources.filter(source=>source.languageBase!=="en"),english,secondEnglish]};
  const acquiredLengths=new Map();
  const report=await validateApprovedLiteratureRuntime30({maxCodePoints:120000},{
-  registry,cc0Proof:{manifest:{books:[]}},
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
    const points=source.languageBase==="en"?3000:4000;
    const text=Array.from(("Text "+source.languageBase+" — 真实🙂. ").repeat(points)).slice(0,points).join("");
@@ -572,7 +572,7 @@ test("combined text below the language minimum is rejected after all short works
  const secondEnglish={...english,sourceId:"mcm-test-second-insufficient-en-work",title:"Second insufficient English work",path:"books/en-test/second-insufficient-work.md"};
  const registry={...base,sources:[...base.sources.filter(source=>source.languageBase!=="en"),english,secondEnglish]};
  await assert.rejects(()=>validateApprovedLiteratureRuntime30({maxCodePoints:120000},{
-  registry,cc0Proof:{manifest:{books:[]}},
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
    const points=source.languageBase==="en"?1000:4000;
    const text=Array.from(("Short "+source.languageBase+" 🙂. ").repeat(points)).slice(0,points).join("");
