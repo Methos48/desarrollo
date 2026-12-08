@@ -156,7 +156,10 @@ export function trainRuntime30NeuralModel(
     })();
   const index=new Map(vocabulary.map((point,i)=>[point,i]));
   const languageIndex=new Map(languageTags.map((tag,i)=>[tag,i]));
-  // Store token IDs in 16-bit typed arrays: the vocabulary is capped at 8192, so every\n  // token fits safely while avoiding the much larger boxed-number arrays created by\n  // Array.from for every training document. Each document remains a separate sequence.\n  const sequences=documents.map(document=>({language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
+  // Store token IDs in 16-bit typed arrays: the vocabulary is capped at 8192, so every
+  // token fits safely while avoiding the much larger boxed-number arrays created by
+  // Array.from for every training document. Each document remains a separate sequence.
+  const sequences=documents.map(document=>({language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
   const exampleCount=sequences.reduce((sum,sequence)=>sum+Math.max(0,sequence.points.length-1),0);
   const cumulativeExampleCount=(previous?.training.examples??0)+exampleCount;
   if(exampleCount<1||cumulativeExampleCount>MAX_TRAINING_EXAMPLES)throw new Error("Cumulative training examples must be between 1 and "+MAX_TRAINING_EXAMPLES+".");
