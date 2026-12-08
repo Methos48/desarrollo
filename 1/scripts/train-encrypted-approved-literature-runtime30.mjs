@@ -99,6 +99,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       reportPath: stagedProfile.replace(/\.json$/u, ".report.json"),
       resumeCheckpointBundlePath: null,
       resumeNeuralCheckpointPath: null,
+      forceFullRetrain: resolveRuntime30ForceFullRetrain(env.RUNTIME30_FORCE_FULL_RETRAIN),
     };
     if (parsed.resumeCheckpointBundlePath) {
       trainingOptions.resumeCheckpointBundlePath = await decryptResumeArtifact(

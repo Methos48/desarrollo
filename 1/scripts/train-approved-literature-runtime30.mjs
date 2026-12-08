@@ -611,7 +611,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousCheckpointBundle=null;
   dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; old aggregates cannot be subtracted safely"}));
  }
- const forceFullRetrain=resolveRuntime30ForceFullRetrain();
+ const forceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
+ if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
  if(forceFullRetrain){
   previousStatisticalProfile=null;
   previousNeuralCheckpoint=null;
