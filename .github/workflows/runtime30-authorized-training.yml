@@ -57,9 +57,6 @@ jobs:
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
-      - name: Preflight private checkpoint secrets and approved corpus registry
-        working-directory: 1
-        run: node scripts/preflight-runtime30-private-training.mjs
       - name: Run engine, integration, and checkpoint regression tests
         working-directory: 1
         run: npm run test:runtime30:engines
@@ -70,6 +67,9 @@ jobs:
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
+      - name: Preflight private checkpoint secrets and approved corpus registry
+        working-directory: 1
+        run: node scripts/preflight-runtime30-private-training.mjs
       - name: Acquire approved sources, train engines, persist encrypted private checkpoint, and verify recovery
         working-directory: 1
         run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
