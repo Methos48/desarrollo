@@ -263,3 +263,49 @@ Los logs descargados después de cancelar el run `48082535729` permiten precisar
 - Se añadió `1/docs/RUNTIME30_ADDITIONAL_MULTILINGUAL_CORPUS_REVIEW_2026-12-08.md` con evaluación de PleIAs Common Corpus, BYOB Public-Domain Book Corpus, Harvard Library Public Domain Corpus y United Nations Parallel Corpus.
 - Ningún paquete se incorpora automáticamente a la allowlist: Common Corpus y BYOB requieren verificación de licencia/dominio público por obra; Harvard impone restricciones de uso no lucrativo y acceso por solicitud; ONU es candidato acotado para seis idiomas y registro formal, no sustituto de corpus narrativo.
 - La revisión es documental, no acredita adquisición ni entrenamiento. Se mantiene la política estricta CC0-1.0/dominio público verificable, procedencia, jurisdicción, hash, revisión PII y separación de validación.
+
+
+## Primer entrenamiento real completado — 2026-12-08
+
+El run de entrenamiento `48087862163`, sobre el commit `c9504a49b16715e3da5de39dcd8f2adfda7874e0`, finalizó con **success** en los 13 pasos. La salida estructurada del job confirma:
+
+- Estado: `trained-and-runtime-verified`.
+- 30/30 idiomas base entrenados y verificados en el paquete de motores.
+- 153 fuentes autorizadas en el registro; 151 obras adquiridas, validadas y procesadas.
+- 589.151 puntos de código muestreados; 1.812 registros usados por los motores estadístico/especialistas.
+- 38.190 ejemplos neuronales; 40.000 puntos de código usados por el entrenamiento neuronal.
+- Preentrenamiento especialista completo en 30 idiomas y 1.812 documentos.
+- Siete artefactos cifrados generados; los pasos finales confirmaron que no se guardó ni publicó salida de entrenamiento en texto plano.
+- `independentGoldValidation=false`: el resultado no certifica comprensión lingüística independiente ni comprensión narrativa humana.
+
+### Fuentes que no entraron en el lote
+
+Los logs identifican tres fallos/limitaciones en la cola de fuentes indonesias:
+
+- `commons-id-manoesia-1930`: `SOURCE_HTTP_429` después de agotar los reintentos.
+- `commons-id-si-djamin-dan-si-djohan-1918`: `SOURCE_OCR_TIMEOUT` después de aproximadamente 308 segundos.
+- `commons-id-hidoep-1940`: adquirida y validada correctamente, aunque su OCR tardó aproximadamente 335 segundos.
+
+Por eso Indonesia aparece con dos obras procesadas, no cuatro; no debe describirse el lote como 153/153. El registro contiene 153 fuentes, pero el lote procesó 151.
+
+### Persistencia del checkpoint
+
+El bundle cifrado de 37.654.443 bytes pasó la verificación de ida y vuelta AES-256-GCM y quedó guardado en la caché cifrada de GitHub Actions. El almacenamiento privado remoto rechazó la escritura con HTTP 401. La caché de Actions permite reanudar el siguiente ciclo, pero **no equivale a almacenamiento privado duradero ni a una verificación de privacidad del repositorio remoto**. El resultado indica `destinationPrivacyVerifiedByStore=false`.
+
+### Corrección de resiliencia para el siguiente ciclo
+
+Commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` en `main`:
+
+- Extiende el límite de cada comando OCR de 5 a 15 minutos para documentos escaneados grandes, manteniendo un límite estricto.
+- Corrige la cancelación de trabajos OCR en espera: elimina la entrada cancelada de la cola, rechaza inmediatamente y transfiere el cupo FIFO al siguiente trabajo no cancelado.
+- Amplía los reintentos de red de 4 a 6 para tolerar respuestas HTTP 429 y otras fallas transitorias sin relajar validación de licencias, redirecciones, hashes ni tamaños.
+- Agrega pruebas de cancelación inmediata de una entrada en cola y continuidad FIFO; actualiza pruebas del límite OCR y del máximo de reintentos.
+- Los runs disparados por este commit son `48090011399` (entrenamiento) y `48090011386` (verificación). El ciclo nuevo debe confirmar si las dos fuentes indonesias pendientes se adquieren y procesan.
+
+### Próximos criterios de aceptación
+
+1. Cerrar el nuevo ciclo y registrar las obras reales procesadas por idioma, sin contar solo fuentes declaradas.
+2. Confirmar el tratamiento de las tres fuentes indonesias y que no se exceda el límite OCR.
+3. Configurar por el propietario el acceso válido de escritura al repositorio privado de checkpoints; no compartir tokens ni claves en conversaciones.
+4. Ejecutar evaluación independiente humana por dimensión e idioma. Las pruebas sintéticas y las métricas internas no sustituyen esta certificación.
+5. Aumentar corpus narrativo de idiomas con baja diversidad de obras (especialmente turco e indonesio) antes de declarar comprensión equivalente entre los 30 idiomas.
