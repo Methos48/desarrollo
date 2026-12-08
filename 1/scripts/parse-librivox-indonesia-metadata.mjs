@@ -1,6 +1,15 @@
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ROWS = 20_000;
-const ALLOWED_LANGUAGES = new Set(["ace","ban","bug","ind","min","jav","sun"]);
+const LANGUAGE_DIRECTORIES = Object.freeze({
+  ace: new Set(["ace","acehnese"]),
+  ban: new Set(["bal","balinese"]),
+  bug: new Set(["bug","buginese"]),
+  ind: new Set(["ind","indonesian"]),
+  min: new Set(["min","minangkabau"]),
+  jav: new Set(["jav","javanese"]),
+  sun: new Set(["sun","sundanese"]),
+});
+const ALLOWED_LANGUAGES = new Set(Object.keys(LANGUAGE_DIRECTORIES));
 function invalid(message, code = "LIBRIVOX_METADATA_INVALID") {
   throw Object.assign(new Error(message), { code });
 }
@@ -34,15 +43,21 @@ function parseCsv(value) {
   if (field.length || row.length) { row.push(field); if (row.some(cell => cell.length > 0)) rows.push(row); }
   return rows;
 }
-function validateRelativeAudioPath(value) {
-  if (typeof value !== "string" || value.length === 0 || value.includes("\\") || value.startsWith("/") || /^[a-z]+:\/\//iu.test(value)) {
-    invalid("LibriVox metadata contains an unsafe audio path.", "LIBRIVOX_PATH_INVALID");
+function validateRelativeAudioPath(value, language) {
+  if (typeof value !== "string" || value.length === 0 ||
+      value.includes("\\") || value.startsWith("/") ||
+      /^[a-z]+:\/\//iu.test(value)) {
+    invalid("LibriVox metadata contains an unsafe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
   const parts = value.split("/");
-  if (parts.length < 4 || parts[0] !== "librivox-indonesia" || parts.some(part => part === "" || part === "." || part === "..") || !parts.at(-1).toLowerCase().endsWith(".mp3")) {
-    invalid("LibriVox metadata path is not a safe relative audio path.", "LIBRIVOX_PATH_INVALID");
+  const expectedDirectories = LANGUAGE_DIRECTORIES[language];
+  if (!expectedDirectories || parts.length < 3 ||
+      parts.some(part => part === "" || part === "." || part === "..") ||
+      !parts.at(-1).toLowerCase().endsWith(".mp3") ||
+      !expectedDirectories.has(parts[0].toLowerCase())) {
+    invalid("LibriVox metadata path is not a safe relative path for its declared language.", "LIBRIVOX_PATH_INVALID");
   }
-  return parts[1].toLowerCase();
+  return parts[0].toLowerCase();
 }
 export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
   if (typeof value !== "string" || value.length === 0 || Buffer.byteLength(value, "utf8") > MAX_BYTES) invalid("Metadata CSV must be non-empty UTF-8 and no larger than 8 MiB.");
@@ -67,7 +82,7 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
     const language = languageRaw.trim().toLowerCase();
     if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
     languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
-    const directory = validateRelativeAudioPath(audioPath);
+    const directory = validateRelativeAudioPath(audioPath, language);
     if (language !== "ind") continue;
     if (directory !== "indonesian" && directory !== "ind") invalid("Indonesian language label does not match the audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
     if (seen.has(audioPath)) invalid("Metadata CSV contains a duplicate Indonesian audio path.", "LIBRIVOX_DUPLICATE_FILE");
