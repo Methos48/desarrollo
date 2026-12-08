@@ -13,16 +13,26 @@ test("current allowlist has complete 30-language coverage and item-level provena
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, registry.sources.length);
   assert.ok(report.sourceCount >= 30);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","id","tr"]);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","tr"]);
+  assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.tr, 2);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
 });
 
-test("Indonesian OCR acquisition is bounded to a fast, validated page window", async () => {
+test("Indonesian OCR acquisitions are pinned to bounded, validated page windows", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
-  const source = registry.sources.find(item => item.sourceId === "commons-id-si-djamin-dan-si-djohan-1918");
-  assert.ok(source);
-  assert.deepEqual(source.pdfPageRange, {from:15,to:22});
-  assert.equal(source.ocrLanguage, "ind");
+  const siDjamin = registry.sources.find(item => item.sourceId === "commons-id-si-djamin-dan-si-djohan-1918");
+  const hidoep = registry.sources.find(item => item.sourceId === "commons-id-hidoep-1940");
+  const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
+  assert.ok(siDjamin && hidoep && manoesia);
+  assert.deepEqual(siDjamin.pdfPageRange, {from:15,to:22});
+  assert.deepEqual(hidoep.pdfPageRange, {from:15,to:22});
+  assert.equal(hidoep.expectedFileSha1, "3d40396c16e804d4d529720e7444195cc5ed9e74");
+  assert.equal(hidoep.expectedFileBytes, 51338543);
+  assert.deepEqual(manoesia.pdfPageRange, {from:5,to:15});
+  assert.equal(manoesia.maxBytes, 20*1024*1024);
+  assert.match(manoesia.rightsProofUrl, /oldid=1019942427/u);
+  for (const source of [siDjamin,hidoep,manoesia]) assert.equal(source.ocrLanguage, "ind");
 });
 
 test("expanded European Gutenberg sources are individually pinned", async () => {
