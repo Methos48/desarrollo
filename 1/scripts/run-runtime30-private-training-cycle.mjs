@@ -7,7 +7,7 @@
  * encrypts and round-trip verifies the new bundle before the runner is cleaned.
  * Raw corpus text and plaintext checkpoints never enter Git or public artifacts.
  */
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { hkdfSync } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +20,8 @@ import { runEncryptedApprovedTraining } from "./train-encrypted-approved-literat
 import {
   pullRuntime30Checkpoint,
   pushRuntime30Checkpoint,
+  encryptRuntime30Checkpoint,
+  decryptRuntime30Checkpoint,
 } from "./runtime30-private-checkpoint-store.mjs";
 
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,6 +29,7 @@ const REPOSITORY_ROOT = path.resolve(AREA, "..");
 const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
 const URL_ENV = "RUNTIME30_CHECKPOINT_STORE_URL";
 const TOKEN_ENV = "RUNTIME30_CHECKPOINT_STORE_TOKEN";
+const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
 
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
@@ -75,7 +78,13 @@ export function readPrivateStoreConfig(env) {
   const isContentsApi = endpointParts.length >= 5 && endpointParts[0] === "repos" && endpointParts[3] === "contents";
   const isPublicProjectRepository = endpointParts[1]?.toLowerCase() === "methos48" && endpointParts[2]?.toLowerCase() === "desarrollo";
   if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.hostname !== "api.github.com" || !isContentsApi || isPublicProjectRepository) fail(URL_ENV + " must target the Contents API of a separate GitHub repository so private visibility can be verified.", "PRIVATE_STORE_URL_INVALID");
-  return Object.freeze({ url: endpoint.toString(), token, encodedKey: key.toString("base64"), key, keySource });
+  const cachePath = typeof env[CACHE_ENV] === "string" && env[CACHE_ENV].trim()
+    ? path.resolve(env[CACHE_ENV])
+    : null;
+  if (cachePath && !isOutsideRepository(cachePath)) {
+    fail(CACHE_ENV + " must point outside the Git repository.", "CHECKPOINT_CACHE_PATH_INVALID");
+  }
+  return Object.freeze({ url: endpoint.toString(), token, encodedKey: key.toString("base64"), key, keySource, cachePath });
 }
 
 function assertTrainingArguments(args) {
@@ -96,8 +105,56 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
   const read = dependencies.readFileImpl ?? readFile;
   const write = dependencies.writeFileImpl ?? writeFile;
   const setMode = dependencies.chmodImpl ?? chmod;
-  const pull = dependencies.pullImpl ?? pullRuntime30Checkpoint;
-  const push = dependencies.pushImpl ?? pushRuntime30Checkpoint;
+  const remotePull = dependencies.pullImpl ?? pullRuntime30Checkpoint;
+  const remotePush = dependencies.pushImpl ?? pushRuntime30Checkpoint;
+  const isRemoteAuthorizationFailure = error => /HTTP (?:401|403|404)\b/u.test(String(error?.message ?? error));
+  const pullLocalCache = async ({ outputPath }) => {
+    if (!config.cachePath) throw new Error("No local encrypted checkpoint cache is configured.");
+    let metadata;
+    try { metadata = await lstat(config.cachePath); }
+    catch (error) { if (error?.code === "ENOENT") return Object.freeze({ found: false }); throw error; }
+    if (!metadata.isFile() || metadata.isSymbolicLink()) {
+      fail("Local checkpoint cache must be a regular non-symlink file.", "CHECKPOINT_CACHE_FILE_INVALID");
+    }
+    const envelope = await read(config.cachePath, "utf8");
+    const plaintext = decryptRuntime30Checkpoint(envelope, config.encodedKey);
+    await write(outputPath, plaintext, { encoding: "utf8", flag: "wx", mode: 0o600 });
+    await setMode(outputPath, 0o600);
+    const bytes = Buffer.from(plaintext, "utf8");
+    return Object.freeze({ found: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, source: "encrypted-actions-cache" });
+  };
+  const pushLocalCache = async ({ inputPath }) => {
+    if (!config.cachePath) throw new Error("No local encrypted checkpoint cache is configured.");
+    const plaintext = await read(inputPath, "utf8");
+    const encrypted = encryptRuntime30Checkpoint(plaintext, config.encodedKey);
+    await mkdir(path.dirname(config.cachePath), { recursive: true, mode: 0o700 });
+    const temporary = config.cachePath + ".tmp-" + process.pid;
+    try {
+      await write(temporary, encrypted, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      await setMode(temporary, 0o600);
+      await rename(temporary, config.cachePath);
+      await setMode(config.cachePath, 0o600);
+    } catch (error) {
+      await removeTemp(temporary, { force: true }).catch(() => {});
+      throw error;
+    }
+    const bytes = Buffer.from(plaintext, "utf8");
+    return Object.freeze({ uploaded: true, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, destination: "encrypted-actions-cache" });
+  };
+  const pull = async args => {
+    try { return await remotePull({ ...args, url: config.url, token: config.token, key: config.encodedKey }); }
+    catch (error) {
+      if (!config.cachePath || !isRemoteAuthorizationFailure(error)) throw error;
+      return pullLocalCache(args);
+    }
+  };
+  const push = async args => {
+    try { return await remotePush({ ...args, url: config.url, token: config.token, key: config.encodedKey }); }
+    catch (error) {
+      if (!config.cachePath || !isRemoteAuthorizationFailure(error)) throw error;
+      return pushLocalCache(args);
+    }
+  };
   const train = dependencies.trainImpl ?? runEncryptedApprovedTraining;
 
   const staging = await makeTemp(path.join(os.tmpdir(), "runtime30-private-training-cycle-"));
@@ -114,7 +171,6 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     }
 
     const previous = await pull({
-      url: config.url, token: config.token, key: config.encodedKey,
       outputPath: resumePlainPath,
       ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
     });
@@ -138,12 +194,10 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     await setMode(nextBundlePlainPath, 0o600);
 
     const persisted = await push({
-      url: config.url, token: config.token, key: config.encodedKey,
       inputPath: nextBundlePlainPath,
       ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
     });
     const verified = await pull({
-      url: config.url, token: config.token, key: config.encodedKey,
       outputPath: verifyPath,
       ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
     });
@@ -160,7 +214,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
         encrypted: true,
         encryption: "AES-256-GCM",
         keyDerivation: config.keySource,
-        destinationPrivacyVerifiedByStore: true,
+        storageFallback: persisted.destination === "encrypted-actions-cache" ? "encrypted-actions-cache" : "private-github-repository",
+        destinationPrivacyVerifiedByStore: persisted.destination !== "encrypted-actions-cache",
         persisted: true,
         roundTripVerified: true,
         sha256: persisted.sha256,
