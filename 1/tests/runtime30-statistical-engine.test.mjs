@@ -62,7 +62,7 @@ test("adapts the verified statistical profile to the common engine contract",asy
  assert.equal(result.evidence[0]?.status,"candidate");
  assert.equal(result.evidence[0]?.sourceKind,"authorized-statistical-profile");
  assert.equal(result.evidence[0]?.payload.languageAssignmentProduced,false);
- assert.deepEqual(result.evidence[0]?.payload.requestedLanguage,{baseLanguage:"en",rank:1,logLikelihoodScore:result.evidence[0]?.payload.candidates[0]?.logLikelihoodScore,includedInCandidateSet:true});
+ assert.deepEqual(result.evidence[0]?.payload.requestedLanguage,{requestedTag:"en",baseLanguage:"en",profileTag:"en",resolution:"exact-base-language-profile",localeSpecificProfileUsed:false,rank:1,logLikelihoodScore:result.evidence[0]?.payload.candidates[0]?.logLikelihoodScore,includedInCandidateSet:true});
  assert.match(result.evidence[0]?.scoreMeaning??"",/not a probability/);
 });
 
@@ -107,7 +107,11 @@ test("resolves a regional request to its base-language evidence without assignin
  const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
  const result=await engine.analyze({text:"the quiet garden glows beside the old stone wall",languageTag:"en-GB",requestedLayers:["orthography"]});
  const requested=result.evidence[0]?.payload.requestedLanguage;
+ assert.equal(requested.requestedTag,"en-GB");
  assert.equal(requested.baseLanguage,"en");
+ assert.equal(requested.profileTag,"en");
+ assert.equal(requested.resolution,"base-language-fallback");
+ assert.equal(requested.localeSpecificProfileUsed,false);
  assert.equal(requested.includedInCandidateSet,true);
  assert.equal(typeof requested.rank,"number");
  assert.equal(result.evidence[0]?.payload.languageAssignmentProduced,false);
