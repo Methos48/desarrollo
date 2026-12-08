@@ -13,6 +13,7 @@ import {
 } from "../dist/runtime30-private-checkpoint-crypto.js";
 import {
   parseApprovedTrainingOptions,
+  resolveRuntime30ForceFullRetrain,
   trainApprovedLiteratureRuntime30,
   writePrivateFilesTransaction,
   approvedTrainingUsage,
