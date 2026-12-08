@@ -91,3 +91,17 @@ La ejecución de entrenamiento `48063320687` había superado auditoría del regi
 ## Alcance de las métricas
 
 Las métricas nuevas son un mecanismo de medición, no evidencia de comprensión por sí solas. Para declarar resultados independientes todavía hacen falta paquetes Gold auténticos, independientes de entrenamiento, revisados por personas competentes y adjudicados. La revisión humana del kit tampoco certifica por sí sola la identidad o competencia de los revisores.
+
+## Corrección del reparto neuronal entre los 30 idiomas — 2026-12-08
+
+Se corrigió un sesgo del muestreador de entrenamiento neuronal: antes repartía el presupuesto total por fuente individual. Como el registro autorizado contiene entre 2 y 15 fuentes por idioma, ese método podía asignar mucho más cómputo a idiomas con más obras y dejar en desventaja a idiomas con pocas fuentes.
+
+El nuevo orden de asignación es:
+1. repartir el presupuesto disponible entre los idiomas presentes en el lote;
+2. repartir el presupuesto de cada idioma entre sus fuentes autorizadas;
+3. repartir el presupuesto de cada fuente entre sus bloques/documentos;
+4. conservar ventanas contiguas, límites Unicode y la identidad de cada fuente.
+
+Se rechaza una identidad de fuente que aparezca asociada a más de un idioma, y se exige presupuesto suficiente para representar cada fuente sin eliminar idiomas silenciosamente. La política de muestreo queda reflejada en el informe de entrenamiento. Se añadieron pruebas con dos idiomas y distinta cantidad de fuentes, además de conflicto de idioma por fuente.
+
+Esta corrección mejora la equidad del uso del presupuesto; no equivale a igualar la calidad, diversidad, cantidad de texto disponible ni comprensión lingüística. La evaluación Gold independiente sigue siendo necesaria. El motor neuronal continúa siendo un predictor del siguiente punto de código, no un modelo de comprensión semántica abierta.
