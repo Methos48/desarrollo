@@ -15,6 +15,20 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
       dimension,
       scenario,
       sourceClass: "ai-original",
+    humanAnnotation: {
+      reviewerIds: ["reviewer-a", "reviewer-b"],
+      guidelineVersion: "runtime30-gold-guidelines/1.0",
+      adjudicationRef: "gold-adjudication:load-test",
+      doubleAnnotated: true,
+      disagreementsResolved: true,
+    },
+      humanAnnotation: {
+        reviewerIds: ["reviewer-a", "reviewer-b"],
+        guidelineVersion: "runtime30-gold-guidelines/1.0",
+        adjudicationRef: "gold-adjudication:" + prefix,
+        doubleAnnotated: true,
+        disagreementsResolved: true,
+      },
       outcome: "pass",
       implementationStatus: "implemented",
       runtimeExecutionStatus: "executed",
@@ -228,4 +242,20 @@ test("indexes large evaluation batches by exact locale without inflating covered
   assert.equal(english?.coveredCells, 1);
   assert.equal(english?.aiEvaluationStatus, "partial");
   assert.equal(report.pendingTags, 96);
+});
+
+test("AI-authored and project-original cases do not count without independent human annotation", () => {
+  for (const sourceClass of ["ai-original", "project-original"]) {
+    const cases = completeTagCases("en").map(item => ({ ...item, sourceClass, humanAnnotation: undefined }));
+    const unit = createRuntime30AIEvaluationReport(cases).units.find(item => item.languageTag === "en");
+    assert.equal(unit?.passedCases, 30);
+    assert.equal(unit?.eligiblePassingCases, 0);
+    assert.equal(unit?.coveredCells, 0);
+    assert.equal(unit?.aiEvaluationStatus, "partial");
+  }
+  const malformed = completeTagCases("en").map(item => ({
+    ...item,
+    humanAnnotation: { ...item.humanAnnotation, reviewerIds: ["same-reviewer", "same-reviewer"] },
+  }));
+  assert.throws(() => createRuntime30AIEvaluationReport(malformed), /two distinct pseudonymous reviewers/);
 });
