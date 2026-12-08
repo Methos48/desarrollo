@@ -28,7 +28,7 @@ test("maps validated columns by header name when a pinned CSV uses a different o
   const reordered = ["sentence,reader,path,language", ...makeRows(25).map(row => {
     const [audioPath, language, reader, sentence] = row.split(",");
     return [sentence, reader, audioPath, language].join(",");
-  })].join("\\n");
+  })].join("\n");
   const result = parseRuntime30LibriVoxIndonesiaMetadata(reordered);
   assert.equal(result.selectedRowCount, 25);
   assert.match(result.rows[0].sentence, /^Kalimat bahasa Indonesia 0$/u);
