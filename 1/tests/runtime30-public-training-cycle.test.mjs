@@ -53,7 +53,7 @@ test("public checkpoint upload uses the existing file SHA and publishes plaintex
 });
 
 test("public training cycle resumes, publishes plaintext checkpoint, and verifies round trip",async()=>{
-  let stored=null;
+  let stored=Buffer.from(JSON.stringify({schema:"runtime30-test-bundle/1",generation:1}));
   let pullCount=0;
   let pushCount=0;
   let resumeSeen=false;
