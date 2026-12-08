@@ -13,7 +13,7 @@ test("the closed owner allowlist has exactly 142 item-level authorized sources a
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, 142);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","da","el","id","no","ro","sv","tr"]);
-  assert.equal(report.perLanguage.id, 2);
+  assert.equal(report.perLanguage.id, 3);
   assert.equal(report.perLanguage.tr, 2);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
@@ -21,8 +21,13 @@ test("the closed owner allowlist has exactly 142 item-level authorized sources a
     "cc0-repository-file": 102,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 7,
-    "commons-public-domain-scan": 1
+    "commons-public-domain-scan": 1,
+    "librivox-indonesia-metadata": 1
   });
+  const librivox = registry.sources.find(source => source.sourceType === "librivox-indonesia-metadata");
+  assert.equal(librivox.sourceId, "librivox-indonesia-metadata-train-id");
+  assert.equal(librivox.blobSha256, "f8269deca88ca1a90efc485e70f160a83151c988dff6ab30b5be14614f04d077");
+  assert.match(librivox.sourceScope, /language=ind only/u);
 });
 
 test("the one authorized Indonesian scan is pinned to a bounded OCR page window", async () => {
