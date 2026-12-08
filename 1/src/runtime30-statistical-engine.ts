@@ -112,7 +112,13 @@ export class Runtime30CharacterNgramStatisticalEngine implements Runtime30Statis
         payload: {
           candidates: result.candidates,
           requestedLanguage: {
+            requestedTag: request.languageTag,
             baseLanguage: requestedBase ?? null,
+            profileTag: requestedBase ?? null,
+            resolution: request.languageTag === requestedBase
+              ? "exact-base-language-profile"
+              : "base-language-fallback",
+            localeSpecificProfileUsed: false,
             rank: requestedIndex < 0 ? null : requestedIndex + 1,
             logLikelihoodScore: requestedCandidate?.logLikelihoodScore ?? null,
             includedInCandidateSet: requestedIndex >= 0,
