@@ -222,3 +222,54 @@ test("gold package contract can be loaded and scored for all 30 base locales wit
     assert.equal(result.humanValidation.status, "not-certified", language.tag);
   }
 });
+
+
+test("abstentions are measured separately from wrong answers and reduce answer coverage", async () => {
+  const rows = [
+    makeCase("ta", "abstention-correct", { meaning: "accepted" }, "contextual-sense"),
+    makeCase("ta", "abstention-explicit", { meaning: "uncertain" }, "contextual-sense"),
+    makeCase("ta", "abstention-wrong", { meaning: "rejected" }, "contextual-sense")
+  ];
+  const { loaded } = await loadCases("ta", rows);
+  assert.equal(loaded.status, "loaded", loaded.error?.message);
+  const result = evaluateLanguageGoldCases({
+    languageTag: "ta",
+    dimension: "contextual-sense",
+    cases: loaded.cases,
+    observations: [
+      { caseId: "abstention-correct", observedValue: { meaning: "accepted" } },
+      { caseId: "abstention-explicit", status: "abstained" },
+      { caseId: "abstention-wrong", observedValue: { meaning: "incorrect" } }
+    ],
+    minimumCases: 3,
+    minimumAccuracy: 0.95
+  });
+  assert.equal(result.status, "scored");
+  assert.deepEqual(result.counts, {
+    goldCases: 3, observedCases: 3, correctCases: 1, incorrectCases: 2,
+    missingCases: 0, abstainedCases: 1, extraCases: 0
+  });
+  assert.equal(result.metrics.accuracy, 1 / 3);
+  assert.equal(result.metrics.coverage, 2 / 3);
+  assert.equal(result.metrics.precision, 1 / 2);
+  assert.equal(result.metrics.recall, 1 / 3);
+  assert.ok(Math.abs(result.metrics.f1 - 0.4) < 1e-12);
+  assert.equal(result.metrics.abstentionRate, 1 / 3);
+  assert.ok(result.warnings.includes("runtime-abstained-on-gold-cases"));
+  assert.equal(result.qualityGate.status, "fail");
+});
+
+test("abstention observations cannot smuggle an unscored predicted value", async () => {
+  const rows = [makeCase("en", "abstention-invalid", "expected")];
+  const { loaded } = await loadCases("en", rows);
+  assert.equal(loaded.status, "loaded");
+  const result = evaluateLanguageGoldCases({
+    languageTag: "en",
+    dimension: "contextual-sense",
+    cases: loaded.cases,
+    observations: [{ caseId: "abstention-invalid", status: "abstained", observedValue: "hidden-prediction" }],
+    minimumCases: 1
+  });
+  assert.equal(result.status, "rejected");
+  assert.equal(result.error.code, "invalid-language-gold-observation");
+});
