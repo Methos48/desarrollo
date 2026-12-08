@@ -75,6 +75,10 @@ const GUTENBERG = new Map([
   ["project-gutenberg-sv-leonna-53253", {
     ebookId:53253,title:"Leonna: En skildring ur lifvet",author:"Charlotta Falkman",
     expectedLanguage:"Swedish",authorDeathYear:1882
+  }],
+  ["project-gutenberg-ro-povesti-62916", {
+    ebookId:62916,title:"Povești",author:"Ioan Slavici",
+    expectedLanguage:"Romanian",authorDeathYear:1925
   }]
 ]);
 const INDONESIAN_SOURCE_ID = "commons-id-si-djamin-dan-si-djohan-1918";

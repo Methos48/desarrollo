@@ -2983,6 +2983,22 @@
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
       "expectedLanguage": "Swedish"
+    },
+    {
+      "languageBase": "ro",
+      "languageName": "Romanian",
+      "iso6393": "ron",
+      "sourceId": "project-gutenberg-ro-povesti-62916",
+      "sourceType": "project-gutenberg",
+      "title": "Povești",
+      "author": "Ioan Slavici",
+      "authorDeathYear": 1925,
+      "ebookId": 62916,
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/62916/pg62916.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/62916",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Romanian"
     }
   ],
   "trainingAllowed": true,

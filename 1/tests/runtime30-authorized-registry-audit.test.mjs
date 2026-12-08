@@ -25,7 +25,8 @@ test("new Greek, Danish, Norwegian and Swedish Gutenberg sources are individuall
     "project-gutenberg-da-enkens-son-12167",
     "project-gutenberg-no-vildanden-13041",
     "project-gutenberg-sv-murgroenan-46844",
-    "project-gutenberg-sv-leonna-53253"
+    "project-gutenberg-sv-leonna-53253",
+    "project-gutenberg-ro-povesti-62916"
   ];
   const actual = registry.sources.filter(source => expected.includes(source.sourceId));
   assert.equal(actual.length, expected.length);
