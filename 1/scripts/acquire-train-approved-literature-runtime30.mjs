@@ -22,21 +22,22 @@ const queuedIndonesianOcrDocuments=[];
 export async function withRuntime30IndonesianOcrSlot(signal,worker){
  if(typeof worker!=="function")throw new TypeError("OCR slot worker must be a function.");
  if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
- if(activeIndonesianOcrDocuments>=MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS){
+ if(activeIndonesianOcrDocuments<MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS){
+  activeIndonesianOcrDocuments++;
+ }else{
   await new Promise(resolve=>queuedIndonesianOcrDocuments.push(resolve));
  }
- if(signal?.aborted){
-  const next=queuedIndonesianOcrDocuments.shift();
-  if(next)next();
-  throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
- }
- activeIndonesianOcrDocuments++;
- try{return await worker();}
- finally{
+ const release=()=>{
   activeIndonesianOcrDocuments--;
   const next=queuedIndonesianOcrDocuments.shift();
   if(next){activeIndonesianOcrDocuments++;next();}
+ };
+ if(signal?.aborted){
+  release();
+  throw Object.assign(new Error("RUNTIME-30 OCR acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
  }
+ try{return await worker();}
+ finally{release();}
 }
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
