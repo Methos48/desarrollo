@@ -314,3 +314,26 @@ La etapa de adquisición, entrenamiento y persistencia del checkpoint seguía **
 ### Estado de comprensión
 
 Los módulos de morfología, sintaxis, semántica, relaciones semánticas y pragmática están implementados y sus pruebas pasan. El runtime usa recursos lingüísticos propios revisados cuando están disponibles y se abstiene cuando falta evidencia. Los perfiles autosupervisados de corpus son evidencia distribucional provisional, no anotaciones lingüísticas revisadas. La certificación independiente de comprensión en los 30 idiomas sigue pendiente.
+
+
+## Corte operativo posterior — 2026-12-08 (HEAD 2aea479)
+
+Esta sección prevalece sobre los estados anteriores de este informe.
+
+- HEAD de `main`: `2aea47997694998dde1bb80fa3d5332d68080112`.
+- La verificación RUNTIME-30 #47999345847 terminó con **success** en los cuatro trabajos: motores lingüísticos e integración; adquisición/validación de corpus y ledger; registro/cobertura de idiomas; motores estadístico, neuronal, especialista y checkpoints. Build y suite paralela pasaron en cada trabajo.
+- El entrenamiento #47998582150, ejecutado sobre `c73ffb96b17bfa3d91cfe61e5f92204442d01f35`, permanece **in_progress** en el paso 11: adquisición de corpus aprobado, reanudación de motores y persistencia del checkpoint cifrado. Los pasos previos 1–10 terminaron correctamente, incluidos build, regresiones, OCR y restauración de caché cifrada.
+- La descarga de logs del paso activo devuelve 404 `BlobNotFound`; esto no demuestra fallo del job ni permite inferir progreso interno. El endpoint de artefactos no muestra artefactos publicados hasta este corte.
+- No se acreditan todavía obras adquiridas, cantidades de texto procesadas, parámetros entrenados, hash de checkpoint nuevo ni recuperación round-trip. El paso 12 (guardar caché cifrada) y el 13 (confirmar ausencia de salida en claro) siguen pendientes.
+- La auditoría complementaria de MaCoCu-tr y open-rdl-books está documentada en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDIT_2026-12-08.md`; ninguno se considera admitido ni entrenado. MaCoCu requiere filtrado de privacidad; open-rdl-books requiere selección por shard/obra y verificación OCR/licencia.
+
+| Indicador | Estado verificable |
+|---|---|
+| Registro de fuentes | 150 referencias en 30 idiomas; no son descargas |
+| CI integral en HEAD 2aea479 | **success**, 4/4 trabajos |
+| Pruebas de código del HEAD anterior c73ffb9 | **596 aprobadas, 0 fallidas** |
+| Adquisición y entrenamiento del ciclo #47998582150 | En curso; resultados finales no disponibles |
+| Checkpoint cifrado nuevo y recuperación | Pendiente |
+| Comprensión independiente certificada | No acreditada para 30/30 |
+
+No modificar scripts/workflow mientras #47998582150 continúe activo salvo que se identifique un fallo crítico: el grupo de concurrencia puede cancelar el ciclo. Los cambios documentales no alteran el proceso de entrenamiento. Al concluir, inspeccionar logs, reporte y metadatos del checkpoint antes de actualizar cualquier contador.
