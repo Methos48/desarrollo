@@ -23,7 +23,7 @@ Auditoría de metadatos del registro canónico en el estado de esta entrega:
 
 | Indicador | Resultado |
 |---|---:|
-| Fuentes/obras registradas | 141 |
+| Fuentes/obras registradas | 153 |
 | Idiomas base con fuentes | 30/30 |
 | Tags objetivo catalogados | 97 |
 | Tags con al menos una fuente declarada para ese locale exacto | 47/97 |
@@ -52,7 +52,7 @@ El ciclo está diseñado para:
 6. Cifrar los artefactos de entrenamiento, guardar el bundle cifrado en el repositorio privado y volver a descargarlo para verificar hash e integridad.
 7. Eliminar el staging temporal del runner. No se generan artifacts públicos ni se guardan corpus o checkpoints en este repositorio.
 
-El transporte privado usa AES-256-GCM. El workflow manual no está configurado para entrenar en cada push; así se evita iniciar entrenamientos largos en cada modificación de código.
+El transporte privado usa AES-256-GCM. El workflow combina `push` a `main` (cuando cambian rutas relevantes) y `workflow_dispatch`. La concurrencia está configurada para no cancelar una adquisición larga; por eso un entrenamiento nuevo puede quedar en cola detrás de una ejecución que no haya terminado.
 
 ## Configuración requerida por el propietario
 
@@ -94,12 +94,14 @@ Estos scripts no descargan audio, no añaden candidatos a la allowlist y no entr
 ## Estado verificable y límites
 
 - Código de orquestación de entrenamiento privado: implementado.
-- Pruebas automatizadas del ciclo privado: añadidas; la suite completa de verificación RUNTIME-30 pasó en CI para el commit `30933c49915efe9e55158908dedcf622a640011b` (run `47815967267`).
-- Allowlist: 141 entradas y 30 idiomas; auditoría del registro, cobertura regional, build, pruebas de los tres motores, integración, entrenamiento y ledger de evaluación pasaron en ese mismo run.
-- Adquisición efectiva de las 141 fuentes en `Methos48/desarrollo`: pendiente de ejecutar el workflow.
-- Entrenamiento estadístico/neural/especialista nuevo en este repositorio: pendiente de ejecutar el workflow.
-- Persistencia remota y recuperación real: pendientes de configurar los tres secretos y completar una ejecución.
-- Cobertura de las 97 variantes: parcial; la allowlist tiene fuentes exactas para 18 variantes. No se declara entrenamiento ni aceptación de las 67 variantes.
+- CI de verificación: run `48082535893`, commit `07151dd3da1fbf43a217bc78b6f46b153aecb779`, resultado `success`; los cuatro bloques paralelos terminaron correctamente.
+- Allowlist actual: 153 fuentes registradas y 30 idiomas base. La cobertura exacta de locales regionales continúa siendo parcial; 18 de 67 variantes tienen fuentes exactas declaradas en el registro.
+- Adquisición efectiva: run `48076953236` terminó `success`; sus logs registran 152/152 fuentes iniciadas y completadas, 152 validadas, cero fallos de adquisición, presencia de los 30 idiomas y 1.746.093 puntos de código muestreados.
+- Entrenamiento estadístico, neuronal y especialista: el mismo run terminó `success` y reportó los tres motores ejecutados para 30 idiomas, 1.884 registros estadísticos, 60.676 ejemplos neuronales y 1.824 documentos de preentrenamiento especialista. Son métricas internas del runtime, no validación lingüística independiente.
+- Corrección de telemetría: el informe de ese run transmitió `worksTrained: 0` aunque la adquisición había validado 152 fuentes. El commit `07151dd3` corrige la propagación de `authorizedSourceCount`, `worksTrained`, `sourcesPerLanguage` y `totalSampledCodePoints`, con pruebas de regresión. El valor corregido aún debe confirmarse en el siguiente ciclo de entrenamiento.
+- Persistencia privada: el intento de escritura remota recibió HTTP 401 (`remote-push-http-401`). El fallback guardó un bundle cifrado de 50.411.196 bytes en Actions Cache y verificó su recuperación; esto no equivale a almacenamiento privado duradero.
+- El entrenamiento siguiente (`48082535729`) está pendiente detrás de una ejecución anterior (`48080135699`) que sigue marcada `in_progress` sin nuevas actualizaciones desde `14:20:43Z`. No se debe afirmar que el nuevo ciclo ya se ejecutó.
+- Cobertura de las 97 variantes: parcial; 18/67 variantes regionales tienen fuentes exactas. No se declara entrenamiento independiente ni aceptación de las 67 variantes.
 - El motor neuronal sigue siendo un predictor contextual propio de siguiente punto de código; no es un LLM ni demuestra comprensión general.
 - Los perfiles especialistas son señales distributivas autosupervisadas, no análisis lingüísticos revisados. Las capas sin recursos exactos deben abstenerse.
 - No existe validación gold independiente acreditada por esta entrega.
@@ -142,10 +144,15 @@ La adquisición concurrente sigue aislando únicamente fallos transitorios agota
 
 La suite detectó que una aserción aún esperaba el nombre del entrenador no cifrado, aunque el comando de producción ya utiliza `train-encrypted-approved-literature-runtime30.mjs`. Se actualizó la prueba para exigir el punto de entrada cifrado correcto. El cambio de prueba no altera el flujo de datos ni la política de corpus. La validación de CI del commit actualizado sigue pendiente.
 
-## Corte de ejecución en Methos48/desarrollo — 2026-12-07
+## Corte de ejecución en Methos48/desarrollo — 2026-12-08
 
-- Workflow de entrenamiento privado: `.github/workflows/runtime30-authorized-training.yml`, ID `444052514`, activo y configurado como `workflow_dispatch`.
-- Historial del repositorio en el corte inspeccionado: 49 ejecuciones; ninguna corresponde al workflow de entrenamiento privado. No hay evidencia de adquisición real ni de un nuevo entrenamiento estadístico, neuronal o especialista en este repositorio.
-- La CI `47913957113` sobre el commit `9d80b106e8ac0084b9c039a28930091f9eb0f3be` terminó en `success`: build/typecheck y 554 pruebas, 0 fallidas. Es una validación de código; no ejecutó el ciclo de entrenamiento.
-- El ciclo de entrenamiento requiere `RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN` y `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`. No se han inspeccionado ni confirmado los valores de esos secretos. La acción de GitHub disponible en esta sesión no permite iniciar `workflow_dispatch`; por tanto, no se declara adquisición, entrenamiento, checkpoint nuevo ni persistencia/recuperación.
-- Las 141 entradas siguen siendo el inventario de allowlist, no datos adquiridos en esta sesión. La matriz de locale exacto debe mantenerse separada del entrenamiento real y de la evaluación por variante.
+- Workflow: `.github/workflows/runtime30-authorized-training.yml`, ID `444052514`, con disparadores `push` selectivo a `main` y `workflow_dispatch`.
+- Último commit inspeccionado: `07151dd3da1fbf43a217bc78b6f46b153aecb779` en `main`.
+- CI de ese commit: run `48082535893`, `success`; los cuatro bloques (registro, corpus/evaluación, motores/integración y especialistas/checkpoints) aprobaron.
+- Último ciclo de adquisición y entrenamiento completo: run `48076953236`, `success`; 152 fuentes adquiridas y validadas, cero fallos de adquisición, 30 idiomas y 1.746.093 puntos de código muestreados. Los motores estadístico, neuronal y especialista ejecutaron su ciclo y generaron checkpoints.
+- El resumen de ese ciclo perdió el contador `worksTrained` por una omisión en la cadena de retorno. `07151dd3` corrige el flujo de métricas y añade regresiones; falta confirmar los contadores corregidos con una nueva ejecución.
+- El destino remoto privado devolvió HTTP 401. El fallback de Actions Cache verificó el round-trip del bundle cifrado, pero la caché no debe confundirse con persistencia privada duradera.
+- El siguiente ciclo (`48082535729`) quedó `pending` por la concurrencia `cancel-in-progress: false`, detrás de `48080135699`, que permanece `in_progress` sin actualizar desde `2026-12-08T14:20:43Z`. No se declara un nuevo entrenamiento completado hasta que el workflow en cola arranque y termine.
+- Para resolver el HTTP 401, el propietario debe reemplazar `RUNTIME30_CHECKPOINT_STORE_TOKEN` en los secretos de Actions por un token fine-grained válido, limitado al repositorio privado de checkpoints, con permiso `Contents: Read and write` y acceso a ese repositorio. El endpoint debe apuntar a `Methos48/runtime30-private-checkpoints`; no se deben compartir tokens ni claves en el chat. La clave `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` debe seguir siendo Base64 de exactamente 32 bytes.
+- Las 153 entradas del registro son metadatos de fuentes autorizadas, no 153 fuentes adquiridas. El catálogo turco contiene solo dos fuentes; ampliar esa cobertura requiere nuevas obras CC0/dominio público verificadas individualmente.
+- No existe validación Gold independiente acreditada. El holdout interno del mismo texto y las pruebas sintéticas no sustituyen revisión humana independiente.
