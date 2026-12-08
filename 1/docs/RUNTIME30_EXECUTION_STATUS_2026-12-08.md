@@ -590,7 +590,7 @@ Esta actualización prevalece sobre los estados anteriores para la ejecución ac
 
 - Run `48085364730`, commit `bab3dbb7c90535567ef43aac97a0a1fd0623b104`: **success**, cuatro bloques de verificación completados.
 - Run `48085595049`, commit `9193db39ed046ec4347165570cf66b92982b98e3`: verificación de los cuatro bloques iniciada; al último sondeo, dos bloques habían terminado correctamente y dos seguían ejecutándose.
-- Run `48085613111`, commit `c2cfee0e42bd5934dab1e970d0c6f06430d17647`: en cola al último sondeo.
+- Run `48085613111`, commit `c2cfee0e42bd5934dab1e970d0c6f06430d17647`: **success**, los cuatro bloques de verificación completados.
 - No se han modificado scripts, motores ni allowlist durante el entrenamiento activo; las nuevas revisiones de corpus son documentación de candidatos, no activaciones.
 
 ### Entrenamiento autorizado
@@ -614,3 +614,14 @@ El destino remoto privado de checkpoints devolvió HTTP 401 en la ejecución ant
 ### Métricas pendientes para cierre
 
 Esperar el resultado final del run activo y comprobar: fuentes autorizadas adquiridas/rechazadas/fallidas por idioma, obras efectivamente procesadas, puntos de código consumidos por motor, salidas estadísticas/neuronales/especializadas, checkpoint cifrado y recuperable, persistencia, y ausencia de salida en texto plano. Mantener separada la validación Gold humana independiente, que continúa sin acreditación.
+
+
+## Sondeo posterior — 2026-12-08 14:50 UTC
+
+- HEAD de `main`: `3449f9a239935b72aef8fa0589c933bdc82c6101`.
+- Verificación `48085613111` (`c2cfee0`): **success**.
+- Verificación de HEAD `48085830973` (`3449f9a`): `in_progress`; los cuatro jobs siguen activos al sondeo, sin conclusiones fallidas.
+- Entrenamiento `48082535729` (`07151dd`): `in_progress`; paso 11/13 continúa activo desde el inicio de la ejecución a las 14:32 UTC. Pasos 12–13 pendientes. El estado actualizado del run no ha cambiado desde 14:37 UTC.
+- El endpoint de logs del job devuelve `BlobNotFound` (404) repetidamente mientras el job permanece activo; no se puede inspeccionar el progreso interno ni atribuir una causa concreta. Esto no demuestra por sí solo que el proceso esté bloqueado.
+- La siguiente ejecución de entrenamiento `48084569043` permanece `pending` por la concurrencia secuencial configurada. No se ha iniciado una ejecución paralela.
+- Se inspeccionó el código del ciclo: adquisición de fuentes con pool acotado a cuatro, progreso JSON por fuente, validación runtime y entrenamiento estadístico/neural/especializado con el preentrenamiento especializado ejecutándose en paralelo con el neural. No se cambia este pipeline sin un fallo reproducible o métricas finales que justifiquen una modificación.
