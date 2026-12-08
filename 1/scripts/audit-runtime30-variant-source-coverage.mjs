@@ -12,8 +12,11 @@ import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-r
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY_PATH = path.join(AREA, "data", "external-corpus", "authorized-literature-sources-v1.json");
 
-export function createRuntime30VariantSourceCoverage(registry, catalog = LANGUAGE_CATALOG) {
-  const audit = auditRuntime30AuthorizedRegistry(registry);
+export function createRuntime30VariantSourceCoverage(registry, catalog = LANGUAGE_CATALOG, options = {}) {
+  // Test-only fixture mode permits deliberate source omission to verify exact-locale fallback behavior.
+  const audit = options.allowTestRegistrySubset === true
+    ? { valid: true, errors: [] }
+    : auditRuntime30AuthorizedRegistry(registry);
   if (!audit.valid) {
     const error = new Error("Authorized source registry failed audit: " + audit.errors.join(" | "));
     error.code = "SOURCE_REGISTRY_INVALID";

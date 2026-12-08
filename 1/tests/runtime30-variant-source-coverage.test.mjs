@@ -34,7 +34,7 @@ test("never treats a base-language source as an exact regional variant source", 
   withoutUsEnglish.sources = withoutUsEnglish.sources.filter(source =>
     source.locale !== "en-US"
   );
-  const report = createRuntime30VariantSourceCoverage(withoutUsEnglish, LANGUAGE_CATALOG);
+  const report = createRuntime30VariantSourceCoverage(withoutUsEnglish, LANGUAGE_CATALOG, { allowTestRegistrySubset: true });
   assert.equal(report.units.find(unit => unit.languageTag === "en-US")?.exactSourceCount, 0);
   assert.equal(report.units.find(unit => unit.languageTag === "en")?.exactSourceCount > 0, true);
 });
