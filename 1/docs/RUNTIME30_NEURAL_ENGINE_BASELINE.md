@@ -124,3 +124,8 @@ La ejecución de entrenamiento real [#47754018866](https://github.com/jmpixelapp
 El checkpoint y el bundle de esa ejecución fueron temporales y se eliminaron al terminar el runner. Esta evidencia no acredita persistencia durable ni que el último ciclo de entrenamiento actualmente en curso haya terminado.
 
 El commit `03e413c789cf08f051c8876289762653e253921d` amplió la prueba de contrato del bundle para solicitar las 11 capas (ortografía, morfología, sintaxis, semántica, relaciones gramaticales, relaciones semánticas, pragmática, modismos, pragmática cultural, ambigüedad e integración) en los 97 tags catalogados. La ejecución de regresión [#47774578761](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47774578761) terminó en éxito. Esta es cobertura técnica con fixtures sintéticos: confirma el contrato y la orquestación de motores, no la calidad lingüística de cada tag ni 97 modelos entrenados por separado.
+
+
+## Presupuesto neuronal multilingüe ampliado — 2026-12-08
+
+El presupuesto inicial de selección neuronal se amplió de 40.000 a 80.000 puntos de código por ciclo, con asignación equilibrada por idioma y fuente; el holdout diagnóstico interno se amplió de 12.000 a 20.000 puntos de código. El límite acumulado de 2.000.000 de ejemplos y el vocabulario máximo no cambian. El informe privado registra ambos presupuestos y pasa a schema `1.16.0`. Esta ampliación busca aumentar la exposición contextual de los 30 idiomas sin confundir predicción de siguiente grafema con comprensión semántica. El holdout sigue siendo interno a las obras adquiridas, no es gold independiente ni una evaluación de comprensión humana.
