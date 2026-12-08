@@ -224,12 +224,17 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
  */
 export function trainRuntime30SpecialistCorpusProfiles(
   documents: readonly Runtime30SpecialistTrainingDocument[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  requestedLayers: readonly Runtime30SpecialistTrainingLayer[] = RUNTIME30_SPECIALIST_TRAINING_LAYERS
 ): Runtime30SpecialistCorpusTrainingResult {
   const throwIfAborted = (): void => {
     if (signal?.aborted) throw Object.assign(new Error("Specialist corpus pretraining was cancelled."), { code: "ENGINE_ABORTED" });
   };
   throwIfAborted();
+  if (!Array.isArray(requestedLayers) || requestedLayers.some(layer => !RUNTIME30_SPECIALIST_TRAINING_LAYERS.includes(layer))) {
+    throw new TypeError("Specialist pretraining requestedLayers must contain only known specialist layers.");
+  }
+  const activeLayers = new Set(requestedLayers);
   if (!Array.isArray(documents) || documents.length === 0) {
     throw new TypeError("Specialist pretraining requires non-empty approved training documents.");
   }
@@ -281,6 +286,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
       if (tokens.length === 0) continue;
       language.tokenCount += tokens.length;
 
+      if (activeLayers.has("morphology")) {
       // Morphology: recurring character prefixes/suffixes as unlabelled candidates.
       for (const token of tokens) {
         throwIfAborted();
@@ -301,6 +307,8 @@ export function trainRuntime30SpecialistCorpusProfiles(
         }
       }
 
+      }
+      if (activeLayers.has("syntax")) {
       // Syntax: sentence-length and position patterns, plus local word order.
       observe(language, "syntax", "sentence-length:" + Math.min(32, tokens.length), documentId);
       observe(language, "syntax", "sentence-initial:" + tokens[0], documentId);
@@ -309,6 +317,8 @@ export function trainRuntime30SpecialistCorpusProfiles(
         observe(language, "syntax", "adjacent:" + tokens[index] + ">" + tokens[index + 1], documentId);
       }
 
+      }
+      if (activeLayers.has("grammatical-relations")) {
       // Grammatical relations: directional distance-bounded co-occurrence hypotheses.
       for (let left = 0; left < tokens.length; left++) {
         for (let distance = 1; distance <= 3 && left + distance < tokens.length; distance++) {
@@ -317,6 +327,8 @@ export function trainRuntime30SpecialistCorpusProfiles(
         }
       }
 
+      }
+      if (activeLayers.has("semantics")) {
       // Semantics: sentence-local distributional co-occurrence.
       const unique = [...new Set(tokens)].slice(0, 80);
       for (let left = 0; left < unique.length; left++) {
@@ -327,6 +339,8 @@ export function trainRuntime30SpecialistCorpusProfiles(
         }
       }
 
+      }
+      if (activeLayers.has("semantic-relations")) {
       // Semantic relations: ordered co-occurrence with a bounded positional cue.
       for (let left = 0; left < tokens.length; left++) {
         for (let right = left + 1; right < Math.min(tokens.length, left + 5); right++) {
@@ -335,18 +349,27 @@ export function trainRuntime30SpecialistCorpusProfiles(
         }
       }
 
+      }
+      if (activeLayers.has("pragmatics") || activeLayers.has("cultural-pragmatics")) {
       // Pragmatics: observed sentence boundaries and punctuation contexts only.
       const first = tokens[0] ?? "";
       const last = tokens[tokens.length - 1] ?? "";
       const ending = /[?؟]/u.test(sentence) ? "question" :
         /[!！]/u.test(sentence) ? "exclamation" :
         /[…]/u.test(sentence) ? "ellipsis" : "statement-or-unmarked";
-      observe(language, "pragmatics", "opening:" + first, documentId);
-      observe(language, "pragmatics", "closing:" + last + ":" + ending, documentId);
+      if (activeLayers.has("pragmatics")) {
+        observe(language, "pragmatics", "opening:" + first, documentId);
+        observe(language, "pragmatics", "closing:" + last + ":" + ending, documentId);
+      }
       // Locale-conditioned distributional cues are candidates only; they do not
       // encode or assert a cultural norm, stereotype or community-wide meaning.
-      observe(language, "cultural-pragmatics", "locale-context:" + first + ":" + last + ":" + ending, documentId);
+      if (activeLayers.has("cultural-pragmatics")) {
+        observe(language, "cultural-pragmatics", "locale-context:" + first + ":" + last + ":" + ending, documentId);
+      }
+      }
 
+      }
+      if (activeLayers.has("idioms")) {
       // Idioms: repeated contiguous multi-token sequences, without assigning idiomatic meaning.
       for (let width = 2; width <= 4 && width <= tokens.length; width++) {
         for (let index = 0; index + width <= tokens.length; index++) {
@@ -354,12 +377,15 @@ export function trainRuntime30SpecialistCorpusProfiles(
         }
       }
 
+      }
+      if (activeLayers.has("ambiguity")) {
       // Ambiguity: same surface form observed with distinct left/right contexts.
       for (let index = 0; index < tokens.length; index++) {
         const token = tokens[index] ?? "";
         const left = tokens[index - 1] ?? "^";
         const right = tokens[index + 1] ?? "$";
         observe(language, "ambiguity", "context:" + token + ":" + left + ":" + right, documentId);
+      }
       }
     }
   }
