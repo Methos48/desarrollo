@@ -96,6 +96,8 @@ export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=30000
  let requested;
  if(/^\d+(?:\.\d+)?$/u.test(normalized)){
   requested=Number(normalized)*1000;
+ }else if(/^[+-]\d+(?:\.\d+)?$/u.test(normalized)){
+  return null;
  }else{
   const timestamp=Date.parse(normalized);
   if(!Number.isFinite(timestamp))return null;
