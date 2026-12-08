@@ -508,6 +508,35 @@ test("quarantines exhausted network and TLS retry failures without discarding su
   {sourceId:"source-tls",languageBase:"es",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
  ]);
 });
+test("aborts already-running source downloads after a permanent acquisition failure",async()=>{
+ const sources=[
+  {sourceId:"source-fatal",languageBase:"en"},
+  {sourceId:"source-in-flight",languageBase:"es"},
+  {sourceId:"source-not-started",languageBase:"fr"},
+ ];
+ const started=[];
+ let inFlightSignal;
+ const result=mapSourcesWithConcurrency(sources,2,async source=>{
+  started.push(source.sourceId);
+  if(source.sourceId==="source-fatal"){
+   await Promise.resolve();
+   throw Object.assign(new Error("source integrity failure"),{code:"SOURCE_HASH_MISMATCH"});
+  }
+  if(source.sourceId==="source-in-flight"){
+   return await new Promise((resolve,reject)=>{
+    inFlightSignal=arguments;
+    const signal=arguments[0];
+    if(signal.aborted)return reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+    signal.addEventListener("abort",()=>reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"})),{once:true});
+   });
+  }
+  return source.sourceId;
+ });
+ await assert.rejects(()=>result,{code:"SOURCE_HASH_MISMATCH"});
+ assert.deepEqual(started,["source-fatal","source-in-flight"]);
+ assert.ok(inFlightSignal,"the in-flight source worker must receive the internal cancellation signal");
+});
+
 test("does not quarantine permanent or non-HTTP source acquisition failures",async()=>{
  const sources=[
   {sourceId:"source-a",languageBase:"en"},
