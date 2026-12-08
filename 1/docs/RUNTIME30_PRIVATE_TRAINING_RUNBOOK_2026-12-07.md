@@ -309,3 +309,11 @@ Commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` en `main`:
 3. Configurar por el propietario el acceso válido de escritura al repositorio privado de checkpoints; no compartir tokens ni claves en conversaciones.
 4. Ejecutar evaluación independiente humana por dimensión e idioma. Las pruebas sintéticas y las métricas internas no sustituyen esta certificación.
 5. Aumentar corpus narrativo de idiomas con baja diversidad de obras (especialmente turco e indonesio) antes de declarar comprensión equivalente entre los 30 idiomas.
+
+
+### Ajuste de prueba después del commit de resiliencia — 2026-12-08
+
+- La primera verificación del commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` detectó una aserción desactualizada en la prueba del fallback Wikimedia: el código ya hacía seis intentos, pero esa prueba todavía esperaba cuatro. No fue un fallo de adquisición ni del semáforo OCR.
+- Se corrigió la expectativa en el commit `0da909b7b7d8357228ac64e375b65af03b6b93c5`; el test ahora exige seis intentos acotados antes del fallback curl.
+- Verificación de la versión corregida: run `48090268502`, pendiente al último sondeo. La verificación intermedia `48090111732` corresponde al commit documental anterior a esa corrección.
+- El entrenamiento del commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d`, run `48090011399`, ya superó auditoría de allowlist, build y pruebas de motores; está en el paso 11 de adquisición, entrenamiento y checkpoint. Los logs del job activo aún no están disponibles.
