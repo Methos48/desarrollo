@@ -8,7 +8,6 @@ on:
       - "1/package-lock.json"
       - "1/src/**"
       - "1/scripts/**"
-      - "1/tests/**"
       - "1/data/external-corpus/**"
       - ".github/workflows/runtime30-authorized-training.yml"
   workflow_dispatch:
@@ -29,9 +28,10 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
-  # A newer main commit supersedes stale acquisition runs. The encrypted Actions
-  # cache is restored by prefix, so completed checkpoints survive cancellation.
-  cancel-in-progress: true
+  # Keep the active acquisition/training cycle running while newer main commits
+  # queue the next cycle. This prevents unrelated implementation changes from
+  # repeatedly cancelling expensive corpus acquisition and model updates.
+  cancel-in-progress: false
 
 jobs:
   verify-and-train:
