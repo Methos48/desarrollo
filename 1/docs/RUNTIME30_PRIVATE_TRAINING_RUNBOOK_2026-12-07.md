@@ -156,3 +156,8 @@ La suite detectó que una aserción aún esperaba el nombre del entrenador no ci
 - Para resolver el HTTP 401, el propietario debe reemplazar `RUNTIME30_CHECKPOINT_STORE_TOKEN` en los secretos de Actions por un token fine-grained válido, limitado al repositorio privado de checkpoints, con permiso `Contents: Read and write` y acceso a ese repositorio. El endpoint debe apuntar a `Methos48/runtime30-private-checkpoints`; no se deben compartir tokens ni claves en el chat. La clave `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` debe seguir siendo Base64 de exactamente 32 bytes.
 - Las 153 entradas del registro son metadatos de fuentes autorizadas, no 153 fuentes adquiridas. El catálogo turco contiene solo dos fuentes; ampliar esa cobertura requiere nuevas obras CC0/dominio público verificadas individualmente.
 - No existe validación Gold independiente acreditada. El holdout interno del mismo texto y las pruebas sintéticas no sustituyen revisión humana independiente.
+
+
+## Revisión adicional de corpus turcos — 2026-12-08
+
+Se documentó una revisión de HPLT 3.0 tur_Latn y MaCoCu-tr 1.0/2.0 en [RUNTIME30_TURKISH_CORPUS_SOURCE_REVIEW_2026-12-08.md](RUNTIME30_TURKISH_CORPUS_SOURCE_REVIEW_2026-12-08.md). HPLT 3.0 declara CC0 para el empaquetado, pero advierte que no posee los textos subyacentes y expone anotaciones PII; por ello queda como candidato no incorporado hasta revisión de derechos y filtro PII verificable. MaCoCu-tr 1.0 declara CC0 y ausencia de datos personales, pero requiere formulario de distribución y no ha sido adquirido. MaCoCu-tr 2.0 declara datos personales y queda excluido hasta revisión específica. El registro turco activo permanece en dos fuentes; no se infla su cobertura con candidatos no adquiridos.
