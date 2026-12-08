@@ -223,3 +223,48 @@ El evento `training-summary-ready` del mismo job registró:
 ### Límite de la evidencia
 
 Este ciclo prueba adquisición y procesamiento real de las fuentes enumeradas, entrenamiento técnico de los motores y verificación del bundle. No prueba comprensión humana independiente: `independentGoldValidation=false`. El muestreo por idioma también es una cota de muestra de este ciclo, no una afirmación de que cada fuente completa haya entrado al entrenamiento. El nuevo ciclo sobre el commit `fd838570f4f05291e881eb6c911f523701ca699d` es la ejecución [48071849294](https://github.com/Methos48/desarrollo/actions/runs/48071849294), cuyo resultado debe registrarse por separado cuando termine.
+
+
+## Reejecución verificada y estado real del entrenamiento — 2026-12-08 (actualización)
+
+La ejecución privada [48071849294](https://github.com/Methos48/desarrollo/actions/runs/48071849294), commit `fd838570f4f05291e881eb6c911f523701ca699d`, terminó con éxito. El job `verify-and-train` completó los 13 pasos, incluidos build, regresiones de motores/checkpoints, adquisición de corpus, persistencia cifrada y comprobación de ausencia de salidas de entrenamiento en el repositorio.
+
+### Adquisición y separación de datos
+
+El log contiene 152 eventos `source-acquired-and-validated`, que cubren los 30 idiomas. La suma de muestras fue de **599.152 puntos de código**, separados en **449.137 para entrenamiento** y **150.015 para holdout**. La distribución por idioma coincide con la tabla de adquisición anterior: 20.000 puntos aproximadamente por idioma, con pequeñas diferencias debidas a límites por fuente y caracteres Unicode.
+
+La adquisición fue real y verificable; no significa que las 152 fuentes completas se incorporaran al ajuste de parámetros en este ciclo.
+
+### Resultado de los motores: checkpoint reutilizado, sin delta nuevo
+
+El evento `training-summary-ready` informa:
+
+- 30 idiomas en el bundle de motores.
+- 1.824 registros/documentos disponibles en el checkpoint del especialista.
+- Motor estadístico: `reused-unchanged-checkpoint`; 0 fuentes nuevas.
+- Motor neuronal: `reused-unchanged-checkpoint`; 0 fuentes nuevas y 0 puntos de código adicionales usados en esta actualización. El checkpoint conservó 41.788 ejemplos acumulados.
+- Especialista: `reused-unchanged-checkpoint`; no ejecutó nuevo preentrenamiento de corpus en esta actualización.
+- `independentGoldValidation=false`.
+
+La causa funcional del resultado sin delta es que el entrenador evita volver a entrenar los mismos identificadores de fuente que ya figuran en el checkpoint. Volver a descargar y validar una fuente ya conocida no la convierte en una fuente nueva. Para producir entrenamiento incremental real hacen falta nuevas fuentes CC0/dominio público verificadas, o una política de reentrenamiento de versiones de fuente que detecte cambios de contenido sin duplicar ejemplos.
+
+Por tanto, **esta ejecución no se contabiliza como nuevo entrenamiento incremental**, aunque sí como adquisición y validación repetida de las 152 fuentes y como verificación de la integridad del bundle existente.
+
+### Persistencia privada y bloqueo pendiente
+
+El checkpoint cifrado se guardó y recuperó con round-trip verificado en la caché cifrada de GitHub Actions: AES-256-GCM, 37.769.317 bytes y `plaintextCheckpointPersisted=false`. La escritura en el repositorio privado remoto volvió a fallar con HTTP 401; la caché de Actions funcionó como fallback.
+
+Para quitar este bloqueo, el propietario debe corregir el secreto `RUNTIME30_CHECKPOINT_STORE_TOKEN` en GitHub Actions con un token vigente que tenga permiso de lectura/escritura de Contents en el repositorio privado separado configurado en `RUNTIME30_CHECKPOINT_STORE_URL`. No compartir el token por chat. La clave de cifrado debe mantenerse estable para poder recuperar checkpoints previos; no rotarla sin un plan de migración de clave.
+
+### Verificación de integración
+
+La ejecución documental [48073046885](https://github.com/Methos48/desarrollo/actions/runs/48073046885) terminó con los cuatro jobs en `success`: integración morfosintáctica/semántica/pragmática, motores y checkpoints, adquisición/ledger y cobertura del registro de idiomas.
+
+### Próximas acciones técnicas
+
+1. Incorporar nuevas obras CC0/dominio público verificables a los idiomas con menor diversidad o cobertura efectiva; registrar URL, versión, licencia, idioma, hash y trazabilidad antes de permitir su entrenamiento.
+2. Hacer que la detección incremental identifique versiones nuevas por hash de contenido y no solo por `sourceId`, conservando deduplicación y evitando reentrenar material idéntico.
+3. Reanudar entrenamiento de los tres motores cuando existan documentos realmente nuevos y registrar por motor el delta de ejemplos, documentos y parámetros.
+4. Completar evaluación Gold independiente por idioma y dimensión con adjudicación humana competente. No declarar comprensión hasta superar esos criterios.
+
+**Estado:** adquisición de 152 fuentes en 30 idiomas verificada; integración verificada; entrenamiento incremental nuevo en esta reejecución: cero; persistencia remota: bloqueada por HTTP 401; comprensión Gold independiente: pendiente.
