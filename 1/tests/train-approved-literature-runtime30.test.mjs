@@ -65,6 +65,18 @@ async function fakeValidation(_options,dependencies){
   layerCoverage:{morphosyntax:{executedLanguages:0}}
  };
 }
+
+test("streams statistical training chunks on Unicode code-point boundaries",()=>{
+ const points=["A","😀","B","🧠","C","é","D","世界","E"];
+ const textValue=points.join("");
+ const chunks=[];
+ const {forEachRuntime30UnicodeChunk}=await import("../scripts/train-approved-literature-runtime30.mjs");
+ forEachRuntime30UnicodeChunk(textValue,2,chunk=>chunks.push(chunk));
+ assert.deepEqual(chunks,["A😀","B🧠","Cé","D世","界E"]);
+ assert.equal(chunks.map(chunk=>Array.from(chunk).length).reduce((sum,count)=>sum+count,0),points.length);
+ assert.throws(()=>forEachRuntime30UnicodeChunk(textValue,0,()=>{}),{code:"UNICODE_CHUNK_ARGUMENT_INVALID"});
+});
+
 test("caps neural samples evenly by source while preserving each block as a contiguous window",()=>{
  const documents=[];
  for(const sourceId of ["source-a","source-b"]){
