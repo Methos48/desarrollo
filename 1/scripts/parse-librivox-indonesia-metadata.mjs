@@ -50,14 +50,18 @@ function validateRelativeAudioPath(value) {
     invalid("LibriVox metadata contains an unsafe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
   const parts = value.split("/");
-  const directory = parts[0]?.toLowerCase();
-  const knownDirectory = Object.values(LANGUAGE_DIRECTORIES).some(allowed => allowed.has(directory));
-  if (parts.length < 3 ||
-      parts.some(part => part === "" || part === "." || part === "..") ||
-      !parts.at(-1).toLowerCase().endsWith(".mp3") ||
-      !knownDirectory) {
+  if (parts.some(part => part === "" || part === "." || part === "..") ||
+      !parts.at(-1).toLowerCase().endsWith(".mp3")) {
     invalid("LibriVox metadata path is not a safe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
+  const hasArchivePrefix = parts[0].toLowerCase() === "librivox-indonesia";
+  const directoryIndex = hasArchivePrefix ? 1 : 0;
+  if (parts.length < directoryIndex + 2) {
+    invalid("LibriVox metadata path is missing its language directory or audio filename.", "LIBRIVOX_PATH_INVALID");
+  }
+  const directory = parts[directoryIndex].toLowerCase();
+  const knownDirectory = Object.values(LANGUAGE_DIRECTORIES).some(allowed => allowed.has(directory));
+  if (!knownDirectory) invalid("LibriVox metadata path has an unknown language directory.", "LIBRIVOX_PATH_INVALID");
   return directory;
 }
 export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
