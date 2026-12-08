@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
 test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{
@@ -13,6 +13,32 @@ test("approved corpus downloads retry transient server errors with bounded backo
  assert.equal(new TextDecoder().decode(bytes),"approved text");
  assert.equal(calls,3);
  assert.deepEqual(delays,[250,500]);
+});
+
+test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
+ const now=Date.parse("2026-12-08T00:00:00.000Z");
+ assert.equal(resolveRetryAfterMilliseconds("2",now),2000);
+ assert.equal(resolveRetryAfterMilliseconds("Wed, 08 Dec 2026 00:00:05 GMT",now),5000);
+ assert.equal(resolveRetryAfterMilliseconds("120",now),30000);
+ assert.equal(resolveRetryAfterMilliseconds("-1",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("not-a-date",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("0",now),0);
+});
+
+test("transient HTTP retries honor Retry-After but retain bounded fallback backoff",async()=>{
+ let calls=0;const delays=[];
+ const bytes=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","retry-after fixture",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return calls===1
+    ?{ok:false,status:429,headers:{get:name=>name==="retry-after"?"3":null}}
+    :{ok:true,status:200,url:"https://raw.githubusercontent.com/owner/repo/file.txt",arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ });
+ assert.equal(new TextDecoder().decode(bytes),"approved text");
+ assert.equal(calls,2);
+ assert.deepEqual(delays,[3000]);
 });
 
 test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
