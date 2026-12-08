@@ -159,3 +159,30 @@ test("abstains when the requested language is absent from a partial statistical 
  assert.equal(result.evidence[0]?.payload.requestedLanguage.rank,null);
  assert.match(result.evidence[0]?.abstentionReason??"",/absent from the verified statistical profile/);
 });
+
+test("declares base-language fallback for every catalogued regional variant without inventing locale profiles",async()=>{
+ const {LANGUAGE_CATALOG,resolveLanguageTag}=await import("../dist/language-catalog.js");
+ const {profileJson,profileSha256}=makeProfile();
+ const engine=new Runtime30CharacterNgramStatisticalEngine({profileJson,profileSha256});
+ const variants=LANGUAGE_CATALOG.flatMap(language=>language.variants.map(tag=>({tag,base:language.tag})));
+ assert.equal(variants.length,67);
+ for(const variant of variants){
+  const resolution=resolveLanguageTag(variant.tag);
+  assert.equal(resolution.status,"catalogued",variant.tag);
+  assert.equal(resolution.canonicalTag,variant.tag,variant.tag);
+  assert.equal(resolution.baseLanguage,variant.base,variant.tag);
+  const result=await engine.analyze({
+   text:"the quiet garden glows beside the old stone wall",
+   languageTag:variant.tag,
+   requestedLayers:["orthography"],
+  });
+  assert.equal(result.evidence.length,1,variant.tag);
+  const requested=result.evidence[0]?.payload.requestedLanguage;
+  assert.equal(requested.requestedTag,variant.tag,variant.tag);
+  assert.equal(requested.baseLanguage,variant.base,variant.tag);
+  assert.equal(requested.profileTag,variant.base,variant.tag);
+  assert.equal(requested.resolution,"base-language-fallback",variant.tag);
+  assert.equal(requested.localeSpecificProfileUsed,false,variant.tag);
+  assert.equal(result.evidence[0]?.payload.languageAssignmentProduced,false,variant.tag);
+ }
+});
