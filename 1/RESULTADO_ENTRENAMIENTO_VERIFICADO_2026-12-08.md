@@ -161,3 +161,5 @@ El informe privado de entrenamiento ahora incluye `neuralTrainingByLanguage`: po
 La prueba de integración de entrenamiento comprueba 30 filas, orden determinista, valores positivos por idioma y consistencia de la suma. Esto permite detectar si algún idioma quedó sin datos reales en el lote, aunque el registro de fuentes lo enumere.
 
 La política del informe se actualizó para indicar el reparto por idioma y luego por fuente. El dato es cobertura efectiva de muestras de entrenamiento, no una medida de comprensión. La evaluación de siguiente punto de código sigue siendo ortográfica y no sustituye Gold lingüístico independiente.
+
+El contrato del informe se versionó como `runtime30-authorized-literature-training-report/1.14.0` para incluir estos campos sin presentar el formato anterior como si no hubiera cambiado. La prueba de integración valida la nueva versión.
