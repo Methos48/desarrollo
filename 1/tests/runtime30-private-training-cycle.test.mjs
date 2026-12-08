@@ -149,7 +149,7 @@ test("falls back to encrypted Actions cache on private-store authorization failu
     const envelope = encryptRuntime30PrivateCheckpoint(
       new TextEncoder().encode(bundle), config.key, "runtime30-checkpoint-bundle",
     );
-    await writeFile(output.replace(/\\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\\n", { flag: "wx", mode: 0o600 });
+    await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\\n", { flag: "wx", mode: 0o600 });
     return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [] };
   };
   const unauthorized = async () => { throw new Error("Private checkpoint repository verification failed with HTTP 401."); };
