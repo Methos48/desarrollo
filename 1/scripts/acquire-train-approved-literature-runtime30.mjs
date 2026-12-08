@@ -88,6 +88,23 @@ function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
  if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
+/** Parse an upstream Retry-After value without allowing unbounded waits. */
+export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=30000){
+ if(typeof value!=="string"||!Number.isFinite(now)||!Number.isSafeInteger(maximum)||maximum<0)return null;
+ const normalized=value.trim();
+ if(!normalized)return null;
+ let requested;
+ if(/^\\d+(?:\\.\\d+)?$/u.test(normalized)){
+  requested=Number(normalized)*1000;
+ }else{
+  const timestamp=Date.parse(normalized);
+  if(!Number.isFinite(timestamp))return null;
+  requested=Math.max(0,timestamp-now);
+ }
+ if(!Number.isFinite(requested))return null;
+ return Math.min(maximum,Math.max(0,Math.ceil(requested)));
+}
+
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
  safeUrl(url);
  const externalSignal=deps.signal;
@@ -136,7 +153,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
   if(!response.ok){
    const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
    if(retryable&&attempt<maxAttempts-1){
-    await sleep(250*(2**attempt));
+    await sleep(resolveRetryAfterMilliseconds(response.headers?.get?.("retry-after")) ?? Math.min(250*(2**attempt),30000));
     throwIfAborted();
     continue;
    }
