@@ -1,3 +1,5 @@
+> **OBSOLETO PARA EL FLUJO ACTUAL (2026-12-07):** este runbook describe el almacenamiento privado anterior. El workflow activo ahora utiliza el repositorio público existente `Methos48/desarrollo`, `GITHUB_TOKEN` automático y checkpoints JSON sin cifrar en `runtime30-checkpoints/checkpoint-bundle.json`. No configures los tres secretos de almacenamiento descritos aquí. Consulta `RUNTIME30_PUBLIC_CHECKPOINTS_2026-12-07.md`. Los checkpoints son públicamente legibles y permanecen en el historial Git.
+
 # RUNTIME-30 — ejecución privada de entrenamiento y estado técnico
 Fecha: 2026-12-07
 
