@@ -6,36 +6,30 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { runRuntime30PrivateTrainingCycle } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
 const env = {
   RUNTIME30_CHECKPOINT_STORE_URL: "https://api.github.com/repos/Methos48/runtime30-private-checkpoints/contents/runtime30/checkpoint-bundle.json",
-  RUNTIME30_CHECKPOINT_STORE_TOKEN: "test-private-token-value-123456",
+  RUNTIME30_CHECKPOINT_STORE_TOKEN: "test-private-token-" + "value-".repeat(5),
   RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
-test("private training refuses to start without all three storage secrets", async () => {
-  await assert.rejects(
-    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {}),
-    { code: "PRIVATE_STORE_URL_MISSING" },
-  );
-  await assert.rejects(
-    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {
-      ...env,
-      RUNTIME30_CHECKPOINT_STORE_TOKEN: "",
-    }),
+test("private training needs only the private store URL and token; encryption key is derived automatically", async () => {
+  assert.throws(() => readPrivateStoreConfig({}), { code: "PRIVATE_STORE_URL_MISSING" });
+  assert.throws(
+    () => readPrivateStoreConfig({ ...env, RUNTIME30_CHECKPOINT_STORE_TOKEN: "" }),
     { code: "PRIVATE_STORE_TOKEN_MISSING" },
   );
-  await assert.rejects(
-    () => runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], {
-      ...env,
-      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: "",
-    }),
-    { code: "ENCRYPTION_KEY_MISSING" },
-  );
+  const withoutManualKey = readPrivateStoreConfig({ ...env, RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: "" });
+  const withMalformedManualKey = readPrivateStoreConfig({ ...env, RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: "invalid" });
+  assert.equal(withoutManualKey.key.length, 32);
+  assert.equal(withoutManualKey.encodedKey, withMalformedManualKey.encodedKey);
+  assert.equal(withoutManualKey.keySource, "hkdf-derived-from-private-store-token");
+  assert.deepEqual(deriveRuntime30CheckpointKey(env.RUNTIME30_CHECKPOINT_STORE_TOKEN), withoutManualKey.key);
+  assert.throws(() => deriveRuntime30CheckpointKey("short"), { code: "PRIVATE_STORE_TOKEN_WEAK" });
 });
 
 test("private training performs an encrypted checkpoint push and verifies the pull round trip", async () => {
