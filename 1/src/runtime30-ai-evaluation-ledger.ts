@@ -52,7 +52,7 @@ export interface Runtime30AIEvaluationCase {
   readonly sourceClass: Runtime30AIEvaluationSourceClass;
   /** Required structured rights provenance fields when sourceClass is authorized-external. */
   readonly sourceAuthorization?: Runtime30AIExternalSourceAuthorization;
-  /** Two independent pseudonymous reviewers and recorded adjudication; no personal data. */
+  /** Optional double-reviewed human annotation; useful evidence, never a mandatory acceptance gate. */
   readonly humanAnnotation?: {
     readonly reviewerIds: readonly [string, string];
     readonly guidelineVersion: string;
