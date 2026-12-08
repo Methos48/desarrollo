@@ -529,3 +529,14 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - Cambio incluido: `ccc0be9` añade un resumen de muestras neuronales por etiqueta regional exacta. El resumen separa cada locale, cuenta fuentes versionadas distintas una sola vez y registra cantidad de bloques y puntos de código sin exponer texto ni IDs privados. `aacb481` añade pruebas para separación `en-GB`/`en-US`, conteo de fuentes repetidas, Unicode suplementario y rechazo de tags base/no catalogados o documentos inválidos.
 - La prueba pasa en CI. El resumen se produce cuando el ciclo privado de entrenamiento se ejecute; esta CI no adquiere corpus ni genera checkpoints.
 - Continúa pendiente ejecutar `RUNTIME-30 authorized private training` mediante `workflow_dispatch` con el almacén privado y las claves configuradas. No hay evidencia nueva de adquisición ni entrenamiento real en esta sesión.
+
+
+## Continuación técnica — tokenización contextual determinista de escrituras sin espacios
+
+- Commit de implementación: `5b3e6d33cc52e5bdd6dfa26d6384f4b5adc2ffe7`.
+- Commit de regresiones: `e7dae7fb249358373e1f662afe793435901ffaab`.
+- El preentrenamiento especialista ya no reduce chino, japonés y tailandés a puntos de código aislados. Usa bigramas de caracteres solapados, conserva las marcas combinantes junto al carácter base y corta secuencias en límites de puntuación/espacio.
+- La estrategia queda identificada como `project-deterministic-script-character-ngrams`; no se presenta como segmentación de palabras ni como analizador morfológico validado.
+- Se elevó el esquema de perfiles especialistas a `runtime30-specialist-corpus-pretraining/1.5.0`.
+- Las regresiones cubren los 30 idiomas, las tres escrituras sin espacios, las vocales combinantes tailandesas y la nueva estrategia declarada.
+- Verificación de estos commits: workflow #291/#292 pendiente al momento de esta actualización. No declarar las pruebas aprobadas hasta que finalicen.
