@@ -78,6 +78,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     mode: "initial-private-checkpoint",
     encrypted: true,
     encryption: "AES-256-GCM",
+    keyDerivation: "configured-encryption-secret",
     destinationPrivacyVerifiedByStore: true,
     persisted: true,
     roundTripVerified: true,
