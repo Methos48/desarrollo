@@ -580,3 +580,37 @@ La validación CI se debe considerar pendiente hasta que el workflow asociado a 
 ## Corrección de regresiones CI — 2026-12-08
 
 La verificación del commit `b85038a1298ef559f4babf269fd66afda9392b16` compiló correctamente y pasó la suite de 247 pruebas de integración, pero detectó dos expectativas antiguas en `language-semantic-context.test.mjs` que todavía declaraban `complete` cuando no había ninguna coincidencia semántica. Esto contradice la corrección previa: cero ocurrencias revisadas debe ser `partial`, no cobertura completa. Se actualizaron únicamente esas dos expectativas; no se debilitó la condición de producción. La nueva ejecución CI debe confirmar el arreglo antes de marcarlo validado.
+
+
+## Seguimiento operativo — 2026-12-08 (HEAD `c2cfee0e42bd5934dab1e970d0c6f06430d17647`)
+
+Esta actualización prevalece sobre los estados anteriores para la ejecución actual.
+
+### Verificación paralela
+
+- Run `48085364730`, commit `bab3dbb7c90535567ef43aac97a0a1fd0623b104`: **success**, cuatro bloques de verificación completados.
+- Run `48085595049`, commit `9193db39ed046ec4347165570cf66b92982b98e3`: verificación de los cuatro bloques iniciada; al último sondeo, dos bloques habían terminado correctamente y dos seguían ejecutándose.
+- Run `48085613111`, commit `c2cfee0e42bd5934dab1e970d0c6f06430d17647`: en cola al último sondeo.
+- No se han modificado scripts, motores ni allowlist durante el entrenamiento activo; las nuevas revisiones de corpus son documentación de candidatos, no activaciones.
+
+### Entrenamiento autorizado
+
+- Run `48082535729`, SHA `07151dd3da1fbf43a217bc78b6f46b153aecb779`, job `147538311371`: sigue `in_progress`.
+- Pasos 1–10 completados correctamente, incluyendo auditoría de allowlist, build, pruebas, OCR, ciclo de checkpoint cifrado y restauración de caché.
+- Paso 11/13 — adquisición de corpus aprobado, reanudación de motores y persistencia de checkpoint — continúa `in_progress`.
+- Pasos 12 y 13 aún pendientes. No hay artefactos publicados. La API de logs del job devuelve `BlobNotFound` mientras sigue activo; no se infiere un error de adquisición ni se inventan métricas.
+- Run posterior `48084569043`, SHA `cda9379161d0897ee5939c41b77fd95dc2c9944c`, sigue `pending` detrás del grupo de concurrencia de entrenamiento. No iniciar otra ejecución ni cambiar el pipeline mientras el run activo consume la allowlist.
+
+### Fuentes candidatas nuevas
+
+- LibriVox-Indonesia: revisión dedicada; CC0 declarado por MDC, pero privacidad upstream incompleta. Fuera de allowlist; no descargado ni entrenado.
+- PleIAs Common Corpus: revisión dedicada. La ficha describe 2,27T tokens, metadatos documentales de licencia/procedencia y cobertura de 33 idiomas con más de mil millones de tokens. El conjunto contiene derechos heterogéneos y el propio README permite filtrar licencias distintas; no es CC0 íntegro. Solo se podrá considerar una selección por documento con licencia CC0-1.0 o dominio público verificable, idioma, procedencia y privacidad auditados. No descargado, no incorporado ni entrenado.
+- Estas revisiones no incrementan el recuento de fuentes activas ni el de obras adquiridas.
+
+### Bloqueo operativo restante
+
+El destino remoto privado de checkpoints devolvió HTTP 401 en la ejecución anterior. El bundle cifrado en Actions Cache es un fallback temporal, no persistencia privada duradera. El propietario debe corregir el secreto de acceso al almacén privado según `RUNTIME30_CHECKPOINT_SECRET_SETUP.md`; nunca compartir tokens o claves en el chat.
+
+### Métricas pendientes para cierre
+
+Esperar el resultado final del run activo y comprobar: fuentes autorizadas adquiridas/rechazadas/fallidas por idioma, obras efectivamente procesadas, puntos de código consumidos por motor, salidas estadísticas/neuronales/especializadas, checkpoint cifrado y recuperable, persistencia, y ausencia de salida en texto plano. Mantener separada la validación Gold humana independiente, que continúa sin acreditación.
