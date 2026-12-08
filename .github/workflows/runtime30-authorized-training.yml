@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/runtime30-authorized-training.yml"
       - "1/package.json"
       - "1/package-lock.json"
       - "1/src/**"
@@ -28,7 +27,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime30-authorized-training-${{ github.ref }}-${{ github.run_id }}
+  group: runtime30-authorized-training-${{ github.ref }}
   # Long corpus downloads and model training must not be killed by routine pushes.
   cancel-in-progress: false
 
