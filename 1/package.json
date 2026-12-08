@@ -202,7 +202,7 @@
     "verify:approved-literature-runtime30": "npm run audit:runtime30-authorized-registry && npm run build && node --test tests/acquire-train-approved-literature-runtime30.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/train-encrypted-approved-literature-runtime30.test.mjs tests/external-corpus-policy-hard-stop.test.mjs tests/project-external-corpus-authorization.test.mjs tests/runtime-30-human-validation-intake.test.mjs",
     "validate:approved-literature-runtime30": "npm run audit:runtime30-authorized-registry && npm run build && node scripts/acquire-train-approved-literature-runtime30.mjs",
     "train:approved-literature-runtime30": "npm run audit:runtime30-authorized-registry && npm run build && node scripts/train-encrypted-approved-literature-runtime30.mjs",
-    "test:runtime30:engines": "npm run build && node --test tests/runtime30-neural-engine.test.mjs tests/runtime30-statistical-engine.test.mjs tests/runtime30-language-specialist-engine.test.mjs tests/runtime30-specialist-corpus-training.test.mjs tests/runtime30-multi-engine-orchestrator.test.mjs tests/runtime30-engine-bundle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs tests/runtime30-private-training-cycle.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/runtime30-variant-neural-budget.test.mjs tests/runtime30-training-worker.test.mjs",
+    "test:runtime30:engines": "npm run build && node --test tests/runtime30-neural-engine.test.mjs tests/runtime30-statistical-engine.test.mjs tests/runtime30-language-specialist-engine.test.mjs tests/runtime30-specialist-corpus-training.test.mjs tests/runtime30-multi-engine-orchestrator.test.mjs tests/runtime30-engine-bundle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs tests/runtime30-private-training-cycle.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/runtime30-variant-neural-budget.test.mjs tests/runtime30-training-worker.test.mjs tests/runtime30-private-training-preflight.test.mjs",
     "discover:common-voice-cc0": "npm run build && node scripts/discover-common-voice-cc0-candidates.mjs --check",
     "test:common-voice-discovery": "node --test tests/common-voice-discovery.test.mjs",
     "discover:common-voice-spontaneous-cc0": "npm run build && node scripts/discover-common-voice-spontaneous-cc0-candidates.mjs --check",
@@ -210,7 +210,8 @@
     "audit:runtime30-authorized-registry": "node scripts/audit-runtime30-authorized-registry.mjs && node --test tests/runtime30-authorized-registry-audit.test.mjs",
     "verify:runtime30-all": "npm run audit:runtime30-authorized-registry && npm run audit:runtime30-variant-source-coverage && npm run build && npm run test:runtime30:engines && npm run test:common-voice-discovery && npm run test:common-voice-spontaneous-discovery && npm run verify:runtime-30 && npm run verify:approved-literature-runtime30 && npm run test:runtime30-variant-source-coverage && node --test tests/runtime30-ai-evaluation-ledger.test.mjs",
     "audit:runtime30-variant-source-coverage": "npm run build && node scripts/audit-runtime30-variant-source-coverage.mjs",
-    "test:runtime30-variant-source-coverage": "npm run build && node --test tests/runtime30-variant-source-coverage.test.mjs"
+    "test:runtime30-variant-source-coverage": "npm run build && node --test tests/runtime30-variant-source-coverage.test.mjs",
+    "preflight:runtime30-private-training": "node scripts/preflight-runtime30-private-training.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.19.3",
