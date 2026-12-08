@@ -28,10 +28,9 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
-  # Keep the active acquisition/training cycle running while newer main commits
-  # queue the next cycle. This prevents unrelated implementation changes from
-  # repeatedly cancelling expensive corpus acquisition and model updates.
-  cancel-in-progress: false
+  # A newer main training cycle supersedes a stale runner and its queued duplicate.
+  # Checkpoints are persisted only after encryption and round-trip verification.
+  cancel-in-progress: true
 
 jobs:
   verify-and-train:
