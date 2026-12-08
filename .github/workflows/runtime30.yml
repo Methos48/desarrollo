@@ -17,7 +17,8 @@ permissions:
 
 concurrency:
   group: runtime30-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not discard a full 30-language verification when parallel work updates main.
+  cancel-in-progress: false
 
 jobs:
   verify-runtime30:
