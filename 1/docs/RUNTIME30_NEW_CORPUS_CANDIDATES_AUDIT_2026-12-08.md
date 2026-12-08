@@ -284,3 +284,16 @@ Los conteos corresponden a archivos `tei/*.xml` en los árboles consultados, no 
 - La página de derechos se fija en la revisión Commons `oldid=1019942427`; el hash SHA-256 del archivo se registra tras la adquisición y validación, sin guardar el texto fuente.
 
 **Estado:** añadido a la allowlist y al adaptador de escaneos indonesios; todavía no se contabiliza como adquirido o entrenado hasta completar el próximo ciclo.
+
+## Rectificación contra el registro activo de 141 fuentes — 2026-12-08
+
+La auditoría del archivo activo `1/data/external-corpus/authorized-literature-sources-v1.json` en el HEAD `6910b62efc04a57f592dc5f5a11584d1cea448b7` encontró **141 IDs**, de los cuales solo dos corresponden actualmente a indonesio:
+
+- `common-voice-sentence-collector-id`
+- `commons-id-si-djamin-dan-si-djohan-1918`
+
+Los IDs `commons-id-hidoep-1940` y `commons-id-manoesia-1930` **no están en la allowlist activa de 141 fuentes** y no se contaron en la adquisición vigente de 141/141 del run `48103464899`. Las notas históricas de ejecuciones con registros anteriores de 152/153 fuentes describen intentos de adquisición previos; no prueban que ambas obras sigan autorizadas en el registro actual.
+
+Por consiguiente, las frases anteriores de este documento que indican que Hidoep y Manoesia fueron “añadidas a la allowlist” no describen el estado actual de `authorized-literature-sources-v1.json`. Deben interpretarse como candidatos revisados/intentados bajo una configuración histórica y **no como fuentes activas**. No volver a incluirlas en un entrenamiento hasta que cada una vuelva a pasar la auditoría de derechos, jurisdicción, procedencia, privacidad, tamaño, SHA-256, adaptador y pruebas; después deberán aparecer como IDs explícitos en el registro canónico y superar su auditoría automatizada.
+
+Esta rectificación evita contar material de una allowlist antigua como corpus vigente. La prioridad de ampliar indonesio permanece abierta.
