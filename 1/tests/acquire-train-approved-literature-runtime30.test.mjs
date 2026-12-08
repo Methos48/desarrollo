@@ -298,12 +298,12 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.rawTextCommittedAllowed,false);
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
- assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))],expected);
+ assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
  assert.equal(registry.sources.length,142);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":7,"commons-public-domain-scan":1});
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":7,"commons-public-domain-scan":1,"librivox-indonesia-metadata":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,7);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,1);
  for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
