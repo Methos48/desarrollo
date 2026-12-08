@@ -356,3 +356,16 @@ No modificar scripts/workflow mientras #47998582150 continúe activo salvo que s
 ### Próxima puerta técnica
 
 Cuando el ciclo activo termine o expire, inspeccionar su conclusión, logs, informe y hash/round-trip del checkpoint. Si el job concluye sin checkpoint verificable, corregir el cuello de botella de adquisición/entrenamiento y lanzar un ciclo reanudable más pequeño usando el control de ejecución existente. No tocar `src/`, `scripts/`, `tests/` ni el workflow mientras el ciclo siga activo porque cualquier push en esas rutas cancela el entrenamiento por la política de concurrencia `cancel-in-progress: true`.
+
+
+## Descubrimiento de corpus multilingüe con alto potencial (2026-12-08)
+
+Se auditó el manifiesto del repositorio externo `tideswellgroup/multilingual-classics-markdown`, fijado en el commit `9b46e42725b2a7409d057eed93498682a3801099`. El manifiesto contiene 144 obras y 66 locales; el cruce con RUNTIME-30 encontró material listado para 27 de los 30 idiomas objetivo. Faltan indonesio, rumano y danés. Los conteos por idioma y la política de exclusión se documentan en `RUNTIME30_NEW_CORPUS_CANDIDATES_AUDIT_2026-12-08.md`.
+
+No se importó el corpus ni se contó como entrenado. Antes de añadirlo al allowlist se requiere generar una selección por obra, verificar jurisdicción/edición, SHA-256 descargado, idioma, duplicados y calidad; excluir expresamente la transcripción tibetana CC BY 4.0, el texto swahili basado en edición 1971 y el libro mexicano con derechos territoriales vigentes. Solo se usarán los textos CC0/dominio público que pasen esas comprobaciones; no se copiará código externo.
+
+El inventario actual de RUNTIME-30 sigue en 150 referencias bibliográficas; el nuevo candidato no aumenta ese contador ni el de corpus adquiridos. Su prioridad es alta por cobertura multilingüe, pero el entrenamiento activo no se interrumpe para incorporarlo a mitad del ciclo.
+
+## Seguimiento del entrenamiento activo
+
+El run #47998582150 continúa reportado `in_progress` en el paso 11, con logs inaccesibles y sin artefactos publicados. No hay evidencia suficiente para distinguir descarga lenta de bloqueo. Pasos 12 y 13 siguen pendientes. No modificar las rutas de código que disparan el workflow de entrenamiento hasta que el run termine o expire.
