@@ -229,6 +229,10 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     const outputPath=path.join(temporaryDirectory,"source.bin");
     const response=await execFile("curl",[
      "--fail","--location","--max-redirs","5","--max-time","30",
+     // Wikimedia's upload edge can fail transiently even after Node fetch retries.
+     // Curl retries only its documented transient HTTP failures by default;
+     // permanent 4xx responses, host checks and the byte cap remain enforced.
+     "--retry","3","--retry-delay","1","--retry-max-time","90",
      "--max-filesize",String(max),"--proto","=https","--proto-redir","=https",
      "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl.href
     ],{encoding:"utf8",maxBuffer:100000,signal:externalSignal});
