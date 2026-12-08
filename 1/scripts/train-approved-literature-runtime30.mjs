@@ -44,6 +44,11 @@ export function resolveRuntime30ForceNeuralRetrain(rawValue=process.env.RUNTIME3
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_NEURAL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_NEURAL_RETRAIN");
 }
+export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_FORCE_FULL_RETRAIN){
+ if(rawValue===undefined||rawValue===null||rawValue===""||rawValue===false||rawValue==="false"||rawValue==="0")return false;
+ if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
+ fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
+}
 const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
 // Bound the full-softmax training cost so a 30-language cycle completes on a hosted runner.
 // The model remains a character-context baseline; this budget does not certify semantics.
@@ -606,7 +611,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousCheckpointBundle=null;
   dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; old aggregates cannot be subtracted safely"}));
  }
- const forceNeuralRetrain=options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
+ const forceFullRetrain=resolveRuntime30ForceFullRetrain();
+ if(forceFullRetrain){
+  previousStatisticalProfile=null;
+  previousNeuralCheckpoint=null;
+  previousCheckpointBundle=null;
+  dependencies.onProgress?.(Object.freeze({event:"all-engine-checkpoints-invalidated-for-full-retrain",reason:"explicit full retraining requested for statistical, neural and nine-layer specialist engines; source allowlist remains unchanged"}));
+ }
+ const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
  if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
  if(forceNeuralRetrain&&previousNeuralCheckpoint){
   previousNeuralCheckpoint=null;

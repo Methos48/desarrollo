@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -183,6 +183,13 @@ test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
  assert.equal(resolveRuntime30ForceNeuralRetrain("true"),true);
  assert.equal(resolveRuntime30ForceNeuralRetrain("1"),true);
  assert.throws(()=>resolveRuntime30ForceNeuralRetrain("yes"),{code:"INVALID_FORCE_NEURAL_RETRAIN"});
+});
+test("full engine rebuild switch is explicit and rejects ambiguous values",()=>{
+ assert.equal(resolveRuntime30ForceFullRetrain("false"),false);
+ assert.equal(resolveRuntime30ForceFullRetrain("0"),false);
+ assert.equal(resolveRuntime30ForceFullRetrain("true"),true);
+ assert.equal(resolveRuntime30ForceFullRetrain("1"),true);
+ assert.throws(()=>resolveRuntime30ForceFullRetrain("yes"),{code:"INVALID_FORCE_FULL_RETRAIN"});
 });
 test("multi-source allowlisted training aggregates works across 30 languages and verifies private runtime engines",async()=>{
  const root=await temporaryDirectory();
