@@ -260,47 +260,84 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
  if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
   fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
  }
- const grouped=new Map();
+ // First balance the global budget across languages, then across source works
+ // and their interleaved document blocks. Balancing only by source lets a
+ // language with 15 works receive 7.5x the budget of one with 2 works.
+ const byLanguage=new Map();
+ const sourceLanguage=new Map();
  for(const document of documents){
-  const bucket=grouped.get(document.sourceId)??[];
-  bucket.push(document);
-  grouped.set(document.sourceId,bucket);
+  if(!document||typeof document.languageTag!=="string"||!document.languageTag||
+     typeof document.sourceId!=="string"||!document.sourceId||
+     typeof document.text!=="string"||document.text.length===0){
+   fail("Neural sampling received a malformed language/source document.","NEURAL_SAMPLING_INVALID");
+  }
+  const previousLanguage=sourceLanguage.get(document.sourceId);
+  if(previousLanguage!==undefined&&previousLanguage!==document.languageTag){
+   fail("A neural source ID cannot be assigned to multiple language tags.","NEURAL_SAMPLING_SOURCE_LANGUAGE_CONFLICT");
+  }
+  sourceLanguage.set(document.sourceId,document.languageTag);
+  const sources=byLanguage.get(document.languageTag)??new Map();
+  const sourceDocuments=sources.get(document.sourceId)??[];
+  sourceDocuments.push(document);
+  sources.set(document.sourceId,sourceDocuments);
+  byLanguage.set(document.languageTag,sources);
  }
- const perSourceBudget=Math.floor(maxCodePointBudget/grouped.size);
- if(perSourceBudget<2)fail("Remaining neural training budget cannot represent every new source version.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+ const compare=(left,right)=>left<right?-1:left>right?1:0;
+ const languageTags=[...byLanguage.keys()].sort(compare);
+ const minimumBudget=languageTags.reduce((sum,tag)=>sum+byLanguage.get(tag).size*2,0);
+ if(maxCodePointBudget<minimumBudget){
+  fail("Neural training budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+ }
+ const perLanguageBudget=Math.floor(maxCodePointBudget/languageTags.length);
  const selected=[];
  let codePointsUsed=0;
- for(const [sourceId,sourceDocuments] of grouped){
-  const sourceStart=selected.length;
-  const perDocumentBudget=Math.max(2,Math.floor(perSourceBudget/sourceDocuments.length));
-  for(const document of sourceDocuments){
-   const pointCount=countUnicodeCodePoints(document.text);
-   const take=Math.min(pointCount,perDocumentBudget);
-   if(take<2)continue;
-   const start=Math.floor((pointCount-take)/2);
-   const end=start+take;
-   let pointIndex=0,utf16Offset=0,utf16Start=0,utf16End=document.text.length;
-   for(const point of document.text){
-    if(pointIndex===start)utf16Start=utf16Offset;
-    if(pointIndex===end){utf16End=utf16Offset;break;}
-    utf16Offset+=point.length;
-    pointIndex++;
+ for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
+  const languageTag=languageTags[languageIndex];
+  const sources=byLanguage.get(languageTag);
+  const sourceIds=[...sources.keys()].sort(compare);
+  const languageBudget=perLanguageBudget+(languageIndex<maxCodePointBudget%languageTags.length?1:0);
+  const perSourceBase=Math.floor(languageBudget/sourceIds.length);
+  const sourceRemainder=languageBudget%sourceIds.length;
+  if(perSourceBase<2)fail("Language-balanced neural budget cannot represent every source version.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+  for(let sourceIndex=0;sourceIndex<sourceIds.length;sourceIndex++){
+   const sourceId=sourceIds[sourceIndex];
+   const sourceDocuments=sources.get(sourceId);
+   const sourceBudget=perSourceBase+(sourceIndex<sourceRemainder?1:0);
+   const sourceStart=selected.length;
+   const perDocumentBase=Math.floor(sourceBudget/sourceDocuments.length);
+   const documentRemainder=sourceBudget%sourceDocuments.length;
+   for(let documentIndex=0;documentIndex<sourceDocuments.length;documentIndex++){
+    const document=sourceDocuments[documentIndex];
+    const pointCount=countUnicodeCodePoints(document.text);
+    const documentBudget=perDocumentBase+(documentIndex<documentRemainder?1:0);
+    const take=Math.min(pointCount,documentBudget);
+    if(take<2)continue;
+    const start=Math.floor((pointCount-take)/2);
+    const end=start+take;
+    let pointIndex=0,utf16Offset=0,utf16Start=0,utf16End=document.text.length;
+    for(const point of document.text){
+     if(pointIndex===start)utf16Start=utf16Offset;
+     if(pointIndex===end){utf16End=utf16Offset;break;}
+     utf16Offset+=point.length;
+     pointIndex++;
+    }
+    const text=document.text.slice(utf16Start,utf16End);
+    if(countUnicodeCodePoints(text)!==take)fail("Neural sampling split a Unicode code point or selected an inconsistent window.","NEURAL_SAMPLING_UNICODE_BOUNDARY");
+    selected.push({...document,text});
+    codePointsUsed+=take;
    }
-   const text=document.text.slice(utf16Start,utf16End);
-   if(countUnicodeCodePoints(text)!==take)fail("Neural sampling split a Unicode code point or selected an inconsistent window.","NEURAL_SAMPLING_UNICODE_BOUNDARY");
-   selected.push({...document,text});
-   codePointsUsed+=take;
-  }
-  if(selected.length===sourceStart){
-   fail("Neural sampling omitted a new source version.","NEURAL_SAMPLING_SOURCE_DROPPED");
+   if(selected.length===sourceStart){
+    fail("Neural sampling omitted a new source version.","NEURAL_SAMPLING_SOURCE_DROPPED");
+   }
   }
  }
- if(codePointsUsed>maxCodePointBudget)fail("Balanced neural sampling exceeded its cumulative code-point budget.","NEURAL_SAMPLING_BUDGET_EXCEEDED");
+ if(codePointsUsed>maxCodePointBudget)fail("Language-balanced neural sampling exceeded its cumulative code-point budget.","NEURAL_SAMPLING_BUDGET_EXCEEDED");
  return Object.freeze({
   documents:selected,
-  sourceCount:grouped.size,
+  sourceCount:sourceLanguage.size,
+  languageCount:languageTags.length,
   codePointsUsed,
-  perSourceBudget
+  perLanguageBudget
  });
 }
 
