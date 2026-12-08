@@ -304,7 +304,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.neuralTrainingByLanguage.length,30);
  assert.deepEqual(report.neuralTrainingByLanguage.map(item=>item.languageTag),
   [...report.neuralTrainingByLanguage.map(item=>item.languageTag)].sort());
- assert.ok(report.neuralTrainingByLanguage.every(item=>item.sourceCount>0&&item.documentCount>0&&item.codePoints>0));
+ assert.ok(report.neuralTrainingByLanguage.every(item=>
+  item.sourceCount>0&&item.documentCount>0&&item.codePoints>0&&item.letterCodePoints>0&&
+  item.expectedScripts.length>0&&item.expectedScriptCodePoints>=0&&
+  item.expectedScriptRatio>=0&&item.expectedScriptRatio<=1&&
+  Object.keys(item.observedScripts).length>0
+ ));
  assert.equal(report.neuralTrainingByLanguage.reduce((sum,item)=>sum+item.codePoints,0),
   report.neuralTrainingCodePointsUsed);
  assert.ok(report.sourceLocaleDeclaredLabels.Danish>0);
