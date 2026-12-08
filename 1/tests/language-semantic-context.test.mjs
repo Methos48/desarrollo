@@ -226,7 +226,7 @@ test("case folding cannot match only part of an expanded source grapheme", async
   const surfaceResult = analyzeLanguageSemanticContext({
     languageTag: "de", startUtf16: 0, text: "ß und geld.", entries: partialSurface.entries
   });
-  assert.equal(surfaceResult.status, "complete");
+  assert.equal(surfaceResult.status, "partial", "zero reviewed matches cannot claim complete semantic coverage");
   assert.equal(surfaceResult.coverage.occurrenceCount, 0);
 
   const partialCueResource = makePackage("de", [{
@@ -362,7 +362,7 @@ test("surface matching does not match a lexical substring inside a longer word",
   const result = analyzeLanguageSemanticContext({
     languageTag: "en", startUtf16: 0, text: "Mara is a banker.", entries: loaded.entries
   });
-  assert.equal(result.status, "complete", JSON.stringify(result));
+  assert.equal(result.status, "partial", JSON.stringify(result));
   assert.equal(result.coverage.occurrenceCount, 0);
 });
 

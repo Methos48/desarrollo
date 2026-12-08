@@ -575,3 +575,8 @@ Se añadió una regresión que comprueba dos argumentos no resueltos, cero relac
 - `c2925c45b521bd71acb8f71800d3a16b9f352bba` — prueba de regresión.
 
 La validación CI se debe considerar pendiente hasta que el workflow asociado a `c2925c45` termine. Esta corrección mejora la honestidad de la evaluación de roles semánticos; no aumenta por sí sola la cobertura lingüística ni acredita comprensión adicional.
+
+
+## Corrección de regresiones CI — 2026-12-08
+
+La verificación del commit `b85038a1298ef559f4babf269fd66afda9392b16` compiló correctamente y pasó la suite de 247 pruebas de integración, pero detectó dos expectativas antiguas en `language-semantic-context.test.mjs` que todavía declaraban `complete` cuando no había ninguna coincidencia semántica. Esto contradice la corrección previa: cero ocurrencias revisadas debe ser `partial`, no cobertura completa. Se actualizaron únicamente esas dos expectativas; no se debilitó la condición de producción. La nueva ejecución CI debe confirmar el arreglo antes de marcarlo validado.
