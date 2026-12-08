@@ -1245,6 +1245,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   status:report.status,
   trainingKind:report.trainingKind,
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
+  specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,
   specialistLanguagesTrained:specialistCorpusCheckpoint.languagesTrained,
   specialistDocumentsTrained:specialistCorpusCheckpoint.documentsTrained,
