@@ -156,10 +156,9 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  let lastNetworkError=null;
  // A complete 30-language acquisition is expensive; tolerate brief upstream
  // outages without weakening source, licence, redirect or hash validation.
- // Eight bounded attempts with capped exponential backoff tolerate longer
- // upstream/TLS interruptions without weakening host, rights, redirect or hash checks.
- // Delays: 1/2/4/8/10/10/10 seconds (45 seconds total).
- const maxAttempts=8;
+ // Four bounded attempts limit the time lost to an unavailable upstream.
+ // Delays for network errors: 0.5/1/2 seconds; each request is capped at 30 seconds.
+ const maxAttempts=4;
  for(let attempt=0;attempt<maxAttempts;attempt++){
   throwIfAborted();
   let response,requestUrl=sourceUrl.href;
@@ -167,7 +166,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    for(let redirectCount=0;redirectCount<=5;redirectCount++){
     safeUrl(requestUrl);
     throwIfAborted();
-    const timeoutSignal=AbortSignal.timeout(90000);
+    const timeoutSignal=AbortSignal.timeout(30000);
     const requestSignal=externalSignal?AbortSignal.any([externalSignal,timeoutSignal]):timeoutSignal;
     response=await fetchImpl(requestUrl,{redirect:"manual",signal:requestSignal,headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
     if(![301,302,303,307,308].includes(response.status))break;
@@ -229,7 +228,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     await chmod(temporaryDirectory,0o700);
     const outputPath=path.join(temporaryDirectory,"source.bin");
     const response=await execFile("curl",[
-     "--fail","--location","--max-redirs","5","--max-time","90",
+     "--fail","--location","--max-redirs","5","--max-time","30",
      "--max-filesize",String(max),"--proto","=https","--proto-redir","=https",
      "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl.href
     ],{encoding:"utf8",maxBuffer:100000,signal:externalSignal});

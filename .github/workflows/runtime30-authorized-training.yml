@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/runtime30-authorized-training.yml"
+      - "1/package.json"
+      - "1/package-lock.json"
+      - "1/src/**"
+      - "1/scripts/**"
+      - "1/tests/**"
+      - "1/data/external-corpus/**"
   workflow_dispatch:
     inputs:
       max_code_points:
@@ -23,7 +29,7 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-public-training-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   train-and-persist:

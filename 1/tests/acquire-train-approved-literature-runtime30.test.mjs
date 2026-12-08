@@ -101,7 +101,7 @@ test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network
   sleepImpl:async()=>{},
   wikimediaCurlImpl:async(url,max)=>{curlCalls++;assert.equal(max,100);return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
  });
- assert.equal(calls,8);
+ assert.equal(calls,4);
  assert.equal(curlCalls,1);
  assert.equal(new TextDecoder().decode(bytes),"%PDF-1.4");
 });
@@ -114,7 +114,7 @@ test("Wikimedia fallback rejects redirects outside the pinned upload host",async
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("approved corpus downloads stop after eight bounded network failures",async()=>{
+test("approved corpus downloads stop after four bounded network failures",async()=>{
  let calls=0;const delays=[];
  const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
   fetchImpl:async()=>{calls++;throw new Error("temporary network outage");},
@@ -122,10 +122,10 @@ test("approved corpus downloads stop after eight bounded network failures",async
  }).then(()=>null,caught=>caught);
  assert.ok(error instanceof Error);
  assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
- assert.match(error.message,/after eight bounded attempts/u);
- assert.doesNotMatch(error.message,/five bounded attempts/u);
+ assert.match(error.message,/after four bounded attempts/u);
+ assert.doesNotMatch(error.message,/eight bounded attempts/u);
  assert.equal(calls,8);
- assert.deepEqual(delays,[1000,2000,4000,8000,10000,10000,10000]);
+ assert.deepEqual(delays,[500,1000,2000]);
 });
 
 test("extractors strip only metadata and transport markers",()=>{
