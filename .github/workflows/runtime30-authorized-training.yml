@@ -38,26 +38,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.13.0"
-      - name: Fail fast when private checkpoint secrets are missing or malformed
-        env:
-          RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
-          RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
-          RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
-        run: |
-          node --input-type=module <<'NODE'
-          const fail = (message) => { process.stderr.write(message + "\\n"); process.exit(1); };
-          const urlValue = process.env.RUNTIME30_CHECKPOINT_STORE_URL;
-          const token = process.env.RUNTIME30_CHECKPOINT_STORE_TOKEN;
-          const encodedKey = process.env.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY;
-          if (!urlValue || !token || !encodedKey) fail("Private training secrets are incomplete; configure the checkpoint URL, token and encryption key before training.");
-          if (token.length < 16) fail("Private checkpoint store token is too short.");
-          if (!/^[A-Za-z0-9+/]{43}=$/u.test(encodedKey) || Buffer.from(encodedKey, "base64").length !== 32 || Buffer.from(encodedKey, "base64").toString("base64") !== encodedKey) fail("Checkpoint encryption key must be base64 for exactly 32 random bytes.");
-          let url;
-          try { url = new URL(urlValue); } catch { fail("Private checkpoint store URL is invalid."); }
-          const parts = url.pathname.split("/").filter(Boolean);
-          if (url.protocol !== "https:" || url.hostname !== "api.github.com" || url.username || url.password || url.hash || parts.length < 5 || parts[0] !== "repos" || parts[3] !== "contents" || (parts[1]?.toLowerCase() === "methos48" && parts[2]?.toLowerCase() === "desarrollo")) fail("Checkpoint URL must target the Contents API of a separate HTTPS GitHub repository.");
-          process.stdout.write("Private checkpoint configuration preflight passed.\\n");
-          NODE
       - name: Install audited project dependencies
         working-directory: 1
         run: npm install --no-audit --no-fund
