@@ -30,29 +30,51 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
  }
  const results=new Array(sources.length).fill(undefined),failures=[];
- const throwIfAborted=()=>{
-  if(signal?.aborted)throw Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
- };
+ const controller=new AbortController();
+ const abortError=()=>Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ const relayCallerAbort=()=>{if(!controller.signal.aborted)controller.abort(signal?.reason);};
+ if(signal?.aborted)relayCallerAbort();
+ else signal?.addEventListener("abort",relayCallerAbort,{once:true});
  let nextIndex=0,firstFatalError=null;
+ const throwIfAborted=()=>{
+  if(signal?.aborted&&firstFatalError===null){
+   firstFatalError=abortError();
+   relayCallerAbort();
+  }
+ };
  const workers=Array.from({length:Math.min(concurrency,sources.length)},async()=>{
   while(firstFatalError===null){
    throwIfAborted();
+   if(firstFatalError!==null)return;
    const index=nextIndex++;
    if(index>=sources.length)return;
-   try{results[index]=await worker(sources[index],index,signal);}
+   try{results[index]=await worker(sources[index],index,controller.signal);}
    catch(error){
+    if(firstFatalError!==null)return;
     const code=String(error?.code??"");
-    if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){firstFatalError=Object.assign(new Error("RUNTIME-30 source acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});return;}
-    if(/^(?:SOURCE_HTTP_(?:408|425|429|5\d\d)|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
+    if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){
+     firstFatalError=abortError();
+     relayCallerAbort();
+     return;
+    }
+    if(/^(?:SOURCE_HTTP_(?:408|425|429|5\\d\\d)|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)){
      failures.push({sourceId:sources[index].sourceId,languageBase:sources[index].languageBase,errorCode:code});
      continue;
     }
-    firstFatalError??=error;
+    // Rights, integrity, parsing and other permanent failures invalidate the
+    // acquisition batch. Abort already-running downloads instead of wasting
+    // bandwidth or allowing more source work to start.
+    firstFatalError=error;
+    if(!controller.signal.aborted)controller.abort(error);
     return;
    }
   }
  });
- await Promise.all(workers);
+ try{
+  await Promise.all(workers);
+ }finally{
+  signal?.removeEventListener("abort",relayCallerAbort);
+ }
  if(firstFatalError!==null)throw firstFatalError;
  failures.sort((a,b)=>sources.findIndex(s=>s.sourceId===a.sourceId)-sources.findIndex(s=>s.sourceId===b.sourceId));
  return {results,failures};
