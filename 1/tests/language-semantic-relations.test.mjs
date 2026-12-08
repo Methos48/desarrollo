@@ -421,3 +421,37 @@ test("semantic frame predicate matching uses locale-aware Unicode case folding",
   assert.equal(result.coverage.relationCount, 2);
   assert.deepEqual(result.candidates[0].relations.map(item => item.semanticRole), ["agent", "patient"]);
 });
+
+
+test("unmatched supplied morphology cannot certify semantic-role support or complete analysis", async () => {
+  const { loaded } = await loadFrames();
+  const { analyzeLanguageSemanticRelations } = await import("../dist/index.js");
+  const sentence = {
+    index: 0, startUtf16: 0, endUtf16: SENTENCE.length, text: SENTENCE,
+    status: "analyzed",
+    candidates: [{
+      entryId: "en:mara-opened-gate", annotationKind: "dependency-tree",
+      tokens: TOKENS, dependencies: DEPENDENCIES, constituents: [], clauses: []
+    }]
+  };
+  const morphology = {
+    status: "complete",
+    language: { tag: "en", baseLanguage: "en", resolution: "exact-variant" },
+    source: { startUtf16: 0, endUtf16: SENTENCE.length, textLengthUtf16: SENTENCE.length },
+    tokens: [
+      { startUtf16: 0, endUtf16: 4, surfaceForm: "Mara", status: "unmatched", candidates: [] },
+      { startUtf16: 16, endUtf16: 20, surfaceForm: "gate", status: "unmatched", candidates: [] }
+    ]
+  };
+  const result = analyzeLanguageSemanticRelations({
+    languageTag: "en", sentence, entries: loaded.entries, morphology
+  });
+  assert.equal(result.status, "partial");
+  assert.equal(result.coverage.complete, false);
+  assert.equal(result.coverage.relationCount, 2);
+  assert.equal(result.coverage.supportedRelationCount, 0);
+  assert.equal(result.coverage.conflictCount, 0);
+  assert.ok(result.candidates[0].relations.every(item =>
+    item.status === "morphology-unmatched" && item.supported === false
+  ));
+});
