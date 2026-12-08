@@ -173,3 +173,38 @@ El propio corpus advierte que la mayoría de los textos no ha sido revisada por 
 **Prioridad alta para adquisición selectiva**, usando solo archivos bajo `books/`; no copiar ni ejecutar scripts MIT del repositorio externo. Fijar el commit anterior, verificar hash SHA-256 real de cada archivo descargado, parsear el frontmatter, rechazar las tres exclusiones indicadas y cualquier licencia/territorio incierto, y mantener la procedencia por obra. El candidato podría reforzar 27 idiomas y es especialmente útil donde el registro actual es escaso; no cubre id, ro ni da, que necesitan fuentes adicionales.
 
 No añadir todavía sus 144 obras a la allowlist global: primero producir un manifiesto filtrado por obra, con base legal y hash comprobados, y pruebas que garanticen que los archivos excluidos nunca entran al entrenador.
+
+
+## Fuentes prioritarias adicionales para cerrar los tres huecos (2026-12-08)
+
+### Rumano — DraCor Romanian Drama Corpus
+
+- Fuente: https://github.com/dracor-org/rodracor
+- Ficha: https://dracor.org/ro
+- Declaración pública: CC0; 30 obras teatrales en rumano, de 1849 a 1944, con créditos editoriales y versiones TEI.
+- Decisión: **candidato apto para admisión selectiva**, sujeto a fijar el commit, comprobar cada TEI, hashes, integridad, idioma, duplicados y que el contenido de cada obra no incluya capas ajenas a CC0. No usar los datos anotados como gold sin revisar la procedencia y esquema.
+- No confundir corpus publicado con corpus ya adquirido o entrenado.
+
+### Danés — Royal Danish Library / Archive of Danish Literature (ADL)
+
+- Fuente oficial: https://www.kb.dk/en/services/cultural-heritage-research-and-study/cultural-heritage-data-and-datasets/archive-danish-literature
+- La biblioteca declara que el dataset está libre de copyright, contiene 156 obras de 1851–1945 y fue compilado en 2025; los textos proceden de ediciones impresas estándar, se procesaron con OCR y se marcaron semánticamente en TEI P5.
+- Descarga institucional: LOAR, enlazada desde la ficha oficial.
+- Decisión: **candidato apto para revisión selectiva**. Verificar metadatos de cada edición, jurisdicción, integridad TEI, calidad OCR y huellas SHA-256 antes de incorporar. Las anotaciones TEI no se tratarán como gold hasta validación.
+- Fuente alternativa de escala: Danish-PD declara 3.113 títulos y 322.141.347 palabras, con filtro de obras publicadas antes de 1884 según criterios de dominio público de la UE. Es un candidato secundario: se exige verificar obra, autor, fuente subyacente y licencia por título; no admitir solo por la etiqueta agregada del dataset.
+
+### Indonesio — catálogo de títulos frente a textos
+
+- Buku Indonesia publica su **catálogo de metadatos** bajo CC0, pero indica que la mayoría de datos proceden de Open Library. Es un catálogo, no un corpus de textos completos; sirve para descubrir títulos y autores, no para entrenar con el contenido de libros.
+- Poddium Public Domain Project declara curar literatura indonesia de dominio público y permitir lectura/descarga gratuita, pero el catálogo visible es pequeño (10+ obras) y contiene obras del siglo XX. La disponibilidad gratuita no basta para determinar la situación jurídica de cada obra en todos los territorios.
+- Decisión: usar ambos solo como **índices de descubrimiento**. Para cada texto indonesio, obtener la edición de una fuente primaria (por ejemplo, una edición de dominio público verificable), comprobar fecha/autor/derechos territoriales y registrar el hash del archivo. No entrenar con libros modernos protegidos ni con el catálogo CC0 como si fuera texto literario.
+
+### Resumen de prioridad
+
+| Idioma faltante | Candidato principal | Decisión actual |
+|---|---|---|
+| Rumano | DraCor Romanian Drama Corpus, 30 obras | CC0 declarado; preparar selección y verificación por archivo |
+| Danés | Royal Danish Library ADL, 156 obras | Biblioteca declara libre de copyright; verificar edición y OCR |
+| Indonesio | Índices Buku Indonesia y Poddium | Solo descubrimiento; los textos necesitan autorización/dominio público individual |
+
+Estas fuentes no aumentan todavía el contador de recursos aprobados ni de corpus adquiridos. El siguiente paso técnico es integrarlas en una rama de adquisición controlada mediante un manifiesto de candidatos, con una puerta de derechos/privacidad/idioma/hash antes de permitir que cualquier archivo llegue al entrenador.
