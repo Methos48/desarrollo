@@ -299,20 +299,13 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))],expected);
- assert.ok(registry.sources.length>30,"the owner allowlist must support more than one source per language");
+ assert.equal(registry.sources.length,141);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":17,"commons-public-domain-scan":3});
- const manoesia=registry.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
- assert.equal(manoesia.maxBytes,20*1024*1024);
- assert.deepEqual(manoesia.pdfPageRange,{from:5,to:10});
- assert.equal(manoesia.sourceVariety,"Peranakan Indonesian (historical spelling; 1930)");
- const hidoep=registry.sources.find(source=>source.sourceId==="commons-id-hidoep-1940");
- assert.equal(hidoep.maxBytes,60*1024*1024);
- assert.deepEqual(hidoep.pdfPageRange,{from:15,to:22});
- assert.equal(hidoep.expectedFileBytes,51338543);
- assert.equal(hidoep.sourceVariety,"Peranakan Indonesian (historical spelling; 1940)");
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":7,"commons-public-domain-scan":1});
+ assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,7);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,1);
  for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
 });
 test("unlisted, CC-BY, unpinned and generic external-training operations are rejected",()=>{
