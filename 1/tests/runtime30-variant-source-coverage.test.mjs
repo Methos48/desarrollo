@@ -67,3 +67,12 @@ test("pins the audited exact-locale allowlist coverage so base-language fallback
     assert.equal(unit.trainingStatus, "not-measured-by-source-coverage-audit");
   }
 });
+
+test("rejects allowlisted source locales that are not exact catalogued language tags", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const malformed = structuredClone(registry);
+  malformed.sources[0].locale = malformed.sources[0].languageBase + "-ZZ";
+  assert.throws(() => createRuntime30VariantSourceCoverage(malformed), {
+    code: "SOURCE_LOCALE_NOT_CATALOGUED",
+  });
+});
