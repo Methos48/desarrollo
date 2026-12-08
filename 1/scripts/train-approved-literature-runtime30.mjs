@@ -589,7 +589,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
    embeddingSize:8,
-   maxVocabulary:NEURAL_MAX_VOCABULARY,
+   maxVocabulary:neuralVocabularyLimit,
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
  neuralTrainingDocuments.length=0;
