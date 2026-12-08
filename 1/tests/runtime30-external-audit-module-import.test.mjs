@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import {
   auditRuntimeOnExternalCorpus,
   parseRuntimeExternalCorpusAuditOptions,
@@ -16,9 +17,7 @@ test("el módulo de auditoría RUNTIME-30 carga y expone su interfaz sin ejecuta
       "--max-per-language=25"
     ]),
     {
-      manifestPath: process.platform === "win32"
-        ? require("node:path").resolve("private/training.manifest.json")
-        : require("node:path").resolve("private/training.manifest.json"),
+      manifestPath: path.resolve("private/training.manifest.json"),
       maxPerLanguage: 25
     }
   );
