@@ -668,6 +668,20 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget)
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const selectedNeuralDocuments=sampledNeural.documents;
+ const neuralTrainingLanguageCoverage=(()=>{
+  const coverage=new Map();
+  for(const document of selectedNeuralDocuments){
+   const item=coverage.get(document.languageTag)??{sources:new Set(),documents:0,codePoints:0};
+   item.sources.add(document.sourceId);
+   item.documents++;
+   item.codePoints+=countUnicodeCodePoints(document.text);
+   coverage.set(document.languageTag,item);
+  }
+  return Object.freeze([...coverage.entries()].sort(([left],[right])=>left.localeCompare(right))
+   .map(([languageTag,item])=>Object.freeze({
+    languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints
+   })));
+ })();
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
@@ -1165,7 +1179,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingMode:previousNeuralCheckpoint?(unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint"):"initial-training",
   neuralNewSourceCount:new Set(unseenNeuralDocuments.map(document=>document.sourceId)).size,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
-  neuralTrainingSamplingPolicy:"balanced-by-source; contiguous center window per interleaved source block; cumulative cap 2000000 examples with 1500000 initial budget",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source; contiguous center window per interleaved source block; cumulative cap 2000000 examples with 1500000 initial budget",
+  neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.length,
+  neuralTrainingByLanguage:neuralTrainingLanguageCoverage,
   specialistTrainingMode,
   specialistDuplicateSegmentsSkipped,
   variantSpecialistTrainingSummary,
@@ -1373,6 +1389,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
   neuralTrainingSamplingPolicy:report.neuralTrainingSamplingPolicy,
+  neuralTrainingLanguageCount:report.neuralTrainingLanguageCount,
+  neuralTrainingByLanguage:report.neuralTrainingByLanguage,
   neuralModelSchema:neuralCheckpoint.schema,
   neuralContextWindowSize:neuralCheckpoint.contextWindowSize,
   neuralLanguagesTrained:neuralCheckpoint.languageTags.length,
