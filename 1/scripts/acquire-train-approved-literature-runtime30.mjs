@@ -110,6 +110,19 @@ function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
  if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
+/** Build the pinned-host fallback command with bounded transient HTTP retries. */
+export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
+ safeUrl(sourceUrl);
+ if(new URL(sourceUrl).hostname!=="upload.wikimedia.org")fail("Wikimedia fallback requires the pinned upload host.","SOURCE_HOST_NOT_ALLOWLISTED");
+ if(typeof outputPath!=="string"||outputPath.length===0||!Number.isSafeInteger(maxBytes)||maxBytes<1)fail("Wikimedia fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
+ return [
+  "--fail","--location","--max-redirs","5","--max-time","30",
+  "--retry","3","--retry-delay","1","--retry-max-time","90",
+  "--max-filesize",String(maxBytes),"--proto","=https","--proto-redir","=https",
+  "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl
+ ];
+}
+
 /** Parse an upstream Retry-After value without allowing unbounded waits. */
 export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=30000){
  if(typeof value!=="string"||!Number.isFinite(now)||!Number.isSafeInteger(maximum)||maximum<0)return null;
@@ -227,15 +240,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     temporaryDirectory=await mkdtemp(path.join(tmpdir(),"runtime30-wikimedia-"));
     await chmod(temporaryDirectory,0o700);
     const outputPath=path.join(temporaryDirectory,"source.bin");
-    const response=await execFile("curl",[
-     "--fail","--location","--max-redirs","5","--max-time","30",
-     // Wikimedia's upload edge can fail transiently even after Node fetch retries.
-     // Curl retries only its documented transient HTTP failures by default;
-     // permanent 4xx responses, host checks and the byte cap remain enforced.
-     "--retry","3","--retry-delay","1","--retry-max-time","90",
-     "--max-filesize",String(max),"--proto","=https","--proto-redir","=https",
-     "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl.href
-    ],{encoding:"utf8",maxBuffer:100000,signal:externalSignal});
+    const response=await execFile("curl",createWikimediaCurlArguments(sourceUrl.href,outputPath,max),{encoding:"utf8",maxBuffer:100000,signal:externalSignal});
     finalUrl=String(response.stdout??"").trim();
     bytes=await readFile(outputPath);
    }
