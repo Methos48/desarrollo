@@ -57,7 +57,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         Buffer.from(key, "base64"),
         "runtime30-checkpoint-bundle",
       );
-      await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\n", { flag: "wx", mode: 0o600 });
+      await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope), { flag: "wx", mode: 0o600 });
       return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [{ outputPath: "temporary-path" }] };
     },
     pushImpl: async ({ inputPath }) => {
