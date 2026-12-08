@@ -53,6 +53,13 @@ jobs:
       - name: Run engine, integration, and checkpoint regression tests
         working-directory: 1
         run: npm run test:runtime30:engines
+      - name: Install and verify PDF and Indonesian OCR tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind
+          pdfinfo -v
+          pdftoppm -v
+          tesseract --list-langs | grep -Fx ind
       - name: Acquire approved sources, train engines, publish public checkpoint, and verify recovery
         working-directory: 1
         run: node scripts/run-runtime30-public-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
