@@ -39,7 +39,7 @@ test("cancels a queued Indonesian OCR document immediately without blocking late
  await Promise.all([first,second,fourth]);
 });
 
-test("runs two Indonesian OCR documents concurrently with a bounded four-page-worker ceiling",async()=>{
+test("runs two Indonesian OCR documents concurrently with one page worker per document",async()=>{
  let active=0,maximum=0,releaseFirst,releaseSecond,releaseThird,thirdStarted;
  const order=[];
  const thirdHasStarted=new Promise(resolve=>{thirdStarted=resolve;});
@@ -59,7 +59,7 @@ test("runs two Indonesian OCR documents concurrently with a bounded four-page-wo
   order.push("third-end");active--;
  });
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(maximum,2,"two OCR documents may run at once; each is internally capped at two Tesseract workers");
+ assert.equal(maximum,2,"two OCR documents may run at once; each uses one Tesseract worker to limit memory pressure");
  assert.deepEqual(order,["first-start","second-start"]);
  releaseFirst();
  await thirdHasStarted;
@@ -112,7 +112,7 @@ test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
  const now=Date.parse("2026-12-08T00:00:00.000Z");
  assert.equal(resolveRetryAfterMilliseconds("2",now),2000);
  assert.equal(resolveRetryAfterMilliseconds("Tue, 08 Dec 2026 00:00:05 GMT",now),5000);
- assert.equal(resolveRetryAfterMilliseconds("120",now),30000);
+ assert.equal(resolveRetryAfterMilliseconds("120",now),60000);
  assert.equal(resolveRetryAfterMilliseconds("-1",now),null);
  assert.equal(resolveRetryAfterMilliseconds("+1",now),null);
  assert.equal(resolveRetryAfterMilliseconds("-0.5",now),null);
@@ -163,16 +163,16 @@ test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
 test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTTPS, host or byte limits",()=>{
  const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
  assert.ok(args.includes("--retry"));
- assert.equal(args[args.indexOf("--retry")+1],"3");
- assert.equal(args[args.indexOf("--retry-delay")+1],"1");
- assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
+ assert.equal(args[args.indexOf("--retry")+1],"6");
+ assert.equal(args[args.indexOf("--retry-delay")+1],"2");
+ assert.equal(args[args.indexOf("--retry-max-time")+1],"180");
  assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
  assert.equal(args[args.indexOf("--proto")+1],"=https");
  assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
  assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
  const largeArgs=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf","/tmp/runtime30-large.pdf",60*1024*1024);
  assert.equal(largeArgs[largeArgs.indexOf("--max-time")+1],"120");
- assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"360");
+ assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"600");
  assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
 });
@@ -184,7 +184,7 @@ test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network
   sleepImpl:async()=>{},
   wikimediaCurlImpl:async(url,max)=>{curlCalls++;assert.equal(max,100);return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
  });
- assert.equal(calls,6,"Wikimedia network fallback uses all six bounded fetch attempts before curl");
+ assert.equal(calls,8,"Wikimedia network fallback uses all eight bounded fetch attempts before curl");
  assert.equal(curlCalls,1);
  assert.equal(new TextDecoder().decode(bytes),"%PDF-1.4");
 });
@@ -197,7 +197,7 @@ test("Wikimedia fallback rejects redirects outside the pinned upload host",async
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("approved corpus downloads stop after six bounded network failures",async()=>{
+test("approved corpus downloads stop after eight bounded network failures",async()=>{
  let calls=0;const delays=[];
  const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
   fetchImpl:async()=>{calls++;throw new Error("temporary network outage");},
@@ -205,10 +205,10 @@ test("approved corpus downloads stop after six bounded network failures",async()
  }).then(()=>null,caught=>caught);
  assert.ok(error instanceof Error);
  assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
- assert.match(error.message,/after six bounded attempts/u);
- assert.doesNotMatch(error.message,/eight bounded attempts/u);
- assert.equal(calls,6);
- assert.deepEqual(delays,[500,1000,2000,4000,8000]);
+ assert.match(error.message,/after eight bounded attempts/u);
+ assert.doesNotMatch(error.message,/six bounded attempts/u);
+ assert.equal(calls,8);
+ assert.deepEqual(delays,[500,1000,2000,4000,8000,10000,10000]);
 });
 
 test("extractors strip only metadata and transport markers",()=>{

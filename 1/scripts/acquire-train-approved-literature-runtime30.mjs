@@ -190,14 +190,14 @@ export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
  if(typeof outputPath!=="string"||outputPath.length===0||!Number.isSafeInteger(maxBytes)||maxBytes<1)fail("Wikimedia fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
  return [
   "--fail","--location","--max-redirs","5","--max-time",String(maxBytes>20*1024*1024?120:30),
-  "--retry","3","--retry-delay","1","--retry-max-time",String(maxBytes>20*1024*1024?360:90),
+  "--retry","6","--retry-delay","2","--retry-max-time",String(maxBytes>20*1024*1024?600:180),
   "--max-filesize",String(maxBytes),"--proto","=https","--proto-redir","=https",
   "--silent","--show-error","--output",outputPath,"--write-out","%{url_effective}",sourceUrl
  ];
 }
 
 /** Parse an upstream Retry-After value without allowing unbounded waits. */
-export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=30000){
+export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=60000){
  if(typeof value!=="string"||!Number.isFinite(now)||!Number.isSafeInteger(maximum)||maximum<0)return null;
  const normalized=value.trim();
  if(!normalized)return null;
@@ -244,7 +244,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // outages without weakening source, licence, redirect or hash validation.
  // Six bounded attempts tolerate rate limiting from large public archives.
  // Retry-After is honored up to 30 seconds; exponential fallback remains bounded.
- const maxAttempts=6;
+ const maxAttempts=8;
  for(let attempt=0;attempt<maxAttempts;attempt++){
   throwIfAborted();
   let response,requestUrl=sourceUrl.href;
@@ -577,11 +577,11 @@ async function acquireIndonesian(source,deps){
    await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
-   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","100","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","80","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
    const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
    if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
    const textPages=new Array(images.length);let cursor=0;
-   await Promise.all(Array.from({length:2},async()=>{while(cursor<images.length){const index=cursor++;const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000});textPages[index]=page.stdout;}}));
+   await Promise.all(Array.from({length:1},async()=>{while(cursor<images.length){const index=cursor++;const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000});textPages[index]=page.stdout;}}));
    const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
    if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
