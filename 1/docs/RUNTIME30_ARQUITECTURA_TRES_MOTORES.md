@@ -171,3 +171,8 @@ Esta sección registra lo que el workflow ejecutó realmente, separando preentre
 4. Aumentar cobertura de vocabulario por tipos para escrituras logográficas y silábicas, especialmente ja, ko y zh, antes de ampliar la afirmación de cobertura neuronal.
 
 El resultado de este workflow es evidencia de adquisición y entrenamiento real; no acredita comprensión profunda, aceptación lingüística AI-evaluated por variante ni retención privada permanente.
+
+
+## 2026-12-08 — Separate engine execution from linguistic interpretation
+
+The orchestrator's `status` reports only execution health (`complete`, `partial`, or `failed`). A complete execution can still produce no evidence, candidates only, unresolved ambiguity, or contradictory readings. The result now exposes `interpretationStatus`, copied from conservative evidence reconciliation (`resolved`, `ambiguous`, or `insufficient-evidence`). Consumers must use this field—not execution `status`—when deciding whether an interpretation exists. Regression tests cover zero evidence and candidate-only output. This is a reporting/contract correction, not a claim that any language has achieved comprehension.

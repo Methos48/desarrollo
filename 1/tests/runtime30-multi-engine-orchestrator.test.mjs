@@ -445,3 +445,27 @@ test("accepts every exact canonical tag in the 97-tag catalogue at the orchestra
     assert.ok(Object.isFrozen(request.requestedLayers),languageTag);
   }
 });
+
+test("separates successful engine execution from insufficient linguistic evidence",async()=>{
+  const bundle={
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[])},
+    neural:{kind:"neural",modelId:"own-model",modelVersion:"0.1",analyze:async()=>response("neural",[])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  };
+  const result=await analyzeWithRuntime30Engines(bundle,request);
+  assert.equal(result.status,"complete","all engines executed successfully");
+  assert.equal(result.interpretationStatus,"insufficient-evidence","zero evidence is not a linguistic interpretation");
+  assert.equal(result.reconciliation.status,"insufficient-evidence");
+  assert.equal(result.evidence.length,0);
+});
+
+test("does not treat candidate-only engine output as a resolved interpretation",async()=>{
+  const bundle={
+    statistical:{kind:"statistical",analyze:async()=>response("statistical",[evidence("statistical","candidate")])},
+    neural:{kind:"neural",modelId:"own-model",modelVersion:"0.1",analyze:async()=>response("neural",[])},
+    linguisticSpecialist:{kind:"linguistic-specialist",analyze:async()=>response("linguistic-specialist",[])},
+  };
+  const result=await analyzeWithRuntime30Engines(bundle,request);
+  assert.equal(result.status,"complete");
+  assert.equal(result.interpretationStatus,"insufficient-evidence");
+});

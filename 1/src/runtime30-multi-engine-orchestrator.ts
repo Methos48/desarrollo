@@ -34,7 +34,10 @@ export interface Runtime30MultiEngineOptions {
 }
 
 export interface Runtime30MultiEngineResult {
+  /** Execution health only: complete means every configured engine returned a valid response. */
   readonly status: "complete" | "partial" | "failed";
+  /** Linguistic evidence state; never infer understanding from execution success. */
+  readonly interpretationStatus: Runtime30ReconciliationResult["status"];
   readonly responses: readonly Runtime30EngineResponse[];
   readonly evidence: readonly Runtime30Evidence[];
   readonly failures: readonly Runtime30EngineFailure[];
@@ -213,6 +216,7 @@ export async function analyzeWithRuntime30Engines(
   const unavailableEngines = [...new Set(failures.map(item => item.engine))];
   return Object.freeze({
     status: failures.length === 0 ? "complete" : responses.length === 0 ? "failed" : "partial",
+    interpretationStatus: reconciliation.status,
     responses: Object.freeze(responses),
     evidence: Object.freeze(evidence),
     failures: Object.freeze(failures),
