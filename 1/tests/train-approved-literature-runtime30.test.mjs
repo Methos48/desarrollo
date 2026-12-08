@@ -129,6 +129,26 @@ test("balances neural samples by language before source while preserving contigu
 });
 
 
+test("keeps all 30 languages at equal neural code-point budgets despite unequal source counts",()=>{
+ const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const documents=[];
+ for(let languageIndex=0;languageIndex<languages.length;languageIndex++){
+  const languageTag=languages[languageIndex];
+  const sourceCount=2+(languageIndex%14);
+  for(let sourceIndex=0;sourceIndex<sourceCount;sourceIndex++){
+   documents.push({sourceId:languageTag+"-source-"+sourceIndex,languageTag,text:"x".repeat(200)});
+  }
+ }
+ const capped=capRuntime30NeuralTrainingDocuments(documents,3000);
+ assert.equal(capped.languageCount,30);
+ assert.equal(capped.perLanguageBudget,100);
+ const totals=new Map(languages.map(language=>[language,0]));
+ for(const document of capped.documents){
+  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
+ }
+ for(const languageTag of languages)assert.equal(totals.get(languageTag),100,languageTag);
+ assert.equal(capped.codePointsUsed,3000);
+});
 test("caps neural samples by Unicode code points without splitting surrogate pairs",()=>{
  const source="A😀B🧠CéD世界E";
  const documents=[{sourceId:"unicode-source",languageTag:"en",text:source}];
