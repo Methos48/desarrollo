@@ -181,3 +181,8 @@ The orchestrator's `status` reports only execution health (`complete`, `partial`
 ## 2026-12-08 — Harden all three engine registration boundaries
 
 The orchestrator previously guarded the optional neural engine against inherited/accessor-backed properties, but accessed the required statistical and linguistic-specialist engines directly. It now accepts all three engines only through own data properties with the expected kind and callable `analyze` method. Inherited engines and getters are ignored without invocation; each missing/malformed engine is reported independently while remaining valid engines continue. A regression test covers an accessor-backed statistical engine and inherited specialist engine. This hardens runtime configuration; it does not add linguistic capability.
+
+
+## 2026-12-08 — Do not execute engine accessors during validation
+
+A follow-up review found that the registration guard safely inspected bundle properties but then read `engine.kind` and `engine.analyze` directly. An accessor on an engine object could therefore execute during validation or again at dispatch. The orchestrator now inspects data descriptors through the prototype chain, rejects accessor-backed `kind`/`analyze` properties without invoking them, caches the validated function, and calls it with the original engine receiver. Prototype data methods remain supported for class-based engines. A regression test covers a getter-backed `analyze` and a class prototype method.

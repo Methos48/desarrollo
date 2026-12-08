@@ -492,3 +492,26 @@ test("ignores inherited and accessor-backed statistical and specialist engines w
   assert.equal(result.status,"partial");
   assert.equal(result.evidence.length,0);
 });
+
+test("does not invoke engine analyze getters and still accepts prototype data methods",async()=>{
+  let getterCalls=0;
+  const statistical={
+    kind:"statistical",
+    get analyze(){getterCalls++;return async()=>response("statistical",[]);},
+  };
+  const neural={
+    kind:"neural",modelId:"own-model",modelVersion:"0.1",
+    analyze:async()=>response("neural",[]),
+  };
+  class Specialist {
+    kind="linguistic-specialist";
+    analyze(){return Promise.resolve(response("linguistic-specialist",[]));}
+  }
+  const result=await analyzeWithRuntime30Engines({
+    statistical,neural,linguisticSpecialist:new Specialist(),
+  },request);
+  assert.equal(getterCalls,0,"engine accessors must never be executed during validation");
+  assert.deepEqual(result.executedEngines,["neural","linguistic-specialist"]);
+  assert.deepEqual(result.unavailableEngines,["statistical"]);
+  assert.equal(result.status,"partial");
+});

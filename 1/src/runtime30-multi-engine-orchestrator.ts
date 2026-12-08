@@ -118,13 +118,24 @@ function ownDataProperty(target: unknown, key: string): unknown {
   return descriptor && "value" in descriptor ? descriptor.value : undefined;
 }
 
+/** Find a data-valued method without invoking accessors; class prototype methods remain supported. */
+function dataMethodProperty(target: unknown, key: string): unknown {
+  if ((typeof target !== "object" && typeof target !== "function") || target === null) return undefined;
+  let current: object | null = target as object;
+  while (current !== null) {
+    const descriptor = Reflect.getOwnPropertyDescriptor(current, key);
+    if (descriptor) return "value" in descriptor ? descriptor.value : undefined;
+    current = Reflect.getPrototypeOf(current);
+  }
+  return undefined;
+}
+
 function isConfiguredEngine<T extends { readonly kind: string; analyze: (...args: never[]) => unknown }>(
   candidate: unknown,
   kind: T["kind"],
 ): candidate is T {
-  if (!candidate || typeof candidate !== "object") return false;
-  const value = candidate as { kind?: unknown; analyze?: unknown };
-  return value.kind === kind && typeof value.analyze === "function";
+  return ownDataProperty(candidate, "kind") === kind &&
+    typeof dataMethodProperty(candidate, "analyze") === "function";
 }
 
 function failureOf(engine: Runtime30EngineFailure["engine"], error: unknown): Runtime30EngineFailure {
@@ -167,18 +178,29 @@ export async function analyzeWithRuntime30Engines(
   const specialistEngine = isConfiguredEngine<Runtime30EngineBundle["linguisticSpecialist"]>(
     specialistCandidate, "linguistic-specialist",
   ) ? specialistCandidate : undefined;
+  // Cache validated function values and invoke with their original receiver.
+  // This avoids re-reading an accessor after validation and supports class methods.
+  const statisticalAnalyze = statisticalEngine
+    ? dataMethodProperty(statisticalEngine, "analyze") as Runtime30EngineBundle["statistical"]["analyze"]
+    : undefined;
+  const neuralAnalyze = neuralEngine
+    ? dataMethodProperty(neuralEngine, "analyze") as NonNullable<Runtime30EngineBundle["neural"]>["analyze"]
+    : undefined;
+  const specialistAnalyze = specialistEngine
+    ? dataMethodProperty(specialistEngine, "analyze") as Runtime30EngineBundle["linguisticSpecialist"]["analyze"]
+    : undefined;
   const jobs = [
-    ...(statisticalEngine ? [{
+    ...(statisticalEngine && statisticalAnalyze ? [{
       name: "statistical" as const,
-      run: (signal: AbortSignal) => statisticalEngine.analyze(safeRequest, signal),
+      run: (signal: AbortSignal) => statisticalAnalyze.call(statisticalEngine, safeRequest, signal),
     }] : []),
-    ...(neuralEngine ? [{
+    ...(neuralEngine && neuralAnalyze ? [{
       name: "neural" as const,
-      run: (signal: AbortSignal) => neuralEngine.analyze(safeRequest, signal),
+      run: (signal: AbortSignal) => neuralAnalyze.call(neuralEngine, safeRequest, signal),
     }] : []),
-    ...(specialistEngine ? [{
+    ...(specialistEngine && specialistAnalyze ? [{
       name: "linguistic-specialist" as const,
-      run: (signal: AbortSignal) => specialistEngine.analyze(safeRequest, signal),
+      run: (signal: AbortSignal) => specialistAnalyze.call(specialistEngine, safeRequest, signal),
     }] : []),
   ];
   const settled = await Promise.allSettled(jobs.map(async job => {
