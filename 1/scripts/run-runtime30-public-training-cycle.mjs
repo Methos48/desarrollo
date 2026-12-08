@@ -11,14 +11,12 @@ import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {encryptRuntime30PrivateCheckpoint,decryptRuntime30PrivateCheckpoint} from "../dist/runtime30-private-checkpoint-crypto.js";
 import {runEncryptedApprovedTraining} from "./train-encrypted-approved-literature-runtime30.mjs";
-
 const OWNER="Methos48";
 const REPOSITORY="desarrollo";
 const CHECKPOINT_PATH="runtime30-checkpoints/checkpoint-bundle.json";
 const MAX_CHECKPOINT_BYTES=50*1024*1024;
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..","..");
 const sha256=value=>createHash("sha256").update(value).digest("hex");
-
 function getConfig(env) {
   const token=env.GITHUB_TOKEN;
   const repository=env.GITHUB_REPOSITORY;
@@ -30,12 +28,10 @@ function headers(token,extra={}) {
   return {authorization:"Bearer "+token,accept:"application/vnd.github+json","x-github-api-version":"2022-11-28",...extra};
 }
 export async function pullRuntime30PublicCheckpoint({token,endpoint,fetchImpl=fetch,outputPath,writeFileImpl=writeFile}) {
-  const response=await fetchImpl(endpoint,{headers:headers(token)});
+  const response=await fetchImpl(endpoint,{headers:headers(token,{accept:"application/vnd.github.raw+json"})});
   if(response.status===404)return Object.freeze({found:false});
   if(!response.ok)throw new Error("Public checkpoint download failed with HTTP "+response.status+".");
-  const record=await response.json();
-  if(typeof record.content!=="string"||record.encoding!=="base64")throw new Error("Public checkpoint response encoding is invalid.");
-  const bytes=Buffer.from(record.content.replace(/\\s/gu,""),"base64");
+  const bytes=Buffer.from(await response.arrayBuffer());
   if(bytes.length<1||bytes.length>MAX_CHECKPOINT_BYTES)throw new Error("Public checkpoint has an invalid size.");
   const text=bytes.toString("utf8");
   let bundle;
@@ -84,11 +80,11 @@ export async function runRuntime30PublicTrainingCycle(args=[],env=process.env,de
     if(previous.found){
       const prior=await read(previousPath);
       const envelope=encryptRuntime30PrivateCheckpoint(prior,key,"runtime30-checkpoint-bundle");
-      await write(resumePath,JSON.stringify(envelope)+"\\n",{flag:"wx",mode:0o600});
+      await write(resumePath,JSON.stringify(envelope)+"\n",{flag:"wx",mode:0o600});
       trainingArgs.push("--resume-checkpoint-bundle="+resumePath);
     }
     const training=await train(trainingArgs,{...env,RUNTIME30_CHECKPOINT_ENCRYPTION_KEY:keyBase64},dependencies.trainingDependencies??{});
-    const encryptedBundlePath=outputPath.replace(/\\.json$/u,".checkpoint-bundle.enc.json");
+    const encryptedBundlePath=outputPath.replace(/\.json$/u,".checkpoint-bundle.enc.json");
     const encryptedBundle=JSON.parse(await read(encryptedBundlePath,"utf8"));
     const plaintext=Buffer.from(decryptRuntime30PrivateCheckpoint(encryptedBundle,key,"runtime30-checkpoint-bundle"));
     await write(nextPath,plaintext,{flag:"wx",mode:0o600});
@@ -107,9 +103,9 @@ export async function runRuntime30PublicTrainingCycle(args=[],env=process.env,de
 }
 async function main() {
   const result=await runRuntime30PublicTrainingCycle(process.argv.slice(2));
-  process.stdout.write(JSON.stringify(result,null,2)+"\\n");
+  process.stdout.write(JSON.stringify(result,null,2)+"\n");
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(error=>{
-  process.stderr.write(JSON.stringify({code:error?.code??"RUNTIME30_PUBLIC_TRAINING_FAILED",message:String(error?.message??error)})+"\\n");
+  process.stderr.write(JSON.stringify({code:error?.code??"RUNTIME30_PUBLIC_TRAINING_FAILED",message:String(error?.message??error)})+"\n");
   process.exitCode=1;
 });
