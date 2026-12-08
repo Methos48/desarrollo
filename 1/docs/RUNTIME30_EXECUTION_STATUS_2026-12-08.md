@@ -5,7 +5,7 @@
 - Repositorio: `Methos48/desarrollo`.
 - Rama: `main`.
 - Carpeta de implementación: `1/`.
-- HEAD revisado: `db54296bd10d2f2f65ddaa5636bfda28d72f5265`.
+- HEAD revisado antes de la corrección operativa: `045ca735b95c0319a6854451f243b5a642358925`. La mejora de diagnóstico del workflow quedó en `4be495d5157c4af0269f96833fcaffa8b71011dc`.
 - No se añadieron fuentes a la allowlist ni se copiaron textos de corpus, perfiles, pesos o checkpoints al repositorio.
 
 ## Adquisición autorizada: inventario, no descarga
@@ -33,21 +33,21 @@ Estas capacidades describen la implementación del pipeline. No equivalen por s�
 ## Integración y CI
 
 - La verificación RUNTIME-30 #141 terminó correctamente en el commit `d075f52e9efe8a31c640b4fc8c64ed0745174aaa`.
-- La verificación RUNTIME-30 #142 terminó correctamente en el HEAD actual `db54296bd10d2f2f65ddaa5636bfda28d72f5265` (8 de diciembre de 2026): [ejecución #142](https://github.com/Methos48/desarrollo/actions/runs/47972329042).
-- La CI #142 verificó los motores RUNTIME-30, la política de corpus, la cobertura de locales y la evaluación; no es una ejecución de entrenamiento.
+- La verificación RUNTIME-30 #145 terminó correctamente en `045ca735b95c0319a6854451f243b5a642358925` (8 de diciembre de 2026): [ejecución #145](https://github.com/Methos48/desarrollo/actions/runs/47976222192).
+- La CI #145 verificó los motores RUNTIME-30, la política de corpus, la cobertura de locales y la evaluación; no es una ejecución de entrenamiento.
 - La rama `main` contiene dos optimizaciones recientes del motor neuronal: secuencias de entrenamiento con `Uint16Array` para IDs de vocabulario acotados a 8192 y un índice de vocabulario validado/cacheado por instancia para inferencia en vivo.
 - El workflow de entrenamiento privado `.github/workflows/runtime30-authorized-training.yml` permanece como flujo manual `workflow_dispatch`; no hay una ejecución nueva de ese workflow acreditada en esta revisión.
 
 ## Entrenamiento real y bloqueo operativo
 
-**Estado: no acreditado en esta revisión.** No hay una ejecución confirmada que demuestre adquisición, entrenamiento estadístico/neural/especialista, persistencia privada y recuperación de checkpoints. La CI #142 solo acredita compilación/verificación automatizada.
+**Estado: bloqueado por configuración privada ausente; no hay entrenamiento acreditado.** La ejecución manual #2 del workflow (`47977042710`) terminó en `failure`. La auditoría de allowlist pasó, y las 158 pruebas de motores/integración/almacenamiento pasaron (158/158, 0 fallidas). La etapa de adquisición/entrenamiento no llegó a iniciarse: el log reportó `PRIVATE_STORE_URL_MISSING` y mostró vacíos los tres secretos de checkpoint (`RUNTIME30_CHECKPOINT_STORE_URL`, `RUNTIME30_CHECKPOINT_STORE_TOKEN`, `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`). Por tanto, no se adquirieron fuentes ni se entrenaron/persistieron modelos en esa ejecución. La CI #142 solo acredita compilación/verificación automatizada.
 
 El workflow privado requiere estos secretos configurados en GitHub Actions:
 - `RUNTIME30_CHECKPOINT_STORE_URL`
 - `RUNTIME30_CHECKPOINT_STORE_TOKEN`
 - `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY`
 
-La conexión GitHub disponible para esta sesión permite inspeccionar y editar archivos, pero no ofrece la acción de iniciar `workflow_dispatch`. Por tanto, no se debe afirmar que el entrenamiento empezó o terminó. Para ejecutar el pipeline, un usuario con permisos debe abrir la acción **RUNTIME-30 authorized private training**, seleccionar `main`, elegir el presupuesto (máximo 120000 puntos de código Unicode por fuente aprobada) y pulsar **Run workflow**.
+La conexión GitHub disponible para esta sesión permite inspeccionar y editar archivos, pero no ofrece la acción de iniciar `workflow_dispatch` ni configurar secretos. El workflow se mejoró en `4be495d` para detectar los tres secretos ausentes y enumerar sus nombres sin revelar valores antes de intentar el entrenamiento. Para desbloquear la ejecución, el propietario debe crear/configurar el almacenamiento privado separado y los tres secretos descritos en el runbook; después, volver a abrir **RUNTIME-30 authorized private training**, seleccionar `main` y pulsar **Run workflow**. No pegar tokens ni claves en el chat.
 
 ## Reglas para actualizar este informe
 
