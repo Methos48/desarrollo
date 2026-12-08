@@ -322,10 +322,13 @@ test("real-text validation exercises every allowlisted language without training
  const sourceTextByLanguage=new Map();
  let activeAcquisitions=0,maxObservedAcquisitions=0;
  const progressEvents=[];
+ const acquisitionSignals=new Set();
  const report=await validateApprovedLiteratureRuntime30({maxCodePoints:16000},{
   registry,cc0Proof:{manifest:{books:[]}},
   onProgress:event=>progressEvents.push(event),
-  acquireImpl:async source=>{
+  acquireImpl:async(source,_proof,acquisitionDeps)=>{
+   assert.ok(acquisitionDeps.signal instanceof AbortSignal);
+   acquisitionSignals.add(acquisitionDeps.signal);
    activeAcquisitions++;
    maxObservedAcquisitions=Math.max(maxObservedAcquisitions,activeAcquisitions);
    await new Promise(resolve=>setTimeout(resolve,2));
@@ -338,6 +341,8 @@ test("real-text validation exercises every allowlisted language without training
  });
  assert.equal(maxObservedAcquisitions,4,"source acquisition must use the bounded four-worker default");
  assert.equal(report.maxConcurrentSources,4);
+ assert.equal(acquisitionSignals.size,1,"all source adapters must share the pool cancellation signal");
+ assert.equal([...acquisitionSignals][0].aborted,false);
  assert.equal(report.languagesWithTemporaryText,30);
  assert.equal(report.languagesRuntimeValidated,30);
  assert.equal(report.trainingPerformed,false);
