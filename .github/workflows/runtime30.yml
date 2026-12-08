@@ -16,13 +16,25 @@ permissions:
 
 concurrency:
   group: runtime30-${{ github.workflow }}-${{ github.ref }}
-  # Do not discard a full 30-language verification when parallel work updates main.
   cancel-in-progress: false
 
 jobs:
-  verify-runtime30:
+  verify:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Registry and language-source coverage
+            command: npm run audit:runtime30-authorized-registry && npm run audit:runtime30-variant-source-coverage
+          - name: Statistical, neural, specialist and checkpoint engines
+            command: npm run test:runtime30:engines
+          - name: Morphology, syntax, semantics, pragmatics and integration
+            command: npm run verify:runtime-30
+          - name: Corpus acquisition, literature validation and evaluation ledger
+            command: npm run test:common-voice-discovery && npm run test:common-voice-spontaneous-discovery && npm run verify:approved-literature-runtime30 && npm run test:runtime30-variant-source-coverage && node --test tests/runtime30-ai-evaluation-ledger.test.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,6 +45,11 @@ jobs:
       - name: Install project dependencies
         working-directory: 1
         run: npm install --no-audit --no-fund
-      - name: Verify RUNTIME-30 engines, corpus policy, locale coverage and evaluation
+      - name: Build RUNTIME-30
         working-directory: 1
-        run: npm run verify:runtime30-all
+        run: npm run build
+      - name: Run parallel verification suite
+        working-directory: 1
+        env:
+          RUNTIME30_VERIFY_COMMAND: ${{ matrix.command }}
+        run: bash -euo pipefail -c "$RUNTIME30_VERIFY_COMMAND"
