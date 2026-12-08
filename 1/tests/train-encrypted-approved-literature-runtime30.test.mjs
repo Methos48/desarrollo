@@ -78,13 +78,23 @@ test("runs the full training artifact handoff and persists every engine checkpoi
         }
         return {
           status: "trained",
+          acquisitionExecuted: true,
+          trainingPipelineExecuted: true,
+          trainingExecuted: true,
+          allEngineCheckpointsReused: false,
+          engineTrainingExecuted: { statistical: true, neural: true, specialist: true },
           trainingKind: "fixture",
           languagesTrained: 30,
           authorizedSourceCount: 151,
+          worksAcquiredAndValidated: 151,
           worksTrained: 149,
+          worksTrainedThisCycle: 149,
           sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
           totalSampledCodePoints: 600000,
           recordsUsedForTraining: 12000,
+          statisticalRecordsAddedThisCycle: 12000,
+          neuralTrainingExamplesAddedThisCycle: 40000,
+          specialistTrainingDocumentsUsedThisCycle: 1100,
           statisticalTrainingMode: "incremental-delta-merged",
           statisticalNewSourceCount: 4,
           neuralTrainingMode: "incremental-checkpoint-resume",
@@ -115,11 +125,21 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   );
   assert.deepEqual(trainingEvents, [{ event: "fixture-neural-training-completed", languageCount: 30 }]);
   assert.equal(result.encryptedArtifacts.length, 7);
+  assert.equal(result.acquisitionExecuted, true);
+  assert.equal(result.trainingPipelineExecuted, true);
+  assert.equal(result.trainingExecuted, true);
+  assert.equal(result.allEngineCheckpointsReused, false);
+  assert.deepEqual(result.engineTrainingExecuted, { statistical: true, neural: true, specialist: true });
   assert.equal(result.authorizedSourceCount, 151);
+  assert.equal(result.worksAcquiredAndValidated, 151);
   assert.equal(result.worksTrained, 149);
+  assert.equal(result.worksTrainedThisCycle, 149);
   assert.deepEqual(result.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
   assert.equal(result.totalSampledCodePoints, 600000);
   assert.equal(result.recordsUsedForTraining, 12000);
+  assert.equal(result.statisticalRecordsAddedThisCycle, 12000);
+  assert.equal(result.neuralTrainingExamplesAddedThisCycle, 40000);
+  assert.equal(result.specialistTrainingDocumentsUsedThisCycle, 1100);
   assert.equal(result.statisticalTrainingMode, "incremental-delta-merged");
   assert.equal(result.statisticalNewSourceCount, 4);
   assert.equal(result.neuralTrainingMode, "incremental-checkpoint-resume");
