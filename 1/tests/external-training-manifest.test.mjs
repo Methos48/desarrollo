@@ -177,3 +177,27 @@ test("el parser rechaza opciones duplicadas y admite --overwrite explícito", ()
   assert.throws(() => parseOptions(["--unknown=x"]), /Argumento no reconocido/u);
   assert.throws(() => parseOptions(["--tatoeba-dir=a", "--tatoeba-dir=b"]), /Opción duplicada/u);
 });
+
+test("rechaza CC BY aunque un auditor inyectado declare el lote válido", async () => {
+  const dirs = await setup();
+  try {
+    const audit = createTatoebaAudit();
+    audit.files[0].licenses = ["CC BY 2.0 FR"];
+    await assert.rejects(
+      prepareExternalTrainingManifest({
+        tatoebaDirectory: dirs.tatoebaDirectory,
+        commonVoiceDirectory: dirs.commonVoiceDirectory,
+        outputDirectory: dirs.outputDirectory,
+        createdAt: capturedAt,
+        write: false
+      }, {
+        auditTatoeba: async () => audit,
+        auditCommonVoice: async () => { throw new Error("Common Voice must remain disabled."); }
+      }),
+      /no confirmó las licencias/u
+    );
+  } finally {
+    await rm(dirs.root, { recursive: true, force: true });
+  }
+});
+

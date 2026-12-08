@@ -68,7 +68,7 @@ function normalizeTatoebaFiles(audit, manifestDirectory, sourceDirectory) {
       throw new Error("El auditor Tatoeba devolvió una huella o conteo inválido.");
     }
     if (!Array.isArray(file.licenses) || file.licenses.length === 0 ||
-        file.licenses.some((license) => !["CC0 1.0", "CC BY 2.0 FR"].includes(license))) {
+        file.licenses.some((license) => license !== "CC0 1.0")) {
       throw new Error("El auditor Tatoeba no confirmó las licencias de un archivo.");
     }
     return {
