@@ -465,3 +465,33 @@ Se añadió una prueba de ida y vuelta AES-256-GCM con 48 MiB de datos, más pru
 - adquisición, entrenamiento y persistencia: en ejecución al momento de esta actualización.
 
 La verificación paralela #48002255309 terminó correctamente. El ciclo de entrenamiento no se considera terminado hasta que pasen también la persistencia cifrada de caché y la comprobación de ausencia de salidas en texto plano.
+
+
+## Ciclo de adquisición y entrenamiento confirmado — #48002255296 (2026-12-08)
+
+Esta sección prevalece sobre las notas que describían el ciclo como pendiente. Se recuperaron y analizaron los logs completos del job `verify-and-train`; el workflow terminó con **success** sobre el commit `04545a728d5d7503a6a5fc0533f0f01d3bc1b44a`.
+
+### Adquisición y separación de datos
+
+- **150/150** fuentes del registro CC0/dominio público fueron adquiridas y validadas; **30/30** idiomas base tuvieron datos adquiridos.
+- **447.559** puntos de código asignados al entrenamiento y **149.189** al holdout interno, sin usar este último para actualizar los motores.
+- Todos los 150 eventos `source-acquired-and-validated` y las 150 validaciones de runtime aparecen en los logs.
+- Los datos por idioma son desiguales: inglés 15 fuentes; chino 9; español y portugués 8 cada uno; francés y alemán 7; japonés 6; italiano y coreano 5; sueco 5; varios idiomas 4; checo 3; turco e indonesio 2 cada uno. Por tanto, cobertura 30/30 no significa equilibrio de volumen.
+
+### Entrenamiento ejecutado
+
+- **Estadístico:** 30 idiomas, 1.800 registros; perfil de 16.511.402 bytes, SHA-256 `757d34e7a2f93cc952125c1d12d1e86bd7a179313b9f76648b48079bbf0c9445`.
+- **Neuronal propio:** predictor de siguiente punto de código, 37.800 ejemplos, una época; pérdida final 4,4856317; holdout de 11.402 ejemplos con NLL 3,9588966.
+- **Especialista:** 30 idiomas, 1.800 documentos, nueve capas autosupervisadas: morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, idiomatismos y ambigüedad.
+- **Sondas de integración:** los tres motores se ejecutaron para cada uno de los 30 idiomas base, con 20 evidencias por sonda.
+- **Variantes:** 18 etiquetas con datos de fuente regional exacta tuvieron preentrenamiento/probes distribucionales; 49 etiquetas catalogadas no tienen datos exactos en el registro; 0 variantes se entrenaron como modelos independientes y 0 tuvieron evaluación independiente.
+
+### Checkpoint y límites
+
+El ciclo informó `trained-and-runtime-verified`, creó siete artefactos cifrados AES-256-GCM y verificó una lectura de retorno del bundle (38.597.833 bytes; SHA-256 `5026c36fe43cee708b0cd621502e1c1367e10d75ec8984453224d6c0340392bb`). La persistencia efectiva de este ciclo fue el fallback **encrypted GitHub Actions cache**, no el repositorio privado remoto; `destinationPrivacyVerifiedByStore=false`. No se guardó checkpoint en texto plano ni se crearon artefactos públicos. El cache es reanudable dentro de la política de retención de Actions, pero no equivale a un almacén privado independiente de larga duración.
+
+**Interpretación:** este ciclo sí acredita adquisición, entrenamiento autosupervisado e integración técnica de los tres motores para los 30 idiomas base. No acredita comprensión semántica humana, evaluación independiente ni comprensión completa. Los valores de pérdida/NLL son métricas internas de predicción, no exactitud de interpretación.
+
+### Aumento del presupuesto de adquisición
+
+En el commit `2cc88fd1646bcedb7593d60cc27341a6c6dd2c45` se elevó el presupuesto predeterminado de muestreo de **4.000 a 20.000 puntos de código por fuente aprobada** (manteniendo disponibles 4.000, 60.000 y 120.000 como opciones explícitas). El cambio activa una nueva ejecución automática de adquisición/entrenamiento, run **#48005277566**, inicialmente en cola. No atribuirle resultados hasta que termine y se inspeccionen sus logs, checkpoint y retorno cifrado.
