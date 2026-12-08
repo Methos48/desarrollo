@@ -651,6 +651,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousSpecialistLedger.size===currentSourceVersionIds.size&&
   [...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
  let specialistTrainingMode;
+ let specialistTrainingDocumentsUsedThisCycle=0;
  let specialistDuplicateSegmentsSkipped=0;
  let specialistCorpusCheckpointPromise;
  if(sourceLedgerUnchanged){
@@ -659,6 +660,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:previousCheckpointBundle.specialistCheckpoint.documentsTrained}));
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
+  specialistTrainingDocumentsUsedThisCycle=deduplicated.documents.length;
   specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining",parallelWith:"neural-training"}));
   specialistCorpusCheckpointPromise=trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents).then(checkpoint=>{
