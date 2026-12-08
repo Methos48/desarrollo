@@ -328,6 +328,12 @@ export function trainRuntime30SpecialistCorpusProfiles(
           observe(language, "morphology", "suf:" + points.slice(-width).join(""), documentId);
         }
       }
+      if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
+        for (const token of tokens) {
+          throwIfAborted();
+          observe(language, "morphology", "script-ngram:" + token, documentId);
+        }
+      }
       // Overlapping script bigrams already carry local context into all layers.
 
       }
