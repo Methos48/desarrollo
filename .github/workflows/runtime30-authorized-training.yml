@@ -1,6 +1,11 @@
 name: RUNTIME-30 authorized private training
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "1/.runtime30-authorized-training-request"
   workflow_dispatch:
     inputs:
       max_code_points:
@@ -49,4 +54,4 @@ jobs:
         run: npm run test:runtime30:engines
       - name: Acquire approved sources, train all three engines, encrypt, persist, and verify recovery
         working-directory: 1
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
+        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '120000' }}
