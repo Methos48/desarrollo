@@ -45,6 +45,7 @@ jobs:
         working-directory: 1
         run: npm run audit:runtime30-authorized-registry
       - name: Verify private checkpoint configuration
+        working-directory: 1
         shell: bash
         run: |
           missing=()
@@ -52,12 +53,11 @@ jobs:
           [[ -n "${RUNTIME30_CHECKPOINT_STORE_TOKEN}" ]] || missing+=(RUNTIME30_CHECKPOINT_STORE_TOKEN)
           [[ -n "${RUNTIME30_CHECKPOINT_ENCRYPTION_KEY}" ]] || missing+=(RUNTIME30_CHECKPOINT_ENCRYPTION_KEY)
           if (( ${#missing[@]} > 0 )); then
-            printf '::error title=Private training is blocked::Configure these repository Actions secrets: %s\n' "${missing[*]}"
+            printf '::error title=Private training is blocked::Configure these repository Actions secrets: %s\\n' "${missing[*]}"
             exit 1
           fi
           echo "Private checkpoint configuration is present; secret values were not printed."
-        working-directory: 1
-        run: node scripts/preflight-runtime30-private-training.mjs
+          node scripts/preflight-runtime30-private-training.mjs
       - name: Build and run engine, integration, and private-storage regressions
         working-directory: 1
         run: npm run test:runtime30:engines
