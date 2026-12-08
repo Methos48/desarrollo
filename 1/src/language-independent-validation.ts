@@ -25,8 +25,14 @@ export const DEFAULT_MINIMUM_GOLD_ACCURACY = 0.95;
 export type LanguageGoldDimension =
   | "morphology"
   | "syntax"
+  | "word-in-context"
   | "contextual-sense"
+  | "complex-sentence"
   | "semantic-relations"
+  | "entity-concepts"
+  | "reference-coreference"
+  | "causal-temporal"
+  | "paragraph-coherence"
   | "idiom"
   | "pragmatics";
 
@@ -155,7 +161,9 @@ export type LanguageIndependentValidationResult =
 
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 const DIMENSIONS = new Set<LanguageGoldDimension>([
-  "morphology", "syntax", "contextual-sense", "semantic-relations", "idiom", "pragmatics"
+  "morphology", "syntax", "word-in-context", "contextual-sense", "complex-sentence",
+  "semantic-relations", "entity-concepts", "reference-coreference", "causal-temporal",
+  "paragraph-coherence", "idiom", "pragmatics"
 ]);
 const VERIFIED_GOLD_COLLECTIONS = new WeakSet<object>();
 

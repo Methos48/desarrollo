@@ -273,3 +273,36 @@ test("abstention observations cannot smuggle an unscored predicted value", async
   assert.equal(result.status, "rejected");
   assert.equal(result.error.code, "invalid-language-gold-observation");
 });
+
+test("independent gold evaluation accepts the missing comprehension dimensions", async () => {
+  const dimensions = [
+    "word-in-context",
+    "complex-sentence",
+    "entity-concepts",
+    "reference-coreference",
+    "causal-temporal",
+    "paragraph-coherence"
+  ];
+  for (const dimension of dimensions) {
+    const rows = [makeCase("en", "dimension:" + dimension, {
+      dimension,
+      interpretation: "human-adjudicated-expected"
+    }, dimension)];
+    const { loaded } = await loadCases("en", rows);
+    assert.equal(loaded.status, "loaded", dimension + ": gold package loads");
+    const result = evaluateLanguageGoldCases({
+      languageTag: "en",
+      dimension,
+      cases: loaded.cases,
+      observations: [{
+        caseId: "dimension:" + dimension,
+        observedValue: { dimension, interpretation: "human-adjudicated-expected" }
+      }],
+      minimumCases: 1,
+      minimumAccuracy: 1
+    });
+    assert.equal(result.status, "scored", dimension);
+    assert.equal(result.metrics.accuracy, 1, dimension);
+    assert.equal(result.qualityGate.status, "pass", dimension);
+  }
+});
