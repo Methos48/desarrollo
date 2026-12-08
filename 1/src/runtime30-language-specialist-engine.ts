@@ -308,17 +308,19 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     const profileResolution = profile.languageTag === canonicalRequestedTag
       ? "exact-locale"
       : "base-language-fallback";
-    const observed = trainRuntime30SpecialistCorpusProfiles([{
-      sourceId: "runtime-inference",
-      languageTag: profile.languageTag,
-      text: request.text,
-    }]);
-    const observedLanguage = observed.languages[0];
-    if (!observedLanguage) return [];
     const layers: readonly Runtime30SpecialistTrainingLayer[] = [
       "morphology", "syntax", "grammatical-relations", "semantics",
       "semantic-relations", "pragmatics", "cultural-pragmatics", "idioms", "ambiguity",
     ];
+    const requestedProfileLayers = layers.filter(layer => requested.has(layer));
+    if (requestedProfileLayers.length === 0) return [];
+    const observed = trainRuntime30SpecialistCorpusProfiles([{
+      sourceId: "runtime-inference",
+      languageTag: profile.languageTag,
+      text: request.text,
+    }], undefined, requestedProfileLayers);
+    const observedLanguage = observed.languages[0];
+    if (!observedLanguage) return [];
     const output: Runtime30Evidence[] = [];
     for (const layer of layers) {
       if (!requested.has(layer)) continue;
