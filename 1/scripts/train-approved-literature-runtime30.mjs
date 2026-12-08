@@ -618,7 +618,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-source; bounded internal diagnostic"}));
  const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
- dependencies.onProgress?.(Object.freeze({event:"neural-training-completed",languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood}));
+ const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
+ dependencies.onProgress?.(Object.freeze({event:neuralEvaluationEvent,languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"}));
  neuralHoldoutDocuments.length=0;
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
   ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
@@ -676,7 +677,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   runtimeIntegrated:false,
   independentlyEvaluated:false
  };
- dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,runtimeIntegrated:false}));
+ if(variantNeuralCheckpoint){
+  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,runtimeIntegrated:false}));
+ }else{
+  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-skipped",languageCount:0,trainingExamples:0,reason:"no-exact-catalogued-locale-training-documents",runtimeIntegrated:false}));
+ }
  variantNeuralTrainingDocuments.length=0;
  variantNeuralHoldoutDocuments.length=0;
  const previousSpecialistLedger=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
@@ -738,7 +743,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const specialistCheckpointBytes=Buffer.byteLength(specialistCheckpointJson,"utf8");
  const specialistCheckpointPath=outputPath.replace(/\.json$/iu,".specialist-corpus-checkpoint.json");
  if(specialistCheckpointPath===outputPath||specialistCheckpointPath===reportPath)fail("Specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
- dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-completed",languageCount:specialistCorpusCheckpoint.languagesTrained,documentCount:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes}));
+ dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-ready",languageCount:specialistCorpusCheckpoint.languagesTrained,documentCount:specialistCorpusCheckpoint.documentsTrained,layersReady:specialistCorpusCheckpoint.layersTrained,trainingMode:specialistTrainingMode,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes}));
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"){
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-completed",languageCount:specialistCorpusCheckpoint.languagesTrained,documentCount:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes}));
+ }
  const neuralCheckpointJson=serializeRuntime30NeuralCheckpoint(neuralCheckpoint)+"\n";
  const neuralCheckpointSha256=sha256(neuralCheckpointJson);
  const neuralCheckpointBytes=Buffer.byteLength(neuralCheckpointJson,"utf8");
@@ -1118,7 +1126,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   checkpointBundleBytes,
   checkpointBundleMustRemainPrivate:true,
   trainingComponents:["statistical-character-ngram-profile","position-aware-neural-next-codepoint-model","specialist-morphology-pretraining","specialist-syntax-pretraining","specialist-grammatical-relations-pretraining","specialist-semantic-context-pretraining","specialist-semantic-relations-pretraining","specialist-pragmatics-pretraining","specialist-cultural-pragmatics-pretraining","specialist-idiom-candidate-pretraining","specialist-ambiguity-context-pretraining"],
-  specialistCorpusPretrainingTrained:true,
+  specialistCorpusPretrainingTrained:specialistTrainingMode!=="reused-unchanged-checkpoint",
+  specialistCorpusCheckpointReused:specialistTrainingMode==="reused-unchanged-checkpoint",
   specialistCorpusPretraining:{schema:specialistCorpusCheckpoint.schema,trainingMode:specialistCorpusCheckpoint.trainingMode,languagesTrained:specialistCorpusCheckpoint.languagesTrained,documentsTrained:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes,checkpointPath:specialistCheckpointPath,checkpointMustRemainPrivate:true,perLanguage:specialistCorpusCheckpoint.languages.map(language=>({languageTag:language.languageTag,documentCount:language.documentCount,tokenizationStrategy:language.tokenizationStrategy,tokenCount:language.tokenCount,sentenceCount:language.sentenceCount,layerObservations:Object.fromEntries(Object.entries(language.layers).map(([name,layer])=>[name,layer.observations]))}))},
   modelType:profile.modelType,
   targetLanguages:30,

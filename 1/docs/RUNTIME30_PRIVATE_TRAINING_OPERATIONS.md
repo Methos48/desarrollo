@@ -112,3 +112,12 @@ Una allowlist con fuentes registradas no equivale a archivos descargados. Una ad
 - `neural-training-reused` significa que la adquisición y validación del ciclo se ejecutaron, pero todas las versiones de fuentes ya estaban registradas en el checkpoint; por eso no se duplican los ejemplos ni se vuelve a entrenar con el mismo material.
 - El evento de reutilización informa los idiomas cubiertos, fuentes retenidas y ejemplos existentes. Un `sourceCount: 0` en una muestra no debe interpretarse como cero fuentes adquiridas en el ciclo; se debe contrastar con `source-acquired-and-validated` y el modo `reused-unchanged-checkpoint` del informe.
 - La reutilización no es entrenamiento incremental ni mejora nueva del modelo. Para ampliarlo hace falta adquirir nuevas obras autorizadas, actualizar la allowlist y pasar los controles de derechos, idioma, privacidad y hash.
+
+
+### Distinción estricta entre entrenamiento y evaluación de checkpoints
+
+- `neural-training-completed` solo se emite cuando el ciclo incorpora documentos neuronales nuevos al checkpoint (entrenamiento inicial o incremental).
+- Si el checkpoint neuronal no cambia, el ciclo emite `neural-checkpoint-diagnostic-completed`: sus métricas de holdout describen la evaluación del checkpoint reutilizado, no aprendizaje nuevo.
+- `variant-neural-training-skipped` significa que no hubo documentos para una variante exacta; no se debe interpretar como un modelo entrenado.
+- `specialist-corpus-training-completed` solo se emite después de un entrenamiento/reconstrucción real. La reutilización emite `specialist-corpus-checkpoint-reused` y `specialist-corpus-checkpoint-ready`, nunca un evento de entrenamiento completado.
+- En el informe, `specialistCorpusPretrainingTrained` es falso cuando se reutiliza sin cambios; `specialistCorpusCheckpointReused` queda verdadero. El total de documentos históricos del checkpoint no se presenta como documentos entrenados en el ciclo actual.

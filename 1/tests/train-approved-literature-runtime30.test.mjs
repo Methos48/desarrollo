@@ -149,6 +149,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  });
  assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
  assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
+ assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
+ assert.equal(progress.some(event=>event.event==="variant-neural-training-skipped"),true);
+ assert.equal(progress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"initial-full-corpus-rebuild");
  assert.equal(progress.at(-1)?.event,"private-training-output-transaction-completed");
  assert.ok(progress.some(event=>event.event==="training-report-serialization-completed"));
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-started")?.languageCount,30);
@@ -459,7 +462,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(reuseEvent?.reason,"no-new-approved-source-versions");
  assert.equal(resumedProgress.some(event=>event.event==="neural-training-started"),false);
  assert.equal(resumedProgress.some(event=>event.event==="neural-training-sample-selected"),false);
+ assert.equal(resumedProgress.some(event=>event.event==="neural-training-completed"),false);
+ assert.equal(resumedProgress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),true);
+ assert.equal(resumedProgress.some(event=>event.event==="specialist-corpus-training-completed"),false);
+ assert.equal(resumedProgress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"reused-unchanged-checkpoint");
  assert.equal(resumed.specialistTrainingMode,"reused-unchanged-checkpoint");
+ assert.equal(resumed.specialistCorpusPretrainingTrained,false);
+ assert.equal(resumed.specialistCorpusCheckpointReused,true);
  assert.equal(resumed.recordsUsedForTraining,result.recordsUsedForTraining);
  assert.equal(resumed.neuralLanguagesTrained,30);
 });
