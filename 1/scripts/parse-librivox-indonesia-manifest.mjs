@@ -5,7 +5,7 @@
  */
 const MAX_MANIFEST_BYTES = 64 * 1024 * 1024;
 const MAX_MANIFEST_ROWS = 100_000;
-const INDONESIAN_DIRECTORY_CODES = new Set(["ind"]);
+const INDONESIAN_DIRECTORY_ALIASES = new Set(["ind", "indonesian"]);
 
 function invalid(message, code = "LIBRIVOX_MANIFEST_INVALID") {
   throw Object.assign(new Error(message), { code });
@@ -41,7 +41,7 @@ function resolveManifestLanguage(file) {
 }
 
 /**
- * Parse file<TAB>duration<TAB>transcript rows and retain only audio/ind/.
+ * Parse file<TAB>duration<TAB>transcript rows and retain only audio/ind/ or audio/indonesian/.
  * Non-Indonesian transcript values are never returned or copied to the result.
  */
 export function parseRuntime30LibriVoxIndonesiaManifest(value) {
@@ -75,7 +75,7 @@ export function parseRuntime30LibriVoxIndonesiaManifest(value) {
     if (!Number.isFinite(duration) || duration <= 0 || duration > 3600) {
       invalid("Manifest row " + (index + 2) + " has an invalid duration.", "LIBRIVOX_DURATION_INVALID");
     }
-    if (!INDONESIAN_DIRECTORY_CODES.has(language)) continue;
+    if (!INDONESIAN_DIRECTORY_ALIASES.has(language)) continue;
     if (seenFiles.has(row.file)) {
       invalid("Manifest contains a duplicate Indonesian audio path.", "LIBRIVOX_DUPLICATE_FILE");
     }
@@ -99,7 +99,7 @@ export function parseRuntime30LibriVoxIndonesiaManifest(value) {
   }
   return Object.freeze({
     schemaVersion: "runtime30-librivox-indonesia-manifest/1.0.0",
-    selectedLanguageDirectory: "ind",
+    selectedLanguageDirectories: Object.freeze(["ind", "indonesian"]),
     selectedRowCount: selected.length,
     skippedLongIndonesianRowCount: overThirtySeconds,
     languageRowCounts: Object.freeze({ ...languageRowCounts }),

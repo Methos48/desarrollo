@@ -17,6 +17,15 @@ test("selects Indonesian transcript rows and never returns other Indonesian-arch
   assert.equal(JSON.stringify(result).includes("Sugeng enjing."), false);
 });
 
+test("accepts the full Indonesian directory name used by some archive exports", () => {
+  const result = parseRuntime30LibriVoxIndonesiaManifest([
+    "file\tduration\ttranscript",
+    "audio/indonesian/book/1.mp3\t3\tSelamat datang."
+  ].join("\n"));
+  assert.equal(result.selectedRowCount, 1);
+  assert.equal(result.rows[0].transcript, "Selamat datang.");
+});
+
 test("excludes Indonesian clips longer than 30 seconds without losing short clips", () => {
   const result = parseRuntime30LibriVoxIndonesiaManifest([
     "file\tduration\ttranscript",
