@@ -82,3 +82,28 @@ Estos candidatos pueden ayudar a cubrir turco y danés, pero **no cuentan todav�
 5. Entrenar con los textos admitidos y comprobar consumo efectivo en los motores; mantener holdouts y evaluación independiente fuera del entrenamiento.
 
 **No se contabilizan estos candidatos como fuentes autorizadas activas, adquiridas ni entrenadas hasta superar la puerta de integración.**
+
+
+## Auditoría adicional HPLT v3.0 — 2026-12-08
+
+**Resultado: no incorporar a la allowlist de entrenamiento con la evidencia pública disponible.** Aunque la ficha de HPLT muestra una etiqueta CC0 para la distribución, sus términos explican que HPLT no posee los textos subyacentes y que la licencia CC0 cubre únicamente el empaquetado. La propia ficha atribuye los documentos a rastreos de Internet Archive y Common Crawl y exige que el usuario compruebe el cumplimiento de la normativa aplicable. Por tanto, la etiqueta CC0 del paquete no acredita que cada texto web tenga derechos compatibles con la política de RUNTIME-30 (CC0 sobre el texto subyacente o dominio público verificable).
+
+### Valor lingüístico potencial (no equivale a autorización)
+
+La versión 3.0 declara anotación de información personal identificable (PII), procedencia del rastreo, identificación de idioma a nivel de documento y segmento, y shards ordenados por puntuación de calidad. Sus fichas muestran volúmenes considerables para idiomas de interés, entre ellos bengalí, urdu, tamil, persa, árabe y vietnamita. Esto podría ayudar a detectar futuros subconjuntos, pero no autoriza su ingestión.
+
+### Riesgos y puertas pendientes
+
+- La ficha incluye ejemplos con datos personales y offsets PII; no asumir que la anotación elimina los datos ni que todos los documentos están libres de PII.
+- La identificación probabilística de idioma y los filtros de calidad no sustituyen una verificación por documento.
+- La procedencia web y la etiqueta CC0 de empaquetado no prueban el derecho de reutilización de cada texto subyacente.
+- La escala publicada es demasiado grande para una descarga integral y no se debe descargar el corpus completo.
+
+**Decisión:** mantener HPLT v3 fuera de la allowlist de entrenamiento. Solo reconsiderar un subconjunto si existe prueba documental independiente de licencia/dominio público para cada obra o texto, procedencia y revisión de PII, idioma confirmado, hash de shard/archivo y política de exclusión reproducible. Si no se puede demostrar el derecho sobre el texto subyacente, se rechaza aunque la ficha del paquete muestre CC0.
+
+Fuentes oficiales revisadas:
+- HPLT Monolingual Datasets 3.0: https://hplt-project.org/datasets/v3.0
+- HPLT Datasets 2.0 — términos de uso y limitación expresa de la licencia del empaquetado: https://hplt-project.org/datasets/v2.0
+- La ficha v3.0 declara 198 idiomas, origen en Internet Archive/Common Crawl, anotación PII y metadatos de procedencia; sus términos v2.0 dicen expresamente que HPLT no posee los textos y que CC0 se aplica al empaquetado. La auditoría no trata esto como una autorización de los textos individuales.
+
+**Impacto:** HPLT no incrementa el contador de fuentes autorizadas, documentos adquiridos ni datos entrenados. Esta exclusión preserva la política de derechos del proyecto y evita introducir contenido web sin licencia subyacente verificada.
