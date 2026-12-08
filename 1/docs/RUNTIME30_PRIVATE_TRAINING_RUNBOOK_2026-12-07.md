@@ -178,3 +178,8 @@ Se documentó una revisión de HPLT 3.0 tur_Latn y MaCoCu-tr 1.0/2.0 en [RUNTIME
 ## Revisión de candidato indonesio — 2026-12-08
 
 Se añadió [RUNTIME30_INDONESIAN_CORPUS_SOURCE_REVIEW_2026-12-08.md](RUNTIME30_INDONESIAN_CORPUS_SOURCE_REVIEW_2026-12-08.md) para la distribución LibriVox-Indonesia publicada por Mozilla Data Collective. La ficha MDC declara CC0-1.0, 7.061 clips, 8,68 horas, 277,82 MB y SHA-256 del paquete; incluye indonesio y seis lenguas regionales adicionales. Solo las filas etiquetadas exactamente `ind` podrían contar para el idioma indonesio de RUNTIME-30. El dataset upstream deja incompleta la declaración de información personal/sensible, por lo que el candidato queda fuera de la allowlist hasta auditoría de privacidad, verificación de hashes y adquisición por la API pública oficial de MDC con credenciales. No se ha descargado ni entrenado con él.
+
+
+## Evaluación multilingüe adicional — Common Corpus (2026-12-08)
+
+Se añadió [RUNTIME30_MULTILINGUAL_COMMON_CORPUS_SOURCE_REVIEW_2026-12-08.md](RUNTIME30_MULTILINGUAL_COMMON_CORPUS_SOURCE_REVIEW_2026-12-08.md). Common Corpus anuncia cobertura multilingüe extensa y metadatos de licencia/procedencia por documento, pero el conjunto contiene licencias diversas y no es íntegramente CC0. Se considera candidato prioritario solo para extraer un subconjunto estrictamente CC0-1.0 o de dominio público verificable por documento, con auditoría PII multilingüe, deduplicación, partición por obra y hashes. No se añadió a la allowlist, no se descargó ni se usó en entrenamiento. No se relaja la política de corpus.
