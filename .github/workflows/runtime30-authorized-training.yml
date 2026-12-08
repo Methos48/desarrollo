@@ -29,7 +29,8 @@ permissions:
 
 concurrency:
   group: runtime30-authorized-training-${{ github.ref }}
-  cancel-in-progress: true
+  # Long corpus downloads and model training must not be killed by routine pushes.
+  cancel-in-progress: false
 
 jobs:
   verify-and-train:
