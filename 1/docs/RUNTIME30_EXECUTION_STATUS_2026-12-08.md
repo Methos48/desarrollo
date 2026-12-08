@@ -495,3 +495,72 @@ El ciclo informó `trained-and-runtime-verified`, creó siete artefactos cifrado
 ### Aumento del presupuesto de adquisición
 
 En el commit `2cc88fd1646bcedb7593d60cc27341a6c6dd2c45` se elevó el presupuesto predeterminado de muestreo de **4.000 a 20.000 puntos de código por fuente aprobada** (manteniendo disponibles 4.000, 60.000 y 120.000 como opciones explícitas). El cambio activa una nueva ejecución automática de adquisición/entrenamiento, run **#48005277566**, inicialmente en cola. No atribuirle resultados hasta que termine y se inspeccionen sus logs, checkpoint y retorno cifrado.
+
+
+## Resultado verificado del ciclo de entrenamiento #48005277566 — 2026-12-08
+
+Esta actualización se basa en los logs completos del job `verify-and-train` (job ID `147269911330`), no únicamente en el estado verde del workflow.
+
+- Workflow: [RUNTIME-30 authorized corpus training #48005277566](https://github.com/Methos48/desarrollo/actions/runs/48005277566).
+- Commit de entrenamiento: `2cc88fd1646bcedb7593d60cc27341a6c6dd2c45`.
+- Resultado: **success**; pasos de adquisición, entrenamiento, transacción de artefactos, persistencia de caché cifrada y control de ausencia de archivos en claro completados.
+- Verificación integral del HEAD documental posterior `fd201de3a6360e3c2123c0c962fe44de4bf775e8): workflow [#48005320807](https://github.com/Methos48/desarrollo/actions/runs/48005320807), 4/4 jobs en success.
+
+### Adquisición por idioma
+
+Los logs contienen 150 eventos `source-acquired-and-validated`, 150 validaciones de runtime y los 30 idiomas base con al menos una fuente adquirida. Total: 143.550.988 bytes recibidos y validados; 2.802.137 puntos de código muestreados; 2.101.578 puntos asignados a entrenamiento y 700.559 reservados para holdout interno.
+
+| Idioma | Fuentes | Puntos muestreados |
+|---|---:|---:|
+| Inglés (en) | 15 | 300.000 |
+| Chino mandarín (zh) | 9 | 98.682 |
+| Español (es) | 8 | 160.000 |
+| Francés (fr) | 7 | 140.000 |
+| Alemán (de) | 7 | 140.000 |
+| Ruso (ru) | 4 | 80.000 |
+| Japonés (ja) | 6 | 77.650 |
+| Portugués (pt) | 8 | 160.000 |
+| Italiano (it) | 5 | 100.000 |
+| Árabe (ar) | 4 | 80.000 |
+| Coreano (ko) | 5 | 85.278 |
+| Neerlandés (nl) | 4 | 80.000 |
+| Hindi (hi) | 4 | 72.001 |
+| Bengalí (bn) | 4 | 80.000 |
+| Urdu (ur) | 4 | 69.172 |
+| Turco (tr) | 2 | 40.000 |
+| Polaco (pl) | 4 | 77.941 |
+| Sueco (sv) | 5 | 100.000 |
+| Persa (fa) | 4 | 80.000 |
+| Indonesio (id) | 2 | 37.183 |
+| Vietnamita (vi) | 4 | 62.151 |
+| Griego (el) | 4 | 80.000 |
+| Hebreo (he) | 4 | 77.702 |
+| Ucraniano (uk) | 4 | 80.000 |
+| Rumano (ro) | 4 | 80.000 |
+| Checo (cs) | 3 | 60.000 |
+| Tailandés (th) | 4 | 64.377 |
+| Danés (da) | 4 | 80.000 |
+| Noruego (no) | 4 | 80.000 |
+| Tamil (ta) | 4 | 80.000 |
+
+Los puntos de código son unidades de muestreo de texto Unicode, no palabras, oraciones ni ejemplos de comprensión. La distribución de volumen es desigual; turco e indonesio tienen solo dos fuentes cada uno.
+
+### Resultados por motor
+
+- **Estadístico:** 30 idiomas; 3.396 registros; perfil de 35.234.108 bytes; SHA-256 `26bf853d1a23f035e39e7a8510cf144ab85df6282d329a261c2255cf7947e2d1`.
+- **Neuronal:** predictor de siguiente punto de código; 37.799 ejemplos de entrenamiento, una época, pérdida final 4,4666490; holdout interno de 11.401 ejemplos y NLL 3,9588172.
+- **Neuronal regional:** 18 etiquetas exactas; 23.184 ejemplos y 7.728 de holdout; el log indica `runtimeIntegrated=false`.
+- **Especialista:** 30 idiomas, 1.800 documentos y nueve capas autosupervisadas: morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, idiomatismos y ambigüedad. Checkpoint generado: 13.098.424 bytes; SHA-256 `3a0f114ae64c2679fcb19abb5750d288691a9011e94444f6c9a472fff4844f43`.
+- **Sondas de runtime:** 30/30 idiomas base; además 18/18 etiquetas regionales con sondas neuronales y 18/18 con sondas especialistas.
+
+### Persistencia y límites
+
+- Se generaron siete artefactos cifrados AES-256-GCM.
+- Bundle cifrado: 58.929.924 bytes; SHA-256 `21f0b8e4a1721326b4eb208a119ca22cc5d6d514ed26a80b1f8e7576cb22bc3c`.
+- Persistencia y lectura de retorno: `persisted=true`, `roundTripVerified=true`.
+- Mecanismo utilizado: fallback `encrypted-actions-cache`; `destinationPrivacyVerifiedByStore=false`. Esto no acredita almacenamiento privado remoto de larga duración.
+- No se persistió checkpoint en claro ni se publicaron artefactos públicos.
+- El entrenamiento de variantes independientes fue 0; las 18 etiquetas regionales recibieron preentrenamiento/probes, no modelos independientes.
+- No hay evaluación lingüística independiente ni aceptación semántica certificada. La NLL mide predicción del siguiente punto de código, no exactitud de interpretación.
+
+**Conclusión:** este ciclo acredita adquisición verificada, entrenamiento estadístico/neural/especialista y sondas de runtime para los 30 idiomas base. No acredita comprensión lingüística profunda 30/30. Mantener ese objetivo abierto y priorizar pruebas contrastivas de significado, roles semánticos, ambigüedad, correferencia, idiomaticidad y pragmática.
