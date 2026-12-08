@@ -47,6 +47,24 @@ La política de integración sigue siendo estricta: CC0 1.0 o dominio público v
 
 **Decisión:** no incorporar el paquete completo. La licencia declarada del agregado no prueba los derechos de todos los textos subyacentes; mezcla fuentes con licencias y condiciones distintas, además de datos sintéticos. Solo podrían seleccionarse subconjuntos cuya procedencia y licencia de cada documento estén verificadas individualmente.
 
+## Revisión complementaria de riesgo y escala (2026-12-08)
+
+### MaCoCu-tr 2.0 — CC0 confirmado en el registro, pero cuarentena de privacidad
+
+La ficha B2FIND/CLARIN declara CC0 1.0 y describe el corpus como turco monolingüe. Sin embargo, el catálogo europeo asociado informa explícitamente que **hay datos personales** y que la anonimización figura como no especificada. Por tanto, la licencia por sí sola no autoriza a ignorar el riesgo de privacidad.
+
+**Decisión operativa:** mantenerlo fuera de la allowlist de entrenamiento hasta implementar y probar un filtro de privacidad a nivel de documento/párrafo, excluir identificadores y datos personales, registrar las decisiones de filtrado y comprobar que los términos del paquete exacto coinciden con CC0. No almacenar ni enviar el corpus sin procesar a checkpoints, logs o artefactos. La puerta debe fallar de forma cerrada si no se puede evaluar un documento.
+
+### open-rdl-books — apto como candidato, no como descarga integral
+
+La ficha del dataset declara danés, CC0/dominio público y textos OCR de la Biblioteca Real Danesa. También describe ruido OCR en impresos antiguos y manuscritos. La ficha informa una escala aproximada de 2,3 millones de filas y 3,43 TB.
+
+**Decisión operativa:** no descargar el dataset completo. Evaluar primero un subconjunto pequeño de shards de texto, fijar commit exacto y hashes, verificar licencia y metadatos de cada obra, y medir idioma, calidad OCR, duplicados y contenido antes de cualquier entrenamiento. Rechazar páginas vacías, ilegibles o con idioma no confirmado.
+
+### Impacto en cobertura
+
+Estos candidatos pueden ayudar a cubrir turco y danés, pero **no cuentan todavía** como fuentes aprobadas, obras adquiridas, datos entrenados ni mejora demostrada del entendimiento. La aceptación requiere el filtro de privacidad (turco), la selección verificable por obra/shard (danés), trazabilidad completa y pruebas de consumo real por los motores.
+
 ## Fuentes de evidencia consultadas
 
 - MaCoCu-tr 2.0 / B2FIND-CLARIN: https://b2find.eudat.eu/dataset/f9c2bbd9-e6d4-5d6c-a8ce-800ee722f742
