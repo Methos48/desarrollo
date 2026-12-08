@@ -221,7 +221,7 @@ test("indexes large evaluation batches by exact locale without inflating covered
     languageTag: "en",
     dimension: "morphology",
     scenario: "ordinary",
-    sourceClass: "ai-original",
+    sourceClass: "real-unannotated",
     outcome: "pass",
     implementationStatus: "implemented",
     runtimeExecutionStatus: "executed",
