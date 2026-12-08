@@ -26,9 +26,9 @@ test("handles quoted commas, escaped quotes and line breaks inside transcript ce
 });
 test("accepts safe relative paths with or without the LibriVox archive prefix", () => {
   const relative = ["path,language,reader,sentence", ...Array.from({length:25}, (_,i) =>
-    "indonesian/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat valid " + i)].join("\\n");
+    "indonesian/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat valid " + i)].join("\n");
   const prefixed = ["path,language,reader,sentence", ...Array.from({length:25}, (_,i) =>
-    "librivox-indonesia/indonesian/book/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat valid " + i)].join("\\n");
+    "librivox-indonesia/indonesian/book/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat valid " + i)].join("\n");
   assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(relative).selectedRowCount,25);
   assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(prefixed).selectedRowCount,25);
 });
