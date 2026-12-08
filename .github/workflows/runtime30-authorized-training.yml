@@ -69,7 +69,7 @@ jobs:
         run: node --test tests/runtime30-ephemeral-training-cycle.test.mjs
       - name: Acquire approved corpus, train all engines, and verify runtime consumption
         working-directory: 1
-        run: node scripts/run-runtime30-ephemeral-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
+        run: node scripts/run-runtime30-ephemeral-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
       - name: Confirm no training output was committed or uploaded
         run: |
           test -z "$(git status --porcelain -- 1)"
