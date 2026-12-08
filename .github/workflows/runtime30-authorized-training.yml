@@ -1,6 +1,10 @@
 name: RUNTIME-30 authorized training with public checkpoints
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/runtime30-authorized-training.yml"
   workflow_dispatch:
     inputs:
       max_code_points:
@@ -51,4 +55,4 @@ jobs:
         run: npm run test:runtime30:engines
       - name: Acquire approved sources, train engines, publish public checkpoint, and verify recovery
         working-directory: 1
-        run: node scripts/run-runtime30-public-training-cycle.mjs --max-code-points=${{ inputs.max_code_points }}
+        run: node scripts/run-runtime30-public-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '4000' }}
