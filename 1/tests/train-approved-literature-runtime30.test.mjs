@@ -478,7 +478,7 @@ test("rejects permanent source failures even when the source ID is allowlisted",
  },{
   validateImpl:async(options,dependencies)=>({
    ...await fakeValidation(options,dependencies),
-   sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_404"}]
+   sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_400"}]
   })
  }),{code:"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID"});
 });
@@ -556,7 +556,7 @@ test("rejects duplicate, acquired-and-failed, or language-mismatched quarantine 
  assert.equal(validateAcquisitionFailureReport([valid,valid],allowed,[]),false);
  assert.equal(validateAcquisitionFailureReport([valid],allowed,[source.sourceId]),false);
  assert.equal(validateAcquisitionFailureReport([{...valid,languageBase:"xx"}],allowed,[]),false);
- assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_404"}],allowed,[]),false);
+ assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_400"}],allowed,[]),false);
 });
 
 
