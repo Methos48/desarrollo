@@ -10,7 +10,7 @@ import {
 import {encryptRuntime30PrivateCheckpoint} from "../dist/runtime30-private-checkpoint-crypto.js";
 
 const env={GITHUB_TOKEN:"github-actions-test-token-123456",GITHUB_REPOSITORY:"Methos48/desarrollo"};
-const endpoint="https://api.github.com/repos/Methos48/desarrollo/contents/runtime30-checkpoints/checkpoint-bundle.json";
+const endpoint="https://api.github.com/repos/Methos48/desarrollo/contents/1/runtime30-checkpoints/checkpoint-bundle.json";
 const sha=value=>createHash("sha256").update(value).digest("hex");
 
 test("public checkpoint configuration is restricted to the existing public project repository",async()=>{
