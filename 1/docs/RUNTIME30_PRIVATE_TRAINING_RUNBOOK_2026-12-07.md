@@ -233,3 +233,9 @@ Auditoría de lectura de `1/data/external-corpus/authorized-literature-sources-v
 - La ejecución nueva asociada al commit es `48087248561`, estado `queued`, porque la concurrencia de entrenamiento sigue reservada por `48082535729`.
 - A la última consulta, el run `48082535729` continúa en `in_progress` con paso 11 activo y metadatos sin actualizar desde `14:37:57Z`; el endpoint de logs devuelve `BlobNotFound`. No existe evidencia suficiente para conocer su punto interno ni para declarar entrenamiento completado. No se alteraron los motores ni la allowlist durante esa ejecución.
 - Las verificaciones del commit anterior `10400fbbc116b5bbb48dc679c2ea510d7e7bbc21` concluyeron correctamente en los cuatro bloques; esa aprobación valida el código, no acredita obras adquiridas ni entrenamiento efectivo.
+
+## Recuperación de ciclo obsoleto — 2026-12-08 (segunda intervención)
+
+- Commit `a4d48463af902a30ff61739993b1c5afb7961777`: se ajustó la concurrencia del workflow para que una ejecución nueva de `main` pueda cancelar/sustituir un ciclo obsoleto, en lugar de dejar indefinidamente esperando a los siguientes ciclos. La política de cancelación se comprobará en la ejecución real; no se presume que ya haya cancelado el runner anterior.
+- Run nuevo asociado: `48087334951`, `pending` al último sondeo. Run anterior `48082535729` todavía aparece `in_progress` sin actualización de metadatos desde `14:37:57Z`; su paso 11 sigue activo, sin logs ni métricas recuperables. El run intermedio `48087248561` fue cancelado por reemplazo de cola. No afirmar que el runner anterior ya fue cancelado hasta que GitHub lo confirme.
+- El presupuesto automático del primer ciclo quedó reducido a 20.000 puntos por idioma en el commit `3320b278dc1ace4efc480edb6edb06d6f729c1cd`; los tamaños manuales 4k/20k/60k/120k siguen disponibles. Esto reduce el lote inicial, pero no rebaja los controles de licencia, procedencia, hash, PII o validación.
