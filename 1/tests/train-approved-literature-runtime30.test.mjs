@@ -72,7 +72,8 @@ test("streams statistical training chunks on Unicode code-point boundaries",()=>
  const chunks=[];
  forEachRuntime30UnicodeChunk(textValue,2,chunk=>chunks.push(chunk));
  assert.deepEqual(chunks,["A😀","B🧠","Cé","D世","界E"]);
- assert.equal(chunks.map(chunk=>Array.from(chunk).length).reduce((sum,count)=>sum+count,0),points.length);
+ const expectedCodePoints=points.reduce((sum,point)=>sum+Array.from(point).length,0);
+ assert.equal(chunks.reduce((sum,chunk)=>sum+Array.from(chunk).length,0),expectedCodePoints);
  assert.throws(()=>forEachRuntime30UnicodeChunk(textValue,0,()=>{}),{code:"UNICODE_CHUNK_ARGUMENT_INVALID"});
 });
 
