@@ -47,3 +47,28 @@ test("aborting neural worker training terminates its CPU-bound worker", async ()
   setImmediate(() => controller.abort());
   await assert.rejects(training, { code: "ENGINE_ABORTED" });
 });
+
+
+test("aborting specialist worker training terminates its CPU-bound worker", async () => {
+  const controller = new AbortController();
+  const training = trainRuntime30SpecialistCorpusProfilesInWorker([
+    {
+      sourceId: "source-en-specialist-large",
+      languageTag: "en",
+      text: "The narrative specialist processes repeated contextual patterns. ".repeat(80_000),
+    },
+  ], controller.signal);
+  setTimeout(() => controller.abort(), 5);
+  await assert.rejects(training, { code: "ENGINE_ABORTED" });
+});
+
+test("a pre-aborted specialist signal prevents worker training from starting", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    trainRuntime30SpecialistCorpusProfilesInWorker([
+      { sourceId: "source-en-pre-aborted", languageTag: "en", text: "A short narrative." },
+    ], controller.signal),
+    { code: "ENGINE_ABORTED" },
+  );
+});
