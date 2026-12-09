@@ -376,3 +376,17 @@ Pruebas nuevas y ampliadas:
 
 La ejecución de entrenamiento automática #215, disparada por la integración de esta salida, estaba pendiente al momento de registrar esta actualización. Sus cifras de aprendizaje no se atribuyen hasta que el job termine y el resumen agregado se valide.
 
+## Incidencia de regresión del orden del desglose por idioma y corrección — 2026-12-09
+
+Las primeras ejecuciones CI posteriores a la incorporación de las 30 filas explícitas encontraron una incompatibilidad de orden en una prueba existente: el nuevo informe conservaba el orden del catálogo de idiomas, mientras la prueba de integración ya esperaba orden alfabético. El contenido y los conteos de las 30 filas estaban presentes; la aserción de orden fallaba.
+
+- Run #215 (`48208431306`) falló en la suite de motores antes de iniciar adquisición/entrenamiento. El log identifica una única aserción fallida en el test de entrenamiento multi-fuente: orden alfabético esperado frente a orden del catálogo real.
+- Run #519 (`48208715905`) confirmó el mismo problema en los grupos de adquisición/ledger y de motores; los grupos de morfología-sintaxis-semántica-pragmática y registro/cobertura terminaron correctamente.
+- Corrección en `fef46d5ac76d3d918f8954f13218d5d2f46e7b93`: el desglose siempre incluye los 30 idiomas, ordenados alfabéticamente de forma determinista. No se eliminan filas, no se relajan las pruebas y los idiomas sin delta neuronal siguen apareciendo con ceros explícitos.
+
+### Reintento de entrenamiento y estado CI
+
+El commit `fef46d5ac76d3d918f8954f13218d5d2f46e7b93` mantiene el marcador `RUNTIME30-RETRAIN-NEURAL`, por lo que la ejecución privada #220 (`48209011241`) está configurada para reconstruir el modelo neuronal utilizando el corpus autorizado y el presupuesto aprobado. Al registrar esta nota, #220 estaba pendiente detrás de la ejecución previa #218, y la verificación #523 (`48209011330`) también estaba pendiente. No se atribuyen a #220 nuevos ejemplos, fuentes entrenadas ni parámetros hasta que termine satisfactoriamente y emita el resumen privado.
+
+La corrección cambia la presentación determinista del informe, no el corpus ni los pesos neuronales. La reconstrucción pedida solo contará como entrenamiento cuando el flujo cifrado confirme `engineTrainingExecuted.neural=true`, delta neuronal por idioma y persistencia cifrada con round-trip verificado. La validación Gold independiente continúa pendiente.
+
