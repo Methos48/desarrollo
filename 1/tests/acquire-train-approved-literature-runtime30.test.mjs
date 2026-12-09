@@ -74,6 +74,51 @@ test("Project Gutenberg falls back to the official origin after mirror network e
  assert.equal(calls.at(-1),source.sourceUrl);
  assert.equal(payload.sourceUrl,source.sourceUrl);
  assert.equal(payload.acquisitionRoute,"project-gutenberg-official-origin-fallback");
+ assert.equal(payload.acquisitionFallbackReason,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg records a missing mirror object and uses only the pinned original URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-stuk-12698");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="gutenberg.pglaf.org"){
+    return {ok:false,status:404,url,headers:{get:()=>null}};
+   }
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(header).buffer};
+  }
+ });
+ assert.equal(calls.length,2);
+ assert.equal(calls[0],"https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt");
+ assert.equal(calls[1],source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-official-origin-fallback");
+ assert.equal(payload.acquisitionFallbackReason,"SOURCE_HTTP_404");
+ assert.equal(payload.sourceUrl,source.sourceUrl);
  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
   title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
  });

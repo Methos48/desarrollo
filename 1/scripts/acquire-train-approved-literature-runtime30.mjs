@@ -258,10 +258,12 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  const mirrorUrl=resolveRuntime30GutenbergMirrorUrl(source);
  const originUrl=resolveRuntime30GutenbergOriginFallbackUrl(source);
  let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-official-mirror";
+ let acquisitionFallbackReason;
  try{
   file=await getText(mirrorUrl,source.sourceId,12*1024*1024,deps);
  }catch(error){
   if(originUrl===mirrorUrl||!isRetryableGutenbergEndpointError(error))throw error;
+  acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
   file=await getText(originUrl,source.sourceId+" official-origin fallback",12*1024*1024,deps);
   sourceUrl=originUrl;
   acquisitionRoute="project-gutenberg-official-origin-fallback";
@@ -269,7 +271,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  // Validate the exact work after transport fallback. Bad content, wrong language,
  // missing rights notices or mismatched ebook IDs must never trigger another source.
  verifyRuntime30GutenbergTextHeader(source,file.text);
- return {...file,sourceUrl,acquisitionRoute};
+ return {...file,sourceUrl,acquisitionRoute,...(acquisitionFallbackReason===undefined?{}:{acquisitionFallbackReason})};
 }
 
 export function verifyRuntime30GutenbergTextHeader(source,text){
@@ -702,7 +704,7 @@ async function acquireGutenbergInSequence(source,deps){
  const text=stripProjectGutenberg(file.text);
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
-  license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.rightsProofUrl,
+  license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,acquisitionFallbackReason:file.acquisitionFallbackReason,proofUrl:source.rightsProofUrl,
   additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes)},
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
