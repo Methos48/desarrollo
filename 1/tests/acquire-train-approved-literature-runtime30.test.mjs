@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
+
+test("public corpus host requests can be serialized without overlapping downloads",async()=>{
+ const queue=createRuntime30SerialQueue();
+ let active=0,maximum=0;
+ const results=await Promise.all(Array.from({length:6},(_,index)=>queue(async()=>{
+  active++;
+  maximum=Math.max(maximum,active);
+  await new Promise(resolve=>setTimeout(resolve,2));
+  active--;
+  return index;
+ })));
+ assert.equal(maximum,1);
+ assert.deepEqual(results,[0,1,2,3,4,5]);
+});
 
 test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async()=>{
  let captured;

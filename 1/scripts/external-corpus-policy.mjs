@@ -75,14 +75,13 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1965-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/34169/pg34169.txt"
   }],
-  ["project-gutenberg-el-fthinoporo-20175", {
-    ebookId:20175,title:"Φθινόπωρο",author:"Kostantinos Chatzopoulos",
-    expectedLanguage:"Greek",authorDeathYear:1920,
-    releaseDate:"2006-12-23",
-    lastUpdateDate:"2007-09-11",
-    sourceVariety:"Modern Greek (as identified in the Project Gutenberg credits)",
-    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1991-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
-    sourceUrl:"https://www.gutenberg.org/cache/epub/20175/pg20175.txt"
+  ["project-gutenberg-el-ai-dyo-diathikai-32796", {
+    ebookId:32796,title:"Αι δύο διαθήκαι",author:"Polyvios Demetrakopoulos",
+    expectedLanguage:"Greek",authorDeathYear:1922,
+    releaseDate:"2010-06-13",
+    sourceVariety:"Modern Greek; monotonic transcription (the Project Gutenberg note says spelling otherwise unchanged)",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1993-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/32796/pg32796.txt"
   }],
   ["project-gutenberg-no-sult-30027", {
     ebookId:30027,title:"Sult",author:"Knut Hamsun",

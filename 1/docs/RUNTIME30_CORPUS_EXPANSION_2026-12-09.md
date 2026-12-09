@@ -1,44 +1,44 @@
 # RUNTIME-30 — ampliación de literatura autorizada para griego, danés y noruego
 
-Fecha de incorporación al registro: 2026-12-09.  
+Fecha de actualización: 2026-12-09.  
 Rama: `main`.  
 Registro canónico: `data/external-corpus/authorized-literature-sources-v1.json`.
 
-## Fuentes añadidas
+## Fuentes incorporadas
 
-Se incorporan cinco obras como registros independientes de Project Gutenberg:
+Las cinco fichas son registros individuales de Project Gutenberg, con prueba de dominio público en EE. UU. y verificación territorial adicional para Brasil:
 
-| Idioma | Obra | Autor | eBook | Última actualización conocida |
+| Idioma | Obra | Autor | eBook | Release |
 |---|---|---|---:|---|
-| Danés | Det graa Hus | Herman Bang (1857–1912) | 12987 | 2024-10-28 |
-| Danés | Stuk | Herman Bang (1857–1912) | 12698 | 2024-10-28 |
-| Griego | Έργα Ποιήματα - Πεζά Τόμος Πρώτος | Kostas Krystalles (1868–1894) | 34169 | No indicada en la ficha consultada |
-| Griego | Φθινόπωρο | Kostantinos Chatzopoulos (1868–1920) | 20175 | 2007-09-11 |
-| Noruego | Sult | Knut Hamsun (1859–1952) | 30027 | 2024-10-24 |
+| Danés | Det graa Hus | Herman Bang (1857–1912) | 12987 | 2004-07-22 |
+| Danés | Stuk | Herman Bang (1857–1912) | 12698 | 2004-06-01 |
+| Griego | Έργα Ποιήματα - Πεζά Τόμος Πρώτος | Kostas Krystalles (1868–1894) | 34169 | 2010-10-30 |
+| Griego | Αι δύο διαθήκαι | Polyvios Demetrakopoulos (1864–1922) | 32796 | 2010-06-13 |
+| Noruego | Sult | Knut Hamsun (1859–1952) | 30027 | 2009-09-19 |
 
-Las fichas oficiales identifican el idioma y declaran “Public domain in the USA”. Las URLs de adquisición apuntan al texto plano de cada eBook; el adaptador comprueba los derechos, autor, título, idioma, marcadores Gutenberg y decodificación UTF-8.
+Se retiró `Φθινόπωρο` del lote por la discrepancia de codificación observada en su archivo de texto plano. Se sustituyó por `Αι δύο διαθήκαι`: su ficha oficial identifica idioma griego moderno, autor, eBook y estado “Public domain in the USA”; el texto plano oficial expone caracteres griegos legibles y documenta la normalización del sistema tonal a monotónico. La adquisición sigue exigiendo UTF-8 estricto.
 
-## Revisión territorial adicional para Brasil
+## Verificación territorial
 
-Cada registro conserva la prueba de Project Gutenberg y añade evidencia territorial para Brasil. El artículo 41 de la Lei 9.610/1998 establece 70 años contados desde el 1 de enero del año siguiente al fallecimiento del autor. Las fechas derivadas son:
+El artículo 41 de la Lei 9.610/1998 de Brasil establece 70 años contados desde el 1 de enero siguiente al fallecimiento del autor. Fechas derivadas:
 
 | Autor | Fallecimiento | Inicio de dominio público derivado |
 |---|---:|---|
-| Knut Hamsun | 1952 | 2023-01-01 |
 | Herman Bang | 1912 | 1983-01-01 |
 | Kostas Krystalles | 1894 | 1965-01-01 |
-| Kostantinos Chatzopoulos | 1920 | 1991-01-01 |
+| Polyvios Demetrakopoulos | 1922 | 1993-01-01 |
+| Knut Hamsun | 1952 | 2023-01-01 |
 
-Durante la adquisición, el adaptador vuelve a consultar la ley oficial, verifica el artículo 41 y el plazo de setenta años, y registra el SHA-256 de esa prueba junto con el SHA-256 del archivo de cada obra. Si descarga, codificación, metadatos o prueba jurídica fallan, la fuente queda rechazada. La revisión no presupone que una capa editorial excepcional esté libre de derechos.
+El pipeline vuelve a consultar la fuente legal oficial, verifica el artículo 41, el plazo y la fecha. Conserva SHA-256 del texto, de la evidencia legal y de la descarga original. Ningún recurso se considera adquirido o entrenado por su mera presencia en el registro.
 
-## Cambios técnicos
+## Mejoras operativas
 
-- Allowlist: 142 → 147 IDs; snapshot actualizado al 2026-12-09.
-- Fuentes: danés 2 → 4; griego 2 → 4; noruego 3 → 4.
-- La guardia verifica por eBook autor, título, idioma, ID, URL, fechas de edición y evidencia territorial.
-- El informe privado registra versión del eBook, hora de adquisición, SHA-256 del texto y SHA-256 de la prueba jurídica.
-- Textos fuente y checkpoints siguen fuera de Git; este cambio solo incorpora código y metadatos.
+- El registro mantiene exactamente 147 IDs autorizados y los 30 idiomas.
+- Danés, griego y noruego conservan cuatro fuentes registradas cada uno.
+- Las solicitudes a Project Gutenberg se serializan con una cola FIFO para evitar ráfagas concurrentes.
+- La evidencia legal brasileña común se descarga una sola vez por implementación de transporte y se reutiliza por SHA-256 entre los registros, manteniendo la verificación individual de cada obra/fecha.
+- Los textos y checkpoints permanecen fuera de Git. Solo se versionan código, pruebas y metadatos.
 
-## Estado
+## Resultado del primer intento
 
-La incorporación al registro autoriza la adquisición; no afirma por sí sola que las obras se hayan descargado o entrenado. Ese estado solo se contará tras un job privado completado que confirme descarga, idioma, licencia, hashes y consumo por los motores. La predicción del siguiente carácter sigue siendo una tarea ortográfica y no demuestra comprensión semántica.
+El 2026-12-09 se adquirieron 142 fuentes previas; fallaron cinco solicitudes de Gutenberg por agotamiento de reintentos de red. El pipeline se detuvo antes del entrenamiento al faltar suficiente texto griego. Este cambio corrige el control de concurrencia y sustituye el archivo griego que podía producir una discrepancia UTF-8. La adquisición/entrenamiento se contará únicamente al completar el siguiente workflow.

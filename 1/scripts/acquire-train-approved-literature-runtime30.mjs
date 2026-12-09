@@ -15,6 +15,36 @@ import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-reg
 const execFile=promisify(execCb);
 export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=900_000;
 
+/** FIFO serialization for requests to public corpus hosts. */
+export function createRuntime30SerialQueue(){
+ let tail=Promise.resolve();
+ return async function run(task){
+  if(typeof task!=="function")throw new TypeError("Serial queue task must be a function.");
+  const previous=tail;
+  let release;
+  tail=new Promise(resolve=>{release=resolve;});
+  await previous;
+  try{return await task();}
+  finally{release();}
+ };
+}
+const gutenbergRequestQueue=createRuntime30SerialQueue();
+const brazilianRightsProofCache=new WeakMap();
+
+async function getCachedBrazilianRightsProof(source,deps){
+ const fetchImpl=deps.fetchImpl??fetch;
+ let byUrl=brazilianRightsProofCache.get(fetchImpl);
+ if(!byUrl){byUrl=new Map();brazilianRightsProofCache.set(fetchImpl,byUrl);}
+ const proofUrl=source.additionalRightsEvidence?.proofUrl;
+ let promise=byUrl.get(proofUrl);
+ if(!promise){
+  promise=getText(proofUrl,"Brazilian copyright statute",2*1024*1024,deps);
+  byUrl.set(proofUrl,promise);
+  void promise.catch(()=>{if(byUrl.get(proofUrl)===promise)byUrl.delete(proofUrl);});
+ }
+ return promise;
+}
+
 // Two scanned documents may run concurrently, each with at most two Tesseract
 // page workers. Queued acquisitions are cancellable and cannot hold a slot.
 const MAX_CONCURRENT_INDONESIAN_OCR_DOCUMENTS=2;
@@ -564,13 +594,16 @@ async function acquireCc0(source,proof,deps){
  return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:mcmUrl(source),proofUrl:source.licenseProofUrl,ocr:null};
 }
 async function acquireGutenberg(source,deps){
+ return gutenbergRequestQueue(()=>acquireGutenbergInSequence(source,deps));
+}
+async function acquireGutenbergInSequence(source,deps){
  assertApprovedTestValidationSource(source);
  const rights=await getText(source.rightsProofUrl,source.sourceId+" rights",1500000,deps),proof=htmlText(rights.text);
  if(!proof.includes(source.title)||!authorIdentityMatches(proof,source.author)||!proof.includes(source.expectedLanguage)||!/Public domain in the USA/iu.test(proof))fail("Project Gutenberg rights page is insufficient for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
  let additionalRightsEvidence=null;
  if(source.additionalRightsEvidence){
   const evidence=source.additionalRightsEvidence;
-  const law=await getText(evidence.proofUrl,source.sourceId+" Brazil rights statute",2*1024*1024,deps);
+  const law=await getCachedBrazilianRightsProof(source,deps);
   const statute=htmlText(law.text);
   const expectedPublicDomainFrom=String(source.authorDeathYear+71)+"-01-01";
   const publicDomainFrom=Date.parse(evidence.publicDomainFrom+"T00:00:00.000Z");
