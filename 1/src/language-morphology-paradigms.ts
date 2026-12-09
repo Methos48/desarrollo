@@ -8,7 +8,8 @@
 import {
   validateLanguageDataPackageManifest,
   verifyLanguageDataPackageAssets,
-  MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES
+  MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES,
+  type LanguageDataResourceReviewMode
 } from "./language-data-package.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
@@ -52,6 +53,8 @@ export interface LanguageMorphologyParadigmRule {
   readonly rightsGrantReference: string;
   readonly reviewEvidenceReference: string;
   readonly reviewerReferences: readonly string[];
+  readonly reviewMode?: LanguageDataResourceReviewMode;
+  readonly aiReviewReferences?: readonly string[];
   readonly reviewedAt: string;
 }
 
@@ -498,6 +501,11 @@ export async function loadApprovedLanguageMorphologyParadigmsFromPackage(
           rightsGrantReference: resource.rightsGrantReference,
           reviewEvidenceReference: resource.review.evidenceReference,
           reviewerReferences: Object.freeze([...resource.review.reviewerReferences]),
+          reviewMode: resource.review.mode ?? "human-double",
+          ...(resource.review.aiReview === undefined ? {} : {aiReviewReferences:Object.freeze([
+            resource.review.aiReview.primaryReviewReference,
+            resource.review.aiReview.adversarialReviewReference
+          ])}),
           reviewedAt: resource.review.reviewedAt!
         }));
       }
