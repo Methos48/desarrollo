@@ -164,6 +164,17 @@ test("tracks independent source-work support separately from split-document supp
   assert.equal(shared.occurrences,2);
 });
 
+test("semantic co-occurrence ignores distant words in the same long sentence",()=>{
+  const result=trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"long-context-work",languageTag:"en",text:"Blue slowly crossed the old stone bridge before the bird arrived."}
+  ]);
+  const semantic=result.languages[0]?.layers.semantics;
+  assert.ok(semantic);
+  const distantPair=createHash("sha256").update("Blue|bird").digest("hex");
+  assert.equal(semantic.features.some(feature=>feature.keyHash===distantPair),false,
+    "words outside the four-token context window must not be treated as a local semantic association");
+});
+
 test("split documents from one source do not inflate independent source support",()=>{
   const result=trainRuntime30SpecialistCorpusProfiles([
     {sourceId:"one-original-work",languageTag:"en",text:"Blue bird sings outside."},
