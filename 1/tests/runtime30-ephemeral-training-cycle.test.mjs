@@ -8,7 +8,7 @@ import {
 } from "../scripts/run-runtime30-ephemeral-training-cycle.mjs";
 
 test("ephemeral training accepts only a bounded source sample size", () => {
-  assert.deepEqual(parseEphemeralTrainingArguments([]), ["--max-code-points=20000"]);
+  assert.deepEqual(parseEphemeralTrainingArguments([]), ["--max-code-points=24000"]);
   assert.deepEqual(parseEphemeralTrainingArguments(["--max-code-points=120000"]), ["--max-code-points=120000"]);
   assert.throws(() => parseEphemeralTrainingArguments(["--max-code-points=3000"]), { code: "INVALID_ARGUMENT" });
   assert.throws(() => parseEphemeralTrainingArguments(["--max-code-points=4000", "--max-code-points=6000"]), { code: "INVALID_ARGUMENT" });
