@@ -71,6 +71,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
     {
       trainImpl: async (options, trainingDependencies) => {
         assert.equal(options.forceFullRetrain, true, "full retrain flag must reach the actual trainer");
+        assert.equal(options.forceNeuralRetrain, true, "full retrain must also force a neural rebuild");
         trainingDependencies.onProgress({ event: "fixture-neural-training-completed", languageCount: 30 });
         const base = options.outputPath.slice(0, -".json".length);
         const paths = [options.outputPath, ...artifactSuffixes.map(suffix => base + suffix)];
@@ -198,9 +199,13 @@ test("allows absent optional exact-variant checkpoints while requiring base engi
   const outputPath = path.join(root, "base-only.json");
   const result = await runEncryptedApprovedTraining(
     ["--output=" + outputPath, "--max-code-points=4000"],
-    { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64") },
+    {
+      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64"),
+      RUNTIME30_FORCE_NEURAL_RETRAIN: "true",
+    },
     {
       trainImpl: async options => {
+        assert.equal(options.forceNeuralRetrain,true,"neural retrain flag must reach the actual trainer");
         const base = options.outputPath.slice(0, -".json".length);
         const paths = {
           outputPath: options.outputPath,
