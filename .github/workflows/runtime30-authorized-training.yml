@@ -110,6 +110,7 @@ jobs:
           RUNTIME30_FORCE_NEURAL_RETRAIN: ${{ inputs.force_neural_retrain || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') }}
           RUNTIME30_FORCE_FULL_RETRAIN: ${{ inputs.force_full_retrain || (github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN')) }}
         # Use the default 24k per base language on automatic main pushes (720k sampled code points total). This preserves the 4k training floor after a whole-work holdout even when an approved work temporarily fails to download. Larger 60k/120k passes remain available by manual dispatch.
+        # RUNTIME30-UNBLOCK-STALE-RUN: supersede the obsolete 20k acquisition attempt; latest main keeps source/holdout gates unchanged.
         run: |
           set -euo pipefail
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
