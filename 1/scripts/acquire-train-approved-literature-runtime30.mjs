@@ -1174,7 +1174,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    if(acquired&&typeof acquired==="object")acquired.text="";
    acquired=null;
   }
-  },undefined,{
+  },deps.signal,{
    maxSourceRetries:1,
   retryDelayMs:1500,
   onRetry:(source,retryAttempt,errorCode)=>deps.onProgress?.(Object.freeze({

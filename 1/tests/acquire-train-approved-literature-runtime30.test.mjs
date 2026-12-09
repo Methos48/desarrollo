@@ -714,6 +714,34 @@ test("missing and transiently unavailable sources are quarantined without droppi
   ]);
 });
 
+test("propagates caller cancellation through the bounded source-acquisition pool",async()=>{
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  const controller=new AbortController();
+  const acquisitionSignals=[];
+  let acquisitionCalls=0;
+  await assert.rejects(
+   ()=>validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
+    registry,cc0Proof:{manifest:{books:[]}},signal:controller.signal,
+    acquireImpl:async(_source,_proof,dependencies)=>{
+     acquisitionCalls++;
+     acquisitionSignals.push(dependencies.signal);
+     if(acquisitionCalls===1)controller.abort();
+     await new Promise((resolve,reject)=>{
+      const abort=()=>reject(Object.assign(new Error("caller cancelled acquisition"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+      if(dependencies.signal.aborted){abort();return;}
+      dependencies.signal.addEventListener("abort",abort,{once:true});
+     });
+     return {text:"unused",rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1,license:"CC0-1.0",sourceUrl:"https://example.invalid/source",proofUrl:"https://example.invalid/rights",ocr:null};
+    },
+    runtimeImpl:()=>{throw new Error("cancelled acquisition must not reach runtime validation");}
+   }),
+   {code:"SOURCE_ACQUISITION_ABORTED"}
+  );
+  assert.equal(acquisitionCalls,1,"no new source worker should start after caller cancellation");
+  assert.equal(acquisitionSignals.length,1);
+  assert.equal(acquisitionSignals[0]?.aborted,true,"the caller signal must abort the pool-owned adapter signal");
+});
+
 test("real-text validation exercises every allowlisted language without training or persistence",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const sourceTextByLanguage=new Map();
