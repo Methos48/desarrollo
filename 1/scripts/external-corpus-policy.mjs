@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 148-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 152-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
@@ -107,6 +107,32 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2023-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/30027/pg30027.txt"
   }]
+
+  ["project-gutenberg-da-pelle-eroboreren-76563", {
+    ebookId:76563,title:"Pelle Erobreren 1: Barndom",author:"Martin Andersen Nexø",
+    expectedLanguage:"Danish",authorDeathYear:1954,releaseDate:"2025-07-25",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2025-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/76563/pg76563.txt"
+  }],
+  ["project-gutenberg-da-samlede-vaerker-24486", {
+    ebookId:24486,title:"Samlede Værker, Første Bind",author:"Jeppe Aakjær",
+    expectedLanguage:"Danish",authorDeathYear:1930,releaseDate:"2008-02-02",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2001-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/24486/pg24486.txt"
+  }],
+  ["project-gutenberg-el-poios-fo-34133", {
+    ebookId:34133,title:"Ποίος ήτον ο φονεύς του αδελφού μου",author:"G. M. Vizyenos",
+    expectedLanguage:"Greek",authorDeathYear:1896,releaseDate:"2010-10-25",lastUpdateDate:"2021-01-07",
+    sourceVariety:"Modern Greek; Project Gutenberg identifies the subject as modern Greek fiction and notes polytonic-to-monotonic normalization.",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1967-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/34133/pg34133.txt"
+  }],
+  ["project-gutenberg-ro-poezii-35323", {
+    ebookId:35323,title:"Poezii",author:"Mihai Eminescu",
+    expectedLanguage:"Romanian",authorDeathYear:1889,releaseDate:"2011-02-18",lastUpdateDate:"2011-03-01",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1960-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/35323/pg35323.txt"
+  }],
 ]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
@@ -126,20 +152,20 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 148 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 152 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 148-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 152-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
 }
 
-/** Block broad legacy adapters; this does not expand the closed 147-source authorization. */
+/** Block broad legacy adapters; this does not expand the closed 152-source authorization. */
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 147 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 152 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

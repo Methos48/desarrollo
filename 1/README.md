@@ -1,9 +1,10 @@
 ## Corte operativo verificado — 2026-12-09
 
-El workflow [#48281388799](https://github.com/Methos48/desarrollo/actions/runs/48281388799) terminó en **success** con el manifiesto autorizado de 148 referencias para 30 idiomas base.
+El último ciclo de entrenamiento completado antes de esta ampliación fue [#48299076813](https://github.com/Methos48/desarrollo/actions/runs/48299076813), con el manifiesto de 148 fuentes entonces autorizado para 30 idiomas base.
 
 **Adquisición y entrenamiento medidos**
-- Fuentes autorizadas: **148**; obras/recursos adquiridos y validados: **135/148**, distribuidas en los **30/30 idiomas base**. Las 13 restantes son recursos Project Gutenberg que terminaron con errores transitorios de red en los espejos oficiales ODU y PGLAF; no se registraron como adquiridos ni entrenados.
+- Registro autorizado actual: **152 fuentes** en 30/30 idiomas base, incluidas **17 fichas Project Gutenberg**. Las cuatro nuevas obras (dos danesas, una griega y una rumana) están autorizadas, pero todavía no se cuentan como adquiridas ni entrenadas hasta que termine el nuevo ciclo de adquisición.
+- En el ciclo #48299076813 (allowlist de entonces: **148**): obras/recursos adquiridos y validados: **135/148**, distribuidas en los **30/30 idiomas base**. Las 13 restantes son recursos Project Gutenberg que terminaron con errores transitorios de red en los espejos oficiales ODU y PGLAF; no se registraron como adquiridos ni entrenados.
 - Fuentes efectivamente usadas para entrenamiento: **107**; muestra total: **1.568.444 puntos de código**.
 - Motor estadístico: **1.380 registros nuevos**.
 - Motor neuronal propio de predicción del siguiente punto de código: **571.695 ejemplos nuevos**, 572.918 puntos de código de entrenamiento y 59.966 ejemplos en holdout independiente.
@@ -22,7 +23,7 @@ El workflow [#48281388799](https://github.com/Methos48/desarrollo/actions/runs/4
 
 El último cambio del runtime añade el modo de revisión de recursos `ai-internal` con dos referencias separadas (primaria y adversarial), atestación del SHA-256 exacto y cero hallazgos bloqueantes. Esta vía no convierte borradores pendientes en aprobados, no inventa revisores humanos y no sustituye la doble revisión humana que sigue exigiendo `gold-evaluation`. Véase [política de evaluación IA](docs/RUNTIME30_AI_EVALUATION_POLICY.md).
 
-CI de las correcciones de cargadores, integridad y procedencia: ejecución en curso al editar este corte; no se anticipa su resultado. La ejecución de entrenamiento siguiente también queda pendiente de completar.
+El commit 092dc7b añadió el tercer mirror rsync oficial PGLAF. Su verificación paralela [#48429562277](https://github.com/Methos48/desarrollo/actions/runs/48429562277) terminó con los cuatro grupos en success. El ciclo de entrenamiento [#48429562266](https://github.com/Methos48/desarrollo/actions/runs/48429562266) superó build, auditoría de fuentes y pruebas de motores/checkpoints; la adquisición/entrenamiento seguía pendiente de cierre al documentar este corte.
 ---
 
 ## Arquitectura integrada y permisos de los tres motores — 2026-12-06

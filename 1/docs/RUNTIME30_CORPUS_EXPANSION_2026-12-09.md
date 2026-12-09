@@ -34,7 +34,7 @@ El pipeline vuelve a consultar la fuente legal oficial, verifica el artículo 41
 
 ## Estado del registro y cobertura
 
-El snapshot vigente contiene exactamente **148 IDs autorizados**: 31 recolectores Common Voice CC0, 102 archivos de obras de dominio público cuya capa de colección es CC0, 13 obras de Project Gutenberg, un escaneo de dominio público de Indonesia y un split de metadatos CC0 de LibriVox Indonesia. Los derechos de cada obra y su alcance territorial se verifican individualmente; la licencia CC0 de una colección no se usa como sustituto de la verificación de derechos de la obra contenida.
+El snapshot vigente contiene exactamente **152 IDs autorizados**: 31 recolectores Common Voice CC0, 102 archivos de obras de dominio público cuya capa de colección es CC0, 17 obras de Project Gutenberg, un escaneo de dominio público de Indonesia y un split de metadatos CC0 de LibriVox Indonesia. Los derechos de cada obra y su alcance territorial se verifican individualmente; la licencia CC0 de una colección no se usa como sustituto de la verificación de derechos de la obra contenida.
 
 El registro incluye los 30 idiomas. En el ciclo #242 (commit `061363f`, 2026-12-09) se adquirieron y validaron **135/148** fuentes autorizadas. Fallaron 13 fichas Project Gutenberg, todas con `SOURCE_NETWORK_RETRIES_EXHAUSTED`; no se registró una denegación de licencia ni una discrepancia de identidad, idioma o formato:
 
@@ -79,3 +79,26 @@ La evaluación de caracteres descrita es predicción del siguiente punto de cód
 - La evidencia legal brasileña común se descarga una sola vez por implementación de transporte y se reutiliza por SHA-256 entre los registros, manteniendo la verificación individual de cada obra/fecha.
 - Los textos y checkpoints permanecen fuera de Git. Solo se versionan código, pruebas y metadatos.
 - La adquisición, el entrenamiento y la evaluación se contabilizan por sus resultados verificables; el registro de una fuente o una prueba sintética no equivale a entrenamiento ni a comprensión.
+
+
+## Ampliación verificada de cuatro obras (2026-12-09)
+
+Se añadieron cuatro registros individuales a la allowlist, elevando el inventario de 148 a **152 fuentes autorizadas** y las obras Project Gutenberg de 13 a **17**. La ampliación refuerza danés, griego y rumano, que tenían menos obras registradas o holdout incompleto en ciclos anteriores.
+
+| Idioma | Obra | Autor | eBook | Release | Dominio público derivado en Brasil |
+|---|---|---|---:|---:|---:|
+| Danés | Pelle Erobreren 1: Barndom | Martin Andersen Nexø (falleció 1954) | 76563 | 2025-07-25 | 2025-01-01 |
+| Danés | Samlede Værker, Første Bind | Jeppe Aakjær (falleció 1930) | 24486 | 2008-02-02 | 2001-01-01 |
+| Griego | Ποίος ήτον ο φονεύς του αδελφού μου | G. M. Vizyenos (falleció 1896) | 34133 | 2010-10-25 | 1967-01-01 |
+| Rumano | Poezii | Mihai Eminescu (falleció 1889) | 35323 | 2011-02-18 | 1960-01-01 |
+
+Cada ficha de Project Gutenberg identifica título, autor, idioma, número de eBook y estado de dominio público en EE. UU.; los cuatro textos planos revisados mantienen la cabecera legal y los metadatos esperados. La evidencia territorial brasileña deriva del artículo 41 de la Lei 9.610/1998: 70 años contados desde el 1 de enero del año siguiente al fallecimiento. Los años y fechas se registran individualmente en el mapa de fuentes y en el registro, y una prueba comprueba que cada fecha equivale a `authorDeathYear + 71`.
+
+Fuentes primarias de las obras:
+- https://www.gutenberg.org/ebooks/76563
+- https://www.gutenberg.org/ebooks/24486
+- https://www.gutenberg.org/ebooks/34133
+- https://www.gutenberg.org/ebooks/35323
+- https://www.planalto.gov.br/ccivil_03/leis/l9610.htm (artículo 41).
+
+**Estado operativo:** los cuatro IDs están autorizados en el snapshot; su mera inclusión no cuenta como adquisición o entrenamiento. Solo se contabilizarán después de que un ciclo de Actions descargue cada texto, valide la cabecera y derechos, calcule SHA-256 y lo utilice en los motores. El ciclo previo de 135/148 sigue siendo un resultado histórico y no se reescribe.

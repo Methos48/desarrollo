@@ -2875,3 +2875,20 @@ La primera ejecución [#46843481382](https://github.com/jmpixelapp-jpg/desarroll
 - Validación de esta corrección: pendiente del CI y del siguiente ciclo de entrenamiento real; no atribuir al checkpoint anterior la nueva capacidad de vocabulario.
 - Privacidad y persistencia: el bundle de 68.909.204 bytes se creó en el directorio temporal privado y fue eliminado al finalizar el job; el log confirma que los secretos de almacenamiento privado no estaban configurados. Por tanto, el ciclo demostró entrenamiento y creación de checkpoints privados efímeros, pero **no persistencia remota duradera ni continuación entre ejecuciones**. Mantener esta limitación visible hasta configurar y probar el almacén cifrado.
 - Los 30 idiomas base no equivalen a las 97 variantes: la ejecución no certifica entrenamiento por variante regional. La validación gold independiente sigue ausente.
+
+
+## 2026-12-09 — expansión de cuatro obras Project Gutenberg y allowlist 152
+
+Se incorporaron cuatro fichas individuales con metadatos verificados en Project Gutenberg y evidencia territorial brasileña conforme al artículo 41 de la Lei 9.610/1998:
+- Danés: Pelle Erobreren 1: Barndom (eBook 76563, Martin Andersen Nexø) y Samlede Værker, Første Bind (eBook 24486, Jeppe Aakjær).
+- Griego: Ποίος ήτον ο φονεύς του αδελφού μου (eBook 34133, G. M. Vizyenos).
+- Rumano: Poezii (eBook 35323, Mihai Eminescu).
+
+La autorización total aumenta de 148 a 152 fuentes y Project Gutenberg pasa de 13 a 17. Las nuevas fechas derivadas de dominio público en Brasil son 2025-01-01, 2001-01-01, 1967-01-01 y 1960-01-01, respectivamente. La inclusión en el registro no se contabiliza como adquisición ni entrenamiento; esto depende del siguiente ciclo de Actions.
+
+Procedencia primaria:
+- https://www.gutenberg.org/ebooks/76563
+- https://www.gutenberg.org/ebooks/24486
+- https://www.gutenberg.org/ebooks/34133
+- https://www.gutenberg.org/ebooks/35323
+- https://www.planalto.gov.br/ccivil_03/leis/l9610.htm

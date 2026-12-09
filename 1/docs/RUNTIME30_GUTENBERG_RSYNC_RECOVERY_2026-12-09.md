@@ -49,3 +49,10 @@ La ruta conserva el mismo directorio exacto calculado a partir del ID del eBook 
 Fuentes oficiales consultadas el 2026-12-09:
 - https://www.gutenberg.org/help/mirroring.html (módulos rsync `gutenberg` y `gutenberg-epub`, sección “Using rsync”).
 - https://www.gutenberg.org/MIRRORS.ALL (PGLAF listado como mirror de alta velocidad con rsync oficial).
+
+
+## Extensión posterior del registro: cuatro nuevas obras
+
+Tras la corrección del transporte se amplió la allowlist a 152 fuentes y 17 fichas Project Gutenberg. Las cuatro adiciones son dos danesas, una griega y una rumana; la documentación de sus datos y fechas territoriales está en RUNTIME30_CORPUS_EXPANSION_2026-12-09.md. Esta ampliación no altera la validación por eBook ID ni permite descargar páginas de catálogo como texto de entrenamiento.
+
+La recuperación real y el estado de entrenamiento de las 17 fichas deben leerse del siguiente ciclo de Actions. Las 13 fallas previas continúan siendo resultados históricos del ciclo #242 y no se contabilizan como descargas correctas.
