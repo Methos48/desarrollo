@@ -57,6 +57,58 @@ const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
+
+/**
+ * Reserve one complete authorized work per base language for cross-work
+ * evaluation. The selection is deterministic and prefers a base-locale source
+ * so exact regional training is preserved whenever possible. Languages with
+ * only one acquired source remain trainable but are marked as lacking an
+ * independent-work holdout; they are never silently counted as evaluated.
+ */
+export function selectRuntime30IndependentHoldoutSources(sources){
+ if(!Array.isArray(sources)||sources.length===0)fail("Independent holdout selection requires acquired source metadata.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
+ const seen=new Set();
+ for(const source of sources){
+  if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||
+     !EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId)){
+   fail("Independent holdout selection received duplicate, missing or unsupported source metadata.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  }
+  seen.add(source.sourceId);
+  grouped.get(source.languageBase).push(source);
+ }
+ const selected=[],perLanguage=[],missingLanguages=[];
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const candidates=grouped.get(languageBase)??[];
+  if(candidates.length===0)fail("Independent holdout selection has no acquired work for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const baseLocaleCandidates=candidates.filter(source=>{
+   const locale=source.locale??source.expectedLanguage??source.languageBase;
+   const resolved=resolveLanguageTag(locale);
+   return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;
+  });
+  const pool=baseLocaleCandidates.length>0?baseLocaleCandidates:candidates;
+  if(candidates.length<2){
+   missingLanguages.push(languageBase);
+   perLanguage.push(Object.freeze({languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,trainingSourceCount:candidates.length,independentHoldoutAvailable:false}));
+   continue;
+  }
+  const ranked=pool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
+   .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
+  const holdoutSourceId=ranked[0]?.sourceId;
+  if(!holdoutSourceId)fail("Independent holdout selection could not choose a source for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  selected.push(holdoutSourceId);
+  perLanguage.push(Object.freeze({languageBase,availableSourceCount:candidates.length,holdoutSourceId,trainingSourceCount:candidates.length-1,independentHoldoutAvailable:true}));
+ }
+ const sourceIds=selected.sort();
+ return Object.freeze({
+  sourceIds:Object.freeze(sourceIds),
+  sourceCount:sourceIds.length,
+  languagesEvaluated:sourceIds.length,
+  missingLanguages:Object.freeze(missingLanguages.sort()),
+  completeLanguageCoverage:missingLanguages.length===0,
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 export function validateAcquisitionFailureReport(failures,allowedSources,acquiredSourceIds=[]){
  if(!Array.isArray(failures)||!(allowedSources instanceof Map)||!Array.isArray(acquiredSourceIds))return false;
