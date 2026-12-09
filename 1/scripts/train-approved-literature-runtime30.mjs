@@ -52,7 +52,8 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
 const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
 // Bound the full-softmax training cost so a 30-language cycle completes on a hosted runner.
 // The model remains a character-context baseline; this budget does not certify semantics.
-const NEURAL_MAX_VOCABULARY=1024;
+const NEURAL_MAX_VOCABULARY=4096;
+const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
@@ -752,7 +753,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    }));
  })();
  if(unseenNeuralDocuments.length>0){
-  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
+  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
  const neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
   ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
@@ -774,12 +775,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
- dependencies.onProgress?.(Object.freeze({event:neuralEvaluationEvent,languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"}));
+ dependencies.onProgress?.(Object.freeze({event:neuralEvaluationEvent,languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,vocabularySize:neuralCheckpoint.vocabulary.length,vocabularyLimit:neuralVocabularyLimit,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"}));
  // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
  // hide weak scripts. This holdout is interleaved within the same source works,
  // so the event labels its scope explicitly and does not claim independent gold.
  dependencies.onProgress?.(Object.freeze({
   event:"neural-holdout-language-metrics",
+  vocabularySize:neuralCheckpoint.vocabulary.length,
+  vocabularyLimit:neuralVocabularyLimit,
   languageCount:neuralHoldoutEvaluation.languagesEvaluated,
   completeLanguageCoverage:neuralHoldoutEvaluation.completeLanguageCoverage,
   holdoutScope:neuralHoldoutEvaluation.holdoutScope,
@@ -808,7 +811,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
    embeddingSize:4,
-   maxVocabulary:1024
+   maxVocabulary:VARIANT_NEURAL_MAX_VOCABULARY
   })
   :null;
  const sampledVariantNeuralHoldout=variantNeuralCheckpoint&&variantNeuralHoldoutDocuments.length>0
@@ -854,7 +857,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   independentlyEvaluated:false
  };
  if(variantNeuralCheckpoint){
-  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,runtimeIntegrated:false}));
+  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,vocabularySize:variantNeuralCheckpoint?.vocabulary.length??0,vocabularyLimit:VARIANT_NEURAL_MAX_VOCABULARY,holdoutByLocale:variantNeuralTrainingSummary.holdoutByLocale,runtimeIntegrated:false}));
  }else{
   dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-skipped",languageCount:0,trainingExamples:0,reason:"no-exact-catalogued-locale-training-documents",runtimeIntegrated:false}));
  }
