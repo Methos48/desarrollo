@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergOriginFallbackUrl,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -21,6 +21,84 @@ test("all thirteen individually authorized Project Gutenberg works route through
  assert.throws(()=>resolveRuntime30GutenbergMirrorUrl({
   sourceType:"project-gutenberg",ebookId:34169,sourceUrl:"https://example.invalid/book.txt",
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("Project Gutenberg origin fallback is restricted to the exact pinned official ebook endpoint",()=>{
+ const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
+ for(const source of gutenberg){
+  assert.equal(resolveRuntime30GutenbergOriginFallbackUrl(source),source.sourceUrl);
+ }
+ const source=gutenberg.find(item=>item.ebookId===34169);
+ assert.throws(()=>resolveRuntime30GutenbergOriginFallbackUrl({...source,sourceUrl:"https://www.gutenberg.org/cache/epub/1/pg1.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30GutenbergOriginFallbackUrl({...source,sourceUrl:"http://www.gutenberg.org/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30GutenbergOriginFallbackUrl({...source,sourceUrl:"https://www.gutenberg.org/cache/epub/34169/pg34169.txt?download=1"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30GutenbergOriginFallbackUrl({...source,sourceUrl:"https://example.invalid/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("Project Gutenberg falls back to the official origin after mirror network exhaustion and revalidates the exact work",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="gutenberg.pglaf.org")throw new TypeError("temporary mirror network failure");
+   return {
+    ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode(header).buffer
+   };
+  },
+  sleepImpl:async()=>{}
+ });
+ assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,8);
+ assert.equal(calls.at(-1),source.sourceUrl);
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-official-origin-fallback");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg does not fall back when primary content or access validation fails",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source);
+ let calls=0;
+ const invalidHeader="A different book without the pinned Project Gutenberg header.";
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidHeader).buffer};
+  }
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ assert.equal(calls,1,"invalid source content must be rejected, not hidden by a second endpoint");
+ calls=0;
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:false,status:403,url,headers:{get:()=>null}};
+  }
+ }),{code:"SOURCE_HTTP_403"});
+ assert.equal(calls,1,"non-retryable access failures must not trigger fallback");
 });
 
 test("mirrored Project Gutenberg text must prove pinned title, author, language, eBook ID and redistribution notice",()=>{

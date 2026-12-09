@@ -226,6 +226,52 @@ export function resolveRuntime30GutenbergMirrorUrl(source){
  // books whose canonical website URL uses the human-facing .txt.utf-8 endpoint.
  return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
+export function resolveRuntime30GutenbergOriginFallbackUrl(source){
+ if(!source||source.sourceType!=="project-gutenberg"||
+    !Number.isSafeInteger(source.ebookId)||source.ebookId<1||
+    typeof source.sourceUrl!=="string"){
+  fail("Project Gutenberg origin fallback requires a pinned ebook ID and canonical URL.","SOURCE_URL_INVALID");
+ }
+ let canonicalUrl;
+ try{canonicalUrl=new URL(source.sourceUrl);}catch{fail("Project Gutenberg canonical source URL is invalid.","SOURCE_URL_INVALID");}
+ const expectedPaths=[
+  "/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
+  "/ebooks/"+source.ebookId+".txt.utf-8",
+ ];
+ if(canonicalUrl.protocol!=="https:"||
+    !["www.gutenberg.org","gutenberg.org"].includes(canonicalUrl.hostname)||
+    canonicalUrl.username||canonicalUrl.password||canonicalUrl.port||
+    canonicalUrl.search||canonicalUrl.hash||
+    !expectedPaths.includes(canonicalUrl.pathname)){
+  fail("Project Gutenberg origin fallback must match the exact official HTTPS ebook endpoint and pinned ID.","SOURCE_HOST_NOT_ALLOWLISTED");
+ }
+ return canonicalUrl.href;
+}
+function isRetryableGutenbergEndpointError(error){
+ const code=String(error?.code??"");
+ return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
+  /^SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})$/u.test(code);
+}
+/** Acquire only from the official mirror or that same book's exact official origin URL. */
+export async function fetchRuntime30GutenbergSource(source,deps={}){
+ assertApprovedTestValidationSource(source);
+ const mirrorUrl=resolveRuntime30GutenbergMirrorUrl(source);
+ const originUrl=resolveRuntime30GutenbergOriginFallbackUrl(source);
+ let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-official-mirror";
+ try{
+  file=await getText(mirrorUrl,source.sourceId,12*1024*1024,deps);
+ }catch(error){
+  if(originUrl===mirrorUrl||!isRetryableGutenbergEndpointError(error))throw error;
+  file=await getText(originUrl,source.sourceId+" official-origin fallback",12*1024*1024,deps);
+  sourceUrl=originUrl;
+  acquisitionRoute="project-gutenberg-official-origin-fallback";
+ }
+ // Validate the exact work after transport fallback. Bad content, wrong language,
+ // missing rights notices or mismatched ebook IDs must never trigger another source.
+ verifyRuntime30GutenbergTextHeader(source,file.text);
+ return {...file,sourceUrl,acquisitionRoute};
+}
+
 export function verifyRuntime30GutenbergTextHeader(source,text){
  if(!source||source.sourceType!=="project-gutenberg"||typeof text!=="string"){
   fail("Project Gutenberg header validation requires a pinned source and text.","SOURCE_METADATA_MISMATCH");
@@ -652,13 +698,11 @@ async function acquireGutenbergInSequence(source,deps){
     evidence.proofUrl!=="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"){
   fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
  }
- const mirrorSourceUrl=resolveRuntime30GutenbergMirrorUrl(source);
- const file=await getText(mirrorSourceUrl,source.sourceId,12*1024*1024,deps);
- verifyRuntime30GutenbergTextHeader(source,file.text);
+ const file=await fetchRuntime30GutenbergSource(source,deps);
  const text=stripProjectGutenberg(file.text);
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
-  license:"Public domain in the USA",sourceUrl:mirrorSourceUrl,proofUrl:source.rightsProofUrl,
+  license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.rightsProofUrl,
   additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes)},
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
