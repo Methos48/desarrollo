@@ -157,6 +157,12 @@ async function loadApprovedLanguageLexiconFromPackageUnchecked(
       "El paquete no contiene un recurso léxico para esta variante.",
       resolved.canonicalTag, manifest.packageId, manifest.baseLanguage);
   }
+  const reviewModes = new Set(resources.map(resource => resource.review.mode ?? "human-double"));
+  if (reviewModes.size > 1) {
+    return blocked("rejected", "lexicon-resource-review-mode-mismatch",
+      "No se mezclan recursos con revisión humana e IA en el mismo conjunto léxico.",
+      resolved.canonicalTag, manifest.packageId, manifest.baseLanguage);
+  }
 
   const rejectedResource = resources.find(resource => resource.review.status === "rejected");
   if (rejectedResource !== undefined) {
