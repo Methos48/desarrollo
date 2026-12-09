@@ -154,11 +154,27 @@ test("tracks independent source-work support separately from split-document supp
   ]);
   const semantic=result.languages[0]?.layers.semantics;
   assert.ok(semantic);
-  const blueBird=createHash("sha256").update("blue|bird").digest("hex");
+  const blueBird=createHash("sha256").update("Blue|bird").digest("hex");
   const shared=semantic.features.find(feature=>feature.keyHash===blueBird);
   assert.ok(shared,"the shared semantic co-occurrence must be retained");
   assert.equal(shared.sourceSupport,2,"the same feature must be attributed to two distinct source works");
   assert.equal(shared.documentSupport,2);
+  assert.equal(shared.occurrences,2);
+});
+
+test("split documents from one source do not inflate independent source support",()=>{
+  const result=trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"one-original-work",languageTag:"en",text:"Blue bird sings outside."},
+    {sourceId:"one-original-work",languageTag:"en",text:"Blue bird flies nearby."},
+    {sourceId:"separate-unrelated-work",languageTag:"en",text:"A mountain rises above distant clouds."}
+  ]);
+  const semantic=result.languages[0]?.layers.semantics;
+  assert.ok(semantic);
+  const blueBird=createHash("sha256").update("Blue|bird").digest("hex");
+  const shared=semantic.features.find(feature=>feature.keyHash===blueBird);
+  assert.ok(shared);
+  assert.equal(shared.documentSupport,2,"two segments from the same source work are two documents");
+  assert.equal(shared.sourceSupport,1,"but they remain one independent source ID");
   assert.equal(shared.occurrences,2);
 });
 
