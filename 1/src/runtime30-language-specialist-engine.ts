@@ -386,7 +386,6 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           profileFeatureCount: stored.features.length,
           profileFeatureCapacityReached: stored.featureCapacityReached,
           profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
-          profileSourceCount: profile.sourceCount,
           profileDocumentCount: profile.documentCount,
           featureHashes: matches.map(item => item.observed.keyHash),
           interpretation: "Unlabelled corpus co-occurrence only; coverage and support are descriptive overlap statistics, not a morphology, syntax, semantic, pragmatic, idiom or cultural parse.",
