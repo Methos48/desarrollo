@@ -104,7 +104,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           !present(source.sourceUrl) || !present(source.licenseProofUrl) ||
           !present(source.sourceProofUrl) || !present(source.rightsProofUrl) ||
           !present(source.termsProofUrl) || !/^[a-f0-9]{64}$/u.test(source.blobSha256 ?? "") ||
-          source.sourceScope !== "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun") {
+          source.sourceScope !== "metadata_train.csv.gz; language=id (Indonesian; ISO 639-3 ind) only; transcripts only; no audio; exclude ace, bal, bug, min, jav and sun") {
         errors.push(label + " LibriVox metadata lacks pinned CC0 provenance, checksum or language scope.");
       }
     } else if (source?.sourceType === "project-gutenberg") {
