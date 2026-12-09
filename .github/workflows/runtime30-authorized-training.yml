@@ -113,7 +113,7 @@ jobs:
         # Use the default 24k per base language on automatic main pushes (720k sampled code points total). This preserves the 4k training floor after a whole-work holdout even when an approved work temporarily fails to download. Larger 60k/120k passes remain available by manual dispatch.
         # Project Gutenberg is validated from its mirrored text header plus the single cached Brazil statute proof; do not scrape human-only item pages.
         # Source acquisition now uses the official Project Gutenberg mirror while the original ebook pages remain the rights proof.
-        # RUNTIME30-UNBLOCK-STALE-RUN: supersede runners queued on older code; run the bounded semantic-context engine with balanced 60k-per-language sampling. Rights, source-version, independent holdout and encrypted-checkpoint gates remain unchanged.
+# RUNTIME30-UNBLOCK-STALE-RUN: supersede the running 1.6.0 checkpoint job; train the v1.7.0 bounded semantic-context specialist from the balanced 60k-per-language sample. Keep independent holdout and source-integrity gates unchanged.
         run: |
           set -euo pipefail
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
