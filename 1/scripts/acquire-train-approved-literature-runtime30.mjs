@@ -185,6 +185,19 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
  return {results,failures};
 }
 function hash(value){return createHash("sha256").update(value).digest("hex");}
+function resolveRuntime30SourceVersion(source,rawSha256){
+ if(typeof source?.sourceCommit==="string"&&source.sourceCommit.length>0&&
+    typeof source?.path==="string"&&source.path.length>0){
+  return "git:"+source.sourceCommit+":"+source.path;
+ }
+ if(Number.isSafeInteger(source?.ebookId)&&source.ebookId>0){
+  return "project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown");
+ }
+ if(typeof rawSha256==="string"&&/^[0-9a-f]{64}$/iu.test(rawSha256)){
+  return "sha256:"+rawSha256.toLowerCase();
+ }
+ fail("Acquired source has no immutable version fingerprint.","SOURCE_VERSION_MISSING");
+}
 function nameTokens(value){return String(value).normalize("NFC").toLocaleLowerCase("und").match(/[\p{L}\p{M}\p{N}]+/gu)??[];}
 export function authorIdentityMatches(pageText,expectedAuthor){
  const observed=nameTokens(pageText),expected=nameTokens(expectedAuthor),used=new Set();
@@ -1061,6 +1074,11 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
     elapsedMilliseconds:Date.now()-acquisitionStartedAt
    }));
    if(typeof acquired?.text!=="string")fail("Source did not produce a transient text string: "+source.sourceId,"SOURCE_TEXT_INVALID");
+   const acquiredAtUtc=acquired.acquiredAtUtc??new Date().toISOString();
+   if(typeof acquiredAtUtc!=="string"||!Number.isFinite(Date.parse(acquiredAtUtc))){
+    fail("Source acquisition timestamp is missing or invalid: "+source.sourceId,"SOURCE_TIMESTAMP_INVALID");
+   }
+   const sourceVersion=resolveRuntime30SourceVersion(source,acquired.rawSha256);
    const rawText=acquired.text;
    // The configured budget is per language, not per source. Divide it across
    // that language's authorized works so languages with many sources cannot
@@ -1069,7 +1087,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,proofUrl:acquired.proofUrl,ocr:acquired.ocr??null,sampledCodePoints:samplePoints});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);
@@ -1078,7 +1096,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }
    const codePoints=checks.reduce((sum,check)=>sum+check.codePointsSubmitted,0);
    const sampleSha256=hash(new TextEncoder().encode(sample));
-   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceUrl:acquired.sourceUrl,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
+   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,acquiredAtUtc,sourceUrl:acquired.sourceUrl,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
    const row={languageBase:source.languageBase,sourceId:source.sourceId,segmentsTested:checks.length,codePointsTested:codePoints,statuses:checks.reduce((counts,check)=>(counts[check.status]=(counts[check.status]??0)+1,counts),{}),allReconstructedExactly:checks.every(check=>check.reconstructionExact),layersByChunk:checks.map((check,index)=>({sourceId:source.sourceId,chunkIndex:index,...(check.layerEvidence??summarizeRuntime30LayerEvidence(null))}))};
    const rows=runtimeByLanguage.get(source.languageBase)??[];
    rows.push(row);runtimeByLanguage.set(source.languageBase,rows);
@@ -1123,7 +1141,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  }));
  if(runtime.length!==30||runtime.some(item=>!item.allReconstructedExactly))fail("Runtime functional validation did not complete for all 30 languages.","RUNTIME30_VALIDATION_INCOMPLETE");
  return {
-  schemaVersion:"runtime30-real-text-validation-report/1.2.0",
+  schemaVersion:"runtime30-real-text-validation-report/1.3.0",
   status:"validated-30-language-runtime-against-allowlisted-real-text",
   policyId:registry.policyId,registryId:registry.registryId,targetLanguages:30,
   authorizedSourceCount:registry.sources.length,worksAcquired:sources.filter(Boolean).length,
