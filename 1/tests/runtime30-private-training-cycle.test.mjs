@@ -67,6 +67,11 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         authorizedSourceCount: 151,
         worksTrained: 149,
         sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
+        trainingSourcesPerLanguage: { en: 11, es: 9, tr: 1 },
+        trainingCodePointsByLanguage: { en: 300000, es: 250000, tr: 50000 },
+        neuralTrainingLanguageCount: 1,
+        neuralTrainingLanguagesWithNewData: ["en"],
+        neuralTrainingByLanguage: [{ languageTag: "en", sourceCount: 1, documentCount: 3, codePoints: 80000 }],
         totalSampledCodePoints: 600000,
         recordsUsedForTraining: 12000,
         statisticalTrainingMode: "incremental-delta-merged",
@@ -80,7 +85,17 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         specialistCorpusCheckpointReused: false,
         specialistLanguagesTrained: 30,
         specialistDocumentsTrained: 1200,
+        specialistLayerCoverageByLanguage: [{ languageBase: "en", failureCount: 0, executedEngines: ["linguistic-specialist"] }],
         runtimeEngineBundleLanguagesVerified: 30,
+        statisticalIndependentHoldoutTop1Accuracy: 0.7,
+        statisticalIndependentHoldoutTop3Recall: 0.9,
+        statisticalIndependentHoldoutLanguagesEvaluated: 30,
+        statisticalIndependentHoldoutPerLanguage: [{ languageBase: "en", rankOfExpectedLanguage: 1 }],
+        neuralHoldoutPerLanguage: [{ languageTag: "en", examples: 100, meanNegativeLogLikelihood: 1.2 }],
+        neuralIndependentHoldoutExamples: 2000,
+        neuralIndependentHoldoutLanguagesEvaluated: 30,
+        neuralIndependentHoldoutMeanNegativeLogLikelihood: 1.1,
+        neuralIndependentHoldoutPerLanguage: [{ languageTag: "en", examples: 100, meanNegativeLogLikelihood: 1.1 }],
         independentGoldValidation: false,
         encryptedArtifacts: [{ outputPath: "temporary-path" }],
       };
@@ -101,6 +116,13 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(trainingEvent?.authorizedSourceCount, 151);
   assert.equal(trainingEvent?.worksTrained, 149);
   assert.deepEqual(trainingEvent?.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
+  assert.deepEqual(trainingEvent?.trainingSourcesPerLanguage, { en: 11, es: 9, tr: 1 });
+  assert.deepEqual(trainingEvent?.trainingCodePointsByLanguage, { en: 300000, es: 250000, tr: 50000 });
+  assert.equal(trainingEvent?.neuralTrainingLanguageCount, 1);
+  assert.deepEqual(trainingEvent?.neuralTrainingLanguagesWithNewData, ["en"]);
+  assert.equal(trainingEvent?.neuralTrainingByLanguage[0].codePoints, 80000);
+  assert.equal(trainingEvent?.statisticalIndependentHoldoutLanguagesEvaluated, 30);
+  assert.equal(trainingEvent?.neuralIndependentHoldoutLanguagesEvaluated, 30);
   assert.equal(trainingEvent?.totalSampledCodePoints, 600000);
   assert.equal(trainingEvent?.neuralTrainingMode, "incremental-checkpoint-resume");
   assert.equal(trainingEvent?.neuralNewSourceCount, 4);
