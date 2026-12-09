@@ -91,6 +91,14 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           worksTrained: 149,
           worksTrainedThisCycle: 149,
           sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
+          trainingSourcesPerLanguage: { en: 11, es: 9, tr: 1 },
+          trainingCodePointsByLanguage: { en: 300000, es: 250000, tr: 50000 },
+          neuralTrainingLanguageCount: 2,
+          neuralTrainingLanguagesWithNewData: ["en", "es"],
+          neuralTrainingByLanguage: [
+            { languageTag: "en", sourceCount: 2, documentCount: 4, codePoints: 50000, expectedScriptRatio: 1 },
+            { languageTag: "es", sourceCount: 2, documentCount: 4, codePoints: 30000, expectedScriptRatio: 1 },
+          ],
           totalSampledCodePoints: 600000,
           recordsUsedForTraining: 12000,
           statisticalRecordsAddedThisCycle: 12000,
@@ -107,7 +115,17 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           specialistCorpusCheckpointReused: false,
           specialistLanguagesTrained: 30,
           specialistDocumentsTrained: 1200,
+          specialistLayerCoverageByLanguage: [{ languageBase: "en", failureCount: 0, executedEngines: ["linguistic-specialist"] }],
           runtimeEngineBundleLanguagesVerified: 30,
+          statisticalIndependentHoldoutTop1Accuracy: 0.7,
+          statisticalIndependentHoldoutTop3Recall: 0.9,
+          statisticalIndependentHoldoutLanguagesEvaluated: 30,
+          statisticalIndependentHoldoutPerLanguage: [{ languageBase: "en", rankOfExpectedLanguage: 1 }],
+          neuralHoldoutPerLanguage: [{ languageTag: "en", examples: 100, meanNegativeLogLikelihood: 1.2 }],
+          neuralIndependentHoldoutExamples: 2000,
+          neuralIndependentHoldoutLanguagesEvaluated: 30,
+          neuralIndependentHoldoutMeanNegativeLogLikelihood: 1.1,
+          neuralIndependentHoldoutPerLanguage: [{ languageTag: "en", examples: 100, meanNegativeLogLikelihood: 1.1 }],
           independentGoldValidation: false,
           variantTrainingMatrixSummary: { total: 97 },
           outputPath: paths[0],
@@ -136,6 +154,16 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.equal(result.worksTrained, 149);
   assert.equal(result.worksTrainedThisCycle, 149);
   assert.deepEqual(result.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
+  assert.deepEqual(result.trainingSourcesPerLanguage, { en: 11, es: 9, tr: 1 });
+  assert.deepEqual(result.trainingCodePointsByLanguage, { en: 300000, es: 250000, tr: 50000 });
+  assert.equal(result.neuralTrainingLanguageCount, 2);
+  assert.deepEqual(result.neuralTrainingLanguagesWithNewData, ["en", "es"]);
+  assert.equal(result.neuralTrainingByLanguage.length, 2);
+  assert.deepEqual(result.specialistLayerCoverageByLanguage[0].executedEngines, ["linguistic-specialist"]);
+  assert.equal(result.statisticalIndependentHoldoutTop1Accuracy, 0.7);
+  assert.equal(result.statisticalIndependentHoldoutLanguagesEvaluated, 30);
+  assert.equal(result.neuralIndependentHoldoutLanguagesEvaluated, 30);
+  assert.equal(result.neuralIndependentHoldoutPerLanguage[0].languageTag, "en");
   assert.equal(result.totalSampledCodePoints, 600000);
   assert.equal(result.recordsUsedForTraining, 12000);
   assert.equal(result.statisticalRecordsAddedThisCycle, 12000);
