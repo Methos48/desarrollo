@@ -104,3 +104,22 @@ Se incorporó `src/runtime30-ai-evaluation-ledger.ts` y su exportación pública
 - La exactitud del evaluador en vivo se calcula como `passed / (passed + failed)`. Las ejecuciones inconclusas se excluyen del denominador, no se cuentan como aprobaciones ni como fallos.
 - Los informes incluyen métricas `perSourceClass` para separar `project-original`, `ai-original`, `authorized-external`, `synthetic-contract` y `real-unannotated`. No combinar estos grupos para declarar comprensión independiente.
 - Esquema del evaluador actualizado a `runtime30-live-evaluation/1.1.0`. Esta corrección mejora la honestidad de medición; no acredita por sí sola comprensión real de ningún idioma.
+
+
+## Revisión interna IA de recursos lingüísticos propios — 2026-12-09
+
+Se añadió el modo explícito `ai-internal` para que los recursos propios puedan pasar por evaluación interna sin fingir identidades de revisores humanos. El modo humano existente se conserva como `human-double`; los manifiestos heredados aprobados sin modo explícito se normalizan a ese modo.
+
+Una aprobación de recurso `ai-internal` solo es válida si contiene:
+- una referencia distinta para la revisión primaria y otra para la revisión adversarial;
+- la política `RUNTIME30_AI_EVALUATION_POLICY` y el esquema `runtime30-ai-resource-review/1.0.0`;
+- SHA-256 revisado idéntico al SHA-256 declarado para los bytes del recurso;
+- cero hallazgos bloqueantes, fecha UTC y una lista vacía de revisores humanos.
+
+Los cargadores propagan modo y referencias a la procedencia de las salidas morfológicas, reglas de paradigmas y sintaxis. El léxico exige, además, que cada fila tenga estado `approved-ai-internal-review` y que sus dos referencias, evidencia y fecha coincidan exactamente con la atestación del recurso. No se mezclan recursos `human-double` y `ai-internal` en un mismo conjunto léxico.
+
+**Este mecanismo no aprueba por sí solo los borradores existentes.** Un recurso solo entra al runtime cuando el manifiesto está aprobado con la atestación ligada a su hash y las filas/reglas correspondientes pasan sus validaciones. Los recursos pendientes permanecen pendientes. Los casos `synthetic-contract` y `real-unannotated` siguen sin aportar aceptación lingüística.
+
+El modo `ai-internal` nunca satisface la familia `gold-evaluation`: Gold continúa requiriendo revisión humana doble y referencia de adjudicación. La aceptación `accepted-internal` no equivale a certificación independiente, competencia nativa ni comprensión universal.
+
+La CI añade regresiones para hash incorrecto, referencias duplicadas, ausencia de pasada adversarial, revisores humanos ficticios, mezcla de modos y prohibición de usar revisión IA para Gold.
