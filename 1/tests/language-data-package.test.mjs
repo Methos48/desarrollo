@@ -186,6 +186,86 @@ test("gold exige referencia explícita de adjudicación", () => {
   assert.equal(result.error.code, "gold-review-incomplete");
 });
 
+
+test("accepts a hash-bound internal AI review with distinct primary and adversarial evidence", () => {
+  const base = resource("lexicon");
+  const bytes = bytesFor("Project-authored language resource: lexicon");
+  base.review = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: "ai-resource-review:en:lexicon",
+    reviewedAt: timestamp,
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: "ai-primary:resource-review-001",
+      adversarialReviewReference: "ai-adversarial:resource-review-001",
+      reviewedResourceSha256: digest(bytes),
+      blockingFindingCount: 0
+    }
+  };
+  const result = validateLanguageDataPackageManifest(manifest([base]));
+  assert.equal(result.status, "valid");
+  if (result.status === "valid") {
+    assert.equal(result.manifest.resources[0].review.mode, "ai-internal");
+    assert.equal(result.manifest.resources[0].review.reviewerReferences.length, 0);
+    assert.equal(result.manifest.resources[0].review.aiReview?.reviewedResourceSha256, digest(bytes));
+  }
+});
+
+test("rejects AI resource reviews with missing adversarial pass, fake human reviewers, hash mismatch or blocking findings", () => {
+  const bytes = bytesFor("Project-authored language resource: lexicon");
+  const valid = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: "ai-resource-review:en:lexicon",
+    reviewedAt: timestamp,
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: "ai-primary:resource-review-002",
+      adversarialReviewReference: "ai-adversarial:resource-review-002",
+      reviewedResourceSha256: digest(bytes),
+      blockingFindingCount: 0
+    }
+  };
+  const invalidReviews = [
+    {...valid, aiReview: {...valid.aiReview, adversarialReviewReference: valid.aiReview.primaryReviewReference}},
+    {...valid, reviewerReferences: ["not-a-human-reviewer"]},
+    {...valid, aiReview: {...valid.aiReview, reviewedResourceSha256: "0".repeat(64)}},
+    {...valid, aiReview: {...valid.aiReview, blockingFindingCount: 1}}
+  ];
+  for (const review of invalidReviews) {
+    assert.equal(validateLanguageDataPackageManifest(manifest([resource("lexicon", {review})])).status, "rejected");
+  }
+});
+
+test("AI-internal review can never satisfy gold-evaluation's human adjudication requirement", () => {
+  const bytes = bytesFor("Project-authored language resource: gold-evaluation");
+  const item = resource("gold-evaluation", {
+    review: {
+      status: "approved",
+      mode: "ai-internal",
+      reviewerReferences: [],
+      evidenceReference: "ai-review:gold",
+      reviewedAt: timestamp,
+      aiReview: {
+        schemaVersion: "runtime30-ai-resource-review/1.0.0",
+        policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+        primaryReviewReference: "ai-primary:gold",
+        adversarialReviewReference: "ai-adversarial:gold",
+        reviewedResourceSha256: digest(bytes),
+        blockingFindingCount: 0
+      }
+    }
+  });
+  const result = validateLanguageDataPackageManifest(manifest([item]));
+  assert.equal(result.status, "rejected");
+  if (result.status === "rejected") assert.equal(result.error.code, "gold-review-incomplete");
+});
+
 test("una colección con todas las familias y variantes queda lista para verificación de integridad", () => {
   const resources = LANGUAGE_DATA_PACKAGE_REQUIRED_FAMILIES.map((family) => resource(family));
   const result = validateLanguageDataPackageManifest(manifest(resources));
