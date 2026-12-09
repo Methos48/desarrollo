@@ -387,10 +387,15 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.18.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.19.0");
  assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
  assert.equal(report.neuralTrainingLanguageCount,30);
  assert.equal(report.neuralTrainingByLanguage.length,30);
+ assert.equal(report.neuralTrainingByLanguage.filter(item=>item.codePoints>0).length,30);
+ assert.equal(Object.keys(report.trainingCodePointsByLanguage).length,30);
+ assert.ok(Object.values(report.trainingCodePointsByLanguage).every(value=>Number.isSafeInteger(value)&&value>0));
+ assert.equal(Object.values(report.trainingCodePointsByLanguage).reduce((sum,value)=>sum+value,0),
+  report.holdoutSplit.trainingCodePoints);
  assert.deepEqual(report.neuralTrainingByLanguage.map(item=>item.languageTag),
   [...report.neuralTrainingByLanguage.map(item=>item.languageTag)].sort());
  assert.ok(report.neuralTrainingByLanguage.every(item=>
