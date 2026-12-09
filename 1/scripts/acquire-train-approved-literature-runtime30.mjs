@@ -121,7 +121,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -210,6 +210,20 @@ export function parseOptions(args){
  const max=values.has("max-code-points")?Number(values.get("max-code-points")):DEFAULT_MAX;
  if(!Number.isSafeInteger(max)||max<MIN||max>500000)fail("Invalid max-code-points.","INVALID_ARGUMENT");
  return {maxCodePoints:max};
+}
+export function resolveRuntime30GutenbergMirrorUrl(source){
+ if(!source||source.sourceType!=="project-gutenberg"||
+    !Number.isSafeInteger(source.ebookId)||source.ebookId<1||
+    typeof source.sourceUrl!=="string"){
+  fail("Project Gutenberg mirror routing requires an allowlisted ebook ID and canonical source URL.","SOURCE_URL_INVALID");
+ }
+ let canonicalUrl;
+ try{canonicalUrl=new URL(source.sourceUrl);}catch{fail("Project Gutenberg canonical source URL is invalid.","SOURCE_URL_INVALID");}
+ if(!["www.gutenberg.org","gutenberg.org"].includes(canonicalUrl.hostname)){
+  fail("Project Gutenberg canonical source URL must remain on its official site.","SOURCE_HOST_NOT_ALLOWLISTED");
+ }
+ const suffix=canonicalUrl.pathname.endsWith(".txt.utf-8")?".txt.utf-8":".txt";
+ return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+suffix;
 }
 function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
@@ -615,10 +629,13 @@ async function acquireGutenbergInSequence(source,deps){
   }
   additionalRightsEvidence={...evidence,proofSha256:hash(law.bytes)};
  }
- const file=await getText(source.sourceUrl,source.sourceId,12*1024*1024,deps),text=stripProjectGutenberg(file.text);
+ // Project Gutenberg asks automated clients to use its official mirrors.
+  // The canonical ebook page above remains the source of rights/work verification.
+  const mirrorSourceUrl=resolveRuntime30GutenbergMirrorUrl(source);
+  const file=await getText(mirrorSourceUrl,source.sourceId,12*1024*1024,deps),text=stripProjectGutenberg(file.text);
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
-  license:"Public domain in the USA",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+  license:"Public domain in the USA",sourceUrl:mirrorSourceUrl,proofUrl:source.rightsProofUrl,
   additionalRightsEvidence,acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
