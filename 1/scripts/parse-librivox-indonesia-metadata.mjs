@@ -61,9 +61,14 @@ function validateRelativeAudioPath(value) {
   if (parts.length < directoryIndex + 2) {
     invalid("LibriVox metadata path is missing its language directory or audio filename.", "LIBRIVOX_PATH_INVALID");
   }
-  const directory = parts[directoryIndex].toLowerCase();
+  const directory = parts[directoryIndex].normalize("NFC").trim().toLowerCase();
   const knownDirectory = Object.values(LANGUAGE_DIRECTORIES).some(allowed => allowed.has(directory));
-  if (!knownDirectory) invalid("LibriVox metadata path has an unknown language directory.", "LIBRIVOX_PATH_INVALID");
+  if (!knownDirectory) {
+    // Expose only a short sanitized path-segment token, never the full path or
+    // transcript, so a newly observed public language folder can be audited.
+    const safeDirectory = /^[a-z0-9_-]{1,40}$/u.test(directory) ? directory : "<non-ascii-or-invalid>";
+    invalid("LibriVox metadata path has an unrecognized language directory token: " + safeDirectory + ".", "LIBRIVOX_PATH_INVALID");
+  }
   return directory;
 }
 export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
@@ -82,7 +87,7 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
   for (let index = 0; index < rows.length; index++) {
     const cells = rows[index];
     if (cells.length !== header.length) invalid("Metadata CSV row " + (index + 2) + " has the wrong column count.");
-    const audioPath = cells[column.path];
+    const audioPath = cells[column.path].trim();
     const sentence = cells[column.sentence];
     const reader = cells[column.reader];
     const languageRaw = cells[column.language];
