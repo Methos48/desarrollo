@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 152-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 156-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -66,7 +66,7 @@ test("external model/profile training and generic corpus operations fail closed"
 test("every authorized Project Gutenberg work carries item-specific Brazil public-domain evidence",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const books=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(books.length,17);
+ assert.equal(books.length,21);
  for(const source of books){
   const evidence=source.additionalRightsEvidence;
   assert.ok(evidence,source.sourceId);
@@ -79,7 +79,7 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
  }
 });
 
-test("the closed training registry contains only the exact 152 owner-authorized sources", async () => {
+test("the closed training registry contains only the exact 156 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -94,11 +94,11 @@ test("the closed training registry contains only the exact 152 owner-authorized 
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))].sort(), [...expected].sort());
-  assert.equal(registry.sources.length, 152);
+  assert.equal(registry.sources.length, 156);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 102);
-  assert.equal(types["project-gutenberg"], 17);
+  assert.equal(types["project-gutenberg"], 21);
   assert.equal(types["commons-public-domain-scan"], 1);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["librivox-indonesia-metadata"], 1);

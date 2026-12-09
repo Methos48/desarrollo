@@ -1,9 +1,9 @@
 ## Corte operativo verificado — 2026-12-09
 
-El último ciclo de entrenamiento completado antes de esta ampliación fue [#48299076813](https://github.com/Methos48/desarrollo/actions/runs/48299076813), con el manifiesto de 148 fuentes entonces autorizado para 30 idiomas base.
+El último ciclo de entrenamiento completado antes de la ampliación sueca fue [#48299076813](https://github.com/Methos48/desarrollo/actions/runs/48299076813), con el manifiesto de 148 fuentes entonces autorizado para 30 idiomas base.
 
 **Adquisición y entrenamiento medidos**
-- Registro autorizado actual: **152 fuentes** en 30/30 idiomas base, incluidas **17 fichas Project Gutenberg**. Las cuatro nuevas obras (dos danesas, una griega y una rumana) están autorizadas, pero todavía no se cuentan como adquiridas ni entrenadas hasta que termine el nuevo ciclo de adquisición.
+- Registro autorizado actual: **156 fuentes** en 30/30 idiomas base, incluidas **21 fichas Project Gutenberg**. La última ampliación autorizó cuatro obras danesas/griegas/rumana y cuatro obras suecas; ninguna se cuenta como adquirida o entrenada hasta que los ciclos de Actions confirmen hashes y uso efectivo.
 - En el ciclo #48299076813 (allowlist de entonces: **148**): obras/recursos adquiridos y validados: **135/148**, distribuidas en los **30/30 idiomas base**. Las 13 restantes son recursos Project Gutenberg que terminaron con errores transitorios de red en los espejos oficiales ODU y PGLAF; no se registraron como adquiridos ni entrenados.
 - Fuentes efectivamente usadas para entrenamiento: **107**; muestra total: **1.568.444 puntos de código**.
 - Motor estadístico: **1.380 registros nuevos**.

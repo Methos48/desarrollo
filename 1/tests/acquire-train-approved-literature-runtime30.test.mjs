@@ -68,9 +68,9 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
  assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("all seventeen individually authorized Project Gutenberg works use only the two official HTTPS mirrors",()=>{
+test("all twenty-one individually authorized Project Gutenberg works use only the two official HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,17);
+ assert.equal(gutenberg.length,21);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
@@ -615,7 +615,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-05");
  assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-09");
  assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
- assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 152 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 156 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
  assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
  assert.equal(registry.neuralTrainingAllowed,true);
  assert.equal(registry.neuralCheckpointCreationAllowed,true);
@@ -632,12 +632,12 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,152);
+ assert.equal(registry.sources.length,156);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":17,"commons-public-domain-scan":1,"librivox-indonesia-metadata":1});
- assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,17);
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":21,"commons-public-domain-scan":1,"librivox-indonesia-metadata":1});
+ assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,21);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,1);
  for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
 });

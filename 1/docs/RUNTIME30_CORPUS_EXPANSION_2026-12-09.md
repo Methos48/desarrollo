@@ -102,3 +102,26 @@ Fuentes primarias de las obras:
 - https://www.planalto.gov.br/ccivil_03/leis/l9610.htm (artículo 41).
 
 **Estado operativo:** los cuatro IDs están autorizados en el snapshot; su mera inclusión no cuenta como adquisición o entrenamiento. Solo se contabilizarán después de que un ciclo de Actions descargue cada texto, valide la cabecera y derechos, calcule SHA-256 y lo utilice en los motores. El ciclo previo de 135/148 sigue siendo un resultado histórico y no se reescribe.
+
+
+## Ampliación sueca de cuatro obras (2026-12-09)
+
+Se añadieron cuatro textos suecos con fichas individuales de Project Gutenberg, encabezados de texto plano que identifican título, autor e idioma y evidencia territorial por autor. La allowlist pasa de 152 a **156 fuentes autorizadas** y de 17 a **21 obras Project Gutenberg**. El inventario sueco sube de 3 a **7 fuentes**.
+
+| Obra | Autor | eBook | Release | Fecha de dominio público derivada en Brasil |
+|---|---|---:|---:|---:|
+| Mor i Sutre | Hjalmar Bergman (falleció 1931) | 17015 | 2005-11-06 | 2002-01-01 |
+| Elsa | Gustaf Björlin (falleció 1922) | 52966 | 2016-09-02 | 1993-01-01 |
+| Nyårsafton | Charlotta Falkman (falleció 1882) | 50112 | 2015-10-01 | 1953-01-01 |
+| Förvillelser | Hjalmar Söderberg (falleció 1941) | 21862 | 2007-06-19 | 2012-01-01 |
+
+La evidencia brasileña se calcula por artículo 41 de la Lei 9.610/1998 (70 años desde el 1 de enero siguiente al fallecimiento) y se fija individualmente en cada ficha. Los archivos fuente son los textos planos originales, no las páginas de presentación. Las cuatro fichas siguen usando el adaptador Gutenberg existente: ID de eBook exacto, espejo oficial, UTF-8 estricto y verificación de título, autor, idioma, ID y aviso de licencia.
+
+Fuentes:
+- https://www.gutenberg.org/ebooks/17015
+- https://www.gutenberg.org/ebooks/52966
+- https://www.gutenberg.org/ebooks/50112
+- https://www.gutenberg.org/ebooks/21862
+- https://www.planalto.gov.br/ccivil_03/leis/l9610.htm (artículo 41).
+
+**Estado:** autorizadas por registro y derechos; todavía no contabilizadas como adquiridas o entrenadas. Sus SHA-256 de texto/origen y el uso efectivo por los motores dependerán del siguiente ciclo de Actions.

@@ -2892,3 +2892,15 @@ Procedencia primaria:
 - https://www.gutenberg.org/ebooks/34133
 - https://www.gutenberg.org/ebooks/35323
 - https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+
+
+## 2026-12-09 — ampliación sueca de cuatro obras Project Gutenberg y allowlist 156
+
+Se incorporaron cuatro fuentes suecas con texto plano individual y metadatos de Project Gutenberg: *Mor i Sutre* (Hjalmar Bergman, eBook 17015), *Elsa* (Gustaf Björlin, eBook 52966), *Nyårsafton* (Charlotta Falkman, eBook 50112) y *Förvillelser* (Hjalmar Söderberg, eBook 21862). La comprobación territorial brasileña por artículo 41 de la Lei 9.610/1998 registra las fechas 2002-01-01, 1993-01-01, 1953-01-01 y 2012-01-01. La allowlist pasa a 156 fuentes, las fichas Gutenberg a 21 y el inventario sueco a 7. La autorización no se contará como adquisición o entrenamiento hasta comprobar SHA-256 y utilización real en los motores.
+
+Fuentes primarias:
+- https://www.gutenberg.org/ebooks/17015
+- https://www.gutenberg.org/ebooks/52966
+- https://www.gutenberg.org/ebooks/50112
+- https://www.gutenberg.org/ebooks/21862
+- https://www.planalto.gov.br/ccivil_03/leis/l9610.htm

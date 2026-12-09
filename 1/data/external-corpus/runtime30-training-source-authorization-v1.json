@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09-152",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09-156",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
   "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
-  "sourceRegistryBaselineCommit": "092dc7b12ac85a29916d271599d4e653fa049789",
-  "authorizedSourceCount": 152,
+  "sourceRegistryBaselineCommit": "e27069eb6b92234b7497dd03137da9bc2c26a1b1",
+  "authorizedSourceCount": 156,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -157,6 +157,10 @@
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-ro-nuvele-64597",
     "project-gutenberg-ro-poezii-35323",
-    "project-gutenberg-ro-povesti-62916"
+    "project-gutenberg-ro-povesti-62916",
+    "project-gutenberg-sv-elsa-52966",
+    "project-gutenberg-sv-forvillelser-21862",
+    "project-gutenberg-sv-mor-i-sutre-17015",
+    "project-gutenberg-sv-nyarsafton-50112"
   ]
 }
