@@ -619,3 +619,43 @@ test("morphology-anchored syntax preserves compatible and incompatible ambiguous
   assert.equal(punctuationSyntax.status, "partial");
   assert.equal(punctuationSyntax.sentences[0].status, "unmatched");
 });
+
+
+test("loads exact-locale syntax resources with hash-bound internal AI review provenance", async () => {
+  const pkg = buildPackage("en", [makeRow("en")]);
+  const resource = pkg.manifest.resources[0];
+  resource.review = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: "ai-review:syntax:en:primary-and-adversarial",
+    reviewedAt: "2026-12-08T12:00:00.000Z",
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: "ai-primary:syntax:en:001",
+      adversarialReviewReference: "ai-adversarial:syntax:en:001",
+      reviewedResourceSha256: resource.sha256,
+      blockingFindingCount: 0
+    }
+  };
+  const loaded = await loadApprovedLanguageSyntaxFromPackage({
+    languageTag: "en",
+    manifest: pkg.manifest,
+    assets: [{resourceId: pkg.resourceId, bytes: pkg.bytes}]
+  });
+  assert.equal(loaded.status, "loaded");
+  assert.equal(loaded.entries[0].reviewMode, "ai-internal");
+  assert.deepEqual(loaded.entries[0].reviewerReferences, []);
+  assert.deepEqual(loaded.entries[0].aiReviewReferences, [
+    "ai-primary:syntax:en:001",
+    "ai-adversarial:syntax:en:001"
+  ]);
+  const analysis = runDocument("en", SENTENCE, loaded.entries).syntaxProfiles[0].analysis;
+  assert.equal(analysis.status, "complete");
+  assert.equal(analysis.sentences[0].candidates[0].provenance.reviewMode, "ai-internal");
+  assert.deepEqual(analysis.sentences[0].candidates[0].provenance.aiReviewReferences, [
+    "ai-primary:syntax:en:001",
+    "ai-adversarial:syntax:en:001"
+  ]);
+});
