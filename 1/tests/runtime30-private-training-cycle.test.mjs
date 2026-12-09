@@ -66,6 +66,8 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         languagesTrained: 30,
         authorizedSourceCount: 151,
         worksTrained: 149,
+        worksTrainedThisCycle: 149,
+        trainingSourceCount: 149,
         sourcesPerLanguage: { en: 12, es: 10, tr: 2 },
         trainingSourcesPerLanguage: { en: 11, es: 9, tr: 1 },
         trainingCodePointsByLanguage: { en: 300000, es: 250000, tr: 50000 },
@@ -115,6 +117,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   const trainingEvent = progressEvents.find(event => event.event === "training-summary-ready");
   assert.equal(trainingEvent?.authorizedSourceCount, 151);
   assert.equal(trainingEvent?.worksTrained, 149);
+  assert.equal(trainingEvent?.trainingSourceCount,149);
   assert.deepEqual(trainingEvent?.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
   assert.deepEqual(trainingEvent?.trainingSourcesPerLanguage, { en: 11, es: 9, tr: 1 });
   assert.deepEqual(trainingEvent?.trainingCodePointsByLanguage, { en: 300000, es: 250000, tr: 50000 });
