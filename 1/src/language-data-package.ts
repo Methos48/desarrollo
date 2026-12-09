@@ -456,7 +456,7 @@ export function validateLanguageDataPackageManifest(input: unknown): LanguageDat
       ...(typeof raw.review.adjudicationReference === "string"
         ? { adjudicationReference: raw.review.adjudicationReference }
         : {}),
-      ...(isRecord(raw.review.aiReview) ? {aiReview: Object.freeze({...raw.review.aiReview}) as LanguageDataResourceAIReview} : {})
+      ...(isRecord(raw.review.aiReview) ? {aiReview: Object.freeze({...raw.review.aiReview}) as unknown as LanguageDataResourceAIReview} : {})
     });
     resources.push(Object.freeze({
       resourceId: id,
