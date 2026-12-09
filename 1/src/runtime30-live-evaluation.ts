@@ -147,7 +147,7 @@ function canonicalJson(value: unknown, stack = new Set<object>()): string {
 }
 
 function sha256(value: unknown): string {
-  return new Sha256().update(canonicalJson(value)).digestHex();
+  return new Sha256().update(new TextEncoder().encode(canonicalJson(value))).digestHex();
 }
 
 function validMatcher(matcher: Runtime30EvidenceMatcher): boolean {
@@ -345,8 +345,9 @@ export async function runRuntime30LiveEvaluation(
         matchedRequiredEvidence++;
       }
     }
+    const forbiddenMatchers: readonly Runtime30EvidenceMatcher[] = item.expected.forbiddenEvidence ?? [];
     const forbiddenEvidenceMatches = result.evidence.filter(evidence =>
-      (item.expected.forbiddenEvidence ?? []).some(matcher => matchesEvidence(evidence, matcher))).length;
+      forbiddenMatchers.some((matcher: Runtime30EvidenceMatcher) => matchesEvidence(evidence, matcher))).length;
     const minimum = item.expected.minimumEvidenceCount ?? 0;
     const maximum = item.expected.maximumEvidenceCount;
     const countMatches = result.evidence.length >= minimum &&
