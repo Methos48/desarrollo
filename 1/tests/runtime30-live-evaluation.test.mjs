@@ -157,6 +157,10 @@ test("independent external evaluation sources must have verified rights and be d
     sourceAuthorization: authorization,
   });
   await assert.rejects(
+    () => runRuntime30LiveEvaluation(bundle(), [item]),
+    /requires the exact training source ID set/,
+  );
+  await assert.rejects(
     () => runRuntime30LiveEvaluation(bundle(), [item], {trainingSourceIds: ["external-holdout-en-01"]}),
     /overlaps the training source allowlist/,
   );
