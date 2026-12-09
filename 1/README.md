@@ -1,9 +1,28 @@
-## Corte operativo verificado — 2026-12-07
+## Corte operativo verificado — 2026-12-09
 
-El workflow [#47754018866](https://github.com/jmpixelapp-jpg/desarrollo/actions/runs/47754018866) adquirió y validó las 141 entradas registradas en la allowlist, con 30/30 idiomas base, y completó el entrenamiento estadístico, neuronal propio y preentrenamiento especialista. Resultados y límites: [auditoría técnica detallada](docs/RUNTIME30_ARQUITECTURA_TRES_MOTORES.md#auditoría-de-ejecución-verificable--2026-12-07-workflow-47754018866).
+El workflow [#48281388799](https://github.com/Methos48/desarrollo/actions/runs/48281388799) terminó en **success** con el manifiesto autorizado de 148 referencias para 30 idiomas base.
 
-**Límites que siguen abiertos:** el modelo neuronal se entrenó por idioma base, no por separado en las 97 variantes; la prueba de routing de 97 etiquetas solo verifica fallback. Las nueve capas del especialista fueron preentrenadas distribucionalmente, pero las nueve devolvieron `unavailable` en la comprobación de runtime para las 30 lenguas. La retención privada de checkpoints no se completó: los tres secretos de almacenamiento estaban vacíos y los artefactos temporales se eliminaron. No declarar comprensión profunda, evaluación IA completa ni persistencia de pesos hasta cerrar esas brechas.
+**Adquisición y entrenamiento medidos**
+- Fuentes autorizadas: **148**; obras/recursos adquiridos y validados: **135/148**, distribuidas en los **30/30 idiomas base**. Las 13 restantes son recursos Project Gutenberg que terminaron con errores transitorios de red en los espejos oficiales ODU y PGLAF; no se registraron como adquiridos ni entrenados.
+- Fuentes efectivamente usadas para entrenamiento: **107**; muestra total: **1.568.444 puntos de código**.
+- Motor estadístico: **1.380 registros nuevos**.
+- Motor neuronal propio de predicción del siguiente punto de código: **571.695 ejemplos nuevos**, 572.918 puntos de código de entrenamiento y 59.966 ejemplos en holdout independiente.
+- Motor especialista de nueve capas: **1.284 documentos** de 30 idiomas para preentrenamiento autosupervisado.
+- El bundle de los motores se cargó y verificó técnicamente para **30/30 idiomas base**. Las sondas regionales de esta ejecución cubrieron 19 variantes; no representan las 97 variantes del catálogo.
 
+**Evaluación y límites**
+- Holdout estadístico independiente: top-1 **96,43 %** y top-3 **100 %** en 28 idiomas medidos. La confusión observada fue noruego clasificado como danés (noruego quedó segundo). Es una prueba de identificación del perfil estadístico, no exactitud de comprensión lingüística.
+- Holdout neuronal: 59.966 ejemplos y NLL media **3,6323** en 28 idiomas. Mide predicción del siguiente punto de código; no es una puntuación de comprensión, traducción ni análisis narrativo.
+- Las nueve capas especialistas continúan emitiendo estados provisionales `candidate` o `abstained` junto a `unavailable`; el preentrenamiento distributivo no las convierte en analizadores lingüísticos aprobados.
+- `independentGoldValidation=false`. No se declara Gold, comprensión profunda ni aceptación lingüística completa.
+
+**Checkpoint privado**
+- Bundle cifrado AES-256-GCM de **52.187.430 bytes**; la verificación de ida y vuelta pasó y la caché privada de GitHub Actions se guardó correctamente. No se persistió texto ni checkpoint en claro, ni se crearon artefactos públicos.
+- El almacén remoto privado devolvió **HTTP 401**. Por eso, la persistencia en ese almacén externo no está acreditada; la copia cifrada de Actions sí quedó guardada.
+
+El último cambio del runtime añade el modo de revisión de recursos `ai-internal` con dos referencias separadas (primaria y adversarial), atestación del SHA-256 exacto y cero hallazgos bloqueantes. Esta vía no convierte borradores pendientes en aprobados, no inventa revisores humanos y no sustituye la doble revisión humana que sigue exigiendo `gold-evaluation`. Véase [política de evaluación IA](docs/RUNTIME30_AI_EVALUATION_POLICY.md).
+
+CI de las correcciones de cargadores, integridad y procedencia: ejecución en curso al editar este corte; no se anticipa su resultado. La ejecución de entrenamiento siguiente también queda pendiente de completar.
 ---
 
 ## Arquitectura integrada y permisos de los tres motores — 2026-12-06
