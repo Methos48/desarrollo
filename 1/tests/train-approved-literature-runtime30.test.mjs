@@ -190,7 +190,7 @@ test("caps neural samples by Unicode code points without splitting surrogate pai
 
 test("training options are bounded and require private output outside the repository",()=>{
  const defaults=parseApprovedTrainingOptions([]);
- assert.equal(defaults.maxCodePoints,20000,
+ assert.equal(defaults.maxCodePoints,24000,
   "automatic training must ingest a useful real-text budget per language instead of the 4,000-code-point smoke-test budget");
  const parsed=parseApprovedTrainingOptions(["--max-code-points=4000"]);
  assert.equal(parsed.maxCodePoints,4000);
@@ -206,7 +206,19 @@ test("training options are bounded and require private output outside the reposi
  assert.equal(parseApprovedTrainingOptions(["--resume-checkpoint-bundle="+resumePath]).resumeCheckpointBundlePath,resumePath);
  assert.throws(()=>parseApprovedTrainingOptions(["--resume-neural-checkpoint="+path.resolve("1/private.json")]),{code:"OUTPUT_PATH_INSIDE_REPOSITORY"});
 });
-test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
+test("default source budget keeps the minimum training volume after reserving one complete work",()=>{
+  const authorizedSourcesPerLanguage=4;
+  const oldPerSourceCap=Math.ceil(20000/authorizedSourcesPerLanguage);
+  const newPerSourceCap=Math.ceil(24000/authorizedSourcesPerLanguage);
+  const oldSplit=splitRuntime30TrainingHoldoutText("x".repeat(oldPerSourceCap));
+  const newSplit=splitRuntime30TrainingHoldoutText("x".repeat(newPerSourceCap));
+  assert.equal(oldSplit.trainingCodePoints,3748);
+  assert.ok(oldSplit.trainingCodePoints<4000,"the previous 20k default failed when two of four works were unavailable and one remaining work was reserved for holdout");
+  assert.equal(newPerSourceCap,6000);
+  assert.equal(newSplit.trainingCodePoints,4498);
+  assert.ok(newSplit.trainingCodePoints>=4000,"the revised budget keeps the training floor without weakening the independent holdout");
+ });
+ test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
  assert.equal(resolveRuntime30ForceNeuralRetrain("false"),false);
  assert.equal(resolveRuntime30ForceNeuralRetrain("0"),false);
  assert.equal(resolveRuntime30ForceNeuralRetrain("true"),true);
