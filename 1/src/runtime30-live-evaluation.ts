@@ -106,7 +106,7 @@ export interface Runtime30LiveEvaluationSummary {
   readonly failed: number;
   readonly inconclusive: number;
   readonly coverage: number;
-  /** Passes divided by completed cases; inconclusive cases are not silently counted as failures. */
+  /** Passes divided by pass+fail cases; inconclusive cases are excluded from the accuracy denominator. */
   readonly accuracy: number;
   readonly abstentionRate: number;
 }

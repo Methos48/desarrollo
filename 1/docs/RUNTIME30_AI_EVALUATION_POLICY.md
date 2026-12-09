@@ -96,3 +96,11 @@ Se incorporó `src/runtime30-ai-evaluation-ledger.ts` y su exportación pública
 - La suite del ledger prueba catálogo, estados pendientes/parciales/fallidos, aceptación exacta de una variante, IDs duplicados, referencias ausentes y el bloqueo por CI fallida.
 
 **Límite actual:** la implementación del ledger y sus pruebas no equivalen a haber completado las evaluaciones lingüísticas. No se deben contabilizar tags como aceptados hasta cargar casos reales de evaluación IA con sus referencias y regresiones. Los casos generados por IA siguen clasificados como evaluación interna, nunca como gold humano independiente. La doble revisión registrada es obligatoria para que cualquier caso aporte a `accepted-internal`; los campos de revisión son metadatos auditables y no sustituyen una auditoría de identidad de los revisores.
+
+## Corrección del evaluador en vivo — 2026-12-09
+
+- Los casos `real-unannotated` se pueden ejecutar para inspección exploratoria y medir cobertura/abstención, pero su resultado siempre es `inconclusive`; una expectativa escrita sin referencia verificable no los convierte en Gold ni en una aprobación lingüística.
+- Un caso clasificado como `real-unannotated` no puede llevar metadatos de anotación humana. Cuando existan referencias internas originales o anotaciones verificables, se debe usar la clase de procedencia correspondiente y conservar la trazabilidad.
+- La exactitud del evaluador en vivo se calcula como `passed / (passed + failed)`. Las ejecuciones inconclusas se excluyen del denominador, no se cuentan como aprobaciones ni como fallos.
+- Los informes incluyen métricas `perSourceClass` para separar `project-original`, `ai-original`, `authorized-external`, `synthetic-contract` y `real-unannotated`. No combinar estos grupos para declarar comprensión independiente.
+- Esquema del evaluador actualizado a `runtime30-live-evaluation/1.1.0`. Esta corrección mejora la honestidad de medición; no acredita por sí sola comprensión real de ningún idioma.
