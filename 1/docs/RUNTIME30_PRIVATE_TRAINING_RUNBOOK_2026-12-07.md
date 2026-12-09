@@ -407,3 +407,35 @@ Se inspeccionaron los 30 manifiestos exactos bajo `1/data/own-language-packs/pac
 - La integración sigue configurada para abstenerse cuando no existe evidencia revisada suficiente; no se cambia ningún estado de revisión para inflar la cobertura.
 
 Esta inspección no descarga material externo ni modifica la allowlist de entrenamiento. Los paquetes mantienen su estado y sus derechos/procedencia actuales.
+
+## Ciclo RUNTIME-30 #203 — primer entrenamiento con holdout por obra completa
+
+**GitHub Actions:** run `48203239641`, conclusión `success`, commit de checkout `bdd0eb3b043ee12c761325690205c9e795963b9e`.
+
+### Adquisición y partición
+
+- 142/142 fuentes de la allowlist exacta adquiridas, validadas y procesadas; 0 fallos de adquisición/validación; 30/30 idiomas base con al menos una fuente.
+- Total muestreado: 599.155 puntos de código. No se descargaron ni incorporaron fuentes fuera del registro de 142 elementos.
+- Se reservó una obra completa por idioma: 30/30 obras de holdout, 30/30 idiomas evaluables. Quedaron 112 obras para entrenamiento.
+- El guard de partición confirmó que estadístico, neuronal y especialista recibieron exactamente las mismas 112 identidades de fuente; `heldoutTrainingLeakCount=0`. Las 30 obras reservadas no aparecieron en los documentos de entrenamiento ni en el ledger del checkpoint.
+
+### Motores entrenados
+
+- Perfil estadístico: reconstrucción completa con 1.344 registros derivados de las 112 obras de entrenamiento.
+- Motor especialista: preentrenamiento autosupervisado de nueve capas en 30 idiomas y 1.344 documentos; sin reutilizar checkpoint especialista previo.
+- Motor neuronal: entrenamiento inicial de 3 épocas, 288.421 ejemplos, 289.731 puntos de código de entrenamiento, vocabulario de 3.907 puntos de código sobre un límite de 4.096. Pérdida final `3.55194`; holdout interno del mismo origen: 59.562 ejemplos y NLL `3.60051`.
+- El runtime verificó el bundle de motores en 30/30 idiomas. El informe conserva `independentGoldValidation=false`.
+
+### Evaluación estadística y neuronal en obras no vistas
+
+- Estadístico, clasificación de idioma del texto de obra reservada: top-1 `29/30` (96,67 %), top-3 `30/30` (100 %). El único top-1 incorrecto fue noruego confundido con danés; el idioma esperado quedó en puesto 2. Son métricas de ranking de perfiles, no probabilidades calibradas ni comprensión semántica.
+- Neuronal, predicción de siguiente punto de código sobre 30 obras completamente excluidas del entrenamiento: 59.283 ejemplos, NLL medio ponderado `3.64798`, exactitud top-1 media por idioma `14,75 %`, con `trainingSourceOverlapCount=0`.
+- La cobertura de puntos de código distintos del vocabulario neuronal en el holdout fue especialmente baja en chino (`77,05 %`) y coreano (`85,77 %`). La exactitud neuronal top-1 más baja fue chino (`3,90 %`) y tailandés (`4,25 %`). Son déficits prioritarios para el siguiente ciclo.
+- Esta evaluación de caracteres y ranking no prueba comprensión de sintaxis, significado contextual, correferencia, pragmática o idiomatismos; no debe presentarse como aceptación lingüística integral.
+
+### Checkpoint y privacidad
+
+- Se generaron siete artefactos cifrados; bundle de 36.668.849 bytes con SHA-256 `7523221e7b2d4441906e3d2639b328cf05fc6a99ceaf67746d43ae54b80f06ad`.
+- AES-256-GCM round-trip: verificado. Caché de GitHub Actions: guardada correctamente con clave `Linux-runtime30-private-checkpoint-v3-48203239641`.
+- El almacén remoto privado respondió HTTP 401 (`remote-push-http-401`). Por tanto, el checkpoint quedó en caché cifrada de Actions, no en almacenamiento privado remoto duradero. `plaintextCheckpointPersisted=false`, `publicArtifactsCreated=false` y el paso final confirmó que no se modificó ni generó salida bajo `1/`.
+- La ejecución terminó `success` en los 13 pasos. Esto acredita adquisición, entrenamiento y verificación del runtime; no acredita persistencia duradera del checkpoint ni comprensión lingüística general.
