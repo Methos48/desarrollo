@@ -120,7 +120,7 @@ test("a failed engine makes the case inconclusive rather than a pass", async () 
   ]);
   assert.equal(report.perCase[0]?.executionStatus, "partial");
   assert.equal(report.perCase[0]?.outcome, "inconclusive");
-  assert.equal(report.perCase[0]?.failureCodes.includes("ENGINE_FAILED"), true);
+  assert.equal(report.perCase[0]?.failureCodes.includes("ENGINE_EXECUTION_FAILED"), true);
   assert.equal(report.summary.passed, 0);
   assert.equal(report.summary.inconclusive, 1);
 });
