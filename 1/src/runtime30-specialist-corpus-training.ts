@@ -234,10 +234,11 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
       documentSupport: item.documents.size,
       sourceSupport: item.sources.size
     }))
-    // Prefer evidence replicated across independent documents before raw
-    // within-document frequency. This reduces the chance that a long/repetitive
-    // work dominates the compact profile with one-off local patterns.
+    // Prefer exact features replicated across independent authorized source IDs
+    // first, then across split documents, then by frequency. Document support
+    // alone can be inflated by splitting one source work into many segments.
     .sort((left, right) =>
+      right.sourceSupport - left.sourceSupport ||
       right.documentSupport - left.documentSupport ||
       right.occurrences - left.occurrences ||
       compareOrdinal(left.keyHash, right.keyHash)

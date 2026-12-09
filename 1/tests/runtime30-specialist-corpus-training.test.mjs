@@ -23,8 +23,10 @@ test("retains cross-document specialist evidence ahead of highly repetitive sing
   assert.ok(syntax.features.some(feature=>feature.keyHash===crossContextHash),
     "a pattern supported by two independent documents must survive the compact profile");
   assert.ok(syntax.features.every((feature,index,array)=>
-    index===0 || array[index-1].documentSupport>=feature.documentSupport),
-  "retained evidence must be ordered by independent document support first");
+    index===0 ||
+    array[index-1].sourceSupport>feature.sourceSupport ||
+    (array[index-1].sourceSupport===feature.sourceSupport && array[index-1].documentSupport>=feature.documentSupport)),
+  "retained evidence must prioritize independent source IDs before split-document support");
 });
 
 test("all nine specialist objectives receive language-specific corpus signals in one pass",()=>{
