@@ -631,6 +631,23 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const sampleHash=sha256(new TextEncoder().encode(sample));
    const languageSampleHashes=sampleHashesByLanguage.get(source.languageBase)??new Set();
    if(languageSampleHashes.has(sampleHash))fail("An identical normalized sample was supplied by more than one allowlisted source for "+source.languageBase+"; duplicate text must not inflate training or leak into holdout evaluation.","SOURCE_DUPLICATE_SAMPLE");
+   const expectedSourceVersion=typeof source.sourceCommit==="string"&&source.sourceCommit.length>0&&
+    typeof source.path==="string"&&source.path.length>0
+     ?"git:"+source.sourceCommit+":"+source.path
+     :Number.isSafeInteger(source.ebookId)&&source.ebookId>0
+      ?"project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown")
+      :"sha256:"+String(acquired.rawSha256??"").toLowerCase();
+   const validTimestamp=typeof acquired.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(acquired.acquiredAtUtc));
+   const validSourceHashes=typeof acquired.rawSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.rawSha256)&&
+    typeof acquired.textSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.textSha256);
+   if(!validTimestamp||!validSourceHashes||acquired.sourceVersion!==expectedSourceVersion||
+      (acquired.sourceCommit??null)!==(source.sourceCommit??null)||
+      (acquired.sourcePath??null)!==(source.path??null)||
+      (acquired.sourceEbookId??null)!==(source.ebookId??null)||
+      (acquired.sourceBlobSha1??null)!==(source.blobSha??null)||
+      (acquired.sourceBlobSha256??null)!==(source.blobSha256??null)){
+    fail("Acquired source is missing its timestamp, immutable version or matching SHA-256 provenance: "+source.sourceId,"SOURCE_PROVENANCE_INVALID");
+   }
    languageSampleHashes.add(sampleHash);
    sampleHashesByLanguage.set(source.languageBase,languageSampleHashes);
    languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
