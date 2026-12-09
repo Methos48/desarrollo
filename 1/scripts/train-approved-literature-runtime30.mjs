@@ -347,6 +347,13 @@ function sourceMetadata(source,acquired){
   jurisdiction:source.rightsJurisdiction,
   sourceUrl:acquired.sourceUrl,
   rightsProofUrl:acquired.proofUrl,
+  acquiredAtUtc:acquired.acquiredAtUtc??null,
+  sourceVersion:acquired.sourceVersion??null,
+  sourceCommit:acquired.sourceCommit??source.sourceCommit??null,
+  sourcePath:acquired.sourcePath??source.path??null,
+  sourceEbookId:acquired.sourceEbookId??source.ebookId??null,
+  sourceBlobSha1:acquired.sourceBlobSha1??source.blobSha??null,
+  sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,
   additionalRightsEvidence:acquired.additionalRightsEvidence??null,
   acquiredAtUtc:acquired.acquiredAtUtc??null,
   sourceReleaseDate:source.releaseDate??null,
@@ -1525,7 +1532,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.19.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.20.0",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
