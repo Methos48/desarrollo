@@ -243,6 +243,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.find(event=>event.event==="neural-training-started")?.contextWindowSize,8);
  assert.ok(progress.find(event=>event.event==="neural-training-started")?.trainingDocuments>0);
  assert.ok(progress.find(event=>event.event==="neural-training-sample-selected")?.sourceCount>0);
+ const selectedNeural = progress.find(event=>event.event==="neural-training-sample-selected");
+ assert.equal(selectedNeural?.maxVocabulary,4096);
+ const neuralCompleted = progress.find(event=>event.event==="neural-training-completed");
+ assert.equal(neuralCompleted?.vocabularyLimit,4096);
+ assert.ok(Number.isInteger(neuralCompleted?.vocabularySize)&&neuralCompleted.vocabularySize<=4096);
  assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);
  assert.ok(progress.filter(event=>event.event==="source-acquired-and-validated").every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")));
  assert.equal(result.status,"trained-and-runtime-verified");
