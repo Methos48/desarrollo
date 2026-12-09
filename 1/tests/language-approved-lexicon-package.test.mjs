@@ -377,3 +377,77 @@ test("el cargador devuelve rejected ante getters y proxies hostiles", async () =
   assert.equal(proxyResult.status, "rejected");
   assert.equal(proxyResult.error.code, "lexicon-package-processing-failed");
 });
+
+
+test("loads AI-reviewed lexicon only when every row matches the resource's hash-bound primary and adversarial review", async () => {
+  const aiRefs = ["ai-primary:lexicon:de:001", "ai-adversarial:lexicon:de:001"];
+  const evidenceReference = "ai-review-evidence:lexicon:de:001";
+  const rows = lexiconRows({variants: ["de", "de-DE"], prefix: "de-ai-reviewed"}).map(row => {
+    const copy = {...row, reviewStatus: "approved-ai-internal-review", aiReviewReferences: aiRefs,
+      reviewEvidenceReference: evidenceReference, reviewedAt: timestamp};
+    delete copy.reviewerReferences;
+    return copy;
+  });
+  const bytes = jsonl(rows);
+  const resourceReview = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: evidenceReference,
+    reviewedAt: timestamp,
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: aiRefs[0],
+      adversarialReviewReference: aiRefs[1],
+      reviewedResourceSha256: sha256(bytes),
+      blockingFindingCount: 0
+    }
+  };
+  const lexiconResource = resource("de-DE", bytes, {suffix: "ai", review: resourceReview});
+  const result = await loadApprovedLanguageLexiconFromPackage(input(
+    packageManifest([lexiconResource]),
+    [{resourceId: lexiconResource.resourceId, bytes}],
+    "de-DE"
+  ));
+  assert.equal(result.status, "loaded");
+  assert.equal(result.reviewMode, "ai-internal");
+  assert.ok(result.entries.length >= 16);
+  assert.deepEqual(result.entries[0].aiReviewReferences, aiRefs);
+  assert.equal(result.entries[0].reviewerReferences, undefined);
+});
+
+test("rejects AI lexicon rows whose adversarial review reference differs from the resource attestation", async () => {
+  const aiRefs = ["ai-primary:lexicon:de:002", "ai-adversarial:lexicon:de:002"];
+  const evidenceReference = "ai-review-evidence:lexicon:de:002";
+  const rows = lexiconRows({variants: ["de", "de-DE"], prefix: "de-ai-mismatch"}).map((row, index) => {
+    const copy = {...row, reviewStatus: "approved-ai-internal-review",
+      aiReviewReferences: [aiRefs[0], index === 0 ? "ai-adversarial:wrong" : aiRefs[1]],
+      reviewEvidenceReference: evidenceReference, reviewedAt: timestamp};
+    delete copy.reviewerReferences;
+    return copy;
+  });
+  const bytes = jsonl(rows);
+  const lexiconResource = resource("de-DE", bytes, {suffix: "ai-mismatch", review: {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: evidenceReference,
+    reviewedAt: timestamp,
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: aiRefs[0],
+      adversarialReviewReference: aiRefs[1],
+      reviewedResourceSha256: sha256(bytes),
+      blockingFindingCount: 0
+    }
+  }});
+  const result = await loadApprovedLanguageLexiconFromPackage(input(
+    packageManifest([lexiconResource]),
+    [{resourceId: lexiconResource.resourceId, bytes}],
+    "de-DE"
+  ));
+  assert.equal(result.status, "rejected");
+  assert.equal(result.error.code, "lexicon-ai-review-provenance-mismatch");
+});
