@@ -572,6 +572,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    languageSampleHashes.add(sampleHash);
    sampleHashesByLanguage.set(source.languageBase,languageSampleHashes);
    languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
+   // Raw approved text remains transient in memory only until the complete-work
+   // holdout split is assigned after acquisition; it is never logged or serialized.
+   sourceSamplesBySourceId.set(source.sourceId,sample);
    const split=splitRuntime30TrainingHoldoutText(sample);
    sourceRows.push(sourceMetadata(source,{
     ...acquired,
@@ -624,7 +627,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const existingProbe=probeSamples.get(source.languageBase)??"";
    probeSamples.set(source.languageBase,(existingProbe+"\n"+probe).slice(0,12000));
    const existingHoldout=holdoutSamples.get(source.languageBase)??[];
-   holdoutSamples.set(source.languageBase,[...existingHoldout,...heldOutSegments]);
+   holdoutSamples.set(source.languageBase,[...existingHoldout,...heldOutSegments.map(text=>({sourceId:sourceVersionId,text}))]);
    languageSeen.add(source.languageBase);
    dependencies.onProgress?.(Object.freeze({
     event:"source-acquired-and-validated",
