@@ -72,6 +72,21 @@ test("rejects malformed headers, unsafe paths, duplicate paths and unknown langu
   assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata([header, ...makeRows(24), makeRows(1)[0]].join("\n")), {code:"LIBRIVOX_DUPLICATE_FILE"});
   assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata([header, ...makeRows(24), "indonesian/book/x.mp3,zzz,reader,X"].join("\n")), {code:"LIBRIVOX_LANGUAGE_INVALID"});
 });
+test("reports only a sanitized unknown path segment and never includes transcript text", () => {
+  const hiddenSentence = "PRIVATE_SENTENCE_MUST_NOT_APPEAR_IN_ERRORS";
+  const row = "unapproved-folder/book/x.mp3,id,reader," + hiddenSentence;
+  assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata([header, ...makeRows(24), row].join("\n")), error => {
+    assert.equal(error.code,"LIBRIVOX_PATH_INVALID");
+    assert.match(error.message,/unapproved-folder/u);
+    assert.doesNotMatch(error.message,/PRIVATE_SENTENCE/u);
+    return true;
+  });
+});
+test("trims surrounding whitespace from approved path metadata", () => {
+  const rows = makeRows(25);
+  rows[0] = "  " + rows[0].replace("id,reader","id,reader") + "  ";
+  assert.equal(parseRuntime30LibriVoxIndonesiaMetadata([header,...rows].join("\n")).selectedRowCount,25);
+});
 test("rejects language/path mismatches, empty transcripts and insufficient Indonesian rows", () => {
   assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata([header, ...makeRows(24), "javanese/book/x.mp3,ind,reader,X"].join("\n")), {code:"LIBRIVOX_LANGUAGE_PATH_MISMATCH"});
   assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata([header, ...makeRows(24), "indonesian/book/x.mp3,ind,reader,"].join("\n")), {code:"LIBRIVOX_TRANSCRIPT_INVALID"});
