@@ -927,7 +927,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   // Always emit one row for each required base language. Incremental cycles may
   // add data for only one language; explicit zero rows prevent omissions from
   // being mistaken for full 30-language neural updates.
-  return Object.freeze(EXPECTED_LANGUAGES.map(languageTag=>{
+  return Object.freeze([...EXPECTED_LANGUAGES].sort().map(languageTag=>{
    const item=coverage.get(languageTag);
    if(!item)return Object.freeze({
     languageTag,sourceCount:0,documentCount:0,codePoints:0,
