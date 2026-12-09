@@ -909,14 +909,29 @@ test("rejects identical normalized samples across different works of the same la
   maxCodePoints:4000,overwrite:false
  },{
   validateImpl:async(_options,dependencies)=>{
-   const acquired={
-    rawSha256:hash("raw duplicate"),textSha256:hash(sample),rawBytes:sample.length,
-    license:source.workLicense,sourceUrl:"https://example.invalid/source",
-    proofUrl:"https://example.invalid/rights",sampledCodePoints:Array.from(sample).length
+   const acquisitionFor=(item)=>{
+    const rawSha256=hash("raw duplicate:"+item.sourceId);
+    const sourceVersion=typeof item.sourceCommit==="string"&&item.sourceCommit.length>0&&
+     typeof item.path==="string"&&item.path.length>0
+      ?"git:"+item.sourceCommit+":"+item.path
+      :Number.isSafeInteger(item.ebookId)&&item.ebookId>0
+       ?"project-gutenberg:"+item.ebookId+":"+(item.lastUpdateDate??item.releaseDate??"release-date-unknown")
+       :"sha256:"+rawSha256;
+    return {
+     rawSha256,textSha256:hash(sample),rawBytes:sample.length,
+     license:item.workLicense,sourceUrl:"https://example.invalid/"+item.sourceId,
+     proofUrl:"https://example.invalid/rights/"+item.sourceId,
+     acquiredAtUtc:"2026-12-09T00:00:00.000Z",sourceVersion,
+     sourceCommit:item.sourceCommit??null,sourcePath:item.path??null,
+     sourceEbookId:item.ebookId??null,sourceBlobSha1:item.blobSha??null,
+     sourceBlobSha256:item.blobSha256??null,
+     sampledCodePoints:Array.from(sample).length
+    };
    };
-   await dependencies.onAcquiredSample(source,sample,acquired);
-   await dependencies.onAcquiredSample(duplicateSource,sample,{...acquired,license:duplicateSource.workLicense});
+   await dependencies.onAcquiredSample(source,sample,acquisitionFor(source));
+   await dependencies.onAcquiredSample(duplicateSource,sample,acquisitionFor(duplicateSource));
    throw new Error("duplicate sample should have been rejected before this point");
   }
  }),{code:"SOURCE_DUPLICATE_SAMPLE"});
 });
+
