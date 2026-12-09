@@ -10,7 +10,7 @@
 2. Entrega al cargador los bytes de cada recurso léxico que el manifiesto declara aplicable a ese locale.
 3. El cargador valida el idioma y la variante contra el catálogo de los 30 idiomas, y valida titularidad, derechos, formato y metadata del manifiesto.
 4. Comprueba longitud y SHA-256 de los bytes reales en memoria. Copia cada \`Uint8Array\` antes de verificar y decodificar; el tamaño agregado está limitado a 32 MiB y el troceado de hash a 1 MiB.
-5. Decodifica UTF-8 en modo fatal, valida cada línea JSONL y requiere aprobación de cada fila por dos revisores distintos, evidencia y fecha UTC.
+5. Decodifica UTF-8 en modo fatal, valida cada línea JSONL y exige que cada fila cumpla la modalidad de revisión declarada: `human-double` o `ai-internal`, con referencias, evidencia y fecha requeridas. No se mezclan modalidades dentro de un mismo recurso.
 6. Aísla las filas del locale exacto y verifica IDs/conceptos duplicados entre recursos.
 7. Solo con resultado \`loaded\` la aplicación pasa \`entries\` a \`processLanguageDocument\` como \`approvedLexiconEntries\`.
 
@@ -79,7 +79,7 @@ El resultado conserva el procesamiento del documento y añade `lexiconCoverage.b
 
 El adaptador limita a 97 los tags/paquetes por documento, a 256 los assets por paquete, a 32 MiB la suma de bytes capturados en la operación y a 50.000 las entradas combinadas. La carga de paquetes se realiza en secuencia para mantener acotada la memoria temporal. La operación realiza un preflight documental para conocer los tags canónicos reales de los bloques y una segunda pasada del runtime cuando hay entradas aprobadas que aplicar; esta doble pasada es deliberada para no cargar el léxico de una variante que no aparece realmente en el documento.
 
-**Importante:** el estado `loaded` sigue dependiendo de revisiones humanas y derechos válidos en el manifiesto y en cada fila. Los paquetes propios actuales cuyos recibos siguen `pending` no se activan; el adaptador los informa sin promoverlos. La carga aprobada tampoco equivale automáticamente a aceptación gold integral del idioma.
+**Importante:** `loaded` exige derechos válidos y una modalidad de revisión completa en el manifiesto y en cada fila. `human-double` conserva la doble revisión humana. `ai-internal` solo se acepta cuando la atestación está vinculada al SHA-256 exacto e incluye referencias primaria y adversarial distintas, evidencia, fecha y cero hallazgos bloqueantes; cada fila debe marcar `approved-ai-internal-review` y coincidir con esa atestación. El cargador no crea atestaciones ni promueve borradores automáticamente. Los paquetes con recibos `pending` no se activan. `accepted-internal` tampoco equivale a Gold ni a certificación independiente.
 
 ## Validación observada — 4 de diciembre de 2026
 
@@ -112,8 +112,10 @@ Línea base CI (Node.js 22.23.5, Linux): medianas directas/adaptador de 18,628/3
 
 | Estado | Significado | Acción del llamador |
 |---|---|---|
-| \`loaded\` | Bytes, hash, formato, variante y doble revisión válidos. | Puede pasar \`entries\` al runtime. |
-| \`pending\` | Recurso o filas aún sin aprobación humana completa. | No pasar ninguna entrada. |
+| Estado | Significado | Acción del llamador |
+|---|---|---|
+| \\`loaded\\` | Bytes, hash, formato, variante y revisión `human-double` o `ai-internal` válida según su atestación. | Puede pasar \\`entries\\` al runtime. |
+| \\`pending\\` | Recurso o filas sin completar la modalidad de revisión declarada; no se infiere que la revisión deba ser humana. | No pasar ninguna entrada. |
 | \`unavailable\` | Falta recurso o asset aplicable al locale. | Informar que no hay léxico aprobado disponible. |
 | \`rejected\` | Manifiesto, rights, bytes, UTF-8, JSONL, variante o colección inválidos. | Bloquear la carga y registrar el código; no hacer fallback silencioso a otra variante. |
 
@@ -122,8 +124,8 @@ Línea base CI (Node.js 22.23.5, Linux): medianas directas/adaptador de 18,628/3
 - Se cargan únicamente los recursos de familia \`lexicon\` aplicables al tag exacto solicitado.
 - Un recurso regional debe cumplir el contrato de variantes de su manifiesto; cada fila también se valida contra los tags declarados por ese recurso.
 - Una fila pendiente bloquea el recurso completo. No se entrega un subconjunto aparentemente aprobado.
-- El cargador no firma ni crea recibos de revisión, no interpreta muestras, no genera lemas y no aprueba material escrito por IA.
-- Los borradores de los paquetes actuales permanecen pendientes hasta que revisores nativos independientes aporten evidencia real.
+- El cargador no firma ni crea recibos de revisión, no interpreta muestras ni genera lemas. Puede consumir una aprobación `ai-internal` preexistente solo si la atestación y cada fila satisfacen exactamente el contrato; nunca transforma un borrador de IA en una aprobación por sí solo.
+- Los borradores de los paquetes actuales permanecen pendientes mientras no aporten una atestación `human-double` válida o una atestación `ai-internal` completa y ligada al hash exacto del recurso.
 - El flujo funcional solo acepta recursos propios o encargados al proyecto con derechos válidos. No incorpora datos ni software de terceros.
 - Una salida \`loaded\` prueba integridad y recibos estructurales según el manifiesto; no constituye por sí sola una auditoría lingüística gold ni certifica la calidad semántica del léxico.
 - En ausencia de un léxico aprobado, el runtime conserva su comportamiento normal y sus limitaciones declaradas; el cargador nunca lo disfraza como cobertura léxica validada.
