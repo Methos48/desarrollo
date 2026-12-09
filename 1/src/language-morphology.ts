@@ -102,6 +102,8 @@ export interface LanguageMorphologyCandidate {
     readonly rightsGrantReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode?: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
     readonly sourceFeatureBundle: string;
     readonly targetFeatureBundle: string;
@@ -226,6 +228,8 @@ interface PreparedEntry {
     readonly rightsGrantReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode?: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
     readonly sourceFeatureBundle: string;
     readonly targetFeatureBundle: string;
@@ -559,6 +563,8 @@ function generateReviewedParadigmEntries(
           rightsGrantReference: rule.rightsGrantReference,
           reviewEvidenceReference: rule.reviewEvidenceReference,
           reviewerReferences: rule.reviewerReferences,
+          reviewMode: rule.reviewMode ?? "human-double",
+          ...(rule.aiReviewReferences === undefined ? {} : {aiReviewReferences: rule.aiReviewReferences}),
           reviewedAt: rule.reviewedAt,
           sourceFeatureBundle: rule.sourceFeatureBundle,
           targetFeatureBundle: rule.targetFeatureBundle,
