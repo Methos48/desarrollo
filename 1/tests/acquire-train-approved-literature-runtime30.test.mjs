@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -14,7 +14,7 @@ test("all thirteen individually authorized Project Gutenberg works use only the 
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
-   "https://mirror.cs.odu.edu/gutenberg/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
+   "https://mirror.cs.odu.edu/gutenberg-epub/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
   );
   assert.equal(
    resolveRuntime30GutenbergFallbackMirrorUrl(source),
@@ -371,6 +371,53 @@ test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
 });
 
 test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTTPS, host or byte limits",()=>{
+test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and bounded transport",()=>{
+ const odu="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
+ assert.equal(args[args.indexOf("--max-time")+1],"30");
+ assert.equal(args[args.indexOf("--retry")+1],"1");
+ assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+ assert.equal(args[args.indexOf("--proto")+1],"=https");
+ assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+ assert.equal(args.at(-1),odu);
+ const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
+ assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
+ assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt","","100"),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch network failure",async()=>{
+ const url="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ let fetchCalls=0,curlCalls=0;
+ const bytes=await getBytes(url,"Gutenberg mirror fixture",1024,{
+  fetchImpl:async()=>{fetchCalls++;throw new TypeError("temporary TLS failure");},
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async(requestUrl,maxBytes)=>{
+   curlCalls++;
+   assert.equal(requestUrl,url);
+   assert.equal(maxBytes,1024);
+   return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
+  }
+ });
+ assert.equal(fetchCalls,3);
+ assert.equal(curlCalls,1);
+ assert.equal(new TextDecoder().decode(bytes),"gutenberg text");
+});
+
+test("Project Gutenberg curl fallback rejects mirror redirects that change the ebook ID or host",async()=>{
+ const url="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ await assert.rejects(()=>getBytes(url,"Gutenberg mirror fixture",1024,{
+  fetchImpl:async()=>{throw new TypeError("temporary network failure");},
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>({
+   bytes:new TextEncoder().encode("not accepted"),
+   finalUrl:"https://gutenberg.pglaf.org/cache/epub/1/pg1.txt"
+  })
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+});
+
+
  const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
  assert.ok(args.includes("--retry"));
  assert.equal(args[args.indexOf("--retry")+1],"6");

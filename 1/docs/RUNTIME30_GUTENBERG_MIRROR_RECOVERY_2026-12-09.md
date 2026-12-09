@@ -15,7 +15,7 @@ Los fallos fueron de transporte. No se clasifican como contenido adquirido, evid
 
 Project Gutenberg indica que el sitio principal está destinado a usuarios humanos y que la automatización puede provocar bloqueos. Para descargas automatizadas recomienda utilizar mirrors. La lista oficial vigente al 2026-12-09 contiene, entre otros:
 
-- Old Dominion University: `https://mirror.cs.odu.edu/gutenberg/` (HTTPS; colección principal; listado como conexión de alta velocidad). La ruta `gutenberg-epub` se reserva a la colección generada y no se utiliza como URL TXT.
+- Old Dominion University: `https://mirror.cs.odu.edu/gutenberg/` (colección principal) y `https://mirror.cs.odu.edu/gutenberg-epub/` (colección generada), ambas HTTPS y listadas como conexión de alta velocidad.
 - Project Gutenberg/PGLAF: `https://gutenberg.pglaf.org/` (HTTPS; mirror de alta velocidad que incluye `cache/generated`).
 
 Fuentes oficiales:
@@ -27,21 +27,20 @@ No se utilizará el sitio principal como endpoint de descarga automática.
 
 ## Cambio de runtime
 
-El acquirer utiliza primero la ruta exacta de la colección principal ODU, que mantiene la ruta histórica `cache/epub` documentada por Project Gutenberg:
+El acquirer utiliza primero la colección generada HTTPS de ODU, con la estructura documentada por Project Gutenberg (un directorio `epub/{ebookId}/` por libro):
 
-`https://mirror.cs.odu.edu/gutenberg/cache/epub/{ebookId}/pg{ebookId}.txt`
-
-No se usa la raíz `gutenberg-epub` para pedir un TXT: esa es la colección generada, cuya estructura añade el directorio `epub/{ebookId}/`.
+`https://mirror.cs.odu.edu/gutenberg-epub/epub/{ebookId}/pg{ebookId}.txt`
 
 Cuando el endpoint falla con agotamiento de red o un HTTP transitorio/recurso ausente, utiliza el mirror PGLAF:
 
 `https://gutenberg.pglaf.org/cache/epub/{ebookId}/pg{ebookId}.txt`
 
-Cada host tiene un máximo de tres solicitudes, cada una con timeout de 20 segundos. Se conservan los límites de redirección/HTTPS y la validación exacta del título, autor, idioma, eBook ID y aviso de licencia del texto descargado. Errores 403 y errores de contenido, licencia o identidad no activan fallback. El resultado registra la URL y el endpoint utilizado, además del código que activó el fallback.
+Cada host tiene un máximo de tres solicitudes Node fetch, cada una con timeout de 20 segundos. Si el runner presenta un fallo de red/TLS en Node fetch, se ejecuta un último respaldo `curl` HTTPS para el mismo host, libro e ID, con timeout/reintento y tamaño limitados. Los redirects se restringen a HTTPS y el host/ID final debe coincidir. Se conserva la validación exacta del título, autor, idioma, eBook ID y aviso de licencia del texto descargado. Errores 403 y errores de contenido, licencia o identidad no activan fallback. El resultado registra la URL y el endpoint utilizado, además del código que activó el fallback.
 
 ## Pruebas añadidas
 
-- Cada una de las 13 fichas debe generar exactamente las URL ODU y PGLAF calculadas desde su ID autorizado.
+- Cada una de las 13 fichas debe generar exactamente las URL ODU (colección generada) y PGLAF calculadas desde su ID autorizado.
+- Si Node fetch agota reintentos de red/TLS, el fallback curl acepta solo el mismo host, el mismo eBook ID y HTTPS; no usa la web principal ni permite redirects a hosts distintos.
 - Fallo de red agotado en ODU debe ir a PGLAF y volver a validar el contenido.
 - HTTP 404 en ODU puede usar el mismo libro en PGLAF.
 - Si ambos mirrors fallan, la adquisición queda fallida; no se utiliza la web principal.

@@ -233,11 +233,9 @@ function validatePinnedRuntime30GutenbergSource(source,label){
 }
 export function resolveRuntime30GutenbergMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg ODU mirror routing");
- // Old Dominion University's HTTPS mirror is listed by Project Gutenberg as
- // a high-speed mirror of the generated gutenberg-epub collection.
- // ODU exposes the Project Gutenberg main collection at /gutenberg/.
- // Its documented historical cache/epub path carries the canonical plain-text file.
- return "https://mirror.cs.odu.edu/gutenberg/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+ // Project Gutenberg's generated collection stores each ebook beneath epub/{id}/.
+ // ODU lists this generated collection separately at /gutenberg-epub/.
+ return "https://mirror.cs.odu.edu/gutenberg-epub/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
 export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg fallback mirror routing");
@@ -303,6 +301,32 @@ function safeUrl(value){
 }
 /** Build the pinned-host fallback command with bounded transient HTTP retries. */
 export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
+function validateRuntime30GutenbergMirrorUrl(sourceUrl){
+ safeUrl(sourceUrl);
+ const url=new URL(sourceUrl);
+ const idPath=url.pathname.match(/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub|cache\\/epub)\\/(\\d+)\\/pg(\\d+)\\.txt$/u);
+ if(!idPath||idPath[1]!==idPath[2]||
+    !((url.hostname==="mirror.cs.odu.edu"&&/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub)\\//u.test(url.pathname))||
+      (url.hostname==="gutenberg.pglaf.org"&&url.pathname.startsWith("/cache/epub/")))){
+  fail("Project Gutenberg curl fallback requires the exact HTTPS text-file path on an approved mirror.","SOURCE_HOST_NOT_ALLOWLISTED");
+ }
+ return {hostname:url.hostname,ebookId:Number(idPath[1])};
+}
+/** HTTPS-only curl fallback for the two individually approved Project Gutenberg mirrors. */
+export function createRuntime30GutenbergMirrorCurlArguments(sourceUrl,outputPath,maxBytes){
+ const route=validateRuntime30GutenbergMirrorUrl(sourceUrl);
+ if(typeof outputPath!=="string"||outputPath.length===0||
+    !Number.isSafeInteger(maxBytes)||maxBytes<1){
+  fail("Project Gutenberg mirror fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
+ }
+ return [
+  "--fail","--location","--max-redirs","5","--connect-timeout","10","--max-time","30",
+  "--retry","1","--retry-delay","1","--retry-max-time","45","--max-filesize",String(maxBytes),
+  "--proto","=https","--proto-redir","=https","--silent","--show-error",
+  "--output",outputPath,"--write-out","%{url_effective}",sourceUrl
+ ];
+}
+
  safeUrl(sourceUrl);
  if(new URL(sourceUrl).hostname!=="upload.wikimedia.org")fail("Wikimedia fallback requires the pinned upload host.","SOURCE_HOST_NOT_ALLOWLISTED");
  if(typeof outputPath!=="string"||outputPath.length===0||!Number.isSafeInteger(maxBytes)||maxBytes<1)fail("Wikimedia fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
@@ -422,6 +446,52 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  }
  throwIfAborted();
  // Wikimedia's pinned upload host has intermittent Node fetch/TLS failures in hosted runners.
+ // Project Gutenberg mirror hosts may reject Node's fetch/TLS stack in hosted runners.
+ // Retry the exact pinned HTTPS text URL with curl; require the same approved host,
+ // the same ebook ID, a bounded response size and private temporary-file cleanup.
+ if(["mirror.cs.odu.edu","gutenberg.pglaf.org"].includes(new URL(url).hostname)){
+  let temporaryDirectory=null;
+  try{
+   let bytes,finalUrl;
+   if(typeof deps.runtime30GutenbergCurlImpl==="function"){
+    const result=await deps.runtime30GutenbergCurlImpl(sourceUrl.href,max,externalSignal);
+    bytes=result?.bytes;
+    finalUrl=result?.finalUrl;
+   }else{
+    temporaryDirectory=await mkdtemp(path.join(tmpdir(),"runtime30-gutenberg-"));
+    await chmod(temporaryDirectory,0o700);
+    const outputPath=path.join(temporaryDirectory,"source.txt");
+    const response=await execFile("curl",createRuntime30GutenbergMirrorCurlArguments(sourceUrl.href,outputPath,max),{
+     encoding:"utf8",maxBuffer:100000,signal:externalSignal
+    });
+    finalUrl=String(response.stdout??"").trim();
+    bytes=await readFile(outputPath);
+   }
+   if(typeof finalUrl!=="string"||finalUrl.length===0){
+    fail(label+" Project Gutenberg curl fallback did not report its final URL.","SOURCE_REDIRECT_INVALID");
+   }
+   const expected=validateRuntime30GutenbergMirrorUrl(sourceUrl.href);
+   const observed=validateRuntime30GutenbergMirrorUrl(finalUrl);
+   if(observed.hostname!==expected.hostname||observed.ebookId!==expected.ebookId){
+    fail(label+" Project Gutenberg curl fallback changed the approved mirror host or ebook ID.","SOURCE_REDIRECT_INVALID");
+   }
+   if(!(bytes instanceof Uint8Array))fail(label+" Project Gutenberg curl fallback did not return bytes.","SOURCE_BYTES_INVALID");
+   const fallbackBytes=new Uint8Array(bytes);
+   if(fallbackBytes.length===0||fallbackBytes.length>max){
+    fail(label+" Project Gutenberg curl fallback size invalid.","SOURCE_SIZE_INVALID");
+   }
+   return fallbackBytes;
+  }catch(error){
+   if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
+   if(externalSignal?.aborted){
+    throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+   }
+   lastNetworkError=error;
+  }finally{
+   if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
+  }
+ }
+
  // Fall back only for this exact host; enforce HTTPS-only redirects, a byte cap,
  // final-host identity and private temporary-file cleanup.
  if(new URL(url).hostname==="upload.wikimedia.org"){
@@ -455,7 +525,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
   }
  }
- fail(label+" network acquisition failed after eight bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 async function getText(url,label,max=12*1024*1024,deps={}){
  const bytes=await getBytes(url,label,max,deps);let text;
