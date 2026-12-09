@@ -235,6 +235,7 @@ test("divides each language's corpus budget across its authorized sources",()=>{
  assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,4),1000);
  assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,15),267);
  assert.equal(resolveRuntime30BalancedSourceSampleBudget(20000,5),4000);
+  assert.equal(resolveRuntime30BalancedSourceSampleBudget(24000,4),6000);
  assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(3999,4),{code:"INVALID_ARGUMENT"});
  assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(4000,0),{code:"INVALID_ARGUMENT"});
  const source="A😀漢字—".repeat(1000);
