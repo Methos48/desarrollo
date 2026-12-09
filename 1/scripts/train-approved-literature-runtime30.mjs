@@ -651,7 +651,50 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(validation.languagesRuntimeValidated!==30||validation.trainingPerformed!==false)fail("Source ingestion did not complete the 30-language validation pass.","RUNTIME30_ACQUISITION_INCOMPLETE");
  if(languageSeen.size!==30||sourceRows.length!==validation.worksAcquired||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training input coverage does not match the successfully acquired authorized source set.","RUNTIME30_TRAINING_COVERAGE_INCOMPLETE");
  if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
- const currentSourceVersionIds=new Set(sourceRows.map(row=>{
+ // Select one complete acquired work per base language, only after transient
+ // acquisition failures are known. This prevents accidental source leakage.
+ const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows);
+ const independentHoldoutSourceIds=new Set(independentHoldoutSelection.sourceIds);
+ const independentHoldoutSourceVersions=new Set();
+ for(const row of sourceRows){
+  const source=allowedSources.get(row.sourceId);
+  const sourceVersionId=row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
+  const isIndependentHoldout=independentHoldoutSourceIds.has(row.sourceId);
+  row.independentHoldout=isIndependentHoldout;
+  row.holdoutKind=isIndependentHoldout?"independent-source-work":"within-source-internal";
+  if(!isIndependentHoldout)continue;
+  const sample=sourceSamplesBySourceId.get(row.sourceId);
+  if(typeof sample!=="string"||sample.length===0)fail("Independent holdout source text was not retained for "+row.languageBase,"INDEPENDENT_HOLDOUT_SAMPLE_MISSING");
+  independentHoldoutSourceVersions.add(sourceVersionId);
+  independentHoldoutSamples.set(row.languageBase,sample);
+  neuralIndependentHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:row.languageBase,text:sample});
+  row.trainingCodePoints=0;
+  row.holdoutCodePoints=row.sampledCodePoints;
+ }
+ const retainTrainingSource=document=>!independentHoldoutSourceVersions.has(document.sourceId);
+ neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retainTrainingSource));
+ specialistTrainingDocuments.splice(0,specialistTrainingDocuments.length,...specialistTrainingDocuments.filter(retainTrainingSource));
+ variantSpecialistTrainingDocuments.splice(0,variantSpecialistTrainingDocuments.length,...variantSpecialistTrainingDocuments.filter(retainTrainingSource));
+ variantNeuralTrainingDocuments.splice(0,variantNeuralTrainingDocuments.length,...variantNeuralTrainingDocuments.filter(retainTrainingSource));
+ neuralHoldoutDocuments.splice(0,neuralHoldoutDocuments.length,...neuralHoldoutDocuments.filter(retainTrainingSource));
+ variantNeuralHoldoutDocuments.splice(0,variantNeuralHoldoutDocuments.length,...variantNeuralHoldoutDocuments.filter(retainTrainingSource));
+ for(const [languageBase,entries] of holdoutSamples){
+  const retained=entries.filter(entry=>!independentHoldoutSourceVersions.has(entry.sourceId));
+  if(retained.length===0)holdoutSamples.delete(languageBase);
+  else holdoutSamples.set(languageBase,retained);
+ }
+ sourceSamplesBySourceId.clear();
+ dependencies.onProgress?.(Object.freeze({
+  event:"independent-source-holdout-selected",
+  sourceCount:independentHoldoutSelection.sourceCount,
+  languagesEvaluated:independentHoldoutSelection.languagesEvaluated,
+  completeLanguageCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  missingLanguages:independentHoldoutSelection.missingLanguages,
+  trainingSourceCount:sourceRows.length-independentHoldoutSelection.sourceCount,
+  selection:independentHoldoutSelection.perLanguage
+ }));
+ const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
+ const currentSourceVersionIds=new Set(trainingSourceRows.map(row=>{
   const source=allowedSources.get(row.sourceId);
   return row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
  }));
