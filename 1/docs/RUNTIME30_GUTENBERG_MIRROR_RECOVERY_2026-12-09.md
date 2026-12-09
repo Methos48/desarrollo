@@ -15,7 +15,7 @@ Los fallos fueron de transporte. No se clasifican como contenido adquirido, evid
 
 Project Gutenberg indica que el sitio principal está destinado a usuarios humanos y que la automatización puede provocar bloqueos. Para descargas automatizadas recomienda utilizar mirrors. La lista oficial vigente al 2026-12-09 contiene, entre otros:
 
-- Old Dominion University: `https://mirror.cs.odu.edu/gutenberg-epub/` (HTTPS; mirror de la colección generada; listado como conexión de alta velocidad).
+- Old Dominion University: `https://mirror.cs.odu.edu/gutenberg/` (HTTPS; colección principal; listado como conexión de alta velocidad). La ruta `gutenberg-epub` se reserva a la colección generada y no se utiliza como URL TXT.
 - Project Gutenberg/PGLAF: `https://gutenberg.pglaf.org/` (HTTPS; mirror de alta velocidad que incluye `cache/generated`).
 
 Fuentes oficiales:
@@ -27,9 +27,11 @@ No se utilizará el sitio principal como endpoint de descarga automática.
 
 ## Cambio de runtime
 
-El acquirer utiliza primero la ruta exacta del mirror ODU:
+El acquirer utiliza primero la ruta exacta de la colección principal ODU, que mantiene la ruta histórica `cache/epub` documentada por Project Gutenberg:
 
-`https://mirror.cs.odu.edu/gutenberg-epub/{ebookId}/pg{ebookId}.txt`
+`https://mirror.cs.odu.edu/gutenberg/cache/epub/{ebookId}/pg{ebookId}.txt`
+
+No se usa la raíz `gutenberg-epub` para pedir un TXT: esa es la colección generada, cuya estructura añade el directorio `epub/{ebookId}/`.
 
 Cuando el endpoint falla con agotamiento de red o un HTTP transitorio/recurso ausente, utiliza el mirror PGLAF:
 

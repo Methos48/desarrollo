@@ -14,7 +14,7 @@ test("all thirteen individually authorized Project Gutenberg works use only the 
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
-   "https://mirror.cs.odu.edu/gutenberg-epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
+   "https://mirror.cs.odu.edu/gutenberg/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
   );
   assert.equal(
    resolveRuntime30GutenbergFallbackMirrorUrl(source),

@@ -235,7 +235,9 @@ export function resolveRuntime30GutenbergMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg ODU mirror routing");
  // Old Dominion University's HTTPS mirror is listed by Project Gutenberg as
  // a high-speed mirror of the generated gutenberg-epub collection.
- return "https://mirror.cs.odu.edu/gutenberg-epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+ // ODU exposes the Project Gutenberg main collection at /gutenberg/.
+ // Its documented historical cache/epub path carries the canonical plain-text file.
+ return "https://mirror.cs.odu.edu/gutenberg/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
 export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg fallback mirror routing");
