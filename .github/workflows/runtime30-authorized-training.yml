@@ -17,7 +17,7 @@ on:
         description: Maximum Unicode code points per target language, distributed across its individually approved sources
         required: true
         type: choice
-        default: "24000"
+        default: "60000"
         options:
           - "4000"
           - "20000"
@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
-          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '24000' }} | tee "$result_file"
+          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '60000' }} | tee "$result_file"
           node scripts/write-runtime30-training-summary.mjs --input="$result_file" --summary="$GITHUB_STEP_SUMMARY"
           rm -f "$result_file"
       - name: Persist encrypted checkpoint cache for the next training cycle
