@@ -402,7 +402,7 @@ Se inspeccionaron los 30 manifiestos exactos bajo `1/data/own-language-packs/pac
 
 - 30/30 manifiestos presentes, con cuatro recursos declarados en cada paquete (120 recursos registrados en total).
 - Los cuatro recursos de cada paquete están en estado `pending`; no se contabilizan como recursos lingüísticos aprobados ni como corpus funcional incorporado.
-- Las familias presentes son léxico, ortografía Unicode y puntuación/tipografía. Ninguno de los 30 paquetes declara actualmente recursos de morfología o sintaxis; la cobertura de semántica contextual, relaciones semánticas, idiomatismos y pragmática depende de las capas runtime y de sus recursos exactos, no de estos cuatro registros básicos.
+- Las familias presentes son léxico (dos recursos por paquete), ortografía Unicode y puntuación/tipografía: **3 de las 14 familias requeridas**. No existen recursos declarados para segmentación de grafemas/palabras/oraciones, morfología, sintaxis, transliteración de nombres, variación regional, corpus literario/de diálogo, gold de evaluación ni referencias OCR. En particular, morfología y sintaxis permanecen sin recursos propios revisados; semántica contextual, relaciones semánticas, idiomatismos y pragmática dependen de las capas runtime y de sus recursos exactos, no de estos cuatro registros básicos.
 - Por lo tanto, `30/30` significa que existen paquetes y borradores de recursos por idioma, no que los 30 idiomas tengan análisis morfológico/sintáctico/semántico aceptado.
 - La integración sigue configurada para abstenerse cuando no existe evidencia revisada suficiente; no se cambia ningún estado de revisión para inflar la cobertura.
 
