@@ -285,6 +285,50 @@ export function forEachRuntime30UnicodeChunk(value,maxCodePoints,visit){
  }
  if(chunk)visit(chunk);
 }
+export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,sourceRows=[]){
+ if(!(samples instanceof Map)||!Array.isArray(sourceRows))fail("Independent statistical holdout evaluation requires a sample Map and source metadata.","INDEPENDENT_HOLDOUT_EVALUATION_INVALID");
+ const perLanguage=[],missingLanguages=[];
+ let correctTop1=0,correctTop3=0,marginTotal=0;
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const sample=samples.get(languageBase);
+  if(typeof sample!=="string"||sample.length===0){missingLanguages.push(languageBase);continue;}
+  const ranked=scoreTextWithCharacterNgramProfiles(profile,sample)
+   .filter(candidate=>Number.isFinite(candidate.score))
+   .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+  if(ranked.length!==30)fail("Independent statistical holdout did not score all 30 profiles for "+languageBase,"INDEPENDENT_HOLDOUT_SCORING_INCOMPLETE");
+  const top=ranked[0],runnerUp=ranked[1];
+  const rankOfExpectedLanguage=ranked.findIndex(item=>item.languageBase===languageBase)+1;
+  const top1=top.languageBase===languageBase,top3=rankOfExpectedLanguage>0&&rankOfExpectedLanguage<=3;
+  const top1ScoreMargin=top.score-runnerUp.score;
+  if(top1)correctTop1++;
+  if(top3)correctTop3++;
+  marginTotal+=top1ScoreMargin;
+  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
+  perLanguage.push(Object.freeze({
+   languageBase,sourceId:source?.sourceId??null,
+   codePoints:countUnicodeCodePoints(sample),
+   predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
+   rankOfExpectedLanguage,top1Score:Number(top.score.toFixed(8)),
+   runnerUpScore:Number(runnerUp.score.toFixed(8)),
+   top1ScoreMargin:Number(top1ScoreMargin.toFixed(8))
+  }));
+ }
+ const evaluated=perLanguage.length;
+ return Object.freeze({
+  status:missingLanguages.length===0?"complete":"partial",
+  scope:"independent-allowlisted-source-works-excluded-from-all-training-engines",
+  method:"one-deterministically-selected-complete-work-per-base-language-after-successful-acquisition",
+  recordsEvaluated:evaluated,languagesEvaluated:evaluated,
+  missingLanguages:Object.freeze(missingLanguages),
+  completeLanguageCoverage:missingLanguages.length===0,
+  top1Accuracy:Number((correctTop1/Math.max(1,evaluated)).toFixed(6)),
+  top3Recall:Number((correctTop3/Math.max(1,evaluated)).toFixed(6)),
+  meanTop1ScoreMargin:Number((marginTotal/Math.max(1,evaluated)).toFixed(8)),
+  perLanguage:Object.freeze(perLanguage),
+  independentGoldValidation:false,
+  rawTextStored:false,rawTextPrinted:false
+ });
+}
 function sourceMetadata(source,acquired){
  return {
   languageBase:source.languageBase,
