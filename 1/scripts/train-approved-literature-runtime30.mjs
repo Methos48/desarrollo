@@ -747,6 +747,38 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const source=allowedSources.get(row.sourceId);
   return row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
  }));
+ const expectedTrainingSourceVersions=currentSourceVersionIds;
+ const statisticalTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
+ const neuralTrainingSourceVersions=new Set(neuralTrainingDocuments.map(document=>document.sourceId));
+ const specialistTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
+ const variantSpecialistTrainingSourceVersions=new Set(variantSpecialistTrainingDocuments.map(document=>document.sourceId));
+ const variantNeuralTrainingSourceVersions=new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId));
+ const heldoutTrainingLeaks=[...independentHoldoutSourceVersions].filter(sourceVersionId=>
+  statisticalTrainingSourceVersions.has(sourceVersionId)||
+  neuralTrainingSourceVersions.has(sourceVersionId)||
+  specialistTrainingSourceVersions.has(sourceVersionId)||
+  variantSpecialistTrainingSourceVersions.has(sourceVersionId)||
+  variantNeuralTrainingSourceVersions.has(sourceVersionId)
+ );
+ if(heldoutTrainingLeaks.length>0)fail("A complete-work holdout source leaked into one or more training engines.","INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE");
+ const missingStatisticalSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!statisticalTrainingSourceVersions.has(sourceVersionId));
+ const missingNeuralSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!neuralTrainingSourceVersions.has(sourceVersionId));
+ const missingSpecialistSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!specialistTrainingSourceVersions.has(sourceVersionId));
+ if(missingStatisticalSources.length||missingNeuralSources.length||missingSpecialistSources.length)
+  fail("The statistical, neural and specialist engines do not share complete and identical training-source coverage.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+ dependencies.onProgress?.(Object.freeze({
+  event:"training-source-partition-validated",
+  acquiredSourceCount:sourceRows.length,
+  trainingSourceCount:trainingSourceRows.length,
+  independentHoldoutSourceCount:independentHoldoutSourceVersions.size,
+  independentHoldoutLanguages:independentHoldoutSelection.languagesEvaluated,
+  completeIndependentHoldoutCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  statisticalTrainingSourceCount:statisticalTrainingSourceVersions.size,
+  neuralTrainingSourceCount:neuralTrainingSourceVersions.size,
+  specialistTrainingSourceCount:specialistTrainingSourceVersions.size,
+  heldoutTrainingLeakCount:heldoutTrainingLeaks.length,
+  engineTrainingSourceSetsIdentical:true
+ }));
  const previousVersionIds=new Set([
   ...(previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"),
   ...(previousNeuralCheckpoint?.sourceIds??[]),
