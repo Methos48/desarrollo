@@ -36,14 +36,14 @@ async function temporaryDirectory(){
  tempRoots.push(directory);
  return directory;
 }
-async function fakeValidation(_options,dependencies){
+async function fakeValidation(options,dependencies){
  const failedSources=registry.sources.slice(0,2);
  const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
   const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂. ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
-  const perSourceTarget=Math.max(16,Math.ceil(8000/sourcesForLanguage));
+  const perSourceTarget=Math.max(16,Math.min(options.maxCodePoints??4000,Math.ceil(12000/sourcesForLanguage)));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
   await dependencies.onAcquiredSample(source,sample,{
    rawSha256:hash("raw:"+source.sourceId),
@@ -229,7 +229,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const bundlePath=path.join(root,"runtime30-profile.checkpoint-bundle.json");
  const progress=[];
  const result=await trainApprovedLiteratureRuntime30({
-  outputPath,reportPath,maxCodePoints:4000,overwrite:false
+  outputPath,reportPath,maxCodePoints:12000,overwrite:false
  },{
   validateImpl:fakeValidation,
   onProgress:event=>progress.push(event)
@@ -588,7 +588,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   outputPath:secondOutput,
   reportPath:secondOutput.replace(/\.json$/u,".report.json"),
   resumeCheckpointBundlePath:bundlePath,
-  maxCodePoints:4000,
+  maxCodePoints:12000,
   overwrite:false
  },{
   validateImpl:fakeValidation,
@@ -691,7 +691,7 @@ test("refuses to overwrite an existing private profile without an explicit flag"
  const reportPath=path.join(root,"existing-profile.report.json");
  await writeFile(outputPath,"keep-existing-profile");
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath,reportPath,maxCodePoints:4000,overwrite:false
+  outputPath,reportPath,maxCodePoints:12000,overwrite:false
  },{
   validateImpl:fakeValidation
  }),{code:"OUTPUT_ALREADY_EXISTS"});
