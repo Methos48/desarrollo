@@ -987,7 +987,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  neuralHoldoutDocuments.length=0;
  neuralIndependentHoldoutDocuments.length=0;
- independentHoldoutSamples.clear();
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
   ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
@@ -1212,6 +1211,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   top3Recall:independentSourceHoldoutEvaluation.top3Recall,
   perLanguage:independentSourceHoldoutEvaluation.perLanguage
  }));
+ independentHoldoutSamples.clear();
  dependencies.onProgress?.(Object.freeze({event:"runtime-engine-validation-started",baseLanguageCount:EXPECTED_LANGUAGES.length,variantNeuralCount:variantNeuralTrainingSummary.languagesTrained,variantSpecialistCount:variantSpecialistTrainingSummary.languagesTrained}));
  const runtimeProfileChecks=[];
  const runtimeEngineBundleChecks=[];
