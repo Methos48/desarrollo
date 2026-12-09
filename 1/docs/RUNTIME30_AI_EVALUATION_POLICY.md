@@ -132,3 +132,18 @@ La ruta de carga de paquetes léxicos ya admitía `approved-ai-internal-review`,
 Se corrigió el contrato del segmentador (engine `0.4.13`): acepta filas aprobadas mediante revisión humana doble o IA interna; para IA exige exactamente dos referencias distintas, ausencia de referencias de revisores humanos, evidencia y fecha UTC canónica. Preserva las referencias en la salida normalizada. El reconocimiento de estructuras anidadas congeladas también incluye `aiReviewReferences`, evitando reutilizar una validación cacheada si esa lista sigue siendo mutable.
 
 La verificación del SHA-256 y la coherencia entre atestación del manifiesto y filas sigue siendo responsabilidad del cargador del paquete. La aceptación por IA continúa siendo interna, nunca Gold humano ni certificación independiente. Los recursos que todavía figuren como `pending` no se activan por este cambio.
+
+
+## Propagación de revisión IA a semántica, roles y pragmática — 2026-12-09
+
+Se corrigió una segunda desconexión del contrato de procedencia: los cargadores de contexto semántico, marcos de roles semánticos y pragmática aceptaban recursos aprobados, pero las salidas solo conservaban referencias de revisores humanos. Ahora las tres capas normalizan y propagan `reviewMode` (`human-double` o `ai-internal`) y, cuando corresponde, las referencias primaria y adversarial de IA.
+
+- `language-semantic-context.ts`: los candidatos de desambiguación contextual conservan modo y referencias IA.
+- `language-semantic-relations.ts`: las entradas y candidatos de marcos semánticos conservan modo y referencias IA.
+- `language-pragmatics.ts`: los patrones idiomáticos y pragmáticos conservan modo y referencias IA.
+- `runtime30-language-specialist-engine.ts`: la evidencia idiomática/cultural copia esas referencias a su campo de procedencia para auditoría.
+- Las atestaciones siguen siendo validadas por el manifiesto y ligadas al SHA-256 de los bytes exactos. Hashes incorrectos se rechazan.
+
+Se añadieron regresiones de carga válida, preservación de metadatos y rechazo de atestaciones ligadas a otro hash. El test de integración del especialista ahora usa referencias IA explícitas y una lista de revisores humanos vacía, en lugar de etiquetar una referencia IA como identidad de revisor humano.
+
+Las versiones de motor afectadas suben a semántica contextual `0.4.1`, pragmática `0.5.1` y relaciones semánticas `0.3.1`. Este cambio solo habilita la trazabilidad de recursos que ya tengan revisión interna válida. No aprueba automáticamente paquetes pendientes, no valida la corrección lingüística de sus contenidos y no convierte `accepted-internal` en Gold humano ni en comprensión independiente.

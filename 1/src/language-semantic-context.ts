@@ -408,7 +408,7 @@ async function* byteChunks(bytes: Uint8Array): AsyncIterable<Uint8Array> {
   }
 }
 
-/** Loads first-party semantic-context JSONL only after independent review and SHA-256 verification. */
+/** Loads first-party semantic-context JSONL after human-double or attested AI-internal review and SHA-256 verification. */
 export async function loadApprovedLanguageSemanticContextFromPackage(
   input: unknown
 ): Promise<LanguageSemanticContextPackageLoadResult> {

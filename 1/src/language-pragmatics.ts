@@ -1,7 +1,7 @@
 /**
  * RUNTIME-30 idiom and pragmatics layer.
  *
- * Recognizes reviewed multi-word expressions and pragmatic patterns from
+ * Recognizes human-double or attested AI-internal multi-word expressions and pragmatic patterns from
  * exact-locale first-party packages. Evidence may use an explicitly supplied
  * context window around the target sentence. Interpretations are evidence-backed:
  * missing context remains a candidate, equal readings remain ambiguous, and

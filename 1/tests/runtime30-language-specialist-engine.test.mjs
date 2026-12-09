@@ -160,7 +160,9 @@ test("separates idiom evidence from explicit cultural notes without universalizi
  const provenance={
   resourceId:"own-pragmatics-en-v1",resourceSha256:"a".repeat(64),
   sourceReference:"project-owned:en:idiom-pack",reviewEvidenceReference:"ai-review:en:idiom-pack",
-  reviewerReferences:["ai-reviewer:runtime30"],reviewedAt:"2026-12-06T00:00:00.000Z"
+  reviewerReferences:[],reviewMode:"ai-internal",
+  aiReviewReferences:["ai-primary:en:idiom-pack","ai-adversarial:en:idiom-pack"],
+  reviewedAt:"2026-12-06T00:00:00.000Z"
  };
  const candidate={
   entryId:"en-spill-beans",expression:"spill the beans",patternType:"idiom",
@@ -170,7 +172,7 @@ test("separates idiom evidence from explicit cultural notes without universalizi
   positiveEvidence:[],counterEvidence:[],minimumEvidenceHits:2,minimumScoreMargin:1,provenance
  };
  const analysis={
-  schemaVersion:"1.1.0",engineVersion:"0.5.0",operation:"analyze-language-pragmatics",
+  schemaVersion:"1.1.0",engineVersion:"0.5.1",operation:"analyze-language-pragmatics",
   status:"complete",language:{tag:"en",baseLanguage:"en",resolution:"exact-variant"},
   source:{startUtf16:0,endUtf16:15,textLengthUtf16:15},
   contextWindow:{startUtf16:0,endUtf16:15,textLengthUtf16:15,scope:"target-sentence"},
@@ -199,6 +201,9 @@ test("separates idiom evidence from explicit cultural notes without universalizi
  assert.equal(culture?.payload.matchCount,1);
  assert.match(culture?.payload.culturalNotes[0]??"",/exact locale/u);
  assert.ok(culture?.provenance.includes("own-pragmatics-en-v1"));
+ assert.ok(idioms?.provenance.includes("ai-internal"));
+ assert.ok(idioms?.provenance.includes("ai-primary:en:idiom-pack"));
+ assert.ok(idioms?.provenance.includes("ai-adversarial:en:idiom-pack"));
 });
 
 test("redacts rejected runtime messages that may contain manuscript text",async()=>{
