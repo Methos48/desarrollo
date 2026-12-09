@@ -299,14 +299,12 @@ function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
  if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
-/** Build the pinned-host fallback command with bounded transient HTTP retries. */
-export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
 function validateRuntime30GutenbergMirrorUrl(sourceUrl){
  safeUrl(sourceUrl);
  const url=new URL(sourceUrl);
- const idPath=url.pathname.match(/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub|cache\/epub)\/(\d+)\/pg(\d+)\.txt$/u);
+ const idPath=url.pathname.match(/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub|cache\\/epub)\\/(\\d+)\\/pg(\\d+)\\.txt$/u);
  if(!idPath||idPath[1]!==idPath[2]||
-    !((url.hostname==="mirror.cs.odu.edu"&&/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub)\//u.test(url.pathname))||
+    !((url.hostname==="mirror.cs.odu.edu"&&/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub)\\//u.test(url.pathname))||
       (url.hostname==="gutenberg.pglaf.org"&&url.pathname.startsWith("/cache/epub/")))){
   fail("Project Gutenberg curl fallback requires the exact HTTPS text-file path on an approved mirror.","SOURCE_HOST_NOT_ALLOWLISTED");
  }
@@ -314,7 +312,7 @@ function validateRuntime30GutenbergMirrorUrl(sourceUrl){
 }
 /** HTTPS-only curl fallback for the two individually approved Project Gutenberg mirrors. */
 export function createRuntime30GutenbergMirrorCurlArguments(sourceUrl,outputPath,maxBytes){
- const route=validateRuntime30GutenbergMirrorUrl(sourceUrl);
+ validateRuntime30GutenbergMirrorUrl(sourceUrl);
  if(typeof outputPath!=="string"||outputPath.length===0||
     !Number.isSafeInteger(maxBytes)||maxBytes<1){
   fail("Project Gutenberg mirror fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
@@ -327,6 +325,8 @@ export function createRuntime30GutenbergMirrorCurlArguments(sourceUrl,outputPath
  ];
 }
 
+/** Build the pinned-host fallback command with bounded transient HTTP retries. */
+export function createWikimediaCurlArguments(sourceUrl,outputPath,maxBytes){
  safeUrl(sourceUrl);
  if(new URL(sourceUrl).hostname!=="upload.wikimedia.org")fail("Wikimedia fallback requires the pinned upload host.","SOURCE_HOST_NOT_ALLOWLISTED");
  if(typeof outputPath!=="string"||outputPath.length===0||!Number.isSafeInteger(maxBytes)||maxBytes<1)fail("Wikimedia fallback output path and byte limit are required.","SOURCE_ARGUMENT_INVALID");
