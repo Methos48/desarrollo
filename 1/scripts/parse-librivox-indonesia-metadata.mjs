@@ -5,7 +5,7 @@ const LANGUAGE_DIRECTORIES = Object.freeze({
   bal: new Set(["bal","balinese"]),
   ban: new Set(["bal","balinese"]),
   bug: new Set(["bug","buginese"]),
-  ind: new Set(["ind","indonesian"]),
+  ind: new Set(["id","ind","indonesia","indonesian"]),
   min: new Set(["min","minangkabau"]),
   jav: new Set(["jav","javanese"]),
   sun: new Set(["sun","sundanese"]),
