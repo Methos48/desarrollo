@@ -49,10 +49,10 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
-const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
+const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
 // Bound the full-softmax training cost so a 30-language cycle completes on a hosted runner.
 // The model remains a character-context baseline; this budget does not certify semantics.
-const NEURAL_MAX_VOCABULARY=4096;
+const NEURAL_MAX_VOCABULARY=8192;
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
