@@ -10,7 +10,8 @@ const LANGUAGE_DIRECTORIES = Object.freeze({
   jav: new Set(["jav","javanese"]),
   sun: new Set(["sun","sundanese"]),
 });
-const ALLOWED_LANGUAGES = new Set(Object.keys(LANGUAGE_DIRECTORIES));
+const ALLOWED_LANGUAGES = new Set([...Object.keys(LANGUAGE_DIRECTORIES), "id"]);
+const CANONICAL_LANGUAGE = Object.freeze({ id: "ind" });
 function invalid(message, code = "LIBRIVOX_METADATA_INVALID") {
   throw Object.assign(new Error(message), { code });
 }
@@ -85,12 +86,13 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
     const sentence = cells[column.sentence];
     const reader = cells[column.reader];
     const languageRaw = cells[column.language];
-    const language = languageRaw.trim().toLowerCase();
-    if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
+    const languageTag = languageRaw.trim().toLowerCase();
+    if (!ALLOWED_LANGUAGES.has(languageTag)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
+    const language = CANONICAL_LANGUAGE[languageTag] ?? languageTag;
     languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
-    // The authorization scope is Indonesian transcripts only. Rows for the
-    // other six dataset languages are counted by label and discarded before
-    // their paths or transcript values are inspected.
+    // LibriVox metadata uses the ISO 639-1 tag "id"; RUNTIME-30's base
+    // catalog uses ISO 639-3 "ind". Normalize before selecting the authorized
+    // Indonesian transcript subset. All other language rows are discarded.
     if (language !== "ind") continue;
     const directory = validateRelativeAudioPath(audioPath);
     if (!LANGUAGE_DIRECTORIES.ind.has(directory)) invalid("Indonesian language label does not match the audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
