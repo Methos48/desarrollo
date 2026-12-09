@@ -308,6 +308,8 @@ function sourceMetadata(source,acquired){
   sampledCodePoints:acquired.sampledCodePoints,
   trainingCodePoints:acquired.trainingCodePoints,
   holdoutCodePoints:acquired.holdoutCodePoints,
+  independentHoldout:acquired.independentHoldout===true,
+  holdoutKind:acquired.holdoutKind??"within-source-internal",
   ocr:acquired.ocr??null
  };
 }
@@ -546,6 +548,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantNeuralTrainingDocuments=[];
  const variantNeuralHoldoutDocuments=[];
  const neuralHoldoutDocuments=[];
+ const neuralIndependentHoldoutDocuments=[];
+ const sourceSamplesBySourceId=new Map();
+ const independentHoldoutSamples=new Map();
  const probeSamples=new Map();
  const holdoutSamples=new Map();
  // Exact-locale runtime probes are withheld segments from that locale's own source, never base-language samples.
