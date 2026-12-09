@@ -363,3 +363,35 @@ La fuente fijada `librivox-indonesia-metadata-train-id` apunta a `data/metadata_
 ### Evaluación de comprensión
 
 El registro de fuentes y el entrenamiento de parámetros son señales de adquisición/aprendizaje, no pruebas independientes de significado. El motor neuronal es un predictor contextual propio de siguiente punto de código, no un LLM. La aceptación interna por IA se rige por `RUNTIME30_AI_EVALUATION_POLICY.md`: casos originales de IA/proyecto pueden contribuir a `accepted-internal` con ejecución real, evidencia y CI aprobada; ejemplos sintéticos de contrato y texto real no anotado no aportan cobertura aceptada. La revisión humana doble es opcional, y ningún estado `accepted-internal` debe llamarse gold humano o certificación independiente.
+
+## Primer entrenamiento completo de la allowlist vigente de 142 fuentes — 2026-12-08
+
+Ejecución GitHub Actions `48198318701` (workflow `RUNTIME-30 authorized corpus training`, run 185), finalizada con `success` sobre el estado de `main` que contenía la corrección LibriVox del parser.
+
+### Adquisición y entrenamiento observados
+
+- Auditoría de autorización: 142 fuentes exactas, 30 idiomas base; 142/142 adquiridas, validadas y procesadas; cero eventos de adquisición/validación fallida.
+- Validación del runtime sobre texto de fuente: 142/142 fuentes; probes base: 30/30 idiomas, con ejecución de los tres motores y evidencia emitida.
+- Muestra total: 599.155 puntos de código, aproximadamente 20.000 por idioma (chino: 19.125 por disponibilidad de su muestra); partición retenida por fuente para validación interna.
+- Motor estadístico: reconstrucción completa del perfil con 1.704 registros de entrenamiento.
+- Motor especialista: preentrenamiento autosupervisado de nueve capas en 30 idiomas y 1.704 documentos. Capas: morphology, syntax, grammatical-relations, semantics, semantic-relations, pragmatics, cultural-pragmatics, idioms y ambiguity.
+- Motor neuronal: primer entrenamiento desde cero con 298.205 ejemplos, 299.894 puntos de código de entrenamiento y 1 época. Pérdida final: 3,6647377; holdout interno: 59.440 ejemplos; NLL medio: 3,4394777.
+- Validación de las variantes catalogadas: probes neurales y especialistas en 19 variantes con fuentes exactas; no equivale a cubrir ni entrenar las 67 variantes regionales.
+- Los 30 paquetes base de motores fueron creados y verificados. El estado reportado fue `trained-and-runtime-verified`; `independentGoldValidation=false`.
+
+### Checkpoints y privacidad
+
+- Se generaron siete artefactos cifrados. El bundle cifrado de 37.988.228 bytes pasó verificación de ida y vuelta AES-256-GCM.
+- El almacén remoto privado devolvió HTTP 401. El checkpoint quedó en la caché cifrada de GitHub Actions; el resultado no acredita persistencia privada duradera ni verificación de privacidad por el almacén remoto.
+- No se persistió ni publicó checkpoint en texto plano y el workflow confirmó que no se introdujeron artefactos de entrenamiento bajo `1/`.
+
+### Mejora neuronal activada a continuación
+
+- El entrenamiento anterior usó una época por defecto. El baseline de un solo paso queda registrado arriba para comparar métricas.
+- En commit `da3296db85730c501f9f14ed6c4caa1e73f9b0e0` se elevó el default a tres épocas para los modelos de idioma base y variantes, sin aumentar el presupuesto de 300.000 puntos de código ni modificar la allowlist.
+- El mismo commit incorpora el evento de telemetría `neural-holdout-language-metrics`: NLL y top-1 por idioma, cobertura de vocabulario por idioma, tamaño y solapamiento de fuentes; el evento declara que el holdout es `same-source-internal` y no semántica/gold independiente.
+- La prueba de integración exige 30 idiomas, métricas finitas y cobertura acotada de vocabulario; el commit dispara una reconstrucción neuronal explícita (`RUNTIME30-RETRAIN-NEURAL`) conservando el checkpoint estadístico/especialista cuando sea posible.
+- Nuevo entrenamiento: run `48199660007`, en ejecución al registrar este corte. Auditoría y build terminaron; la suite de motores se está ejecutando antes de comenzar la adquisición/reconstrucción.
+- Nueva verificación general: run `48199659969`, activada por el commit del motor; esperar su resultado completo antes de considerar la regresión aceptada.
+
+Estos resultados acreditan una primera adquisición y entrenamiento efectivos en los 30 idiomas base para esta allowlist. No acreditan comprensión semántica general, exactitud lingüística humana, ni aceptación `accepted-internal` del ledger.
