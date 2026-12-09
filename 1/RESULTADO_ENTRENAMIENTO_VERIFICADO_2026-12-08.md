@@ -305,3 +305,53 @@ La ejecución [48103464785](https://github.com/Methos48/desarrollo/actions/runs/
 - Persistencia privada remota: continúa bloqueada por HTTP 401; el fallback es caché cifrada de GitHub Actions, no almacenamiento remoto duradero.
 
 Los registros históricos con 152/153 fuentes pertenecen a ejecuciones/allowlists anteriores y no sustituyen el registro autorizado vigente de 141 IDs. No deben sumarse como cobertura actual ni utilizarse para afirmar entrenamiento autorizado adicional.
+
+## Actualización de implementación y controles — 2026-12-08
+
+Esta sección registra cambios posteriores a los ciclos de entrenamiento descritos arriba. No reemplaza sus evidencias históricas ni atribuye resultados a un entrenamiento que no se haya medido.
+
+### Revisión Gold ampliada
+
+- La entrada de validación humana ahora separa diez dimensiones: morfología, sintaxis, sentido contextual, semántica, desambiguación contextual, relaciones semánticas, sintaxis compleja, expresiones idiomáticas, coherencia discursiva y pragmática.
+- La matriz resultante es de 30 idiomas base por diez dimensiones: 300 celdas. El objetivo mínimo de 50 casos revisados por celda equivale a 15.000 casos, antes de exigir dos revisiones independientes y adjudicación.
+- Se mantiene el bloqueo de acreditación: el intake no autentica por sí mismo identidad, competencia lingüística ni condición de hablante nativo. Por ello no acredita automáticamente ningún idioma ni libera paquetes Gold.
+
+Cambios en `main`:
+- `0ddb8bfba38d1e1aafc8c4f2282610c6618d1321`: amplía las dimensiones y calcula el total de celdas.
+- `36298793b6cfa93af522c24cd0b6dcf456d1ff76`: añade aserciones explícitas para las 300 celdas.
+
+### Cierre de la ruta de checkpoint público
+
+La ruta heredada `run-runtime30-public-training-cycle.mjs` permitía escribir un checkpoint legible públicamente en `1/runtime30-checkpoints/checkpoint-bundle.json`. Esa conducta contradecía la autorización vigente, que prohíbe artefactos neuronales públicos, commits de checkpoints al repositorio y persistencia de texto fuente o checkpoints sin cifrar.
+
+- Las funciones públicas heredadas de descarga, publicación y entrenamiento ahora terminan con `PUBLIC_CHECKPOINTS_DISABLED_BY_POLICY`.
+- Las pruebas verifican que fallen antes de ejecutar operaciones de red, lectura o escritura.
+- El flujo privado cifrado de `run-runtime30-private-training-cycle.mjs` no se ha sustituido ni debilitado.
+
+Cambios en `main`:
+- `ff683046412f0e78f7bf248e49fffc88ee9177eb`: cierra la ruta pública y reemplaza las pruebas que antes aprobaban la publicación en texto plano.
+- `e06ec411a710d203f641fcb730e87ad01309f4c7`: normaliza la detección de ejecución CLI para Windows/macOS/Linux.
+
+### Verificación local de estos cambios
+
+Con Node.js 22.16.0 se ejecutaron conjuntamente las pruebas de entrada Gold y del ciclo público heredado: **7 aprobadas, 0 fallidas**. También se ejecutó el CLI heredado y se confirmó su salida de bloqueo con código de error `PUBLIC_CHECKPOINTS_DISABLED_BY_POLICY`.
+
+Esta es una verificación local y acotada a esos dos conjuntos de pruebas. No equivale a compilar todo el proyecto ni a ejecutar la suite completa. Las ejecuciones de GitHub Actions disponibles para el commit anterior no validan por sí solas estos commits posteriores; al registrar esta actualización no había runs ni status checks asociados al HEAD editado.
+
+### Registro de fuentes y límites del estado
+
+La auditoría de los archivos de autorización en el HEAD revisado confirma que el registro y el snapshot de autorización contienen los mismos **142 source IDs** y abarcan los 30 idiomas base. Este conteo es una autorización de fuentes, no un conteo de descargas nuevas, palabras utilizables ni entrenamiento efectivo.
+
+Los informes anteriores acreditan adquisición validada de 141 fuentes en una ejecución histórica y entrenamiento efectivo en otra ejecución anterior. No se suman esos datos a los 142 IDs actuales ni se afirma que el último ciclo haya incorporado nuevos parámetros: el detalle estructurado de muestras y del delta de entrenamiento del run más reciente no fue recuperable desde la interfaz de inspección utilizada.
+
+### Estado honesto después de los cambios
+
+- Soporte técnico/catalogación de los 30 idiomas: presente.
+- Fuentes autorizadas en el snapshot vigente: 142 IDs, con representación de los 30 idiomas.
+- Adquisición y entrenamiento por fuente en el ciclo más reciente: requiere evidencia detallada del log de ejecución; no se infiere del manifiesto.
+- Evaluación Gold independiente: pendiente.
+- Idiomas acreditados por comprensión humana independiente: **0 de 30**.
+- Comprensión semántica general demostrada: no acreditada.
+
+La ampliación de la matriz mejora la evaluación y el cierre de la ruta pública protege la política de checkpoints; ninguno de estos cambios, por sí solo, aumenta ni demuestra la comprensión lingüística del modelo.
+
