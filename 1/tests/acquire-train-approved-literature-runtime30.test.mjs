@@ -9,10 +9,9 @@ test("all authorized Project Gutenberg works download from the official mirror b
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
  assert.equal(gutenberg.length,12);
  for(const source of gutenberg){
-  const suffix=new URL(source.sourceUrl).pathname.endsWith(".txt.utf-8")?".txt.utf-8":".txt";
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
-   "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+suffix,
+   "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
   );
   assert.equal(source.rightsProofUrl,"https://www.gutenberg.org/ebooks/"+source.ebookId);
  }
