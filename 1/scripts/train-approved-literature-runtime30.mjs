@@ -1163,6 +1163,16 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   rawTextStored:false,
   rawTextPrinted:false
  };
+ const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-independent-source-holdout-completed",
+  languagesEvaluated:independentSourceHoldoutEvaluation.languagesEvaluated,
+  completeLanguageCoverage:independentSourceHoldoutEvaluation.completeLanguageCoverage,
+  missingLanguages:independentSourceHoldoutEvaluation.missingLanguages,
+  top1Accuracy:independentSourceHoldoutEvaluation.top1Accuracy,
+  top3Recall:independentSourceHoldoutEvaluation.top3Recall,
+  perLanguage:independentSourceHoldoutEvaluation.perLanguage
+ }));
  dependencies.onProgress?.(Object.freeze({event:"runtime-engine-validation-started",baseLanguageCount:EXPECTED_LANGUAGES.length,variantNeuralCount:variantNeuralTrainingSummary.languagesTrained,variantSpecialistCount:variantSpecialistTrainingSummary.languagesTrained}));
  const runtimeProfileChecks=[];
  const runtimeEngineBundleChecks=[];
