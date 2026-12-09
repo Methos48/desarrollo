@@ -31,3 +31,12 @@ La política actual mejora la tolerancia a fallos transitorios dentro de cuatro 
 - **Adquisición y entrenamiento posteriores a ese commit:** workflow `47982897619`, en curso al registrar esta actualización; resultado final pendiente.
 - **Comprensión lingüística independiente:** no acreditada por esta corrección de red ni por un build verde.
 - **Corpus, OCR y perfiles derivados:** permanecen privados y temporales según el flujo configurado; la persistencia duradera solo se acredita con una escritura y restauración comprobables.
+
+
+## Corrección del fallback Project Gutenberg — 2026-12-09
+
+La revisión del último cambio de transporte detectó que el fallback de los espejos Gutenberg había incorporado `--retry-all-errors`. Esa opción ampliaba los reintentos a errores permanentes y contradecía la política documentada de reintentar solo fallos transitorios. Se elimina.
+
+La configuración corregida conserva `--retry 3`, `--retry-delay 1` y `--retry-max-time 90`, y utiliza `--retry-connrefused` para añadir explícitamente los rechazos de conexión. No utiliza `--retry-all-errors`. Siguen vigentes `--fail`, HTTPS solo para protocolo y redirecciones, máximo de cinco redirecciones, timeout de 30 segundos por transferencia, límite de bytes, validación de host/ID del recurso en la URL final y limpieza de temporales privados.
+
+La prueba de regresión ahora comprueba tanto la presencia de `--retry-connrefused` como la ausencia de `--retry-all-errors`. La corrección afecta únicamente a la resiliencia de transporte: no acredita nuevas fuentes adquiridas, muestras con SHA-256, entrenamiento ni comprensión. Esos resultados se atribuirán solo después de que el workflow de adquisición/entrenamiento finalice y emita su resumen verificable.

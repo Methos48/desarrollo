@@ -395,7 +395,8 @@ test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and 
  const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
  assert.equal(args[args.indexOf("--max-time")+1],"30");
  assert.equal(args[args.indexOf("--retry")+1],"3");
- assert.ok(args.includes("--retry-all-errors"));
+ assert.ok(args.includes("--retry-connrefused"));
+ assert.ok(!args.includes("--retry-all-errors"),"permanent HTTP and transfer errors must not be retried indiscriminately");
  assert.equal(args[args.indexOf("--retry-delay")+1],"1");
  assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
  assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));

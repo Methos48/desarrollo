@@ -379,9 +379,9 @@ export function createRuntime30GutenbergMirrorCurlArguments(sourceUrl,outputPath
  }
  return [
   "--fail","--location","--max-redirs","5","--connect-timeout","10","--max-time","30",
-  // Mirrors intermittently reset TLS/connections in hosted runners. Retry bounded
-  // transport failures as well as transient HTTP responses without changing hosts.
-  "--retry","3","--retry-all-errors","--retry-delay","1","--retry-max-time","90",
+  // Keep curl's retry policy bounded to transient failures; explicitly retry
+  // connection refusal without retrying arbitrary permanent HTTP/transfer errors.
+  "--retry","3","--retry-connrefused","--retry-delay","1","--retry-max-time","90",
   "--max-filesize",String(maxBytes),
   "--proto","=https","--proto-redir","=https","--silent","--show-error",
   "--output",outputPath,"--write-out","%{url_effective}",sourceUrl
