@@ -3,7 +3,19 @@ import assert from "node:assert/strict";
 import { parseRuntime30LibriVoxIndonesiaMetadata } from "../scripts/parse-librivox-indonesia-metadata.mjs";
 const header = "path,language,reader,sentence";
 const makeRows = (count = 25) => Array.from({length:count}, (_,i) =>
-  "indonesian/book/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat bahasa Indonesia " + i);
+  "indonesian/book/clip-" + i + ".mp3,id,reader-" + i + ",Kalimat bahasa Indonesia " + i);
+test("normalizes the dataset-native ISO 639-1 id tag to runtime ISO 639-3 ind", () => {
+  const native = [header, ...makeRows(25)].join("\n");
+  const result = parseRuntime30LibriVoxIndonesiaMetadata(native);
+  assert.equal(result.selectedLanguage,"ind");
+  assert.equal(result.selectedRowCount,25);
+  assert.equal(result.languageRowCounts.ind,25);
+});
+test("continues to accept the canonical ISO 639-3 ind alias", () => {
+  const canonical = [header, ...Array.from({length:25}, (_,i) =>
+    "indonesian/book/clip-" + i + ".mp3,ind,reader-" + i + ",Kalimat kanonis " + i)].join("\n");
+  assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(canonical).selectedRowCount,25);
+});
 test("selects only Indonesian rows and discards transcripts from the other six languages", () => {
   const csv = [header, ...makeRows(25),
     "javanese/book/a.mp3,jav,reader,Sugeng enjing",
