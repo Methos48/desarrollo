@@ -39,7 +39,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
   assert.equal(result.languagesTrained,30);
   assert.equal(result.documentsTrained,30);
   assert.deepEqual(result.layersTrained,RUNTIME30_SPECIALIST_TRAINING_LAYERS);
-  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.5.0");
+  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.6.0");
   assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
   assert.equal(result.privacy.rawTextStored,false);
   assert.equal(result.privacy.literalFeaturesStored,false);
@@ -73,6 +73,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
       assert.ok(layer.truncatedFeatureObservations>=0);
       assert.equal(layer.featureCapacityReached,layer.truncatedFeatureObservations>0);
       assert.ok(layer.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)));
+      assert.ok(layer.features.every(feature=>Number.isSafeInteger(feature.sourceSupport)&&feature.sourceSupport>=1));
       assert.equal(new Set(layer.features.map(feature=>feature.keyHash)).size,layer.retainedFeatureCount,
         "distinct retained features must keep distinct SHA-256 identifiers");
     }
@@ -144,6 +145,21 @@ test("copied text under a second allowlisted source cannot inflate independent s
     ()=>trainRuntime30SpecialistCorpusProfiles(duplicated),
     /Duplicate specialist training content across sources/u
   );
+});
+
+test("tracks independent source-work support separately from split-document support",()=>{
+  const result=trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"source-work-a",languageTag:"en",text:"Blue bird sings outside."},
+    {sourceId:"source-work-b",languageTag:"en",text:"Blue bird flies above trees."}
+  ]);
+  const semantic=result.languages[0]?.layers.semantics;
+  assert.ok(semantic);
+  const blueBird=createHash("sha256").update("blue|bird").digest("hex");
+  const shared=semantic.features.find(feature=>feature.keyHash===blueBird);
+  assert.ok(shared,"the shared semantic co-occurrence must be retained");
+  assert.equal(shared.sourceSupport,2,"the same feature must be attributed to two distinct source works");
+  assert.equal(shared.documentSupport,2);
+  assert.equal(shared.occurrences,2);
 });
 
 test("specialist pretraining rejects empty or malformed input",()=>{

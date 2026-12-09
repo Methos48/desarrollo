@@ -10,7 +10,7 @@ import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.5.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.6.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
@@ -36,6 +36,8 @@ export interface Runtime30SpecialistFeature {
   readonly keyHash: string;
   readonly occurrences: number;
   readonly documentSupport: number;
+  /** Distinct authorized source works containing this exact feature. */
+  readonly sourceSupport: number;
 }
 
 export interface Runtime30SpecialistLayerTrainingSummary {
@@ -83,6 +85,7 @@ export interface Runtime30SpecialistCorpusTrainingResult {
 interface MutableFeature {
   count: number;
   documents: Set<string>;
+  sources: Set<string>;
 }
 interface MutableLayer {
   observations: number;
@@ -149,7 +152,7 @@ function createLanguage(languageTag: string): MutableLanguage {
 }
 
 function observe(language: MutableLanguage, layerName: Runtime30SpecialistTrainingLayer,
-  feature: string, documentId: string): void {
+  feature: string, documentId: string, sourceId: string): void {
   const layer = language.layers[layerName];
   layer.observations++;
   // Aggregate by the exact transient feature string so hash collisions can
@@ -161,11 +164,12 @@ function observe(language: MutableLanguage, layerName: Runtime30SpecialistTraini
       layer.truncatedFeatureObservations++;
       return;
     }
-    item = { count: 0, documents: new Set() };
+    item = { count: 0, documents: new Set(), sources: new Set() };
     layer.features.set(feature, item);
   }
   item.count++;
   item.documents.add(documentId);
+  item.sources.add(sourceId);
 }
 
 function countUnicodeCodePoints(text: string): number {
@@ -227,7 +231,8 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
     .map(([literalFeature, item]) => ({
       keyHash: hashFeature(literalFeature),
       occurrences: item.count,
-      documentSupport: item.documents.size
+      documentSupport: item.documents.size,
+      sourceSupport: item.sources.size
     }))
     // Prefer evidence replicated across independent documents before raw
     // within-document frequency. This reduces the chance that a long/repetitive
@@ -324,14 +329,14 @@ export function trainRuntime30SpecialistCorpusProfiles(
         throwIfAborted();
         const points = Array.from(token);
         for (let width = 2; width <= Math.min(4, points.length - 1); width++) {
-          observe(language, "morphology", "pre:" + points.slice(0, width).join(""), documentId);
-          observe(language, "morphology", "suf:" + points.slice(-width).join(""), documentId);
+          observe(language, "morphology", "pre:" + points.slice(0, width).join(""), documentId, document.sourceId);
+          observe(language, "morphology", "suf:" + points.slice(-width).join(""), documentId, document.sourceId);
         }
       }
       if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
         for (const token of tokens) {
           throwIfAborted();
-          observe(language, "morphology", "script-ngram:" + token, documentId);
+          observe(language, "morphology", "script-ngram:" + token, documentId, document.sourceId);
         }
       }
       // Overlapping script bigrams already carry local context into all layers.
@@ -339,11 +344,11 @@ export function trainRuntime30SpecialistCorpusProfiles(
       }
       if (activeLayers.has("syntax")) {
       // Syntax: sentence-length and position patterns, plus local word order.
-      observe(language, "syntax", "sentence-length:" + Math.min(32, tokens.length), documentId);
-      observe(language, "syntax", "sentence-initial:" + tokens[0], documentId);
-      observe(language, "syntax", "sentence-final:" + tokens[tokens.length - 1], documentId);
+      observe(language, "syntax", "sentence-length:" + Math.min(32, tokens.length), documentId, document.sourceId);
+      observe(language, "syntax", "sentence-initial:" + tokens[0], documentId, document.sourceId);
+      observe(language, "syntax", "sentence-final:" + tokens[tokens.length - 1], documentId, document.sourceId);
       for (let index = 0; index < tokens.length - 1; index++) {
-        observe(language, "syntax", "adjacent:" + tokens[index] + ">" + tokens[index + 1], documentId);
+        observe(language, "syntax", "adjacent:" + tokens[index] + ">" + tokens[index + 1], documentId, document.sourceId);
       }
 
       }
@@ -352,7 +357,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
       for (let left = 0; left < tokens.length; left++) {
         for (let distance = 1; distance <= 3 && left + distance < tokens.length; distance++) {
           observe(language, "grammatical-relations",
-            "distance-" + distance + ":" + tokens[left] + ">" + tokens[left + distance], documentId);
+            "distance-" + distance + ":" + tokens[left] + ">" + tokens[left + distance], documentId, document.sourceId);
         }
       }
 
@@ -364,7 +369,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
         for (let right = left + 1; right < unique.length; right++) {
           const a = unique[left] ?? "";
           const b = unique[right] ?? "";
-          observe(language, "semantics", a < b ? a + "|" + b : b + "|" + a, documentId);
+          observe(language, "semantics", a < b ? a + "|" + b : b + "|" + a, documentId, document.sourceId);
         }
       }
 
@@ -374,7 +379,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
       for (let left = 0; left < tokens.length; left++) {
         for (let right = left + 1; right < Math.min(tokens.length, left + 5); right++) {
           observe(language, "semantic-relations",
-            "ordered-" + (right - left) + ":" + tokens[left] + ">" + tokens[right], documentId);
+            "ordered-" + (right - left) + ":" + tokens[left] + ">" + tokens[right], documentId, document.sourceId);
         }
       }
 
@@ -387,20 +392,20 @@ export function trainRuntime30SpecialistCorpusProfiles(
         /[!！]/u.test(sentence) ? "exclamation" :
         /[…]/u.test(sentence) ? "ellipsis" : "statement-or-unmarked";
       if (activeLayers.has("pragmatics")) {
-        observe(language, "pragmatics", "opening:" + first, documentId);
-        observe(language, "pragmatics", "closing:" + last + ":" + ending, documentId);
+        observe(language, "pragmatics", "opening:" + first, documentId, document.sourceId);
+        observe(language, "pragmatics", "closing:" + last + ":" + ending, documentId, document.sourceId);
       }
       // Locale-conditioned distributional cues are candidates only; they do not
       // encode or assert a cultural norm, stereotype or community-wide meaning.
       if (activeLayers.has("cultural-pragmatics")) {
-        observe(language, "cultural-pragmatics", "locale-context:" + first + ":" + last + ":" + ending, documentId);
+        observe(language, "cultural-pragmatics", "locale-context:" + first + ":" + last + ":" + ending, documentId, document.sourceId);
       }
       }
       if (activeLayers.has("idioms")) {
       // Idioms: repeated contiguous multi-token sequences, without assigning idiomatic meaning.
       for (let width = 2; width <= 4 && width <= tokens.length; width++) {
         for (let index = 0; index + width <= tokens.length; index++) {
-          observe(language, "idioms", "ngram:" + tokens.slice(index, index + width).join(" "), documentId);
+          observe(language, "idioms", "ngram:" + tokens.slice(index, index + width).join(" "), documentId, document.sourceId);
         }
       }
 
@@ -411,7 +416,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
         const token = tokens[index] ?? "";
         const left = tokens[index - 1] ?? "^";
         const right = tokens[index + 1] ?? "$";
-        observe(language, "ambiguity", "context:" + token + ":" + left + ":" + right, documentId);
+        observe(language, "ambiguity", "context:" + token + ":" + left + ":" + right, documentId, document.sourceId);
       }
       }
     }

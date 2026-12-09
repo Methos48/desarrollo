@@ -51,6 +51,7 @@ export interface Runtime30LanguageSpecialistEngineOptions {
 
 const DISTRIBUTIONAL_MIN_PROFILE_SOURCES = 2;
 const DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT = 2;
+const DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT = 2;
 const DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE = 0.1;
 
 const PROFILE_LAYERS: readonly {
@@ -344,21 +345,30 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       const matchedOccurrenceCount = matches.reduce((sum,item)=>sum+item.observed.occurrences,0);
       const matchedProfileOccurrenceSupport = matches.reduce((sum,item)=>sum+item.learned.occurrences,0);
       const matchedProfileDocumentSupport = matches.reduce((sum,item)=>sum+item.learned.documentSupport,0);
+      // Document/segment support can be inflated by splitting one work into many
+      // pieces. Acceptance therefore also requires at least one exact feature to
+      // recur across two distinct authorized source works.
+      const matchedProfileIndependentSourceSupport = matches.reduce(
+        (maximum,item)=>Math.max(maximum,item.learned.sourceSupport ?? 0),0
+      );
       const candidateSupportRequirementsMet =
         matchedFeatureCount > 0 &&
         profile.sourceCount >= DISTRIBUTIONAL_MIN_PROFILE_SOURCES &&
         matchedProfileDocumentSupport >= DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT &&
+        matchedProfileIndependentSourceSupport >= DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT &&
         matchedFeatureCoverage >= DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE;
       const status: Runtime30Evidence["status"] = candidateSupportRequirementsMet ? "candidate" : "abstained";
       const abstentionReason = matchedFeatureCount === 0
         ? "No feature hash matched the selected private corpus profile."
         : profile.sourceCount < DISTRIBUTIONAL_MIN_PROFILE_SOURCES
           ? "Distributional evidence requires at least two authorized source works for the exact selected language profile."
-          : matchedProfileDocumentSupport < DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT
-            ? "Matched features do not recur across at least two training documents."
-            : matchedFeatureCoverage < DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
-              ? "Matched feature coverage is below the conservative candidate threshold."
-              : undefined;
+          : matchedProfileIndependentSourceSupport < DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT
+            ? "No matched feature recurs across at least two independent authorized source works."
+            : matchedProfileDocumentSupport < DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT
+              ? "Matched features do not recur across at least two training documents."
+              : matchedFeatureCoverage < DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
+                ? "Matched feature coverage is below the conservative candidate threshold."
+                : undefined;
       output.push({
         evidenceId: "specialist:distributional:" + layer + ":" + requestSequence,
         engine: "linguistic-specialist",
@@ -376,11 +386,13 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           matchedObservedOccurrences: matchedOccurrenceCount,
           matchedProfileOccurrenceSupport,
           matchedProfileDocumentSupport,
+          matchedProfileIndependentSourceSupport,
           profileSourceCount: profile.sourceCount,
           candidateSupportRequirementsMet,
           candidateSupportThresholds: Object.freeze({
             minimumProfileSources: DISTRIBUTIONAL_MIN_PROFILE_SOURCES,
             minimumMatchedDocumentSupport: DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT,
+            minimumMatchedIndependentSourceSupport: DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT,
             minimumMatchedFeatureCoverage: DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
           }),
           profileFeatureCount: stored.features.length,
@@ -394,6 +406,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             matchedObservedOccurrences: "occurrences of matched features in the current input",
             matchedProfileOccurrenceSupport: "training-corpus occurrences associated with matched feature hashes",
             matchedProfileDocumentSupport: "training documents containing matched feature hashes",
+            matchedProfileIndependentSourceSupport: "maximum number of distinct authorized source works containing any one matched feature hash",
             profileTruncatedFeatureObservations: "feature observations omitted after the specialist layer reached its bounded unique-feature capacity"
           },
           scoreCalibrated: false,

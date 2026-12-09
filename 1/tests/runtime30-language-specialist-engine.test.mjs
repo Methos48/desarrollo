@@ -334,12 +334,49 @@ test("consumes private corpus pretraining as provisional distributional evidence
  assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedObservedOccurrences)&&item.payload.matchedObservedOccurrences>=0));
  assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileOccurrenceSupport)&&item.payload.matchedProfileOccurrenceSupport>=0));
  assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileDocumentSupport)&&item.payload.matchedProfileDocumentSupport>=0));
+ assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileIndependentSourceSupport)&&item.payload.matchedProfileIndependentSourceSupport>=0));
  assert.ok(distributional.every(item=>item.payload.metricDefinitions&&typeof item.payload.metricDefinitions.matchedFeatureCoverage==="string"));
  assert.ok(distributional.every(item=>item.provenance.some(value=>value==="checkpoint-sha256:"+"a".repeat(64))));
  assert.ok(distributional.every(item=>item.score===undefined));
  assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===(item.status==="candidate")));
  assert.ok(distributional.every(item=>item.payload.profileSourceCount===2));
  assert.ok(distributional.every(item=>item.payload.candidateSupportThresholds.minimumProfileSources===2));
+});
+
+test("requires the same matched feature to recur across two independent source works before emitting a candidate",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"semantic-work-a",languageTag:"en",text:"Blue bird sings outside."},
+  {sourceId:"semantic-work-b",languageTag:"en",text:"Blue bird flies above trees."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining,corpusPretrainingSha256:"f".repeat(64),
+ });
+ const result=await engine.analyze({
+  text:"Blue bird sings outside.",languageTag:"en",requestedLayers:["semantics"],
+ });
+ const evidence=result.evidence.find(item=>item.sourceKind==="authorized-statistical-profile"&&item.layer==="semantics");
+ assert.ok(evidence);
+ assert.equal(evidence.status,"candidate");
+ assert.ok(evidence.payload.matchedProfileIndependentSourceSupport>=2);
+ assert.equal(evidence.payload.candidateSupportThresholds.minimumMatchedIndependentSourceSupport,2);
+ assert.ok(evidence.payload.metricDefinitions.matchedProfileIndependentSourceSupport.includes("distinct authorized source works"));
+});
+
+test("does not mistake repeated fragments from one work for independent semantic evidence",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"only-matching-work",languageTag:"en",text:"The quiet cat follows the old road."},
+  {sourceId:"unrelated-second-work",languageTag:"en",text:"A mountain rises above distant clouds."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text:"The quiet cat follows the old road.",languageTag:"en",requestedLayers:["semantics"],
+ });
+ const evidence=result.evidence.find(item=>item.sourceKind==="authorized-statistical-profile"&&item.layer==="semantics");
+ assert.ok(evidence);
+ assert.equal(evidence.payload.profileSourceCount,2);
+ assert.equal(evidence.status,"abstained");
+ assert.equal(evidence.payload.matchedProfileIndependentSourceSupport,1);
+ assert.match(evidence.abstentionReason??"",/two independent authorized source works/u);
 });
 
 test("abstains from corpus-derived candidates when the exact language profile has only one source work",async()=>{
