@@ -41,7 +41,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
   assert.equal(result.languagesTrained,30);
   assert.equal(result.documentsTrained,30);
   assert.deepEqual(result.layersTrained,RUNTIME30_SPECIALIST_TRAINING_LAYERS);
-  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.6.0");
+  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.7.0");
   assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
   assert.equal(result.privacy.rawTextStored,false);
   assert.equal(result.privacy.literalFeaturesStored,false);
