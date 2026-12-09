@@ -125,7 +125,10 @@ test("Project Gutenberg never uses the human-facing main site after both officia
    calls.push(url);
    throw new TypeError("temporary mirror connection failure");
   },
-  sleepImpl:async()=>{}
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>{
+   throw new TypeError("temporary pinned-mirror curl failure");
+  }
  }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,3);
  assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,3);
@@ -371,6 +374,22 @@ test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
 });
 
 test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTTPS, host or byte limits",()=>{
+ const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
+ assert.ok(args.includes("--retry"));
+ assert.equal(args[args.indexOf("--retry")+1],"6");
+ assert.equal(args[args.indexOf("--retry-delay")+1],"2");
+ assert.equal(args[args.indexOf("--retry-max-time")+1],"180");
+ assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+ assert.equal(args[args.indexOf("--proto")+1],"=https");
+ assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+ assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
+ const largeArgs=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf","/tmp/runtime30-large.pdf",60*1024*1024);
+ assert.equal(largeArgs[largeArgs.indexOf("--max-time")+1],"120");
+ assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"600");
+ assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
 test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and bounded transport",()=>{
  const odu="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
  const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
@@ -417,23 +436,6 @@ test("Project Gutenberg curl fallback rejects mirror redirects that change the e
  }),{code:"SOURCE_REDIRECT_INVALID"});
 });
 
-
- const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
- assert.ok(args.includes("--retry"));
- assert.equal(args[args.indexOf("--retry")+1],"6");
- assert.equal(args[args.indexOf("--retry-delay")+1],"2");
- assert.equal(args[args.indexOf("--retry-max-time")+1],"180");
- assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
- assert.equal(args[args.indexOf("--proto")+1],"=https");
- assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
- assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
- const largeArgs=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf","/tmp/runtime30-large.pdf",60*1024*1024);
- assert.equal(largeArgs[largeArgs.indexOf("--max-time")+1],"120");
- assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"600");
- assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
- assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
-});
-
 test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network errors",async()=>{
  let calls=0,curlCalls=0;
  const bytes=await getBytes("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","Indonesian scan",100,{
@@ -462,8 +464,8 @@ test("approved corpus downloads stop after eight bounded network failures",async
  }).then(()=>null,caught=>caught);
  assert.ok(error instanceof Error);
  assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
- assert.match(error.message,/after eight bounded attempts/u);
- assert.doesNotMatch(error.message,/six bounded attempts/u);
+ assert.match(error.message,/after 8 bounded attempts/u);
+ assert.doesNotMatch(error.message,/after 6 bounded attempts/u);
  assert.equal(calls,8);
  assert.deepEqual(delays,[500,1000,2000,4000,8000,10000,10000]);
 });
