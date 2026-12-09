@@ -14,6 +14,7 @@ import {
 import {
   parseApprovedTrainingOptions,
   resolveRuntime30ForceFullRetrain,
+  resolveRuntime30ForceNeuralRetrain,
   trainApprovedLiteratureRuntime30,
   writePrivateFilesTransaction,
   approvedTrainingUsage,
@@ -101,6 +102,8 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       resumeCheckpointBundlePath: null,
       resumeNeuralCheckpointPath: null,
       forceFullRetrain: resolveRuntime30ForceFullRetrain(env.RUNTIME30_FORCE_FULL_RETRAIN),
+      forceNeuralRetrain: resolveRuntime30ForceFullRetrain(env.RUNTIME30_FORCE_FULL_RETRAIN) ||
+        resolveRuntime30ForceNeuralRetrain(env.RUNTIME30_FORCE_NEURAL_RETRAIN),
     };
     if (parsed.resumeCheckpointBundlePath) {
       trainingOptions.resumeCheckpointBundlePath = await decryptResumeArtifact(
