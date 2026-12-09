@@ -924,16 +924,24 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    item.text+=document.text;
    coverage.set(document.languageTag,item);
   }
-  return Object.freeze([...coverage.entries()].sort(([left],[right])=>left.localeCompare(right))
-   .map(([languageTag,item])=>{
-    const scripts=summarizeRuntime30Scripts(item.text,languageTag);
-    return Object.freeze({
-     languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints,
-     letterCodePoints:scripts.letterCodePoints,expectedScripts:scripts.expectedScripts,
-     expectedScriptCodePoints:scripts.expectedScriptCodePoints,
-     expectedScriptRatio:scripts.expectedScriptRatio,observedScripts:scripts.observedScripts
-    });
-   }));
+  // Always emit one row for each required base language. Incremental cycles may
+  // add data for only one language; explicit zero rows prevent omissions from
+  // being mistaken for full 30-language neural updates.
+  return Object.freeze(EXPECTED_LANGUAGES.map(languageTag=>{
+   const item=coverage.get(languageTag);
+   if(!item)return Object.freeze({
+    languageTag,sourceCount:0,documentCount:0,codePoints:0,
+    letterCodePoints:0,expectedScripts:RUNTIME30_EXPECTED_SCRIPTS[languageTag]??[],
+    expectedScriptCodePoints:0,expectedScriptRatio:0,observedScripts:Object.freeze({})
+   });
+   const scripts=summarizeRuntime30Scripts(item.text,languageTag);
+   return Object.freeze({
+    languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints,
+    letterCodePoints:scripts.letterCodePoints,expectedScripts:scripts.expectedScripts,
+    expectedScriptCodePoints:scripts.expectedScriptCodePoints,
+    expectedScriptRatio:scripts.expectedScriptRatio,observedScripts:scripts.observedScripts
+   });
+  }));
  })();
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
@@ -1513,7 +1521,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.18.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.19.0",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
@@ -1531,7 +1539,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
   neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; 300000 initial neural code-point budget; separate 60000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
-  neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.length,
+  neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).length,
+  neuralTrainingLanguagesWithNewData:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).map(item=>item.languageTag),
+  trainingCodePointsByLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingCodePointsByLanguage.get(language)??0])),
   neuralTrainingByLanguage:neuralTrainingLanguageCoverage,
   specialistTrainingMode,
   specialistDuplicateSegmentsSkipped,
@@ -1719,6 +1729,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   worksTrainedThisCycle:report.worksTrainedThisCycle,
   sourcesPerLanguage:report.sourcesPerLanguage,
   trainingSourcesPerLanguage:report.trainingSourcesPerLanguage,
+  trainingCodePointsByLanguage:report.trainingCodePointsByLanguage,
   independentHoldoutSourceCount:report.independentHoldoutSourceCount,
   independentHoldoutLanguagesEvaluated:report.independentHoldoutLanguagesEvaluated,
   independentHoldoutMissingLanguages:report.independentHoldoutMissingLanguages,
@@ -1797,6 +1808,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralHoldoutCodePointBudget:report.neuralHoldoutCodePointBudget,
   neuralTrainingSamplingPolicy:report.neuralTrainingSamplingPolicy,
   neuralTrainingLanguageCount:report.neuralTrainingLanguageCount,
+  neuralTrainingLanguagesWithNewData:report.neuralTrainingLanguagesWithNewData,
   neuralTrainingByLanguage:report.neuralTrainingByLanguage,
   neuralModelSchema:neuralCheckpoint.schema,
   neuralContextWindowSize:neuralCheckpoint.contextWindowSize,
