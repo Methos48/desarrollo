@@ -327,3 +327,39 @@ Commit `9da9c6bd50bc5b88046720772e16a7b5bbc2541d` en `main`:
 - La documentación oficial de Wikimedia consultada el 2026-12-08 recomienda identificar el cliente con User-Agent y contacto, mantener tres o menos solicitudes simultáneas y respetar Retry-After; si el servidor no lo proporciona, esperar al menos cinco segundos o aplicar backoff exponencial. Referencia: https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
 - Próximo cambio de código, después de cerrar el run activo: User-Agent descriptivo del proyecto con URL pública; backoff de al menos cinco segundos para 429 sin Retry-After; respetar el Retry-After real dentro de un presupuesto máximo explícito (si excede el presupuesto, poner la fuente en cuarentena sin reintentar prematuramente); y serializar las páginas de metadatos de cada escaneo indonesio sin quitar el paralelismo limitado entre obras.
 - Este commit modifica solo documentación y no activa el workflow de entrenamiento (el filtro de rutas de ese workflow incluye scripts, fuentes, dependencias y allowlist, no `1/docs/**`).
+
+## Corte operativo tras corregir LibriVox — main, 2026-12-08
+
+Este bloque prevalece sobre los estados operativos anteriores de este runbook cuando describen el registro activo, el estado del entrenamiento o el bloqueo del parser. Los informes históricos de ejecuciones anteriores se conservan como evidencia de esas ejecuciones, no como estado actual.
+
+### Allowlist vigente y cobertura de fuentes
+
+La auditoría del registro activo `1/data/external-corpus/authorized-literature-sources-v1.json` y de la instantánea `1/data/external-corpus/runtime30-training-source-authorization-v1.json` confirma:
+
+- **142/142** identificadores exactos coinciden entre el registro y la autorización versionada; cero fuentes adicionales o ausentes.
+- Los 30 idiomas base tienen al menos una fuente registrada.
+- Conteo por idioma: en=15, zh=9, es=8, fr=7, de=7, ru=4, ja=6, pt=8, it=5, ar=4, ko=5, nl=4, hi=4, bn=4, ur=4, tr=2, pl=4, sv=3, fa=4, id=3, vi=4, el=2, he=4, uk=4, ro=2, cs=3, th=4, da=2, no=3, ta=4.
+- Los ocho idiomas con menos de cuatro fuentes registradas son tr, sv, id, el, ro, cs, da y no. Este conteo mide disponibilidad del registro; **no** mide calidad lingüística, volumen de texto ni equivalencia de comprensión.
+- La allowlist contiene fuentes CC0-1.0 y obras verificadas como dominio público en la jurisdicción declarada. La autorización se mantiene cerrada; no se amplió para reparar el parser.
+
+La cifra histórica de 153 fuentes pertenece a un snapshot anterior y no debe reutilizarse como tamaño del registro actual de 142 fuentes.
+
+### Corrección del parser indonesio
+
+La fuente fijada `librivox-indonesia-metadata-train-id` apunta a `data/metadata_train.csv.gz`, cuya columna `path` contiene rutas relativas que comienzan por el directorio exacto `train/`. El parser interpretaba erróneamente ese token como un directorio de idioma desconocido, provocando `LIBRIVOX_PATH_INVALID` y cancelación de las fuentes siguientes.
+
+- Commit `4ace18c65e65bfb0da6f8376b76ef1ba726c566d`: acepta un único prefijo exacto `train/` antes del directorio de idioma, con o sin el prefijo `librivox-indonesia/`.
+- Commit `6bc66ca1bdae099cd196587c78ff9c8d048275dc`: añade regresión positiva para ambas formas permitidas y negativas para `validation/` y `train/train/`.
+- La validación sigue rechazando traversal, rutas inseguras, carpetas de otros idiomas y particiones no autorizadas. No se relaja la selección exclusiva de filas indonesias.
+
+### Estado CI y entrenamiento después de la corrección
+
+- Verificación RUNTIME-30 del commit del parser, run `48198318715`: los cuatro bloques terminaron `success`, incluidos corpus/evaluación, motores, lingüística e integración.
+- Tras añadir la regresión en `6bc66ca1`, la verificación correspondiente es run `48198335361`; su resultado debe leerse en GitHub Actions antes de declarar aprobada esa nueva prueba.
+- El ciclo de entrenamiento privado asociado al arreglo del parser es run `48198318701`. Auditoría de allowlist, build, pruebas de motores/ciclo de checkpoint, herramientas OCR y restauración de caché terminaron correctamente. El paso de adquisición/entrenamiento/checkpoint sigue en ejecución al crear este corte; aún no hay contadores finales recuperables de adquisición, entrenamiento ni persistencia.
+- No declarar incorporada la fuente LibriVox ni el idioma indonesio entrenado en este ciclo hasta que el runner emita validación de la fuente, cierre adquisición, confirme ejecución de motores y registre el estado del checkpoint.
+- La última ejecución de entrenamiento confirmada sigue siendo `48087862163`: 151 obras adquiridas/procesadas de las 153 que había en aquel registro, 30 idiomas base ejecutados y los resultados históricos indicados arriba. El checkpoint quedó solo en Actions Cache; el almacén remoto privado había respondido HTTP 401. No equivale a persistencia privada duradera.
+
+### Evaluación de comprensión
+
+El registro de fuentes y el entrenamiento de parámetros son señales de adquisición/aprendizaje, no pruebas independientes de significado. El motor neuronal es un predictor contextual propio de siguiente punto de código, no un LLM. La aceptación interna por IA se rige por `RUNTIME30_AI_EVALUATION_POLICY.md`: casos originales de IA/proyecto pueden contribuir a `accepted-internal` con ejecución real, evidencia y CI aprobada; ejemplos sintéticos de contrato y texto real no anotado no aportan cobertura aceptada. La revisión humana doble es opcional, y ningún estado `accepted-internal` debe llamarse gold humano o certificación independiente.
