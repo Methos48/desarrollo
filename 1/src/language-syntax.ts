@@ -7,7 +7,8 @@
 import {
   validateLanguageDataPackageManifest,
   verifyLanguageDataPackageAssets,
-  MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES
+  MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES,
+  type LanguageDataResourceReviewMode
 } from "./language-data-package.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 import { foldUnicodeCase } from "./unicode-case-fold.js";
@@ -142,6 +143,8 @@ export interface LanguageSyntaxEntry {
   readonly sourceReference: string;
   readonly reviewEvidenceReference: string;
   readonly reviewerReferences: readonly string[];
+  readonly reviewMode?: LanguageDataResourceReviewMode;
+  readonly aiReviewReferences?: readonly string[];
   readonly reviewedAt: string;
 }
 
@@ -185,6 +188,8 @@ export interface LanguageSyntaxCandidate {
     readonly sourceReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode?: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
     readonly resourceSha256: string;
   };
@@ -446,6 +451,8 @@ function validateSyntaxRow(
     readonly sourceReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
     readonly languageTag: string;
   },
@@ -565,6 +572,8 @@ function validateSyntaxRow(
     sourceReference: resource.sourceReference,
     reviewEvidenceReference: resource.reviewEvidenceReference,
     reviewerReferences: resource.reviewerReferences,
+    reviewMode: resource.reviewMode,
+    ...(resource.aiReviewReferences === undefined ? {} : {aiReviewReferences: resource.aiReviewReferences}),
     reviewedAt: resource.reviewedAt
   });
 }
@@ -701,6 +710,11 @@ export async function loadApprovedLanguageSyntaxFromPackage(
           sourceReference: resource.sourceReference,
           reviewEvidenceReference: resource.review.evidenceReference,
           reviewerReferences: resource.review.reviewerReferences,
+          reviewMode: resource.review.mode ?? "human-double",
+          ...(resource.review.aiReview === undefined ? {} : {aiReviewReferences:Object.freeze([
+            resource.review.aiReview.primaryReviewReference,
+            resource.review.aiReview.adversarialReviewReference
+          ])}),
           reviewedAt: resource.review.reviewedAt!,
           languageTag: manifest.baseLanguage
         }, locale.canonicalTag);
@@ -1020,6 +1034,8 @@ function morphologyAnchoredCandidate(
       sourceReference: entry.sourceReference,
       reviewEvidenceReference: entry.reviewEvidenceReference,
       reviewerReferences: entry.reviewerReferences,
+      ...(entry.reviewMode === undefined ? {} : {reviewMode: entry.reviewMode}),
+      ...(entry.aiReviewReferences === undefined ? {} : {aiReviewReferences: entry.aiReviewReferences}),
       reviewedAt: entry.reviewedAt,
       resourceSha256: entry.resourceSha256
     })
