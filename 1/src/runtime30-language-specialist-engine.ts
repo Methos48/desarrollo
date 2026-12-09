@@ -49,6 +49,10 @@ export interface Runtime30LanguageSpecialistEngineOptions {
   readonly corpusPretrainingSha256?: string;
 }
 
+const DISTRIBUTIONAL_MIN_PROFILE_SOURCES = 2;
+const DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT = 2;
+const DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE = 0.1;
+
 const PROFILE_LAYERS: readonly {
   readonly key: keyof Pick<LanguageDocumentRuntimeComplete,
     "morphologyProfiles" | "syntaxProfiles" | "grammaticalRelationProfiles" |
@@ -340,7 +344,21 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       const matchedOccurrenceCount = matches.reduce((sum,item)=>sum+item.observed.occurrences,0);
       const matchedProfileOccurrenceSupport = matches.reduce((sum,item)=>sum+item.learned.occurrences,0);
       const matchedProfileDocumentSupport = matches.reduce((sum,item)=>sum+item.learned.documentSupport,0);
-      const status: Runtime30Evidence["status"] = matchedFeatureCount > 0 ? "candidate" : "abstained";
+      const candidateSupportRequirementsMet =
+        matchedFeatureCount > 0 &&
+        profile.sourceCount >= DISTRIBUTIONAL_MIN_PROFILE_SOURCES &&
+        matchedProfileDocumentSupport >= DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT &&
+        matchedFeatureCoverage >= DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE;
+      const status: Runtime30Evidence["status"] = candidateSupportRequirementsMet ? "candidate" : "abstained";
+      const abstentionReason = matchedFeatureCount === 0
+        ? "No feature hash matched the selected private corpus profile."
+        : profile.sourceCount < DISTRIBUTIONAL_MIN_PROFILE_SOURCES
+          ? "Distributional evidence requires at least two authorized source works for the exact selected language profile."
+          : matchedProfileDocumentSupport < DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT
+            ? "Matched features do not recur across at least two training documents."
+            : matchedFeatureCoverage < DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
+              ? "Matched feature coverage is below the conservative candidate threshold."
+              : undefined;
       output.push({
         evidenceId: "specialist:distributional:" + layer + ":" + requestSequence,
         engine: "linguistic-specialist",
@@ -358,6 +376,13 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           matchedObservedOccurrences: matchedOccurrenceCount,
           matchedProfileOccurrenceSupport,
           matchedProfileDocumentSupport,
+          profileSourceCount: profile.sourceCount,
+          candidateSupportRequirementsMet,
+          candidateSupportThresholds: Object.freeze({
+            minimumProfileSources: DISTRIBUTIONAL_MIN_PROFILE_SOURCES,
+            minimumMatchedDocumentSupport: DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT,
+            minimumMatchedFeatureCoverage: DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
+          }),
           profileFeatureCount: stored.features.length,
           profileFeatureCapacityReached: stored.featureCapacityReached,
           profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
@@ -386,7 +411,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             : ["checkpoint-sha256:not-supplied"]),
         ],
         uncertainty: "Distributional matches are provisional candidates and must not resolve contradictions or be promoted to reviewed linguistic facts.",
-        ...(matches.length === 0 ? {abstentionReason:"No feature hash matched the selected private corpus profile."} : {}),
+        ...(abstentionReason === undefined ? {} : {abstentionReason}),
       });
     }
     return output;
