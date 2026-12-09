@@ -2,6 +2,7 @@
 /**
  * Production entrypoint: train in a private temporary directory, then persist
  * only authenticated AES-256-GCM envelopes. Plain checkpoints never enter Git.
+ * RUNTIME30-RETRAIN-NEURAL: explicit approved-corpus neural rebuild requested for this main update.
  */
 import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
