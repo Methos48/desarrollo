@@ -45,13 +45,26 @@ async function fakeValidation(options,dependencies){
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
   const perSourceTarget=Math.max(16,Math.min(options.maxCodePoints??4000,Math.ceil(12000/sourcesForLanguage)));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
+  const rawSha256=hash("raw:"+source.sourceId);
+  const sourceVersion=typeof source.sourceCommit==="string"&&typeof source.path==="string"
+   ?"git:"+source.sourceCommit+":"+source.path
+   :Number.isSafeInteger(source.ebookId)
+    ?"project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown")
+    :"sha256:"+rawSha256;
   await dependencies.onAcquiredSample(source,sample,{
-   rawSha256:hash("raw:"+source.sourceId),
+   rawSha256,
    textSha256:hash(sample),
    rawBytes:sample.length*2,
    license:source.workLicense??source.collectionLicense,
    sourceUrl:"https://example.invalid/"+source.sourceId,
    proofUrl:"https://example.invalid/rights/"+source.sourceId,
+   acquiredAtUtc:"2026-12-09T00:00:00.000Z",
+   sourceVersion,
+   sourceCommit:source.sourceCommit??null,
+   sourcePath:source.path??null,
+   sourceEbookId:source.ebookId??null,
+   sourceBlobSha1:source.blobSha??null,
+   sourceBlobSha256:source.blobSha256??null,
    ocr:source.languageBase==="id"?{engine:"test-fixture",unreviewed:true}:null,
    sampledCodePoints:Array.from(sample).length
   });
