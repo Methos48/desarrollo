@@ -237,14 +237,14 @@ function validateCase(item: Runtime30LiveEvaluationCase, ids: Set<string>, train
           !authorization.rightsJurisdiction.trim())) {
       throw new Error("Public-domain evaluation material requires a verified jurisdiction.");
     }
-    if (trainingSources.has(item.sourceId)) {
-      throw new Error("Independent live evaluation source overlaps the training source allowlist.");
-    }
   } else if (item.sourceAuthorization !== undefined) {
     throw new Error("Source authorization is only valid for authorized-external evaluation cases.");
   }
   if (item.sourceId !== undefined && (typeof item.sourceId !== "string" || item.sourceId.trim().length === 0)) {
     throw new Error("Evaluation source IDs must be non-empty when supplied.");
+  }
+  if (item.sourceId !== undefined && trainingSources.has(item.sourceId)) {
+    throw new Error("Independent live evaluation source overlaps the training source allowlist.");
   }
 }
 
@@ -281,6 +281,9 @@ export async function runRuntime30LiveEvaluation(
     throw new RangeError("Live evaluation requires between 1 and 10000 cases.");
   }
   const trainingSources = new Set(options.trainingSourceIds ?? []);
+  if (cases.some(item => item.sourceClass === "authorized-external") && options.trainingSourceIds === undefined) {
+    throw new Error("Independent external evaluation requires the exact training source ID set.");
+  }
   if ([...trainingSources].some(id => typeof id !== "string" || id.trim().length === 0)) {
     throw new Error("Training source IDs must be non-empty strings.");
   }
