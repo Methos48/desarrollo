@@ -88,7 +88,7 @@ jobs:
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1
         run: node --test tests/runtime30-private-training-cycle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs
-      # v3 contains checkpoints trained from the previous 141-source allowlist snapshot; all 141 source versions remain authorized. The current 142-source manifest is applied incrementally: statistical and neural engines learn newly approved source versions, while the nine-layer specialist corpus is rebuilt when the source set expands. Removed or changed prior sources invalidate the old checkpoints. v2 may contain 12 out-of-scope source IDs and must not be reused.
+      # v3 contains checkpoints trained from the previous 142-source allowlist snapshot; all 142 source versions remain authorized. The current 147-source manifest is applied incrementally: statistical and neural engines learn newly approved source versions, while the nine-layer specialist corpus is rebuilt when the source set expands. Removed or changed prior sources invalidate the old checkpoints. v2 may contain 12 out-of-scope source IDs and must not be reused.
       - name: Restore the latest encrypted checkpoint cache (fallback when private storage is unavailable)
         timeout-minutes: 3
         continue-on-error: true

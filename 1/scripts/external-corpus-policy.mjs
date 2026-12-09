@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 142-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 147-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
@@ -52,6 +52,47 @@ const GUTENBERG = new Map([
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
     expectedLanguage:"Danish",authorDeathYear:1931
   }],
+  ["project-gutenberg-da-det-graa-hus-12987", {
+    ebookId:12987,title:"Det graa Hus",author:"Herman Bang",
+    expectedLanguage:"Danish",authorDeathYear:1912,
+    releaseDate:"2004-07-22",
+    lastUpdateDate:"2024-10-28",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1983-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/12987/pg12987.txt"
+  }],
+  ["project-gutenberg-da-stuk-12698", {
+    ebookId:12698,title:"Stuk",author:"Herman Bang",
+    expectedLanguage:"Danish",authorDeathYear:1912,
+    releaseDate:"2004-06-01",
+    lastUpdateDate:"2024-10-28",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1983-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/12698/pg12698.txt"
+  }],
+  ["project-gutenberg-el-erga-poiimata-pez-34169", {
+    ebookId:34169,title:"Έργα Ποιήματα - Πεζά Τόμος Πρώτος",author:"Kostas Krystalles",
+    expectedLanguage:"Greek",authorDeathYear:1894,
+    releaseDate:"2010-10-30",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1965-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/34169/pg34169.txt"
+  }],
+  ["project-gutenberg-el-fthinoporo-20175", {
+    ebookId:20175,title:"Φθινόπωρο",author:"Kostantinos Chatzopoulos",
+    expectedLanguage:"Greek",authorDeathYear:1920,
+    releaseDate:"2006-12-23",
+    lastUpdateDate:"2007-09-11",
+    sourceVariety:"Modern Greek (as identified in the Project Gutenberg credits)",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1991-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/20175/pg20175.txt"
+  }],
+  ["project-gutenberg-no-sult-30027", {
+    ebookId:30027,title:"Sult",author:"Knut Hamsun",
+    expectedLanguage:"Norwegian",authorDeathYear:1952,
+    releaseDate:"2009-09-19",
+    lastUpdateDate:"2024-10-24",
+    sourceVariety:"Historical Bokmål; the transcriber note states pre-reform spelling and conversion of Aa/aa to Å/å",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2023-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/30027/pg30027.txt"
+  }]
 ]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
@@ -71,20 +112,20 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 142 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 147 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 142-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 147-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
 }
 
-/** Block broad legacy adapters; this does not expand the closed 141-source authorization. */
+/** Block broad legacy adapters; this does not expand the closed 147-source authorization. */
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 142 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 147 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector adapter is admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -161,15 +202,31 @@ export function assertApprovedTestValidationSource(source) {
   }
   if (source.sourceType === "project-gutenberg") {
     const approved = GUTENBERG.get(id);
+    const expectedUrl = approved?.sourceUrl ?? (approved ? "https://www.gutenberg.org/cache/epub/" + approved.ebookId +
+      "/pg" + approved.ebookId + ".txt" : null);
+    const expectedAdditional = approved?.additionalRightsEvidence;
+    const actualAdditional = source.additionalRightsEvidence;
+    const additionalRightsMatch = expectedAdditional === undefined
+      ? actualAdditional === undefined
+      : Boolean(actualAdditional) &&
+        actualAdditional.jurisdiction === expectedAdditional.jurisdiction &&
+        actualAdditional.law === expectedAdditional.law &&
+        actualAdditional.article === expectedAdditional.article &&
+        actualAdditional.termYears === expectedAdditional.termYears &&
+        actualAdditional.publicDomainFrom === expectedAdditional.publicDomainFrom &&
+        actualAdditional.proofUrl === expectedAdditional.proofUrl;
     if (!approved || source.ebookId !== approved.ebookId ||
         source.title !== approved.title || source.author !== approved.author ||
         source.expectedLanguage !== approved.expectedLanguage ||
         source.authorDeathYear !== approved.authorDeathYear ||
         source.workLicense !== "Public domain in the USA" ||
         source.rightsJurisdiction !== "United States" ||
-        source.sourceUrl !== (approved.sourceUrl ?? ("https://www.gutenberg.org/cache/epub/" + approved.ebookId +
-          "/pg" + approved.ebookId + ".txt")) ||
-        source.rightsProofUrl !== "https://www.gutenberg.org/ebooks/" + approved.ebookId) {
+        source.sourceUrl !== expectedUrl ||
+        source.rightsProofUrl !== "https://www.gutenberg.org/ebooks/" + approved.ebookId ||
+        (approved.releaseDate !== undefined && source.releaseDate !== approved.releaseDate) ||
+        (approved.lastUpdateDate !== undefined && source.lastUpdateDate !== approved.lastUpdateDate) ||
+        (source.sourceVariety ?? null) !== (approved.sourceVariety ?? null) ||
+        !additionalRightsMatch) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Project Gutenberg source does not match a specifically verified book and rights record.");
     }
     return true;

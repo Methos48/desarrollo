@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-08",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
   "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
-  "sourceRegistryBaselineCommit": "e43948a7fb4f6b6a303d811e8d11056e344cc966",
-  "authorizedSourceCount": 142,
+  "sourceRegistryBaselineCommit": "792b04a46f97bc92bd50c51e80d1afd12ba12b93",
+  "authorizedSourceCount": 147,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -141,11 +141,16 @@
     "mcm-ur--",
     "mcm-vi-l-c-v-n-ti-n",
     "mcm-zh--",
+    "project-gutenberg-da-det-graa-hus-12987",
     "project-gutenberg-da-hans-raaskov-41956",
+    "project-gutenberg-da-stuk-12698",
+    "project-gutenberg-el-erga-poiimata-pez-34169",
+    "project-gutenberg-el-fthinoporo-20175",
     "project-gutenberg-es-don-quijote-2000",
     "project-gutenberg-fr-voyage-centre-terre-4791",
     "project-gutenberg-it-divina-commedia-1012",
     "project-gutenberg-nl-specialiteiten-10664",
+    "project-gutenberg-no-sult-30027",
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-ro-nuvele-64597"
   ]
