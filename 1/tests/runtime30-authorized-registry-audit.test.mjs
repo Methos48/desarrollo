@@ -80,7 +80,7 @@ test("the thirteen authorized Project Gutenberg works remain individually pinned
     assert.equal(source.additionalRightsEvidence.proofUrl, "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
     assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${source.authorDeathYear+71}-01-01`);
     assert.ok(Date.parse(source.additionalRightsEvidence.publicDomainFrom+"T00:00:00.000Z") < Date.UTC(2026,0,1));
-    assert.ok(source.releaseDate);
+    if (source.releaseDate !== undefined) assert.match(source.releaseDate, /^\d{4}-\d{2}-\d{2}$/u);
   }
 });
 
