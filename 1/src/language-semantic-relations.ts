@@ -10,6 +10,7 @@ import {
   verifyLanguageDataPackageAssets,
   MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES
 } from "./language-data-package.js";
+import type { LanguageDataResourceReviewMode } from "./language-data-package.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 import { foldUnicodeCase } from "./unicode-case-fold.js";
 import type { LanguageSyntaxSentenceResult, LanguageSyntaxCandidate } from "./language-syntax.js";
@@ -17,7 +18,7 @@ import type { LanguageMorphologyResult } from "./language-morphology.js";
 
 export const LANGUAGE_SEMANTIC_RELATIONS_ENTRY_SCHEMA_VERSION = "1.0.0" as const;
 export const LANGUAGE_SEMANTIC_RELATIONS_SCHEMA_VERSION = "1.1.0" as const;
-export const LANGUAGE_SEMANTIC_RELATIONS_ENGINE_VERSION = "0.3.0" as const;
+export const LANGUAGE_SEMANTIC_RELATIONS_ENGINE_VERSION = "0.3.1" as const;
 export const MAX_LANGUAGE_SEMANTIC_RELATIONS_ENTRIES = 100_000;
 export const MAX_LANGUAGE_SEMANTIC_RELATIONS_RESOURCE_BYTES = 16 * 1024 * 1024;
 export const MAX_LANGUAGE_SEMANTIC_RELATIONS_PACKAGE_BYTES = 32 * 1024 * 1024;
@@ -52,6 +53,8 @@ export interface LanguageSemanticRelationEntry {
   readonly sourceReference: string;
   readonly reviewEvidenceReference: string;
   readonly reviewerReferences: readonly string[];
+  readonly reviewMode: LanguageDataResourceReviewMode;
+  readonly aiReviewReferences?: readonly string[];
   readonly reviewedAt: string;
 }
 
@@ -341,6 +344,8 @@ function validateRow(
     readonly sourceReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
     readonly languageTag: string;
   },
@@ -394,6 +399,8 @@ function validateRow(
     sourceReference: resource.sourceReference,
     reviewEvidenceReference: resource.reviewEvidenceReference,
     reviewerReferences: Object.freeze([...resource.reviewerReferences]),
+    reviewMode: resource.reviewMode,
+    ...(resource.aiReviewReferences === undefined ? {} : {aiReviewReferences: Object.freeze([...resource.aiReviewReferences])}),
     reviewedAt: resource.reviewedAt
   });
 }
@@ -533,6 +540,11 @@ export async function loadApprovedLanguageSemanticRelationsFromPackage(
           sourceReference: resource.sourceReference,
           reviewEvidenceReference: resource.review.evidenceReference,
           reviewerReferences: resource.review.reviewerReferences,
+          reviewMode: resource.review.mode ?? "human-double",
+          ...(resource.review.aiReview === undefined ? {} : {aiReviewReferences: [
+            resource.review.aiReview.primaryReviewReference,
+            resource.review.aiReview.adversarialReviewReference
+          ]}),
           reviewedAt: resource.review.reviewedAt!,
           languageTag: manifest.baseLanguage
         }, locale.canonicalTag);
@@ -722,6 +734,8 @@ function analyzeFrameCandidate(
       sourceReference: entry.sourceReference,
       reviewEvidenceReference: entry.reviewEvidenceReference,
       reviewerReferences: entry.reviewerReferences,
+      reviewMode: entry.reviewMode,
+      ...(entry.aiReviewReferences === undefined ? {} : {aiReviewReferences: entry.aiReviewReferences}),
       reviewedAt: entry.reviewedAt
     })
   });

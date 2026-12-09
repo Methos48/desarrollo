@@ -240,6 +240,10 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           provenance.add(candidate.provenance.sourceReference);
           provenance.add(candidate.provenance.reviewEvidenceReference);
           provenance.add(candidate.provenance.reviewedAt);
+          if ("reviewMode" in candidate.provenance) provenance.add(candidate.provenance.reviewMode);
+          if ("aiReviewReferences" in candidate.provenance && candidate.provenance.aiReviewReferences !== undefined) {
+            for (const reference of candidate.provenance.aiReviewReferences) provenance.add(reference);
+          }
           for (const reviewer of candidate.provenance.reviewerReferences) provenance.add(reviewer);
         }
         const unavailable = analysis.status === "unavailable";

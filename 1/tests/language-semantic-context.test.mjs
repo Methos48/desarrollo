@@ -9,7 +9,7 @@ import {
   processLanguageDocument
 } from "../dist/index.js";
 
-function makePackage(baseLanguage, rows, reviewStatus = "approved") {
+function makePackage(baseLanguage, rows, reviewStatus = "approved", reviewMode = "human-double") {
   const bytes = new TextEncoder().encode(rows.map(row => JSON.stringify(row)).join("\n") + "\n");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const language = LANGUAGE_CATALOG.find(item => item.tag === baseLanguage);
@@ -47,9 +47,18 @@ function makePackage(baseLanguage, rows, reviewStatus = "approved") {
         privacyStatus: "non-personal",
         review: {
           status: reviewStatus,
-          reviewerReferences: ["synthetic-reviewer-a", "synthetic-reviewer-b"],
+          mode: reviewMode,
+          reviewerReferences: reviewMode === "ai-internal" ? [] : ["synthetic-reviewer-a", "synthetic-reviewer-b"],
           evidenceReference: "synthetic-review-evidence:" + resourceId,
-          reviewedAt: "2026-12-04T12:00:00.000Z"
+          reviewedAt: "2026-12-04T12:00:00.000Z",
+          ...(reviewMode === "ai-internal" ? {aiReview: {
+            schemaVersion: "runtime30-ai-resource-review/1.0.0",
+            policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+            primaryReviewReference: "ai-primary:" + resourceId,
+            adversarialReviewReference: "ai-adversarial:" + resourceId,
+            reviewedResourceSha256: sha256,
+            blockingFindingCount: 0
+          }} : {})
         }
       }]
     }
@@ -83,8 +92,8 @@ const BANK_ROWS = [
   }
 ];
 
-async function loadEnglishBankEntries(rows = BANK_ROWS, reviewStatus = "approved") {
-  const resource = makePackage("en", rows, reviewStatus);
+async function loadEnglishBankEntries(rows = BANK_ROWS, reviewStatus = "approved", reviewMode = "human-double") {
+  const resource = makePackage("en", rows, reviewStatus, reviewMode);
   const loaded = await loadApprovedLanguageSemanticContextFromPackage({
     languageTag: "en",
     manifest: resource.manifest,
@@ -373,6 +382,32 @@ test("the exact locale is enforced and a missing locale resource is unavailable"
   });
   assert.equal(result.status, "unavailable");
   assert.equal(result.warning, "no-approved-semantic-context-resource-for-exact-variant");
+});
+
+test("semantic-context preserves attested AI-internal provenance bound to resource SHA-256", async () => {
+  const {resource, loaded} = await loadEnglishBankEntries(BANK_ROWS, "approved", "ai-internal");
+  assert.equal(loaded.status, "loaded");
+  assert.equal(loaded.entries[0].reviewMode, "ai-internal");
+  assert.deepEqual(loaded.entries[0].aiReviewReferences, [
+    "ai-primary:" + resource.resourceId, "ai-adversarial:" + resource.resourceId
+  ]);
+  const analysis = analyzeLanguageSemanticContext({
+    languageTag: "en", startUtf16: 0, text: "The bank accepted the deposit.", entries: loaded.entries
+  });
+  const occurrence = analysis.occurrences[0];
+  assert.ok(occurrence);
+  assert.equal(occurrence.candidates[0].provenance.reviewMode, "ai-internal");
+  assert.deepEqual(occurrence.candidates[0].provenance.aiReviewReferences, loaded.entries[0].aiReviewReferences);
+});
+
+test("semantic-context rejects an AI review bound to different resource bytes", async () => {
+  const {resource} = await loadEnglishBankEntries(BANK_ROWS, "approved", "ai-internal");
+  const manifest = structuredClone(resource.manifest);
+  manifest.resources[0].review.aiReview.reviewedResourceSha256 = "0".repeat(64);
+  const loaded = await loadApprovedLanguageSemanticContextFromPackage({
+    languageTag: "en", manifest, assets: [{resourceId:resource.resourceId,bytes:resource.bytes}]
+  });
+  assert.equal(loaded.status, "rejected");
 });
 
 test("loader blocks a pending semantic resource", async () => {
