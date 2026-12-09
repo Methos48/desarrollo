@@ -337,11 +337,33 @@ test("consumes private corpus pretraining as provisional distributional evidence
  assert.ok(distributional.every(item=>item.payload.metricDefinitions&&typeof item.payload.metricDefinitions.matchedFeatureCoverage==="string"));
  assert.ok(distributional.every(item=>item.provenance.some(value=>value==="checkpoint-sha256:"+"a".repeat(64))));
  assert.ok(distributional.every(item=>item.score===undefined));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===(item.status==="candidate")));
+ assert.ok(distributional.every(item=>item.payload.profileSourceCount===2));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportThresholds.minimumProfileSources===2));
+});
+
+test("abstains from corpus-derived candidates when the exact language profile has only one source work",async()=>{
+ const text="The quiet cat follows the old road.";
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"single-authorized-source-en",languageTag:"en",text},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text,languageTag:"en",
+  requestedLayers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],
+ });
+ const distributional=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(distributional.length,9);
+ assert.ok(distributional.every(item=>item.status==="abstained"));
+ assert.ok(distributional.every(item=>item.payload.profileSourceCount===1));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===false));
+ assert.ok(distributional.every(item=>/at least two authorized source works/u.test(item.abstentionReason??"")));
 });
 
 test("regional variants use an exact base-language profile, never a sibling regional profile",async()=>{
  const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
-  {sourceId:"authorized-fixture-pt-base",languageTag:"pt",text:"A menina chegou cedo."},
+  {sourceId:"authorized-fixture-pt-base-a",languageTag:"pt",text:"A menina chegou cedo."},
+  {sourceId:"authorized-fixture-pt-base-b",languageTag:"pt",text:"A menina chegou cedo hoje."},
   {sourceId:"authorized-fixture-pt-pt",languageTag:"pt-PT",text:"A rapariga chegou cedo."},
  ]);
  const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
@@ -352,6 +374,8 @@ test("regional variants use an exact base-language profile, never a sibling regi
  assert.equal(signal?.payload.profileResolution,"base-language-fallback");
  assert.equal(signal?.payload.profileLanguageTag,"pt");
  assert.equal(signal?.status,"candidate");
+ assert.equal(signal?.payload.profileSourceCount,2);
+ assert.equal(signal?.payload.candidateSupportRequirementsMet,true);
 });
 
 test("resolves Norwegian Bokmål and Nynorsk aliases to the catalogued Norwegian base profile",async()=>{
