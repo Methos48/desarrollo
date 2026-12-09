@@ -302,9 +302,9 @@ function safeUrl(value){
 function validateRuntime30GutenbergMirrorUrl(sourceUrl){
  safeUrl(sourceUrl);
  const url=new URL(sourceUrl);
- const idPath=url.pathname.match(/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub|cache\\/epub)\\/(\\d+)\\/pg(\\d+)\\.txt$/u);
+ const idPath=url.pathname.match(/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub|cache\/epub)\/(\d+)\/pg(\d+)\.txt$/u);
  if(!idPath||idPath[1]!==idPath[2]||
-    !((url.hostname==="mirror.cs.odu.edu"&&/^\\/(?:gutenberg-epub\\/epub|gutenberg\\/cache\\/epub)\\//u.test(url.pathname))||
+    !((url.hostname==="mirror.cs.odu.edu"&&/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub)\//u.test(url.pathname))||
       (url.hostname==="gutenberg.pglaf.org"&&url.pathname.startsWith("/cache/epub/")))){
   fail("Project Gutenberg curl fallback requires the exact HTTPS text-file path on an approved mirror.","SOURCE_HOST_NOT_ALLOWLISTED");
  }
