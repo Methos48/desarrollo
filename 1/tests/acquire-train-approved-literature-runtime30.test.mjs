@@ -912,6 +912,20 @@ test("retries one transient source failure and accepts it only after a full succ
   assert.deepEqual(events,[{sourceId:"source-recovered",attempt:1,code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}]);
 });
 
+test("preserves a fatal integrity error while another source is waiting for a retry",async()=>{
+  const sources=[
+    {sourceId:"fatal-integrity",languageBase:"en"},
+    {sourceId:"transient-network",languageBase:"es"},
+  ];
+  const result=mapSourcesWithConcurrency(sources,2,async source=>{
+    if(source.sourceId==="fatal-integrity"){
+      await Promise.resolve();
+      throw Object.assign(new Error("approved source hash mismatch"),{code:"SOURCE_HASH_MISMATCH"});
+    }
+    throw Object.assign(new Error("temporary network outage"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+  },undefined,{retryDelayMs:10000});
+  await assert.rejects(()=>result,{code:"SOURCE_HASH_MISMATCH"});
+});
 test("does not retry permanent 404 responses at the source level",async()=>{
   let attempts=0;
   const result=await mapSourcesWithConcurrency([{sourceId:"missing",languageBase:"el"}],1,async()=>{

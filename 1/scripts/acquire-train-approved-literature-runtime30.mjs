@@ -203,7 +203,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       try{retryOptions.onRetry?.(source,sourceRetries,code);}catch{/* Observers cannot change acquisition outcome. */}
       const retryWaitCompleted=await waitForRuntime30SourceRetry(retryDelayMs,controller.signal);
       if(!retryWaitCompleted||signal?.aborted){
-       firstFatalError=abortError();
+       if(firstFatalError===null)firstFatalError=abortError();
        relayCallerAbort();
        return;
       }
@@ -1174,15 +1174,15 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    if(acquired&&typeof acquired==="object")acquired.text="";
    acquired=null;
   }
- },undefined,{
-  maxSourceRetries:1,
+  },undefined,{
+   maxSourceRetries:1,
   retryDelayMs:1500,
   onRetry:(source,retryAttempt,errorCode)=>deps.onProgress?.(Object.freeze({
    event:"source-acquisition-retrying",sourceId:source.sourceId,languageBase:source.languageBase,
    retryAttempt,errorCode
   }))
  });
-for(const languageBase of LANGS){
+  for(const languageBase of LANGS){
   if((sampledCodePointsByLanguage.get(languageBase)??0)<MIN)fail("Combined source text is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
  }
  const sourceOrder=new Map(registry.sources.map((source,index)=>[source.sourceId,index]));
