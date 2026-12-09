@@ -288,7 +288,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/41956",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Danish"
+      "expectedLanguage": "Danish",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "2002-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "da",
@@ -1039,7 +1047,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/2000",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Spanish"
+      "expectedLanguage": "Spanish",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1687-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "fa",
@@ -1259,7 +1275,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/4791",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "French"
+      "expectedLanguage": "French",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1976-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "he",
@@ -1591,7 +1615,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/1012",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Italian"
+      "expectedLanguage": "Italian",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1392-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "ja",
@@ -1893,7 +1925,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/10664",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Dutch"
+      "expectedLanguage": "Dutch",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1958-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "no",
@@ -2227,7 +2267,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/57001",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Portuguese"
+      "expectedLanguage": "Portuguese",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1979-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "ro",
@@ -2267,7 +2315,15 @@
       "rightsProofUrl": "https://www.gutenberg.org/ebooks/64597",
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
-      "expectedLanguage": "Romanian"
+      "expectedLanguage": "Romanian",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1983-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "ro",

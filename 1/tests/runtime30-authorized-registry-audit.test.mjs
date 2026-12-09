@@ -69,15 +69,9 @@ test("the thirteen authorized Project Gutenberg works remain individually pinned
       : `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
     assert.equal(source.rightsProofUrl, `https://www.gutenberg.org/ebooks/${source.ebookId}`);
   }
-  const expanded = registry.sources.filter(source => [
-    "project-gutenberg-da-det-graa-hus-12987",
-    "project-gutenberg-da-stuk-12698",
-    "project-gutenberg-el-erga-poiimata-pez-34169",
-    "project-gutenberg-el-ai-dyo-diathikai-32796",
-    "project-gutenberg-no-sult-30027",
-    "project-gutenberg-ro-povesti-62916"
-  ].includes(source.sourceId));
-  assert.equal(expanded.length, 6);
+  const expanded = registry.sources.filter(source =>
+    source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
+  assert.equal(expanded.length, 13);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");

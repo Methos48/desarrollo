@@ -646,3 +646,30 @@ Las pruebas unitarias del ejecutor usan motores de fixture para verificar el con
 Se incorporó a la allowlist la obra **Povești**, de Ioan Slavici (1848–1925), Project Gutenberg eBook #62916. Su ficha individual identifica el idioma rumano y declara dominio público en EE. UU.; el registro conserva el enlace de derechos del libro, la URL canónica de texto, la fecha de publicación y la última actualización. Para Brasil se registra la Ley 9.610/1998, artículo 41, plazo de 70 años y entrada en dominio público desde 1996-01-01, calculada a partir del fallecimiento del autor. La adquisición automatizada usa el mirror oficial de Gutenberg; la página canónica del libro continúa siendo la prueba bibliográfica y de derechos.
 
 El registro y la instantánea cerrada pasan de **147 a 148 obras autorizadas** y el rumano de 2 a 3 fuentes. Con una obra completa reservada para holdout, quedan potencialmente dos obras distintas disponibles para entrenamiento del especialista, que exige soporte de al menos dos obras. La nueva obra está **registrada y autorizada, pero todavía no se cuenta como descargada, procesada ni entrenada** hasta que el nuevo ciclo privado termine correctamente.
+
+
+## Cierre del primer entrenamiento privado real y hardening de Project Gutenberg — 2026-12-09
+
+### Entrenamiento estadístico, neuronal y especialista completado
+
+El ciclo privado del commit 94fbe4f terminó en success: superó las puertas de auditoría, compilación, regresiones, instalación/verificación OCR, ciclo cifrado de checkpoints, adquisición y entrenamiento, cifrado con round-trip y persistencia del caché privado. El informe de ese ciclo registró:
+
+- Allowlist de 147 obras; 142 adquiridas y validadas; 5 fallos transitorios de red.
+- Holdout independiente de una obra completa por cada idioma (30/30), con 112 obras distintas para entrenamiento y cero solapamientos con el holdout.
+- 688.206 puntos Unicode muestreados; 1.344 documentos de entrenamiento especialista; 1.344 registros estadísticos; 383.790 ejemplos neuronales añadidos.
+- Los tres motores entrenaron: estadístico (perfil de n-gramas), neuronal (predicción del siguiente punto de código) y especialista (perfiles autosupervisados de nueve capas). Se guardaron siete artefactos cifrados; el round-trip se verificó y ningún checkpoint en claro se persistió.
+- Evaluación de identificación de idioma del motor estadístico sobre el holdout: top-1 96,67 % y top-3 recall 100 % en 30 idiomas. Es una prueba de huellas ortográficas/identificación de idioma, no comprensión semántica.
+- El holdout neuronal incluyó 59.547 ejemplos en 30 idiomas, con pérdida logarítmica media 3,6424. La exactitud de siguiente carácter por idioma fue baja y variable; por tanto, no se interpreta como comprensión ni confianza lingüística.
+- El especialista no produjo evidencia supported; sus señales candidate/abstained continúan siendo provisionales. Los idiomas con solo una obra de entrenamiento disponible tras reservar el holdout necesitan más textos independientes.
+
+### Causa y corrección de cinco fallos de adquisición
+
+Los cinco fallos del primer ciclo fueron Project Gutenberg: dos daneses (12987, 12698), dos griegos (34169, 32796) y uno noruego (30027), todos SOURCE_NETWORK_RETRIES_EXHAUSTED. El adaptador consultaba la página web humana de derechos de Gutenberg desde un proceso automatizado, contrario a la política oficial de robots. La corrección deja de consultar esas páginas durante adquisición: descarga por el mirror oficial, valida desde la cabecera del texto el título, autor, idioma, eBook ID y el aviso de redistribución, mantiene la página canónica de derechos como referencia registrada y verifica la ley brasileña en un único documento cacheado. La política oficial pide usar mirrors para descargas automatizadas, no el sitio principal: https://www.gutenberg.org/policy/robot_access.html.
+
+### Evidencia territorial completa para las 13 obras Gutenberg
+
+Todas las 13 obras ahora llevan evidencia individual brasileña vinculada a la Ley 9.610/1998, artículo 41 (70 años tras el fallecimiento). Las fechas publicDomainFrom se calculan como authorDeathYear + 71 y el código contrasta cada fecha con la ley descargada y su SHA-256. Esto no cambia la licencia declarada de cada obra ni su jurisdicción estadounidense registrada; añade la verificación territorial brasileña para su uso desde Brasil.
+
+### Estado de la ampliación
+
+La allowlist cerrada continúa en 148 IDs y 30 idiomas. La obra rumana Povești está registrada y autorizada; los 13 libros Gutenberg tienen evidencia territorial brasileña completa; no se afirmará que todos estén adquiridos hasta el próximo ciclo privado de 148 fuentes, que debe volver a superar las etapas de adquisición, entrenamiento, cifrado y persistencia.

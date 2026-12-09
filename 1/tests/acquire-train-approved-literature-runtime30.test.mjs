@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
+import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+
+const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 
 
-test("all authorized Project Gutenberg works download from the official mirror but retain canonical rights pages",()=>{
+test("all thirteen individually authorized Project Gutenberg works route through the official mirror and have territorial rights",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,12);
+ assert.equal(gutenberg.length,13);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
@@ -18,6 +21,41 @@ test("all authorized Project Gutenberg works download from the official mirror b
  assert.throws(()=>resolveRuntime30GutenbergMirrorUrl({
   sourceType:"project-gutenberg",ebookId:34169,sourceUrl:"https://example.invalid/book.txt",
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("mirrored Project Gutenberg text must prove pinned title, author, language, eBook ID and redistribution notice",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-povesti-62916");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of Povești",
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org. If you are not located in the United States,",
+  "you will have to check the laws of the country where you are located",
+  "before using this eBook.",
+  "",
+  "Title: Povești",
+  "",
+  "Author: Ioan Slavici",
+  "",
+  "Release date: August 12, 2020 [eBook #62916]",
+  "",
+  "Language: Romanian",
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POVEȘTI ***",
+  "",
+  "POVEȘTI"
+ ].join("\n");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,header),{
+  title:"Povești",author:"Ioan Slavici",language:"Romanian",ebookId:62916
+ });
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader({...source,author:"Another Author"},header),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader({...source,expectedLanguage:"Greek"},header),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,header.replace("eBook #62916","eBook #1")),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,header.replace("Project Gutenberg License","unverified license")),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
 test("official Project Gutenberg mirror host passes the HTTPS source gate",async()=>{

@@ -63,6 +63,22 @@ test("external model/profile training and generic corpus operations fail closed"
   }
 });
 
+test("every authorized Project Gutenberg work carries item-specific Brazil public-domain evidence",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const books=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
+ assert.equal(books.length,13);
+ for(const source of books){
+  const evidence=source.additionalRightsEvidence;
+  assert.ok(evidence,source.sourceId);
+  assert.equal(evidence.jurisdiction,"Brazil",source.sourceId);
+  assert.equal(evidence.law,"Lei 9.610/1998",source.sourceId);
+  assert.equal(evidence.article,41,source.sourceId);
+  assert.equal(evidence.termYears,70,source.sourceId);
+  assert.equal(evidence.publicDomainFrom,source.authorDeathYear+71+"-01-01",source.sourceId);
+  assert.equal(evidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",source.sourceId);
+ }
+});
+
 test("the closed training registry contains only the exact 148 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];

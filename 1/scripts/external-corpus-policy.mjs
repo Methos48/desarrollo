@@ -26,27 +26,33 @@ const GUTENBERG = new Map([
   ["project-gutenberg-fr-voyage-centre-terre-4791", {
     ebookId:4791,title:"Voyage au Centre de la Terre",author:"Jules Verne",
     expectedLanguage:"French",authorDeathYear:1905,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1976-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/ebooks/4791.txt.utf-8"
   }],
   ["project-gutenberg-es-don-quijote-2000", {
     ebookId:2000,title:"Don Quijote",author:"Miguel de Cervantes Saavedra",
-    expectedLanguage:"Spanish",authorDeathYear:1616
+    expectedLanguage:"Spanish",authorDeathYear:1616,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1687-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-pt-papeis-avulsos-57001", {
     ebookId:57001,title:"Papeis Avulsos",author:"Machado de Assis",
-    expectedLanguage:"Portuguese",authorDeathYear:1908
+    expectedLanguage:"Portuguese",authorDeathYear:1908,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1979-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-it-divina-commedia-1012", {
     ebookId:1012,title:"La Divina Commedia di Dante",author:"Dante Alighieri",
-    expectedLanguage:"Italian",authorDeathYear:1321
+    expectedLanguage:"Italian",authorDeathYear:1321,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1392-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-nl-specialiteiten-10664", {
     ebookId:10664,title:"Specialiteiten",author:"Multatuli",
-    expectedLanguage:"Dutch",authorDeathYear:1887
+    expectedLanguage:"Dutch",authorDeathYear:1887,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1958-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-ro-nuvele-64597", {
     ebookId:64597,title:"Nuvele",author:"Ion Luca Caragiale",
-    expectedLanguage:"Romanian",authorDeathYear:1912
+    expectedLanguage:"Romanian",authorDeathYear:1912,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1983-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-ro-povesti-62916", {
     ebookId:62916,title:"Povești",author:"Ioan Slavici",
@@ -58,7 +64,8 @@ const GUTENBERG = new Map([
   }],
   ["project-gutenberg-da-hans-raaskov-41956", {
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
-    expectedLanguage:"Danish",authorDeathYear:1931
+    expectedLanguage:"Danish",authorDeathYear:1931,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2002-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-da-det-graa-hus-12987", {
     ebookId:12987,title:"Det graa Hus",author:"Herman Bang",

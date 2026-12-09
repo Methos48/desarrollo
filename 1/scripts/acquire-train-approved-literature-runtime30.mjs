@@ -226,6 +226,30 @@ export function resolveRuntime30GutenbergMirrorUrl(source){
  // books whose canonical website URL uses the human-facing .txt.utf-8 endpoint.
  return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
+export function verifyRuntime30GutenbergTextHeader(source,text){
+ if(!source||source.sourceType!=="project-gutenberg"||typeof text!=="string"){
+  fail("Project Gutenberg header validation requires a pinned source and text.","SOURCE_METADATA_MISMATCH");
+ }
+ const start=/\*{3}\s*START OF (?:THE )?PROJECT GUTENBERG EBOOK/iu.exec(text);
+ if(!start||start.index>40000)fail("Project Gutenberg start marker is missing from the bounded metadata header.","SOURCE_FORMAT_INVALID");
+ const header=text.slice(0,start.index);
+ const field=name=>new RegExp("^"+name+":\\s*(.+)$","imu").exec(header)?.[1]?.trim()??"";
+ const title=field("Title"),author=field("Author"),language=field("Language");
+ const ebookNumber=/\[eBook\s*#(\d+)\]/iu.exec(header)?.[1]??"";
+ const normalize=value=>String(value).normalize("NFC").replace(/\s+/gu," ").trim().toLocaleLowerCase("und");
+ if(normalize(title)!==normalize(source.title)||
+    !authorIdentityMatches(author,source.author)||
+    normalize(language)!==normalize(source.expectedLanguage)||
+    Number(ebookNumber)!==source.ebookId){
+  fail("Mirrored Project Gutenberg text header does not match the exact authorized title, author, language and ebook ID.","SOURCE_METADATA_MISMATCH");
+ }
+ if(!/This eBook is for the use of anyone anywhere in the United States/iu.test(header)||
+    !/Project Gutenberg License/iu.test(header)){
+  fail("Mirrored Project Gutenberg text is missing the expected rights/redistribution notice.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({title,author,language,ebookId:Number(ebookNumber)});
+}
+
 function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
  if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
@@ -613,31 +637,30 @@ async function acquireGutenberg(source,deps){
 }
 async function acquireGutenbergInSequence(source,deps){
  assertApprovedTestValidationSource(source);
- const rights=await getText(source.rightsProofUrl,source.sourceId+" rights",1500000,deps),proof=htmlText(rights.text);
- if(!proof.includes(source.title)||!authorIdentityMatches(proof,source.author)||!proof.includes(source.expectedLanguage)||!/Public domain in the USA/iu.test(proof))fail("Project Gutenberg rights page is insufficient for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
- let additionalRightsEvidence=null;
- if(source.additionalRightsEvidence){
-  const evidence=source.additionalRightsEvidence;
-  const law=await getCachedBrazilianRightsProof(source,deps);
-  const statute=htmlText(law.text);
-  const expectedPublicDomainFrom=String(source.authorDeathYear+71)+"-01-01";
-  const publicDomainFrom=Date.parse(evidence.publicDomainFrom+"T00:00:00.000Z");
-  if(!/Art\.\s*41/iu.test(statute)||!/setenta\s+anos/iu.test(statute)||!/falecimento/iu.test(statute)||
-     evidence.jurisdiction!=="Brazil"||evidence.law!=="Lei 9.610/1998"||evidence.article!==41||
-     evidence.termYears!==70||evidence.publicDomainFrom!==expectedPublicDomainFrom||
-     !Number.isFinite(publicDomainFrom)||publicDomainFrom>Date.now()){
-   fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
-  }
-  additionalRightsEvidence={...evidence,proofSha256:hash(law.bytes)};
+ if(!source.additionalRightsEvidence){
+  fail("Project Gutenberg source is missing the verified Brazilian territorial rights record.","SOURCE_LICENSE_UNVERIFIED");
  }
- // Project Gutenberg asks automated clients to use its official mirrors.
-  // The canonical ebook page above remains the source of rights/work verification.
-  const mirrorSourceUrl=resolveRuntime30GutenbergMirrorUrl(source);
-  const file=await getText(mirrorSourceUrl,source.sourceId,12*1024*1024,deps),text=stripProjectGutenberg(file.text);
+ const evidence=source.additionalRightsEvidence;
+ const law=await getCachedBrazilianRightsProof(source,deps);
+ const statute=htmlText(law.text);
+ const expectedPublicDomainFrom=String(source.authorDeathYear+71)+"-01-01";
+ const publicDomainFrom=Date.parse(evidence.publicDomainFrom+"T00:00:00.000Z");
+ if(!/Art\.\s*41/iu.test(statute)||!/setenta\s+anos/iu.test(statute)||!/falecimento/iu.test(statute)||
+    evidence.jurisdiction!=="Brazil"||evidence.law!=="Lei 9.610/1998"||evidence.article!==41||
+    evidence.termYears!==70||evidence.publicDomainFrom!==expectedPublicDomainFrom||
+    !Number.isFinite(publicDomainFrom)||publicDomainFrom>Date.now()||
+    evidence.proofUrl!=="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"){
+  fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const mirrorSourceUrl=resolveRuntime30GutenbergMirrorUrl(source);
+ const file=await getText(mirrorSourceUrl,source.sourceId,12*1024*1024,deps);
+ verifyRuntime30GutenbergTextHeader(source,file.text);
+ const text=stripProjectGutenberg(file.text);
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:"Public domain in the USA",sourceUrl:mirrorSourceUrl,proofUrl:source.rightsProofUrl,
-  additionalRightsEvidence,acquiredAtUtc:new Date().toISOString(),ocr:null
+  additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes)},
+  acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
 async function acquireIndonesian(source,deps){
