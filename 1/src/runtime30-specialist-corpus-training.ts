@@ -10,7 +10,7 @@ import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.6.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.7.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
