@@ -109,7 +109,12 @@ jobs:
           RUNTIME30_FORCE_NEURAL_RETRAIN: ${{ inputs.force_neural_retrain || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') }}
           RUNTIME30_FORCE_FULL_RETRAIN: ${{ inputs.force_full_retrain || (github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN')) }}
         # Use the default 20k per base language on automatic main pushes for a fast, resumable first pass (600k sampled code points total). Larger 60k/120k passes remain available by manual dispatch after the first checkpoint is verified.
-        run: node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }}
+        run: |
+          set -euo pipefail
+          result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
+          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '20000' }} | tee "$result_file"
+          node scripts/write-runtime30-training-summary.mjs --input="$result_file" --summary="$GITHUB_STEP_SUMMARY"
+          rm -f "$result_file"
       - name: Persist encrypted checkpoint cache for the next training cycle
         if: success()
         uses: actions/cache/save@v6.1.0
