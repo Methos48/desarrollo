@@ -58,8 +58,7 @@ test("the thirteen authorized Project Gutenberg works remain individually pinned
     "project-gutenberg-da-stuk-12698",
     "project-gutenberg-el-erga-poiimata-pez-34169",
     "project-gutenberg-el-ai-dyo-diathikai-32796",
-    "project-gutenberg-no-sult-30027",
-    "project-gutenberg-ro-povesti-62916"
+    "project-gutenberg-no-sult-30027"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
   for (const source of registry.sources.filter(item => item.sourceType === "project-gutenberg")) {
@@ -75,7 +74,8 @@ test("the thirteen authorized Project Gutenberg works remain individually pinned
     "project-gutenberg-da-stuk-12698",
     "project-gutenberg-el-erga-poiimata-pez-34169",
     "project-gutenberg-el-ai-dyo-diathikai-32796",
-    "project-gutenberg-no-sult-30027"
+    "project-gutenberg-no-sult-30027",
+    "project-gutenberg-ro-povesti-62916"
   ].includes(source.sourceId));
   assert.equal(expanded.length, 6);
   for (const source of expanded) {
