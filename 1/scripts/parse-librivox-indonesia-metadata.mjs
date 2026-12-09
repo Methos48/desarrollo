@@ -2,6 +2,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ROWS = 20_000;
 const LANGUAGE_DIRECTORIES = Object.freeze({
   ace: new Set(["ace","acehnese"]),
+  bal: new Set(["bal","balinese"]),
   ban: new Set(["bal","balinese"]),
   bug: new Set(["bug","buginese"]),
   ind: new Set(["ind","indonesian"]),
@@ -87,9 +88,12 @@ export function parseRuntime30LibriVoxIndonesiaMetadata(value) {
     const language = languageRaw.trim().toLowerCase();
     if (!ALLOWED_LANGUAGES.has(language)) invalid("Metadata CSV contains an unrecognized language code.", "LIBRIVOX_LANGUAGE_INVALID");
     languageRowCounts[language] = (languageRowCounts[language] ?? 0) + 1;
-    const directory = validateRelativeAudioPath(audioPath);
-    if (!LANGUAGE_DIRECTORIES[language].has(directory)) invalid("Declared language does not match the metadata audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
+    // The authorization scope is Indonesian transcripts only. Rows for the
+    // other six dataset languages are counted by label and discarded before
+    // their paths or transcript values are inspected.
     if (language !== "ind") continue;
+    const directory = validateRelativeAudioPath(audioPath);
+    if (!LANGUAGE_DIRECTORIES.ind.has(directory)) invalid("Indonesian language label does not match the audio directory.", "LIBRIVOX_LANGUAGE_PATH_MISMATCH");
     if (seen.has(audioPath)) invalid("Metadata CSV contains a duplicate Indonesian audio path.", "LIBRIVOX_DUPLICATE_FILE");
     seen.add(audioPath);
     const transcript = sentence.trim();
