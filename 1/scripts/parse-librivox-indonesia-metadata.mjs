@@ -57,7 +57,11 @@ function validateRelativeAudioPath(value) {
     invalid("LibriVox metadata path is not a safe relative audio path.", "LIBRIVOX_PATH_INVALID");
   }
   const hasArchivePrefix = parts[0].toLowerCase() === "librivox-indonesia";
-  const directoryIndex = hasArchivePrefix ? 1 : 0;
+  let directoryIndex = hasArchivePrefix ? 1 : 0;
+  // The pinned source is metadata_train.csv.gz, whose paths are relative to
+  // the training split and therefore begin with the exact "train/" prefix.
+  // Accept that one partition only; validation/test folders remain rejected.
+  if (parts[directoryIndex]?.toLowerCase() === "train") directoryIndex++;
   if (parts.length < directoryIndex + 2) {
     invalid("LibriVox metadata path is missing its language directory or audio filename.", "LIBRIVOX_PATH_INVALID");
   }
