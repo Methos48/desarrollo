@@ -19,7 +19,7 @@ import {
 } from "./language-punctuation-policy.js";
 
 export const LANGUAGE_SEGMENTATION_SCHEMA_VERSION = "1.1.0" as const;
-export const LANGUAGE_SEGMENTATION_ENGINE_VERSION = "0.4.12" as const;
+export const LANGUAGE_SEGMENTATION_ENGINE_VERSION = "0.4.13" as const;
 export const DEFAULT_LANGUAGE_SEGMENTATION_TEXT_UNITS = 256 * 1024;
 export const MAX_LANGUAGE_SEGMENTATION_TEXT_UNITS = 1024 * 1024;
 export const DEFAULT_LANGUAGE_SEGMENTATION_SEGMENTS = 50_000;
@@ -36,7 +36,7 @@ export interface LanguageSegmentationInput {
   readonly startUtf16: number; readonly documentTextLengthUtf16?: number; readonly text: string;
   readonly granularity: LanguageSegmentationGranularity; readonly languageTag?: string;
   readonly languageSpans?: readonly LanguageSegmentationSpan[]; readonly limits?: LanguageSegmentationLimits;
-  /** Optional first-party lexicon; every entry must have two native-speaker approvals and provenance. */
+  /** Optional first-party lexicon; each row must carry a complete human-double or AI-internal review receipt. Package loaders bind AI receipts to the exact resource SHA-256. */
   readonly approvedLexiconEntries?: readonly LanguageLexiconJsonlEntry[];
 }
 export interface LanguageSegmentationPiece {
@@ -238,7 +238,9 @@ function isDeeplyFrozenLexiconInput(value: readonly unknown[]): boolean {
   const deeplyFrozen = Object.isFrozen(value) && value.every(raw =>
     isObj(raw) && Object.isFrozen(raw) &&
     (raw.reviewerReferences === undefined ||
-      (Array.isArray(raw.reviewerReferences) && Object.isFrozen(raw.reviewerReferences)))
+      (Array.isArray(raw.reviewerReferences) && Object.isFrozen(raw.reviewerReferences))) &&
+    (raw.aiReviewReferences === undefined ||
+      (Array.isArray(raw.aiReviewReferences) && Object.isFrozen(raw.aiReviewReferences)))
   );
   if (deeplyFrozen) IMMUTABLE_LEXICON_INPUTS.add(value as object);
   return deeplyFrozen;
@@ -275,7 +277,8 @@ function parseApprovedLexiconEntries(
   const allowedFields = [
     "schemaVersion", "entryId", "conceptId", "languageTag", "variantTag", "lemma",
     "partOfSpeech", "glossEs", "definitionEs", "semanticScopeEs", "authorship",
-    "sourcePolicy", "reviewStatus", "reviewerReferences", "reviewEvidenceReference", "reviewedAt"
+    "sourcePolicy", "reviewStatus", "reviewerReferences", "aiReviewReferences",
+    "reviewEvidenceReference", "reviewedAt"
   ] as const;
   const entryIds = new Set<string>();
   const concepts = new Set<string>();
@@ -296,9 +299,10 @@ function parseApprovedLexiconEntries(
         (raw.semanticScopeEs !== undefined && !validLexiconLabel(raw.semanticScopeEs, 4096)) ||
         typeof raw.authorship !== "string" || !APPROVED_LEXICON_AUTHORS.has(raw.authorship) ||
         raw.sourcePolicy !== "no-third-party-dataset-used" ||
-        raw.reviewStatus !== "approved-native-speaker-review") {
+        (raw.reviewStatus !== "approved-native-speaker-review" &&
+          raw.reviewStatus !== "approved-ai-internal-review")) {
       return fail("rejected", "invalid-approved-lexicon-entry",
-        "Cada entrada léxica debe ser propia, válida y estar aprobada por hablantes nativos.", granularity);
+        "Cada entrada debe ser propia, válida y tener aprobación humana doble o IA interna.", granularity);
     }
 
     const expectedBaseLanguage = scopeBases.get(raw.variantTag);
@@ -307,20 +311,42 @@ function parseApprovedLexiconEntries(
         "El idioma y la variante de cada entrada deben coincidir exactamente con una franja declarada.", granularity);
     }
 
-    const reviewers = raw.reviewerReferences;
-    if (!Array.isArray(reviewers) || reviewers.length < 2 ||
-        !reviewers.every((reviewer) => validLexiconLabel(reviewer, 128)) ||
-        new Set(reviewers).size !== reviewers.length ||
-        !validLexiconLabel(raw.reviewEvidenceReference, 256) ||
-        !validLexiconLabel(raw.reviewedAt, 32) ||
-        !APPROVED_LEXICON_UTC.test(raw.reviewedAt)) {
+    const reviewEvidenceReference = raw.reviewEvidenceReference;
+    const reviewedAt = raw.reviewedAt;
+    if (!validLexiconLabel(reviewEvidenceReference, 256) ||
+        !validLexiconLabel(reviewedAt, 32) ||
+        !APPROVED_LEXICON_UTC.test(reviewedAt)) {
       return fail("rejected", "approved-lexicon-review-evidence-incomplete",
-        "La aprobación requiere dos revisores distintos, evidencia y fecha UTC válida.", granularity);
+        "La aprobación requiere evidencia y fecha UTC válida.", granularity);
     }
-    const reviewedAt = Date.parse(raw.reviewedAt);
-    if (!Number.isFinite(reviewedAt) || new Date(reviewedAt).toISOString() !== raw.reviewedAt) {
+    const reviewedTimestamp = Date.parse(reviewedAt);
+    if (!Number.isFinite(reviewedTimestamp) || new Date(reviewedTimestamp).toISOString() !== reviewedAt) {
       return fail("rejected", "approved-lexicon-review-date-invalid",
         "La fecha de revisión no es una fecha UTC canónica.", granularity);
+    }
+
+    let reviewers: readonly string[] | undefined;
+    let aiReviewReferences: readonly string[] | undefined;
+    if (raw.reviewStatus === "approved-native-speaker-review") {
+      const value = raw.reviewerReferences;
+      if (!Array.isArray(value) || value.length < 2 ||
+          !value.every((reviewer) => validLexiconLabel(reviewer, 128)) ||
+          new Set(value).size !== value.length ||
+          raw.aiReviewReferences !== undefined) {
+        return fail("rejected", "approved-lexicon-review-evidence-incomplete",
+          "La aprobación humana requiere dos revisores distintos y no admite referencias IA.", granularity);
+      }
+      reviewers = value as string[];
+    } else {
+      const value = raw.aiReviewReferences;
+      if (raw.reviewerReferences !== undefined ||
+          !Array.isArray(value) || value.length !== 2 ||
+          !value.every((reference) => validLexiconLabel(reference, 256)) ||
+          new Set(value).size !== 2) {
+        return fail("rejected", "approved-lexicon-ai-review-evidence-incomplete",
+          "La aprobación IA requiere dos referencias distintas y no admite revisores humanos.", granularity);
+      }
+      aiReviewReferences = value as string[];
     }
 
     const lemmaKey = raw.variantTag + "\u0000" + normalizeApprovedLexiconMatch(raw.lemma, expectedBaseLanguage);
@@ -351,10 +377,11 @@ function parseApprovedLexiconEntries(
       ...(raw.semanticScopeEs === undefined ? {} : { semanticScopeEs: raw.semanticScopeEs }),
       authorship: raw.authorship,
       sourcePolicy: "no-third-party-dataset-used",
-      reviewStatus: "approved-native-speaker-review",
-      reviewerReferences: Object.freeze([...reviewers]),
-      reviewEvidenceReference: raw.reviewEvidenceReference,
-      reviewedAt: raw.reviewedAt
+      reviewStatus: raw.reviewStatus as LanguageLexiconJsonlEntry["reviewStatus"],
+      ...(reviewers === undefined ? {} : { reviewerReferences: Object.freeze([...reviewers]) }),
+      ...(aiReviewReferences === undefined ? {} : { aiReviewReferences: Object.freeze([...aiReviewReferences]) }),
+      reviewEvidenceReference,
+      reviewedAt
     }));
   }
   const frozenEntries = Object.freeze(entries);

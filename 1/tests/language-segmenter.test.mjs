@@ -83,7 +83,7 @@ test("sin léxico aprobado, zh/ja/th conservan secuencias como other y devuelven
         granularity: "word"
       }));
       assert.equal(result.engineVersion, LANGUAGE_SEGMENTATION_ENGINE_VERSION);
-      assert.equal(result.engineVersion, "0.4.12");
+      assert.equal(result.engineVersion, "0.4.13");
       assert.equal(result.status, "partial", sample.languageTag + ": no lexical boundaries guessed");
       assert.equal(result.lexicalCoverage.status, "unclassified", sample.languageTag);
       assert.equal(result.segmenter, "project-owned", sample.languageTag + ": host segmenter not used");
@@ -731,6 +731,21 @@ function approvedLexiconEntry({ languageTag, variantTag, lemma, id }) {
     reviewedAt: "2026-12-03T00:00:00.000Z"
   };
 }
+function approvedAiInternalLexiconEntry({ languageTag, variantTag, lemma, id }) {
+  const entry = approvedLexiconEntry({ languageTag, variantTag, lemma, id });
+  const {
+    reviewerReferences: _reviewerReferences,
+    ...withoutHumanReviewers
+  } = entry;
+  return {
+    ...withoutHumanReviewers,
+    reviewStatus: "approved-ai-internal-review",
+    aiReviewReferences: [
+      "ai-primary-review:" + id,
+      "ai-adversarial-review:" + id
+    ]
+  };
+}
 
 test("léxico aprobado sustituye ICU para chino con coincidencia máxima y offsets originales", () => {
   const text = "🙂我喜欢人工智能。";
@@ -763,6 +778,64 @@ test("léxico aprobado sustituye ICU para chino con coincidencia máxima y offse
   assert.equal(expectedStart, startUtf16 + text.length);
   assert.ok(result.warnings.some(warning => warning.includes("coincidencia máxima")));
   assert.ok(result.limitations.some(limitation => limitation.includes("secuencias no cubiertas")));
+});
+
+test("el segmentador admite recibos IA internos completos en léxicos aprobados", () => {
+  const text = "我喜欢人工智能。";
+  const entries = [
+    approvedAiInternalLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "我", id: "zh-ai-wo" }),
+    approvedAiInternalLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "喜欢", id: "zh-ai-xihuan" }),
+    approvedAiInternalLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "人工智能", id: "zh-ai-core" })
+  ];
+  const result = segmentLanguageText(base({ text, languageTag: "zh-Hans", approvedLexiconEntries: entries }));
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.segments.filter(piece => piece.kind === "word").map(piece => piece.text),
+    ["我", "喜欢", "人工智能"]);
+  assert.ok(result.segments.every(piece => piece.text === text.slice(
+    piece.startUtf16, piece.endUtf16
+  )));
+  assert.equal(result.lexicalCoverage.strategy, "approved-first-party-lexicon");
+  assert.equal(result.lexicalCoverage.approvedLexiconEntryCount, 3);
+});
+
+test("el segmentador rechaza recibos IA incompletos, duplicados o mezclados con revisores humanos", () => {
+  const valid = approvedAiInternalLexiconEntry({
+    languageTag: "zh", variantTag: "zh-Hans", lemma: "我", id: "zh-ai-invalid"
+  });
+  const missingReferences = { ...valid, aiReviewReferences: undefined };
+  const duplicateReferences = { ...valid, aiReviewReferences: ["same-review", "same-review"] };
+  const mixedHumanReviewers = { ...valid, reviewerReferences: ["reviewer-a", "reviewer-b"] };
+  const tooManyReferences = { ...valid, aiReviewReferences: ["primary", "adversarial", "third"] };
+  const missingEvidence = { ...valid, reviewEvidenceReference: "" };
+  const invalidDate = { ...valid, reviewedAt: "2026-99-99T00:00:00.000Z" };
+  for (const entry of [
+    missingReferences, duplicateReferences, mixedHumanReviewers,
+    tooManyReferences, missingEvidence, invalidDate
+  ]) {
+    const result = segmentLanguageText(base({
+      text: "我", languageTag: "zh-Hans", approvedLexiconEntries: [entry]
+    }));
+    assert.equal(result.status, "rejected");
+    assert.ok(result.error.code.startsWith("invalid-approved-lexicon") ||
+      result.error.code.startsWith("approved-lexicon"));
+  }
+});
+
+test("las referencias IA mutables no se consideran profundamente congeladas para la caché", () => {
+  const references = ["ai-primary", "ai-adversarial"];
+  const entry = Object.freeze({
+    ...approvedAiInternalLexiconEntry({
+      languageTag: "zh", variantTag: "zh-Hans", lemma: "我", id: "zh-ai-cache"
+    }),
+    aiReviewReferences: references
+  });
+  const entries = Object.freeze([entry]);
+  const input = base({ text: "我", languageTag: "zh-Hans", approvedLexiconEntries: entries });
+  assert.equal(segmentLanguageText(input).status, "complete");
+  references[1] = references[0];
+  const afterMutation = segmentLanguageText(input);
+  assert.equal(afterMutation.status, "rejected");
+  assert.equal(afterMutation.error.code, "approved-lexicon-ai-review-evidence-incomplete");
 });
 
 test("léxico aprobado admite japonés y tailandés con variantes explícitas", () => {
@@ -861,7 +934,7 @@ test("sin léxico aprobado, vietnamita conserva sílabas como other y devuelve p
     const text = "Tôi là sinh viên.";
     const result = segmentLanguageText(base({ text, languageTag: "vi-VN" }));
     assert.equal(result.status, "partial");
-    assert.equal(result.engineVersion, "0.4.12");
+    assert.equal(result.engineVersion, "0.4.13");
     assert.equal(result.segmenter, "project-owned");
     assert.equal(result.segments.some(piece => piece.kind === "word"), false);
     assert.ok(result.segments.some(piece => piece.kind === "other"));
