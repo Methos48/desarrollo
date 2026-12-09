@@ -1158,6 +1158,8 @@ export function analyzeLanguageSyntax(input: unknown): LanguageSyntaxResult {
         sourceReference: entry.sourceReference,
         reviewEvidenceReference: entry.reviewEvidenceReference,
         reviewerReferences: entry.reviewerReferences,
+        ...(entry.reviewMode === undefined ? {} : {reviewMode: entry.reviewMode}),
+        ...(entry.aiReviewReferences === undefined ? {} : {aiReviewReferences: entry.aiReviewReferences}),
         reviewedAt: entry.reviewedAt,
         resourceSha256: entry.resourceSha256
       })
