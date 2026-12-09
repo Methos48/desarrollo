@@ -1204,3 +1204,39 @@ test("equally optimal dictionary boundary paths remain explicitly ambiguous", as
   assert.ok(analysis.warnings.includes("dictionary-segmentation-has-equally-optimal-boundary-paths"));
   assert.deepEqual(analysis.tokens.map(token => token.surfaceForm), ["研究生", "命"]);
 });
+
+
+test("loads morphology resources through hash-bound internal AI review without inventing human reviewers", async () => {
+  const pkg = makePackage("en", [makeRow("en", "lantern", { lemma: "lantern" })]);
+  const resource = pkg.manifest.resources[0];
+  resource.review = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: "ai-review:morphology:en:primary-and-adversarial",
+    reviewedAt: "2026-12-08T12:00:00.000Z",
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: "ai-primary:morphology:en:001",
+      adversarialReviewReference: "ai-adversarial:morphology:en:001",
+      reviewedResourceSha256: resource.sha256,
+      blockingFindingCount: 0
+    }
+  };
+  const loaded = await loadApprovedLanguageMorphologyFromPackage({
+    languageTag: "en",
+    manifest: pkg.manifest,
+    assets: [{resourceId: pkg.resourceId, bytes: pkg.bytes}]
+  });
+  assert.equal(loaded.status, "loaded");
+  assert.equal(loaded.entries[0].reviewMode, "ai-internal");
+  assert.deepEqual(loaded.entries[0].reviewerReferences, []);
+  assert.deepEqual(loaded.entries[0].aiReviewReferences, [
+    "ai-primary:morphology:en:001",
+    "ai-adversarial:morphology:en:001"
+  ]);
+  const result = runDocument("en", "lantern", loaded.entries);
+  assert.equal(result.morphologyProfiles[0].analysis.status, "complete");
+  assert.equal(result.morphologyProfiles[0].analysis.tokens[0].candidates[0].provenance[0].reviewMode, "ai-internal");
+});
