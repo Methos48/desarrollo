@@ -9,7 +9,8 @@ import {
   validateLanguageDataPackageManifest,
   verifyLanguageDataPackageAssets,
   type LanguageDataPackageIntegritySuccess,
-  type LanguageDataPackageResource
+  type LanguageDataPackageResource,
+  type LanguageDataResourceReviewMode
 } from "./language-data-package.js";
 import {
   validateLanguageLexiconCollection,
@@ -41,6 +42,7 @@ export interface ApprovedLanguageLexiconPackageLoaded {
   readonly packageId: string;
   readonly baseLanguage: string;
   readonly languageTag: string;
+  readonly reviewMode: LanguageDataResourceReviewMode;
   readonly entryCount: number;
   readonly resourceIds: readonly string[];
   readonly resourceIntegrity: LanguageDataPackageIntegritySuccess["resources"];
@@ -165,7 +167,7 @@ async function loadApprovedLanguageLexiconFromPackageUnchecked(
   const pendingResource = resources.find(resource => resource.review.status !== "approved");
   if (pendingResource !== undefined) {
     return blocked("pending", "lexicon-resource-review-pending",
-      "El recurso léxico aún no tiene aprobación humana doble; no se entregan entradas al runtime.",
+      "El recurso léxico todavía no tiene un estado de revisión aprobado; no se entregan entradas al runtime.",
       resolved.canonicalTag, manifest.packageId, manifest.baseLanguage, pendingResource.resourceId);
   }
 
@@ -269,7 +271,30 @@ async function loadApprovedLanguageLexiconFromPackageUnchecked(
     }
     if (parsed.reviewStatus !== "approved") {
       return blocked("pending", "lexicon-row-review-pending",
-        "El recurso tiene filas sin doble aprobación lingüística; no se entregan entradas parciales.",
+        "El recurso tiene filas sin aprobación completa; no se entregan entradas parciales.",
+        resolved.canonicalTag, manifest.packageId, manifest.baseLanguage, resource.resourceId);
+    }
+    const reviewMode = resource.review.mode ?? "human-double";
+    if (reviewMode === "ai-internal") {
+      const attestation = resource.review.aiReview;
+      const rowsMatchResource = attestation !== undefined && parsed.entries.every(entry =>
+        entry.reviewStatus === "approved-ai-internal-review" &&
+        entry.reviewerReferences === undefined &&
+        entry.reviewEvidenceReference === resource.review.evidenceReference &&
+        entry.reviewedAt === resource.review.reviewedAt &&
+        entry.aiReviewReferences !== undefined &&
+        entry.aiReviewReferences.length === 2 &&
+        entry.aiReviewReferences[0] === attestation.primaryReviewReference &&
+        entry.aiReviewReferences[1] === attestation.adversarialReviewReference
+      );
+      if (!rowsMatchResource) {
+        return blocked("rejected", "lexicon-ai-review-provenance-mismatch",
+          "Las filas IA no coinciden con las dos pasadas y la evidencia del recurso vinculado por SHA-256.",
+          resolved.canonicalTag, manifest.packageId, manifest.baseLanguage, resource.resourceId);
+      }
+    } else if (parsed.entries.some(entry => entry.reviewStatus !== "approved-native-speaker-review")) {
+      return blocked("rejected", "lexicon-review-mode-mismatch",
+        "Un recurso en modo de revisión humana no puede mezclar filas aprobadas mediante IA.",
         resolved.canonicalTag, manifest.packageId, manifest.baseLanguage, resource.resourceId);
     }
     const entries = parsed.entries.filter(entry => entry.variantTag === resolved.canonicalTag);
@@ -302,6 +327,8 @@ async function loadApprovedLanguageLexiconFromPackageUnchecked(
     packageId: manifest.packageId,
     baseLanguage: manifest.baseLanguage,
     languageTag: resolved.canonicalTag,
+    reviewMode: resources.every(resource => (resource.review.mode ?? "human-double") === "ai-internal")
+      ? "ai-internal" : "human-double",
     entryCount: targetEntries.length,
     resourceIds: Object.freeze(selectedResources.map(resource => resource.resourceId)),
     resourceIntegrity: integrity.resources,
