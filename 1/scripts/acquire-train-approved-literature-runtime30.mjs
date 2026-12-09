@@ -303,6 +303,131 @@ export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
  // under cache/epub; do not automate downloads from the human-facing main site.
  return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
+
+const RUNTIME30_GUTENBERG_RSYNC_MIRRORS = Object.freeze({
+ ibiblio:Object.freeze({
+  remoteRoot:"rsync.ibiblio.org::gutenberg",
+  sourceRoot:"rsync://rsync.ibiblio.org/gutenberg"
+ }),
+ mirrorservice:Object.freeze({
+  remoteRoot:"rsync.mirrorservice.org::gutenberg",
+  sourceRoot:"rsync://rsync.mirrorservice.org/gutenberg"
+ })
+});
+
+/**
+ * Resolve one ebook's exact path within the official Project Gutenberg main
+ * collection. Its documented layout is d1/d2/d3/d4/{ebookId}/.
+ * Only registered official rsync mirrors are accepted.
+ */
+export function resolveRuntime30GutenbergRsyncDirectory(source,mirrorName="ibiblio"){
+ validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg rsync routing");
+ const mirror=RUNTIME30_GUTENBERG_RSYNC_MIRRORS[mirrorName];
+ if(!mirror)fail("Project Gutenberg rsync mirror is not in the official mirror allowlist.","SOURCE_HOST_NOT_ALLOWLISTED");
+ const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
+ return mirror.remoteRoot+"/"+[...digits].join("/")+"/"+source.ebookId+"/";
+}
+
+/** Parse only text files whose names carry the exact pinned ebook ID. */
+export function parseRuntime30GutenbergRsyncTextFiles(listing,ebookId){
+ if(typeof listing!=="string"||!Number.isSafeInteger(ebookId)||ebookId<1){
+  fail("Project Gutenberg rsync listing and ebook ID are invalid.","SOURCE_RSYNC_LISTING_INVALID");
+ }
+ const id=String(ebookId);
+ const allowedName=new RegExp("^(?:pg)?"+id+"(?:-[0-9]+)?\\.txt(?:\\.utf-8)?$","u");
+ const names=new Set();
+ for(const line of listing.split(/\r?\n/u)){
+  const name=line.trim().split(/\s+/u).at(-1);
+  if(name&&allowedName.test(name))names.add(name);
+ }
+ const priority=name=>name===id+"-8.txt"?0:name===id+"-0.txt"?1:name===id+".txt"?2:name==="pg"+id+".txt"?3:4;
+ return Object.freeze([...names].sort((left,right)=>priority(left)-priority(right)||left.localeCompare(right)));
+}
+
+/**
+ * Fetch one pinned Project Gutenberg text from the official rsync mirrors.
+ * Listing and download are bounded; every fetched file is size-checked and the
+ * caller still verifies exact title, author, language, ebook ID and rights.
+ */
+export async function fetchRuntime30GutenbergRsyncSource(source,deps={}){
+ const maxBytes=12*1024*1024;
+ for(const mirrorName of ["ibiblio","mirrorservice"]){
+  const remoteDirectory=resolveRuntime30GutenbergRsyncDirectory(source,mirrorName);
+  const mirror=RUNTIME30_GUTENBERG_RSYNC_MIRRORS[mirrorName];
+  let temporaryDirectory=null;
+  try{
+   if(deps.signal?.aborted){
+    throw Object.assign(new Error("Project Gutenberg rsync acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+   }
+   let bytes,filename;
+   if(typeof deps.runtime30GutenbergRsyncImpl==="function"){
+    const result=await deps.runtime30GutenbergRsyncImpl({
+     source,mirror:mirrorName,remoteDirectory,signal:deps.signal,maxBytes
+    });
+    bytes=result?.bytes;
+    filename=result?.filename;
+   }else{
+    temporaryDirectory=await mkdtemp(path.join(tmpdir(),"runtime30-gutenberg-rsync-"));
+    await chmod(temporaryDirectory,0o700);
+    const listing=await execFile("rsync",[
+     "--list-only","--timeout=12","--no-motd",remoteDirectory
+    ],{
+     encoding:"utf8",maxBuffer:1_000_000,timeout:15_000,killSignal:"SIGKILL",
+     ...(deps.signal?{signal:deps.signal}:{})
+    });
+    const candidates=parseRuntime30GutenbergRsyncTextFiles(listing.stdout,source.ebookId);
+    if(candidates.length===0){
+     throw Object.assign(new Error("Official rsync mirror has no exact-ID Project Gutenberg text file."),{code:"SOURCE_RSYNC_TEXT_FILE_NOT_FOUND"});
+    }
+    let lastCandidateError=null;
+    for(const candidate of candidates){
+     const outputPath=path.join(temporaryDirectory,"source-"+candidate);
+     try{
+      await execFile("rsync",[
+       "--timeout=20","--no-motd","--max-size="+String(maxBytes),
+       remoteDirectory+candidate,outputPath
+      ],{
+       encoding:"utf8",maxBuffer:100_000,timeout:25_000,killSignal:"SIGKILL",
+       ...(deps.signal?{signal:deps.signal}:{})
+      });
+      bytes=await readFile(outputPath);
+      filename=candidate;
+      break;
+     }catch(error){
+      lastCandidateError=error;
+      await rm(outputPath,{force:true});
+     }
+    }
+    if(!bytes)throw lastCandidateError??new Error("No exact-ID Project Gutenberg text file could be downloaded.");
+   }
+   if(typeof filename!=="string"||!parseRuntime30GutenbergRsyncTextFiles(filename,source.ebookId).includes(filename)){
+    fail("Official Project Gutenberg rsync adapter returned a filename outside the pinned ebook ID.","SOURCE_RSYNC_FILENAME_INVALID");
+   }
+   if(!(bytes instanceof Uint8Array))fail("Official Project Gutenberg rsync adapter did not return bytes.","SOURCE_RSYNC_BYTES_INVALID");
+   const acquiredBytes=new Uint8Array(bytes);
+   if(acquiredBytes.length===0||acquiredBytes.length>maxBytes){
+    fail("Official Project Gutenberg rsync source size is invalid.","SOURCE_SIZE_INVALID");
+   }
+   const relativePath=remoteDirectory.slice(mirror.remoteRoot.length+1)+filename;
+   return Object.freeze({
+    bytes:acquiredBytes,
+    filename,
+    mirror:mirrorName,
+    sourceUrl:mirror.sourceRoot+"/"+relativePath,
+    acquisitionRoute:"project-gutenberg-official-rsync-"+mirrorName
+   });
+  }catch(error){
+   if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
+   if(["SOURCE_RSYNC_FILENAME_INVALID","SOURCE_RSYNC_BYTES_INVALID","SOURCE_SIZE_INVALID","SOURCE_RSYNC_LISTING_INVALID"].includes(error?.code))throw error;
+   // A temporarily unavailable mirror is not a rights or content failure.
+   // Try the next registered mirror, then the two pinned official HTTPS mirrors.
+  }finally{
+   if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
+  }
+ }
+ return null;
+}
+
 function isRetryableGutenbergEndpointError(error){
  const code=String(error?.code??"");
  return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
@@ -311,9 +436,24 @@ function isRetryableGutenbergEndpointError(error){
 /** Acquire only from the two HTTPS mirrors listed by Project Gutenberg. */
 export async function fetchRuntime30GutenbergSource(source,deps={}){
  assertApprovedTestValidationSource(source);
+ if(deps.enableOfficialRsyncFallback!==false){
+  const rsyncFile=await fetchRuntime30GutenbergRsyncSource(source,deps);
+  if(rsyncFile){
+   let text;
+   try{text=new TextDecoder("utf-8",{fatal:true}).decode(rsyncFile.bytes);}
+   catch{fail("Official Project Gutenberg rsync text is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+   // A successful mirror transfer with the wrong content is a permanent
+   // integrity failure; do not hide it by trying a different copy.
+   verifyRuntime30GutenbergTextHeader(source,text);
+   return {
+    bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,
+    acquisitionRoute:rsyncFile.acquisitionRoute
+   };
+  }
+ }
  const mirrorUrl=resolveRuntime30GutenbergMirrorUrl(source);
  const fallbackMirrorUrl=resolveRuntime30GutenbergFallbackMirrorUrl(source);
- const boundedRetry={...deps,maxAttempts:3,requestTimeoutMs:20000};
+ const boundedRetry={...deps,maxAttempts:2,requestTimeoutMs:12000};
  let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-odu-official-mirror";
  let acquisitionFallbackReason;
  try{

@@ -1,12 +1,71 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 
+
+
+test("official Gutenberg rsync recovery tries registered mirrors and verifies the exact text",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const attempts=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   attempts.push(request);
+   if(request.mirror==="ibiblio"){
+    throw Object.assign(new Error("temporary official rsync outage"),{code:"ETIMEDOUT"});
+   }
+   assert.equal(request.remoteDirectory,resolveRuntime30GutenbergRsyncDirectory(source,"mirrorservice"));
+   assert.equal(request.maxBytes,12*1024*1024);
+   return {filename:source.ebookId+"-8.txt",bytes:new TextEncoder().encode(header)};
+  },
+  fetchImpl:async()=>{throw new Error("HTTPS fallback must not run after a verified rsync acquisition");}
+ });
+ assert.deepEqual(attempts.map(item=>item.mirror),["ibiblio","mirrorservice"]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-official-rsync-mirrorservice");
+ assert.equal(payload.sourceUrl,"rsync://rsync.mirrorservice.org/gutenberg/4/1/9/5/41956/"+source.ebookId+"-8.txt");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Gutenberg rsync listing accepts only text filenames for the pinned ebook ID and prefers UTF-8 variants",()=>{
+ const listing=[
+  "-rw-r--r-- 100 2026/12/09 00:00:00 1234-0.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956-0.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956-8.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956.zip",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 419560-8.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 README.txt"
+ ].join("\n");
+ assert.deepEqual(parseRuntime30GutenbergRsyncTextFiles(listing,41956),["41956-8.txt","41956-0.txt"]);
+ const source=registry.sources.find(item=>item.ebookId===41956);
+ assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
 
 test("all thirteen individually authorized Project Gutenberg works use only the two official HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
@@ -21,6 +80,11 @@ test("all thirteen individually authorized Project Gutenberg works use only the 
    "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
   );
   assert.equal(source.rightsProofUrl,"https://www.gutenberg.org/ebooks/"+source.ebookId);
+  const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
+  assert.equal(
+   resolveRuntime30GutenbergRsyncDirectory(source,"ibiblio"),
+   "rsync.ibiblio.org::gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"
+  );
  }
  const source=gutenberg.find(item=>item.ebookId===34169);
  assert.throws(()=>resolveRuntime30GutenbergMirrorUrl({...source,sourceUrl:"https://www.gutenberg.org/cache/epub/1/pg1.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
@@ -52,7 +116,7 @@ test("Project Gutenberg falls back from the official ODU mirror to the official 
   "Authorized source fixture."
  ].join("\n");
  const calls=[];
- const payload=await fetchRuntime30GutenbergSource(source,{
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls.push(url);
    if(new URL(url).hostname==="mirror.cs.odu.edu")throw new TypeError("temporary ODU mirror network failure");
@@ -97,7 +161,7 @@ test("Project Gutenberg records a missing ODU mirror object and uses only its pi
   "Authorized source fixture."
  ].join("\n");
  const calls=[];
- const payload=await fetchRuntime30GutenbergSource(source,{
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls.push(url);
    if(new URL(url).hostname==="mirror.cs.odu.edu"){
@@ -120,7 +184,7 @@ test("Project Gutenberg records a missing ODU mirror object and uses only its pi
 test("Project Gutenberg never uses the human-facing main site after both official mirrors fail",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
  const calls=[];
- await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls.push(url);
    throw new TypeError("temporary mirror connection failure");
@@ -140,7 +204,7 @@ test("Project Gutenberg does not fall back when primary content or access valida
  assert.ok(source);
  let calls=0;
  const invalidHeader="A different book without the pinned Project Gutenberg header.";
- await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls++;
    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidHeader).buffer};
@@ -148,7 +212,7 @@ test("Project Gutenberg does not fall back when primary content or access valida
  }),{code:"SOURCE_FORMAT_INVALID"});
  assert.equal(calls,1,"invalid source content must be rejected, not hidden by a second endpoint");
  calls=0;
- await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls++;
    return {ok:false,status:403,url,headers:{get:()=>null}};

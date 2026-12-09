@@ -77,16 +77,18 @@ jobs:
           command -v pdfinfo >/dev/null 2>&1 || missing=1
           command -v pdftoppm >/dev/null 2>&1 || missing=1
           command -v tesseract >/dev/null 2>&1 || missing=1
+          command -v rsync >/dev/null 2>&1 || missing=1
           if command -v tesseract >/dev/null 2>&1; then
             tesseract --list-langs 2>/dev/null | grep -Fxq ind || missing=1
           fi
           if [ "$missing" -eq 1 ]; then
             sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25
-            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind
+            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind rsync
           fi
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
+          rsync --version | head -n 1
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1
         run: node --test tests/runtime30-private-training-cycle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs
