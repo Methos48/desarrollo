@@ -8,7 +8,7 @@
  * never inferred from text.
  */
 import { resolveLanguageTag } from "./language-catalog.js";
-import { validateLanguageDataPackageManifest, verifyLanguageDataPackageAssets, MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES } from "./language-data-package.js";
+import { validateLanguageDataPackageManifest, verifyLanguageDataPackageAssets, MAX_LANGUAGE_DATA_PACKAGE_DIGEST_CHUNK_BYTES, type LanguageDataResourceReviewMode } from "./language-data-package.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { segmentExtendedGraphemes } from "./unicode-grapheme-segmentation.js";
 import { foldUnicodeCase } from "./unicode-case-fold.js";
@@ -61,7 +61,10 @@ export interface LanguageMorphologyEntry {
   readonly underlyingTextRightsStatus: "approved";
   readonly underlyingTextRightsReference: string;
   readonly reviewStatus: "approved";
+  /** Explicit provenance: old records default to human-double; IA review never impersonates a human. */
+  readonly reviewMode?: LanguageDataResourceReviewMode;
   readonly reviewerReferences: readonly string[];
+  readonly aiReviewReferences?: readonly string[];
   readonly reviewEvidenceReference: string;
   readonly reviewedAt: string;
 }
@@ -87,6 +90,8 @@ export interface LanguageMorphologyCandidate {
     readonly rightsEvidenceReference: string;
     readonly underlyingTextRightsReference: string;
     readonly resourceSha256: string;
+    readonly reviewMode?: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
   }[];
   readonly derivations?: readonly {
     readonly ruleId: string;
@@ -318,8 +323,8 @@ function validateEntry(value: unknown): PreparedEntry | LanguageMorphologyFailur
     "schemaVersion", "entryId", "languageTag", "variantTag", "surfaceForm", "lemma", "upos",
     "featureBundle", "resourceId", "resourceSha256", "sourceType", "sourceReference", "license",
     "licenseUrl", "allowedOperations", "rightsStatus", "rightsEvidenceReference",
-    "underlyingTextRightsStatus", "underlyingTextRightsReference", "reviewStatus",
-    "reviewerReferences", "reviewEvidenceReference", "reviewedAt"
+    "underlyingTextRightsStatus", "underlyingTextRightsReference", "reviewStatus", "reviewMode",
+    "reviewerReferences", "aiReviewReferences", "reviewEvidenceReference", "reviewedAt"
   ])) return reject("invalid-morphology-entry-shape", "La entrada morfológica contiene campos no admitidos.");
 
   if (value.schemaVersion !== LANGUAGE_MORPHOLOGY_SCHEMA_VERSION ||
@@ -366,13 +371,21 @@ function validateEntry(value: unknown): PreparedEntry | LanguageMorphologyFailur
     return reject("external-morphology-license-url-required", "La fuente externa requiere URL HTTPS de licencia verificable.");
   }
 
-  if (value.reviewStatus !== "approved" || !Array.isArray(value.reviewerReferences) ||
-      value.reviewerReferences.length !== 2 ||
-      !value.reviewerReferences.every(item => validLabel(item, 128)) ||
-      new Set(value.reviewerReferences).size !== 2 ||
+  const reviewMode = value.reviewMode === undefined ? "human-double" : value.reviewMode;
+  const humanReviewValid = reviewMode === "human-double" &&
+    Array.isArray(value.reviewerReferences) && value.reviewerReferences.length === 2 &&
+    value.reviewerReferences.every(item => validLabel(item, 128)) &&
+    new Set(value.reviewerReferences).size === 2 && value.aiReviewReferences === undefined;
+  const aiReferences = value.aiReviewReferences;
+  const aiReviewValid = reviewMode === "ai-internal" &&
+    Array.isArray(value.reviewerReferences) && value.reviewerReferences.length === 0 &&
+    Array.isArray(aiReferences) && aiReferences.length === 2 &&
+    aiReferences.every(item => validLabel(item, 256)) &&
+    new Set(aiReferences).size === 2;
+  if (value.reviewStatus !== "approved" || (!humanReviewValid && !aiReviewValid) ||
       !validLabel(value.reviewEvidenceReference, 512) || !validTimestamp(value.reviewedAt)) {
-    return reject("morphology-double-review-required",
-      "Cada forma requiere dos revisiones independientes, evidencia y fecha UTC.");
+    return reject("morphology-review-evidence-invalid",
+      "Cada forma requiere una revisión humana doble o dos referencias distintas de evaluación IA, evidencia y fecha UTC.");
   }
 
   return Object.freeze({
@@ -407,7 +420,9 @@ function groupCandidates(entries: readonly PreparedEntry[]): readonly LanguageMo
         licenseUrl: entry.licenseUrl,
         rightsEvidenceReference: entry.rightsEvidenceReference,
         underlyingTextRightsReference: entry.underlyingTextRightsReference,
-        resourceSha256: entry.resourceSha256
+        resourceSha256: entry.resourceSha256,
+        reviewMode: entry.reviewMode ?? "human-double",
+        ...(entry.aiReviewReferences === undefined ? {} : {aiReviewReferences: entry.aiReviewReferences})
       }));
       if (item.derivation !== undefined) {
         const derived = item.derivation;
@@ -899,7 +914,13 @@ export async function loadApprovedLanguageMorphologyFromPackage(input: unknown):
           allowedOperations: Object.freeze(["runtime-analysis"]),
           rightsStatus: "approved", rightsEvidenceReference: resource.rightsGrantReference,
           underlyingTextRightsStatus: "approved", underlyingTextRightsReference: resource.rightsGrantReference,
-          reviewStatus: "approved", reviewerReferences: Object.freeze([...resource.review.reviewerReferences].slice(0,2)),
+          reviewStatus: "approved",
+          reviewMode: resource.review.mode ?? "human-double",
+          reviewerReferences: Object.freeze([...resource.review.reviewerReferences].slice(0,2)),
+          ...(resource.review.aiReview === undefined ? {} : {aiReviewReferences:Object.freeze([
+            resource.review.aiReview.primaryReviewReference,
+            resource.review.aiReview.adversarialReviewReference
+          ])}),
           reviewEvidenceReference: resource.review.evidenceReference, reviewedAt: resource.review.reviewedAt!
         });
         const valid = validateEntry(candidate);
