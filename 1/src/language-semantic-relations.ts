@@ -149,6 +149,8 @@ export interface LanguageSemanticRelationFrameCandidate {
     readonly sourceReference: string;
     readonly reviewEvidenceReference: string;
     readonly reviewerReferences: readonly string[];
+    readonly reviewMode: LanguageDataResourceReviewMode;
+    readonly aiReviewReferences?: readonly string[];
     readonly reviewedAt: string;
   };
 }
