@@ -356,10 +356,22 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   typeof source.workLicense==="string"&&source.collectionLicense&&source.collectionLicense!==source.workLicense
  );
  assert.ok(distinctWorkLicenseSources.length>0,"fixture must include collection/work license distinctions");
- for(const source of distinctWorkLicenseSources){
+ const trainingSourceIds=new Set(report.sources.filter(row=>row.independentHoldout!==true).map(row=>row.sourceId));
+ const independentHoldoutSourceIds=new Set(report.sources.filter(row=>row.independentHoldout===true).map(row=>row.sourceId));
+ assert.equal(independentHoldoutSourceIds.size,30);
+ assert.equal(trainingSourceIds.size,registry.sources.length-32);
+ for(const source of distinctWorkLicenseSources.filter(item=>trainingSourceIds.has(item.sourceId))){
   const languageProfile=profile.languages.find(item=>item.languageBase===source.languageBase);
   assert.ok(languageProfile?.licenses?.[source.workLicense]>0,
    source.sourceId+": statistical provenance must retain the exact per-work license, not substitute the collection license");
+ }
+ const bundleForLicenseAudit=JSON.parse(await readFile(bundlePath,"utf8"));
+ const bundledSourceIds=new Set(bundleForLicenseAudit.sourceLedger.map(item=>item.sourceId));
+ assert.deepEqual(bundledSourceIds,trainingSourceIds);
+ for(const sourceId of independentHoldoutSourceIds)assert.equal(bundledSourceIds.has(sourceId),false);
+ for(const source of distinctWorkLicenseSources.filter(item=>trainingSourceIds.has(item.sourceId))){
+  const ledgerRow=bundleForLicenseAudit.sourceLedger.find(item=>item.sourceId===source.sourceId);
+  assert.equal(ledgerRow?.license,source.workLicense,source.sourceId);
  }
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
