@@ -705,7 +705,13 @@ test("missing and transiently unavailable sources are quarantined without droppi
  assert.equal(report.runtime.length,30);
  assert.ok(report.runtime.find(row=>row.languageBase==="en").sourceCount>0);
  assert.ok(report.runtime.find(row=>row.languageBase==="es").sourceCount>0);
- assert.equal(progress.filter(event=>event.event==="source-acquisition-or-validation-failed").length,2);
+  const acquisitionFailures=progress.filter(event=>event.event==="source-acquisition-or-validation-failed");
+  assert.equal(acquisitionFailures.length,3,"the 504 source is logged for both the initial and final retry failures");
+  const sourceRetries=progress.filter(event=>event.event==="source-acquisition-retrying");
+  assert.equal(sourceRetries.length,1);
+  assert.deepEqual(sourceRetries.map(event=>({sourceId:event.sourceId,retryAttempt:event.retryAttempt,errorCode:event.errorCode})),[
+   {sourceId:skipped504.sourceId,retryAttempt:1,errorCode:"SOURCE_HTTP_504"}
+  ]);
 });
 
 test("real-text validation exercises every allowlisted language without training or persistence",async()=>{
