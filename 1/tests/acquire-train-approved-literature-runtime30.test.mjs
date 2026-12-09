@@ -127,7 +127,7 @@ test("Project Gutenberg falls back from the official ODU mirror to the official 
   },
   sleepImpl:async()=>{}
  });
- assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,3);
+ assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
  assert.equal(calls.at(-1),resolveRuntime30GutenbergFallbackMirrorUrl(source));
  assert.equal(payload.sourceUrl,resolveRuntime30GutenbergFallbackMirrorUrl(source));
  assert.equal(payload.acquisitionRoute,"project-gutenberg-pglaf-official-mirror-fallback");
@@ -194,8 +194,8 @@ test("Project Gutenberg never uses the human-facing main site after both officia
    throw new TypeError("temporary pinned-mirror curl failure");
   }
  }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
- assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,3);
- assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,3);
+ assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
+ assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,2);
  assert.ok(calls.every(url=>["mirror.cs.odu.edu","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
 });
 
