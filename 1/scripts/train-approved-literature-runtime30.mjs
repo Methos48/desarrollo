@@ -745,8 +745,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    });
   });
  }
+ const trainingCodePointsByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,0]));
+ for(const row of trainingSourceRows)trainingCodePointsByLanguage.set(row.languageBase,(trainingCodePointsByLanguage.get(row.languageBase)??0)+row.trainingCodePoints);
  for(const languageBase of EXPECTED_LANGUAGES){
-  if((languageSampleCodePoints.get(languageBase)??0)<MIN_CODE_POINTS)fail("Combined training text is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
+  if((trainingCodePointsByLanguage.get(languageBase)??0)<MIN_CODE_POINTS)fail("Combined training text after independent-work reservation is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
  }
  const observedSourceIds=new Set(sourceRows.map(row=>row.sourceId));
  if(observedSourceIds.size!==sourceRows.length||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training contains a duplicate or non-allowlisted source.","RUNTIME30_TRAINING_SOURCE_COVERAGE_INCOMPLETE");
@@ -1026,7 +1028,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantNeuralCheckpointPath=outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json");
  const checkpointBundle={
   schema:"runtime30-private-checkpoint-bundle/1",
-  sourceLedger:sourceRows.map(row=>{
+  sourceLedger:trainingSourceRows.map(row=>{
    const source=allowedSources.get(row.sourceId);
    const license=source?.workLicense??source?.collectionLicense??"";
    return {sourceVersionId:row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16),sourceId:row.sourceId,languageBase:row.languageBase,sampleSha256:row.sampleSha256,license};
@@ -1050,11 +1052,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const confusionCounts=new Map();
  let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
  for(const languageBase of EXPECTED_LANGUAGES){
-  const heldOutSegments=holdoutSamples.get(languageBase);
-  if(!Array.isArray(heldOutSegments)||heldOutSegments.length<4||heldOutSegments.length%4!==0||heldOutSegments.some(segment=>typeof segment!=="string"||segment.length===0))fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
+  const heldOutEntries=holdoutSamples.get(languageBase);
+  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.length%4!==0||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0))fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
   const weightedScores=new Map();
   let totalHoldoutWeight=0;
-  for(const segment of heldOutSegments){
+  for(const entry of heldOutEntries){
+   const segment=entry.text;
    const weight=Array.from(segment).length;
    const segmentScores=scoreTextWithCharacterNgramProfiles(profile,segment)
     .filter(candidate=>Number.isFinite(candidate.score));
@@ -1272,7 +1275,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  variantSpecialistTrainingSummary.holdoutProbedLanguages=runtimeVariantSpecialistLanguagesVerified;
  probeSamples.clear();
  variantHoldoutProbeSamples.clear();
- if(profile.languageCount!==30||profile.totalRecords<sourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
+ if(profile.languageCount!==30||profile.totalRecords<trainingSourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
  const runtimeEngineBundleLanguagesVerified=runtimeEngineBundleChecks.filter(item=>item.allThreeEnginesExecuted&&item.failureCount===0).length;
  const runtimeVariantNeuralLanguagesVerified=runtimeVariantNeuralChecks.length;
  if(runtimeVariantNeuralLanguagesVerified!==(variantNeuralCheckpoint?.languageTags.length??0))fail("Not all trained regional neural tags were selected by runtime inference.","VARIANT_NEURAL_ROUTING_INCOMPLETE");
