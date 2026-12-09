@@ -168,6 +168,23 @@ test("independent external evaluation sources must have verified rights and be d
   assert.equal(accepted.perCase[0]?.outcome, "pass");
 });
 
+test("any case tied to a source requires the exact training source ID set", async () => {
+  const item = evaluationCase({
+    caseId: "en-real-unannotated-holdout",
+    sourceClass: "real-unannotated",
+    sourceId: "holdout-work-en-01",
+    expected: {interpretationStatus: "resolved"},
+  });
+  await assert.rejects(
+    () => runRuntime30LiveEvaluation(bundle(), [item]),
+    /requires the exact training source ID set/,
+  );
+  const accepted = await runRuntime30LiveEvaluation(bundle(), [item], {
+    trainingSourceIds: ["different-training-source"],
+  });
+  assert.equal(accepted.perCase[0]?.outcome, "pass");
+});
+
 test("rejects duplicate case IDs and malformed evidence expectations", async () => {
   await assert.rejects(
     () => runRuntime30LiveEvaluation(bundle(), [evaluationCase(), evaluationCase()]),
