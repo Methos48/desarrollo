@@ -208,7 +208,7 @@ El entrenador ahora conserva dos flujos distintos de documentos:
 
 En la allowlist vigente de 141 recursos hay datos exactos para 18 variantes catalogadas: `de-AT`, `de-DE`, `en-AU`, `en-CA`, `en-GB`, `en-US`, `es-ES`, `es-MX`, `fr-CA`, `fr-FR`, `nb-NO`, `nn-NO`, `pt-BR`, `pt-PT`, `sv-SE`, `zh-CN`, `zh-Hans` y `zh-Hant`. El pipeline genera un checkpoint especialista privado adicional con observaciones distributivas de las nueve capas para esos locales, registra sus etiquetas, documentos, hash y bytes, y lo incluye en el bundle privado.
 
-**Alcance que no debe sobreinterpretarse:** esto es preentrenamiento especialista auto-supervisado por locale exacto. No equivale a entrenamiento neuronal regional, análisis lingüístico revisado ni evaluación independiente de las variantes. En esta continuación se añadió la composición de los perfiles base y regionales y su transporte dentro del bundle privado, pero la inspección posterior del adaptador `Runtime30LanguageDocumentSpecialistEngine` confirmó que actualmente solo almacena esos perfiles y su hash: no los consulta para producir evidencia de análisis. Por tanto, el checkpoint regional **no está integrado funcionalmente en la inferencia especialista**. La matriz debe registrar `specialist-distributional-pretrained-not-integrated-or-evaluated`; la evaluación independiente sigue en cero.
+**Alcance que no debe sobreinterpretarse (corregido el 2026-12-09):** el adaptador Runtime30LanguageDocumentSpecialistEngine sí consume el checkpoint mediante #buildDistributionalEvidence y compara rasgos hasheados observados con perfiles entrenados para las capas especialista. La salida es evidencia distribucional provisional con estado candidate o abstained, nunca supported; no constituye un parse morfológico, sintáctico, semántico, pragmático ni cultural validado, no resuelve el significado por sí sola y no equivale a entrenamiento neuronal regional. Por tanto, el checkpoint está conectado a inferencia como señal candidata, pero **no demuestra comprensión lingüística** ni sustituye la evaluación independiente.
 
 Se añadieron aserciones para los 18 locales exactos, nueve capas, salida privada, hash y presencia en el bundle. La compilación y la suite completa siguen pendientes de ejecución; el conector GitHub no ofrece aquí un entorno de ejecución de Node para este repositorio.
 
@@ -606,3 +606,26 @@ Por tanto, las afirmaciones históricas de las secciones anteriores sobre ausenc
 - La siguiente verificación detectó una aserción de regresión que todavía esperaba 5–15. Se actualizó también esa prueba en `1/tests/runtime30-authorized-registry-audit.test.mjs`, commit `3e07064cb5471268e79d9505757d8911721e0d76`. La suite debe volver a ejecutarse contra este último commit antes de marcar el cambio como validado.
 - Las ejecuciones de entrenamiento pendientes anteriores fueron reemplazadas/canceladas en la cola de la misma rama; el ciclo de entrenamiento debe iniciarse desde el último `main` con los tres cambios coordinados.
 - Próximo entrenamiento privado: debe comprobarse que adquiere las fuentes restantes, procesa el corpus, entrena los motores y persiste el checkpoint cifrado antes de declarar éxito.
+
+
+## Estado técnico y de evaluación actualizado — 2026-12-09
+
+Este apartado prevalece sobre cualquier cifra o diagnóstico anterior que describa un estado posterior de la misma implementación. Las secciones anteriores conservan su valor como historial de ejecuciones y no deben leerse como el estado actual de la allowlist.
+
+### Fuentes y paquetes por idioma
+
+- La allowlist canónica actual contiene **147 obras autorizadas en 30/30 idiomas**. Distribución de derechos declarados: 32 entradas CC0-1.0 y 115 entradas de dominio público (114 de Estados Unidos y 1 de Indonesia, conservando las dos etiquetas de EE. UU. tal como aparecen en el manifiesto). Es un recuento de autorizaciones, **no** de descargas completadas ni de textos entrenados.
+- La distribución de obras registradas es desigual: inglés 15, chino 9, español y portugués 8, francés y alemán 7, japonés 6, italiano y coreano 5, la mayoría 4, checo, indonesio y sueco 3, y rumano y turco 2.
+- El índice de paquetes propios conserva 30/30 paquetes con estado tracking-only. Cada paquete tiene cuatro recursos JSONL activos de léxico básico, léxico ampliado, ortografía Unicode y puntuación/tipografía, más un borrador de léxico ampliado. La presencia de estos archivos no significa que haya recursos morfológicos o sintácticos revisados y aprobados.
+
+### Qué hacen realmente los tres motores
+
+- El motor estadístico evalúa perfiles de n-gramas de caracteres para evidencia ortográfica; no interpreta sintaxis ni significado.
+- El motor neuronal actual predice el siguiente punto de código con una ventana contextual de ocho caracteres Unicode. Sus probabilidades son distribuciones de predicción ortográfica, no confianza lingüística calibrada.
+- El especialista ejecuta el runtime de documento y además consulta el checkpoint auto-supervisado mediante coincidencia de rasgos distribucionales. Esos rasgos solo emiten candidate o abstained; no pueden elevarse a supported ni transformarse en reglas gramaticales o significados verificados sin recursos aprobados y evaluación.
+
+### Evaluación ejecutable añadida
+
+Se incorporó 1/src/runtime30-live-evaluation.ts y su suite 1/tests/runtime30-live-evaluation.test.mjs. Cada caso invoca el orquestador real, compara estado y evidencia requerida/prohibida, y mide cobertura, exactitud y abstención por idioma, dimensión y escenario. El informe conserva hashes SHA-256 y diagnósticos, no el texto de entrada ni los payloads completos. Los casos ligados a un sourceId exigen la lista exacta de IDs de entrenamiento y se rechaza cualquier solapamiento. La transferencia al ledger deja CI en pending por defecto.
+
+Las pruebas unitarias del ejecutor usan motores de fixture para verificar el contrato, errores, abstención y procedencia; **no son una evaluación de comprensión en 30 idiomas**. Todavía no hay una matriz de casos lingüísticos con evidencia suficiente y aceptación accepted-internal para declarar idiomas comprendidos. Las pruebas técnicas, los 147 registros de fuentes, los 30 paquetes y los checkpoints no sustituyen esa medición.
