@@ -395,3 +395,15 @@ Ejecución GitHub Actions `48198318701` (workflow `RUNTIME-30 authorized corpus 
 - Nueva verificación general: run `48199659969`, activada por el commit del motor; esperar su resultado completo antes de considerar la regresión aceptada.
 
 Estos resultados acreditan una primera adquisición y entrenamiento efectivos en los 30 idiomas base para esta allowlist. No acreditan comprensión semántica general, exactitud lingüística humana, ni aceptación `accepted-internal` del ledger.
+
+## Inventario de paquetes lingüísticos propios — verificación 2026-12-09
+
+Se inspeccionaron los 30 manifiestos exactos bajo `1/data/own-language-packs/packages/<lang>/manifest.json` en `main`.
+
+- 30/30 manifiestos presentes, con cuatro recursos declarados en cada paquete (120 recursos registrados en total).
+- Los cuatro recursos de cada paquete están en estado `pending`; no se contabilizan como recursos lingüísticos aprobados ni como corpus funcional incorporado.
+- Las familias presentes son léxico, ortografía Unicode y puntuación/tipografía. Ninguno de los 30 paquetes declara actualmente recursos de morfología o sintaxis; la cobertura de semántica contextual, relaciones semánticas, idiomatismos y pragmática depende de las capas runtime y de sus recursos exactos, no de estos cuatro registros básicos.
+- Por lo tanto, `30/30` significa que existen paquetes y borradores de recursos por idioma, no que los 30 idiomas tengan análisis morfológico/sintáctico/semántico aceptado.
+- La integración sigue configurada para abstenerse cuando no existe evidencia revisada suficiente; no se cambia ningún estado de revisión para inflar la cobertura.
+
+Esta inspección no descarga material externo ni modifica la allowlist de entrenamiento. Los paquetes mantienen su estado y sus derechos/procedencia actuales.
