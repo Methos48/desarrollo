@@ -396,10 +396,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   const ledgerRow=bundleForLicenseAudit.sourceLedger.find(item=>item.sourceId===source.sourceId);
   assert.equal(ledgerRow?.license,source.workLicense,source.sourceId);
  }
+ assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>typeof item.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(item.acquiredAtUtc))));
+ assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>typeof item.sourceVersion==="string"&&item.sourceVersion.length>0));
+ assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>/^[0-9a-f]{64}$/u.test(item.rawSourceSha256)));
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.19.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.20.0");
  assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
  assert.equal(report.neuralTrainingLanguageCount,30);
  assert.equal(report.neuralTrainingByLanguage.length,30);
