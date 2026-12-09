@@ -106,8 +106,7 @@ const GUTENBERG = new Map([
     sourceVariety:"Historical Bokmål; the transcriber note states pre-reform spelling and conversion of Aa/aa to Å/å",
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2023-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/30027/pg30027.txt"
-  }]
-
+  }],
   ["project-gutenberg-da-pelle-eroboreren-76563", {
     ebookId:76563,title:"Pelle Erobreren 1: Barndom",author:"Martin Andersen Nexø",
     expectedLanguage:"Danish",authorDeathYear:1954,releaseDate:"2025-07-25",
