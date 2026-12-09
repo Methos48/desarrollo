@@ -166,6 +166,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       languagesTrained: result.languagesTrained,
       authorizedSourceCount: result.authorizedSourceCount,
       worksAcquiredAndValidated: result.worksAcquiredAndValidated,
+      trainingSourceCount: result.trainingSourceCount,
       worksTrained: result.worksTrained,
       worksTrainedThisCycle: result.worksTrainedThisCycle,
       sourcesPerLanguage: result.sourcesPerLanguage,
