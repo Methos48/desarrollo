@@ -355,3 +355,24 @@ Los informes anteriores acreditan adquisición validada de 141 fuentes en una ej
 
 La ampliación de la matriz mejora la evaluación y el cierre de la ruta pública protege la política de checkpoints; ninguno de estos cambios, por sí solo, aumenta ni demuestra la comprensión lingüística del modelo.
 
+## Visibilidad verificable del entrenamiento incremental por idioma — actualización RUNTIME-30
+
+Se corrigió la propagación de métricas entre el entrenador, la envoltura de cifrado y el ciclo privado:
+
+- El informe de entrenamiento sube a `runtime30-authorized-literature-training-report/1.19.0`.
+- `trainingCodePointsByLanguage` registra cuántos puntos Unicode quedaron asignados a la partición de entrenamiento por cada idioma base, después de reservar las obras completas de holdout.
+- `neuralTrainingByLanguage` ahora incluye exactamente 30 filas en cada ciclo incremental. Los idiomas sin datos neuronales nuevos aparecen con cero puntos, cero documentos y cero fuentes en el delta, sin desaparecer de la tabla.
+- `neuralTrainingLanguageCount` cuenta solo los idiomas con puntos nuevos realmente usados por la red en ese ciclo; no cuenta filas vacías.
+- La envoltura cifrada y `run-runtime30-private-training-cycle.mjs` propagan estas métricas, junto con los resultados por idioma de holdout estadístico y neuronal y la cobertura del especialista.
+- GitHub Actions genera un resumen privado del job con las 30 filas, modos de ejecución de cada motor, totales y límites de evaluación. El resumen valida sumas, cobertura lingüística y cifrado antes de escribirse; no imprime texto fuente, fragmentos, rutas, IDs de obras ni checkpoints.
+
+Pruebas nuevas y ampliadas:
+- Verificación de las 30 filas por idioma y de la suma de los puntos de entrenamiento.
+- Pruebas de propagación por la envoltura cifrada y el ciclo privado.
+- Pruebas del resumen para detectar idiomas omitidos, sumas inconsistentes, métricas de delta incorrectas y checkpoints sin cifrado/verificación.
+- La suite `test:runtime30:engines` incluye ahora `runtime30-training-summary.test.mjs`.
+
+**Límite importante:** los puntos de entrenamiento y el NLL/top-1 de siguiente carácter son evidencias de adquisición y predicción ortográfica. No se consideran comprensión semántica ni validación Gold. El reporte continúa fijando `independentGoldValidation=false`.
+
+La ejecución de entrenamiento automática #215, disparada por la integración de esta salida, estaba pendiente al momento de registrar esta actualización. Sus cifras de aprendizaje no se atribuyen hasta que el job termine y el resumen agregado se valide.
+
