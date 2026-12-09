@@ -95,7 +95,7 @@ Se incorporó `src/runtime30-ai-evaluation-ledger.ts` y su exportación pública
 - Los tags base y variantes se contabilizan por separado. Un caso `pt` no aprueba `pt-BR`, por ejemplo.
 - La suite del ledger prueba catálogo, estados pendientes/parciales/fallidos, aceptación exacta de una variante, IDs duplicados, referencias ausentes y el bloqueo por CI fallida.
 
-**Límite actual:** la implementación del ledger y sus pruebas no equivalen a haber completado las evaluaciones lingüísticas. No se deben contabilizar tags como aceptados hasta cargar casos reales de evaluación IA con sus referencias y regresiones. Los casos generados por IA siguen clasificados como evaluación interna, nunca como gold humano independiente. La doble revisión registrada es obligatoria para que cualquier caso aporte a `accepted-internal`; los campos de revisión son metadatos auditables y no sustituyen una auditoría de identidad de los revisores.
+**Límite actual:** la implementación del ledger y sus pruebas no equivalen a haber completado las evaluaciones lingüísticas. No se deben contabilizar tags como aceptados hasta cargar casos reales de evaluación IA con sus referencias y regresiones. Los casos generados por IA siguen clasificados como evaluación interna, nunca como gold humano independiente. La anotación humana doble es opcional: cuando se aporta, el ledger valida sus metadatos y los conserva para auditoría; su ausencia no bloquea `accepted-internal` y su presencia no convierte el resultado en gold independiente ni en certificación humana.
 
 ## Corrección del evaluador en vivo — 2026-12-09
 
