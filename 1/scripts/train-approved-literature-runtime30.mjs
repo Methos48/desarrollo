@@ -32,7 +32,7 @@ const RECORD_CHUNK_CODE_POINTS=1000;
 const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
-const DEFAULT_NEURAL_EPOCHS=1;
+const DEFAULT_NEURAL_EPOCHS=3;
 export function resolveRuntime30NeuralEpochs(rawValue=process.env.RUNTIME30_NEURAL_EPOCHS){
  if(rawValue===undefined||rawValue===null||rawValue==="")return DEFAULT_NEURAL_EPOCHS;
  const epochs=Number(rawValue);
@@ -775,6 +775,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
  dependencies.onProgress?.(Object.freeze({event:neuralEvaluationEvent,languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"}));
+ // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
+ // hide weak scripts. This holdout is interleaved within the same source works,
+ // so the event labels its scope explicitly and does not claim independent gold.
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-holdout-language-metrics",
+  languageCount:neuralHoldoutEvaluation.languagesEvaluated,
+  completeLanguageCoverage:neuralHoldoutEvaluation.completeLanguageCoverage,
+  holdoutScope:neuralHoldoutEvaluation.holdoutScope,
+  trainingSourceOverlapCount:neuralHoldoutEvaluation.trainingSourceOverlapCount,
+  evaluationSourceCount:neuralHoldoutEvaluation.evaluationSourceCount,
+  metrics:Object.freeze(neuralHoldoutEvaluation.perLanguage.map(item=>Object.freeze({...item}))),
+  vocabularyCoverageByLanguage:Object.freeze(neuralHoldoutVocabularyCoverage.perLanguage.map(item=>Object.freeze({
+   languageTag:item.languageTag,codePoints:item.codePoints,
+   codePointCoverage:item.codePointCoverage,
+   distinctCodePoints:item.distinctCodePoints,
+   distinctCodePointCoverage:item.distinctCodePointCoverage,
+   unknownCodePoints:item.unknownCodePoints,
+   unknownDistinctCodePoints:item.unknownDistinctCodePoints
+  }))),
+  metricDescription:"per-language next-codepoint prediction and vocabulary coverage; not semantic-comprehension certification"
+ }));
  neuralHoldoutDocuments.length=0;
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
   ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
