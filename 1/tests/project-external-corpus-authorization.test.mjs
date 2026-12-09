@@ -98,7 +98,7 @@ test("the closed training registry contains only the exact 141 owner-authorized 
   assert.equal(librivox[0].path, "data/metadata_train.csv.gz");
   assert.match(librivox[0].blobSha256, /^[a-f0-9]{64}$/u);
   assert.match(librivox[0].sourceUrl, /\/resolve\/a030062f4487b349481bf9c7cf8e107a910ebb68\//u);
-  assert.equal(librivox[0].sourceScope, "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun");
+  assert.equal(librivox[0].sourceScope, "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, bal/ban, bug, min, jav and sun");
   assert.equal(new Set(registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector").map(item=>item.languageBase)).size, 30);
   for (const source of registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector")) {
     assert.equal(source.collectionLicense,"CC0-1.0");
