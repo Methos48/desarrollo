@@ -6,6 +6,9 @@
  * plaintext checkpoint persistence, and committing checkpoints to this repository.
  * Use run-runtime30-private-training-cycle.mjs with encrypted private storage instead.
  */
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 const BLOCK_CODE = "PUBLIC_CHECKPOINTS_DISABLED_BY_POLICY";
 const BLOCK_MESSAGE =
   "BLOCKED: RUNTIME-30 policy forbids downloading, publishing, or persisting plaintext checkpoints in a public repository. Use the private encrypted checkpoint cycle.";
@@ -33,12 +36,12 @@ async function main() {
   await runRuntime30PublicTrainingCycle();
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1].replace(/\\/gu, "/")) {
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   main().catch(error => {
     process.stderr.write(JSON.stringify({
       code: error?.code ?? BLOCK_CODE,
       message: String(error?.message ?? BLOCK_MESSAGE)
-    }) + "\\n");
+    }) + "\n");
     process.exitCode = 1;
   });
 }
