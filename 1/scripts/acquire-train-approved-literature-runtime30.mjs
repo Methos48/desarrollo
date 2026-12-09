@@ -222,8 +222,9 @@ export function resolveRuntime30GutenbergMirrorUrl(source){
  if(!["www.gutenberg.org","gutenberg.org"].includes(canonicalUrl.hostname)){
   fail("Project Gutenberg canonical source URL must remain on its official site.","SOURCE_HOST_NOT_ALLOWLISTED");
  }
- const suffix=canonicalUrl.pathname.endsWith(".txt.utf-8")?".txt.utf-8":".txt";
- return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+suffix;
+ // The mirror serves the generated text file as pg{ebookId}.txt, including
+ // books whose canonical website URL uses the human-facing .txt.utf-8 endpoint.
+ return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
 function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
