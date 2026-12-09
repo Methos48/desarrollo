@@ -570,12 +570,20 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.sourcesPerLanguage.en>1);
  const languageTotals=new Map();
  for(const row of report.sources){
-  const current=languageTotals.get(row.languageBase)??{training:0,holdout:0};
-  current.training+=row.trainingCodePoints;current.holdout+=row.holdoutCodePoints;
+  const current=languageTotals.get(row.languageBase)??{training:0,withinWorkHoldout:0,independentWorkHoldout:0};
+  if(row.independentHoldout===true)current.independentWorkHoldout+=row.holdoutCodePoints;
+  else{
+   current.training+=row.trainingCodePoints;
+   current.withinWorkHoldout+=row.holdoutCodePoints;
+  }
   languageTotals.set(row.languageBase,current);
  }
  assert.equal(languageTotals.size,30);
- assert.ok([...languageTotals.values()].every(total=>total.training+total.holdout>=4000&&total.training>total.holdout*2));
+ assert.ok([...languageTotals.values()].every(total=>
+  total.training+total.withinWorkHoldout>=4000&&
+  total.training>total.withinWorkHoldout*2&&
+  total.independentWorkHoldout>0
+ ));
  assert.ok(report.sources.some(row=>row.trainingCodePoints<3000),"short individual works must contribute to the combined language training set");
  assert.equal(report.independentGoldValidation,false);
  assert.ok(report.limitations.some(item=>item.includes("multiple works per base language")));
