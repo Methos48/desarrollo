@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -65,6 +65,35 @@ async function fakeValidation(_options,dependencies){
   layerCoverage:{morphosyntax:{executedLanguages:0}}
  };
 }
+
+test("selects one deterministic independent holdout work per base language and preserves a training work",()=>{
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
+ assert.equal(selection.sourceCount,30);
+ assert.equal(selection.languagesEvaluated,30);
+ assert.equal(selection.completeLanguageCoverage,true);
+ assert.deepEqual(selection.missingLanguages,[]);
+ assert.equal(new Set(selection.sourceIds).size,30);
+ assert.equal(selection.perLanguage.length,30);
+ for(const item of selection.perLanguage){
+  assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
+  assert.equal(item.trainingSourceCount,item.availableSourceCount-1,item.languageBase);
+  assert.ok(item.trainingSourceCount>=1,item.languageBase);
+ }
+ const reversed=selectRuntime30IndependentHoldoutSources([...registry.sources].reverse());
+ assert.deepEqual(reversed.sourceIds,selection.sourceIds);
+ const turkish=registry.sources.filter(source=>source.languageBase!=="tr"||source.sourceId===registry.sources.find(item=>item.languageBase==="tr")?.sourceId);
+ const partial=selectRuntime30IndependentHoldoutSources(turkish);
+ assert.equal(partial.sourceCount,29);
+ assert.equal(partial.completeLanguageCoverage,false);
+ assert.deepEqual(partial.missingLanguages,["tr"]);
+ assert.equal(partial.perLanguage.find(item=>item.languageBase==="tr")?.trainingSourceCount,1);
+});
+test("rejects malformed independent holdout source registries",()=>{
+ assert.throws(()=>selectRuntime30IndependentHoldoutSources([]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
+ assert.throws(()=>selectRuntime30IndependentHoldoutSources([registry.sources[0],registry.sources[0]]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
+ const unsupported={...registry.sources[0],sourceId:"unsupported-language-source",languageBase:"xx"};
+ assert.throws(()=>selectRuntime30IndependentHoldoutSources([unsupported]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
+});
 
 test("splits source text into interleaved holdout spans without a code-point array",()=>{
  const source="A😀B🧠CéD世界E".repeat(100);
