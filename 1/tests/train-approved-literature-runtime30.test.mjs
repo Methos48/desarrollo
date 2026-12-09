@@ -686,9 +686,9 @@ test("large Unicode corpus sampling keeps exact code-point budget and eight sepa
  assert.ok(sample.includes("漢"));
 });
 
-test("neural epoch budget defaults to one and rejects unsafe overrides",()=>{
- assert.equal(resolveRuntime30NeuralEpochs(undefined),1);
- assert.equal(resolveRuntime30NeuralEpochs(""),1);
+test("neural epoch budget defaults to three and rejects unsafe overrides",()=>{
+ assert.equal(resolveRuntime30NeuralEpochs(undefined),3);
+ assert.equal(resolveRuntime30NeuralEpochs(""),3);
  assert.equal(resolveRuntime30NeuralEpochs("1"),1);
  assert.equal(resolveRuntime30NeuralEpochs("4"),4);
  assert.equal(resolveRuntime30NeuralEpochs("20"),20);
