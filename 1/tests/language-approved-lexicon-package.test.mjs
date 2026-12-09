@@ -451,3 +451,40 @@ test("rejects AI lexicon rows whose adversarial review reference differs from th
   assert.equal(result.status, "rejected");
   assert.equal(result.error.code, "lexicon-ai-review-provenance-mismatch");
 });
+
+
+test("rejects a lexicon package that mixes AI-internal and human-double resources for the same locale", async () => {
+  const humanBytes = jsonl(lexiconRows({variants:["de", "de-DE"], prefix:"de-mixed-human"}));
+  const aiReferences = ["ai-primary:lexicon:de:mixed", "ai-adversarial:lexicon:de:mixed"];
+  const evidenceReference = "ai-review-evidence:lexicon:de:mixed";
+  const aiRows = lexiconRows({variants:["de", "de-DE"], prefix:"de-mixed-ai"}).map(row => {
+    const copy = {...row, reviewStatus:"approved-ai-internal-review",
+      aiReviewReferences:aiReferences, reviewEvidenceReference:evidenceReference, reviewedAt:timestamp};
+    delete copy.reviewerReferences;
+    return copy;
+  });
+  const aiBytes = jsonl(aiRows);
+  const humanResource = resource("de-DE", humanBytes, {suffix:"mixed-human"});
+  const aiResource = resource("de-DE", aiBytes, {suffix:"mixed-ai", review:{
+    status:"approved", mode:"ai-internal", reviewerReferences:[],
+    evidenceReference:evidenceReference, reviewedAt:timestamp,
+    aiReview:{
+      schemaVersion:"runtime30-ai-resource-review/1.0.0",
+      policyId:"RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference:aiReferences[0],
+      adversarialReviewReference:aiReferences[1],
+      reviewedResourceSha256:sha256(aiBytes),
+      blockingFindingCount:0
+    }
+  }});
+  const result = await loadApprovedLanguageLexiconFromPackage(input(
+    packageManifest([humanResource, aiResource]),
+    [
+      {resourceId:humanResource.resourceId,bytes:humanBytes},
+      {resourceId:aiResource.resourceId,bytes:aiBytes}
+    ],
+    "de-DE"
+  ));
+  assert.equal(result.status,"rejected");
+  assert.equal(result.error.code,"lexicon-resource-review-mode-mismatch");
+});
