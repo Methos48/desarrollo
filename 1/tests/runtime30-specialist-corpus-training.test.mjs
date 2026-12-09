@@ -41,7 +41,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
   assert.equal(result.languagesTrained,30);
   assert.equal(result.documentsTrained,30);
   assert.deepEqual(result.layersTrained,RUNTIME30_SPECIALIST_TRAINING_LAYERS);
-  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.7.0");
+  assert.equal(result.schema,"runtime30-specialist-corpus-pretraining/1.8.0");
   assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
   assert.equal(result.privacy.rawTextStored,false);
   assert.equal(result.privacy.literalFeaturesStored,false);
@@ -109,6 +109,25 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
     "Thai combining vowels must remain attached to their base character before bigram creation");
 });
 
+
+test("specialist tokenization uses pinned Unicode NFC for Latin, Japanese and Hangul corpora",()=>{
+  const cases=[
+    ["es","café y acción; el niño está aquí.","cafe\u0301 y accio\u0301n; el nin\u0303o esta\u0301 aqui\u0301."],
+    ["ja","がくせいは日本語を学ぶ。","か\u3099くせいは日本語を学ぶ。"],
+    ["ko","한국어 문장을 이해합니다.","한국어 문장을 이해합니다."]
+  ];
+  for(const [languageTag,composed,decomposed] of cases){
+    const left=trainRuntime30SpecialistCorpusProfiles([{
+      sourceId:"unicode-composed-"+languageTag,languageTag,text:composed
+    }]).languages[0];
+    const right=trainRuntime30SpecialistCorpusProfiles([{
+      sourceId:"unicode-decomposed-"+languageTag,languageTag,text:decomposed
+    }]).languages[0];
+    assert.ok(left&&right,languageTag);
+    assert.equal(left.tokenCount,right.tokenCount,languageTag+": canonical equivalents must yield identical token counts");
+    assert.deepEqual(left.layers,right.layers,languageTag+": canonical equivalents must yield identical specialist evidence hashes");
+  }
+});
 
 test("counts Unicode code points without changing supplementary and combining-character accounting",()=>{
   const text="A😀e\u0301世界。";

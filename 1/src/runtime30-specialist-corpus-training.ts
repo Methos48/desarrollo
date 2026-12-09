@@ -10,7 +10,7 @@ import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.7.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.8.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
@@ -181,15 +181,18 @@ function countUnicodeCodePoints(text: string): number {
 }
 
 function tokenize(text: string, languageTag: string): string[] {
+  // Pin canonical Unicode normalization to the project's UCD 18.0.0 tables.
+  // Native String.normalize() can vary with the host Unicode implementation;
+  // corpus-derived feature hashes must remain stable across runner versions.
+  const canonicalText = normalizeUnicodeCanonical(text, "NFC");
   const base = languageTag.split("-")[0] ?? "";
   if (["zh", "ja", "th"].includes(base)) {
     // Deterministic overlapping character bigrams for scripts without reliable
-    // whitespace word boundaries. Combining marks stay attached to their base
-    // character (important for Thai and decomposed Japanese dakuten). These
-    // units encode local context; they are NOT claimed to be lexical words.
+    // whitespace word boundaries. Combining marks stay attached to their base.
+    // These units encode local context; they are NOT claimed to be lexical words.
     const runs: string[][] = [];
     let run: string[] = [];
-    for (const point of text.normalize("NFC")) {
+    for (const point of canonicalText) {
       if (/[\p{L}\p{N}]/u.test(point)) {
         run.push(point);
       } else if (/\p{M}/u.test(point) && run.length > 0) {
@@ -214,7 +217,7 @@ function tokenize(text: string, languageTag: string): string[] {
   }
   // Deterministic Unicode letter/mark/number runs. This is a training unit
   // heuristic, not a reviewed word tokenizer or morphological analyzer.
-  return Array.from(text.matchAll(/[\p{L}\p{M}\p{N}]+/gu), match => match[0] ?? "");
+  return Array.from(canonicalText.matchAll(/[\p{L}\p{M}\p{N}]+/gu), match => match[0] ?? "");
 }
 
 function splitSentences(text: string, _languageTag: string): string[] {
