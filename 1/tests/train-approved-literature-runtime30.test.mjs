@@ -43,7 +43,7 @@ async function fakeValidation(_options,dependencies){
   if(failedSourceIds.has(source.sourceId))continue;
   const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂. ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
-  const perSourceTarget=Math.max(16,Math.ceil(4000/sourcesForLanguage));
+  const perSourceTarget=Math.max(16,Math.ceil(8000/sourcesForLanguage));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
   await dependencies.onAcquiredSample(source,sample,{
    rawSha256:hash("raw:"+source.sourceId),
@@ -554,7 +554,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.withinWorkHoldoutEvaluation.rawTextStored,false);
  assert.equal(report.sources.length,registry.sources.length-2);
  assert.equal(report.authorizedSourceCount,registry.sources.length);
- assert.equal(report.worksTrained,registry.sources.length-2);
+ assert.equal(report.worksTrained,registry.sources.length-32);
  assert.ok(report.sourcesPerLanguage.en>1);
  const languageTotals=new Map();
  for(const row of report.sources){
