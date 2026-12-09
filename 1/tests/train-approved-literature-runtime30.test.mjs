@@ -236,6 +236,17 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  });
  assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
  assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
+ const sourcePartition=progress.find(event=>event.event==="training-source-partition-validated");
+ assert.equal(sourcePartition?.acquiredSourceCount,registry.sources.length-2);
+ assert.equal(sourcePartition?.trainingSourceCount,registry.sources.length-32);
+ assert.equal(sourcePartition?.independentHoldoutSourceCount,30);
+ assert.equal(sourcePartition?.independentHoldoutLanguages,30);
+ assert.equal(sourcePartition?.completeIndependentHoldoutCoverage,true);
+ assert.equal(sourcePartition?.statisticalTrainingSourceCount,registry.sources.length-32);
+ assert.equal(sourcePartition?.neuralTrainingSourceCount,registry.sources.length-32);
+ assert.equal(sourcePartition?.specialistTrainingSourceCount,registry.sources.length-32);
+ assert.equal(sourcePartition?.heldoutTrainingLeakCount,0);
+ assert.equal(sourcePartition?.engineTrainingSourceSetsIdentical,true);
  const holdoutMetrics=progress.find(event=>event.event==="neural-holdout-language-metrics");
  assert.equal(holdoutMetrics?.languageCount,30);
  assert.equal(holdoutMetrics?.completeLanguageCoverage,true);
