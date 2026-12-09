@@ -293,8 +293,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.match(result.specialistCheckpointSha256,/^[a-f0-9]{64}$/u);
  assert.equal(result.languagesTrained,30);
  assert.equal(result.authorizedSourceCount,registry.sources.length);
- assert.equal(result.worksTrained,registry.sources.length-2);
- assert.equal(Object.values(result.sourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksTrained);
+ assert.equal(result.worksTrained,registry.sources.length-32);
+ assert.equal(Object.values(result.sourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksAcquiredAndValidated);
+ assert.equal(Object.values(result.trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksTrained);
  assert.equal(result.runtimeProfileLanguagesVerified,30);
  assert.equal(result.runtimeEngineBundleLanguagesVerified,30);
  assert.equal(result.allThreeEnginesExecutedPerLanguage,true);
@@ -336,7 +337,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neural.languageEmbeddings.length,neural.languageTags.length*neural.embeddingSize);
  assert.equal(neural.positionEmbeddings.length,neural.contextWindowSize*neural.embeddingSize);
  assert.equal(neural.languageTags.length,30);
- assert.equal(neural.sourceIds.length,registry.sources.length-2);
+ assert.equal(neural.sourceIds.length,registry.sources.length-32);
  assert.ok(neural.training.examples>0);
  const specialist=JSON.parse(await readFile(specialistPath,"utf8"));
  assert.equal(specialist.languagesTrained,30);
@@ -495,16 +496,24 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.allEngineCheckpointsReused,false);
  assert.deepEqual(report.engineTrainingExecuted,{statistical:true,neural:true,specialist:true});
  assert.equal(report.worksAcquiredAndValidated,registry.sources.length-2);
- assert.equal(report.worksTrained,registry.sources.length-2);
+ assert.equal(report.worksTrained,registry.sources.length-32);
  assert.ok(report.statisticalRecordsAddedThisCycle>0);
  assert.ok(report.neuralTrainingExamplesAddedThisCycle>0);
  assert.ok(report.specialistTrainingDocumentsUsedThisCycle>0);
- assert.deepEqual(report.holdoutSplit,{
-  strategy:"interleaved-contiguous-blocks-with-separate-sequences",
-  blockCount:16,holdoutEvery:4,trainingFraction:0.75,holdoutFraction:0.25,
-  scope:"within-each-allowlisted-work",disjoint:true,
-  sequenceBoundaryPolicy:"each-contiguous-block-is-a-separate-training-record-and-neural-sequence"
- });
+ assert.equal(report.holdoutSplit.strategy,"deterministic-complete-source-reservation-plus-within-source-internal-diagnostic");
+ assert.equal(report.holdoutSplit.independentSourceHoldoutCount,30);
+ assert.equal(report.holdoutSplit.independentSourceHoldoutLanguages,30);
+ assert.deepEqual(report.holdoutSplit.independentSourceHoldoutMissingLanguages,[]);
+ assert.equal(report.holdoutSplit.trainingSourceCount,registry.sources.length-32);
+ assert.equal(report.holdoutSplit.totalAcquiredSourceCount,registry.sources.length-2);
+ assert.equal(report.independentSourceHoldoutSelection.completeLanguageCoverage,true);
+ assert.equal(report.independentSourceHoldoutEvaluation.completeLanguageCoverage,true);
+ assert.equal(report.independentSourceHoldoutEvaluation.languagesEvaluated,30);
+ assert.ok(report.independentSourceHoldoutEvaluation.perLanguage.every(item=>item.sourceId&&item.codePoints>0&&item.rankOfExpectedLanguage>=1&&item.rankOfExpectedLanguage<=30));
+ assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.holdoutScope,"independent-sources");
+ assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.trainingSourceOverlapCount,0);
+ assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.languagesEvaluated,30);
+ assert.deepEqual(report.neuralModel.independentSourceHoldoutEvaluation.missingLanguages,[]);
  assert.equal(report.neuralModelTrained,true);
  assert.equal(report.neuralModel.languageCount,30);
  assert.ok(report.neuralModel.trainingExamples>0);
@@ -523,7 +532,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses["cultural-pragmatics"]?.unavailable===1));
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
  assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; not independent external gold");
- assert.equal(report.neuralModel.holdoutScope,"interleaved 25 percent of each same allowlisted literary work per language; each contiguous block evaluated as a separate sequence; internal diagnostic, not independent gold");
+ assert.equal(report.neuralModel.holdoutScope,"the neural checkpoint has both an interleaved same-work diagnostic and a separately reported complete-work holdout; the latter is excluded from training and must have zero source overlap");
  assert.equal(report.withinWorkHoldoutEvaluation.status,"complete");
  assert.ok(report.limitations.some(item=>item.includes("every fourth block across 16 contiguous blocks")));
  assert.ok(report.limitations.every(item=>!item.includes("final 25%")));
@@ -588,7 +597,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
  const bundle=JSON.parse(await readFile(bundlePath,"utf8"));
  assert.equal(bundle.schema,"runtime30-private-checkpoint-bundle/1");
- assert.equal(bundle.sourceLedger.length,registry.sources.length-2);
+ assert.equal(bundle.sourceLedger.length,registry.sources.length-32);
  const sourceVersionIds=bundle.sourceLedger.map(item=>item.sourceVersionId);
  assert.deepEqual(sourceVersionIds,[...sourceVersionIds].sort((a,b)=>a<b?-1:a>b?1:0));
  assert.equal(bundle.statisticalProfile.languageCount,30);
