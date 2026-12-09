@@ -27,7 +27,7 @@ test("the closed owner allowlist has exactly 142 item-level authorized sources a
   const librivox = registry.sources.find(source => source.sourceType === "librivox-indonesia-metadata");
   assert.equal(librivox.sourceId, "librivox-indonesia-metadata-train-id");
   assert.equal(librivox.blobSha256, "f8269deca88ca1a90efc485e70f160a83151c988dff6ab30b5be14614f04d077");
-  assert.match(librivox.sourceScope, /language=ind only/u);
+  assert.match(librivox.sourceScope, /language=id \(Indonesian; ISO 639-3 ind\) only/u);
 });
 
 test("the one authorized Indonesian scan is pinned to a bounded OCR page window", async () => {
