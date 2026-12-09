@@ -36,31 +36,42 @@ El pipeline vuelve a consultar la fuente legal oficial, verifica el artículo 41
 
 El snapshot vigente contiene exactamente **148 IDs autorizados**: 31 recolectores Common Voice CC0, 102 archivos de obras de dominio público cuya capa de colección es CC0, 13 obras de Project Gutenberg, un escaneo de dominio público de Indonesia y un split de metadatos CC0 de LibriVox Indonesia. Los derechos de cada obra y su alcance territorial se verifican individualmente; la licencia CC0 de una colección no se usa como sustituto de la verificación de derechos de la obra contenida.
 
-El registro incluye los 30 idiomas. En el ciclo de entrenamiento completo más reciente se adquirieron y validaron fuentes para los 30, aunque seis fichas de Project Gutenberg no pudieron descargarse en ese intento:
+El registro incluye los 30 idiomas. En el ciclo #242 (commit `061363f`, 2026-12-09) se adquirieron y validaron **135/148** fuentes autorizadas. Fallaron 13 fichas Project Gutenberg, todas con `SOURCE_NETWORK_RETRIES_EXHAUSTED`; no se registró una denegación de licencia ni una discrepancia de identidad, idioma o formato:
 
-- Danés: `project-gutenberg-da-det-graa-hus-12987` y `project-gutenberg-da-stuk-12698`.
-- Griego: `project-gutenberg-el-erga-poiimata-pez-34169` y `project-gutenberg-el-ai-dyo-diathikai-32796`.
+- Danés: `project-gutenberg-da-hans-raaskov-41956`, `project-gutenberg-da-det-graa-hus-12987`, `project-gutenberg-da-stuk-12698`.
+- Griego: `project-gutenberg-el-erga-poiimata-pez-34169`, `project-gutenberg-el-ai-dyo-diathikai-32796`.
+- Español: `project-gutenberg-es-don-quijote-2000`.
+- Francés: `project-gutenberg-fr-voyage-centre-terre-4791`.
+- Italiano: `project-gutenberg-it-divina-commedia-1012`.
+- Neerlandés: `project-gutenberg-nl-specialiteiten-10664`.
 - Noruego: `project-gutenberg-no-sult-30027`.
-- Rumano: `project-gutenberg-ro-povesti-62916`.
+- Portugués: `project-gutenberg-pt-papeis-avulsos-57001`.
+- Rumano: `project-gutenberg-ro-nuvele-64597` y `project-gutenberg-ro-povesti-62916`.
 
-Los seis registros fallaron por `SOURCE_NETWORK_RETRIES_EXHAUSTED`; no por licencia, identidad, idioma o calidad del texto. En ese ciclo se adquirieron 142/148 obras. El hecho de que cada idioma tenga otras fuentes válidas no elimina estos seis huecos.
+Al no descargarse ninguna de las tres obras danesas ni las dos rumanas, esos idiomas quedaron con una sola fuente disponible en ese ciclo. La selección de holdout independiente se ejecutó para 28/30 idiomas y marcó explícitamente `da` y `ro` como cobertura incompleta. Los 13 huecos no deben contarse como adquisición ni resolverse inventando textos de sustitución.
 
 ## Recuperación de transporte implementada
 
-El commit `d1772a587357e970b820d82a4e39f2c338f144f0` añade una segunda ruta de descarga: si falla por red o por una respuesta HTTP transitoria/de recurso ausente el espejo oficial `gutenberg.pglaf.org`, el pipeline prueba únicamente la URL HTTPS original de Project Gutenberg guardada para esa obra. La ruta alternativa exige que el host, la ruta y el `ebookId` coincidan exactamente con una de las dos formas oficiales autorizadas.
+El ciclo #242 demuestra que el primer fallback no bastó: agotó la ruta del espejo PGLAF y la URL canónica del sitio principal para las 13 fichas Gutenberg fallidas. La política oficial de Project Gutenberg indica que su web principal es para uso humano y que las descargas automatizadas deben utilizar espejos; su lista oficial de espejos identifica a Old Dominion University (`mirror.cs.odu.edu/gutenberg-epub/`) y a Project Gutenberg/PGLAF (`gutenberg.pglaf.org`) como espejos HTTPS. Véanse [la lista oficial de espejos](https://www.gutenberg.org/dirs/MIRRORS.ALL), [la política de acceso automatizado](https://www.gutenberg.org/policy/robot_access.html) y [la guía de mirrors](https://www.gutenberg.org/help/mirroring.html).
 
-El texto descargado por cualquiera de las dos rutas pasa por la misma verificación de título, autor, idioma, eBook ID y aviso de derechos. No se usa la ruta alternativa para ocultar contenido mal formado, una discrepancia de metadatos, ausencia del aviso de derechos ni errores HTTP no recuperables (por ejemplo, 403). El origen utilizado queda asociado al resultado de adquisición. Las pruebas nuevas simulan agotamiento de red del espejo y verifican que la ruta oficial original se acepta solo después de validar de nuevo la obra.
+El cambio de transporte preparado en este commit utiliza primero el espejo HTTPS de Old Dominion University y, ante agotamiento de red o errores HTTP transitorios/recurso ausente, prueba el espejo HTTPS oficial de PGLAF. Cada intento queda limitado a tres solicitudes de 20 segundos; no se vuelve a descargar automáticamente desde la web principal. Se valida que la URL de origen autorizada, el host, la ruta y el `ebookId` coincidan con la ficha exacta.
+
+El texto descargado de cualquiera de los dos espejos pasa por la misma verificación de título, autor, idioma, eBook ID y aviso de derechos. Un 403, contenido mal formado, discrepancia de metadatos o ausencia del aviso legal no activa otro host. El resultado registra el mirror realmente utilizado y el motivo de fallback. La cobertura de recuperación seguirá siendo provisional hasta que el próximo ciclo complete la adquisición efectiva y verifique sus hashes.
 
 ## Último entrenamiento completado y límite de interpretación
 
-El último ciclo de entrenamiento completado antes de la recuperación anterior registró:
+El último ciclo de entrenamiento completado y verificable en esta revisión es el #242 (commit `061363f`):
 
-- 142 obras adquiridas y validadas de 148 autorizadas.
-- 112 fuentes destinadas a entrenamiento y 30 fuentes reservadas como holdout independiente (una por idioma); no hubo solapamiento entre ambos conjuntos.
-- 1.344 registros estadísticos, 380.790 ejemplos de entrenamiento neural de siguiente punto de código y 1.344 documentos usados por el preentrenamiento especialista de nueve capas.
-- Evaluación de siguiente punto de código sobre 59.547 ejemplos de holdout en los 30 idiomas; pérdida media NLL: 3,6544.
+- 135 fuentes adquiridas y validadas de 148 autorizadas.
+- 107 fuentes usadas para entrenamiento; 28 fuentes destinadas a holdout independiente. No hubo solapamiento entre entrenamiento y holdout. El holdout solo cubrió 28 idiomas: `da` y `ro` no tenían una segunda fuente adquirida.
+- Los tres motores ejecutaron entrenamiento: 1.284 registros estadísticos, 365.683 ejemplos nuevos de entrenamiento neural de siguiente punto de código y 1.284 documentos de preentrenamiento especialista.
+- Identificación estadística de idioma: Top-1 96,4286% y Top-3 100% en 28 idiomas evaluados. El noruego fue clasificado como danés en Top-1, aunque quedó en Top-3.
+- Evaluación neural de siguiente punto de código: 59.406 ejemplos en 28 idiomas, NLL media 3,65206. Esta métrica no mide semántica.
+- 30 modelos base fueron entrenados/ejecutados; 19 variantes de locale tenían datos exactos para sondeo/preentrenamiento de distribución, pero 0 variantes fueron entrenadas separadamente y 0 tuvieron evaluación independiente.
 
-La evaluación neural descrita es predicción del siguiente punto de código, no comprensión semántica. El ciclo indicó ejecución de los motores estadístico, neural y especialista, pero **no** certificó comprensión lingüística independiente. La validación Gold independiente seguía en `false`; no había idiomas acreditados por revisión humana externa en las 300 celdas (30 idiomas × 10 dimensiones).
+El checkpoint final tuvo siete artefactos, fue cifrado con AES-256-GCM, persistido en el Actions Cache cifrado (38.069.247 bytes) y verificado mediante round-trip. El almacenamiento remoto rechazó la escritura con HTTP 401; por tanto, el destino remoto no quedó verificado como privado (`destinationPrivacyVerifiedByStore=false`). No se guardó checkpoint en claro ni se publicaron artefactos.
+
+La evaluación de caracteres descrita es predicción del siguiente punto de código, no comprensión semántica. El ciclo no certificó comprensión lingüística independiente: `independentGoldValidation=false`, sin idiomas acreditados por revisión humana externa en las 300 celdas (30 idiomas × 10 dimensiones).
 
 ## Organización operativa
 

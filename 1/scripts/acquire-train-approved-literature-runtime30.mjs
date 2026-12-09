@@ -121,7 +121,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -211,26 +211,11 @@ export function parseOptions(args){
  if(!Number.isSafeInteger(max)||max<MIN||max>500000)fail("Invalid max-code-points.","INVALID_ARGUMENT");
  return {maxCodePoints:max};
 }
-export function resolveRuntime30GutenbergMirrorUrl(source){
+function validatePinnedRuntime30GutenbergSource(source,label){
  if(!source||source.sourceType!=="project-gutenberg"||
     !Number.isSafeInteger(source.ebookId)||source.ebookId<1||
     typeof source.sourceUrl!=="string"){
-  fail("Project Gutenberg mirror routing requires an allowlisted ebook ID and canonical source URL.","SOURCE_URL_INVALID");
- }
- let canonicalUrl;
- try{canonicalUrl=new URL(source.sourceUrl);}catch{fail("Project Gutenberg canonical source URL is invalid.","SOURCE_URL_INVALID");}
- if(!["www.gutenberg.org","gutenberg.org"].includes(canonicalUrl.hostname)){
-  fail("Project Gutenberg canonical source URL must remain on its official site.","SOURCE_HOST_NOT_ALLOWLISTED");
- }
- // The mirror serves the generated text file as pg{ebookId}.txt, including
- // books whose canonical website URL uses the human-facing .txt.utf-8 endpoint.
- return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
-}
-export function resolveRuntime30GutenbergOriginFallbackUrl(source){
- if(!source||source.sourceType!=="project-gutenberg"||
-    !Number.isSafeInteger(source.ebookId)||source.ebookId<1||
-    typeof source.sourceUrl!=="string"){
-  fail("Project Gutenberg origin fallback requires a pinned ebook ID and canonical URL.","SOURCE_URL_INVALID");
+  fail(label+" requires a pinned Project Gutenberg ebook ID and canonical source URL.","SOURCE_URL_INVALID");
  }
  let canonicalUrl;
  try{canonicalUrl=new URL(source.sourceUrl);}catch{fail("Project Gutenberg canonical source URL is invalid.","SOURCE_URL_INVALID");}
@@ -243,30 +228,42 @@ export function resolveRuntime30GutenbergOriginFallbackUrl(source){
     canonicalUrl.username||canonicalUrl.password||canonicalUrl.port||
     canonicalUrl.search||canonicalUrl.hash||
     !expectedPaths.includes(canonicalUrl.pathname)){
-  fail("Project Gutenberg origin fallback must match the exact official HTTPS ebook endpoint and pinned ID.","SOURCE_HOST_NOT_ALLOWLISTED");
+  fail(label+" must match the exact official HTTPS ebook endpoint and pinned ID.","SOURCE_HOST_NOT_ALLOWLISTED");
  }
- return canonicalUrl.href;
+}
+export function resolveRuntime30GutenbergMirrorUrl(source){
+ validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg ODU mirror routing");
+ // Old Dominion University's HTTPS mirror is listed by Project Gutenberg as
+ // a high-speed mirror of the generated gutenberg-epub collection.
+ return "https://mirror.cs.odu.edu/gutenberg-epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+}
+export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
+ validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg fallback mirror routing");
+ // Project Gutenberg's own high-speed PGLAF mirror exposes this collection
+ // under cache/epub; do not automate downloads from the human-facing main site.
+ return "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
 }
 function isRetryableGutenbergEndpointError(error){
  const code=String(error?.code??"");
  return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
   /^SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})$/u.test(code);
 }
-/** Acquire only from the official mirror or that same book's exact official origin URL. */
+/** Acquire only from the two HTTPS mirrors listed by Project Gutenberg. */
 export async function fetchRuntime30GutenbergSource(source,deps={}){
  assertApprovedTestValidationSource(source);
  const mirrorUrl=resolveRuntime30GutenbergMirrorUrl(source);
- const originUrl=resolveRuntime30GutenbergOriginFallbackUrl(source);
- let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-official-mirror";
+ const fallbackMirrorUrl=resolveRuntime30GutenbergFallbackMirrorUrl(source);
+ const boundedRetry={...deps,maxAttempts:3,requestTimeoutMs:20000};
+ let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-odu-official-mirror";
  let acquisitionFallbackReason;
  try{
-  file=await getText(mirrorUrl,source.sourceId,12*1024*1024,deps);
+  file=await getText(mirrorUrl,source.sourceId,12*1024*1024,boundedRetry);
  }catch(error){
-  if(originUrl===mirrorUrl||!isRetryableGutenbergEndpointError(error))throw error;
+  if(!isRetryableGutenbergEndpointError(error))throw error;
   acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
-  file=await getText(originUrl,source.sourceId+" official-origin fallback",12*1024*1024,deps);
-  sourceUrl=originUrl;
-  acquisitionRoute="project-gutenberg-official-origin-fallback";
+  file=await getText(fallbackMirrorUrl,source.sourceId+" official PGLAF mirror fallback",12*1024*1024,boundedRetry);
+  sourceUrl=fallbackMirrorUrl;
+  acquisitionRoute="project-gutenberg-pglaf-official-mirror-fallback";
  }
  // Validate the exact work after transport fallback. Bad content, wrong language,
  // missing rights notices or mismatched ebook IDs must never trigger another source.
@@ -363,7 +360,12 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // outages without weakening source, licence, redirect or hash validation.
  // Eight bounded attempts tolerate rate limiting from large public archives.
  // Retry-After is honored up to 60 seconds; exponential fallback remains bounded.
- const maxAttempts=8;
+ const maxAttempts=deps.maxAttempts??8;
+ const requestTimeoutMs=deps.requestTimeoutMs??(max>20*1024*1024?120000:30000);
+ if(!Number.isSafeInteger(maxAttempts)||maxAttempts<1||maxAttempts>8||
+    !Number.isSafeInteger(requestTimeoutMs)||requestTimeoutMs<5000||requestTimeoutMs>120000){
+  fail("Network retry attempts or request timeout are outside the bounded acquisition policy.","SOURCE_ARGUMENT_INVALID");
+ }
  for(let attempt=0;attempt<maxAttempts;attempt++){
   throwIfAborted();
   let response,requestUrl=sourceUrl.href;
@@ -371,7 +373,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    for(let redirectCount=0;redirectCount<=5;redirectCount++){
     safeUrl(requestUrl);
     throwIfAborted();
-    const timeoutSignal=AbortSignal.timeout(max>20*1024*1024?120000:30000);
+    const timeoutSignal=AbortSignal.timeout(requestTimeoutMs);
     const requestSignal=externalSignal?AbortSignal.any([externalSignal,timeoutSignal]):timeoutSignal;
     response=await fetchImpl(requestUrl,{redirect:"manual",signal:requestSignal,headers:{accept:"*/*","user-agent":"MotorLiterario-RUNTIME30-test-validation/1.0"}});
     if(![301,302,303,307,308].includes(response.status))break;
