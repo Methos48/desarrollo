@@ -754,7 +754,16 @@ test("real-text validation exercises every allowlisted language without training
  assert.equal(progressEvents.every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")),true);
  assert.equal(report.runtime.length,30);
  assert.ok(report.totalRuntimeSegmentsTested>=30);
- assert.equal(report.schemaVersion,"runtime30-real-text-validation-report/1.2.0");
+ assert.equal(report.schemaVersion,"runtime30-real-text-validation-report/1.3.0");
+ assert.ok(report.sources.every(source=>typeof source.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(source.acquiredAtUtc))));
+ assert.ok(report.sources.every(source=>typeof source.sourceVersion==="string"&&source.sourceVersion.length>0));
+ assert.ok(report.sources.every(source=>/^[0-9a-f]{64}$/u.test(source.rawSourceSha256)));
+ const versionedGitSource=report.sources.find(source=>source.sourceCommit!==null);
+ assert.ok(versionedGitSource?.sourceVersion.startsWith("git:"));
+ const versionedGutenbergSource=report.sources.find(source=>source.sourceType==="project-gutenberg");
+ assert.ok(versionedGutenbergSource?.sourceVersion.startsWith("project-gutenberg:"));
+ const contentPinnedSource=report.sources.find(source=>source.sourceCommit===null&&source.sourceEbookId===null);
+ assert.ok(contentPinnedSource?.sourceVersion.startsWith("sha256:"));
  assert.ok(report.runtime.every(row=>row.layersByChunk.every(chunk=>chunk.morphosyntax.status==="not-executed-no-reviewed-resource")));
  assert.equal(report.layerCoverage.morphosyntax.executedLanguages,0);
  assert.equal(report.layerCoverage.contextualMeaning.executedLanguages,0);
