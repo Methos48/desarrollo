@@ -36,7 +36,7 @@ export function parseEphemeralTrainingArguments(args) {
     seen.add("max-code-points");
     output.push(arg);
   }
-  return output.length ? output : ["--max-code-points=20000"];
+  return output.length ? output : ["--max-code-points=24000"];
 }
 
 function assertOutsideRepository(candidate) {
