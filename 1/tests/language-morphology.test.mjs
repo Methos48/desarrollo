@@ -1240,3 +1240,36 @@ test("loads morphology resources through hash-bound internal AI review without i
   assert.equal(result.morphologyProfiles[0].analysis.status, "complete");
   assert.equal(result.morphologyProfiles[0].analysis.tokens[0].candidates[0].provenance[0].reviewMode, "ai-internal");
 });
+
+
+test("loads productive morphology paradigms with explicit internal AI review provenance", async () => {
+  const pkg = makeParadigmPackage("en", [makeParadigmRule("en")]);
+  const resource = pkg.manifest.resources[0];
+  resource.review = {
+    status: "approved",
+    mode: "ai-internal",
+    reviewerReferences: [],
+    evidenceReference: "ai-review:paradigms:en:primary-and-adversarial",
+    reviewedAt: "2026-12-08T12:00:00.000Z",
+    aiReview: {
+      schemaVersion: "runtime30-ai-resource-review/1.0.0",
+      policyId: "RUNTIME30_AI_EVALUATION_POLICY",
+      primaryReviewReference: "ai-primary:paradigms:en:001",
+      adversarialReviewReference: "ai-adversarial:paradigms:en:001",
+      reviewedResourceSha256: resource.sha256,
+      blockingFindingCount: 0
+    }
+  };
+  const loaded = await loadApprovedLanguageMorphologyParadigmsFromPackage({
+    languageTag: "en",
+    manifest: pkg.manifest,
+    assets: [{resourceId: pkg.resourceId, bytes: pkg.bytes}]
+  });
+  assert.equal(loaded.status, "loaded");
+  assert.equal(loaded.rules[0].reviewMode, "ai-internal");
+  assert.deepEqual(loaded.rules[0].reviewerReferences, []);
+  assert.deepEqual(loaded.rules[0].aiReviewReferences, [
+    "ai-primary:paradigms:en:001",
+    "ai-adversarial:paradigms:en:001"
+  ]);
+});
