@@ -16,6 +16,17 @@ test("selects only Indonesian rows and discards transcripts from the other six l
   assert.equal(JSON.stringify(result).includes("Sugeng enjing"), false);
   assert.equal(JSON.stringify(result).includes("Wilujeng enjing"), false);
 });
+test("discards excluded-language rows before inspecting their audio paths or transcripts", () => {
+  const csv = [header, ...makeRows(25),
+    ",jav,reader,excluded transcript",
+    "not-an-audio-path,bal,reader,also excluded"].join("\n");
+  const result = parseRuntime30LibriVoxIndonesiaMetadata(csv);
+  assert.equal(result.selectedRowCount,25);
+  assert.equal(result.languageRowCounts.jav,1);
+  assert.equal(result.languageRowCounts.bal,1);
+  assert.equal(JSON.stringify(result).includes("excluded transcript"),false);
+  assert.equal(JSON.stringify(result).includes("also excluded"),false);
+});
 test("handles quoted commas, escaped quotes and line breaks inside transcript cells", () => {
   const csv = [header, ...makeRows(24),
     '"indonesian/book/last.mp3",ind,reader,"Ia berkata, ""selamat pagi"".\nLalu pergi."'].join("\n");
