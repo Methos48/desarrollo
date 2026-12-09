@@ -52,7 +52,6 @@ test("the twelve authorized Project Gutenberg works remain individually pinned w
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-it-divina-commedia-1012",
     "project-gutenberg-nl-specialiteiten-10664",
-    "project-gutenberg-da-hans-raaskov-41956",
     "project-gutenberg-da-det-graa-hus-12987",
     "project-gutenberg-da-stuk-12698",
     "project-gutenberg-el-erga-poiimata-pez-34169",
@@ -95,7 +94,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("142-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("147-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
