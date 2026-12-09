@@ -34,6 +34,17 @@ export type LanguageDataResourceFormat =
   | "txt" | "markdown" | "jsonl" | "csv" | "tsv" | "conllu" | "xml"
   | "yaml" | "pdf" | "epub" | "docx" | "image-set" | "other";
 export type LanguageDataResourceReviewStatus = "pending" | "approved" | "rejected";
+export type LanguageDataResourceReviewMode = "human-double" | "ai-internal";
+export const LANGUAGE_DATA_RESOURCE_AI_REVIEW_SCHEMA = "runtime30-ai-resource-review/1.0.0" as const;
+export interface LanguageDataResourceAIReview {
+  readonly schemaVersion: typeof LANGUAGE_DATA_RESOURCE_AI_REVIEW_SCHEMA;
+  readonly policyId: "RUNTIME30_AI_EVALUATION_POLICY";
+  readonly primaryReviewReference: string;
+  readonly adversarialReviewReference: string;
+  /** Binds the review decision to the exact immutable resource bytes. */
+  readonly reviewedResourceSha256: string;
+  readonly blockingFindingCount: 0;
+}
 
 export interface LanguageDataCorpusStats {
   readonly documentCount: number;
@@ -43,10 +54,13 @@ export interface LanguageDataCorpusStats {
 }
 export interface LanguageDataResourceReview {
   readonly status: LanguageDataResourceReviewStatus;
+  /** Omitted on legacy records; approved legacy records are normalized to human-double. */
+  readonly mode?: LanguageDataResourceReviewMode;
   readonly reviewerReferences: readonly string[];
   readonly evidenceReference: string;
   readonly reviewedAt?: string;
   readonly adjudicationReference?: string;
+  readonly aiReview?: LanguageDataResourceAIReview;
 }
 export interface LanguageDataPackageResource {
   readonly resourceId: string;
@@ -377,7 +391,7 @@ export function validateLanguageDataPackageManifest(input: unknown): LanguageDat
         "El recurso debe ser propio o encargado, tener derechos del proyecto y privacidad aprobada.", id);
     }
     if (!isRecord(raw.review) ||
-        !onlyKeys(raw.review, ["status", "reviewerReferences", "evidenceReference", "reviewedAt", "adjudicationReference"]) ||
+        !onlyKeys(raw.review, ["status", "mode", "reviewerReferences", "evidenceReference", "reviewedAt", "adjudicationReference", "aiReview"]) ||
         typeof raw.review.status !== "string" || !REVIEW_CODES.has(raw.review.status) ||
         !Array.isArray(raw.review.reviewerReferences) ||
         !raw.review.reviewerReferences.every((reviewer) => label(reviewer, 128)) ||
@@ -385,12 +399,38 @@ export function validateLanguageDataPackageManifest(input: unknown): LanguageDat
         !label(raw.review.evidenceReference, 256)) {
       return reject("invalid-resource-review", "La revisión está incompleta o contiene campos no admitidos.", id);
     }
-    if (raw.review.status === "approved" &&
-        ((raw.review.reviewerReferences as string[]).length < 2 || !timestamp(raw.review.reviewedAt))) {
-      return reject("review-requires-two-reviewers", "La aprobación requiere dos revisores y fecha UTC.", id);
+    const reviewMode = raw.review.mode === undefined ? "human-double" : raw.review.mode;
+    if (reviewMode !== "human-double" && reviewMode !== "ai-internal") {
+      return reject("invalid-resource-review-mode", "El modo de revisión no está admitido.", id);
     }
-    if (raw.review.status === "rejected" && (raw.review.reviewerReferences as string[]).length === 0) {
-      return reject("rejected-review-missing-reviewer", "El rechazo debe identificar al menos un revisor.", id);
+    if (raw.review.status === "approved" && !timestamp(raw.review.reviewedAt)) {
+      return reject("review-date-required", "La aprobación requiere fecha UTC.", id);
+    }
+    if (raw.review.status === "approved" && reviewMode === "human-double" &&
+        ((raw.review.reviewerReferences as string[]).length < 2 || raw.review.aiReview !== undefined)) {
+      return reject("review-requires-two-reviewers", "La aprobación humana requiere dos revisores distintos y no puede mezclar una atestación IA.", id);
+    }
+    if (raw.review.status === "approved" && reviewMode === "ai-internal") {
+      const aiReview = raw.review.aiReview;
+      if ((raw.review.reviewerReferences as string[]).length !== 0 ||
+          !isRecord(aiReview) ||
+          !onlyKeys(aiReview, ["schemaVersion", "policyId", "primaryReviewReference", "adversarialReviewReference", "reviewedResourceSha256", "blockingFindingCount"]) ||
+          aiReview.schemaVersion !== LANGUAGE_DATA_RESOURCE_AI_REVIEW_SCHEMA ||
+          aiReview.policyId !== "RUNTIME30_AI_EVALUATION_POLICY" ||
+          !label(aiReview.primaryReviewReference, 256) ||
+          !label(aiReview.adversarialReviewReference, 256) ||
+          aiReview.primaryReviewReference === aiReview.adversarialReviewReference ||
+          aiReview.reviewedResourceSha256 !== raw.sha256 ||
+          aiReview.blockingFindingCount !== 0) {
+        return reject("ai-resource-review-attestation-invalid",
+          "La aprobación IA requiere dos pasadas distintas, cero hallazgos bloqueantes, cero revisores humanos y SHA-256 exacto del recurso.", id);
+      }
+    } else if (raw.review.aiReview !== undefined) {
+      return reject("unexpected-ai-review-attestation", "La atestación IA solo se admite en modo ai-internal aprobado.", id);
+    }
+    if (raw.review.status === "rejected" && (raw.review.reviewerReferences as string[]).length === 0 &&
+        reviewMode !== "ai-internal") {
+      return reject("rejected-review-missing-reviewer", "El rechazo debe identificar al menos un revisor o indicar modo IA interno.", id);
     }
 
     const isCorpus = CORPUS_FAMILIES.has(raw.family);
@@ -400,7 +440,7 @@ export function validateLanguageDataPackageManifest(input: unknown): LanguageDat
       if ("status" in checked) return checked;
       stats = checked;
       if (raw.family === "gold-evaluation" &&
-          (raw.review.status !== "approved" || !label(raw.review.adjudicationReference, 256))) {
+          (raw.review.status !== "approved" || reviewMode !== "human-double" || !label(raw.review.adjudicationReference, 256))) {
         return reject("gold-review-incomplete", "Gold exige dos revisores, aprobación y referencia de adjudicación.", id);
       }
     } else if (raw.corpusStats !== undefined) {
@@ -409,12 +449,14 @@ export function validateLanguageDataPackageManifest(input: unknown): LanguageDat
 
     const review: LanguageDataResourceReview = Object.freeze({
       status: raw.review.status as LanguageDataResourceReviewStatus,
+      ...((raw.review.status === "approved" || raw.review.mode !== undefined) ? {mode: reviewMode} : {}),
       reviewerReferences: Object.freeze([...(raw.review.reviewerReferences as string[])]),
       evidenceReference: raw.review.evidenceReference,
       ...(typeof raw.review.reviewedAt === "string" ? { reviewedAt: raw.review.reviewedAt } : {}),
       ...(typeof raw.review.adjudicationReference === "string"
         ? { adjudicationReference: raw.review.adjudicationReference }
-        : {})
+        : {}),
+      ...(isRecord(raw.review.aiReview) ? {aiReview: Object.freeze({...raw.review.aiReview}) as LanguageDataResourceAIReview} : {})
     });
     resources.push(Object.freeze({
       resourceId: id,
