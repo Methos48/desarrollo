@@ -101,6 +101,8 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       reportPath: stagedProfile.replace(/\.json$/u, ".report.json"),
       resumeCheckpointBundlePath: null,
       resumeNeuralCheckpointPath: null,
+      // Carry explicit workflow/environment retrain requests to the actual model trainer;
+      // do not rely on process.env after the private cycle has constructed its training env.
       forceFullRetrain: resolveRuntime30ForceFullRetrain(env.RUNTIME30_FORCE_FULL_RETRAIN),
       forceNeuralRetrain: resolveRuntime30ForceFullRetrain(env.RUNTIME30_FORCE_FULL_RETRAIN) ||
         resolveRuntime30ForceNeuralRetrain(env.RUNTIME30_FORCE_NEURAL_RETRAIN),
