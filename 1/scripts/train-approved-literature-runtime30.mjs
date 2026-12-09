@@ -948,7 +948,46 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }))),
   metricDescription:"per-language next-codepoint prediction and vocabulary coverage; not semantic-comprehension certification"
  }));
+ const neuralIndependentHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const sampledNeuralIndependentHoldout=neuralIndependentHoldoutDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,neuralIndependentHoldoutBudget)
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ let neuralIndependentHoldoutEvaluation=null;
+ let neuralIndependentHoldoutVocabularyCoverage=null;
+ if(sampledNeuralIndependentHoldout.documents.length>0){
+  const independentEvaluationSourceIds=new Set(sampledNeuralIndependentHoldout.documents.map(document=>document.sourceId));
+  const independentEvaluationOptions={authorizedEvaluationSourceIds:independentEvaluationSourceIds,requireDisjointSources:true};
+  neuralIndependentHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
+  neuralIndependentHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
+  if(neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount!==0||neuralIndependentHoldoutEvaluation.holdoutScope!=="independent-sources")
+   fail("Whole-work neural evaluation is not disjoint from training sources.","INDEPENDENT_HOLDOUT_NEURAL_LEAKAGE");
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-independent-source-holdout-language-metrics",
+   vocabularySize:neuralCheckpoint.vocabulary.length,
+   vocabularyLimit:neuralVocabularyLimit,
+   holdoutScope:neuralIndependentHoldoutEvaluation.holdoutScope,
+   trainingSourceOverlapCount:neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount,
+   evaluationSourceCount:neuralIndependentHoldoutEvaluation.evaluationSourceCount,
+   codePointsUsed:sampledNeuralIndependentHoldout.codePointsUsed,
+   codePointBudget:neuralIndependentHoldoutBudget,
+   languageCount:neuralIndependentHoldoutEvaluation.languagesEvaluated,
+   completeLanguageCoverage:neuralIndependentHoldoutEvaluation.completeLanguageCoverage,
+   missingLanguages:neuralIndependentHoldoutEvaluation.missingLanguages,
+   metrics:Object.freeze(neuralIndependentHoldoutEvaluation.perLanguage.map(item=>Object.freeze({...item}))),
+   vocabularyCoverageByLanguage:Object.freeze(neuralIndependentHoldoutVocabularyCoverage.perLanguage.map(item=>Object.freeze({
+    languageTag:item.languageTag,codePoints:item.codePoints,
+    codePointCoverage:item.codePointCoverage,
+    distinctCodePoints:item.distinctCodePoints,
+    distinctCodePointCoverage:item.distinctCodePointCoverage,
+    unknownCodePoints:item.unknownCodePoints,
+    unknownDistinctCodePoints:item.unknownDistinctCodePoints
+   }))),
+   metricDescription:"cross-work next-codepoint prediction and vocabulary coverage; not semantic-comprehension certification"
+  }));
+ }
  neuralHoldoutDocuments.length=0;
+ neuralIndependentHoldoutDocuments.length=0;
+ independentHoldoutSamples.clear();
  const variantNeuralSample=variantNeuralTrainingDocuments.length>0
   ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
