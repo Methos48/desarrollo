@@ -872,11 +872,14 @@ test("quarantines only transient upstream 5xx source failures while retaining su
   {sourceId:"source-b",languageBase:"es"},
   {sourceId:"source-c",languageBase:"fr"},
  ];
- const result=await mapSourcesWithConcurrency(sources,2,async source=>{
-  if(source.sourceId==="source-b")throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_503"});
-  return source.sourceId;
- });
- assert.deepEqual(result.results,["source-a",undefined,"source-c"]);
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   if(source.sourceId==="source-b")throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_503"});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-b"),2);
+  assert.deepEqual(result.results,["source-a",undefined,"source-c"]);
  assert.deepEqual(result.failures,[{sourceId:"source-b",languageBase:"es",errorCode:"SOURCE_HTTP_503"}]);
 });
 
@@ -894,6 +897,31 @@ test("quarantines only Indonesian public-domain scan OCR timeouts and keeps othe
  assert.deepEqual(result.failures,[{sourceId:"id-scan-slow",languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"}]);
 });
 
+test("retries one transient source failure and accepts it only after a full successful acquisition",async()=>{
+  const sources=[{sourceId:"source-recovered",languageBase:"da"}];
+  let attempts=0;
+  const events=[];
+  const result=await mapSourcesWithConcurrency(sources,1,async()=>{
+    attempts++;
+    if(attempts===1)throw Object.assign(new Error("temporary TLS outage"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+    return "verified-after-retry";
+  },undefined,{retryDelayMs:0,onRetry:(source,attempt,code)=>events.push({sourceId:source.sourceId,attempt,code})});
+  assert.equal(attempts,2);
+  assert.deepEqual(result.results,["verified-after-retry"]);
+  assert.deepEqual(result.failures,[]);
+  assert.deepEqual(events,[{sourceId:"source-recovered",attempt:1,code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}]);
+});
+
+test("does not retry permanent 404 responses at the source level",async()=>{
+  let attempts=0;
+  const result=await mapSourcesWithConcurrency([{sourceId:"missing",languageBase:"el"}],1,async()=>{
+    attempts++;
+    throw Object.assign(new Error("not found"),{code:"SOURCE_HTTP_404"});
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts,1);
+  assert.deepEqual(result.failures,[{sourceId:"missing",languageBase:"el",errorCode:"SOURCE_HTTP_404"}]);
+});
+
 test("quarantines exhausted transient 408, 425 and 429 responses per source",async()=>{
  const sources=[
   {sourceId:"source-timeout",languageBase:"en"},
@@ -901,12 +929,17 @@ test("quarantines exhausted transient 408, 425 and 429 responses per source",asy
   {sourceId:"source-rate-limit",languageBase:"fr"},
   {sourceId:"source-ok",languageBase:"de"},
  ];
- const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-  const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
-  if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
-  return source.sourceId;
- });
- assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
+   if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-timeout"),2);
+  assert.equal(attempts.get("source-early-data"),1);
+  assert.equal(attempts.get("source-rate-limit"),1);
+  assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
  assert.deepEqual(result.failures.map(item=>item.errorCode),["SOURCE_HTTP_408","SOURCE_HTTP_425","SOURCE_HTTP_429"]);
  assert.deepEqual(result.failures.map(item=>item.sourceId),["source-timeout","source-early-data","source-rate-limit"]);
 });
@@ -917,11 +950,15 @@ test("quarantines exhausted network and TLS retry failures without discarding su
   {sourceId:"source-tls",languageBase:"es"},
   {sourceId:"source-success",languageBase:"fr"},
  ];
- const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-  if(source.sourceId!=="source-success")throw Object.assign(new Error("network retries exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
-  return source.sourceId;
- });
- assert.deepEqual(result.results,[undefined,undefined,"source-success"]);
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   if(source.sourceId!=="source-success")throw Object.assign(new Error("network retries exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-network"),2);
+  assert.equal(attempts.get("source-tls"),2);
+  assert.deepEqual(result.results,[undefined,undefined,"source-success"]);
  assert.deepEqual(result.failures,[
   {sourceId:"source-network",languageBase:"en",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
   {sourceId:"source-tls",languageBase:"es",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},

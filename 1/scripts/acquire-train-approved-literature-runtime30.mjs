@@ -127,9 +127,39 @@ function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assi
 /** Run independent source acquisitions with a bounded worker pool.
  * Only exhausted transient upstream HTTP 408/425/429/5xx and network retry failures are quarantined per source; rights,
  * integrity, parsing and runtime-validation failures remain fatal. */
-export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal){
+function waitForRuntime30SourceRetry(milliseconds,signal){
+ return new Promise(resolve=>{
+  if(signal?.aborted){resolve(false);return;}
+  let settled=false;
+  let timer;
+  const finish=completed=>{
+   if(settled)return;
+   settled=true;
+   if(timer!==undefined)clearTimeout(timer);
+   signal?.removeEventListener("abort",onAbort);
+   resolve(completed);
+  };
+  const onAbort=()=>finish(false);
+  timer=setTimeout(()=>finish(true),milliseconds);
+  signal?.addEventListener("abort",onAbort,{once:true});
+ });
+}
+
+/** Run independent source acquisitions with a bounded worker pool.
+ * Exhausted transient network/408/5xx and Indonesian OCR timeouts get one
+ * source-level retry after their transport-level retries. Permanent rights,
+ * hash, language, format, 404/410 and other integrity errors are never retried.
+ * All sources retain the same bounded concurrency and shared cancellation signal. */
+export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal,retryOptions={}){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
+ }
+ const maxSourceRetries=retryOptions.maxSourceRetries??1;
+ const retryDelayMs=retryOptions.retryDelayMs??1500;
+ if(!Number.isInteger(maxSourceRetries)||maxSourceRetries<0||maxSourceRetries>2||
+    !Number.isInteger(retryDelayMs)||retryDelayMs<0||retryDelayMs>30000||
+    (retryOptions.onRetry!==undefined&&typeof retryOptions.onRetry!=="function")){
+  fail("Source-level retry options are outside the bounded acquisition policy.","INVALID_ARGUMENT");
  }
  const results=new Array(sources.length).fill(undefined),failures=[];
  const controller=new AbortController();
@@ -150,28 +180,45 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
    if(firstFatalError!==null)return;
    const index=nextIndex++;
    if(index>=sources.length)return;
-   try{results[index]=await worker(sources[index],index,controller.signal);}
-   catch(error){
-    if(firstFatalError!==null)return;
-    const code=String(error?.code??"");
-    if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){
-     firstFatalError=abortError();
-     relayCallerAbort();
+   const source=sources[index];
+   let sourceRetries=0;
+   while(firstFatalError===null){
+    try{
+     results[index]=await worker(source,index,controller.signal);
+     break;
+    }catch(error){
+     if(firstFatalError!==null)return;
+     const code=String(error?.code??"");
+     if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){
+      firstFatalError=abortError();
+      relayCallerAbort();
+      return;
+     }
+     const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&
+      source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
+     const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
+      /^SOURCE_HTTP_(?:408|5[0-9]{2})$/u.test(code);
+     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceRetries<maxSourceRetries){
+      sourceRetries++;
+      try{retryOptions.onRetry?.(source,sourceRetries,code);}catch{/* Observers cannot change acquisition outcome. */}
+      const retryWaitCompleted=await waitForRuntime30SourceRetry(retryDelayMs,controller.signal);
+      if(!retryWaitCompleted||signal?.aborted){
+       firstFatalError=abortError();
+       relayCallerAbort();
+       return;
+      }
+      continue;
+     }
+     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout){
+      failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
+      break;
+     }
+     // Rights, integrity, parsing and other permanent failures invalidate the
+     // acquisition batch. Abort in-flight downloads instead of wasting bandwidth.
+     firstFatalError=error;
+     if(!controller.signal.aborted)controller.abort(error);
      return;
     }
-    const source=sources[index];
-    const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&
-     source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
-    if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout){
-     failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
-     continue;
-    }
-    // Rights, integrity, parsing and other permanent failures invalidate the
-    // acquisition batch. Abort already-running downloads instead of wasting
-    // bandwidth or allowing more source work to start.
-    firstFatalError=error;
-    if(!controller.signal.aborted)controller.abort(error);
-    return;
    }
   }
  });
@@ -1127,8 +1174,15 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    if(acquired&&typeof acquired==="object")acquired.text="";
    acquired=null;
   }
+ },undefined,{
+  maxSourceRetries:1,
+  retryDelayMs:1500,
+  onRetry:(source,retryAttempt,errorCode)=>deps.onProgress?.(Object.freeze({
+   event:"source-acquisition-retrying",sourceId:source.sourceId,languageBase:source.languageBase,
+   retryAttempt,errorCode
+  }))
  });
- for(const languageBase of LANGS){
+for(const languageBase of LANGS){
   if((sampledCodePointsByLanguage.get(languageBase)??0)<MIN)fail("Combined source text is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
  }
  const sourceOrder=new Map(registry.sources.map((source,index)=>[source.sourceId,index]));
