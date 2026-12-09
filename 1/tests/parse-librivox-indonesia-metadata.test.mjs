@@ -57,6 +57,29 @@ test("accepts only documented Indonesian path aliases with or without the archiv
     assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(prefixed).selectedRowCount,25,directory);
   }
 });
+test("accepts only the pinned training split prefix before Indonesian language folders", () => {
+  const training = [header, ...makeRows(25).map(row =>
+    row.replace(/^indonesian\//u, "train/indonesian/")
+  )].join("\n");
+  const archivedTraining = [header, ...makeRows(25).map(row =>
+    row.replace(/^indonesian\//u, "librivox-indonesia/train/indonesian/")
+  )].join("\n");
+  assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(training).selectedRowCount, 25);
+  assert.equal(parseRuntime30LibriVoxIndonesiaMetadata(archivedTraining).selectedRowCount, 25);
+
+  const unapprovedPartition = [header, ...makeRows(24),
+    "validation/indonesian/book/clip-24.mp3,id,reader-24,Kalimat tidak diizinkan"
+  ].join("\n");
+  assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata(unapprovedPartition), {
+    code: "LIBRIVOX_PATH_INVALID"
+  });
+  const nestedPartition = [header, ...makeRows(24),
+    "train/train/indonesian/book/clip-24.mp3,id,reader-24,Kalimat tidak diizinkan"
+  ].join("\n");
+  assert.throws(() => parseRuntime30LibriVoxIndonesiaMetadata(nestedPartition), {
+    code: "LIBRIVOX_PATH_INVALID"
+  });
+});
 test("maps validated columns by header name when a pinned CSV uses a different order", () => {
   const reordered = ["sentence,reader,path,language", ...makeRows(25).map(row => {
     const [audioPath, language, reader, sentence] = row.split(",");
