@@ -347,6 +347,9 @@ function sourceMetadata(source,acquired){
   jurisdiction:source.rightsJurisdiction,
   sourceUrl:acquired.sourceUrl,
   rightsProofUrl:acquired.proofUrl,
+  sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,
+  sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,
+  termsProofUrl:acquired.termsProofUrl??source.termsProofUrl??null,
   acquiredAtUtc:acquired.acquiredAtUtc??null,
   sourceVersion:acquired.sourceVersion??null,
   sourceCommit:acquired.sourceCommit??source.sourceCommit??null,
@@ -355,7 +358,6 @@ function sourceMetadata(source,acquired){
   sourceBlobSha1:acquired.sourceBlobSha1??source.blobSha??null,
   sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,
   additionalRightsEvidence:acquired.additionalRightsEvidence??null,
-  acquiredAtUtc:acquired.acquiredAtUtc??null,
   sourceReleaseDate:source.releaseDate??null,
   sourceLastUpdateDate:source.lastUpdateDate??null,
   rawSourceSha256:acquired.rawSha256,
@@ -1183,7 +1185,20 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   sourceLedger:trainingSourceRows.map(row=>{
    const source=allowedSources.get(row.sourceId);
    const license=source?.workLicense??source?.collectionLicense??"";
-   return {sourceVersionId:row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16),sourceId:row.sourceId,languageBase:row.languageBase,sampleSha256:row.sampleSha256,license};
+   return {
+    sourceVersionId:row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16),
+    sourceId:row.sourceId,languageBase:row.languageBase,languageName:row.languageName,locale:row.locale,
+    sourceType:row.sourceType,title:row.title,author:row.author,
+    sourceUrl:row.sourceUrl,rightsProofUrl:row.rightsProofUrl,sourceProofUrl:row.sourceProofUrl,
+    sentencePolicyUrl:row.sentencePolicyUrl,termsProofUrl:row.termsProofUrl,
+    license,workLicense:row.workLicense,collectionLicense:row.collectionLicense,jurisdiction:row.jurisdiction,
+    acquiredAtUtc:row.acquiredAtUtc,sourceVersion:row.sourceVersion,
+    sourceCommit:row.sourceCommit,sourcePath:row.sourcePath,sourceEbookId:row.sourceEbookId,
+    sourceBlobSha1:row.sourceBlobSha1,sourceBlobSha256:row.sourceBlobSha256,
+    rawSourceSha256:row.rawSourceSha256,normalizedTextSha256:row.normalizedTextSha256,
+    sampleSha256:row.sampleSha256,rawSourceBytes:row.rawSourceBytes,sampledCodePoints:row.sampledCodePoints,
+    sourceReleaseDate:row.sourceReleaseDate,sourceLastUpdateDate:row.sourceLastUpdateDate
+   };
   }).sort((a,b)=>a.sourceVersionId<b.sourceVersionId?-1:a.sourceVersionId>b.sourceVersionId?1:0),
   statisticalProfile:profile,
   neuralCheckpoint,
