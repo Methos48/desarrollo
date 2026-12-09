@@ -154,7 +154,7 @@ export function assertApprovedTestValidationSource(source) {
         source.sourceProofUrl !== base + "tree/" + commit + "/data" ||
         source.rightsProofUrl !== "https://librivox.org/pages/public-domain/" ||
         source.termsProofUrl !== "https://creativecommons.org/publicdomain/zero/1.0/" ||
-        source.sourceScope !== "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun") {
+        source.sourceScope !== "metadata_train.csv.gz; language=id (Indonesian; ISO 639-3 ind) only; transcripts only; no audio; exclude ace, bal, bug, min, jav and sun") {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","LibriVox Indonesian metadata is not pinned to its CC0 dataset card, exact revision, file hash and Indonesian-only scope.");
     }
     return true;
