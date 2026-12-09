@@ -281,7 +281,7 @@ export async function runRuntime30LiveEvaluation(
     throw new RangeError("Live evaluation requires between 1 and 10000 cases.");
   }
   const trainingSources = new Set(options.trainingSourceIds ?? []);
-  if (cases.some(item => item.sourceClass === "authorized-external") && options.trainingSourceIds === undefined) {
+  if (cases.some(item => item.sourceClass === "authorized-external" || item.sourceId !== undefined) && options.trainingSourceIds === undefined) {
     throw new Error("Independent external evaluation requires the exact training source ID set.");
   }
   if ([...trainingSources].some(id => typeof id !== "string" || id.trim().length === 0)) {
