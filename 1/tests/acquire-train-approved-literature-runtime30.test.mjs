@@ -1,9 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 
+
+test("all authorized Project Gutenberg works download from the official mirror but retain canonical rights pages",()=>{
+ const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
+ assert.equal(gutenberg.length,12);
+ for(const source of gutenberg){
+  const suffix=new URL(source.sourceUrl).pathname.endsWith(".txt.utf-8")?".txt.utf-8":".txt";
+  assert.equal(
+   resolveRuntime30GutenbergMirrorUrl(source),
+   "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+suffix,
+  );
+  assert.equal(source.rightsProofUrl,"https://www.gutenberg.org/ebooks/"+source.ebookId);
+ }
+ assert.throws(()=>resolveRuntime30GutenbergMirrorUrl({
+  sourceType:"project-gutenberg",ebookId:34169,sourceUrl:"https://example.invalid/book.txt",
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("official Project Gutenberg mirror host passes the HTTPS source gate",async()=>{
+ const url="https://gutenberg.pglaf.org/cache/epub/34169/pg34169.txt";
+ const bytes=await getBytes(url,"mirror allowlist test",1024,{
+  fetchImpl:async requestUrl=>({
+   ok:true,status:200,url:requestUrl,
+   headers:{get:()=>null},
+   arrayBuffer:async()=>new TextEncoder().encode("mirror-ok").buffer,
+  }),
+ });
+ assert.equal(new TextDecoder().decode(bytes),"mirror-ok");
+});
 
 test("public corpus host requests can be serialized without overlapping downloads",async()=>{
  const queue=createRuntime30SerialQueue();
