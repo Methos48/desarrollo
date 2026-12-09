@@ -1549,6 +1549,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   exactLocaleAcquisitionLanguages:exactLocaleAcquisitionSummaryRows.length,
   authorizedSourceCount:ownerRegistry.sources.length,
   worksAcquiredAndValidated:sourceRows.length,
+  trainingSourceCount:trainingSourceRows.length,
   worksTrained:worksTrainedThisCycle,
   worksTrainedThisCycle,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
