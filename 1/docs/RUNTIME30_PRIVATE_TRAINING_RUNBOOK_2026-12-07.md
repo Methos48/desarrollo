@@ -355,7 +355,7 @@ La fuente fijada `librivox-indonesia-metadata-train-id` apunta a `data/metadata_
 ### Estado CI y entrenamiento después de la corrección
 
 - Verificación RUNTIME-30 del commit del parser, run `48198318715`: los cuatro bloques terminaron `success`, incluidos corpus/evaluación, motores, lingüística e integración.
-- Tras añadir la regresión en `6bc66ca1`, la verificación correspondiente es run `48198335361`; su resultado debe leerse en GitHub Actions antes de declarar aprobada esa nueva prueba.
+- Tras añadir la regresión en `6bc66ca1`, la verificación correspondiente es run `48198335361`; los cuatro bloques terminaron `success`, incluida la suite corpus/evaluación, motores, capas lingüísticas e integración.
 - El ciclo de entrenamiento privado asociado al arreglo del parser es run `48198318701`. Auditoría de allowlist, build, pruebas de motores/ciclo de checkpoint, herramientas OCR y restauración de caché terminaron correctamente. El paso de adquisición/entrenamiento/checkpoint sigue en ejecución al crear este corte; aún no hay contadores finales recuperables de adquisición, entrenamiento ni persistencia.
 - No declarar incorporada la fuente LibriVox ni el idioma indonesio entrenado en este ciclo hasta que el runner emita validación de la fuente, cierre adquisición, confirme ejecución de motores y registre el estado del checkpoint.
 - La última ejecución de entrenamiento confirmada sigue siendo `48087862163`: 151 obras adquiridas/procesadas de las 153 que había en aquel registro, 30 idiomas base ejecutados y los resultados históricos indicados arriba. El checkpoint quedó solo en Actions Cache; el almacén remoto privado había respondido HTTP 401. No equivale a persistencia privada duradera.
