@@ -1633,7 +1633,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    "The allowlist spans multiple works per base language, but its source selection still does not guarantee balanced dialect, period, genre or register diversity.",
    "Indonesian text is derived from OCR and has not received independent transcription review.",
    "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
-   "The holdout reserves every fourth block across 16 contiguous blocks from the same single literary source per language; training and evaluation preserve each block boundary to avoid artificial cross-block n-grams or neural transitions. It remains an internal diagnostic, not independent gold or cross-source generalization.",
+   "The within-work holdout reserves every fourth block across 16 contiguous blocks from training works; it remains an internal diagnostic and is not cross-work generalization.",
+   "A deterministic complete-work holdout reserves one successfully acquired source work per base language with at least two acquired works, excluding it from statistical, neural and specialist training and checkpoint source ledgers. Languages with only one successfully acquired work remain explicitly unevaluated on cross-work holdout; no source is silently reused for both training and independent evaluation.",
+   "Complete-work evaluation measures statistical language-profile ranking and neural next-codepoint prediction on disjoint source IDs; it does not by itself establish morphology, syntax, contextual semantics, pragmatics or human-level comprehension.",
    "Exact-locale neural checkpoints are trained separately from the 30-language base checkpoint and are selected by runtime inference only for their exact canonical locale tags, with internal within-work holdout routing probes; they are not independently validated and these probes do not establish linguistic accuracy."
   ]
  };
