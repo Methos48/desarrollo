@@ -31,7 +31,11 @@ import {
   type Runtime30AIExternalSourceAuthorization,
 } from "./runtime30-ai-evaluation-ledger.js";
 
-export const RUNTIME30_LIVE_EVALUATION_SCHEMA = "runtime30-live-evaluation/1.0.0" as const;
+export const RUNTIME30_LIVE_EVALUATION_SCHEMA = "runtime30-live-evaluation/1.1.0" as const;
+
+const RUNTIME30_LIVE_EVALUATION_SOURCE_CLASSES: readonly Runtime30AIEvaluationSourceClass[] = [
+  "project-original", "ai-original", "authorized-external", "synthetic-contract", "real-unannotated",
+];
 
 export interface Runtime30EvidenceMatcher {
   readonly engine?: Runtime30EngineKind;
@@ -62,6 +66,7 @@ export interface Runtime30LiveEvaluationCase {
   readonly contextAfter?: string;
   readonly requestedLayers: readonly Runtime30Layer[];
   readonly expected: Runtime30LiveEvaluationExpectation;
+  readonly humanAnnotation?: Runtime30AIEvaluationCase["humanAnnotation"];
 }
 
 export interface Runtime30LiveEvaluationOptions {
@@ -112,6 +117,8 @@ export interface Runtime30LiveEvaluationReport {
   readonly perLanguage: readonly (Runtime30LiveEvaluationSummary & { readonly languageTag: string })[];
   readonly perDimension: readonly (Runtime30LiveEvaluationSummary & { readonly dimension: Runtime30AIEvaluationDimension })[];
   readonly perScenario: readonly (Runtime30LiveEvaluationSummary & { readonly scenario: Runtime30AIEvaluationScenario })[];
+  /** Keep synthetic, annotated, external and unannotated examples separate. */
+  readonly perSourceClass: readonly (Runtime30LiveEvaluationSummary & { readonly sourceClass: Runtime30AIEvaluationSourceClass })[];
   readonly perCase: readonly Runtime30LiveEvaluationCaseResult[];
 }
 
@@ -198,6 +205,9 @@ function validateCase(item: Runtime30LiveEvaluationCase, ids: Set<string>, train
       !(RUNTIME30_AI_EVALUATION_SCENARIOS as readonly string[]).includes(item.scenario)) {
     throw new Error("Live evaluation dimension or scenario is not registered.");
   }
+  if (item.sourceClass === "real-unannotated" && item.humanAnnotation !== undefined) {
+    throw new Error("Real-unannotated evaluation cases must not carry a human annotation.");
+  }
   if (!["project-original", "ai-original", "authorized-external", "synthetic-contract", "real-unannotated"].includes(item.sourceClass)) {
     throw new Error("Live evaluation source class is invalid.");
   }
@@ -262,7 +272,9 @@ function summarize(rows: readonly Runtime30LiveEvaluationCaseResult[]): Runtime3
     failed,
     inconclusive,
     coverage: rows.length === 0 ? 0 : completed / rows.length,
-    accuracy: completed === 0 ? 0 : passed / completed,
+    // Only cases with an explicit pass/fail oracle are scorable.
+    // Execution-complete but inconclusive examples are excluded, not counted as failures.
+    accuracy: passed + failed === 0 ? 0 : passed / (passed + failed),
     abstentionRate: completed === 0 ? 0 : abstentions / completed,
   });
 }
@@ -357,7 +369,7 @@ export async function runRuntime30LiveEvaluation(
       (maximum === undefined || result.evidence.length <= maximum);
     const expectationsMatch = result.interpretationStatus === item.expected.interpretationStatus &&
       matchedRequiredEvidence === required.length && forbiddenEvidenceMatches === 0 && countMatches;
-    const outcome = result.status !== "complete"
+    const outcome = item.sourceClass === "real-unannotated" || result.status !== "complete"
       ? "inconclusive"
       : expectationsMatch ? "pass" : "fail";
     rows.push(Object.freeze({
@@ -401,6 +413,8 @@ export async function runRuntime30LiveEvaluation(
     Object.freeze({dimension, ...summarize(rows.filter(row => row.dimension === dimension))}));
   const perScenario = RUNTIME30_AI_EVALUATION_SCENARIOS.map(scenario =>
     Object.freeze({scenario, ...summarize(rows.filter(row => row.scenario === scenario))}));
+  const perSourceClass = RUNTIME30_LIVE_EVALUATION_SOURCE_CLASSES.map(sourceClass =>
+    Object.freeze({sourceClass, ...summarize(rows.filter(row => row.sourceClass === sourceClass)}));
 
   return Object.freeze({
     schema: RUNTIME30_LIVE_EVALUATION_SCHEMA,
@@ -408,6 +422,7 @@ export async function runRuntime30LiveEvaluation(
     perLanguage: Object.freeze(perLanguage),
     perDimension: Object.freeze(perDimension),
     perScenario: Object.freeze(perScenario),
+    perSourceClass: Object.freeze(perSourceClass),
     perCase: Object.freeze(rows),
   });
 }

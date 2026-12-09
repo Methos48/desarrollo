@@ -76,7 +76,7 @@ function evaluationCase(overrides = {}) {
 test("executes all configured engines and scores actual evidence against explicit expectations", async () => {
   const report = await runRuntime30LiveEvaluation(bundle(), [evaluationCase()]);
   const row = report.perCase[0];
-  assert.equal(report.schema, "runtime30-live-evaluation/1.0.0");
+  assert.equal(report.schema, "runtime30-live-evaluation/1.1.0");
   assert.equal(report.summary.cases, 1);
   assert.equal(report.summary.completed, 1);
   assert.equal(report.summary.passed, 1);
@@ -179,10 +179,36 @@ test("any case tied to a source requires the exact training source ID set", asyn
     () => runRuntime30LiveEvaluation(bundle(), [item]),
     /requires the exact training source ID set/,
   );
-  const accepted = await runRuntime30LiveEvaluation(bundle(), [item], {
+  const accepted = await runRuntime30LiveEvaluation(bundle(), [evaluationCase(), item], {
     trainingSourceIds: ["different-training-source"],
   });
-  assert.equal(accepted.perCase[0]?.outcome, "pass");
+  const unannotatedRow = accepted.perCase.find(row => row.caseId === "en-real-unannotated-holdout");
+  assert.equal(unannotatedRow?.executionStatus, "complete");
+  assert.equal(unannotatedRow?.outcome, "inconclusive");
+  assert.equal(accepted.summary.cases, 2);
+  assert.equal(accepted.summary.completed, 2);
+  assert.equal(accepted.summary.passed, 1);
+  assert.equal(accepted.summary.inconclusive, 1);
+  assert.equal(accepted.summary.accuracy, 1, "unannotated complete executions are excluded from the accuracy denominator");
+  const sourceClassSummary = accepted.perSourceClass.find(row => row.sourceClass === "real-unannotated");
+  assert.equal(sourceClassSummary?.passed, 0);
+  assert.equal(sourceClassSummary?.inconclusive, 1);
+  assert.equal(sourceClassSummary?.coverage, 1);
+  assert.equal(accepted.perSourceClass.find(row => row.sourceClass === "ai-original")?.accuracy, 1);
+  await assert.rejects(
+    () => runRuntime30LiveEvaluation(bundle(), [{
+      ...item,
+      caseId: "mislabelled-annotated-as-unannotated",
+      humanAnnotation: {
+        reviewerIds: ["reviewer-a", "reviewer-b"],
+        guidelineVersion: "runtime30-gold-v1",
+        adjudicationRef: "review:123",
+        doubleAnnotated: true,
+        disagreementsResolved: true,
+      },
+    }], {trainingSourceIds: ["different-training-source"]}),
+    /must not carry a human annotation/,
+  );
 });
 
 test("rejects duplicate case IDs and malformed evidence expectations", async () => {
