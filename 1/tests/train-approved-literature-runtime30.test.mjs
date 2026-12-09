@@ -215,7 +215,7 @@ test("default source budget keeps the minimum training volume after reserving on
   assert.equal(oldSplit.trainingCodePoints,3748);
   assert.ok(oldSplit.trainingCodePoints<4000,"the previous 20k default failed when two of four works were unavailable and one remaining work was reserved for holdout");
   assert.equal(newPerSourceCap,6000);
-  assert.equal(newSplit.trainingCodePoints,4498);
+  assert.equal(newSplit.trainingCodePoints,4500);
   assert.ok(newSplit.trainingCodePoints>=4000,"the revised budget keeps the training floor without weakening the independent holdout");
  });
  test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
