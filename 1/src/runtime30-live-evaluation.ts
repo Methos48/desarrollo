@@ -414,7 +414,7 @@ export async function runRuntime30LiveEvaluation(
   const perScenario = RUNTIME30_AI_EVALUATION_SCENARIOS.map(scenario =>
     Object.freeze({scenario, ...summarize(rows.filter(row => row.scenario === scenario))}));
   const perSourceClass = RUNTIME30_LIVE_EVALUATION_SOURCE_CLASSES.map(sourceClass =>
-    Object.freeze({sourceClass, ...summarize(rows.filter(row => row.sourceClass === sourceClass)}));
+    Object.freeze({sourceClass, ...summarize(rows.filter(row => row.sourceClass === sourceClass))}));
 
   return Object.freeze({
     schema: RUNTIME30_LIVE_EVALUATION_SCHEMA,
