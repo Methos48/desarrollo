@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 147-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 148-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
@@ -47,6 +47,14 @@ const GUTENBERG = new Map([
   ["project-gutenberg-ro-nuvele-64597", {
     ebookId:64597,title:"Nuvele",author:"Ion Luca Caragiale",
     expectedLanguage:"Romanian",authorDeathYear:1912
+  }],
+  ["project-gutenberg-ro-povesti-62916", {
+    ebookId:62916,title:"Povești",author:"Ioan Slavici",
+    expectedLanguage:"Romanian",authorDeathYear:1925,
+    releaseDate:"2020-08-12",
+    lastUpdateDate:"2024-10-18",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1996-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/62916/pg62916.txt"
   }],
   ["project-gutenberg-da-hans-raaskov-41956", {
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
@@ -111,10 +119,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 147 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 148 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 147-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 148-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;

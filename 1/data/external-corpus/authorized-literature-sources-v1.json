@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 147 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 148 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -2268,6 +2268,32 @@
       "workLicense": "Public domain in the USA",
       "rightsJurisdiction": "United States",
       "expectedLanguage": "Romanian"
+    },
+    {
+      "languageBase": "ro",
+      "languageName": "Romanian",
+      "iso6393": "ron",
+      "sourceId": "project-gutenberg-ro-povesti-62916",
+      "sourceType": "project-gutenberg",
+      "title": "Povești",
+      "author": "Ioan Slavici",
+      "authorDeathYear": 1925,
+      "ebookId": 62916,
+      "releaseDate": "2020-08-12",
+      "lastUpdateDate": "2024-10-18",
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/62916/pg62916.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/62916",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Romanian",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1996-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "ru",

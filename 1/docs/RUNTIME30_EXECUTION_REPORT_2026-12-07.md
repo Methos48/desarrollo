@@ -639,3 +639,10 @@ Las pruebas unitarias del ejecutor usan motores de fixture para verificar el con
 - Se actualizan el entrenamiento ordinario, el ciclo efímero, las opciones del workflow manual/automático y las regresiones. El límite máximo continúa en 120.000 puntos por idioma. El default automático equivale a un techo total de 720.000 puntos, sujeto a las fuentes realmente adquiridas y a los límites independientes del entrenador neuronal.
 - Las dos obras Gutenberg griegas que fallaron siguen marcadas como fallos transitorios y no se cuentan como adquiridas. El nuevo presupuesto permite avanzar con la muestra real disponible; no convierte esas dos descargas fallidas en éxitos.
 - Estado de validación de la corrección: pendiente de la siguiente CI y del nuevo ciclo privado. No se declara entrenamiento ni checkpoint nuevo hasta que las etapas de adquisición, entrenamiento, cifrado, persistencia y verificación terminen satisfactoriamente.
+
+
+## Ampliación autorizada de corpus rumano — 2026-12-09
+
+Se incorporó a la allowlist la obra **Povești**, de Ioan Slavici (1848–1925), Project Gutenberg eBook #62916. Su ficha individual identifica el idioma rumano y declara dominio público en EE. UU.; el registro conserva el enlace de derechos del libro, la URL canónica de texto, la fecha de publicación y la última actualización. Para Brasil se registra la Ley 9.610/1998, artículo 41, plazo de 70 años y entrada en dominio público desde 1996-01-01, calculada a partir del fallecimiento del autor. La adquisición automatizada usa el mirror oficial de Gutenberg; la página canónica del libro continúa siendo la prueba bibliográfica y de derechos.
+
+El registro y la instantánea cerrada pasan de **147 a 148 obras autorizadas** y el rumano de 2 a 3 fuentes. Con una obra completa reservada para holdout, quedan potencialmente dos obras distintas disponibles para entrenamiento del especialista, que exige soporte de al menos dos obras. La nueva obra está **registrada y autorizada, pero todavía no se cuenta como descargada, procesada ni entrenada** hasta que el nuevo ciclo privado termine correctamente.

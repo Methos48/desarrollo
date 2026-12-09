@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09-148",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-05",
-  "sourceRegistryBaselineCommit": "792b04a46f97bc92bd50c51e80d1afd12ba12b93",
-  "authorizedSourceCount": 147,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
+  "sourceRegistryBaselineCommit": "94fbe4fcedb6f598721fa4d5b38a0c2c1660920d",
+  "authorizedSourceCount": 148,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -152,6 +152,7 @@
     "project-gutenberg-nl-specialiteiten-10664",
     "project-gutenberg-no-sult-30027",
     "project-gutenberg-pt-papeis-avulsos-57001",
-    "project-gutenberg-ro-nuvele-64597"
+    "project-gutenberg-ro-nuvele-64597",
+    "project-gutenberg-ro-povesti-62916"
   ]
 }
