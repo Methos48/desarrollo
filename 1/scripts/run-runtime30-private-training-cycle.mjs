@@ -202,6 +202,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       worksAcquiredAndValidated: training.worksAcquiredAndValidated ?? 0,
       worksTrained: training.worksTrained ?? 0,
       worksTrainedThisCycle: training.worksTrainedThisCycle ?? 0,
+      trainingSourceCount: training.trainingSourceCount ?? 0,
       statisticalRecordsAddedThisCycle: training.statisticalRecordsAddedThisCycle ?? 0,
       neuralTrainingExamplesAddedThisCycle: training.neuralTrainingExamplesAddedThisCycle ?? 0,
       specialistTrainingDocumentsUsedThisCycle: training.specialistTrainingDocumentsUsedThisCycle ?? 0,
