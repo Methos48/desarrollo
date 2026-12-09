@@ -105,6 +105,8 @@ interface MutableLanguage {
 }
 
 const MAX_FEATURES_PER_LAYER_LANGUAGE = 20_000;
+// Semantic co-occurrence is bounded to nearby context; whole-sentence pairing adds noisy associations.
+const SEMANTIC_CONTEXT_WINDOW_TOKENS = 4;
 const RETAINED_FEATURES_PER_LAYER_LANGUAGE = 256;
 // Training must be reproducible across host ICU/CLDR versions; never use Intl.Segmenter here.
 
@@ -364,13 +366,20 @@ export function trainRuntime30SpecialistCorpusProfiles(
 
       }
       if (activeLayers.has("semantics")) {
-      // Semantics: sentence-local distributional co-occurrence.
-      const unique = [...new Set(tokens)].slice(0, 80);
-      for (let left = 0; left < unique.length; left++) {
-        for (let right = left + 1; right < unique.length; right++) {
-          const a = unique[left] ?? "";
-          const b = unique[right] ?? "";
-          observe(language, "semantics", a < b ? a + "|" + b : b + "|" + a, documentId, document.sourceId);
+      // Semantics: symmetric co-occurrence within a bounded local context window.
+      // This reduces unrelated word pairs in long sentences without claiming
+      // that co-occurrence alone proves synonymy, roles, or sentence meaning.
+      const observedSemanticPairs = new Set<string>();
+      for (let left = 0; left < tokens.length; left++) {
+        const a = tokens[left] ?? "";
+        const rightLimit = Math.min(tokens.length, left + SEMANTIC_CONTEXT_WINDOW_TOKENS + 1);
+        for (let right = left + 1; right < rightLimit; right++) {
+          const b = tokens[right] ?? "";
+          if (!a || !b || a === b) continue;
+          const feature = a < b ? a + "|" + b : b + "|" + a;
+          if (observedSemanticPairs.has(feature)) continue;
+          observedSemanticPairs.add(feature);
+          observe(language, "semantics", feature, documentId, document.sourceId);
         }
       }
 
