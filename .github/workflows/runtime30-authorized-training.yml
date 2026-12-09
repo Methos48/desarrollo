@@ -8,6 +8,7 @@ on:
       - "1/package-lock.json"
       - "1/src/**"
       - "1/scripts/**"
+      - "1/tests/**"
       - "1/data/external-corpus/**"
       - ".github/workflows/runtime30-authorized-training.yml"
   workflow_dispatch:
