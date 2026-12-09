@@ -207,6 +207,18 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  });
  assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
  assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
+ const holdoutMetrics=progress.find(event=>event.event==="neural-holdout-language-metrics");
+ assert.equal(holdoutMetrics?.languageCount,30);
+ assert.equal(holdoutMetrics?.completeLanguageCoverage,true);
+ assert.equal(holdoutMetrics?.holdoutScope,"same-source-internal");
+ assert.equal(holdoutMetrics?.metrics.length,30);
+ assert.ok(holdoutMetrics.metrics.every(item=>item.examples>0&&
+  Number.isFinite(item.meanNegativeLogLikelihood)&&
+  item.nextCodePointTop1Accuracy>=0&&item.nextCodePointTop1Accuracy<=1));
+ assert.equal(holdoutMetrics?.vocabularyCoverageByLanguage.length,30);
+ assert.ok(holdoutMetrics.vocabularyCoverageByLanguage.every(item=>
+  item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&
+  item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
  assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
  const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
  assert.ok(variantEvent);
