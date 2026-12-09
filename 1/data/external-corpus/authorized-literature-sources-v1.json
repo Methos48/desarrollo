@@ -1386,7 +1386,7 @@
       "sourceProofUrl": "https://huggingface.co/datasets/cahya/librivox-indonesia/tree/a030062f4487b349481bf9c7cf8e107a910ebb68/data",
       "rightsProofUrl": "https://librivox.org/pages/public-domain/",
       "termsProofUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "sourceScope": "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, ban, bug, min, jav and sun"
+      "sourceScope": "metadata_train.csv.gz; language=ind only; transcripts only; no audio; exclude ace, bal/ban, bug, min, jav and sun"
     },
     {
       "languageBase": "it",
