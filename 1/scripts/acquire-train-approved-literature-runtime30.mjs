@@ -312,6 +312,10 @@ const RUNTIME30_GUTENBERG_RSYNC_MIRRORS = Object.freeze({
  mirrorservice:Object.freeze({
   remoteRoot:"rsync.mirrorservice.org::gutenberg",
   sourceRoot:"rsync://rsync.mirrorservice.org/gutenberg"
+ }),
+ pglaf:Object.freeze({
+  remoteRoot:"gutenberg.pglaf.org::gutenberg",
+  sourceRoot:"rsync://gutenberg.pglaf.org/gutenberg"
  })
 });
 
@@ -351,7 +355,7 @@ export function parseRuntime30GutenbergRsyncTextFiles(listing,ebookId){
  */
 export async function fetchRuntime30GutenbergRsyncSource(source,deps={}){
  const maxBytes=12*1024*1024;
- for(const mirrorName of ["ibiblio","mirrorservice"]){
+ for(const mirrorName of ["ibiblio","mirrorservice","pglaf"]){
   const remoteDirectory=resolveRuntime30GutenbergRsyncDirectory(source,mirrorName);
   const mirror=RUNTIME30_GUTENBERG_RSYNC_MIRRORS[mirrorName];
   let temporaryDirectory=null;

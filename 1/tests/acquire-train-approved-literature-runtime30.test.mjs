@@ -9,7 +9,7 @@ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/author
 
 
 
-test("official Gutenberg rsync recovery tries registered mirrors and verifies the exact text",async()=>{
+test("official Gutenberg rsync recovery falls through to PGLAF and verifies the exact text",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
  assert.ok(source);
  const header=[
@@ -36,18 +36,19 @@ test("official Gutenberg rsync recovery tries registered mirrors and verifies th
  const payload=await fetchRuntime30GutenbergSource(source,{
   runtime30GutenbergRsyncImpl:async request=>{
    attempts.push(request);
-   if(request.mirror==="ibiblio"){
+   if(request.mirror==="ibiblio"||request.mirror==="mirrorservice"){
     throw Object.assign(new Error("temporary official rsync outage"),{code:"ETIMEDOUT"});
    }
-   assert.equal(request.remoteDirectory,resolveRuntime30GutenbergRsyncDirectory(source,"mirrorservice"));
+   assert.equal(request.mirror,"pglaf");
+   assert.equal(request.remoteDirectory,resolveRuntime30GutenbergRsyncDirectory(source,"pglaf"));
    assert.equal(request.maxBytes,12*1024*1024);
    return {filename:source.ebookId+"-8.txt",bytes:new TextEncoder().encode(header)};
   },
   fetchImpl:async()=>{throw new Error("HTTPS fallback must not run after a verified rsync acquisition");}
  });
- assert.deepEqual(attempts.map(item=>item.mirror),["ibiblio","mirrorservice"]);
- assert.equal(payload.acquisitionRoute,"project-gutenberg-official-rsync-mirrorservice");
- assert.equal(payload.sourceUrl,"rsync://rsync.mirrorservice.org/gutenberg/4/1/9/5/41956/"+source.ebookId+"-8.txt");
+ assert.deepEqual(attempts.map(item=>item.mirror),["ibiblio","mirrorservice","pglaf"]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-official-rsync-pglaf");
+ assert.equal(payload.sourceUrl,"rsync://gutenberg.pglaf.org/gutenberg/4/1/9/5/41956/"+source.ebookId+"-8.txt");
  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
   title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
  });
@@ -84,6 +85,10 @@ test("all thirteen individually authorized Project Gutenberg works use only the 
   assert.equal(
    resolveRuntime30GutenbergRsyncDirectory(source,"ibiblio"),
    "rsync.ibiblio.org::gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"
+  );
+  assert.equal(
+   resolveRuntime30GutenbergRsyncDirectory(source,"pglaf"),
+   "gutenberg.pglaf.org::gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"
   );
  }
  const source=gutenberg.find(item=>item.ebookId===34169);

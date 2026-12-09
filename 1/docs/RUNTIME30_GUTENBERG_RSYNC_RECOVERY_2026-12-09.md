@@ -14,6 +14,7 @@ El adaptador intenta ahora, antes de HTTPS, los dos mirrors rsync que constan en
 
 - `rsync.ibiblio.org::gutenberg`
 - `rsync.mirrorservice.org::gutenberg`
+- `gutenberg.pglaf.org::gutenberg` (servidor oficial Project Gutenberg/PGLAF).
 
 Solo consulta el directorio asociado al ID exacto del ebook, según la jerarquía documentada por Project Gutenberg. Extrae nombres de texto que contengan el ID exacto, aplica límites de tiempo y tamaño, y conserva la verificación estricta del encabezado: título, autor, idioma, número de ebook y aviso de derechos. Si el transporte falla, continúa con los dos mirrors HTTPS existentes. Un encabezado incorrecto o una identidad distinta no se acepta ni se oculta mediante otro fallback.
 
@@ -33,3 +34,18 @@ El preentrenamiento de predicción del siguiente carácter y la extracción esta
 ## Estado de persistencia
 
 La ejecución #301 confirmó el round-trip de un checkpoint cifrado en GitHub Actions Cache, pero el destino privado remoto respondió HTTP 401 (`remote-push-http-401`). El checkpoint de esa ejecución quedó cifrado en cache, pero no se declara persistencia verificada en el repositorio privado remoto. La URL o credencial del almacenamiento privado requiere corregirse en los secretos del repositorio; el código del repositorio no puede modificar secretos de GitHub.
+
+
+## Refuerzo de recuperación: rsync oficial PGLAF (2026-12-09)
+
+La lista oficial de mirrors y la guía de replicación de Project Gutenberg documentan de forma expresa el módulo principal `gutenberg.pglaf.org::gutenberg`, además de ibiblio y los mirrors alternativos. El runtime incorporó PGLAF como tercer intento rsync, después de ibiblio y UK Mirror Service y antes de los endpoints HTTPS ya existentes.
+
+La ruta conserva el mismo directorio exacto calculado a partir del ID del eBook (dígitos jerárquicos más el directorio del ID). Solo se aceptan archivos de texto cuyo nombre corresponda exactamente al ID fijado; se mantienen los límites de 12 MiB, timeout, UTF-8 y validación del título, autor, idioma, número de eBook y aviso de derechos. La adquisición sigue siendo transitoria y no cambia la allowlist.
+
+**Pruebas añadidas:** simulación de indisponibilidad de ibiblio y Mirror Service seguida de adquisición por PGLAF; comprobación del módulo y directorio esperado para las 13 fichas aprobadas; verificación completa del encabezado antes de aceptar el texto.
+
+**Estado:** el cambio de código y las pruebas quedan integrados en este commit. La recuperación real de las 13 obras solo se contabilizará después de un nuevo ciclo de Actions con sus SHA-256 de origen y texto, conteo de obras adquiridas y cobertura de holdout independiente por idioma.
+
+Fuentes oficiales consultadas el 2026-12-09:
+- https://www.gutenberg.org/help/mirroring.html (módulos rsync `gutenberg` y `gutenberg-epub`, sección “Using rsync”).
+- https://www.gutenberg.org/MIRRORS.ALL (PGLAF listado como mirror de alta velocidad con rsync oficial).
