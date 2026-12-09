@@ -419,7 +419,7 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
    return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
   }
  });
- assert.equal(fetchCalls,3);
+ assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
  assert.equal(curlCalls,1);
  assert.equal(new TextDecoder().decode(bytes),"gutenberg text");
 });
