@@ -1415,3 +1415,18 @@ export {
   trainRuntime30NeuralModelInWorker,
   trainRuntime30SpecialistCorpusProfilesInWorker,
 } from "./runtime30-training-worker.js";
+
+export {
+  RUNTIME30_LIVE_EVALUATION_SCHEMA,
+  runRuntime30LiveEvaluation,
+  toRuntime30AIEvaluationCases,
+} from "./runtime30-live-evaluation.js";
+export type {
+  Runtime30EvidenceMatcher,
+  Runtime30LiveEvaluationExpectation,
+  Runtime30LiveEvaluationCase,
+  Runtime30LiveEvaluationOptions,
+  Runtime30LiveEvaluationCaseResult,
+  Runtime30LiveEvaluationSummary,
+  Runtime30LiveEvaluationReport,
+} from "./runtime30-live-evaluation.js";
