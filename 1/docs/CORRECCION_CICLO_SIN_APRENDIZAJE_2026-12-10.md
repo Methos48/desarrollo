@@ -44,3 +44,12 @@ Un ciclo solo podrá superar la nueva puerta si informa:
 | Mejora lingüística antes/después | No declarada todavía |
 
 **Progreso porcentual:** no se asigna un porcentaje global; no existe aún evidencia posterior suficiente para calcular una mejora de capacidad lingüística. La cobertura de pruebas y el número de idiomas no se contabilizan como aprendizaje.
+
+
+## Seguimiento CI y corrección de la prueba
+
+La ejecución #358 construida sobre `1152b5d` completó el build, pero la suite reportó **207/208 pruebas aprobadas**. El único fallo estaba en la prueba nueva de la puerta de aprendizaje: la validación general `NO_NEW_LEARNING_APPLIED` se ejecutaba antes de comprobar el contador individual ausente, por lo que el código del error no coincidía con el caso que la prueba esperaba.
+
+Se corrigió el orden: primero se comprueba que todo motor declarado como ejecutado tenga un contador positivo válido (`ENGINE_UPDATE_COUNT_MISSING`); después se valida que el ciclo completo haya aplicado aprendizaje (`NO_NEW_LEARNING_APPLIED`). La corrección está en el commit `8adea182e63b593aef9edc185d0eececb1a7b5d0`.
+
+La ejecución #359 queda pendiente de CI para confirmar la corrección. El reentrenamiento completo solo debe contarse cuando un ciclo posterior complete adquisición, entrenamiento de los tres motores, evaluación pre/post y persistencia cifrada. La cifra de 207/208 corresponde a la ejecución anterior, no a la nueva.
