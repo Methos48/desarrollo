@@ -110,9 +110,11 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
 });
 
 
-test("specialist tokenization uses pinned Unicode NFC for Latin, Japanese and Hangul corpora",()=>{
+test("specialist tokenization uses pinned Unicode NFC across Latin, Indic, Japanese and Hangul corpora",()=>{
   const cases=[
     ["es","café y acción; el niño está aquí.","cafe\u0301 y accio\u0301n; el nin\u0303o esta\u0301 aqui\u0301."],
+    ["hi","क़िला और भाषा।","क\u093cिला और भाषा।"],
+    ["bn","ড় বাংলা ভাষা","ড\u09bc বাংলা ভাষা"],
     ["ja","がくせいは日本語を学ぶ。","か\u3099くせいは日本語を学ぶ。"],
     ["ko","한국어 문장을 이해합니다.","한국어 문장을 이해합니다."]
   ];
