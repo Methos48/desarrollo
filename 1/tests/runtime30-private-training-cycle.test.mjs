@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
@@ -33,7 +33,7 @@ test("a requested full retrain must execute all three training engines",()=>{
 });
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
-  const baseLanguages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+  const baseLanguages=RUNTIME30_BASE_LANGUAGE_TAGS;
   const perLanguage=[...baseLanguages].reverse().map(languageTag=>({
     languageTag,observations:10,storedUniqueFeatures:3,retainedCheckpointFeatures:2
   }));

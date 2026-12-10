@@ -30,7 +30,7 @@ const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
 const URL_ENV = "RUNTIME30_CHECKPOINT_STORE_URL";
 const TOKEN_ENV = "RUNTIME30_CHECKPOINT_STORE_TOKEN";
 const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
-const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
+export const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
   "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
 ]);
