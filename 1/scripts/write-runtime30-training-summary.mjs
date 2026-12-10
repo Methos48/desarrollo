@@ -113,6 +113,19 @@ export function renderRuntime30TrainingSummary(result) {
   const neuralHoldout = typeof result.neuralIndependentHoldoutMeanNegativeLogLikelihood === "number" &&
     Number.isFinite(result.neuralIndependentHoldoutMeanNegativeLogLikelihood)
     ? result.neuralIndependentHoldoutMeanNegativeLogLikelihood.toFixed(4) : "No disponible";
+  const prePost = isRecord(result.prePostHoldoutEvaluation) ? result.prePostHoldoutEvaluation : null;
+  const statDelta = prePost?.statistical?.comparisons?.correctTop1;
+  const neuralDelta = prePost?.neural?.comparisons?.meanNegativeLogLikelihood;
+  const statPrePostText = prePost?.statistical?.status === "comparable" && isRecord(statDelta)
+    ? percent(statDelta.meanBefore) + " → " + percent(statDelta.meanAfter) +
+      " (macro Top-1; " + fmt(statDelta.improvedLanguages) + " idiomas mejoran, " +
+      fmt(statDelta.degradedLanguages) + " empeoran)"
+    : "No comparable: " + String(prePost?.statistical?.baselineUnavailableReason ?? "línea base ausente");
+  const neuralPrePostText = prePost?.neural?.status === "comparable" && isRecord(neuralDelta)
+    ? neuralDelta.meanBefore.toFixed(4) + " → " + neuralDelta.meanAfter.toFixed(4) +
+      " (macro NLL; menor es mejor; " + fmt(neuralDelta.improvedLanguages) + " idiomas mejoran, " +
+      fmt(neuralDelta.degradedLanguages) + " empeoran)"
+    : "No comparable: " + String(prePost?.neural?.baselineUnavailableReason ?? "línea base ausente");
 
   return [
     "## RUNTIME-30 — resultado agregado del ciclo de entrenamiento",
@@ -149,6 +162,9 @@ export function renderRuntime30TrainingSummary(result) {
     "",
     "- Holdout estadístico de obra completa: "+statisticalHoldout+" ("+fmt(result.statisticalIndependentHoldoutLanguagesEvaluated ?? 0)+"/30 idiomas).",
     "- Holdout neuronal de obra completa: NLL de siguiente carácter "+neuralHoldout+" ("+fmt(result.neuralIndependentHoldoutLanguagesEvaluated ?? 0)+"/30 idiomas). No es una métrica de comprensión semántica.",
+    "- Comparación estadística antes/después sobre las mismas obras reservadas: "+statPrePostText+".",
+    "- Comparación neuronal antes/después sobre la misma submuestra reservada: "+neuralPrePostText+".",
+    "- Motor especialista: "+String(prePost?.specialist?.status ?? "sin evaluación pre/post")+"; no se equipara preentrenamiento distribucional con comprensión.",
     "- Validación Gold independiente: **no acreditada**.",
     "- Comprensión humana independiente: **no acreditada por este ciclo**.",
     "",
