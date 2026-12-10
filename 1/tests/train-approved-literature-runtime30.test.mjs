@@ -1233,8 +1233,12 @@ test("adapter selection requires meaningful internal gains on both metrics, not 
  ];
  const selectionPolicy={minimumNllImprovement:0.01,minimumTop1Improvement:0.002};
  const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-  candidate,baseline,["en","es","fr"],before,after,selectionPolicy
+  candidate,baseline,["fr","en","es"],before,after,selectionPolicy
  );
+ assert.deepEqual(selected.updatedLanguageTags,["en","es","fr"],
+  "language selection metadata must be sorted deterministically regardless of input order");
+ assert.deepEqual(selected.selectionMetrics.map(row=>row.languageTag),["en","es","fr"],
+  "selection metrics must use the same deterministic ordinal order");
  assert.deepEqual(selected.rolledBackLanguageTags,["en"]);
  assert.deepEqual(selected.retainedLanguageTags,["es","fr"]);
  assert.deepEqual(selected.unchangedLanguageTags,[]);
