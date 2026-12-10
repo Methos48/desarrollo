@@ -1,0 +1,70 @@
+# RUNTIME-30 — evaluación comparable antes/después del entrenamiento
+
+**Fecha:** 2026-12-09  
+**Ámbito:** `Methos48/desarrollo`, rama `main`, carpeta `1/`.
+
+## Qué se añadió
+
+El entrenador conserva referencias inmutables a los checkpoints estadístico y neuronal previos y calcula métricas posteriores usando particiones reservadas de obras completas. La comparación se hace sobre el mismo conjunto de obras y, para la red neuronal, sobre la misma submuestra determinista acotada (máximo 6.000 puntos de código Unicode).
+
+La línea base anterior solo se acepta cuando el checkpoint anterior no contiene ninguna de las fuentes reservadas actuales y dispone de todos los tags de idioma necesarios. Si hay solapamiento, ausencia de modelo compatible o tags ausentes, el reporte marca la comparación como `after-only` y registra el motivo; no fabrica un valor “antes”.
+
+## Métricas comparables
+
+### Motor estadístico
+
+Se comparan, por idioma y con promedio macro de igual peso:
+
+- exactitud Top-1 de identificación/ranking ortográfico de perfiles;
+- recall Top-3;
+- margen de puntuación entre el primer y segundo perfil.
+
+Estas métricas evalúan perfiles de n-gramas de caracteres. No miden significado, sintaxis ni comprensión contextual.
+
+### Motor neuronal
+
+Se comparan, por idioma y con promedio macro:
+
+- pérdida logarítmica negativa (NLL) de predicción del siguiente punto de código;
+- exactitud Top-1 del siguiente punto de código.
+
+La NLL menor es mejor. Esta medición no constituye una prueba de comprensión semántica ni de generación lingüística general. La comparación adicional está limitada a una submuestra común para no multiplicar descontroladamente el coste del holdout completo que el pipeline ya ejecuta.
+
+### Motor especialista
+
+El reporte declara `not-measured` en la comparación pre/post actual. El checkpoint especialista conserva hipótesis distribucionales autosupervisadas de nueve capas (morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, modismos y ambigüedad); esas características no son análisis revisados ni etiquetas de verdad. La cobertura de características, el número de observaciones y la ejecución del runtime no deben presentarse como precisión lingüística.
+
+El siguiente bloque necesario es una matriz de casos propia por idioma/tag y capa que incluya entradas ordinarias, negativas, ambiguas, adversariales y abstenciones. El harness `runtime30-live-evaluation.ts` ya ejecuta casos proporcionados por el llamador y separa los casos externos del conjunto de entrenamiento, pero esta matriz aún no está conectada al ciclo privado de entrenamiento. Por tanto, **no se declara que la evaluación adversarial integral de 30 idiomas esté terminada**.
+
+## Qué no se debe confundir
+
+- Una fuente autorizada en el registro no significa que ya haya sido descargada.
+- Una fuente descargada no significa que sus derechos, hash, integridad y normalización hayan superado la auditoría del ciclo.
+- Un checkpoint guardado no demuestra que los pesos o perfiles cambiaron.
+- Un cambio en ejemplos, documentos u observaciones no demuestra mejora de calidad.
+- Build, CI, ejecución de tres motores y cobertura técnica no equivalen a comprensión lingüística.
+- El preentrenamiento especialista no debe convertirse en parseo de producción sin los recursos exactos y controles definidos.
+
+## Arquitectura observada y límite actual
+
+El motor neuronal propio sigue siendo un predictor de siguiente punto de código con ventana contextual de ocho puntos de código, embeddings de carácter/idioma/posición y una cabeza de salida softmax. No dispone todavía de un vocabulario neuronal independiente de palabras/subpalabras ni de un objetivo de entrenamiento explícito para segmentación morfológica, sintaxis o semántica. El motor estadístico sigue siendo un perfil de n-gramas de caracteres. El motor especialista extrae señales distribucionales, no análisis lingüísticos completos.
+
+No se han incorporado código, modelos ni pesos neuronales de terceros. Este cambio no aumenta por sí solo la arquitectura lingüística neuronal: añade medición comparable para que el siguiente cambio arquitectónico pueda demostrar si mejora y no solo si ejecuta más pasos.
+
+## Fuentes, derechos y privacidad
+
+El registro canónico inspeccionado contiene **156 entradas autorizadas para 30 idiomas base** y el snapshot de autorización corresponde al registro del 2026-12-09. Esto acredita el alcance declarado de la allowlist, no la adquisición completa en esta ejecución. Cada obra debe superar la validación individual de licencia/dominio público, jurisdicción, identidad, procedencia, hash bruto, hash del texto normalizado y partición sin fuga. Las fuentes con incertidumbre deben permanecer en cuarentena.
+
+Los checkpoints y reportes de entrenamiento se generan fuera del repositorio. El wrapper de producción exige cifrado AES-256-GCM y verifica la lectura de vuelta del checkpoint cifrado. Si el almacén privado no está disponible, el flujo puede usar el fallback cifrado de GitHub Actions Cache; ese fallback no debe describirse como una verificación del repositorio privado de destino.
+
+## Estado de ejecución observado durante esta intervención
+
+- La ejecución #310 se detuvo antes de adquirir corpus: una regresión del esquema especialista (expectativa 1.8.0 frente a checkpoint 1.7.0) hizo fallar el bloque de pruebas.
+- Las correcciones posteriores actualizaron la migración del checkpoint y la trazabilidad de los source IDs del motor especialista.
+- La ejecución #311 pasó su auditoría de allowlist, build, regresiones de motor/checkpoint, herramientas PDF/OCR y pruebas de persistencia cifrada; la etapa de adquisición/entrenamiento seguía en curso durante la inspección. No se toma como resultado terminado.
+- El comparador pre/post se añadió después. Su primera verificación encontró un error de referencia de variable en el reporte neuronal; se corrigió, pero el commit correctivo todavía debe superar CI.
+- **No se dispone todavía de cifras de aprendizaje antes/después ni de una confirmación del checkpoint final de esa adquisición.** Hasta recibirlas, el número de fuentes entrenadas, el delta de pesos/perfiles y la mejora lingüística quedan sin acreditar.
+
+## Criterio para declarar mejora
+
+Una ejecución futura solo podrá afirmar mejora si aporta simultáneamente: checkpoint anterior y posterior con hashes, fuentes nuevas aceptadas y disjuntas del holdout, flags `engineTrainingExecuted` verdaderos para los motores que cambiaron, unidades de entrenamiento añadidas, comparación antes/después por idioma y ninguna degradación crítica oculta por el promedio. Para el motor especialista se necesita además la evaluación de casos lingüísticos, no solo el conteo de features.
