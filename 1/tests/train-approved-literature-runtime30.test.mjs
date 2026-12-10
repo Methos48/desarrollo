@@ -895,41 +895,42 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   onProgress:event=>forcedProgress.push(event)
  });
  assert.equal(forced.status,"trained-and-runtime-verified");
- assert.equal(forced.neuralReplayCompatibleBaseline,true);
- assert.equal(forced.neuralTrainingMode,"baseline-preserving-adapter-replay");
+ assert.equal(forced.neuralFullCorpusRebuild,true);
+ assert.equal(forced.neuralReplayCompatibleBaseline,false,
+  "a full rebuild must not replay or resume the previous neural weights");
+ assert.equal(forced.neuralTrainingCheckpointResumed,false);
+ assert.equal(forced.neuralBaselinePreservedForEvaluation,true,
+  "the previous compatible checkpoint must remain available only for comparable pre/post evaluation");
+ assert.equal(forced.neuralTrainingMode,"full-corpus-rebuild-from-approved-sources");
  assert.equal(forced.engineTrainingExecuted.neural,true);
  assert.equal(forced.engineTrainingExecuted.statistical,true);
  assert.equal(forced.engineTrainingExecuted.specialist,true);
- assert.equal(forced.neuralNewSourceCount,0,"the replay contains no unseen source versions");
- assert.ok(forced.neuralTrainingExamplesReplayedThisCycle>0);
+ assert.ok(forced.neuralNewSourceCount>0,
+  "the rebuilt checkpoint must establish its own authorized training-source ledger");
+ assert.equal(forced.neuralTrainingExamplesReplayedThisCycle,0,
+  "the full rebuild starts a new checkpoint ledger rather than counting old-weight replay");
  assert.ok(forced.neuralTrainingExamplesAddedThisCycle>0,
-  "the neural checkpoint training ledger must advance after the adapter update");
+  "the newly initialized neural checkpoint must contain examples learned in this cycle");
+ const invalidated=forcedProgress.find(event=>event.event==="neural-checkpoint-invalidated-for-full-retrain");
+ assert.ok(invalidated,"full rebuild must explicitly invalidate the previous neural training checkpoint");
+ assert.equal(invalidated?.baselinePreservedForEvaluation,true);
+ assert.equal(invalidated?.trainingWeightsResumed,false);
  const forcedNeuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
- assert.ok(forcedNeuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
- assert.equal(forcedNeuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
- const internalSelection=forcedProgress.find(event=>event.event==="neural-language-adapter-internal-holdout-selection");
- assert.ok(internalSelection);
- assert.equal(internalSelection.selectionMetrics.length,30);
- assert.ok(internalSelection.selectionMetrics.every(row=>
-  Number.isFinite(row.baselineNll)&&Number.isFinite(row.candidateNll)&&
-  Number.isFinite(row.nllImprovement)&&Number.isFinite(row.baselineTop1)&&
-  Number.isFinite(row.candidateTop1)&&Number.isFinite(row.top1Improvement)&&
-  typeof row.nllFloorPassed==="boolean"&&typeof row.top1FloorPassed==="boolean"&&
-  ["retained","rolled-back","unchanged"].includes(row.decision)
- ));
- assert.deepEqual(
-  internalSelection.selectionMetrics.filter(row=>row.decision==="retained").map(row=>row.languageTag).sort(),
-  internalSelection.retainedLanguageTags
- );
+ assert.ok(forcedNeuralCompleted,"full neural rebuild must emit a completed training event");
+ assert.equal(forcedNeuralCompleted.trainingMode,"full-corpus-rebuild-from-approved-sources");
+ assert.equal(forcedNeuralCompleted.incrementalUpdateScope,"all-parameters");
  assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,neural.learningRate);
- assert.equal(forcedNeuralCompleted.adapterLearningRateScale,0.5);
+ assert.equal(forcedNeuralCompleted.adapterLearningRateScale,1);
  const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
  assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,neural.learningRate);
- assert.equal(forcedNeuralStarted?.adapterLearningRateScale,0.5);
- assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate/(1+Math.min(neural.epochs,12))*0.5);
- assert.equal(forcedProgress.find(event=>event.event==="neural-training-started")?.trainingMode,
-  "baseline-preserving-authorized-corpus-adapter-replay");
-});
+ assert.equal(forcedNeuralStarted?.adapterLearningRateScale,1);
+ assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralStarted?.trainingCheckpointResumed,false);
+ assert.equal(forcedNeuralStarted?.evaluationBaselinePreserved,true);
+ assert.equal(forcedNeuralStarted?.sharedTensorsFrozen,false);
+ assert.equal(forcedNeuralStarted?.trainingMode,"full-approved-corpus-rebuild");
+ assert.equal(forcedProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false,
+  "a full rebuild must not announce an adapter-only checkpoint resume");
 test("only exact owner-listed sources enter the trainer",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
