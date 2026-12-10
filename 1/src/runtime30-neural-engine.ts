@@ -318,7 +318,7 @@ export function trainRuntime30NeuralModel(
         loss-=Math.log(Math.max(Number.EPSILON,(logits[targetCandidateIndex]??0)/denominator));
         hiddenGradient.fill(0);
         for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
-          const token=candidateTokens[candidateIndex];
+          const token=candidateTokens[candidateIndex]??vocabSize-1;
           const probability=(logits[candidateIndex]??0)/denominator;
           const gradient=probability-(candidateIndex===targetCandidateIndex?1:0);
           outputBias[token]=(outputBias[token]??0)-learningRate*gradient;
