@@ -42,6 +42,10 @@ const base = () => {
     statisticalNewSourceCount:1,
     statisticalRecordsAddedThisCycle:20,
     neuralTrainingMode:"incremental-checkpoint-resume",
+    neuralIncrementalUpdateScope:"language-adapters-only",
+    neuralFullCorpusRebuild:false,
+    neuralTrainingCheckpointResumed:true,
+    neuralBaselinePreservedForEvaluation:false,
     neuralNewSourceCount:1,
     specialistTrainingMode:"reused-unchanged-checkpoint",
     specialistTrainingDocumentsUsedThisCycle:0,
@@ -68,6 +72,9 @@ test("renders 30 language rows and distinguishes available training data from ne
   const markdown=renderRuntime30TrainingSummary(result);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \|/gmu)||[]).length,30);
   assert.match(markdown,/Puntos neuronales nuevos/);
+  assert.match(markdown,/Reconstrucción neuronal de todos los parámetros \| no/u);
+  assert.match(markdown,/Checkpoint neuronal anterior reutilizado para entrenar \| sí/u);
+  assert.match(markdown,/Alcance de actualización neuronal \| language-adapters-only/u);
   assert.match(markdown,/\| en \| 2 \| 1 \| 1,000 \| 120 \| 4 \| 100\.0% \|/u);
   assert.match(markdown,/\| zh \| 2 \| 1 \| 1,000 \| 0 \| 0 \| — \|/u);
   assert.match(markdown,/Validación Gold independiente: \*\*no acreditada\*\*/u);
