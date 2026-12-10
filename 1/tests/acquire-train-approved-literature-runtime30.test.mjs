@@ -135,6 +135,7 @@ test("Project Gutenberg falls back from ODU to the official Waterloo mirror and 
    };
   },
   sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>{throw new TypeError("simulated ODU curl fallback failure");},
   runtime30GutenbergCurlImpl:async()=>{throw new TypeError("simulated ODU curl fallback failure");}
  });
  assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
@@ -541,6 +542,8 @@ test("Project Gutenberg curl fallback is pinned to ODU, Waterloo and PGLAF HTTPS
   assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/1-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments(odu,"","100"),{code:"SOURCE_ARGUMENT_INVALID"});
@@ -558,8 +561,6 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
    assert.equal(maxBytes,1024);
    return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
   }
-  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
-  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  });
  assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
  assert.equal(curlCalls,1);
