@@ -147,6 +147,7 @@
     "verify:external-training-manifest": "node --test tests/external-training-manifest.test.mjs",
     "read:external-training-manifest": "node scripts/external-corpus-policy-block.mjs --operation=read:external-training-manifest",
     "verify:external-training-reader": "node --test tests/external-training-reader.test.mjs",
+    "extract:runtime30-common-voice-text": "node scripts/extract-runtime30-common-voice-text.mjs",
     "discover:common-voice-v27": "node scripts/discover-common-voice-v27.mjs",
     "prepare:external-training-data": "node scripts/prepare-private-external-training-data.mjs",
     "train:character-ngram-profiles": "node scripts/train-character-ngram-profiles.mjs",
