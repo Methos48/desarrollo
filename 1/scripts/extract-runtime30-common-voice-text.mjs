@@ -110,7 +110,7 @@ async function listArchiveMembers(archivePath) {
   } catch {
     fail("The official archive could not be listed as a readable gzip tar.", "CV_ARCHIVE_INVALID");
   }
-  return stdout.split(/\\r?\\n/u).filter(Boolean).map(raw => ({raw, normalized: normalizeArchiveMember(raw)})).filter(item => item.normalized !== null);
+  return stdout.split(/\r?\n/u).filter(Boolean).map(raw => ({raw, normalized: normalizeArchiveMember(raw)})).filter(item => item.normalized !== null);
 }
 
 function normalizeArchiveMember(member) {
