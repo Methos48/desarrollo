@@ -350,3 +350,45 @@ Esta evidencia fija prioridades técnicas: integrar el checkpoint de variantes e
 La marca `runtimeIntegrated=false` de `variant-neural-training-completed` era un estado temprano, no el resultado terminal. Los 19 locales neurales y los 19 locales especialistas completaron después los probes del bundle. El resumen final del trainer cambia ambos indicadores a `true` y reporta sus conteos verificados. La brecha regional no es el enrutamiento de esos 19 locales: es la adquisición y entrenamiento de los 48 tags restantes, más validación independiente de calidad por variante.
 
 El ciclo #417 sí produjo aprendizaje en memoria en los tres motores, pero no se aceptó ni persistió. Su fallo fue el contrato de metadatos entre trainer, envoltorio cifrado y orquestador; los commits de reparación ya están en `main`. Ningún resultado pre/post de ese ciclo debe considerarse aceptado hasta que una nueva ejecución supere la puerta de calidad y complete el round-trip del checkpoint cifrado.
+
+
+## Arquitectura neuronal ampliada y corrección del reporte — 10-12-2026
+
+### Capacidad del modelo
+
+La reconstrucción completa actual adopta una dimensión latente de **16** para el motor neuronal multilingüe base. El motor neuronal regional independiente adopta **8**. La resolución de dimensión está centralizada en `resolveRuntime30NeuralEmbeddingSize`:
+
+- Un full retrain reconstruye desde las fuentes autorizadas con dimensión 16, aunque el checkpoint anterior tuviera dimensión 8.
+- Un ciclo incremental conserva la dimensión exacta del checkpoint compatible y evita mezclar matrices de tamaños diferentes.
+- La calibración de adapters usa la dimensión real del checkpoint recién entrenado; no mantiene el valor fijo anterior de 8.
+- Los modelos regionales se entrenan con dimensión 8 y la dimensión se emite en sus metadatos.
+- Los resultados cifrados y el resumen agregado exponen las dos dimensiones para que sean auditables.
+
+Esto aumenta la capacidad del modelo, pero **no prueba por sí solo mejora lingüística**. El checkpoint candidato debe superar la comparación independiente pre/post de los 30 idiomas y la puerta de no-regresión por idioma. El objetivo sigue siendo predicción del siguiente punto Unicode; no se presenta como comprensión lingüística general.
+
+### Regresiones de reporte corregidas
+
+La primera verificación de esta ampliación detectó dos problemas de integración no relacionados con los datos:
+
+1. El evento `neural-training-completed` y el objeto público retornado por `trainApprovedLiteratureRuntime30` no incluían la dimensión neuronal, aunque el checkpoint sí la tenía. Las pruebas que verificaban la dimensión recibían `undefined`.
+2. Una cadena del resumen Markdown quedó sin cerrar, impidiendo importar `write-runtime30-training-summary.mjs`.
+
+En el commit `9e5b0d98a4e706318ef3d56abfea76f3cd7a15ac` se añadió `embeddingSize` al evento terminal y `neuralEmbeddingSize`/`variantNeuralEmbeddingSize` al resultado público; se cerró correctamente la cadena del resumen. No se modificó ni debilitó ninguna puerta de calidad o derechos.
+
+### Ejecución nueva
+
+Run: https://github.com/Methos48/desarrollo/actions/runs/48604527494  
+Verificación paralela: https://github.com/Methos48/desarrollo/actions/runs/48604527687
+
+En el último sondeo documentado:
+
+- auditoría exacta de la allowlist CC0/dominio público: `success`;
+- build TypeScript: `success`;
+- regresiones de motores/integración/checkpoints/presupuesto: `success`;
+- verificación de herramientas PDF/OCR: `success`;
+- prueba del ciclo de checkpoint privado cifrado: `success`;
+- restauración del checkpoint cifrado: `success`;
+- adquisición, reentrenamiento y persistencia final: `in_progress`;
+- guardado de cache cifrada y comprobación final de ausencia de texto plano: pendientes.
+
+La allowlist mantiene 156 fuentes autorizadas y 30 idiomas base. En el último sondeo aún no se había publicado un informe terminal para esta nueva dimensión; no se atribuye al candidato ninguna mejora, fuente entrenada ni checkpoint aceptado hasta que aparezcan sus métricas y hashes finales. 
