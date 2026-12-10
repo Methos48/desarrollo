@@ -907,7 +907,16 @@ export function evaluateRuntime30NeuralModel(
   const trainingSources = new Set(checkpoint.sourceIds);
   const evaluationSources = new Set<string>();
   const vocabulary=new Map(checkpoint.vocabulary.map((point,index)=>[point,index]));
+  const languageIndexByTag=new Map(checkpoint.languageTags.map((tag,index)=>[tag,index]));
   const unknownIndex=checkpoint.vocabulary.length-1;
+  const embeddingSize=checkpoint.embeddingSize;
+  const vocabularySize=checkpoint.vocabulary.length;
+  // Reuse scratch storage across every held-out position. The prior implementation
+  // allocated a context slice, hidden vector and full-vocabulary logits vector per
+  // character; long multi-language evaluations caused avoidable allocation/GC churn.
+  // Every entry is overwritten before use, so this does not couple examples.
+  const hidden=new Float64Array(embeddingSize);
+  const logits=new Float64Array(vocabularySize);
   const perLanguage=new Map<string,{examples:number;loss:number;correct:number}>();
   for(const document of documents){
     if (!document || typeof document.sourceId !== "string" || document.sourceId.trim().length === 0 ||
@@ -915,37 +924,42 @@ export function evaluateRuntime30NeuralModel(
       throw new Error("Neural holdout documents require a source ID, exact language tag and non-empty text.");
     }
     if(!approved.has(document.sourceId))throw new Error("Evaluation blocked: source is not in the checkpoint provenance.");
-    const languageIndex=checkpoint.languageTags.indexOf(document.languageTag);
-    if(languageIndex<0)throw new Error("Evaluation language is not represented by the checkpoint.");
+    const languageIndex=languageIndexByTag.get(document.languageTag);
+    if(languageIndex===undefined)throw new Error("Evaluation language is not represented by the checkpoint.");
     evaluationSources.add(document.sourceId);
     const points=Array.from(normalizeUnicodeCanonical(document.text));
     if(points.length<2)continue;
     const metrics=perLanguage.get(document.languageTag)??{examples:0,loss:0,correct:0};
-    const languageOffset=languageIndex*checkpoint.embeddingSize;
+    const languageOffset=languageIndex*embeddingSize;
     for(let position=1;position<points.length;position++){
-      const context=points.slice(Math.max(0,position-checkpoint.contextWindowSize),position);
-      const contextScale=1/context.length,hidden=new Float64Array(checkpoint.embeddingSize);
-      for(let dimension=0;dimension<checkpoint.embeddingSize;dimension++){
+      const contextStart=Math.max(0,position-checkpoint.contextWindowSize);
+      const contextLength=position-contextStart;
+      const contextScale=1/contextLength;
+      for(let dimension=0;dimension<embeddingSize;dimension++){
         let activation=checkpoint.languageEmbeddings[languageOffset+dimension]??0;
-        for(let contextIndex=0;contextIndex<context.length;contextIndex++){
-          const point=context[contextIndex]??"";
+        for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
+          const point=points[contextStart+contextIndex]??"";
           const input=vocabulary.get(point)??unknownIndex;
-          const distance=context.length-1-contextIndex;
-          activation+=((checkpoint.embeddings[input*checkpoint.embeddingSize+dimension]??0)+
-            (checkpoint.positionEmbeddings[distance*checkpoint.embeddingSize+dimension]??0))*contextScale;
+          const distance=contextLength-1-contextIndex;
+          activation+=((checkpoint.embeddings[input*embeddingSize+dimension]??0)+
+            (checkpoint.positionEmbeddings[distance*embeddingSize+dimension]??0))*contextScale;
         }
         hidden[dimension]=Math.tanh(activation);
       }
-      const logits=new Float64Array(checkpoint.vocabulary.length);
       let maximum=Number.NEGATIVE_INFINITY,bestIndex=0;
-      for(let token=0;token<logits.length;token++){
+      for(let token=0;token<vocabularySize;token++){
         let value=checkpoint.outputBias[token]??0;
-        for(let dimension=0;dimension<checkpoint.embeddingSize;dimension++)
-          value+=(checkpoint.outputWeights[token*checkpoint.embeddingSize+dimension]??0)*(hidden[dimension]??0);
-        logits[token]=value;if(value>maximum){maximum=value;bestIndex=token;}
+        for(let dimension=0;dimension<embeddingSize;dimension++)
+          value+=(checkpoint.outputWeights[token*embeddingSize+dimension]??0)*(hidden[dimension]??0);
+        logits[token]=value;
+        if(value>maximum){maximum=value;bestIndex=token;}
       }
       let denominator=0;
-      for(let token=0;token<logits.length;token++){const probability=Math.exp((logits[token]??0)-maximum);logits[token]=probability;denominator+=probability;}
+      for(let token=0;token<vocabularySize;token++){
+        const probability=Math.exp((logits[token]??0)-maximum);
+        logits[token]=probability;
+        denominator+=probability;
+      }
       const target=vocabulary.get(points[position]??"")??unknownIndex;
       metrics.loss-=Math.log(Math.max(Number.EPSILON,(logits[target]??0)/denominator));
       if(bestIndex===target)metrics.correct++;

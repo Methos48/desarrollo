@@ -275,6 +275,27 @@ test("labels same-source interleaved holdout explicitly and reports training-sou
   ]),/not in the checkpoint provenance/);
 });
 
+test("reused holdout scratch buffers do not leak context or language state between documents",()=>{
+  const checkpoint=trainRuntime30NeuralModel(docs,options);
+  const holdoutEn={sourceId:"holdout-en-buffer",languageTag:"en",text:"the quiet cat sleeps beside another quiet cat. ".repeat(12)};
+  const holdoutEs={sourceId:"holdout-es-buffer",languageTag:"es",text:"el gato tranquilo duerme junto a otro gato. ".repeat(12)};
+  const authorized=new Set([holdoutEn.sourceId,holdoutEs.sourceId]);
+  const combined=evaluateRuntime30NeuralModel(checkpoint,[holdoutEn,holdoutEs],{
+    authorizedEvaluationSourceIds:authorized,requireDisjointSources:true
+  });
+  const english=evaluateRuntime30NeuralModel(checkpoint,[holdoutEn],{
+    authorizedEvaluationSourceIds:new Set([holdoutEn.sourceId]),requireDisjointSources:true
+  });
+  const spanish=evaluateRuntime30NeuralModel(checkpoint,[holdoutEs],{
+    authorizedEvaluationSourceIds:new Set([holdoutEs.sourceId]),requireDisjointSources:true
+  });
+  assert.deepEqual(combined.perLanguage.find(row=>row.languageTag==="en"),english.perLanguage[0]);
+  assert.deepEqual(combined.perLanguage.find(row=>row.languageTag==="es"),spanish.perLanguage[0]);
+  assert.equal(combined.examples,english.examples+spanish.examples);
+  assert.equal(combined.holdoutScope,"independent-sources");
+  assert.equal(combined.trainingSourceOverlapCount,0);
+});
+
 test("evaluates genuinely disjoint approved holdout sources and rejects training leakage",()=>{
   const checkpoint=trainRuntime30NeuralModel(docs,options);
   const holdout=[
