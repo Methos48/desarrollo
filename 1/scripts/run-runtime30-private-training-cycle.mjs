@@ -239,6 +239,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       neuralIndependentHoldoutLanguagesEvaluated: training.neuralIndependentHoldoutLanguagesEvaluated ?? 0,
       neuralIndependentHoldoutMeanNegativeLogLikelihood: training.neuralIndependentHoldoutMeanNegativeLogLikelihood ?? null,
       neuralIndependentHoldoutPerLanguage: training.neuralIndependentHoldoutPerLanguage ?? [],
+      prePostHoldoutEvaluation: training.prePostHoldoutEvaluation ?? null,
       independentGoldValidation: training.independentGoldValidation === true,
       encryptedArtifactCount: Array.isArray(training.encryptedArtifacts) ? training.encryptedArtifacts.length : 0,
     }));
