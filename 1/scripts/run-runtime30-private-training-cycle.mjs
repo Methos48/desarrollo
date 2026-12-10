@@ -320,6 +320,17 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
     const requirePrePostNonRegression = trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "true" ||
       trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "1";
+    // Emit text-free per-language deltas before the acceptance gate so a rejected
+    // candidate is diagnosable without exposing corpus text or persisting it.
+    if (training?.prePostHoldoutEvaluation) {
+      dependencies.onProgress?.(Object.freeze({
+        event: "pre-post-holdout-quality-comparison",
+        required: requirePrePostNonRegression,
+        statistical: training.prePostHoldoutEvaluation.statistical ?? null,
+        neural: training.prePostHoldoutEvaluation.neural ?? null,
+        specialist: training.prePostHoldoutEvaluation.specialist ?? null,
+      }));
+    }
     assertRuntime30PrePostNonRegression(training, requirePrePostNonRegression);
     if (training.specialistCorpusPretrainingTrained === true) {
       validateRuntime30SpecialistSubwordSummary(training.specialistSubwordTrainingSummary);
