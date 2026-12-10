@@ -50,13 +50,14 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
-const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
-// Fast full-retraining profile: 300k Unicode code points balanced across the 30 base
-// languages (10k each when all are represented), 8,192 vocabulary entries and three
-// epochs. Statistical/specialist engines still consume the complete approved training
-// partition; the neural holdout remains separate and one complete work per language
-// is excluded from every engine when at least two works are available.
-// This improves script coverage but remains a next-codepoint model, not semantic comprehension.
+const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
+// Accelerated full-retraining profile: up to 600k Unicode code points, balanced
+// equally across the 30 base languages (20k each when all are represented), with
+// the project-owned 8,192-entry vocabulary and three SGD epochs by default.
+// Every acquired, validated, non-holdout source is eligible; the sampler reserves
+// equal language budgets and then distributes each language's share across its
+// source works and contiguous blocks. Complete-work holdouts remain disjoint.
+// This is still next-codepoint prediction, not semantic-comprehension certification.
 const NEURAL_MAX_VOCABULARY=8192;
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
@@ -1001,7 +1002,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
    effectiveLearningRate:neuralEffectiveLearningRate,
-   trainingMode:previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
+   trainingMode:forceNeuralRetrain?"full-approved-corpus-rebuild":previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
   }));
  }else if(previousNeuralCheckpoint){
   dependencies.onProgress?.(Object.freeze({
@@ -1054,6 +1055,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    });
   }));
  })();
+ if(forceNeuralRetrain){
+  const selectedLanguages=new Set(selectedNeuralDocuments.map(document=>document.languageTag));
+  const selectedSources=new Set(selectedNeuralDocuments.map(document=>document.sourceId));
+  const missingLanguages=EXPECTED_LANGUAGES.filter(language=>!selectedLanguages.has(language));
+  const expectedSourceCount=neuralTrainingSourceVersions.size;
+  if(missingLanguages.length>0||selectedSources.size!==expectedSourceCount){
+   fail("A requested full neural rebuild must consume every non-holdout training source across all 30 base languages; missing languages: "+missingLanguages.join(", ")+"; selected/expected sources: "+selectedSources.size+"/"+expectedSourceCount,"NEURAL_FULL_RETRAIN_COVERAGE_INCOMPLETE");
+  }
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-full-corpus-rebuild-coverage",
+   languageCount:selectedLanguages.size,
+   sourceCount:selectedSources.size,
+   codePointsUsed:sampledNeural.codePointsUsed,
+   codePointBudget:neuralCodePointBudget,
+   perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
+    languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints
+   }))),
+   holdoutSourceCount:independentHoldoutSourceVersions.size,
+   holdoutLeakCount:heldoutTrainingLeaks.length
+  }));
+ }
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
@@ -1110,7 +1132,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   finalLoss:neuralCheckpoint.training.finalLoss,
   holdoutExamples:neuralHoldoutEvaluation.examples,
   holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
-  trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint",
+  trainingMode:unseenNeuralDocuments.length>0?(forceNeuralRetrain?"full-approved-corpus-rebuild":previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint",
   incrementalUpdateScope:neuralIncrementalUpdateScope,
   effectiveLearningRate:neuralEffectiveLearningRate
  }));
