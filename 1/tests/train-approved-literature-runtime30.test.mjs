@@ -334,6 +334,15 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   adapterCalibration.unchangedLanguageTags.length>0);
  assert.equal(result.neuralAdapterCalibrationSummary?.status,"within-work-holdout-selected");
  assert.equal(result.neuralAdapterCalibrationSummary?.independentHoldoutUsedForSelection,false);
+ assert.equal(adapterCalibration.languagesProcessed,30);
+ assert.equal(adapterCalibration.perLanguage.length,30);
+ assert.ok(adapterCalibration.sourceCount>=30);
+ assert.ok(adapterCalibration.codePointsProcessed>0);
+ assert.ok(adapterCalibration.examplesProcessed>0);
+ assert.ok(adapterCalibration.perLanguage.every(item=>
+  item.sourceCount>0&&item.codePoints>0&&item.examples>0));
+ assert.equal(result.neuralAdapterCalibrationSummary?.codePointsProcessed,adapterCalibration.codePointsProcessed);
+ assert.equal(result.neuralAdapterCalibrationSummary?.examplesProcessed,adapterCalibration.examplesProcessed);
  const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
  assert.ok(variantEvent);
  if(variantEvent.event==="variant-neural-training-skipped"){
