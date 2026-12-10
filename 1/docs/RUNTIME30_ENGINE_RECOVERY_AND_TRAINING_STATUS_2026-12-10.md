@@ -137,3 +137,19 @@ Ejecuciones:
 ### Corrección diagnóstica siguiente
 
 El fallo anterior no imprimía el desglose numérico de las comparaciones pre/post, por lo que impedía identificar qué idioma y métrica causaron el rechazo. El commit `1d42c2ff8ccc5071b09ede23d19de0e4fa33ccb5` añade un evento de progreso con deltas por idioma, antes de ejecutar la misma puerta. El evento contiene solo métricas numéricas y metadatos, nunca texto del corpus. El siguiente ciclo debe usar esos deltas para corregir la causa del olvido/regresión —sin desactivar la puerta— y volver a evaluar antes de aceptar cualquier checkpoint.
+
+## Incidencia del entrenamiento privado #399 — incompatibilidad neuronal al reanudar
+
+La ejecución privada #399 (`48550853600`, HEAD `73a52b2`) adquirió y validó las **156/156 fuentes** de la allowlist, repartió **126 fuentes para entrenamiento y 30 para holdout independiente**, y mantuvo cobertura completa de los 30 idiomas. La selección independiente produjo un holdout por idioma sin fugas hacia el entrenamiento.
+
+El motor estadístico produjo un perfil nuevo de **2.568 registros** para 30 idiomas. Los motores especialista (1.512 documentos, nueve capas) y neuronal (1.512 documentos) iniciaron sus trabajos en paralelo. El ciclo falló antes de completar el motor neuronal y antes de persistir los checkpoints candidatos con:
+
+`Incremental neural training requires an exactly compatible checkpoint (schema, vocabulary, languages, seed, learning rate and tensor shapes).`
+
+La causa localizada en el contrato entre el orquestador y `runtime30-neural-engine.ts` fue una doble reducción de la tasa de aprendizaje: el orquestador pasaba `0.02 / (1 + epochs)`, pero el checkpoint conserva la tasa base `0.02` y el propio motor vuelve a calcular la reducción internamente. La comprobación estricta comparaba una tasa reducida con la tasa base almacenada y rechazaba la reanudación.
+
+**Corrección aplicada en main:** el orquestador ahora pasa `previousNeuralCheckpoint.learningRate` como valor de configuración y usa la tasa reducida únicamente para la telemetría del ciclo. Para un entrenamiento inicial continúa usando `0.02`. El motor mantiene la reducción interna, las comprobaciones estrictas de vocabulario/idiomas/semilla/formas de tensores, la congelación de tensores compartidos durante la actualización de adaptadores y la selección por holdout interno. No se ha debilitado la compatibilidad ni se ha permitido reutilizar checkpoints incompatibles.
+
+Se añadió una regresión de integración que reanuda el bundle previo con `forceFullRetrain: true` y exige que los tres motores se ejecuten, el motor neuronal registre ejemplos de actualización, se reconozca que las fuentes neuronales son replay (no fuentes nuevas) y el ciclo termine correctamente. El resultado real de esa regresión y del workflow privado se registrará después de que CI ejecute el commit; esta documentación no anticipa ese resultado.
+
+**Datos que no cambian:** 156 fuentes autorizadas; 126 en la partición de entrenamiento; 30 en holdout; 0 fugas de holdout; 30/30 idiomas adquiridos. El ciclo #399 no produjo un checkpoint candidato aceptado ni una mejora lingüística pre/post; su resultado sigue contado como fallo, no como aprendizaje completado.

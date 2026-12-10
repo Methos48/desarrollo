@@ -874,6 +874,36 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(resumed.specialistCorpusCheckpointReused,false);
  assert.equal(resumed.recordsUsedForTraining,result.recordsUsedForTraining);
  assert.equal(resumed.neuralLanguagesTrained,30);
+
+ // Force an all-engine recovery using the compatible neural checkpoint.
+ // This exercises the persisted base learning-rate contract that previously
+ // caused the private worker to abort before updating neural parameters.
+ const forcedOutput=path.join(root,"runtime30-forced-full-retrain.json");
+ const forcedProgress=[];
+ const forced=await trainApprovedLiteratureRuntime30({
+  outputPath:forcedOutput,
+  reportPath:forcedOutput.replace(/\\.json$/u,".report.json"),
+  resumeCheckpointBundlePath:resumedBundlePath,
+  maxCodePoints:12000,
+  overwrite:false,
+  forceFullRetrain:true
+ },{
+  validateImpl:fakeValidation,
+  onProgress:event=>forcedProgress.push(event)
+ });
+ assert.equal(forced.status,"trained-and-runtime-verified");
+ assert.equal(forced.neuralReplayCompatibleBaseline,true);
+ assert.equal(forced.neuralTrainingMode,"baseline-preserving-adapter-replay");
+ assert.equal(forced.engineTrainingExecuted.neural,true);
+ assert.equal(forced.engineTrainingExecuted.statistical,true);
+ assert.equal(forced.engineTrainingExecuted.specialist,true);
+ assert.equal(forced.neuralNewSourceCount,0,"the replay contains no unseen source versions");
+ assert.ok(forced.neuralTrainingExamplesReplayedThisCycle>0);
+ assert.ok(forced.neuralTrainingExamplesAddedThisCycle>0,
+  "the neural checkpoint training ledger must advance after the adapter update");
+ assert.equal(forcedProgress.some(event=>event.event==="neural-training-completed"),true);
+ assert.equal(forcedProgress.find(event=>event.event==="neural-training-started")?.trainingMode,
+  "baseline-preserving-authorized-corpus-adapter-replay");
 });
 test("only exact owner-listed sources enter the trainer",async()=>{
  const root=await temporaryDirectory();

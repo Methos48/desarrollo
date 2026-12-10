@@ -1116,10 +1116,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
+ // The checkpoint stores the configured/base learning rate. The neural engine
+ // applies its epoch-based decay internally; passing the already-decayed value
+ // here makes its exact-compatibility check reject every resumed checkpoint.
+ const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??0.02;
  const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
-  previousNeuralCheckpoint
-   ?0.02/(1+Math.min(previousNeuralCheckpoint.epochs,12))
-   :0.02;
+  neuralBaseLearningRate/(1+Math.min(previousNeuralCheckpoint?.epochs??0,12));
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-training-started",
@@ -1248,7 +1250,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    manifestSha256:provenanceSha256,
    seed:30120626,
    epochs:resolveRuntime30NeuralEpochs(),
-   learningRate:neuralEffectiveLearningRate,
+   learningRate:neuralBaseLearningRate,
    embeddingSize:previousNeuralCheckpoint?.embeddingSize??8,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
