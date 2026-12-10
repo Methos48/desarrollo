@@ -10,7 +10,61 @@ import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../script
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds} from "../scripts/train-approved-literature-runtime30.mjs";
 const SPECIALIST_DIAGNOSTIC_LAYER_NAMES=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
+
+test("stable source IDs do not change with sampling budget but do change with source content or rights",()=>{
+ const item={
+  sourceId:"source-es-mx",languageBase:"es",locale:"es-MX",sourceType:"cc0-repository-file",
+  sourceVersion:"git:abcdef123456:books/es-MX/Author/Work.md",
+  normalizedTextSha256:"a".repeat(64),workLicense:"Public domain in the United States",
+  collectionLicense:"CC0-1.0",jurisdiction:"United States",sourceCommit:"abcdef123456",
+  sourcePath:"books/es-MX/Author/Work.md",sourceEbookId:null,sourceBlobSha1:"b".repeat(40),
+  sourceBlobSha256:null,rightsProofUrl:"https://example.invalid/rights",sourceProofUrl:null,
+  sampleSha256:"c".repeat(64),sampledCodePoints:4000
+ };
+ const first=createRuntime30TrainingSourceVersionId(item);
+ const resampled=createRuntime30TrainingSourceVersionId({...item,sampleSha256:"d".repeat(64),sampledCodePoints:120000});
+ assert.equal(first,resampled);
+ assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,normalizedTextSha256:"e".repeat(64)}));
+ assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,workLicense:"CC0-1.0"}));
+ assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,locale:"es-ES"}));
+});
+
+test("migrates legacy sampled-text checkpoint IDs only through their pinned content, source-version and rights ledger",()=>{
+ const item={
+  sourceId:"source-es-mx",languageBase:"es",locale:"es-MX",sourceType:"cc0-repository-file",
+  sourceVersion:"git:abcdef123456:books/es-MX/Author/Work.md",
+  normalizedTextSha256:"a".repeat(64),workLicense:"Public domain in the United States",
+  collectionLicense:"CC0-1.0",jurisdiction:"United States",sourceCommit:"abcdef123456",
+  sourcePath:"books/es-MX/Author/Work.md",sourceEbookId:null,sourceBlobSha1:"b".repeat(40),
+  sourceBlobSha256:null,rightsProofUrl:"https://example.invalid/rights",sourceProofUrl:null,
+  rawSourceSha256:"f".repeat(64),sampleSha256:"c".repeat(64),sampledCodePoints:4000
+ };
+ const legacyId=item.sourceId+"@"+item.sampleSha256+"@"+sha256(item.workLicense).slice(0,16);
+ const stableId=createRuntime30TrainingSourceVersionId(item);
+ const bundle={
+  schema:"runtime30-private-checkpoint-bundle/1",
+  sourceLedger:[{...item,sourceVersionId:legacyId}],
+  neuralCheckpoint:{sourceIds:[legacyId]},
+  statisticalProfile:{languages:[{languageTag:"es",sources:[legacyId]}]}
+ };
+ const migrated=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle);
+ assert.equal(migrated.migrated,true);
+ assert.equal(migrated.remappedCount,1);
+ assert.equal(migrated.bundle.sourceVersionIdPolicy,"runtime30-source-version/2");
+ assert.equal(migrated.bundle.sourceLedger[0].sourceVersionId,stableId);
+ assert.deepEqual(migrated.bundle.neuralCheckpoint.sourceIds,[stableId]);
+ assert.deepEqual(migrated.bundle.statisticalProfile.languages[0].sources,[stableId]);
+ const already=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(migrated.bundle);
+ assert.equal(already.migrated,false);
+ assert.equal(already.bundle.sourceLedger[0].sourceVersionId,stableId);
+ const incomplete=migrateRuntime30PrivateCheckpointBundleSourceVersionIds({
+  ...bundle,sourceLedger:[{sourceVersionId:legacyId,sourceId:item.sourceId}]
+ });
+ assert.equal(incomplete.migrated,false);
+ assert.equal(incomplete.status,"legacy-source-identity-migration-rejected");
+});
 test("accepts only allowlisted transient failures with the matching source language",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
  const source=registry.sources[0];
@@ -310,6 +364,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(sourcePartition?.specialistTrainingSourceCount,registry.sources.length-32);
  assert.equal(sourcePartition?.heldoutTrainingLeakCount,0);
  assert.equal(sourcePartition?.engineTrainingSourceSetsIdentical,true);
+ assert.equal(result.sourceVersionIdPolicy,"runtime30-source-version/2");
+ assert.equal(JSON.parse(await readFile(bundlePath,"utf8")).sourceVersionIdPolicy,"runtime30-source-version/2");
+ assert.ok(JSON.parse(await readFile(bundlePath,"utf8")).sourceLedger.every(row=>
+  /^[a-f0-9]{64}$/u.test(row.normalizedTextSha256)&&/^[a-f0-9]{64}$/u.test(row.sampleSha256)));
  const holdoutMetrics=progress.find(event=>event.event==="neural-holdout-language-metrics");
  assert.equal(holdoutMetrics?.languageCount,30);
  assert.equal(holdoutMetrics?.completeLanguageCoverage,true);
