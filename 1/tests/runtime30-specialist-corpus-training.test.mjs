@@ -150,7 +150,7 @@ test("specialist tokenization preserves complete pinned Unicode grapheme cluster
   const samples=[
     ["hi","क्षि"],                       // Indic linker/consonant sequence
     ["bn","ক্ষি"],                       // Bengali conjunct plus vowel sign
-    ["ta","க்ஷி"],                       // Tamil conjunct plus dependent vowel
+    ["ta","கி"],                         // Tamil base plus dependent vowel (one default EGC)
     ["ko","한"],                       // Hangul L/V/T jamo sequence
     ["th","กิ"],                         // Thai base plus combining vowel
     ["ar","شَّ"],                        // Arabic letter plus shadda/haraka
@@ -162,6 +162,13 @@ test("specialist tokenization preserves complete pinned Unicode grapheme cluster
     assert.ok(segmentation,languageTag+": valid grapheme segmentation");
     assert.equal(segmentation.graphemeCount,1,languageTag+": sequence must stay one grapheme cluster");
   }
+  // Tamil's virama-linked orthographic consonant sequence is not an InCB
+  // conjunct in the Unicode default profile. Keep generic UAX #29 boundaries
+  // intact; editors may add a separately documented Tamil tailoring.
+  const tamilViramaSequence=segmentExtendedGraphemes("க்ஷி",8);
+  assert.ok(tamilViramaSequence,"Tamil orthographic sequence remains valid text");
+  assert.equal(tamilViramaSequence.graphemeCount,2,
+    "default UAX #29 segmentation does not merge Tamil consonants across this virama sequence");
   const conjunct=trainRuntime30SpecialistCorpusProfiles([{
     sourceId:"indic-grapheme-integrity",
     languageTag:"hi",

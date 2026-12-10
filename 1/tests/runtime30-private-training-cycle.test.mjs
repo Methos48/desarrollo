@@ -34,7 +34,7 @@ test("a requested full retrain must execute all three training engines",()=>{
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
   const baseLanguages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-  const perLanguage=baseLanguages.map(languageTag=>({
+  const perLanguage=[...baseLanguages].reverse().map(languageTag=>({
     languageTag,observations:10,storedUniqueFeatures:3,retainedCheckpointFeatures:2
   }));
   const summary={
@@ -42,6 +42,10 @@ test("requires complete, consistent subword evidence for all 30 base-language pr
     totalRetainedCheckpointFeatures:60,perLanguage
   };
   assert.equal(validateRuntime30SpecialistSubwordSummary(summary),true);
+  assert.equal(validateRuntime30SpecialistSubwordSummary({
+    ...summary,
+    perLanguage:[...summary.perLanguage].reverse()
+  }),true,"exact language coverage must not depend on deterministic summary sort order");
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:perLanguage.slice(1)}),
     {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[perLanguage[1],perLanguage[0],...perLanguage.slice(2)]}),
