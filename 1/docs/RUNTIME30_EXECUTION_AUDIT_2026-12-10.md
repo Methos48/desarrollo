@@ -148,3 +148,12 @@ La corrección ahora rechaza el payload malformado y continúa exclusivamente po
 Los errores de licencia (`SOURCE_LICENSE_UNVERIFIED`), metadatos de otra obra, denegación de acceso y errores de integridad siguen siendo fatales. Se añadió una regresión específica para el ebook griego #34169 que simula ODU malformado seguido de Waterloo correcto, además de una comprobación que rechaza el caso en que los tres espejos devuelven contenido inválido. La prueba de derechos se mantiene fatal y no habilita el fallback.
 
 La corrección y las pruebas se ejecutan en un nuevo ciclo completo forzado. Hasta que ese ciclo termine, publique deltas positivos de los motores y presente evaluación pre/post comparable, no se afirmará que se completó el reentrenamiento ni que mejoró la calidad lingüística.
+
+ 
+## Corrección de nombres abreviados en cabeceras Gutenberg — 2026-12-10
+
+La auditoría de la fuente autorizada `project-gutenberg-ro-nuvele-64597` confirmó que su ficha oficial y su texto canónico son coherentes: título *Nuvele*, idioma rumano, eBook #64597 y autor escrito en la cabecera del TXT como `I. L. Caragiale`, mientras la allowlist registra el nombre completo `Ion Luca Caragiale`. El comparador anterior aceptaba iniciales cuando el nombre esperado estaba abreviado, pero no cuando el encabezado observado abreviaba un nombre esperado completo. Por eso clasificó erróneamente esa obra correcta como `SOURCE_METADATA_MISMATCH` después de agotar los espejos.
+
+Se corrige `authorIdentityMatches` para aceptar la equivalencia inicial/nombre completo en ambos sentidos, conservando el consumo único de cada token. La regresión positiva usa exactamente `I. L. Caragiale`; la negativa cambia la inicial central a `M.` para comprobar que un nombre parecido no se acepta. Título, idioma, ID de eBook, licencia, aviso de redistribución, procedencia y comprobación territorial permanecen intactos. No se modifica la allowlist.
+
+El ciclo ya activo `48522604572` usa el commit anterior y no incorpora este cambio. El commit siguiente queda destinado a la siguiente ejecución en cola para recuperar esta obra autorizada además de las demás fuentes válidas.

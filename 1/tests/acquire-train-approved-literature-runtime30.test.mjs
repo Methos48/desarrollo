@@ -923,6 +923,10 @@ test("unlisted, CC-BY, unpinned and generic external-training operations are rej
 });
 test("Project Gutenberg author evidence accepts bibliography order but rejects false initial matches",()=>{
  assert.equal(authorIdentityMatches("Caragiale, I. L. (Ion Luca), 1852-1912","Ion Luca Caragiale"),true);
+ assert.equal(authorIdentityMatches("I. L. Caragiale","Ion Luca Caragiale"),true,
+  "the official Gutenberg plain-text author field abbreviates the forenames");
+ assert.equal(authorIdentityMatches("I. M. Caragiale","Ion Luca Caragiale"),false,
+  "an incorrect initial must not satisfy the expanded allowlist identity");
  assert.equal(authorIdentityMatches("Hjortø, Knud, 1869-1931","Knud Hjortø"),true);
  assert.equal(authorIdentityMatches("Verne, Jules, 1828-1905","Jules Verne"),true);
  assert.equal(authorIdentityMatches("Cervantes Saavedra, Miguel de, 1547-1616","Miguel de Cervantes Saavedra"),true);

@@ -319,12 +319,18 @@ function nameTokens(value){return String(value).normalize("NFC").toLocaleLowerCa
 export function authorIdentityMatches(pageText,expectedAuthor){
  const observed=nameTokens(pageText),expected=nameTokens(expectedAuthor),used=new Set();
  if(expected.length===0)return false;
- // Match full name tokens before initials so surname-first catalog entries
- // cannot consume the first initial's candidate token.
+ // Match complete tokens before initials, and accept an initial on either
+ // side: Gutenberg text headers often abbreviate a full allowlist name
+ // (for example, "I. L. Caragiale" vs "Ion Luca Caragiale").
+ // Every observed token is consumed at most once, so repeated initials
+ // cannot be satisfied by reusing one name token.
  const ordered=[...expected].sort((left,right)=>right.length-left.length);
  for(const token of ordered){
-  const match=observed.findIndex((candidate,index)=>!used.has(index)&&
-   (token.length===1?candidate.startsWith(token):candidate===token));
+  const match=observed.findIndex((candidate,index)=>!used.has(index)&&(
+   candidate===token||
+   (token.length===1&&candidate.startsWith(token))||
+   (candidate.length===1&&token.startsWith(candidate))
+  ));
   if(match<0)return false;
   used.add(match);
  }
