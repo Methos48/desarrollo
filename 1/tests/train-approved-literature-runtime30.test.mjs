@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -965,3 +965,39 @@ test("rejects identical normalized samples across different works of the same la
  }),{code:"SOURCE_DUPLICATE_SAMPLE"});
 });
 
+
+test("pre/post holdout comparison reports balanced per-language improvements and regressions",()=>{
+ const before=[
+  {languageBase:"en",correctTop1:true,meanNegativeLogLikelihood:1.2},
+  {languageBase:"es",correctTop1:false,meanNegativeLogLikelihood:0.9},
+  {languageBase:"zh",correctTop1:true,meanNegativeLogLikelihood:1.4}
+ ];
+ const after=[
+  {languageBase:"en",correctTop1:true,meanNegativeLogLikelihood:1.0},
+  {languageBase:"es",correctTop1:true,meanNegativeLogLikelihood:1.1},
+  {languageBase:"zh",correctTop1:false,meanNegativeLogLikelihood:1.4}
+ ];
+ const accuracy=compareRuntime30PerLanguageMetrics(before,after,"correctTop1","higher");
+ assert.equal(accuracy.languagesCompared,3);
+ assert.equal(accuracy.meanBefore,2/3);
+ assert.equal(accuracy.meanAfter,2/3);
+ assert.equal(accuracy.improvedLanguages,1);
+ assert.equal(accuracy.degradedLanguages,1);
+ assert.equal(accuracy.unchangedLanguages,1);
+ assert.equal(accuracy.perLanguage.find(row=>row.languageTag==="es")?.trend,"improved");
+ const loss=compareRuntime30PerLanguageMetrics(before,after,"meanNegativeLogLikelihood","lower");
+ assert.equal(loss.improvedLanguages,1);
+ assert.equal(loss.degradedLanguages,1);
+ assert.equal(loss.unchangedLanguages,1);
+ assert.ok(loss.meanDelta!==null&&Math.abs(loss.meanDelta)<1e-12);
+});
+test("pre/post holdout comparison rejects duplicate, missing and invalid metric rows",()=>{
+ assert.throws(()=>compareRuntime30PerLanguageMetrics(
+  [{languageTag:"en",score:1},{languageTag:"en",score:2}],
+  [{languageTag:"en",score:3}],"score"
+ ),/duplicate|missing|non-numeric/);
+ assert.throws(()=>compareRuntime30PerLanguageMetrics(
+  [{languageTag:"en",score:"bad"}],[{languageTag:"en",score:1}],"score"
+ ),/duplicate|missing|non-numeric/);
+ assert.throws(()=>compareRuntime30PerLanguageMetrics([],[],"score","sideways"),/valid direction/);
+});
