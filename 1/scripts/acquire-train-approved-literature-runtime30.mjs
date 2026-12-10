@@ -528,9 +528,25 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    let text;
    try{text=new TextDecoder("utf-8",{fatal:true}).decode(rsyncFile.bytes);}
    catch{fail("Official Project Gutenberg rsync text is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
-   verifyRuntime30GutenbergTextHeader(source,text);
-   deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-completed",sourceId:source.sourceId,mirror:rsyncFile.mirror,filename:rsyncFile.filename}));
-   return {bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,acquisitionRoute:rsyncFile.acquisitionRoute};
+   try {
+    verifyRuntime30GutenbergTextHeader(source,text);
+   } catch (error) {
+    // An exact-ID rsync filename can still contain stale/wrong work metadata.
+    // Reject those bytes and continue through the separately pinned HTTPS mirrors;
+    // never train on the mismatched payload.
+    if (error?.code !== "SOURCE_METADATA_MISMATCH") throw error;
+    deps.onProgress?.(Object.freeze({
+     event:"gutenberg-rsync-content-rejected",
+     sourceId:source.sourceId,
+     mirror:rsyncFile.mirror,
+     errorCode:"SOURCE_METADATA_MISMATCH",
+     fallback:"pinned-official-https-mirrors"
+    }));
+   }
+   if (verifyRuntime30GutenbergTextHeader(source,text)) {
+    deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-completed",sourceId:source.sourceId,mirror:rsyncFile.mirror,filename:rsyncFile.filename}));
+    return {bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,acquisitionRoute:rsyncFile.acquisitionRoute};
+   }
   }
  }else{
   deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-skipped",sourceId:source.sourceId,reason:"explicitly-disabled-by-caller"}));
