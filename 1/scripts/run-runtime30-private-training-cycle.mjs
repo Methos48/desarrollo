@@ -330,6 +330,23 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     assertRuntime30NewLearningApplied(training, requireNewLearning);
     // RUNTIME30-FULL-RETRAIN recovery cycle: the workflow commit marker invalidates all three engine checkpoints.
     const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
+    if (forceFullRetrainRequested) {
+      dependencies.onProgress?.(Object.freeze({
+        event: "full-retrain-provenance-gate",
+        engineTrainingExecuted: Object.freeze({
+          statistical: training?.engineTrainingExecuted?.statistical === true,
+          neural: training?.engineTrainingExecuted?.neural === true,
+          specialist: training?.engineTrainingExecuted?.specialist === true,
+        }),
+        neuralFullCorpusRebuild: training?.neuralFullCorpusRebuild === true,
+        neuralTrainingCheckpointResumed: training?.neuralTrainingCheckpointResumed === true,
+        neuralReplayCompatibleBaseline: training?.neuralReplayCompatibleBaseline === true,
+        neuralIncrementalUpdateScope: training?.neuralIncrementalUpdateScope ?? "missing",
+        neuralTrainingMode: training?.neuralTrainingMode ?? "missing",
+        neuralBaselinePreservedForEvaluation: typeof training?.neuralBaselinePreservedForEvaluation === "boolean"
+          ? training.neuralBaselinePreservedForEvaluation : "missing",
+      }));
+    }
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
     const requirePrePostNonRegression = trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "true" ||
       trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "1";
