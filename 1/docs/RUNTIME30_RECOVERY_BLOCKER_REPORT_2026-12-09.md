@@ -1,0 +1,79 @@
+# RUNTIME-30 — recuperación del ciclo de entrenamiento
+
+**Fecha del informe:** 2026-12-09 (zona local del proyecto; los eventos de Actions aparecen en UTC como 2026-12-10).  
+**Repositorio:** `Methos48/desarrollo` · **rama:** `main` · **área:** `1/`.
+
+## Alcance y regla de evidencia
+
+Este informe separa cuatro hechos que no deben confundirse: autorización de fuentes, adquisición íntegra, ejecución de actualizaciones de los motores y mejora de calidad en una evaluación independiente. Un build o una prueba del pipeline no es aprendizaje. Un aumento de ejemplos/features tampoco es, por sí solo, una mejora lingüística.
+
+No se incorporan código, modelos ni pesos neuronales de terceros. No se amplió ni reinterpretó la allowlist durante esta reparación.
+
+## Allowlist observada
+
+El snapshot canónico disponible al inspeccionar el repositorio es:
+
+- Snapshot: `RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09-156`.
+- Política: `OWNER-CC0-PD-TRAINING-2026-12-05`.
+- Entradas declaradas: **156** IDs de fuente.
+- Cobertura objetivo: los **30** idiomas base.
+- Archivo: `data/external-corpus/runtime30-training-source-authorization-v1.json`.
+
+El paso de auditoría de fuentes del workflow de entrenamiento terminó correctamente en la ejecución #336. Esto verifica el registro y su política, no demuestra que las 156 fuentes hayan sido descargadas, que cada obra haya superado la revisión individual de derechos ni que todos sus bytes se hayan incorporado al entrenamiento. Los datos de Tatoeba del catálogo de referencia no forman parte de esta autorización de entrenamiento y permanecen fuera del flujo.
+
+## Causa raíz de los ciclos que no llegaban al entrenamiento
+
+La inspección del workflow y de los registros de las ejecuciones anteriores mostró que el trabajo de entrenamiento está protegido por una secuencia de gates: auditoría de la allowlist, build, suite de motores/checkpoints, herramientas de adquisición, ciclo de checkpoint cifrado y solo después descarga/adquisición y entrenamiento. Cuando falla una prueba del grupo de motores, los pasos posteriores se omiten. En particular, las ejecuciones anteriores #333 y #334 no llegaron a adquirir corpus ni a guardar checkpoints nuevos.
+
+En la verificación #684 se ejecutaron **201 pruebas** del grupo de motores: **199 pasaron y 2 fallaron**. Los defectos reproducidos fueron:
+
+1. **Orden de las filas de métricas especialista.** El entrenador produce un resumen determinista ordenado ordinalmente por etiqueta. El wrapper exigía el orden de presentación de una lista canónica distinta, aunque las 30 etiquetas estaban presentes y no había duplicados. Esto rechazaba un checkpoint válido antes de persistirlo.
+2. **Expectativa incorrecta de grafema tamil.** Una prueba pedía que `க்ஷி` fuera un único grafema extendido según el perfil Unicode predeterminado. Esa secuencia ortográfica tamil no es un único EGC en el perfil UAX #29 genérico actual. Se cambió la muestra de un solo EGC a `கி` (base tamil más signo vocálico dependiente) y se añadió una expectativa explícita de dos EGC para `க்ஷி`. No se introdujo una excepción en los datos Unicode ni se alteró el algoritmo genérico.
+3. **Expectativas de prueba obsoletas tras corregir el validador.** Una aserción todavía esperaba que intercambiar dos filas válidas arrojara error, y el mock del ciclo usaba etiquetas ficticias (`language-0`, etc.) en vez de las 30 etiquetas RUNTIME-30. Se alinearon con la nueva semántica del validador y con la misma lista canónica compartida.
+
+## Cambios integrados en main
+
+- `d147ff8e6985f8f2351b70c787c77cd625f02259` — valida cobertura exacta como conjunto de idiomas, sin atribuir significado al orden de las filas; ajusta la expectativa de segmentación tamil.
+- `58deb874d8f69d6b0cc780d166915904d836c7e9` — corrige la prueba para aceptar el intercambio de filas válidas y seguir rechazando omisiones, etiquetas desconocidas, duplicados y métricas incoherentes.
+- `3675138b4cac38cb2e3779f5f265634bbca350f0` — exporta desde el wrapper una única lista canónica de las 30 etiquetas y hace que la prueba reutilice esa lista.
+- `5cbfda3e4f6ecdbbc30c6c921ebc6436896c99f2` — cambia el fixture de persistencia para usar las 30 etiquetas reales y deriva el tamaño del conjunto de la propia lista canónica.
+
+El validador continúa comprobando: 30 tags exactos, sin duplicados, valores de observaciones/features enteros y positivos, límites de retención, sumas agregadas consistentes y cobertura de subpalabras. La relajación afecta solo al orden de las filas; no relaja el contenido.
+
+## Estado verificable de la ejecución #336
+
+**Workflow:** RUNTIME-30 authorized corpus training  
+**Run ID:** `48453321928`  
+**Commit de checkout:** `5cbfda3e4f6ecdbbc30c6c921ebc6436896c99f2`  
+**URL:** https://github.com/Methos48/desarrollo/actions/runs/48453321928
+
+En la última inspección de esta intervención:
+
+| Paso | Resultado |
+|---|---|
+| Checkout de `main` | aprobado |
+| Instalación de dependencias | aprobado |
+| Auditoría de allowlist y política CC0/dominio público | aprobado |
+| Build TypeScript de RUNTIME-30 | aprobado |
+| Pruebas de motores/checkpoints | en ejecución |
+| Verificación de herramientas PDF/OCR | pendiente |
+| Pruebas del ciclo de checkpoint cifrado | pendiente |
+| Restauración de checkpoint cifrado | pendiente |
+| Adquisición, entrenamiento y persistencia | pendiente |
+| Verificación de que no se publicó texto/checkpoint en claro | pendiente |
+
+El commit de la ejecución #336 incluye el marcador `RUNTIME30-RETRAIN-NEURAL`: cuando llegue al paso de entrenamiento, obliga a reconstruir el checkpoint neuronal a partir de la muestra balanceada de las fuentes vigentes, en lugar de reutilizarlo sin cambios. El motor estadístico conserva el checkpoint compatible y agrega únicamente las nuevas versiones de fuente que no estén ya registradas; el especialista reconstruye su checkpoint si su esquema/ledger ya no es compatible. Por tanto, los deltas estadístico y especialista deberán confirmarse en el reporte final del ciclo; el marcador neuronal por sí solo no acredita entrenamiento ni resultado.
+
+**No hay todavía en este informe conteos de fuentes adquiridas, hashes de obras aceptadas, ejemplos neuronales nuevos, records estadísticos añadidos, documentos especialista entrenados, métricas pre/post ni SHA del checkpoint persistido.** Se completarán solo desde el resumen/log real de una ejecución que alcance esos pasos.
+
+## Límites arquitectónicos y evaluación pendientes
+
+- El motor neuronal actual es un predictor propio de siguiente punto de código Unicode, con contexto de ocho puntos de código y embeddings de carácter, idioma y posición. No es un modelo de palabras/subpalabras ni un parser semántico o pragmático. No se debe describir como comprensión lingüística general.
+- El especialista de nueve capas obtiene señales autosupervisadas y subléxicas distribucionales. Las features no demuestran que los límites morfológicos sean correctos ni constituyen etiquetas de verdad.
+- El harness `runtime30-live-evaluation.ts` puede ejecutar motores reales contra expectativas para dimensiones morfología, sintaxis, semántica, pragmática, integración y robustez, y escenarios ordinario, negativo, ambiguo, adversarial y abstención. La matriz completa por idioma/variante aún no está conectada al ciclo privado.
+- La comparación estadística/neural pre/post y la evaluación especialista independiente deben informarse por idioma. El especialista sigue marcado como no medido en la comparación numérica pre/post existente hasta conectar su evaluación de casos y oráculos revisados.
+- Los casos sintéticos de contrato validan el harness, no la competencia de un idioma. Las métricas agregadas no pueden ocultar regresiones por idioma.
+
+## Criterio para cerrar la reparación
+
+La reparación del bloqueo de validación solo se considerará confirmada cuando la suite completa del commit actual pase. La adquisición/aprendizaje solo se considerará efectivo cuando el ciclo informe fuentes descargadas y aceptadas con procedencia/licencia/hashes, deltas reales de los motores, evaluación comparable sin fuga, checkpoint cifrado cuyo SHA sobreviva a la lectura de vuelta y ausencia de material plano en el repositorio o artefactos públicos. La mejora de capacidad solo se declarará con cambios medibles en los conjuntos de evaluación independientes, sin ocultar regresiones por idioma o variante.
