@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -398,8 +398,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.neuralLanguagesTrained,30);
  assert.ok(result.neuralTrainingExamples>0);
  assert.ok(result.neuralTrainingCodePointsUsed>0);
- assert.ok(result.neuralTrainingExamples<=300_000);
- assert.equal(result.neuralTrainingCodePointBudget,300_000);
+ assert.ok(result.neuralTrainingExamples<=RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
+ assert.equal(result.neuralTrainingCodePointBudget,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
  assert.equal(result.neuralHoldoutCodePointBudget,24_000);
  assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
  assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);
