@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
@@ -18,6 +18,19 @@ const env = {
   RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+test("a requested full retrain must execute all three training engines",()=>{
+  assert.equal(assertRuntime30FullRetrainCompleted({
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true}
+  },true),true);
+  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    engineTrainingExecuted:{statistical:true,neural:false,specialist:true}
+  },true),{code:"FULL_RETRAIN_INCOMPLETE"});
+  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:false}
+  },true),{code:"FULL_RETRAIN_INCOMPLETE"});
+  assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
+});
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
   const perLanguage=Array.from({length:30},(_,index)=>({
