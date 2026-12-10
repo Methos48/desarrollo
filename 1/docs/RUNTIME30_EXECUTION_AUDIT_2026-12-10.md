@@ -195,3 +195,8 @@ La evaluación estadística independiente pasó de 28/30 a 29/30 aciertos top-1 
 Se implementa selección de adaptadores con el mismo holdout independiente por idioma: tras proponer un adaptador nuevo, se compara con el checkpoint anterior en NLL y precisión top-1. Si cualquiera empeora, solo ese vector adaptador se restaura; los otros idiomas mantienen los cambios que no retroceden. La selección verifica que embeddings, posiciones, pesos y sesgos compartidos no se muevan y que los adaptadores sin documentos nuevos permanezcan idénticos. Se registran ejemplos procesados, retenidos, revertidos y sin cambio. La puerta de nuevo aprendizaje usa únicamente ejemplos retenidos; si todos los adaptadores se revierten o no cambian, rechaza el ciclo como ausencia de nuevo aprendizaje.
 
 También se incorpora como última ruta la URL HTTPS de texto directo ya fijada para cada obra Gutenberg en la allowlist, tras ODU/Waterloo/PGLAF, manteniendo comprobaciones UTF-8, obra exacta y licencia. No se añaden fuentes ni se cambian derechos.
+
+
+## Corrección de regresiones del CI tras introducir selector neuronal y URL canónica — 2026-12-10
+
+El CI del commit `21e1ccf` no inició adquisición ni entrenamiento. Falló durante las pruebas previas: el test importaba un nombre anterior del selector neuronal, y tres pruebas Gutenberg aún esperaban solo tres rutas tras añadir la cuarta ruta directa de texto. Se mueve el selector puro a `1/scripts/runtime30-neural-adapter-selection.mjs`, importado por el entrenador y las pruebas desde una ruta explícita compartida. Las pruebas de adquisición ahora esperan la URL exacta `source.sourceUrl` de la allowlist tras los tres espejos y verifican que no se soliciten páginas de catálogo ni destinos no fijados.

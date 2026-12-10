@@ -261,7 +261,8 @@ test("Project Gutenberg rejects all non-UTF-8 official mirrors as malformed with
  assert.deepEqual(calls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
-  resolveRuntime30GutenbergFallbackMirrorUrl(source)
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
  ]);
 });
 
@@ -544,8 +545,9 @@ test("Project Gutenberg records a missing ODU mirror object and uses its pinned 
  });
 });
 
-test("Project Gutenberg never uses the human-facing main site after both official mirrors fail",async()=>{
+test("Project Gutenberg uses only pinned mirrors and the exact allowlisted direct-text URL, never a catalog page",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source);
  const calls=[];
  await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
@@ -557,10 +559,22 @@ test("Project Gutenberg never uses the human-facing main site after both officia
    throw new TypeError("temporary pinned-mirror curl failure");
   }
  }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
- assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
- assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.csclub.uwaterloo.ca").length,2);
- assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,2);
- assert.ok(calls.every(url=>["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergWaterlooMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergFallbackMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===source.sourceUrl).length,2);
+ const allowed=new Set([
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.ok(calls.every(url=>allowed.has(url)),"no unpinned or catalog URL may be requested");
+ assert.ok(calls.every(url=>{
+  const parsed=new URL(url);
+  return parsed.protocol==="https:"&&
+    !(parsed.hostname==="www.gutenberg.org"&&/^\\/ebooks\\/\\d+\\/?$/u.test(parsed.pathname));
+ }));
 });
 
 test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes rights or identity checks",async()=>{
@@ -608,7 +622,8 @@ test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes
  assert.deepEqual(malformedCalls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
-  resolveRuntime30GutenbergFallbackMirrorUrl(source)
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
  ]);
 
  let rightsCalls=0;
