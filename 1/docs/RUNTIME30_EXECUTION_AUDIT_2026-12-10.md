@@ -263,3 +263,15 @@ En la última lectura de estado, el paso `Acquire approved corpus, resume all en
 - Las 48 variantes regionales sin fuente exacta continúan como brecha de adquisición; el catálogo de idioma base y los locales no seleccionados no se cuentan como entrenamiento regional.
 - El especialista continúa siendo preentrenamiento autosupervisado de señales distribucionales y hashes de n-gramas/subpalabras. Sus nueve nombres de capa no equivalen a análisis lingüístico validado; la matriz real de casos ordinarios, ambiguos y adversariales sigue pendiente.
 - No se asigna un porcentaje global de competencia lingüística. El ciclo actual solo podrá declararse aprendizaje efectivo si muestra ejemplos nuevos, deltas comparables y aceptación por la puerta de calidad.
+
+## Identidad estable de fuentes y replay neuronal controlado — actualización final del ciclo
+
+- El identificador canónico de fuente cambió de una combinación con el hash del muestreo a `runtime30-source-version/2`, que liga el ID de la allowlist, versión inmutable, locale, idioma base, tipo, SHA-256 del texto completo normalizado y metadatos de licencia/jurisdicción/procedencia.
+- `sampleSha256` se conserva aparte como huella de los puntos exactos seleccionados en ese ciclo. Modificar el presupuesto de muestreo no crea una fuente nueva.
+- Los checkpoints antiguos solo migran si el ledger privado conserva todos los campos necesarios para recomponer la identidad estable. La migración transforma de forma atómica source IDs en ledger, checkpoint neuronal y perfiles estadísticos. Un ledger incompleto, duplicado o con cambio de derechos/contenido se rechaza y activa el reset seguro.
+- La separación whole-work se realiza usando el mismo ID estable que usan los motores. Las 30 obras reservadas no pueden aparecer en statistical, neural, specialist, variant-neural o variant-specialist training.
+- En una reconstrucción solicitada con baseline neuronal compatible se procesan las obras de entrenamiento autorizadas en modo `language-adapters-only`: los tensores compartidos permanecen congelados, el holdout interno decide retener/revertir adaptadores y el whole-work independent holdout solo evalúa la versión ya seleccionada.
+- El informe distingue `neuralTrainingExamplesNewSourceThisCycle`, `neuralTrainingExamplesReplayedThisCycle` y `neuralTrainingExamplesProcessedThisCycle`. El replay no se contabiliza como nueva adquisición ni como nueva fuente entrenada.
+- La puerta independiente no cambió: si alguna de las 30 lenguas empeora en NLL o next-codepoint top-1, el candidato no reemplaza el checkpoint aceptado.
+
+La ejecución que verifica el último cambio es [RUNTIME-30 authorized training #48548204181](https://github.com/Methos48/desarrollo/actions/runs/48548204181) junto con las verificaciones disparadas por el mismo commit. Sus métricas de entrenamiento no se cuentan hasta que el paso de adquisición, evaluación, persistencia y no-plaintext haya finalizado correctamente.
