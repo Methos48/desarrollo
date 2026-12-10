@@ -271,4 +271,12 @@ El commit [cf6f4ba2](https://github.com/Methos48/desarrollo/commit/cf6f4ba2d003d
 
 Estos mínimos son una barrera conservadora contra cambios pequeños/inestables, no Gold ni garantía de aprobación. La próxima ejecución debe volver a demostrar cero regresiones en el holdout independiente antes de reemplazar el checkpoint.
 
-Verificación de la nueva política: [RUNTIME-30 verification #800](https://github.com/Methos48/desarrollo/actions/runs/48590820007). Ejecución de entrenamiento correspondiente: [authorized corpus training #406](https://github.com/Methos48/desarrollo/actions/runs/48590819960).
+Verificación de la nueva política: [RUNTIME-30 verification #801](https://github.com/Methos48/desarrollo/actions/runs/48590820007). Ejecución de entrenamiento correspondiente: [authorized corpus training #406](https://github.com/Methos48/desarrollo/actions/runs/48590819960).
+
+### Aclaración del contador de aprendizaje y verificación #801
+
+En #404 la adquisición fue completa, pero las **126 fuentes de la partición neuronal ya estaban registradas en el checkpoint base**: `neuralNewSourceCount=0`. El pase procesó 1.221.373 puntos de código mediante replay autorizado y el contador acumulado del checkpoint llegó a 1.595.262 ejemplos. Es entrenamiento ejecutado sobre contenido aprobado, pero no adquisición de nuevas obras ni aprendizaje aceptado, porque el candidato fue rechazado por regresión.
+
+La verificación [#801](https://github.com/Methos48/desarrollo/actions/runs/48590820007), correspondiente al commit de selector `cf6f4ba2`, terminó con **742 pruebas aprobadas y 0 fallidas**: 218 de motores/checkpoints, 316 lingüísticas/integración, 200 de corpus/ledger y 8 de registro/cobertura.
+
+La ejecución privada [#406](https://github.com/Methos48/desarrollo/actions/runs/48590819960) superó auditoría, build, las suites de regresión, OCR, ciclo cifrado y restauración del cache. Su paso de adquisición/reentrenamiento está activo en la última consulta; todavía no hay resultado pre/post ni checkpoint nuevo aceptado.

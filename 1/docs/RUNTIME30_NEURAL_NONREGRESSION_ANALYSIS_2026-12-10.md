@@ -100,4 +100,11 @@ El selector anterior retenía un adaptador cuando NLL y Top-1 no retrocedían so
 
 El selector nunca accede al holdout de obras completas para ajustar adaptadores. La evaluación independiente sigue siendo una puerta posterior e intacta. Se añadió una regresión para demostrar que una mejora pequeña en una métrica no compensa una ganancia insuficiente en la otra.
 
-La verificación #800 y el ciclo #406 están evaluando este cambio. Hasta su evaluación independiente terminal no se contará una nueva mejora aceptada.
+La verificación #801 y el ciclo #406 están evaluando este cambio. Hasta su evaluación independiente terminal no se contará una nueva mejora aceptada.
+
+
+## Corrección de referencia de CI y aclaración de replay — 2026-12-10
+
+La verificación correcta del commit `cf6f4ba2` es [RUNTIME-30 verification #801](https://github.com/Methos48/desarrollo/actions/runs/48590820007): **742 pruebas aprobadas, cero fallidas** (218 motores/checkpoints, 316 lingüística/integración, 200 corpus/ledger, 8 registro/cobertura).
+
+El pase neuronal de #404 procesó los 126 source versions ya presentes en su checkpoint compatible (`neuralNewSourceCount=0`); por tanto, el volumen de ejemplos replayados no representa adquisición de nuevas obras. El candidato siguió sujeto a la puerta independiente y fue rechazado. La ejecución #406 está probando el selector más estricto y no debe contabilizarse como mejora hasta superar 30/30 sin regresiones.
