@@ -535,13 +535,13 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     // An exact-ID rsync filename can still contain stale/wrong work metadata.
     // Reject those bytes and continue through the separately pinned HTTPS mirrors;
     // never train on the mismatched payload.
-    if (error?.code !== "SOURCE_METADATA_MISMATCH") throw error;
+    if (!["SOURCE_METADATA_MISMATCH", "SOURCE_FORMAT_INVALID"].includes(error?.code)) throw error;
     rsyncHeaderValid=false;
     deps.onProgress?.(Object.freeze({
      event:"gutenberg-rsync-content-rejected",
      sourceId:source.sourceId,
      mirror:rsyncFile.mirror,
-     errorCode:"SOURCE_METADATA_MISMATCH",
+     errorCode:error.code,
      fallback:"pinned-official-https-mirrors"
     }));
    }
