@@ -302,7 +302,7 @@ export function trainRuntime30NeuralModel(
           hidden[d]=Math.tanh(activation);
         }
         for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
-          const token=candidateTokens[candidateIndex];
+          const token=candidateTokens[candidateIndex]??vocabSize-1;
           let value=outputBias[token]??0;
           for(let d=0;d<embeddingSize;d++)value+=(outputWeights[token*embeddingSize+d]??0)*(hidden[d]??0);
           if(candidateIndex!==targetCandidateIndex)value-=negativeLogitCorrection;
@@ -330,7 +330,7 @@ export function trainRuntime30NeuralModel(
         }
         if(selectedCandidates){
           for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
-            selectedCandidates[candidateTokens[candidateIndex]]=0;
+            selectedCandidates[candidateTokens[candidateIndex]??vocabSize-1]=0;
           }
         }
         for(let d=0;d<embeddingSize;d++){
