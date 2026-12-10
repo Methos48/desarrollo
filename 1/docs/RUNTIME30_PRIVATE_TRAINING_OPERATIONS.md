@@ -139,3 +139,13 @@ Cada ciclo privado emite dos eventos JSON de progreso después de completar sus 
 - `checkpoint-persistence-verified`: informa el destino real (repositorio privado o caché cifrada), motivo HTTP sanitizado del fallback, round-trip y tamaño del checkpoint.
 
 Estos eventos no incluyen texto de corpus, rutas privadas, URL del almacén, tokens ni claves. Su objetivo es hacer verificables los resultados del entrenamiento y evitar que una ejecución exitosa oculte si los motores reutilizaron checkpoints sin incorporar datos nuevos.
+
+### Calibración neuronal por idioma después de una reconstrucción completa
+
+- Una reconstrucción completa puede mejorar el promedio y, al mismo tiempo, degradar idiomas individuales. No basta con revisar un único promedio global.
+- Después del pase que actualiza todos los parámetros, RUNTIME-30 ejecuta un pase adicional de calibración de adaptadores por idioma sobre los mismos documentos de entrenamiento autorizados.
+- Este pase solo puede reutilizar los IDs exactos de fuentes ya registrados en el checkpoint candidato. La excepción está protegida en el motor: requiere un checkpoint inicial y el modo `language-adapters-only`; cualquier fuente nueva o combinación de fuentes existentes/nuevas se rechaza.
+- Durante la calibración permanecen congelados los embeddings compartidos, embeddings posicionales, pesos de salida y sesgos. Solo puede modificarse el vector del idioma correspondiente.
+- La selección de cambios utiliza exclusivamente la partición interna retenida de las mismas obras de entrenamiento. Se revierte el adaptador de cualquier idioma cuya pérdida NLL empeore o cuya precisión top-1 disminuya en esa evaluación interna.
+- Esta selección interna no se considera validación independiente ni prueba de comprensión. Las 30 obras completas reservadas continúan fuera de todo entrenamiento y selección; el control final de no regresión sobre el holdout independiente sigue siendo obligatorio y no se rebaja.
+- El evento `neural-language-adapter-calibration-completed` declara idiomas retenidos, revertidos y sin cambio, además de confirmar que los tensores compartidos permanecieron congelados y que el holdout independiente no se usó para seleccionar adaptadores.
