@@ -529,34 +529,53 @@ function isRetryableGutenbergEndpointError(error){
 /** Acquire from registered official HTTPS mirrors; never scrape the human-facing catalog site. */
 export async function fetchRuntime30GutenbergSource(source,deps={}){
  assertApprovedTestValidationSource(source);
+ let lastRetryableError=null,lastMetadataMismatch=null,lastFormatInvalid=null;
+ let acquisitionFallbackReason;
  if(deps.enableOfficialRsyncFallback!==false){
   const rsyncFile=await fetchRuntime30GutenbergRsyncSource(source,deps);
   if(rsyncFile){
-   let text;
-   try{text=new TextDecoder("utf-8",{fatal:true}).decode(rsyncFile.bytes);}
-   catch{fail("Official Project Gutenberg rsync text is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
-   let rsyncHeaderValid=true;
-   try {
-    verifyRuntime30GutenbergTextHeader(source,text);
-   } catch (error) {
-    // An exact-ID rsync filename can still contain stale/wrong work metadata.
-    // SOURCE_FORMAT_INVALID means the candidate is malformed; SOURCE_METADATA_MISMATCH
-    // means its header identifies a different work. Both are transport failures here:
-    // reject the bytes, try only separately pinned official mirrors, and revalidate
-    // the exact title, author, language, ebook ID and redistribution notice before use.
-    if (!["SOURCE_METADATA_MISMATCH", "SOURCE_FORMAT_INVALID"].includes(error?.code)) throw error;
-    rsyncHeaderValid=false;
+   let text=null;
+   try{
+    text=new TextDecoder("utf-8",{fatal:true}).decode(rsyncFile.bytes);
+   }catch{
+    // Encoding is a property of this mirror payload, not a rights failure.
+    // Reject these bytes and verify a separate official HTTPS replica.
+    lastFormatInvalid=Object.assign(
+     new Error("Official Project Gutenberg rsync text is not valid UTF-8."),
+     {code:"SOURCE_FORMAT_INVALID"}
+    );
     deps.onProgress?.(Object.freeze({
      event:"gutenberg-rsync-content-rejected",
      sourceId:source.sourceId,
      mirror:rsyncFile.mirror,
-     errorCode:error.code,
+     errorCode:"SOURCE_FORMAT_INVALID",
+     transportErrorCode:"SOURCE_ENCODING_INVALID",
      fallback:"pinned-official-https-mirrors"
     }));
    }
-   if (rsyncHeaderValid) {
-    deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-completed",sourceId:source.sourceId,mirror:rsyncFile.mirror,filename:rsyncFile.filename}));
-    return {bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,acquisitionRoute:rsyncFile.acquisitionRoute};
+   if(text!==null){
+    let rsyncHeaderValid=true;
+    try{
+     verifyRuntime30GutenbergTextHeader(source,text);
+    }catch(error){
+     // Exact-ID files may still contain stale metadata or malformed content.
+     // Reject only this candidate; never relax title, author, language, ID or rights.
+     if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(error?.code))throw error;
+     rsyncHeaderValid=false;
+     if(error.code==="SOURCE_METADATA_MISMATCH")lastMetadataMismatch=error;
+     else lastFormatInvalid=error;
+     deps.onProgress?.(Object.freeze({
+      event:"gutenberg-rsync-content-rejected",
+      sourceId:source.sourceId,
+      mirror:rsyncFile.mirror,
+      errorCode:error.code,
+      fallback:"pinned-official-https-mirrors"
+     }));
+    }
+    if(rsyncHeaderValid){
+     deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-completed",sourceId:source.sourceId,mirror:rsyncFile.mirror,filename:rsyncFile.filename}));
+     return {bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,acquisitionRoute:rsyncFile.acquisitionRoute};
+    }
    }
   }
  }else{
@@ -568,22 +587,21 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
   {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"}
  ];
- let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,lastMetadataMismatch=null,lastFormatInvalid=null,acquisitionFallbackReason;
+ let file=null,sourceUrl=null,acquisitionRoute=null;
  for(const candidate of candidates){
   try{
    deps.onProgress?.(Object.freeze({event:"gutenberg-https-mirror-started",sourceId:source.sourceId,mirror:candidate.mirror}));
    const candidateFile=await gutenbergMirrorRequestQueue("https:"+new URL(candidate.url).hostname,()=>getText(
     candidate.url,source.sourceId+" official "+candidate.mirror+" mirror fallback",12*1024*1024,boundedRetry
    ));
-   try {
+   try{
     verifyRuntime30GutenbergTextHeader(source,candidateFile.text);
-   } catch (error) {
-    // A live mirror can return a truncated/malformed body at a valid pinned URL.
-    // Reject that candidate, try the next official mirror and revalidate its exact
-    // work metadata; rights and unrelated validation failures remain fatal.
+   }catch(error){
+    // A valid HTTPS response can still contain truncated/wrong work data.
+    // Reject only the candidate and try the next pinned official mirror.
     const validationCode=error?.code;
-    if (!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(validationCode)) throw error;
-    if (validationCode==="SOURCE_METADATA_MISMATCH") lastMetadataMismatch=error;
+    if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(validationCode))throw error;
+    if(validationCode==="SOURCE_METADATA_MISMATCH")lastMetadataMismatch=error;
     else lastFormatInvalid=error;
     deps.onProgress?.(Object.freeze({
      event:"gutenberg-https-mirror-content-rejected",
@@ -598,6 +616,23 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    acquisitionRoute=candidate.route;
    break;
   }catch(error){
+   if(error?.code==="SOURCE_ENCODING_INVALID"){
+    // TextDecoder rejected this mirror's bytes. Treat them as an invalid
+    // candidate and continue; if every official mirror is malformed the
+    // work is quarantined as SOURCE_FORMAT_INVALID by the batch coordinator.
+    lastFormatInvalid=Object.assign(
+     new Error("Official Project Gutenberg "+candidate.mirror+" mirror returned non-UTF-8 text."),
+     {code:"SOURCE_FORMAT_INVALID"}
+    );
+    deps.onProgress?.(Object.freeze({
+     event:"gutenberg-https-mirror-content-rejected",
+     sourceId:source.sourceId,
+     mirror:candidate.mirror,
+     errorCode:"SOURCE_FORMAT_INVALID",
+     transportErrorCode:"SOURCE_ENCODING_INVALID"
+    }));
+    continue;
+   }
    if(!isRetryableGutenbergEndpointError(error))throw error;
    lastRetryableError=error;
    if(acquisitionFallbackReason===undefined)acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");

@@ -156,6 +156,115 @@ test("all twenty-one individually authorized Project Gutenberg works use only th
  assert.throws(()=>resolveRuntime30GutenbergFallbackMirrorUrl({...source,sourceUrl:"https://example.invalid/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Project Gutenberg rejects non-UTF-8 rsync bytes and falls back to the pinned ODU HTTPS work",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-samlede-vaerker-24486");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 2, 2008 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK SAMLEDE VÆRKER ***",
+  "",
+  "Authorized Danish fixture."
+ ].join("\n");
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28,0x80]);
+ const events=[],calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   assert.equal(request.mirror,"ibiblio");
+   return {filename:String(source.ebookId)+"-8.txt",bytes:invalidUtf8};
+  },
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(header).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-odu-official-mirror");
+ assert.equal(calls.length,1);
+ assert.ok(events.some(event=>event.event==="gutenberg-rsync-content-rejected"&&
+  event.errorCode==="SOURCE_FORMAT_INVALID"&&event.transportErrorCode==="SOURCE_ENCODING_INVALID"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects a non-UTF-8 HTTPS mirror and tries the next official mirror",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28]);
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   const bytes=new URL(url).hostname==="mirror.cs.odu.edu"?invalidUtf8:new TextEncoder().encode(header);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"&&
+  event.mirror==="odu"&&event.errorCode==="SOURCE_FORMAT_INVALID"&&event.transportErrorCode==="SOURCE_ENCODING_INVALID"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects all non-UTF-8 official mirrors as malformed without accepting any bytes",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28]);
+ const calls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>invalidUtf8.buffer.slice(invalidUtf8.byteOffset,invalidUtf8.byteOffset+invalidUtf8.byteLength)};
+  }
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source)
+ ]);
+});
+
 test("Project Gutenberg rejects stale rsync metadata and falls back to the pinned HTTPS source",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
  assert.ok(source);
