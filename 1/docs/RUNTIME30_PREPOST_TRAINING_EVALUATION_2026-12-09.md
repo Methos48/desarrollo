@@ -97,3 +97,8 @@ Las nuevas señales subléxicas cambian la extracción de features del especiali
 
 
 La tokenización especialista 1.9.0 usa grafemas extendidos completos como unidades para los n-gramas subléxicos; evita cortar un grafema en marcas combinantes o secuencias de unión. La comprobación sintética de ocho escrituras/secuencias verifica límites técnicos UAX #29, no exactitud de palabras ni comprensión.
+
+
+## Ajuste de coste de holdout — 2026-12-10
+
+Para limitar el coste de softmax exacta de vocabulario completo (hasta 8.192 clases), el holdout interno y el holdout independiente de obra completa usan ahora un presupuesto de hasta 24.000 puntos Unicode cada uno, equilibrado primero por idioma y después por fuente. Con 30 idiomas, equivale a un máximo aproximado de 800 puntos por idioma y pasada. Se mantienen la separación por obra, la prohibición de fuga, la métrica NLL exacta y el reporte por idioma. El menor tamaño reduce el coste de cómputo previsto, pero puede aumentar la variación estadística de NLL/Top-1; no constituye validación Gold.

@@ -44,3 +44,12 @@ El siguiente ciclo debe informar, sin datos sensibles ni texto de corpus:
 6. SHA del bundle cifrado, lectura de vuelta verificada y ausencia de checkpoint/texto plano en Git o artefactos públicos.
 
 **Estado:** código y prueba de presupuesto actualizados; adquisición/aprendizaje del nuevo ciclo todavía no acreditados.
+
+
+## Segunda reducción del coste de evaluación exacta — 2026-12-10
+
+La inspección del evaluador confirmó que el holdout neuronal calcula softmax exacta sobre todas las clases del vocabulario (hasta 8.192) para cada posición de carácter. El flujo mantenía dos pasadas grandes: diagnóstico interno de las obras usadas para entrenar y evaluación de obras completas reservadas fuera del entrenamiento. A 60.000 posiciones por pasada, el coste de CPU de la evaluación era alto, aunque el tamaño del modelo fuese pequeño.
+
+Se ajustan ambos presupuestos de evaluación a **24.000 puntos de código por pasada** (hasta 800 por idioma con 30 idiomas presentes). La obra completa independiente sigue reservada por idioma; no se sustituye por una partición de entrenamiento ni se permite solapamiento de IDs. Se mantiene softmax exacta sobre todo el vocabulario, el desglose por idioma y la cobertura de 30 tags. El holdout exacto no se convierte a sampled softmax.
+
+Esto reduce en un 60% las posiciones evaluadas en cada una de esas dos pasadas, no significa una mejora del 60% en tiempo total: no se ha realizado todavía un benchmark de reloj. La muestra es menor y sus métricas pueden tener más variación; el reporte conserva los conteos reales y no presenta la comparación como prueba Gold o comprensión semántica.

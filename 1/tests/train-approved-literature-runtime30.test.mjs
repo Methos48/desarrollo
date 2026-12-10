@@ -382,7 +382,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(result.neuralTrainingCodePointsUsed>0);
  assert.ok(result.neuralTrainingExamples<=300_000);
  assert.equal(result.neuralTrainingCodePointBudget,300_000);
- assert.equal(result.neuralHoldoutCodePointBudget,60_000);
+ assert.equal(result.neuralHoldoutCodePointBudget,24_000);
+ assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
+ assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);
  const neural=JSON.parse(await readFile(neuralPath,"utf8"));
  assert.equal(neural.schema,"runtime30-position-aware-char-context-v4");
  assert.equal(result.neuralVocabularyLimit,8192);

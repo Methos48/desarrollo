@@ -61,7 +61,7 @@ const NEURAL_MAX_VOCABULARY=8192;
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
-const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
+const NEURAL_HOLDOUT_CODE_POINT_BUDGET=24_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 
@@ -1702,7 +1702,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
-  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; 300000 initial neural code-point budget; separate 60000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; 300000 initial neural code-point budget; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).length,
   neuralTrainingLanguagesWithNewData:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).map(item=>item.languageTag),
   trainingCodePointsByLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingCodePointsByLanguage.get(language)??0])),
