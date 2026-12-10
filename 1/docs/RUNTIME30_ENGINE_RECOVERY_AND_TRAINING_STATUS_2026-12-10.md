@@ -1,0 +1,83 @@
+# RUNTIME-30 — recuperación de motores y estado de entrenamiento
+
+Fecha de corte: 2026-12-10 (UTC).  
+Repositorio: `Methos48/desarrollo`.  
+Rama: `main`.  
+Alcance: `1/`.  
+Implementación: TypeScript / JavaScript.
+
+## Resumen operativo
+
+La rama principal incluye correcciones para normalización Unicode determinista, migración del checkpoint especialista y contabilidad exacta de las obras reprocesadas. El workflow de verificación del commit `6dfbf4f75386d82196b6545a5be2bc3c680b95d4` terminó correctamente en sus cuatro grupos:
+
+- Cobertura del registro y de los 30 idiomas.
+- Motores estadístico, neuronal, especialista y checkpoints.
+- Morfología, sintaxis, semántica, pragmática e integración.
+- Adquisición, validación literaria y ledger de evaluación.
+
+Ejecución: [RUNTIME-30 verification #635](https://github.com/Methos48/desarrollo/actions/runs/48437505912).
+
+El workflow privado de entrenamiento del mismo commit superó auditoría, compilación, regresiones, instalación OCR, prueba del ciclo cifrado y restauración del último checkpoint. En el último control registrado, el paso de adquisición, reanudación de motores y persistencia cifrada seguía activo; por tanto, este documento no declara todavía un resultado de adquisición ni cifras de entrenamiento para ese ciclo.
+
+Ejecución privada: [RUNTIME-30 authorized corpus training](https://github.com/Methos48/desarrollo/actions/runs/48437508983).
+
+## Correcciones integradas en main
+
+| Commit | Corrección |
+|---|---|
+| `c5bcbe20155f07b1e64906a8e2681befb73eab0e` | El tokenizador especialista usa `normalizeUnicodeCanonical(text, "NFC")`, basado en las tablas Unicode 18.0.0 del proyecto, y no la normalización nativa variable del host. Se añadió regresión con formas compuestas/descompuestas en español, japonés y coreano. El checkpoint especialista pasó a `1.8.0`. |
+| `ffedb060be171b37e3cc4dbe2dabc119ea860f53` | El lector de bundles acepta el esquema especialista legado `1.7.0`, para que el checkpoint anterior pueda abrirse y migrarse sin bloquear todo el ciclo. |
+| `5463d6f7ccd97525786c879e8c055b58122bd111` | La política de reanudación distingue migración de esquema, expansión de fuentes y ambos cambios a la vez. Un `1.7.0` se reconstruye como `1.8.0`; los motores estadístico y neuronal se pueden reutilizar cuando sus fuentes no cambiaron. |
+| `2e6888638ea16352c6d56c23b7248a78020d7671` | La regresión de migración inspecciona el bundle de salida nuevo y comprueba que el bundle de entrada antiguo permanece intacto. |
+| `6dfbf4f75386d82196b6545a5be2bc3c680b95d4` | El entrenador conserva temporalmente solo los IDs de fuente de los documentos especialistas procesados antes de liberar los textos. Así puede calcular correctamente las obras reprocesadas por una reconstrucción, sin retener contenido del corpus. |
+
+## Diferencia del registro autorizado
+
+El checkpoint de referencia del ciclo anterior se creó con un registro de 148 fuentes. La allowlist vigente en este commit contiene 156 IDs exactos, con licencia y procedencia revisadas por obra. Las ocho adiciones respecto al registro de 148 son:
+
+| Idioma | Obra |
+|---|---|
+| Danés | *Pelle Erobreren 1: Barndom* |
+| Danés | *Samlede Værker, Første Bind* |
+| Griego | *Ποίος ήτον ο φονεύς του αδελφού μου* |
+| Rumano | *Poezii* |
+| Sueco | *Mor i Sutre* |
+| Sueco | *Elsa* |
+| Sueco | *Nyårsafton* |
+| Sueco | *Förvillelser* |
+
+Estas ocho entradas son fuentes autorizadas, no prueba de que hayan sido adquiridas. El ciclo actual debe informar por separado cuántas de las 156 se descargaron, validaron, reservaron para holdout y usaron en cada motor. Una fuente fallida por transporte no se cuenta como adquirida ni entrenada.
+
+## Lectura correcta del último ciclo completado
+
+El workflow completado sobre el commit `092dc7b12ac85a29916d271599d4e653fa049789` (registro de 148 fuentes) informó:
+
+- 135 de 148 fuentes adquiridas y validadas.
+- 107 fuentes elegibles para el conjunto de entrenamiento y 28 fuentes de holdout independiente; el holdout solo cubrió 28 idiomas.
+- `trainingExecuted=false`, `worksTrained=0` y cero registros estadísticos, ejemplos neuronales y documentos especialistas añadidos en ese ciclo.
+- Los tres checkpoints se reutilizaron sin cambios: `statisticalTrainingMode`, `neuralTrainingMode` y `specialistTrainingMode` fueron `reused-unchanged-checkpoint`.
+
+Por lo tanto, ese ciclo fue adquisición/validación seguida de reutilización de checkpoints; no debe describirse como un reentrenamiento nuevo. El siguiente ciclo parte del registro de 156 fuentes y debe mostrar explícitamente el delta que proviene de las ocho nuevas obras.
+
+## Privacidad y persistencia
+
+El último resultado completado documentó siete artefactos de checkpoint cifrados con AES-256-GCM, clave no persistida, ausencia de checkpoint en claro y verificación de round-trip. La escritura al almacén remoto respondió HTTP 401; el runner utilizó como fallback el Actions Cache cifrado. El resultado no acreditó la privacidad del destino remoto (`destinationPrivacyVerifiedByStore=false`). No debe afirmarse que el almacén remoto quedó verificado mientras persista ese resultado. Los textos brutos y checkpoints en claro deben seguir fuera de Git y fuera de artefactos públicos.
+
+## Límites de evaluación
+
+El entrenamiento literario y la predicción del siguiente punto de código no equivalen a comprensión semántica, pragmática o cultural. El último ciclo completado informó `independentGoldValidation=false`; no hay certificación independiente de comprensión para los 30 idiomas. La aceptación interna del ledger es una señal diagnóstica del proyecto, no una validación Gold externa ni una certificación humana.
+
+Las capas lingüísticas mantienen la política de abstención: un rasgo sin recursos revisados suficientes, soporte independiente o contexto no debe elevarse a interpretación respaldada solo por aumentar el corpus. Las métricas de holdout estadístico/neural deben conservar su nombre y alcance; no deben presentarse como precisión semántica.
+
+## Criterios de cierre del ciclo de 156 fuentes
+
+1. La auditoría debe confirmar exactamente los 156 IDs autorizados y sus derechos.
+2. El informe debe identificar las fuentes descargadas, fallidas, en entrenamiento y en holdout, por idioma.
+3. Deben aparecer hashes del recurso y de la muestra procesada, sin persistir ni imprimir los textos.
+4. Los motores deben informar por separado el entrenamiento realmente ejecutado y los checkpoints reutilizados.
+5. La migración especialista debe emitir `runtime30-specialist-corpus-pretraining/1.8.0` y reportar la causa de reconstrucción.
+6. Los holdouts no deben entrar al entrenamiento; cualquier idioma sin fuente independiente suficiente debe figurar como cobertura incompleta.
+7. Los siete artefactos deben permanecer cifrados, con round-trip verificado, clave no persistida y sin archivos en claro en el repositorio.
+8. La validación Gold independiente debe seguir en estado pendiente hasta reunir anotaciones y adjudicación independientes reales.
+
+No se debe declarar terminado el objetivo de comprensión lingüística real de 30 idiomas solo porque la compilación, los tres motores o los 30 perfiles base estén presentes.
