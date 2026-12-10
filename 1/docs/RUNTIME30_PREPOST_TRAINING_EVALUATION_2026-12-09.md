@@ -36,6 +36,21 @@ El reporte declara `not-measured` en la comparación pre/post actual. El checkpo
 
 El siguiente bloque necesario es una matriz de casos propia por idioma/tag y capa que incluya entradas ordinarias, negativas, ambiguas, adversariales y abstenciones. El harness `runtime30-live-evaluation.ts` ya ejecuta casos proporcionados por el llamador y separa los casos externos del conjunto de entrenamiento, pero esta matriz aún no está conectada al ciclo privado de entrenamiento. Por tanto, **no se declara que la evaluación adversarial integral de 30 idiomas esté terminada**.
 
+## Ampliación del aprendizaje subléxico — 2026-12-09
+
+Se amplió el extractor propio del motor especialista en la capa de morfología para conservar señales subléxicas con posición explícita:
+
+- n-gramas de caracteres Unicode de anchura 2 a 5;
+- candidatos marcados como prefijo, internos o sufijo;
+- buckets de longitud de token;
+- señales de secuencias CJK/Thai reutilizando la segmentación determinista existente;
+- agregación por documentos y obras independientes, con límite de 20.000 features por idioma/capa y retención compacta de 256;
+- claves SHA-256; el texto de subpalabras no se serializa en el checkpoint.
+
+El mismo extractor de perfiles se utiliza al preentrenar y al comparar texto en runtime, por lo que las señales pueden ser consumidas por el motor sin mantener dos implementaciones divergentes. El esquema de checkpoint existente se mantiene: las nuevas features se agregan a la capa `morphology` y sus claves siguen siendo hashes.
+
+Esta es una ampliación real de la señal subléxica aprendida a partir de corpus autorizados, pero **no es BPE, no es un segmentador morfológico supervisado y no prueba límites de morfema correctos**. Los candidatos pueden reflejar ortografía, flexión, derivación o coincidencias de caracteres. Deben permanecer como evidencia distribucional provisional. La prueba nueva cubre fragmentos iniciales, internos y finales, soporte entre obras y ausencia de texto literal en el checkpoint; CI debe aprobar antes de considerarla verificada.
+
 ## Qué no se debe confundir
 
 - Una fuente autorizada en el registro no significa que ya haya sido descargada.
