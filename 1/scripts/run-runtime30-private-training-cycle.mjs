@@ -228,6 +228,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       specialistCorpusCheckpointReused: training.specialistCorpusCheckpointReused === true,
       specialistLanguagesTrained: training.specialistLanguagesTrained ?? 0,
       specialistDocumentsTrained: training.specialistDocumentsTrained ?? 0,
+      specialistSubwordTrainingSummary: training.specialistSubwordTrainingSummary ?? null,
       specialistLayerCoverageByLanguage: training.specialistLayerCoverageByLanguage ?? [],
       runtimeEngineBundleLanguagesVerified: training.runtimeEngineBundleLanguagesVerified ?? 0,
       statisticalIndependentHoldoutTop1Accuracy: training.statisticalIndependentHoldoutTop1Accuracy ?? null,
