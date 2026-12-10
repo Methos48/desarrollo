@@ -334,15 +334,38 @@ export function trainRuntime30SpecialistCorpusProfiles(
       for (const token of tokens) {
         throwIfAborted();
         const points = Array.from(token);
-        for (let width = 2; width <= Math.min(4, points.length - 1); width++) {
+        const tokenLength = points.length;
+        // Keep the legacy affix candidates for checkpoint compatibility, then
+        // add project-owned subword evidence at token boundaries and inside the
+        // token. The same deterministic extractor is reused at runtime.
+        for (let width = 2; width <= Math.min(4, tokenLength - 1); width++) {
           observe(language, "morphology", "pre:" + points.slice(0, width).join(""), documentId, document.sourceId);
           observe(language, "morphology", "suf:" + points.slice(-width).join(""), documentId, document.sourceId);
+        }
+        if (tokenLength > 0) {
+          const lengthBucket = tokenLength <= 4 ? String(tokenLength) :
+            tokenLength <= 8 ? "5-8" : tokenLength <= 16 ? "9-16" : "17+";
+          observe(language, "morphology", "subword:length:" + lengthBucket, documentId, document.sourceId);
+        }
+        // Character n-grams of widths 2..5 provide reusable subword candidates
+        // for inflectional/derivational forms and agglutinative word shapes.
+        // Boundary tags prevent a medial fragment from being mistaken for an affix.
+        for (let width = 2; width <= Math.min(5, tokenLength); width++) {
+          for (let start = 0; start + width <= tokenLength; start++) {
+            throwIfAborted();
+            const boundary = start === 0 ? "prefix" :
+              start + width === tokenLength ? "suffix" : "internal";
+            observe(language, "morphology",
+              "subword:" + width + ":" + boundary + ":" + points.slice(start, start + width).join(""),
+              documentId, document.sourceId);
+          }
         }
       }
       if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
         for (const token of tokens) {
           throwIfAborted();
           observe(language, "morphology", "script-ngram:" + token, documentId, document.sourceId);
+          observe(language, "morphology", "subword:script:" + token, documentId, document.sourceId);
         }
       }
       // Overlapping script bigrams already carry local context into all layers.
