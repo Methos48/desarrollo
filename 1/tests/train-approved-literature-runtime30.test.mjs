@@ -322,6 +322,18 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&
   item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
  assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
+ const adapterCalibration=progress.find(event=>event.event==="neural-language-adapter-calibration-completed");
+ assert.ok(adapterCalibration,"an initial all-parameter rebuild must calibrate adapters before independent holdout evaluation");
+ assert.equal(adapterCalibration.status,"within-work-holdout-selected");
+ assert.equal(adapterCalibration.sharedTensorsFrozen,true);
+ assert.equal(adapterCalibration.independentHoldoutUsedForSelection,false);
+ assert.equal(adapterCalibration.holdoutScope,"same-source-internal");
+ assert.equal(adapterCalibration.calibrationEpochs,1);
+ assert.ok(adapterCalibration.retainedLanguageTags.length+
+  adapterCalibration.rolledBackLanguageTags.length+
+  adapterCalibration.unchangedLanguageTags.length>0);
+ assert.equal(result.neuralAdapterCalibrationSummary?.status,"within-work-holdout-selected");
+ assert.equal(result.neuralAdapterCalibrationSummary?.independentHoldoutUsedForSelection,false);
  const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
  assert.ok(variantEvent);
  if(variantEvent.event==="variant-neural-training-skipped"){
