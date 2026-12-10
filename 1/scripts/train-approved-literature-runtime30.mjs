@@ -2392,6 +2392,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  dependencies.onProgress?.(Object.freeze({event:"private-training-output-transaction-completed",artifactCount:outputEntries.length}));
  return {
   status:report.status,
+  sourceVersionIdPolicy:report.sourceVersionIdPolicy,
+  sourceSampleFingerprintPolicy:report.sourceSampleFingerprintPolicy,
   acquisitionExecuted:report.acquisitionExecuted,
   trainingPipelineExecuted:report.trainingPipelineExecuted,
   trainingExecuted:report.trainingExecuted,
