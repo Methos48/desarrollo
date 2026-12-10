@@ -55,6 +55,7 @@ const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
 // one complete source work per language excluded from every training engine.
 // This improves script coverage but remains a next-codepoint model, not semantic comprehension.
 const NEURAL_MAX_VOCABULARY=8192;
+const NEURAL_NEGATIVE_SAMPLES=256;
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
@@ -940,6 +941,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    trainingDocuments:unseenNeuralDocuments.length,
    contiguousSequencesPerLanguage:12,
    contextWindowSize:8,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    trainingMode:previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
   }));
  }else if(previousNeuralCheckpoint){
@@ -1006,6 +1008,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    learningRate:0.02,
    embeddingSize:8,
    maxVocabulary:neuralVocabularyLimit,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
  neuralTrainingDocuments.length=0;
@@ -1016,7 +1019,21 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
- dependencies.onProgress?.(Object.freeze({event:neuralEvaluationEvent,languageCount:neuralCheckpoint.languageTags.length,trainingExamples:neuralCheckpoint.training.examples,epochs:neuralCheckpoint.epochs,vocabularySize:neuralCheckpoint.vocabulary.length,vocabularyLimit:neuralVocabularyLimit,finalLoss:neuralCheckpoint.training.finalLoss,holdoutExamples:neuralHoldoutEvaluation.examples,holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"}));
+ dependencies.onProgress?.(Object.freeze({
+  event:neuralEvaluationEvent,
+  languageCount:neuralCheckpoint.languageTags.length,
+  trainingExamples:neuralCheckpoint.training.examples,
+  epochs:neuralCheckpoint.epochs,
+  vocabularySize:neuralCheckpoint.vocabulary.length,
+  vocabularyLimit:neuralVocabularyLimit,
+  outputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+  outputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
+  trainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+  finalLoss:neuralCheckpoint.training.finalLoss,
+  holdoutExamples:neuralHoldoutEvaluation.examples,
+  holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
+  trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"
+ }));
  // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
  // hide weak scripts. This holdout is interleaved within the same source works,
  // so the event labels its scope explicitly and does not claim independent gold.
@@ -1119,7 +1136,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
    embeddingSize:4,
-   maxVocabulary:VARIANT_NEURAL_MAX_VOCABULARY
+   maxVocabulary:VARIANT_NEURAL_MAX_VOCABULARY,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES
   })
   :null;
  const sampledVariantNeuralHoldout=variantNeuralCheckpoint&&variantNeuralHoldoutDocuments.length>0
@@ -1140,6 +1158,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   localeCoverage:summarizeRuntime30VariantNeuralDocuments(variantNeuralSample.documents),
   trainingExamples:variantNeuralCheckpoint?.training.examples??0,
   epochs:variantNeuralCheckpoint?.epochs??0,
+  trainingObjectiveByEpoch:variantNeuralCheckpoint?.training.objectiveByEpoch??[],
+  outputCandidatesPerExample:variantNeuralCheckpoint?.training.outputCandidatesPerExample??variantNeuralCheckpoint?.vocabulary.length??0,
+  negativeSamplesPerExample:variantNeuralCheckpoint?.training.negativeSamplesPerExample??null,
+  outputCandidateReductionFactor:variantNeuralCheckpoint
+    ?Number((variantNeuralCheckpoint.vocabulary.length/(variantNeuralCheckpoint.training.outputCandidatesPerExample??variantNeuralCheckpoint.vocabulary.length)).toFixed(2))
+    :null,
   finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
   holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
   holdoutLanguageTags:variantNeuralHoldoutEvaluation?.perLanguage.map(item=>item.languageTag)??[],
@@ -1787,6 +1811,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    epochs:neuralCheckpoint.epochs,
    finalLoss:neuralCheckpoint.training.finalLoss,
    lossByEpoch:neuralCheckpoint.training.lossByEpoch,
+   trainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+   outputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+   negativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
+   outputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
    holdoutEvaluation:neuralHoldoutEvaluation,
    holdoutScope:"the neural checkpoint has both an interleaved same-work diagnostic and a separately reported complete-work holdout; the latter is excluded from training and must have zero source overlap",
    independentSourceHoldoutEvaluation:neuralIndependentHoldoutEvaluation,
@@ -1940,7 +1968,11 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralCheckpointSha256,
   neuralCheckpointBytes,
   neuralTrainingExamples:neuralCheckpoint.training.examples,
-   neuralVocabularyLimit:neuralVocabularyLimit,
+  neuralTrainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+  neuralOutputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+  neuralNegativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
+  neuralOutputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
+  neuralVocabularyLimit:neuralVocabularyLimit,
    neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,

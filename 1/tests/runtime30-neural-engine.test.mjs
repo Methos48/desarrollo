@@ -52,6 +52,43 @@ test("supports the expanded 8192-codepoint multilingual vocabulary budget and re
   }), /between 8 and 8192/);
 });
 
+test("uses deterministic importance-corrected sampled softmax for large vocabularies and exact full-vocabulary holdouts", () => {
+  const sampledDocuments = docs.map(document=>({...document,text:document.text+" qvxyz"}));
+  const sampledOptions = {...options, epochs:2, maxVocabulary:128, negativeSamples:16};
+  const first = trainRuntime30NeuralModel(sampledDocuments, sampledOptions);
+  const repeated = trainRuntime30NeuralModel(sampledDocuments, sampledOptions);
+  assert.deepEqual(first, repeated, "seeded negative candidates must reproduce identical checkpoints");
+  assert.ok(first.vocabulary.length > 17, "fixture must exercise the sampled objective");
+  assert.deepEqual(first.training.objectiveByEpoch, [
+    "importance-corrected-sampled-softmax",
+    "importance-corrected-sampled-softmax",
+  ]);
+  assert.equal(first.training.negativeSamplesPerExample, 16);
+  assert.equal(first.training.outputCandidatesPerExample, 17);
+  assert.ok(first.training.outputCandidatesPerExample < first.vocabulary.length);
+
+  const exact = trainRuntime30NeuralModel(sampledDocuments, {...sampledOptions, negativeSamples:4096});
+  assert.deepEqual(exact.training.objectiveByEpoch, ["exact-softmax","exact-softmax"]);
+  assert.equal(exact.training.negativeSamplesPerExample, exact.vocabulary.length-1);
+  assert.equal(exact.training.outputCandidatesPerExample, exact.vocabulary.length);
+
+  const holdout = [
+    {sourceId:"independent-holdout-en",languageTag:"en",text:"the cat sleeps outside"},
+    {sourceId:"independent-holdout-es",languageTag:"es",text:"el gato duerme afuera"},
+  ];
+  const evaluation = evaluateRuntime30NeuralModel(first, holdout, {
+    authorizedEvaluationSourceIds:new Set(holdout.map(document=>document.sourceId)),
+    requireDisjointSources:true,
+  });
+  assert.equal(evaluation.holdoutScope,"independent-sources");
+  assert.equal(evaluation.languagesEvaluated,2);
+  assert.ok(Number.isFinite(evaluation.meanNegativeLogLikelihood),
+    "holdout must use exact full-vocabulary softmax, not the sampled training objective");
+  assert.throws(()=>trainRuntime30NeuralModel(docs,{...sampledOptions,negativeSamples:0}),
+    /negativeSamples must be an integer between 1 and 4096/);
+});
+
+
 test("trains on approved documents and evaluates a disjoint holdout across all 30 base languages", () => {
   const trainingDocuments = LANGUAGE_CATALOG.map((language, index) => ({
     sourceId: "approved-training-" + language.tag,
@@ -123,6 +160,8 @@ test("continues neural SGD from a compatible checkpoint and accumulates its trai
   assert.equal(continued.epochs,first.epochs+1);
   assert.equal(continued.training.examples,first.training.examples*2);
   assert.equal(continued.training.lossByEpoch.length,first.training.lossByEpoch.length+1);
+  assert.equal(continued.training.objectiveByEpoch?.length,continued.epochs);
+  assert.deepEqual(continued.training.objectiveByEpoch,[...first.training.objectiveByEpoch,"exact-softmax"]);
   assert.deepEqual(continued.sourceIds,["source-en","source-en-next","source-es","source-es-next"]);
   assert.equal(continued.manifestSha256,"b".repeat(64));
   assert.notDeepEqual(continued.embeddings,first.embeddings);
@@ -594,6 +633,24 @@ test("uses reproducible seeded epoch shuffling without changing sequence boundar
     "a different seed must produce a different seeded training trajectory");
   assert.equal(first.training.examples,otherSeed.training.examples);
   assert.ok(first.training.lossByEpoch.every(Number.isFinite));
+});
+
+test("parses legacy v4 checkpoints that do not record the training objective", () => {
+  const current = trainRuntime30NeuralModel(docs, options);
+  const legacy = {
+    ...current,
+    modelVersion:"0.4.0",
+    training:{
+      examples:current.training.examples,
+      finalLoss:current.training.finalLoss,
+      lossByEpoch:[...current.training.lossByEpoch],
+    },
+  };
+  const parsed=parseRuntime30NeuralCheckpoint(serializeRuntime30NeuralCheckpoint(legacy));
+  assert.equal(parsed.modelVersion,"0.4.0");
+  assert.equal(parsed.training.objectiveByEpoch,undefined);
+  assert.equal(parsed.training.negativeSamplesPerExample,undefined);
+  assert.equal(parsed.training.outputCandidatesPerExample,undefined);
 });
 
 test("neural prediction polls an AbortSignal and reports ENGINE_ABORTED",()=>{

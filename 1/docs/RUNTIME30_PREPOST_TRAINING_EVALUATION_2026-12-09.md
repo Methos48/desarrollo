@@ -30,6 +30,8 @@ Se comparan, por idioma y con promedio macro:
 
 La NLL menor es mejor. Esta medición no constituye una prueba de comprensión semántica ni de generación lingüística general. La comparación adicional está limitada a una submuestra común para no multiplicar descontroladamente el coste del holdout completo que el pipeline ya ejecuta.
 
+La versión neuronal 0.5.0 reduce las clases calculadas durante cada actualización con 256 negativos uniformes deterministas por objetivo (más el objetivo positivo), sin eliminar entradas del vocabulario. Si el vocabulario alcanza 8.192 puntos, se calculan 257 logits por ejemplo en lugar de 8.192. La NLL de entrenamiento se etiqueta por su objetivo y no se confunde con una NLL exacta histórica. El harness de holdout mantiene softmax exacta sobre todo el vocabulario para la evaluación interna e independiente.
+
 ### Motor especialista
 
 El reporte declara `not-measured` en la comparación pre/post actual. El checkpoint especialista conserva hipótesis distribucionales autosupervisadas de nueve capas (morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, modismos y ambigüedad); esas características no son análisis revisados ni etiquetas de verdad. La cobertura de características, el número de observaciones y la ejecución del runtime no deben presentarse como precisión lingüística.
@@ -62,7 +64,11 @@ Esta es una ampliación real de la señal subléxica aprendida a partir de corpu
 
 ## Arquitectura observada y límite actual
 
-El motor neuronal propio sigue siendo un predictor de siguiente punto de código con ventana contextual de ocho puntos de código, embeddings de carácter/idioma/posición y una cabeza de salida softmax. No dispone todavía de un vocabulario neuronal independiente de palabras/subpalabras ni de un objetivo de entrenamiento explícito para segmentación morfológica, sintaxis o semántica. El motor estadístico sigue siendo un perfil de n-gramas de caracteres. El motor especialista extrae señales distribucionales, no análisis lingüísticos completos.
+El motor neuronal propio sigue siendo un predictor de siguiente punto de código con ventana contextual de ocho puntos de código y embeddings de carácter/idioma/posición. La versión 0.5.0 usa importance-corrected sampled softmax durante el entrenamiento: conserva el vocabulario completo (hasta 8.192 clases), pero calcula el gradiente del objetivo y 256 negativos uniformes deterministas (257 candidatos por ejemplo cuando el vocabulario está lleno). En ese caso, el número de clases de salida calculadas por ejemplo baja de 8.192 a 257 (31,88× menos). La corrección de logits usa la probabilidad exacta de inclusión sin reemplazo, (K−1)/(V−1). El historial del checkpoint registra el objetivo por época, negativos y clases calculadas; los checkpoints v4 anteriores, sin ese historial, siguen siendo legibles.
+
+La predicción de runtime y las evaluaciones holdout siguen calculando softmax exacta sobre todo el vocabulario. La pérdida de entrenamiento sampled-softmax no se compara directamente con una pérdida de época exacta anterior; las comparaciones pre/post siguen usando NLL exacta en los holdouts comunes. Esta optimización reduce el coste de entrenamiento sin recortar la cobertura de escritura ni cambiar la métrica independiente.
+
+Todavía no existe un vocabulario neuronal independiente de palabras/subpalabras ni objetivos neuronales supervisados para morfología, sintaxis o semántica. El motor estadístico sigue siendo un perfil de n-gramas de caracteres. El motor especialista extrae señales distribucionales, no análisis lingüísticos completos.
 
 No se han incorporado código, modelos ni pesos neuronales de terceros. Este cambio no aumenta por sí solo la arquitectura lingüística neuronal: añade medición comparable para que el siguiente cambio arquitectónico pueda demostrar si mejora y no solo si ejecuta más pasos.
 

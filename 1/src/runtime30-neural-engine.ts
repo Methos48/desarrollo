@@ -1,6 +1,8 @@
 /**
  * RUNTIME-30 — baseline neuronal propio de predicción de siguiente grafema.
- * Arquitectura: embedding -> proyección tanh -> softmax de siguiente carácter.
+ * Arquitectura: embedding -> proyección tanh -> salida de siguiente carácter.
+ * El entrenamiento usa softmax exacta o sampled softmax con corrección de inclusión;
+ * la inferencia conserva la distribución exacta sobre todo el vocabulario.
  * No es un LLM ni un parser. No escribe archivos ni conserva textos fuente.
  */
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
@@ -12,7 +14,7 @@ import type {
 } from "./language-engine-contracts.js";
 
 export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-aware-char-context-v4";
-export const RUNTIME30_NEURAL_VERSION = "0.4.0";
+export const RUNTIME30_NEURAL_VERSION = "0.5.0";
 export const RUNTIME30_NEURAL_CONTEXT_WINDOW = 8;
 
 export interface Runtime30TrainingDocument {
@@ -28,11 +30,17 @@ export interface Runtime30NeuralTrainingOptions {
   readonly epochs?: number;
   readonly learningRate?: number;
   readonly maxVocabulary?: number;
+  /** Uniform, deterministic negative code points per target for large-vocabulary training. */
+  readonly negativeSamples?: number;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
   readonly initialCheckpoint?: Runtime30NeuralCheckpoint;
   /** Optional cooperative cancellation for long training runs. */
   readonly signal?: AbortSignal;
 }
+export type Runtime30NeuralTrainingObjective =
+  | "exact-softmax"
+  | "importance-corrected-sampled-softmax";
+
 export interface Runtime30NeuralCheckpoint {
   readonly schema: typeof RUNTIME30_NEURAL_SCHEMA;
   readonly modelId: string;
@@ -56,6 +64,12 @@ export interface Runtime30NeuralCheckpoint {
     readonly examples: number;
     readonly finalLoss: number;
     readonly lossByEpoch: readonly number[];
+    /** Objective used for each epoch; absent only in legacy v4 checkpoints. */
+    readonly objectiveByEpoch?: readonly Runtime30NeuralTrainingObjective[];
+    /** Number of negative classes sampled per target in the latest training call. */
+    readonly negativeSamplesPerExample?: number;
+    /** Total output classes scored per target in the latest training call, including the target. */
+    readonly outputCandidatesPerExample?: number;
   };
 }
 export interface Runtime30NeuralPrediction {
@@ -71,6 +85,8 @@ const DEFAULT_MAX_VOCABULARY = 512;
 const MAX_TRAINING_EXAMPLES = 2_000_000;
 const MAX_EPOCHS = 20;
 const MAX_EMBEDDING_SIZE = 128;
+const DEFAULT_NEGATIVE_SAMPLES = 256;
+const MAX_NEGATIVE_SAMPLES = 4096;
 
 export function trainRuntime30NeuralModel(
   documents: readonly Runtime30TrainingDocument[],
@@ -100,6 +116,9 @@ export function trainRuntime30NeuralModel(
   const seed=options.seed??30_120_626, epochs=options.epochs??3, learningRate=options.learningRate??0.025;
   if (!Number.isSafeInteger(seed)) throw new Error("seed must be a safe integer for reproducible neural training.");
   const embeddingSize=options.embeddingSize??24, maxVocabulary=options.maxVocabulary??DEFAULT_MAX_VOCABULARY;
+  const negativeSamples=options.negativeSamples??DEFAULT_NEGATIVE_SAMPLES;
+  if(!Number.isInteger(negativeSamples)||negativeSamples<1||negativeSamples>MAX_NEGATIVE_SAMPLES)
+    throw new Error("negativeSamples must be an integer between 1 and 4096.");
   if(!Number.isInteger(epochs)||epochs<1||epochs>MAX_EPOCHS)throw new Error("epochs must be between 1 and 20.");
   if(!Number.isFinite(learningRate)||learningRate<=0||learningRate>1)throw new Error("learningRate must be in (0, 1].");
   if(!Number.isInteger(embeddingSize)||embeddingSize<2||embeddingSize>MAX_EMBEDDING_SIZE)throw new Error("embeddingSize must be between 2 and 128.");
@@ -193,6 +212,25 @@ export function trainRuntime30NeuralModel(
     for(let i=0;i<outputWeights.length;i++)outputWeights[i]=(random()*2-1)*scale;
   }
   const lossByEpoch:number[]=[...(previous?.training.lossByEpoch??[])];
+  // Old v4 checkpoints predate the objective ledger and used exact full softmax.
+  const objectiveByEpoch:Runtime30NeuralTrainingObjective[]=[
+    ...(previous?.training.objectiveByEpoch??Array.from(
+      {length:previous?.epochs??0},()=> "exact-softmax" as const
+    ))
+  ];
+  const candidateCount=Math.min(vocabSize,negativeSamples+1);
+  const trainingObjective:Runtime30NeuralTrainingObjective=candidateCount===vocabSize
+    ? "exact-softmax" : "importance-corrected-sampled-softmax";
+  // Independent seeded RNG keeps negative candidates reproducible without coupling
+  // them to parameter initialization or the sequence shuffle.
+  let negativeState=(seed^0x85ebca6b^(previous?.epochs??0))>>>0;
+  if(negativeState===0)negativeState=0x27d4eb2d;
+  const negativeRandom=()=>{
+    negativeState^=negativeState<<13;
+    negativeState^=negativeState>>>17;
+    negativeState^=negativeState<<5;
+    return(negativeState>>>0)/0x1_0000_0000;
+  };
   // Seeded Fisher-Yates ordering gives SGD broader source/language exposure
   // each epoch while keeping every contiguous document sequence intact.
   // A separate PRNG prevents the shuffle from changing initialization weights.
@@ -204,12 +242,18 @@ export function trainRuntime30NeuralModel(
     shuffleState^=shuffleState<<5;
     return(shuffleState>>>0)/0x1_0000_0000;
   };
-  // Reuse scratch buffers across training examples. Every forward pass overwrites
-  // hidden/logits; hiddenGradient is explicitly cleared before backpropagation.
-  // This avoids three typed-array allocations and one context slice per code point.
+  // Reuse typed scratch buffers. Large vocabularies score only target + bounded
+  // negatives; small vocabularies retain the exact full-softmax implementation.
+  // Inference and held-out evaluations always use the entire vocabulary.
   const hidden=new Float64Array(embeddingSize);
-  const logits=new Float64Array(vocabSize);
+  const logits=new Float64Array(candidateCount);
+  const candidateTokens=new Int32Array(candidateCount);
+  const selectedCandidates=candidateCount===vocabSize?null:new Uint8Array(vocabSize);
   const hiddenGradient=new Float64Array(embeddingSize);
+  // With uniform sampling without replacement, each negative class has the same
+  // inclusion probability (K-1)/(V-1). Correct its logit by -log(inclusion).
+  const negativeLogitCorrection=candidateCount===vocabSize
+    ? 0 : Math.log((candidateCount-1)/(vocabSize-1));
   for(let epoch=0;epoch<epochs;epoch++){
     throwIfAborted();
     let loss=0,seen=0;
@@ -227,6 +271,23 @@ export function trainRuntime30NeuralModel(
       for(let position=1;position<sequence.points.length;position++){
         if ((seen & 255) === 0) throwIfAborted();
         const target=sequence.points[position]??vocabSize-1;
+        let targetCandidateIndex=0;
+        if(!selectedCandidates){
+          for(let candidate=0;candidate<vocabSize;candidate++)candidateTokens[candidate]=candidate;
+          targetCandidateIndex=target;
+        }else{
+          // Positive target first, then deterministic uniform negatives without replacement.
+          candidateTokens[0]=target;
+          selectedCandidates[target]=1;
+          let candidateIndex=1;
+          while(candidateIndex<candidateCount){
+            if((candidateIndex&63)===0)throwIfAborted();
+            const sampled=Math.floor(negativeRandom()*vocabSize);
+            if(selectedCandidates[sampled]===1)continue;
+            selectedCandidates[sampled]=1;
+            candidateTokens[candidateIndex++]=sampled;
+          }
+        }
         const contextStart=Math.max(0,position-RUNTIME30_NEURAL_CONTEXT_WINDOW);
         const contextLength=position-contextStart;
         const contextScale=1/contextLength,languageOffset=sequence.language*embeddingSize;
@@ -240,22 +301,36 @@ export function trainRuntime30NeuralModel(
           }
           hidden[d]=Math.tanh(activation);
         }
-        for(let token=0;token<vocabSize;token++){
+        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+          const token=candidateTokens[candidateIndex];
           let value=outputBias[token]??0;
           for(let d=0;d<embeddingSize;d++)value+=(outputWeights[token*embeddingSize+d]??0)*(hidden[d]??0);
-          logits[token]=value;if(value>maxLogit)maxLogit=value;
+          if(candidateIndex!==targetCandidateIndex)value-=negativeLogitCorrection;
+          logits[candidateIndex]=value;
+          if(value>maxLogit)maxLogit=value;
         }
         let denominator=0;
-        for(let token=0;token<vocabSize;token++){const value=Math.exp((logits[token]??0)-maxLogit);logits[token]=value;denominator+=value;}
-        loss-=Math.log(Math.max(Number.EPSILON,(logits[target]??0)/denominator));
+        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+          const value=Math.exp((logits[candidateIndex]??0)-maxLogit);
+          logits[candidateIndex]=value;
+          denominator+=value;
+        }
+        loss-=Math.log(Math.max(Number.EPSILON,(logits[targetCandidateIndex]??0)/denominator));
         hiddenGradient.fill(0);
-        for(let token=0;token<vocabSize;token++){
-          const probability=(logits[token]??0)/denominator,gradient=probability-(token===target?1:0);
+        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+          const token=candidateTokens[candidateIndex];
+          const probability=(logits[candidateIndex]??0)/denominator;
+          const gradient=probability-(candidateIndex===targetCandidateIndex?1:0);
           outputBias[token]=(outputBias[token]??0)-learningRate*gradient;
           for(let d=0;d<embeddingSize;d++){
             const wi=token*embeddingSize+d,oldWeight=outputWeights[wi]??0;
             hiddenGradient[d]=(hiddenGradient[d]??0)+gradient*oldWeight;
             outputWeights[wi]=oldWeight-learningRate*gradient*(hidden[d]??0);
+          }
+        }
+        if(selectedCandidates){
+          for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+            selectedCandidates[candidateTokens[candidateIndex]]=0;
           }
         }
         for(let d=0;d<embeddingSize;d++){
@@ -274,13 +349,21 @@ export function trainRuntime30NeuralModel(
     }
     throwIfAborted();
     lossByEpoch.push(seen===0?0:loss/seen);
+    objectiveByEpoch.push(trainingObjective);
   }
   return {
     schema:RUNTIME30_NEURAL_SCHEMA,modelId:"runtime30-multilingual-context-window",modelVersion:RUNTIME30_NEURAL_VERSION,
     manifestSha256:options.manifestSha256.toLowerCase(),sourceIds:[...new Set([...(previous?.sourceIds??[]),...sourceIds])].sort(compareOrdinal),languageTags,seed,epochs:(previous?.epochs??0)+epochs,learningRate,vocabulary,
     contextWindowSize:RUNTIME30_NEURAL_CONTEXT_WINDOW,embeddingSize,embeddings:Array.from(embeddings),
     languageEmbeddings:Array.from(languageEmbeddings),positionEmbeddings:Array.from(positionEmbeddings),outputWeights:Array.from(outputWeights),outputBias:Array.from(outputBias),
-    training:{examples:cumulativeExampleCount,finalLoss:lossByEpoch[lossByEpoch.length-1]??0,lossByEpoch},
+    training:{
+      examples:cumulativeExampleCount,
+      finalLoss:lossByEpoch[lossByEpoch.length-1]??0,
+      lossByEpoch,
+      objectiveByEpoch,
+      negativeSamplesPerExample:Math.min(negativeSamples,vocabSize-1),
+      outputCandidatesPerExample:candidateCount
+    },
   };
 }
 
@@ -402,6 +485,9 @@ function snapshotRuntime30NeuralCheckpoint(
     training: Object.freeze({
       ...checkpoint.training,
       lossByEpoch: Object.freeze([...checkpoint.training.lossByEpoch]),
+      ...(checkpoint.training.objectiveByEpoch === undefined
+        ? {}
+        : {objectiveByEpoch:Object.freeze([...checkpoint.training.objectiveByEpoch])}),
     }),
   });
 }
@@ -520,6 +606,19 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
   const size = vocabulary.length * embeddingSize;
   const languageSize = languageTags.length * embeddingSize;
   const finiteArray = (values: readonly number[]): boolean => Array.isArray(values) && values.every(Number.isFinite);
+  const objectiveHistory=checkpoint.training?.objectiveByEpoch;
+  const validObjectiveHistory=objectiveHistory===undefined ||
+    (Array.isArray(objectiveHistory) && objectiveHistory.length===checkpoint.epochs &&
+      objectiveHistory.every(value=>value==="exact-softmax"||value==="importance-corrected-sampled-softmax"));
+  const negativeSamplesPerExample=checkpoint.training?.negativeSamplesPerExample;
+  const validNegativeSampleCount=negativeSamplesPerExample===undefined ||
+    (Number.isInteger(negativeSamplesPerExample)&&negativeSamplesPerExample>=1&&
+      negativeSamplesPerExample<=MAX_NEGATIVE_SAMPLES&&negativeSamplesPerExample<checkpoint.vocabulary.length);
+  const outputCandidatesPerExample=checkpoint.training?.outputCandidatesPerExample;
+  const validCandidateCount=outputCandidatesPerExample===undefined ||
+    (Number.isInteger(outputCandidatesPerExample)&&outputCandidatesPerExample>=2&&
+      outputCandidatesPerExample<=checkpoint.vocabulary.length&&
+      (negativeSamplesPerExample===undefined||outputCandidatesPerExample===negativeSamplesPerExample+1));
   const validTraining = typeof checkpoint.training === "object" && checkpoint.training !== null &&
     Number.isSafeInteger(checkpoint.training.examples) && checkpoint.training.examples > 0 &&
     Number.isInteger(checkpoint.epochs) && checkpoint.epochs > 0 &&
@@ -527,6 +626,7 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
     checkpoint.training.lossByEpoch.length === checkpoint.epochs &&
     finiteArray(checkpoint.training.lossByEpoch) &&
     checkpoint.training.lossByEpoch.every(value => value >= 0) &&
+    validObjectiveHistory && validNegativeSampleCount && validCandidateCount &&
     Number.isFinite(checkpoint.training.finalLoss) && checkpoint.training.finalLoss >= 0 &&
     checkpoint.training.finalLoss === checkpoint.training.lossByEpoch[checkpoint.epochs - 1];
   if (typeof checkpoint.modelId !== "string" || checkpoint.modelId.length === 0 ||
