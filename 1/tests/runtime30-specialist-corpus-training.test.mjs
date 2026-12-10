@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { segmentExtendedGraphemes } from "../dist/unicode-grapheme-segmentation.js";
 import {
   RUNTIME30_SPECIALIST_TRAINING_LAYERS,
   trainRuntime30SpecialistCorpusProfiles
@@ -55,8 +56,8 @@ test("all nine specialist objectives receive language-specific corpus signals in
     }
     assert.equal(language.tokenizationStrategy,
       ["zh","ja","th"].includes(language.languageTag)
-        ? "project-deterministic-script-character-ngrams"
-        : "project-deterministic-letter-number-runs",
+        ? "project-deterministic-grapheme-character-ngrams"
+        : "project-deterministic-grapheme-letter-number-runs",
       language.languageTag + ": tokenizer strategy must reflect actual locale-aware segmentation availability");
     assert.ok(language.tokenCount>0);
     if(["zh","ja","th"].includes(language.languageTag)) {
@@ -142,6 +143,37 @@ test("counts Unicode code points without changing supplementary and combining-ch
     {sourceId:"unicode-count-source",languageTag:"en",text}
   ]);
   assert.equal(result.languages[0].codePointCount,Array.from(text).length);
+});
+
+
+test("specialist tokenization preserves complete pinned Unicode grapheme clusters",()=>{
+  const samples=[
+    ["hi","क्षि"],                       // Indic linker/consonant sequence
+    ["bn","ক্ষি"],                       // Bengali conjunct plus vowel sign
+    ["ta","க்ஷி"],                       // Tamil conjunct plus dependent vowel
+    ["ko","한"],                       // Hangul L/V/T jamo sequence
+    ["th","กิ"],                         // Thai base plus combining vowel
+    ["ar","شَّ"],                        // Arabic letter plus shadda/haraka
+    ["ja","か\u3099"],                   // Japanese decomposed voiced kana
+    ["en","👩‍👩‍👧‍👦"]                  // Extended pictographic ZWJ sequence
+  ];
+  for(const [languageTag,text] of samples){
+    const segmentation=segmentExtendedGraphemes(text,Array.from(text).length);
+    assert.ok(segmentation,languageTag+": valid grapheme segmentation");
+    assert.equal(segmentation.graphemeCount,1,languageTag+": sequence must stay one grapheme cluster");
+  }
+  const conjunct=trainRuntime30SpecialistCorpusProfiles([{
+    sourceId:"indic-grapheme-integrity",
+    languageTag:"hi",
+    text:"क्षि"
+  }]).languages[0];
+  assert.ok(conjunct);
+  const morphology=conjunct.layers.morphology;
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  assert.equal(morphology.features.some(feature=>
+    feature.keyHash===digest("subword:2:prefix:क्")||
+    feature.keyHash===digest("subword:2:internal:्‍")
+  ),false,"subword features must not cut inside the Indic grapheme cluster");
 });
 
 test("specialist pretraining rejects duplicate source/language content",()=>{
