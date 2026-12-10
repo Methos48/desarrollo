@@ -1093,6 +1093,57 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
+
+ // Calibrate only the 30 language adapter vectors after the full-corpus rebuild.
+ // The replay flag is restricted by the neural engine to exact source IDs already
+ // present in this candidate checkpoint; shared embeddings/output tensors stay frozen.
+ // The within-work holdout is used only to reject harmful adapter deltas. The separate
+ // 30-work independent holdout remains untouched for the final release gate.
+ let neuralAdapterCalibrationSummary=Object.freeze({status:"not-run",retainedLanguageTags:Object.freeze([]),rolledBackLanguageTags:Object.freeze([]),unchangedLanguageTags:Object.freeze([])});
+ if(forceNeuralRetrain&&selectedNeuralDocuments.length>0){
+  const calibrationHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+  const calibrationHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,calibrationHoldoutBudget);
+  const calibrationBefore=evaluateRuntime30NeuralModel(neuralCheckpoint,calibrationHoldout.documents);
+  const calibrationCandidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+   authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
+   manifestSha256:provenanceSha256,
+   seed:30120626,
+   epochs:1,
+   learningRate:0.02,
+   embeddingSize:8,
+   maxVocabulary:neuralVocabularyLimit,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+   incrementalUpdateScope:"language-adapters-only",
+   allowAuthorizedReplayForAdapterCalibration:true,
+   initialCheckpoint:neuralCheckpoint
+  });
+  const calibrationAfter=evaluateRuntime30NeuralModel(calibrationCandidate,calibrationHoldout.documents);
+  const calibrationTags=[...new Set(selectedNeuralDocuments.map(document=>document.languageTag))].sort();
+  const calibrationSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+   calibrationCandidate,
+   neuralCheckpoint,
+   calibrationTags,
+   calibrationBefore.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
+   calibrationAfter.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))
+  );
+  neuralCheckpoint=calibrationSelection.checkpoint;
+  neuralAdapterCalibrationSummary=Object.freeze({
+   status:"within-work-holdout-selected",
+   updatedLanguageCount:calibrationTags.length,
+   retainedLanguageTags:calibrationSelection.retainedLanguageTags,
+   rolledBackLanguageTags:calibrationSelection.rolledBackLanguageTags,
+   unchangedLanguageTags:calibrationSelection.unchangedLanguageTags,
+   holdoutScope:"same-source-internal",
+   sharedTensorsFrozen:true,
+   independentHoldoutUsedForSelection:false,
+   calibrationEpochs:1,
+   effectiveLearningRate:0.02/(1+Math.min(calibrationCandidate.epochs-1,12))
+  });
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-language-adapter-calibration-completed",
+   ...neuralAdapterCalibrationSummary
+  }));
+ }
  const neuralTrainingExamplesByLanguage=new Map();
  for(const document of selectedNeuralDocuments){
   const examples=Math.max(0,Array.from(normalizeUnicodeCanonical(document.text)).length-1);
