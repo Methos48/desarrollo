@@ -189,6 +189,8 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       statisticalTrainingMode: result.statisticalTrainingMode,
       statisticalNewSourceCount: result.statisticalNewSourceCount,
       neuralTrainingMode: result.neuralTrainingMode,
+      neuralEmbeddingSize: result.neuralEmbeddingSize,
+      variantNeuralEmbeddingSize: result.variantNeuralTrainingSummary?.embeddingSize ?? null,
       neuralFullCorpusRebuild: result.neuralFullCorpusRebuild,
       neuralTrainingCheckpointResumed: result.neuralTrainingCheckpointResumed,
       neuralReplayCompatibleBaseline: result.neuralReplayCompatibleBaseline,

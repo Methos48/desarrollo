@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -330,6 +330,16 @@ test("default source budget keeps the minimum training volume after reserving on
  assert.equal(resolveRuntime30ForceNeuralRetrain("1"),true);
  assert.throws(()=>resolveRuntime30ForceNeuralRetrain("yes"),{code:"INVALID_FORCE_NEURAL_RETRAIN"});
 });
+test("full neural rebuild upgrades latent capacity while incremental resume preserves compatible checkpoint dimensions",()=>{
+ assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,16);
+ assert.equal(RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,8);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(true,8),16);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(false,8),8);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(false,16),16);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(false,undefined),16);
+ assert.throws(()=>resolveRuntime30NeuralEmbeddingSize("yes",8),{code:"INVALID_FORCE_FULL_RETRAIN"});
+ assert.throws(()=>resolveRuntime30NeuralEmbeddingSize(true,1),{code:"INVALID_NEURAL_EMBEDDING_SIZE"});
+});
 test("full engine rebuild switch is explicit and rejects ambiguous values",()=>{
  assert.equal(resolveRuntime30ForceFullRetrain("false"),false);
  assert.equal(resolveRuntime30ForceFullRetrain("0"),false);
@@ -463,6 +473,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
  const neuralStarted=progress.find(event=>event.event==="neural-training-started");
  assert.equal(neuralStarted?.languageCount,30);
+ assert.equal(neuralStarted?.embeddingSize,16);
  assert.equal(neuralStarted?.contextWindowSize,8);
  assert.equal(neuralStarted?.checkpointBaseLearningRate,0.02);
  assert.ok(neuralStarted?.effectiveLearningRate>0);
@@ -471,6 +482,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const selectedNeural = progress.find(event=>event.event==="neural-training-sample-selected");
  assert.equal(selectedNeural?.maxVocabulary,8192);
  const neuralCompleted = progress.find(event=>event.event==="neural-training-completed");
+ assert.equal(neuralCompleted?.embeddingSize,16);
+ assert.equal(result.neuralEmbeddingSize,16);
  assert.equal(neuralCompleted?.vocabularyLimit,8192);
  assert.ok(Number.isInteger(neuralCompleted?.vocabularySize)&&neuralCompleted.vocabularySize<=8192);
  assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);

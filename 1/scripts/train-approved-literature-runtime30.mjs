@@ -35,6 +35,18 @@ const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
+export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
+export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
+export function resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousEmbeddingSize){
+ if(typeof forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean when resolving neural capacity.","INVALID_FORCE_FULL_RETRAIN");
+ if(previousEmbeddingSize!==undefined&&(!Number.isInteger(previousEmbeddingSize)||previousEmbeddingSize<2||previousEmbeddingSize>128)){
+  fail("Previous neural embedding size is outside the supported 2..128 range.","INVALID_NEURAL_EMBEDDING_SIZE");
+ }
+ // Full rebuilds upgrade legacy 8-dimensional checkpoints. Incremental
+ // continuations preserve the exact compatible dimension to avoid tensor mismatch.
+ return forceFullRetrain?RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE:
+  previousEmbeddingSize??RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE;
+}
 export function resolveRuntime30NeuralEpochs(rawValue=process.env.RUNTIME30_NEURAL_EPOCHS){
  if(rawValue===undefined||rawValue===null||rawValue==="")return DEFAULT_NEURAL_EPOCHS;
  const epochs=Number(rawValue);
@@ -1143,6 +1155,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   :previousNeuralCheckpoint
    ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
    :"initial-training";
+ const neuralEmbeddingSize=resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousNeuralCheckpoint?.embeddingSize);
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
@@ -1160,6 +1173,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    languageCount:30,
    trainingDocuments:unseenNeuralDocuments.length,
    contiguousSequencesPerLanguage:12,
+   embeddingSize:neuralEmbeddingSize,
    contextWindowSize:8,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
@@ -1290,7 +1304,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    seed:30120626,
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:neuralBaseLearningRate,
-   embeddingSize:previousNeuralCheckpoint?.embeddingSize??8,
+   embeddingSize:neuralEmbeddingSize,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
@@ -1315,7 +1329,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    seed:30120626,
    epochs:1,
    learningRate:0.02,
-   embeddingSize:8,
+   embeddingSize:neuralCheckpoint.embeddingSize,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:"language-adapters-only",
@@ -1549,6 +1563,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   dependencies.onProgress?.(Object.freeze({
    event:"neural-independent-source-holdout-language-metrics",
    vocabularySize:neuralCheckpoint.vocabulary.length,
+   embeddingSize:neuralCheckpoint.embeddingSize,
    vocabularyLimit:neuralVocabularyLimit,
    holdoutScope:neuralIndependentHoldoutEvaluation.holdoutScope,
    trainingSourceOverlapCount:neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount,
@@ -1582,7 +1597,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    seed:30120627,
    epochs:resolveRuntime30NeuralEpochs(),
    learningRate:0.02,
-   embeddingSize:4,
+   embeddingSize:RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,
    maxVocabulary:VARIANT_NEURAL_MAX_VOCABULARY,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES
   })
@@ -1597,6 +1612,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?evaluateRuntime30NeuralVocabularyCoverage(variantNeuralCheckpoint,sampledVariantNeuralHoldout.documents)
   :null;
  const variantNeuralTrainingSummary={
+  embeddingSize:variantNeuralCheckpoint?.embeddingSize??null,
   holdoutCodePointsUsed:sampledVariantNeuralHoldout.codePointsUsed,
   languagesTrained:variantNeuralCheckpoint?.languageTags.length??0,
   languageTags:variantNeuralCheckpoint?.languageTags??[],
@@ -2262,6 +2278,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   statisticalTrainingMode,
   statisticalNewSourceCount,
   neuralTrainingMode,
+  neuralEmbeddingSize:neuralCheckpoint.embeddingSize,
   neuralNewSourceCount,
   neuralIncrementalUpdateScope,
   neuralAdapterLearningRateScale,
