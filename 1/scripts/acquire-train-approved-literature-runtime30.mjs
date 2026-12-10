@@ -49,8 +49,8 @@ const BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL="https://www.planalto.gov.br/ccivi
 const BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL="https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html";
 function isBrazilianCopyrightStatuteProof(text){
  const statute=htmlText(text);
- return /lei\\s+n(?:º|&ordm;|o|°|\\.)?\\s*9[.,]610/iu.test(statute)&&
-  /Art\\.\\s*41\\b/iu.test(statute)&&/setenta\\s+anos/iu.test(statute)&&/falecimento/iu.test(statute);
+ return /lei\s+n(?:º|&ordm;|o|°|\.)?\s*9[.,]610/iu.test(statute)&&
+  /Art\.\s*41\b/iu.test(statute)&&/setenta\s+anos/iu.test(statute)&&/falecimento/iu.test(statute);
 }
 function isRetryableBrazilianRightsProofFailure(error){
  const code=String(error?.code??"");
