@@ -55,7 +55,8 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
     training?.neuralTrainingCheckpointResumed === false &&
     training?.neuralReplayCompatibleBaseline === false &&
     training?.neuralIncrementalUpdateScope === "all-parameters" &&
-    training?.neuralTrainingMode === "full-corpus-rebuild-from-approved-sources";
+    training?.neuralTrainingMode === "full-corpus-rebuild-from-approved-sources" &&
+    typeof training?.neuralBaselinePreservedForEvaluation === "boolean";
   if (!neuralRebuiltFromScratch) {
     fail("A requested full retrain reused neural checkpoint weights or ran an adapter-only replay; all neural parameters must be rebuilt from the authorized training partition.", "FULL_RETRAIN_INCOMPLETE");
   }
