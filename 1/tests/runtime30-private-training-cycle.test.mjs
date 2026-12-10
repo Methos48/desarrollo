@@ -138,7 +138,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
           totalObservations: 30000,
           totalStoredUniqueFeatures: 9000,
           totalRetainedCheckpointFeatures: 6000,
-          perLanguage: Array.from({length:30},(_,index)=>({languageTag:"language-"+index,observations:1000,storedUniqueFeatures:300,retainedCheckpointFeatures:200}))
+          perLanguage: RUNTIME30_BASE_LANGUAGE_TAGS.map(languageTag=>({languageTag,observations:1000,storedUniqueFeatures:300,retainedCheckpointFeatures:200}))
         },
         specialistLayerCoverageByLanguage: [{ languageBase: "en", failureCount: 0, executedEngines: ["linguistic-specialist"] }],
         runtimeEngineBundleLanguagesVerified: 30,

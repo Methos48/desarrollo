@@ -49,7 +49,8 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
 
 export function validateRuntime30SpecialistSubwordSummary(summary) {
   if (!summary || typeof summary !== "object" || !Array.isArray(summary.perLanguage) ||
-      summary.perLanguage.length !== 30 || summary.languagesWithSubwordData !== 30) {
+      summary.perLanguage.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+      summary.languagesWithSubwordData !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
     fail("A rebuilt specialist checkpoint must report subword metrics for all 30 base languages.", "SPECIALIST_SUBWORD_METRICS_INVALID");
   }
   const tags = new Set();
