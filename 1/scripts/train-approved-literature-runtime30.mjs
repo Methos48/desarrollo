@@ -884,10 +884,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // Launch specialist pretraining before neural training. Both workers consume
  // already-acquired, provenance-checked documents and progress independently.
  const previousSpecialistLedger=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
- const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&
-  previousCheckpointBundle.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA&&
+ const specialistSchemaUnchanged=previousCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
+ const specialistSourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&
   previousSpecialistLedger.size===currentSourceVersionIds.size&&
   [...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
+ const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&specialistSchemaUnchanged&&specialistSourceLedgerUnchanged;
  let specialistTrainingMode;
  let specialistTrainingDocumentsUsedThisCycle=0;
  let specialistDuplicateSegmentsSkipped=0;
@@ -902,7 +903,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining",parallelWith:"neural-training"}));
   specialistCorpusCheckpointPromise=trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents).then(checkpoint=>{
-   specialistTrainingMode=previousCheckpointBundle?"full-corpus-rebuild-after-source-expansion":"initial-full-corpus-rebuild";
+   specialistTrainingMode=!previousCheckpointBundle?"initial-full-corpus-rebuild":
+     !specialistSchemaUnchanged
+      ?(specialistSourceLedgerUnchanged?"full-corpus-rebuild-after-specialist-schema-change":"full-corpus-rebuild-after-specialist-schema-and-source-change")
+      :"full-corpus-rebuild-after-source-expansion";
    return {checkpoint};
   },error=>({error}));
  }
