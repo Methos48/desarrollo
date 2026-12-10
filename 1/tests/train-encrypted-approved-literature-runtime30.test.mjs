@@ -113,6 +113,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           neuralTrainingCheckpointResumed: false,
           neuralReplayCompatibleBaseline: false,
           neuralIncrementalUpdateScope: "all-parameters",
+          neuralBaselinePreservedForEvaluation: true,
           neuralNewSourceCount: 4,
           neuralTrainingExamples: 40000,
           neuralTrainingCodePointsUsed: 80000,
@@ -182,6 +183,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.equal(result.neuralTrainingCheckpointResumed, false);
   assert.equal(result.neuralReplayCompatibleBaseline, false);
   assert.equal(result.neuralIncrementalUpdateScope, "all-parameters");
+  assert.equal(result.neuralBaselinePreservedForEvaluation, true);
   assert.equal(assertRuntime30FullRetrainCompleted(result, true), true);
   assert.equal(result.neuralNewSourceCount, 4);
   assert.equal(result.neuralTrainingExamples, 40000);
