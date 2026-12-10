@@ -241,3 +241,34 @@ La verificación paralela [#797](https://github.com/Methos48/desarrollo/actions/
 La nueva prueba `scales only the adapter learning rate while preserving frozen multilingual tensors` pasó.
 
 La ejecución privada [#404](https://github.com/Methos48/desarrollo/actions/runs/48585954537), sobre este commit, superó la auditoría exacta de derechos, compilación, la suite de regresiones, instalación/verificación OCR, ciclo de checkpoint cifrado y restauración del cache. En la última lectura estaba en el paso 11: adquisición, entrenamiento y persistencia del candidato. No se declara aprendizaje aceptado hasta recibir el resultado terminal, deltas pre/post 30/30, persistencia cifrada y comprobación de que no se publicó texto o checkpoint en claro.
+
+## Resultado terminal de la ejecución privada #404 — 2026-12-10
+
+La ejecución [#404](https://github.com/Methos48/desarrollo/actions/runs/48585954537) completó el entrenamiento real y la evaluación, pero terminó con `PREPOST_QUALITY_GATE_FAILED`. No reemplazó el checkpoint aceptado anterior.
+
+- Adquisición: **156/156** fuentes autorizadas; 30/30 idiomas. Se reservaron **126 obras completas para entrenamiento y 30 para holdout independiente**, con cero fugas.
+- Motor estadístico: **2.568 registros** para 30 idiomas. Top-1 permaneció en **96,6667 %**, Top-3 en **100 %**; ninguna de esas dos métricas cambió.
+- Motor neuronal: muestra de **1.221.373 puntos de código**, **1.595.262 ejemplos acumulados en el checkpoint**, nueve épocas y vocabulario de 3.885 puntos de código. Replay de 126 fuentes; pesos compartidos congelados; tasa base 0,02, factor adaptador 0,5 y tasa efectiva registrada 0,00142857.
+- Selección interna: 13 adaptadores retenidos y 17 revertidos. El holdout interno no utilizó las 30 obras independientes.
+- Motor especialista: **1.512 documentos**, 30 idiomas y nueve capas. Diagnóstico independiente inconcluso, sin revisión humana ni Gold; no se mide como exactitud lingüística.
+
+La comparación neuronal independiente, sobre la misma muestra de 30 idiomas, fue favorable en promedio pero no en todos los idiomas:
+
+| Métrica | Antes | Después | Cambio | Distribución por idioma |
+|---|---:|---:|---:|---|
+| NLL (menor es mejor) | 4,238701 | 4,188389 | -0,050312 | 10 mejoran, 3 empeoran, 17 iguales |
+| Top-1 siguiente punto de código | 14,7796 % | 15,7073 % | +0,9277 pp | 7 mejoran, 2 empeoran, 21 iguales |
+
+Regresiones NLL: árabe (+0,079294), noruego (+0,040800) y turco (+0,139109). Regresiones Top-1: inglés (-0,019048) y noruego (-0,019231). La media global no compensó estas regresiones. La puerta rechazó el candidato.
+
+El paso de persistencia del cache cifrado y la comprobación final de no-plaintext quedaron omitidos por el fallo de calidad. El bloque `finally` del runner eliminó el directorio temporal de staging; no se publicó el candidato como checkpoint aceptado. El checkpoint anterior sigue siendo la referencia para reanudación.
+
+## Endurecimiento del selector de adaptadores — commit cf6f4ba2
+
+El ciclo #404 mostró que el selector interno anterior retenía un adaptador si no empeoraba ninguna de las dos métricas dentro de fragmentos de las obras de entrenamiento. Eso no bastó para evitar regresiones en obras completas independientes.
+
+El commit [cf6f4ba2](https://github.com/Methos48/desarrollo/commit/cf6f4ba2d003d754bb44ced45d4488e40c956ba6) exige ahora una mejora mínima simultánea por idioma en el holdout interno: NLL al menos **0,01** menor y Top-1 al menos **0,002** mayor. Si cualquiera de las dos ganancias no alcanza su umbral, el vector de ese idioma vuelve al baseline. Los tensores compartidos permanecen congelados y el holdout independiente completo sigue sin participar en selección.
+
+Estos mínimos son una barrera conservadora contra cambios pequeños/inestables, no Gold ni garantía de aprobación. La próxima ejecución debe volver a demostrar cero regresiones en el holdout independiente antes de reemplazar el checkpoint.
+
+Verificación de la nueva política: [RUNTIME-30 verification #800](https://github.com/Methos48/desarrollo/actions/runs/48590820007). Ejecución de entrenamiento correspondiente: [authorized corpus training #406](https://github.com/Methos48/desarrollo/actions/runs/48590819960).

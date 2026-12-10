@@ -53,7 +53,7 @@ RUNTIME-30 no tiene un motor ASR. Por eso estos paquetes **no deben enviarse al 
 7. Separar por fuente/sentencia el holdout y evitar que las mismas frases aparezcan en entrenamiento y evaluación. Las 30 obras de holdout literario permanecen aparte.
 8. Evaluar el cambio en el idioma y locale exactos antes de aumentar la cobertura oficial o contar aprendizaje nuevo.
 
-**Bloqueo específico `zh-HK`:** la ficha de MDC identifica Chinese (Hong Kong), pero la asignación del catálogo del proyecto es al idioma base chino mandarín. No asignar las frases a mandarín hasta confirmar si la lengua hablada de las grabaciones es mandarín, cantonés u otra variedad. La etiqueta geográfica no basta para esa decisión.
+**Bloqueo específico `zh-HK`:** la ficha de MDC identifica Chinese (Hong Kong). Sus ejemplos públicos muestran vocabulario coloquial cantonés (por ejemplo, `唔係`), por lo que no se debe asignar ese material al modelo base `zh` (mandarín). Mantenerlo separado hasta que el catálogo soporte una etiqueta de cantonés/Yue y exista una decisión de alcance lingüístico. La etiqueta geográfica no equivale a mandarín.
 
 **Bloqueo de alcance:** los modelos actuales predicen caracteres y señales distribucionales de texto; no realizan reconocimiento de voz. El uso del audio requeriría una arquitectura ASR independiente, un objetivo nuevo y una evaluación acústica propia, fuera de este cambio.
 
