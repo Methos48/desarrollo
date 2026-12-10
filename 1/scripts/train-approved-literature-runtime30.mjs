@@ -425,6 +425,87 @@ function sourceMetadata(source,acquired){
   ocr:acquired.ocr??null
  };
 }
+export function createRuntime30TrainingSourceVersionId(source){
+ if(!source||typeof source.sourceId!=="string"||source.sourceId.length===0||
+    typeof source.sourceVersion!=="string"||source.sourceVersion.length===0||
+    typeof source.languageBase!=="string"||typeof source.locale!=="string"||
+    typeof source.sourceType!=="string"||typeof source.workLicense!=="string"||source.workLicense.length===0||
+    typeof source.jurisdiction!=="string"||source.jurisdiction.length===0||
+    typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)){
+  fail("Stable source identity requires source ID, immutable source version, normalized-content SHA-256 and explicit rights metadata.","SOURCE_VERSION_IDENTITY_INVALID");
+ }
+ const identity=[
+  "runtime30-source-version/2",
+  source.sourceId,source.languageBase,source.locale,source.sourceType,
+  source.sourceVersion,source.normalizedTextSha256.toLowerCase(),
+  source.workLicense,source.collectionLicense??null,source.jurisdiction,
+  source.sourceCommit??null,source.sourcePath??null,source.sourceEbookId??null,
+  source.sourceBlobSha1??null,source.sourceBlobSha256??null,
+  source.rightsProofUrl??null,source.sourceProofUrl??null
+ ];
+ return source.sourceId+"@"+sha256(JSON.stringify(identity)).slice(0,32);
+}
+
+export function migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle){
+ const unchanged=Object.freeze({bundle,migrated:false,remappedCount:0,status:"not-needed"});
+ if(!bundle||bundle.schema!=="runtime30-private-checkpoint-bundle/1"||
+    !Array.isArray(bundle.sourceLedger)||!bundle.neuralCheckpoint||
+    !Array.isArray(bundle.neuralCheckpoint.sourceIds)||
+    !bundle.statisticalProfile||!Array.isArray(bundle.statisticalProfile.languages)){
+  return unchanged;
+ }
+ const oldToStable=new Map(),stableIds=new Set();
+ try{
+  for(const row of bundle.sourceLedger){
+   if(!row||typeof row.sourceVersionId!=="string"||!row.sourceVersionId||
+      typeof row.sourceId!=="string"||!row.sourceId){
+    return Object.freeze({...unchanged,status:"legacy-ledger-incomplete"});
+   }
+   const stableId=createRuntime30TrainingSourceVersionId(row);
+   if(oldToStable.has(row.sourceVersionId)||stableIds.has(stableId)){
+    return Object.freeze({...unchanged,status:"legacy-ledger-duplicate"});
+   }
+   oldToStable.set(row.sourceVersionId,stableId);
+   stableIds.add(stableId);
+  }
+  const remap=(id)=>{
+   const mapped=oldToStable.get(id);
+   if(!mapped)throw new Error("Checkpoint source ID is missing from its provenance ledger.");
+   return mapped;
+  };
+  const neuralSourceIds=bundle.neuralCheckpoint.sourceIds.map(remap).sort();
+  const statisticalLanguages=bundle.statisticalProfile.languages.map(language=>Object.freeze({
+   ...language,
+   sources:Object.freeze((language.sources??[]).map(remap).sort())
+  }));
+  const sourceLedger=bundle.sourceLedger.map(row=>Object.freeze({
+   ...row,
+   sourceVersionId:remap(row.sourceVersionId)
+  })).sort((a,b)=>a.sourceVersionId.localeCompare(b.sourceVersionId));
+  const migratedBundle=Object.freeze({
+   ...bundle,
+   sourceVersionIdPolicy:"runtime30-source-version/2",
+   sourceLedger:Object.freeze(sourceLedger),
+   neuralCheckpoint:Object.freeze({
+    ...bundle.neuralCheckpoint,
+    sourceIds:Object.freeze(neuralSourceIds)
+   }),
+   statisticalProfile:Object.freeze({
+    ...bundle.statisticalProfile,
+    languages:Object.freeze(statisticalLanguages)
+   })
+  });
+  const remappedCount=[...oldToStable.entries()].filter(([oldId,newId])=>oldId!==newId).length;
+  return Object.freeze({
+   bundle:migratedBundle,
+   migrated:remappedCount>0,
+   remappedCount,
+   status:remappedCount>0?"migrated-sample-fingerprint-to-stable-source-identity":"already-stable"
+  });
+ }catch{
+  return Object.freeze({...unchanged,status:"legacy-source-identity-migration-rejected"});
+ }
+}
 /**
  * Regional neural training must scale with the number of independently
  * allowlisted locale sources. A fixed 4k budget starves each locale when
@@ -634,8 +715,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      !["runtime30-specialist-corpus-pretraining/1.4.0","runtime30-specialist-corpus-pretraining/1.5.0","runtime30-specialist-corpus-pretraining/1.6.0","runtime30-specialist-corpus-pretraining/1.7.0","runtime30-specialist-corpus-pretraining/1.8.0",RUNTIME30_SPECIALIST_CORPUS_SCHEMA].includes(previousCheckpointBundle.specialistCheckpoint?.schema)||
      previousCheckpointBundle.specialistCheckpoint?.languagesTrained!==30||
      previousCheckpointBundle.specialistCheckpoint?.layersTrained?.length!==9)fail("Private checkpoint bundle schema or required engine snapshots are invalid.","CHECKPOINT_BUNDLE_INVALID");
+  const sourceIdentityMigration=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(previousCheckpointBundle);
+  previousCheckpointBundle=sourceIdentityMigration.bundle;
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(JSON.stringify(previousCheckpointBundle.neuralCheckpoint));
   previousStatisticalProfile=previousCheckpointBundle.statisticalProfile;
+  if(sourceIdentityMigration.migrated){
+   dependencies.onProgress?.(Object.freeze({
+    event:"checkpoint-source-identity-migrated",
+    policy:"runtime30-source-version/2",
+    remappedSourceVersions:sourceIdentityMigration.remappedCount,
+    sampleHashRetainedAsSeparateProvenance:true,
+    normalizedContentHashAndRightsIdentityRequired:true
+   }));
+  }else if(sourceIdentityMigration.status==="legacy-source-identity-migration-rejected"||
+           sourceIdentityMigration.status==="legacy-ledger-incomplete"||
+           sourceIdentityMigration.status==="legacy-ledger-duplicate"){
+   dependencies.onProgress?.(Object.freeze({
+    event:"checkpoint-source-identity-migration-unavailable",
+    status:sourceIdentityMigration.status,
+    action:"retain-strict-source-ledger-reset"
+   }));
+  }
   const bundleLedger=[...new Set(previousCheckpointBundle.sourceLedger.map(item=>item.sourceVersionId))].sort();
   const neuralLedger=[...previousNeuralCheckpoint.sourceIds].sort();
   const statisticalLedger=[...new Set(previousStatisticalProfile.languages.flatMap(language=>language.sources??[]))].sort();
@@ -720,13 +820,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    // holdout split is assigned after acquisition; it is never logged or serialized.
    sourceSamplesBySourceId.set(source.sourceId,sample);
    const split=splitRuntime30TrainingHoldoutText(sample);
-   sourceRows.push(sourceMetadata(source,{
+   const acquiredSourceRow=sourceMetadata(source,{
     ...acquired,
     sampleSha256:sampleHash,
     trainingCodePoints:split.trainingCodePoints,
     holdoutCodePoints:split.holdoutCodePoints
-   }));
-   const sourceVersionId=source.sourceId+"@"+sampleHash+"@"+sha256(license).slice(0,16);
+   });
+   sourceRows.push(acquiredSourceRow);
+   const sourceVersionId=createRuntime30TrainingSourceVersionId(acquiredSourceRow);
    const declaredLocale=source.locale??source.languageBase;
    let localeLanguage;
    try{
@@ -840,10 +941,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   selection:independentHoldoutSelection.perLanguage
  }));
  const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
- const currentSourceVersionIds=new Set(trainingSourceRows.map(row=>{
-  const source=allowedSources.get(row.sourceId);
-  return row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
- }));
+ const currentSourceVersionIds=new Set(trainingSourceRows.map(createRuntime30TrainingSourceVersionId));
  const expectedTrainingSourceVersions=currentSourceVersionIds;
  const statisticalTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
  const neuralTrainingSourceVersions=new Set(neuralTrainingDocuments.map(document=>document.sourceId));
@@ -992,7 +1090,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?trainRuntime30SpecialistCorpusProfilesInWorker(deduplicatedVariantSpecialist.documents).then(checkpoint=>({checkpoint}),error=>({error}))
   :Promise.resolve({checkpoint:null});
  const previousNeuralSources=new Set(previousNeuralCheckpoint?.sourceIds??[]);
- const unseenNeuralDocuments=neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
+ const replayCompatibleBaseline=Boolean(previousNeuralCheckpoint&&forceNeuralRetrain);
+ const unseenNeuralDocuments=replayCompatibleBaseline
+  ?neuralTrainingDocuments
+  :neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
@@ -1010,7 +1111,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
    effectiveLearningRate:neuralEffectiveLearningRate,
-   trainingMode:previousNeuralCheckpoint?"baseline-preserving-new-source-adapter-update":"initial-approved-corpus-training"
+   trainingMode:previousNeuralCheckpoint
+    ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
+    :"initial-approved-corpus-training"
   }));
  }else if(previousNeuralCheckpoint){
   dependencies.onProgress?.(Object.freeze({
@@ -1072,17 +1175,19 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   if(previousNeuralCheckpoint){
    const baselineCoversAllLanguages=previousNeuralCheckpoint.languageTags.length===30&&
     EXPECTED_LANGUAGES.every(language=>previousNeuralCheckpoint.languageTags.includes(language));
-   const selectedEveryNewSource=selectedSources.size===expectedNewSources.size&&
-    [...expectedNewSources].every(sourceId=>selectedSources.has(sourceId));
-   if(!baselineCoversAllLanguages||!selectedEveryNewSource){
-    fail("A baseline-preserving neural adapter update must cover every new non-holdout source version and retain all 30 base-language adapters; selected/expected new sources: "+selectedSources.size+"/"+expectedNewSources.size,"NEURAL_ADAPTER_UPDATE_COVERAGE_INCOMPLETE");
+   const expectedSources=replayCompatibleBaseline?neuralTrainingSourceVersions:expectedNewSources;
+   const selectedEveryExpectedSource=selectedSources.size===expectedSources.size&&
+    [...expectedSources].every(sourceId=>selectedSources.has(sourceId));
+   if(!baselineCoversAllLanguages||!selectedEveryExpectedSource){
+    fail("A baseline-preserving neural adapter update must cover its complete authorized source scope and retain all 30 base-language adapters; selected/expected sources: "+selectedSources.size+"/"+expectedSources.size,"NEURAL_ADAPTER_UPDATE_COVERAGE_INCOMPLETE");
    }
    dependencies.onProgress?.(Object.freeze({
-    event:"neural-baseline-preserving-adapter-coverage",
+    event:replayCompatibleBaseline?"neural-baseline-preserving-full-corpus-adapter-replay-coverage":"neural-baseline-preserving-adapter-coverage",
     languageCount:previousNeuralCheckpoint.languageTags.length,
     updatedLanguageCount:selectedLanguages.size,
     sourceCount:selectedSources.size,
     expectedNewSourceCount:expectedNewSources.size,
+    replayedSourceCount:replayCompatibleBaseline?[...selectedSources].filter(sourceId=>previousNeuralSources.has(sourceId)).length:0,
     baselineSourceCount:previousNeuralCheckpoint.sourceIds.length,
     codePointsUsed:sampledNeural.codePointsUsed,
     codePointBudget:neuralCodePointBudget,
@@ -1129,6 +1234,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
+   ...(replayCompatibleBaseline?{allowAuthorizedReplayForAdapterCalibration:true}:{}),
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
 
@@ -1518,11 +1624,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantNeuralCheckpointPath=outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json");
  const checkpointBundle={
   schema:"runtime30-private-checkpoint-bundle/1",
+  sourceVersionIdPolicy:"runtime30-source-version/2",
   sourceLedger:trainingSourceRows.map(row=>{
    const source=allowedSources.get(row.sourceId);
    const license=source?.workLicense??source?.collectionLicense??"";
    return {
-    sourceVersionId:row.sourceId+"@"+row.sampleSha256+"@"+sha256(license).slice(0,16),
+    sourceVersionId:createRuntime30TrainingSourceVersionId(row),
     sourceId:row.sourceId,languageBase:row.languageBase,languageName:row.languageName,locale:row.locale,
     sourceType:row.sourceType,title:row.title,author:row.author,
     sourceUrl:row.sourceUrl,rightsProofUrl:row.rightsProofUrl,sourceProofUrl:row.sourceProofUrl,
@@ -2052,7 +2159,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   perLanguage:Object.freeze(specialistSubwordPerLanguage)
  });
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.21.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.22.0",
+  sourceVersionIdPolicy:"runtime30-source-version/2",
+  sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
