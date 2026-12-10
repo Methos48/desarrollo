@@ -134,7 +134,8 @@ test("Project Gutenberg falls back from ODU to the official Waterloo mirror and 
     arrayBuffer:async()=>new TextEncoder().encode(header).buffer
    };
   },
-  sleepImpl:async()=>{}
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>{throw new TypeError("simulated ODU curl fallback failure");}
  });
  assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
  assert.equal(calls.at(-1),resolveRuntime30GutenbergWaterlooMirrorUrl(source));

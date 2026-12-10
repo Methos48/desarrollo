@@ -493,7 +493,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
   {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"}
  ];
- let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null;
+ let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,acquisitionFallbackReason;
  for(const candidate of candidates){
   try{
    deps.onProgress?.(Object.freeze({event:"gutenberg-https-mirror-started",sourceId:source.sourceId,mirror:candidate.mirror}));
@@ -506,6 +506,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
   }catch(error){
    if(!isRetryableGutenbergEndpointError(error))throw error;
    lastRetryableError=error;
+   if(acquisitionFallbackReason===undefined)acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
    deps.onProgress?.(Object.freeze({
     event:"gutenberg-https-mirror-failed",
     sourceId:source.sourceId,
@@ -517,7 +518,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  if(!file)throw lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  // A mirror is transport failover only; exact work identity remains mandatory.
  verifyRuntime30GutenbergTextHeader(source,file.text);
- return {...file,sourceUrl,acquisitionRoute};
+ return {...file,sourceUrl,acquisitionRoute,...(acquisitionFallbackReason===undefined?{}:{acquisitionFallbackReason})};
 }
 
 export function verifyRuntime30GutenbergTextHeader(source,text){
