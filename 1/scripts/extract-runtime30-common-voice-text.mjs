@@ -132,7 +132,10 @@ function selectExactMember(members, kind, locale) {
     : "ss-corpus-" + locale + ".tsv";
   const matches = members.filter(({normalized}) => {
     const parts = normalized.split("/");
-    return basename(normalized) === leaf && parts.includes(locale);
+    const localePathMatches = kind === "scripted"
+      ? parts.includes(locale)
+      : parts.some(part => part.startsWith("sps-corpus-5.0-") && part.endsWith("-" + locale));
+    return basename(normalized) === leaf && localePathMatches;
   });
   if (matches.length !== 1) {
     fail("Archive must contain exactly one locale-matched " + leaf + "; found " + matches.length + ".", "CV_ARCHIVE_MEMBER_AMBIGUOUS");
