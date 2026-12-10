@@ -22,6 +22,8 @@ export interface Runtime30TrainingDocument {
   readonly languageTag: string;
   readonly text: string;
 }
+export type Runtime30NeuralIncrementalUpdateScope = "all-parameters" | "language-adapters-only";
+
 export interface Runtime30NeuralTrainingOptions {
   readonly authorizedSourceIds: ReadonlySet<string>;
   readonly manifestSha256: string;
@@ -32,6 +34,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly maxVocabulary?: number;
   /** Uniform, deterministic negative code points per target for large-vocabulary training. */
   readonly negativeSamples?: number;
+  /** Keep shared multilingual tensors frozen during incremental source updates to avoid cross-language forgetting. */
+  readonly incrementalUpdateScope?: Runtime30NeuralIncrementalUpdateScope;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
   readonly initialCheckpoint?: Runtime30NeuralCheckpoint;
   /** Optional cooperative cancellation for long training runs. */
@@ -124,6 +128,20 @@ export function trainRuntime30NeuralModel(
   if(!Number.isInteger(embeddingSize)||embeddingSize<2||embeddingSize>MAX_EMBEDDING_SIZE)throw new Error("embeddingSize must be between 2 and 128.");
   if(!Number.isInteger(maxVocabulary)||maxVocabulary<8||maxVocabulary>8192)throw new Error("maxVocabulary must be between 8 and 8192.");
   const previous=options.initialCheckpoint;
+  const incrementalUpdateScope=options.incrementalUpdateScope??"all-parameters";
+  if(incrementalUpdateScope!=="all-parameters"&&incrementalUpdateScope!=="language-adapters-only"){
+    throw new Error("incrementalUpdateScope must be all-parameters or language-adapters-only.");
+  }
+  if(!previous&&incrementalUpdateScope==="language-adapters-only"){
+    throw new Error("language-adapters-only updates require an initial checkpoint.");
+  }
+  // Incremental updates modify only the adapter vector for each language in
+  // the new documents. Shared token/position/output tensors remain unchanged,
+  // preventing one language's new corpus from perturbing the other 29.
+  const languageAdapterOnly=Boolean(previous)&&incrementalUpdateScope==="language-adapters-only";
+  const effectiveLearningRate=languageAdapterOnly
+    ?learningRate/(1+Math.min(previous?.epochs??0,12))
+    :learningRate;
   const counts=new Map<string,number>();
   const countsByLanguage=new Map<string,Map<string,number>>();
   const observedLanguageTags=[...new Set(documents.map(document=>document.languageTag))].sort(compareOrdinal);
@@ -321,11 +339,11 @@ export function trainRuntime30NeuralModel(
           const token=candidateTokens[candidateIndex]??vocabSize-1;
           const probability=(logits[candidateIndex]??0)/denominator;
           const gradient=probability-(candidateIndex===targetCandidateIndex?1:0);
-          outputBias[token]=(outputBias[token]??0)-learningRate*gradient;
+          if(!languageAdapterOnly)outputBias[token]=(outputBias[token]??0)-effectiveLearningRate*gradient;
           for(let d=0;d<embeddingSize;d++){
             const wi=token*embeddingSize+d,oldWeight=outputWeights[wi]??0;
             hiddenGradient[d]=(hiddenGradient[d]??0)+gradient*oldWeight;
-            outputWeights[wi]=oldWeight-learningRate*gradient*(hidden[d]??0);
+            if(!languageAdapterOnly)outputWeights[wi]=oldWeight-effectiveLearningRate*gradient*(hidden[d]??0);
           }
         }
         if(selectedCandidates){
@@ -335,13 +353,15 @@ export function trainRuntime30NeuralModel(
         }
         for(let d=0;d<embeddingSize;d++){
           const value=hidden[d]??0,gradient=(hiddenGradient[d]??0)*(1-value*value);
-          languageEmbeddings[languageOffset+d]=(languageEmbeddings[languageOffset+d]??0)-learningRate*gradient;
-          for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
-            const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
-            const distance=contextLength-1-contextIndex;
-            const ei=input*embeddingSize+d,pi=distance*embeddingSize+d;
-            embeddings[ei]=(embeddings[ei]??0)-learningRate*gradient*contextScale;
-            positionEmbeddings[pi]=(positionEmbeddings[pi]??0)-learningRate*gradient*contextScale;
+          languageEmbeddings[languageOffset+d]=(languageEmbeddings[languageOffset+d]??0)-effectiveLearningRate*gradient;
+          if(!languageAdapterOnly){
+            for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
+              const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
+              const distance=contextLength-1-contextIndex;
+              const ei=input*embeddingSize+d,pi=distance*embeddingSize+d;
+              embeddings[ei]=(embeddings[ei]??0)-effectiveLearningRate*gradient*contextScale;
+              positionEmbeddings[pi]=(positionEmbeddings[pi]??0)-effectiveLearningRate*gradient*contextScale;
+            }
           }
         }
         seen++;

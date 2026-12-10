@@ -167,6 +167,52 @@ test("continues neural SGD from a compatible checkpoint and accumulates its trai
   assert.notDeepEqual(continued.embeddings,first.embeddings);
 });
 
+test("isolates incremental learning to new language adapters and preserves shared multilingual weights",()=>{
+  const first=trainRuntime30NeuralModel(docs,options);
+  const continued=trainRuntime30NeuralModel([
+    {sourceId:"source-en-next",languageTag:"en",text:"the language-specific adapter learns another English sequence."}
+  ],{
+    ...options,
+    authorizedSourceIds:new Set([...allowlist,"source-en-next"]),
+    manifestSha256:"d".repeat(64),
+    initialCheckpoint:first,
+    epochs:1,
+    incrementalUpdateScope:"language-adapters-only",
+  });
+  assert.deepEqual(continued.embeddings,first.embeddings,"token embeddings must remain fixed");
+  assert.deepEqual(continued.positionEmbeddings,first.positionEmbeddings,"relative position weights must remain fixed");
+  assert.deepEqual(continued.outputWeights,first.outputWeights,"shared output weights must remain fixed");
+  assert.deepEqual(continued.outputBias,first.outputBias,"shared output biases must remain fixed");
+  const enOffset=first.languageTags.indexOf("en")*first.embeddingSize;
+  const esOffset=first.languageTags.indexOf("es")*first.embeddingSize;
+  assert.notDeepEqual(
+    continued.languageEmbeddings.slice(enOffset,enOffset+first.embeddingSize),
+    first.languageEmbeddings.slice(enOffset,enOffset+first.embeddingSize),
+    "the adapter for the language with new data must learn"
+  );
+  assert.deepEqual(
+    continued.languageEmbeddings.slice(esOffset,esOffset+first.embeddingSize),
+    first.languageEmbeddings.slice(esOffset,esOffset+first.embeddingSize),
+    "languages without new source data must be unaffected"
+  );
+  assert.equal(continued.training.examples,first.training.examples+Array.from("the language-specific adapter learns another English sequence.").length-1);
+});
+
+test("rejects adapter-only incremental mode without a checkpoint or an unknown update scope",()=>{
+  assert.throws(()=>trainRuntime30NeuralModel(docs,{
+    ...options,incrementalUpdateScope:"language-adapters-only"
+  }),/require an initial checkpoint/);
+  const first=trainRuntime30NeuralModel(docs,options);
+  assert.throws(()=>trainRuntime30NeuralModel([
+    {sourceId:"source-en-next",languageTag:"en",text:"new sequence"}
+  ],{
+    ...options,
+    authorizedSourceIds:new Set([...allowlist,"source-en-next"]),
+    initialCheckpoint:first,
+    incrementalUpdateScope:"unknown-mode",
+  }),/incrementalUpdateScope must be/);
+});
+
 test("keeps the learned vocabulary stable and maps new code points to unknown during continuation",()=>{
   const first=trainRuntime30NeuralModel(docs,options);
   const continued=trainRuntime30NeuralModel([

@@ -157,3 +157,14 @@ La auditoría de la fuente autorizada `project-gutenberg-ro-nuvele-64597` confir
 Se corrige `authorIdentityMatches` para aceptar la equivalencia inicial/nombre completo en ambos sentidos, conservando el consumo único de cada token. La regresión positiva usa exactamente `I. L. Caragiale`; la negativa cambia la inicial central a `M.` para comprobar que un nombre parecido no se acepta. Título, idioma, ID de eBook, licencia, aviso de redistribución, procedencia y comprobación territorial permanecen intactos. No se modifica la allowlist.
 
 El ciclo ya activo `48522604572` usa el commit anterior y no incorpora este cambio. El commit siguiente queda destinado a la siguiente ejecución en cola para recuperar esta obra autorizada además de las demás fuentes válidas.
+
+
+## Corrección de olvido entre idiomas en el entrenamiento neuronal incremental — 2026-12-10
+
+La ejecución `48522604572` validó 154 obras, completó una partición sin fugas con 124 fuentes de entrenamiento y 30 obras independientes de holdout, ejecutó el perfil estadístico, entrenó 1.488 documentos del especialista en nueve capas y añadió 365.160 ejemplos al checkpoint neuronal. El candidato se rechazó correctamente en la puerta pre/post: al menos una métrica independiente de los 30 idiomas retrocedió. No se persistió ni se declara como checkpoint aceptado.
+
+La inspección del bucle SGD mostró que cada lote de un idioma actualizaba embeddings de caracteres, embeddings posicionales y pesos/sesgos de salida compartidos por todos los idiomas. En una actualización incremental con fuentes nuevas de solo una parte de los idiomas, eso podía modificar predicciones de idiomas que no habían recibido datos nuevos (olvido catastrófico entre idiomas).
+
+Se implementa el modo `language-adapters-only` para la continuación desde checkpoint: mantiene congelados los pesos compartidos y actualiza solamente el vector adaptador del idioma de cada documento nuevo. La tasa efectiva decae en función de las épocas ya acumuladas (`learningRate / (1 + min(previousEpochs, 12))`). El entrenamiento inicial conserva `all-parameters`. El ledger de fuentes, los contadores de datos nuevos y las evaluaciones exactas de softmax no cambian. Se incorporan pruebas que verifican que el adaptador del idioma con datos nuevos sí cambia y que embeddings, posiciones, pesos/sesgos compartidos y adaptadores de idiomas sin datos permanecen idénticos.
+
+La aceptación sigue exigiendo evaluación independiente comparable y ausencia de regresión en cada idioma. Esta corrección aún debe superar CI y una nueva ejecución real; no se declara como mejora validada antes de obtener esos resultados.

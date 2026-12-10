@@ -982,6 +982,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   :Promise.resolve({checkpoint:null});
  const previousNeuralSources=new Set(previousNeuralCheckpoint?.sourceIds??[]);
  const unseenNeuralDocuments=neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
+ const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
+  ?"reused-unchanged-checkpoint"
+  :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
+ const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
+  previousNeuralCheckpoint
+   ?0.02/(1+Math.min(previousNeuralCheckpoint.epochs,12))
+   :0.02;
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-training-started",
@@ -990,6 +997,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    contiguousSequencesPerLanguage:12,
    contextWindowSize:8,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+   incrementalUpdateScope:neuralIncrementalUpdateScope,
+   effectiveLearningRate:neuralEffectiveLearningRate,
    trainingMode:previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
   }));
  }else if(previousNeuralCheckpoint){
@@ -1057,6 +1066,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    embeddingSize:8,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+   incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
  neuralTrainingDocuments.length=0;
@@ -1080,7 +1090,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   finalLoss:neuralCheckpoint.training.finalLoss,
   holdoutExamples:neuralHoldoutEvaluation.examples,
   holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
-  trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint"
+  trainingMode:unseenNeuralDocuments.length>0?(previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint",
+  incrementalUpdateScope:neuralIncrementalUpdateScope,
+  effectiveLearningRate:neuralEffectiveLearningRate
  }));
  // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
  // hide weak scripts. This holdout is interleaved within the same source works,
@@ -1743,6 +1755,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   statisticalNewSourceCount,
   neuralTrainingMode,
   neuralNewSourceCount,
+  neuralIncrementalUpdateScope,
+  neuralEffectiveLearningRate,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
