@@ -32,6 +32,19 @@ La presencia de una ficha en el registro acredita autorización declarada y revi
 
 No se incorporaron al runtime código, modelos ni pesos neuronales de terceros.
 
+## Recuperación de concurrencia de Project Gutenberg — 2026-12-10
+
+Se eliminó la cola global que serializaba la adquisición completa de todos los libros Gutenberg. La nueva cola se organiza por host/mirror:
+
+- Tres colas rsync independientes: ibiblio, mirrorservice y PGLAF.
+- Dos colas HTTPS independientes: ODU y PGLAF.
+- Cada host conserva como máximo una operación de adquisición activa a la vez.
+- Hosts distintos pueden trabajar en paralelo, dentro del límite global de cuatro fuentes del pool.
+- El orden de fallback por fuente, los límites de timeout/reintentos, la comprobación del ID/título/autor/idioma, la prueba territorial brasileña, el hash y la cuarentena de fallos permanecen activos.
+- No se usa el sitio web humano de Project Gutenberg para descarga automatizada.
+
+La prueba añade dos comprobaciones: libros distintos no se solapan contra el mismo mirror rsync, y mirrors distintos pueden ejecutar solicitudes en paralelo. La optimización reduce el bloqueo global entre hosts; **no se declara un porcentaje de aceleración ni un tiempo ahorrado hasta medir una ejecución completa**. El ciclo #347, iniciado antes de este cambio, usa el adaptador anterior; la nueva ruta se aplicará al siguiente ciclo de entrenamiento #348.
+
 ## Auditoría de variantes regionales — allowlist vigente
 
 El catálogo del proyecto contiene **30 idiomas base y 67 variantes**, para un total de 97 tags. Se compararon las etiquetas BCP 47 exactas de cada fuente del registro con las 67 variantes catalogadas:
