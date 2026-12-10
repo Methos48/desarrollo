@@ -68,7 +68,7 @@ jobs:
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
-      - name: Run engine, integration, and checkpoint regression tests
+      - name: Run engine, integration, checkpoint, and full-corpus-budget regression tests
         working-directory: 1
         run: npm run test:runtime30:engines
       - name: Install and verify PDF and Indonesian OCR tools
