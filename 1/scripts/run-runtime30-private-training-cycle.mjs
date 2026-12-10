@@ -47,6 +47,37 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
   return true;
 }
 
+export function assertRuntime30PrePostNonRegression(training, required) {
+  if (required !== true || training?.trainingExecuted !== true) return true;
+  const evaluation = training?.prePostHoldoutEvaluation;
+  const statistical = evaluation?.statistical;
+  const neural = evaluation?.neural;
+  const complete = section => section?.status === "comparable" &&
+    section.completeLanguageCoverage === true &&
+    section.languagesCompared === RUNTIME30_BASE_LANGUAGE_TAGS.length;
+  if (!complete(statistical) || !complete(neural)) {
+    fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in both statistical and neural engines.", "PREPOST_QUALITY_GATE_FAILED");
+  }
+  const metrics = [
+    [statistical.comparisons?.correctTop1, "higher"],
+    [statistical.comparisons?.correctTop3, "higher"],
+    [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
+    [neural.comparisons?.nextCodePointTop1Accuracy, "higher"]
+  ];
+  const allLanguagesNonRegressed = metrics.every(([metric, direction]) =>
+    Number.isFinite(metric?.meanDelta) &&
+    Array.isArray(metric.perLanguage) &&
+    metric.perLanguage.length === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
+    (direction === "higher"
+      ? metric.meanDelta >= 0 && metric.perLanguage.every(row => Number.isFinite(row.delta) && row.delta >= 0)
+      : metric.meanDelta <= 0 && metric.perLanguage.every(row => Number.isFinite(row.delta) && row.delta <= 0))
+  );
+  if (!allLanguagesNonRegressed) {
+    fail("The candidate checkpoint regresses at least one statistical or neural independent holdout metric in the 30-language matrix; it must not replace the previous checkpoint.", "PREPOST_QUALITY_GATE_FAILED");
+  }
+  return true;
+}
+
 export function validateRuntime30SpecialistSubwordSummary(summary) {
   if (!summary || typeof summary !== "object" || !Array.isArray(summary.perLanguage) ||
       summary.perLanguage.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
@@ -246,6 +277,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
     const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
+    const requirePrePostNonRegression = trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "true" ||
+      trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "1";
+    assertRuntime30PrePostNonRegression(training, requirePrePostNonRegression);
     if (training.specialistCorpusPretrainingTrained === true) {
       validateRuntime30SpecialistSubwordSummary(training.specialistSubwordTrainingSummary);
     }
@@ -263,6 +297,12 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       neuralTrainingExamplesAddedThisCycle: training.neuralTrainingExamplesAddedThisCycle ?? 0,
       specialistTrainingDocumentsUsedThisCycle: training.specialistTrainingDocumentsUsedThisCycle ?? 0,
       engineTrainingExecuted: training.engineTrainingExecuted ?? {},
+      newLearningApplied: training.trainingExecuted === true &&
+        (training.worksTrainedThisCycle ?? 0) > 0 &&
+        ((training.statisticalRecordsAddedThisCycle ?? 0) > 0 ||
+         (training.neuralTrainingExamplesAddedThisCycle ?? 0) > 0 ||
+         (training.specialistTrainingDocumentsUsedThisCycle ?? 0) > 0),
+      prePostQualityGateRequired: requirePrePostNonRegression,
       sourcesPerLanguage: training.sourcesPerLanguage ?? {},
       trainingSourcesPerLanguage: training.trainingSourcesPerLanguage ?? {},
       trainingCodePointsByLanguage: training.trainingCodePointsByLanguage ?? {},

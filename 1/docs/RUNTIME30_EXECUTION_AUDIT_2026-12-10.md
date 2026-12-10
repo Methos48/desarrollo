@@ -1,0 +1,96 @@
+# RUNTIME-30 execution audit and safeguards — 2026-12-10
+
+## Evidence from the latest completed training cycles
+
+The owner-controlled allowlist contained **156 approved source IDs**. The completed acquisition log for workflow run `48462045334` (job `148864665689`) reports **135 acquired and runtime-validated sources** and 21 failures. All 21 failures were Project Gutenberg records with `SOURCE_NETWORK_RETRIES_EXHAUSTED`; no rights, hash, title, author, or language failure was reported for those IDs. This is an acquisition outage cohort, not evidence that the sources were legally invalid.
+
+Failed source IDs:
+
+- `project-gutenberg-da-hans-raaskov-41956`
+- `project-gutenberg-da-det-graa-hus-12987`
+- `project-gutenberg-da-stuk-12698`
+- `project-gutenberg-el-erga-poiimata-pez-34169`
+- `project-gutenberg-el-ai-dyo-diathikai-32796`
+- `project-gutenberg-es-don-quijote-2000`
+- `project-gutenberg-fr-voyage-centre-terre-4791`
+- `project-gutenberg-it-divina-commedia-1012`
+- `project-gutenberg-nl-specialiteiten-10664`
+- `project-gutenberg-no-sult-30027`
+- `project-gutenberg-pt-papeis-avulsos-57001`
+- `project-gutenberg-ro-nuvele-64597`
+- `project-gutenberg-ro-povesti-62916`
+- `project-gutenberg-da-pelle-eroboreren-76563`
+- `project-gutenberg-da-samlede-vaerker-24486`
+- `project-gutenberg-el-poios-fo-34133`
+- `project-gutenberg-ro-poezii-35323`
+- `project-gutenberg-sv-mor-i-sutre-17015`
+- `project-gutenberg-sv-elsa-52966`
+- `project-gutenberg-sv-nyarsafton-50112`
+- `project-gutenberg-sv-forvillelser-21862`
+
+The 135 acquired sources were partitioned into **107 training works** and **28 whole-work holdouts**. The holdout covered only **28/30 base languages**; Danish (`da`) and Romanian (`ro`) did not have an independent held-out work because the acquisition inventory had only one work in each. The source-level summary therefore must not be described as a complete 30-language independent evaluation.
+
+### Actual work done in run 48462045334
+
+| Measure | Recorded result |
+|---|---:|
+| Statistical records added | 1,296 |
+| Neural next-codepoint examples added | 282,863 |
+| Neural code points used | 284,117 / 300,000 budget |
+| Specialist training documents | 1,284 |
+| Specialist subword observations | 850,851 |
+| Distinct stored hashed subword features | 273,169 |
+| Specialist language profiles trained | 30 |
+| Specialist layers | 9 |
+
+All three engines executed in that cycle. These counts prove that the cycle updated training artifacts; they do not, on their own, prove better linguistic capability.
+
+### Comparable pre/post results from the same run
+
+The same deterministic subset of the independent-source holdout was evaluated before and after training, but only in 28 languages:
+
+| Metric | Before | After | Interpretation |
+|---|---:|---:|---|
+| Statistical independent holdout Top-1 | 96.43% | 92.86% | Regressed |
+| Statistical independent holdout Top-3 | 100% | 100% | Unchanged |
+| Neural next-codepoint Top-1 | 13.97% | 15.53% | Improved on aggregate |
+| Neural NLL (lower is better) | 3.699 | 4.302 | Regressed |
+
+The neural Top-1 comparison was mixed at language level (16 improved, 6 degraded, 6 unchanged); the comparable neural NLL worsened in all 28 evaluated languages. Statistical Top-1 also regressed. The run is therefore **not a global quality improvement**. The specialist engine's checkpoint stores self-supervised distributional hypotheses; it had no adjudicated ordinary/ambiguous/adversarial output evaluation in this run.
+
+### Subsequent cycle 48463818009
+
+The next cycle reports:
+
+- 135/156 sources acquired and runtime validated;
+- 0 new statistical records, 0 new neural examples, 0 specialist training documents;
+- all three engines reused unchanged checkpoints;
+- 28/30 independent holdout language coverage;
+- `independentGoldValidation=false`.
+
+Its green workflow status means acquisition, runtime checks and encrypted checkpoint round-trip completed. It does **not** mean fresh learning happened. The training summary now has an explicit `newLearningApplied` indicator to make this distinction visible.
+
+## Changes in this patch
+
+1. **Project Gutenberg ODU mirror routing.** The previous ODU URL used `/gutenberg-epub/epub/{id}/pg{id}.txt`, which did not match the currently listed ODU main collection. The resolver now uses the documented ODU `/gutenberg/{d1}/{d2}/{d3}/{d4}/{id}/{id}-8.txt` layout. The curl validator checks the four shard digits and the ebook ID in the filename; the PGLAF `/cache/epub/{id}/pg{id}.txt` fallback remains pinned. Existing title, author, language, ebook-ID, territorial-rights, size and hash validation remains in place.
+2. **Mirror diagnostics.** The acquisition log now records text-free failure codes per failed rsync mirror and the ODU HTTPS fallback, while keeping permanent identity/integrity failures fatal.
+3. **Checkpoint quality acceptance gate.** When enabled in the private-training workflow, newly trained candidates must have comparable independent-source pre/post evaluations covering all 30 base languages in both statistical and neural engines. The gate rejects negative Top-1/Top-3 statistical deltas, negative neural Top-1 deltas, positive neural NLL deltas, and any per-language regression. It runs before the new checkpoint is pushed. A cycle that reuses checkpoints is not relabelled as new training.
+4. **Regression tests.** Tests cover the ODU route, wrong ODU shards/ebook IDs, incomplete 30-language holdouts, metric regression and checkpoint reuse.
+5. **Training summary clarity.** `newLearningApplied` and `prePostQualityGateRequired` are emitted separately from workflow completion status.
+
+## Persistence and security observations
+
+The most recent completed cycle used AES-256-GCM and verified encrypted checkpoint round-trip. The job log also records that the configured remote private-store push returned HTTP 401 and the workflow fell back to the encrypted GitHub Actions cache. It explicitly reports `destinationPrivacyVerifiedByStore=false`. Therefore this audit does **not** claim that the dedicated private checkpoint destination accepted the checkpoint; only the encrypted Actions-cache fallback and its round-trip were verified. The prior checkpoint remains protected from replacement when the quality gate fails.
+
+## Model and evaluation limitations still open
+
+- The neural engine is a next-codepoint prediction model, not a general semantic language model.
+- The specialist corpus checkpoint aggregates hashed distributional/co-occurrence features and grapheme n-grams. Its nine named layers are not, by themselves, validated morphological analyses, syntax trees, semantic interpretations or pragmatic judgments.
+- Specialist ordinary, ambiguous and adversarial case evaluation is still unimplemented.
+- Independent human-reviewed gold evaluation is still false/unavailable.
+- Regional locale routing/training has separate internal coverage, but this cycle does not establish independent gold accuracy for every regional variant.
+- A workflow green check, runtime reconstruction check, acquired source count, checkpoint hash, encryption round-trip or larger vocabulary must never be reported as language-learning improvement without comparable outcome metrics.
+
+## Completion accounting
+
+No overall completion percentage is assigned in this audit. The available evidence measures acquisition, training execution and specific holdout metrics, but it does not provide a defensible denominator for completing genuine linguistic competence across all 30 languages and their regional varieties.

@@ -74,7 +74,7 @@ test("all twenty-one individually authorized Project Gutenberg works use only th
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
-   "https://mirror.cs.odu.edu/gutenberg-epub/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
+   "https://mirror.cs.odu.edu/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-8.txt",
   );
   assert.equal(
    resolveRuntime30GutenbergFallbackMirrorUrl(source),
@@ -517,7 +517,7 @@ test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTT
 });
 
 test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and bounded transport",()=>{
- const odu="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ const odu="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
  const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
  assert.equal(args[args.indexOf("--max-time")+1],"30");
  assert.equal(args[args.indexOf("--retry")+1],"3");
@@ -533,11 +533,11 @@ test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and 
  assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
- assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt","","100"),{code:"SOURCE_ARGUMENT_INVALID"});
+ assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt","","100"),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch network failure",async()=>{
- const url="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
  let fetchCalls=0,curlCalls=0;
  const bytes=await getBytes(url,"Gutenberg mirror fixture",1024,{
   fetchImpl:async()=>{fetchCalls++;throw new TypeError("temporary TLS failure");},
@@ -548,6 +548,8 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
    assert.equal(maxBytes,1024);
    return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
   }
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  });
  assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
  assert.equal(curlCalls,1);
@@ -555,7 +557,7 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
 });
 
 test("Project Gutenberg curl fallback rejects mirror redirects that change the ebook ID or host",async()=>{
- const url="https://mirror.cs.odu.edu/gutenberg-epub/epub/34169/pg34169.txt";
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
  await assert.rejects(()=>getBytes(url,"Gutenberg mirror fixture",1024,{
   fetchImpl:async()=>{throw new TypeError("temporary network failure");},
   sleepImpl:async()=>{},

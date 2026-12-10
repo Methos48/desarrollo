@@ -313,10 +313,10 @@ function validatePinnedRuntime30GutenbergSource(source,label){
  }
 }
 export function resolveRuntime30GutenbergMirrorUrl(source){
- validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg ODU mirror routing");
- // Project Gutenberg's generated collection stores each ebook beneath epub/{id}/.
- // ODU lists this generated collection separately at /gutenberg-epub/.
- return "https://mirror.cs.odu.edu/gutenberg-epub/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg ODU main-collection mirror routing");
+  // ODU lists the official main collection under /gutenberg/ with a four-digit shard path.
+  const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
+  return "https://mirror.cs.odu.edu/gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-8.txt";
 }
 export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg fallback mirror routing");
@@ -444,6 +444,12 @@ export async function fetchRuntime30GutenbergRsyncSource(source,deps={}){
   }catch(error){
    if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
    if(["SOURCE_RSYNC_FILENAME_INVALID","SOURCE_RSYNC_BYTES_INVALID","SOURCE_SIZE_INVALID","SOURCE_RSYNC_LISTING_INVALID"].includes(error?.code))throw error;
+   deps.onProgress?.(Object.freeze({
+    event:"gutenberg-rsync-mirror-failed",
+    sourceId:source.sourceId,
+    mirror:mirrorName,
+    errorCode:typeof error?.code==="string"?error.code:"RSYNC_MIRROR_UNAVAILABLE"
+   }));
    // A temporarily unavailable mirror is not a rights or content failure.
    // Try the next registered mirror, then the two pinned official HTTPS mirrors.
   }finally{
@@ -486,6 +492,12 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  }catch(error){
   if(!isRetryableGutenbergEndpointError(error))throw error;
   acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+  deps.onProgress?.(Object.freeze({
+   event:"gutenberg-https-mirror-failed",
+   sourceId:source.sourceId,
+   mirror:"odu",
+   errorCode:acquisitionFallbackReason
+  }));
   file=await gutenbergMirrorRequestQueue("https:gutenberg.pglaf.org",()=>getText(fallbackMirrorUrl,source.sourceId+" official PGLAF mirror fallback",12*1024*1024,boundedRetry));
   sourceUrl=fallbackMirrorUrl;
   acquisitionRoute="project-gutenberg-pglaf-official-mirror-fallback";
@@ -525,15 +537,25 @@ function safeUrl(value){
  if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
 function validateRuntime30GutenbergMirrorUrl(sourceUrl){
- safeUrl(sourceUrl);
- const url=new URL(sourceUrl);
- const idPath=url.pathname.match(/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub|cache\/epub)\/(\d+)\/pg(\d+)\.txt$/u);
- if(!idPath||idPath[1]!==idPath[2]||
-    !((url.hostname==="mirror.cs.odu.edu"&&/^\/(?:gutenberg-epub\/epub|gutenberg\/cache\/epub)\//u.test(url.pathname))||
-      (url.hostname==="gutenberg.pglaf.org"&&url.pathname.startsWith("/cache/epub/")))){
-  fail("Project Gutenberg curl fallback requires the exact HTTPS text-file path on an approved mirror.","SOURCE_HOST_NOT_ALLOWLISTED");
- }
- return {hostname:url.hostname,ebookId:Number(idPath[1])};
+  safeUrl(sourceUrl);
+  const url=new URL(sourceUrl);
+  let ebookId=null;
+  if(url.hostname==="mirror.cs.odu.edu"){
+    const mainCollection=url.pathname.match(/^\/gutenberg\/(\d)\/(\d)\/(\d)\/(\d)\/(\d+)\/((?:pg)?(\d+)(?:-[0-9]+)?\.txt(?:\.utf-8)?)$/u);
+    if(mainCollection){
+      const id=mainCollection[5],fileId=mainCollection[7];
+      const expectedDigits=String(Number(id)).padStart(4,"0").slice(0,4);
+      const observedDigits=mainCollection.slice(1,5).join("");
+      if(id===fileId&&observedDigits===expectedDigits)ebookId=Number(id);
+    }
+  }else if(url.hostname==="gutenberg.pglaf.org"){
+    const generatedCollection=url.pathname.match(/^\/cache\/epub\/(\d+)\/pg(\d+)\.txt$/u);
+    if(generatedCollection&&generatedCollection[1]===generatedCollection[2])ebookId=Number(generatedCollection[1]);
+  }
+  if(!Number.isSafeInteger(ebookId)||ebookId<1){
+    fail("Project Gutenberg curl fallback requires the exact HTTPS text-file path on an approved mirror.","SOURCE_HOST_NOT_ALLOWLISTED");
+  }
+  return {hostname:url.hostname,ebookId};
 }
 /** HTTPS-only curl fallback for the two individually approved Project Gutenberg mirrors. */
 export function createRuntime30GutenbergMirrorCurlArguments(sourceUrl,outputPath,maxBytes){

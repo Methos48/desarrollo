@@ -114,6 +114,7 @@ jobs:
           RUNTIME30_CHECKPOINT_CACHE_PATH: ${{ runner.temp }}/runtime30-checkpoint-cache/checkpoint-bundle.enc.json
           RUNTIME30_FORCE_NEURAL_RETRAIN: ${{ inputs.force_neural_retrain || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') }}
           RUNTIME30_FORCE_FULL_RETRAIN: ${{ inputs.force_full_retrain || (github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN')) }}
+          RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true"
         # Use the default 24k per base language on automatic main pushes (720k sampled code points total). This preserves the 4k training floor after a whole-work holdout even when an approved work temporarily fails to download. Larger 60k/120k passes remain available by manual dispatch.
         # Project Gutenberg is validated from its mirrored text header plus the single cached Brazil statute proof; do not scrape human-only item pages.
         # Source acquisition now uses the official Project Gutenberg mirror while the original ebook pages remain the rights proof.

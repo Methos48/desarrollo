@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
@@ -30,6 +30,31 @@ test("a requested full retrain must execute all three training engines",()=>{
     engineTrainingExecuted:{statistical:true,neural:true,specialist:false}
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
   assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
+});
+
+test("new training requires complete 30-language independent pre/post non-regression",()=>{
+  const rows=RUNTIME30_BASE_LANGUAGE_TAGS.map(languageTag=>({languageTag,before:1,after:1,delta:0,trend:"unchanged"}));
+  const metric=meanDelta=>({languagesCompared:30,meanDelta,improvedLanguages:0,degradedLanguages:0,unchangedLanguages:30,perLanguage:rows});
+  const training={trainingExecuted:true,prePostHoldoutEvaluation:{
+   statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:{correctTop1:metric(0),correctTop3:metric(0)}},
+   neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:{meanNegativeLogLikelihood:metric(0),nextCodePointTop1Accuracy:metric(0)}}
+  }};
+  assert.equal(assertRuntime30PrePostNonRegression(training,true),true);
+  assert.equal(assertRuntime30PrePostNonRegression({...training,trainingExecuted:false},true),true,
+   "unchanged checkpoint reuse is not fresh learning");
+  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
+   ...training.prePostHoldoutEvaluation,statistical:{...training.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
+  }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
+   ...training.prePostHoldoutEvaluation,neural:{...training.prePostHoldoutEvaluation.neural,comparisons:{
+    ...training.prePostHoldoutEvaluation.neural.comparisons,meanNegativeLogLikelihood:metric(0.01)
+   }}
+  }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
+   ...training.prePostHoldoutEvaluation,statistical:{...training.prePostHoldoutEvaluation.statistical,comparisons:{
+    ...training.prePostHoldoutEvaluation.statistical.comparisons,correctTop1:metric(-0.01)
+   }}
+  }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
 });
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
