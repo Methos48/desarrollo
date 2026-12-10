@@ -115,3 +115,24 @@ The latest acquisition run validated 135/156 sources and quarantined 21 Project 
 ## Corrected baseline-aware holdout ordering
 
 The previous selector applied base-locale preference before excluding previously learned works. For Romanian, this hid newly acquired Gutenberg sources behind the already-trained Common Voice base-locale source. The selector now excludes prior-checkpoint sources across the entire language first, then prefers a base-locale source among the unseen works. It falls back to old sources only when no unseen work exists and reports baseline compatibility separately.
+
+
+## Estado de recuperación y reentrenamiento — 2026-12-10 09:27 UTC
+
+### Correcciones confirmadas en el código
+
+- La validación de la prueba jurídica de Lei 9.610/1998 corrige los escapes de expresión regular. Mantiene los requisitos de identificar la ley, el artículo 41, el término de 70 años y la referencia al fallecimiento.
+- Si un espejo oficial de Gutenberg devuelve un archivo con cabecera ausente o metadatos de otra obra, ese payload se rechaza y el adaptador continúa con los endpoints HTTPS oficiales fijados. El contenido sigue obligado a coincidir con título, autor, idioma, ID y aviso de redistribución; una respuesta incorrecta nunca entra al entrenamiento.
+- La puerta del ciclo privado exige contadores positivos de nuevos registros estadísticos, ejemplos neuronales o documentos especialista para cualquier motor que se marque como ejecutado. Un ciclo de reutilización sin delta ya no puede reportarse como aprendizaje nuevo.
+- Los holdouts independientes se seleccionan evitando, cuando existe alternativa, obras que ya estaban presentes en el checkpoint anterior. La línea base solo se declara comparable si cubre los 30 idiomas.
+
+### Estado de CI y entrenamiento al registrar esta actualización
+
+- La allowlist vigente mantiene 156 IDs de fuente para los 30 idiomas base; no se añadieron permisos ni se amplió la lista durante la reparación.
+- La auditoría de registro, el build TypeScript y las suites paralelas de registro/cobertura e integración morfosintáctica-semántica ya habían pasado en el commit de recuperación previo.
+- Se ejecutaron suites de motores con 207/207 pruebas aprobadas en la revisión inmediatamente anterior. Posteriormente se añadieron guardas para bloquear ciclos sin aprendizaje y pruebas de recuperación de espejos; la suite completa del HEAD final aún debe confirmar todas esas adiciones.
+- La adquisición anterior alcanzó varias fuentes de árabe, bengalí, checo, danés, alemán y griego con hashes SHA-256 registrados, pero abortó ante un archivo Gutenberg danés cuyo encabezado no coincidía. Esos bytes quedaron rechazados y no se atribuyen a entrenamiento aceptado.
+- El siguiente evento de entrenamiento se fuerza a reconstruir estadístico, neuronal y especialista desde las versiones vigentes de las fuentes aprobadas. Hasta que se publique el resumen final con indicadores de ejecución de motores, deltas positivos, evaluación pre/post y persistencia cifrada verificada, no se declara un nuevo entrenamiento completado ni una mejora de calidad.
+- El fallback de almacenamiento remoto sigue sujeto a verificación independiente: AES-256-GCM y round-trip cifrado no prueban que el almacén privado remoto haya aceptado el checkpoint.
+
+No se asigna porcentaje global de competencia lingüística: la adquisición, el entrenamiento, la evaluación por idioma/variante y la mejora de capacidad tienen denominadores diferentes y todavía no existe un resultado completo de este ciclo que permita combinarlos.
