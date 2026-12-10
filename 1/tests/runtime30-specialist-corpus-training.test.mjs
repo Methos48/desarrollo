@@ -299,3 +299,53 @@ test("learns hashed prefix, internal and suffix subword candidates across indepe
   assert.ok(morphology.features.every(feature=>Object.keys(feature).sort().join(",")==="documentSupport,keyHash,occurrences,sourceSupport"),
     "serialized subword features must expose hashes and support counts, never literal subword text");
 });
+
+test("subword extraction executes across all 30 base-language scripts without claiming linguistic gold",()=>{
+  const samples=[
+    ["en","Running language patterns preserve context."],
+    ["zh","语言结构和语境影响理解。文字形式随上下文变化！"],
+    ["es","Las palabras cambian de forma según el contexto."],
+    ["fr","Les formes des mots changent selon le contexte."],
+    ["de","Wortformen verändern sich je nach Zusammenhang."],
+    ["ru","Формы слов меняются в зависимости от контекста."],
+    ["ja","言葉の形は文脈によって変化します。"],
+    ["pt","As formas das palavras mudam conforme o contexto."],
+    ["it","Le forme delle parole cambiano secondo il contesto."],
+    ["ar","تتغير أشكال الكلمات بحسب السياق والمعنى."],
+    ["ko","문맥에 따라 단어의 형태와 의미가 달라집니다."],
+    ["nl","Woordvormen veranderen afhankelijk van de context."],
+    ["hi","संदर्भ के अनुसार शब्दों के रूप बदलते हैं।"],
+    ["bn","প্রসঙ্গ অনুযায়ী শব্দের রূপ বদলে যায়।"],
+    ["ur","سیاق کے مطابق الفاظ کی شکل بدلتی ہے۔"],
+    ["tr","Sözcüklerin biçimleri bağlama göre değişir."],
+    ["pl","Formy wyrazów zmieniają się zależnie od kontekstu."],
+    ["sv","Ordformer förändras beroende på sammanhanget."],
+    ["fa","شکل واژه‌ها با توجه به بافت تغییر می‌کند."],
+    ["id","Bentuk kata berubah sesuai dengan konteks."],
+    ["vi","Hình thái từ thay đổi tùy theo ngữ cảnh."],
+    ["el","Οι μορφές των λέξεων αλλάζουν ανάλογα με τα συμφραζόμενα."],
+    ["he","צורות המילים משתנות בהתאם להקשר."],
+    ["uk","Форми слів змінюються залежно від контексту."],
+    ["ro","Formele cuvintelor se schimbă în funcție de context."],
+    ["cs","Tvary slov se mění podle kontextu."],
+    ["th","รูปคำเปลี่ยนไปตามบริบทและความหมาย"],
+    ["da","Ordformer ændres afhængigt af sammenhængen."],
+    ["no","Ordformer endres etter sammenhengen."],
+    ["ta","சூழலுக்கு ஏற்ப சொற்களின் வடிவம் மாறும்."]
+  ];
+  assert.equal(samples.length,30);
+  const result=trainRuntime30SpecialistCorpusProfiles(samples.map(([languageTag,text])=>({
+    sourceId:"subword-script-fixture-"+languageTag,languageTag,text
+  })));
+  assert.equal(result.languagesTrained,30);
+  for(const language of result.languages){
+    const morphology=language.layers.morphology;
+    assert.ok(morphology.observations>0,language.languageTag);
+    assert.ok(morphology.features.length>0,language.languageTag);
+    assert.ok(morphology.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)),language.languageTag);
+    assert.equal(language.layers.syntax.features.length>0,true,language.languageTag);
+  }
+  assert.equal(result.privacy.literalFeaturesStored,false);
+  assert.equal(result.privacy.rawTextStored,false);
+  // These synthetic script fixtures validate code paths only, not comprehension or accuracy.
+});
