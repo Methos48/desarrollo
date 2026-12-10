@@ -528,6 +528,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    let text;
    try{text=new TextDecoder("utf-8",{fatal:true}).decode(rsyncFile.bytes);}
    catch{fail("Official Project Gutenberg rsync text is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+   let rsyncHeaderValid=true;
    try {
     verifyRuntime30GutenbergTextHeader(source,text);
    } catch (error) {
@@ -535,6 +536,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     // Reject those bytes and continue through the separately pinned HTTPS mirrors;
     // never train on the mismatched payload.
     if (error?.code !== "SOURCE_METADATA_MISMATCH") throw error;
+    rsyncHeaderValid=false;
     deps.onProgress?.(Object.freeze({
      event:"gutenberg-rsync-content-rejected",
      sourceId:source.sourceId,
@@ -543,7 +545,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
      fallback:"pinned-official-https-mirrors"
     }));
    }
-   if (verifyRuntime30GutenbergTextHeader(source,text)) {
+   if (rsyncHeaderValid) {
     deps.onProgress?.(Object.freeze({event:"gutenberg-rsync-acquisition-completed",sourceId:source.sourceId,mirror:rsyncFile.mirror,filename:rsyncFile.filename}));
     return {bytes:rsyncFile.bytes,text,sourceUrl:rsyncFile.sourceUrl,acquisitionRoute:rsyncFile.acquisitionRoute};
    }
