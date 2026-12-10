@@ -49,10 +49,12 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
-const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
-// Full retraining profile: 600k Unicode code points, 8,192 base vocabulary entries,
-// and three epochs. The holdout remains a separate 60k-code-point diagnostic plus
-// one complete source work per language excluded from every training engine.
+const NEURAL_INITIAL_CODE_POINT_BUDGET=300_000;
+// Fast full-retraining profile: 300k Unicode code points balanced across the 30 base
+// languages (10k each when all are represented), 8,192 vocabulary entries and three
+// epochs. Statistical/specialist engines still consume the complete approved training
+// partition; the neural holdout remains separate and one complete work per language
+// is excluded from every engine when at least two works are available.
 // This improves script coverage but remains a next-codepoint model, not semantic comprehension.
 const NEURAL_MAX_VOCABULARY=8192;
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
