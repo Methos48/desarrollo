@@ -53,7 +53,7 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
     statisticalRecordsAddedThisCycle:0,neuralTrainingExamplesAddedThisCycle:0,
     specialistTrainingDocumentsUsedThisCycle:0
-  },true),{code:"NO_NEW_LEARNING_APPLIED"});
+  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
     statisticalRecordsAddedThisCycle:0
