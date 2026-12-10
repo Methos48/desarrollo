@@ -572,13 +572,18 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    try {
     verifyRuntime30GutenbergTextHeader(source,candidateFile.text);
    } catch (error) {
-    if (error?.code !== "SOURCE_METADATA_MISMATCH") throw error;
-    lastMetadataMismatch=error;
+    // A live mirror can return a truncated/malformed body at a valid pinned URL.
+    // Reject that candidate, try the next official mirror and revalidate its exact
+    // work metadata; rights and unrelated validation failures remain fatal.
+    const validationCode=error?.code;
+    if (!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(validationCode)) throw error;
+    if (validationCode==="SOURCE_METADATA_MISMATCH") lastMetadataMismatch=error;
+    else lastFormatInvalid=error;
     deps.onProgress?.(Object.freeze({
      event:"gutenberg-https-mirror-content-rejected",
      sourceId:source.sourceId,
      mirror:candidate.mirror,
-     errorCode:"SOURCE_METADATA_MISMATCH"
+     errorCode:validationCode
     }));
     continue;
    }
