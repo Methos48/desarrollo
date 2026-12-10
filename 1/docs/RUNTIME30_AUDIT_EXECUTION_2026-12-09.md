@@ -32,6 +32,30 @@ La presencia de una ficha en el registro acredita autorización declarada y revi
 
 No se incorporaron al runtime código, modelos ni pesos neuronales de terceros.
 
+## Auditoría de variantes regionales — allowlist vigente
+
+El catálogo del proyecto contiene **30 idiomas base y 67 variantes**, para un total de 97 tags. Se compararon las etiquetas BCP 47 exactas de cada fuente del registro con las 67 variantes catalogadas:
+
+- **19/67 variantes (28,4%)** tienen al menos una fuente con tag exacto.
+- **48/67 variantes (71,6%)** no tienen todavía una fuente exacta en la allowlist.
+- Las 19 variantes con fuente exacta se distribuyen en 9 idiomas base; esto no significa que las otras 21 lenguas base carezcan de corpus, sino que sus fuentes actuales solo acreditan el tag base.
+
+| Idioma base | Variante exacta | Fuentes en allowlist |
+|---|---|---:|
+| Inglés | `en-US`, `en-GB`, `en-CA`, `en-AU` | 1, 1, 3, 2 |
+| Chino | `zh-Hans`, `zh-Hant`, `zh-CN` | 4, 4, 1 |
+| Español | `es-ES`, `es-MX` | 3, 3 |
+| Francés | `fr-FR`, `fr-CA` | 3, 2 |
+| Alemán | `de-DE`, `de-AT` | 3, 3 |
+| Portugués | `pt-BR`, `pt-PT` | 3, 3 |
+| Sueco | `sv-SE` | 1 |
+| Indonesio | `id-ID` | 1 |
+| Noruego | `nb-NO`, `nn-NO` | 1, 1 |
+
+**Regla de cómputo:** se cuentan solo etiquetas exactas del catálogo y de la fuente; los metadatos con nombres de idioma en texto (por ejemplo, `Danish`, `Greek` o `Romanian`) no se convierten en una variante regional sin una correspondencia BCP 47 explícita y validada. Tampoco se extrapola una fuente de `en` a `en-IN`, de `pt` a `pt-BR` ni del chino genérico a `zh-Hant-TW`.
+
+**Prioridad de expansión:** encontrar fuentes exact-tag con derechos verificables para las 48 variantes ausentes, registrar cada una en el proceso de revisión y ejecutar adquisición, integridad/hash, partición independiente y entrenamiento regional por tag. Hasta completar esos pasos, deben figurar como `no-exact-locale-source` o `locale-data-available-not-trained-separately`, no como entrenamiento regional finalizado.
+
 ## Causa raíz del ciclo fallido #342
 
 La ejecución #342 (`48456313336`) terminó en `failure`. Los logs registran:
