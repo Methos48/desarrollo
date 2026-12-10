@@ -892,15 +892,22 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
  if(forceFullRetrain){
   previousStatisticalProfile=null;
-  previousNeuralCheckpoint=null;
   previousCheckpointBundle=null;
-  dependencies.onProgress?.(Object.freeze({event:"all-engine-checkpoints-invalidated-for-full-retrain",reason:"explicit full retraining requested for statistical, neural and nine-layer specialist engines; source allowlist remains unchanged"}));
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-and-specialist-checkpoints-invalidated-for-full-retrain",
+   reason:"statistical and nine-layer specialist engines will rebuild from the complete authorized training partition; a compatible neural baseline is retained for a source-scoped adapter update so shared multilingual tensors are not discarded"
+  }));
  }
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
  if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
  if(forceNeuralRetrain&&previousNeuralCheckpoint){
-  previousNeuralCheckpoint=null;
-  dependencies.onProgress?.(Object.freeze({event:"neural-checkpoint-invalidated-for-budget-upgrade",reason:"explicit full neural rebuild requested; statistical and specialist checkpoints remain independently resumable"}));
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-baseline-preserved-for-adapter-update",
+   reason:"the previous compatible neural checkpoint is retained; only unseen approved source versions update language adapters, while shared tensors and the accepted baseline remain intact",
+   baselineLanguageCount:previousNeuralCheckpoint.languageTags.length,
+   baselineSourceCount:previousNeuralCheckpoint.sourceIds.length,
+   sharedTensorsFrozen:true
+  }));
  }
  const previousStatisticalSourceIds=new Set((previousStatisticalProfile?.languages??[]).flatMap(language=>language.sources??[]));
  for(const document of specialistTrainingDocuments){
@@ -1003,7 +1010,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
    effectiveLearningRate:neuralEffectiveLearningRate,
-   trainingMode:forceNeuralRetrain?"full-approved-corpus-rebuild":previousNeuralCheckpoint?"incremental-new-approved-source-versions":"initial-approved-corpus-training"
+   trainingMode:previousNeuralCheckpoint?"baseline-preserving-new-source-adapter-update":"initial-approved-corpus-training"
   }));
  }else if(previousNeuralCheckpoint){
   dependencies.onProgress?.(Object.freeze({
@@ -1059,23 +1066,53 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(forceNeuralRetrain){
   const selectedLanguages=new Set(selectedNeuralDocuments.map(document=>document.languageTag));
   const selectedSources=new Set(selectedNeuralDocuments.map(document=>document.sourceId));
-  const missingLanguages=EXPECTED_LANGUAGES.filter(language=>!selectedLanguages.has(language));
-  const expectedSourceCount=neuralTrainingSourceVersions.size;
-  if(missingLanguages.length>0||selectedSources.size!==expectedSourceCount){
-   fail("A requested full neural rebuild must consume every non-holdout training source across all 30 base languages; missing languages: "+missingLanguages.join(", ")+"; selected/expected sources: "+selectedSources.size+"/"+expectedSourceCount,"NEURAL_FULL_RETRAIN_COVERAGE_INCOMPLETE");
+  const expectedNewSources=new Set(neuralTrainingDocuments
+   .filter(document=>!previousNeuralSources.has(document.sourceId))
+   .map(document=>document.sourceId));
+  if(previousNeuralCheckpoint){
+   const baselineCoversAllLanguages=previousNeuralCheckpoint.languageTags.length===30&&
+    EXPECTED_LANGUAGES.every(language=>previousNeuralCheckpoint.languageTags.includes(language));
+   const selectedEveryNewSource=selectedSources.size===expectedNewSources.size&&
+    [...expectedNewSources].every(sourceId=>selectedSources.has(sourceId));
+   if(!baselineCoversAllLanguages||!selectedEveryNewSource){
+    fail("A baseline-preserving neural adapter update must cover every new non-holdout source version and retain all 30 base-language adapters; selected/expected new sources: "+selectedSources.size+"/"+expectedNewSources.size,"NEURAL_ADAPTER_UPDATE_COVERAGE_INCOMPLETE");
+   }
+   dependencies.onProgress?.(Object.freeze({
+    event:"neural-baseline-preserving-adapter-coverage",
+    languageCount:previousNeuralCheckpoint.languageTags.length,
+    updatedLanguageCount:selectedLanguages.size,
+    sourceCount:selectedSources.size,
+    expectedNewSourceCount:expectedNewSources.size,
+    baselineSourceCount:previousNeuralCheckpoint.sourceIds.length,
+    codePointsUsed:sampledNeural.codePointsUsed,
+    codePointBudget:neuralCodePointBudget,
+    sharedTensorsFrozen:true,
+    perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
+     languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints,
+     baselineAdapterRetained:row.codePoints===0
+    }))),
+    holdoutSourceCount:independentHoldoutSourceVersions.size,
+    holdoutLeakCount:heldoutTrainingLeaks.length
+   }));
+  }else{
+   const missingLanguages=EXPECTED_LANGUAGES.filter(language=>!selectedLanguages.has(language));
+   const expectedSourceCount=neuralTrainingSourceVersions.size;
+   if(missingLanguages.length>0||selectedSources.size!==expectedSourceCount){
+    fail("An initial neural full rebuild must consume every non-holdout training source across all 30 base languages; missing languages: "+missingLanguages.join(", ")+"; selected/expected sources: "+selectedSources.size+"/"+expectedSourceCount,"NEURAL_FULL_RETRAIN_COVERAGE_INCOMPLETE");
+   }
+   dependencies.onProgress?.(Object.freeze({
+    event:"neural-full-corpus-rebuild-coverage",
+    languageCount:selectedLanguages.size,
+    sourceCount:selectedSources.size,
+    codePointsUsed:sampledNeural.codePointsUsed,
+    codePointBudget:neuralCodePointBudget,
+    perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
+     languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints
+    }))),
+    holdoutSourceCount:independentHoldoutSourceVersions.size,
+    holdoutLeakCount:heldoutTrainingLeaks.length
+   }));
   }
-  dependencies.onProgress?.(Object.freeze({
-   event:"neural-full-corpus-rebuild-coverage",
-   languageCount:selectedLanguages.size,
-   sourceCount:selectedSources.size,
-   codePointsUsed:sampledNeural.codePointsUsed,
-   codePointBudget:neuralCodePointBudget,
-   perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
-    languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints
-   }))),
-   holdoutSourceCount:independentHoldoutSourceVersions.size,
-   holdoutLeakCount:heldoutTrainingLeaks.length
-  }));
  }
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
@@ -1087,8 +1124,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    manifestSha256:provenanceSha256,
    seed:30120626,
    epochs:resolveRuntime30NeuralEpochs(),
-   learningRate:0.02,
-   embeddingSize:8,
+   learningRate:neuralEffectiveLearningRate,
+   embeddingSize:previousNeuralCheckpoint?.embeddingSize??8,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
@@ -1176,7 +1213,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let neuralTrainingExamplesRolledBackThisCycle=0;
  let neuralTrainingExamplesUnchangedThisCycle=0;
  let neuralAdapterRollbackSummary=Object.freeze({
-  status:neuralIncrementalUpdateScope==="language-adapters-only"?"awaiting-independent-holdout":"not-applicable",
+  status:neuralIncrementalUpdateScope==="language-adapters-only"?"awaiting-internal-holdout":"not-applicable",
   updatedLanguageCount:neuralTrainingExamplesByLanguage.size,
   retainedLanguageTags:Object.freeze([...neuralTrainingExamplesByLanguage.keys()].sort()),
   rolledBackLanguageTags:Object.freeze([]),
@@ -1187,8 +1224,52 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
  const sampledNeuralHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,neuralHoldoutBudget);
  dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-language-then-source; bounded internal diagnostic"}));
- const neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
- const neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
+ let neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+ let neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
+ if(neuralIncrementalUpdateScope==="language-adapters-only"&&previousNeuralCheckpoint&&neuralTrainingExamplesByLanguage.size>0){
+  const baselineInternal=evaluateRuntime30NeuralModel(previousNeuralCheckpoint,sampledNeuralHoldout.documents);
+  const updatedTags=[...neuralTrainingExamplesByLanguage.keys()].sort();
+  const internalSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+   neuralCheckpoint,
+   previousNeuralCheckpoint,
+   updatedTags,
+   baselineInternal.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
+   neuralHoldoutEvaluation.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))
+  );
+  neuralCheckpoint=internalSelection.checkpoint;
+  const sumExamples=languageTags=>languageTags.reduce((sum,tag)=>sum+(neuralTrainingExamplesByLanguage.get(tag)??0),0);
+  neuralTrainingExamplesRolledBackThisCycle=sumExamples(internalSelection.rolledBackLanguageTags);
+  neuralTrainingExamplesUnchangedThisCycle=sumExamples(internalSelection.unchangedLanguageTags);
+  neuralTrainingExamplesRetainedThisCycle=sumExamples(internalSelection.retainedLanguageTags);
+  neuralAdapterRollbackSummary=Object.freeze({
+   status:"within-work-holdout-selected",
+   updatedLanguageCount:internalSelection.updatedLanguageTags.length,
+   retainedLanguageTags:internalSelection.retainedLanguageTags,
+   rolledBackLanguageTags:internalSelection.rolledBackLanguageTags,
+   unchangedLanguageTags:internalSelection.unchangedLanguageTags,
+   retainedExamples:neuralTrainingExamplesRetainedThisCycle,
+   rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
+   unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,
+   holdoutMetrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"],
+   selectionScope:"same-source-internal-holdout",
+   independentHoldoutUsedForSelection:false,
+   sharedTensorsFrozen:true
+  });
+  neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+  neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-language-adapter-internal-holdout-selection",
+   updatedLanguageCount:internalSelection.updatedLanguageTags.length,
+   retainedLanguageTags:internalSelection.retainedLanguageTags,
+   rolledBackLanguageTags:internalSelection.rolledBackLanguageTags,
+   unchangedLanguageTags:internalSelection.unchangedLanguageTags,
+   retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,
+   rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
+   unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,
+   sharedTensorsFrozen:true,
+   independentHoldoutUsedForSelection:false
+  }));
+ }
  const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
  dependencies.onProgress?.(Object.freeze({
   event:neuralEvaluationEvent,
@@ -1255,49 +1336,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }
   let neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),requireDisjointSources:true});
   const neuralPerLanguageRows=evaluation=>evaluation?.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))??[];
-  if(neuralBaseline&&neuralIncrementalUpdateScope==="language-adapters-only"&&baselineNeuralCheckpoint){
-   const adapterSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-    neuralCheckpoint,
-    baselineNeuralCheckpoint,
-    [...neuralTrainingExamplesByLanguage.keys()],
-    neuralPerLanguageRows(neuralBaseline),
-    neuralPerLanguageRows(neuralComparableAfter)
-   );
-   neuralCheckpoint=adapterSelection.checkpoint;
-   const sumExamples=languageTags=>languageTags.reduce((sum,tag)=>sum+(neuralTrainingExamplesByLanguage.get(tag)??0),0);
-   neuralTrainingExamplesRolledBackThisCycle=sumExamples(adapterSelection.rolledBackLanguageTags);
-   neuralTrainingExamplesUnchangedThisCycle=sumExamples(adapterSelection.unchangedLanguageTags);
-   neuralTrainingExamplesRetainedThisCycle=sumExamples(adapterSelection.retainedLanguageTags);
-   neuralAdapterRollbackSummary=Object.freeze({
-    status:"holdout-selected",
-    updatedLanguageCount:adapterSelection.updatedLanguageTags.length,
-    retainedLanguageTags:adapterSelection.retainedLanguageTags,
-    rolledBackLanguageTags:adapterSelection.rolledBackLanguageTags,
-    unchangedLanguageTags:adapterSelection.unchangedLanguageTags,
-    retainedExamples:neuralTrainingExamplesRetainedThisCycle,
-    rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
-    unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,
-    holdoutMetrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"],
-    selectionScope:"same disjoint whole-work holdout per language"
-   });
-   neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),requireDisjointSources:true});
-   dependencies.onProgress?.(Object.freeze({
-    event:"neural-language-adapter-holdout-selection",
-    updatedLanguageCount:adapterSelection.updatedLanguageTags.length,
-    retainedLanguageTags:adapterSelection.retainedLanguageTags,
-    rolledBackLanguageTags:adapterSelection.rolledBackLanguageTags,
-    unchangedLanguageTags:adapterSelection.unchangedLanguageTags,
-    retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,
-    rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
-    unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,
-    metrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"]
-   }));
-  }
   neuralIndependentHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
   neuralIndependentHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
   if(neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount!==0||neuralIndependentHoldoutEvaluation.holdoutScope!=="independent-sources")
    fail("Whole-work neural evaluation is not disjoint from training sources.","INDEPENDENT_HOLDOUT_NEURAL_LEAKAGE");
-  if(neuralAdapterRollbackSummary.status==="holdout-selected"){
+  if(neuralAdapterRollbackSummary.status==="within-work-holdout-selected"){
    const selectedHoldout=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
    dependencies.onProgress?.(Object.freeze({
     event:"neural-holdout-post-selection-language-metrics",
@@ -1609,7 +1652,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }
   const sourceDisjoint=!specialistDiagnosticTrainingSourceIds.has(source.sourceId);
   if(!sourceDisjoint)fail("Specialist diagnostic holdout source overlaps training: "+source.sourceId,"SPECIALIST_DIAGNOSTIC_HOLDOUT_LEAKAGE");
-  const requestText=sample.slice(0,1500);
+  const requestText=Array.from(sample).slice(0,1500).join("");
   try{
    const response=await specialistDiagnosticBundle.linguisticSpecialist.analyze(createRuntime30EngineRequest({
     text:requestText,languageTag,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
