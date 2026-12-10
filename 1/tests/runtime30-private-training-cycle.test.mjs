@@ -39,10 +39,15 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
     statisticalRecordsAddedThisCycle:120,
     neuralTrainingExamplesAddedThisCycle:2400,
+    neuralTrainingExamplesRetainedThisCycle:2100,
+    neuralTrainingExamplesRolledBackThisCycle:300,
     specialistTrainingDocumentsUsedThisCycle:30
   };
   assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
   assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,neuralTrainingExamplesRetainedThisCycle:0
+  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,trainingExecuted:false,worksTrainedThisCycle:0,
     engineTrainingExecuted:{statistical:false,neural:false,specialist:false},

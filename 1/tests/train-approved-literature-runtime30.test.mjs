@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,selectRuntime30IndependentHoldoutSources,selectRuntime30NeuralAdaptersWithoutRegression,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -998,6 +998,49 @@ test("rejects identical normalized samples across different works of the same la
  }),{code:"SOURCE_DUPLICATE_SAMPLE"});
 });
 
+
+test("incremental neural adapter selection rolls back only languages whose independent holdout regresses",()=>{
+ const baseline={
+  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es","fr"],vocabulary:["a","b"],
+  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
+  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
+ };
+ const candidate={...baseline,sourceIds:["approved-en","approved-es","approved-fr"],languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
+ const before=[
+  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
+  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
+  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
+ ];
+ const after=[
+  {languageTag:"en",meanNegativeLogLikelihood:2.1,nextCodePointTop1Accuracy:0.21},
+  {languageTag:"es",meanNegativeLogLikelihood:2.9,nextCodePointTop1Accuracy:0.29},
+  {languageTag:"fr",meanNegativeLogLikelihood:3.8,nextCodePointTop1Accuracy:0.42}
+ ];
+ const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en","es","fr"],before,after);
+ assert.deepEqual(selected.rolledBackLanguageTags,["en","es"]);
+ assert.deepEqual(selected.retainedLanguageTags,["fr"]);
+ assert.deepEqual(selected.unchangedLanguageTags,[]);
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2));
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),candidate.languageEmbeddings.slice(4,6));
+ for(const key of ["embeddings","positionEmbeddings","outputWeights","outputBias"]){
+  assert.deepEqual(selected.checkpoint[key],baseline[key]);
+ }
+});
+
+test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
+ const baseline={
+  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es"],vocabulary:["a"],languageEmbeddings:[0.1,0.2,0.3,0.4],
+  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6],outputBias:[7]
+ };
+ const candidate={...baseline,languageEmbeddings:[0.2,0.3,0.4,0.5]};
+ const rows=["en","es"].map(languageTag=>({languageTag,meanNegativeLogLikelihood:1,nextCodePointTop1Accuracy:0.5}));
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],rows,rows.slice(0,1)),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,outputBias:[7,8]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,languageEmbeddings:[0.2,0.3,0.8,0.9]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+});
 
 test("pre/post holdout comparison reports balanced per-language improvements and regressions",()=>{
  const before=[

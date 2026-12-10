@@ -177,3 +177,21 @@ La ejecución `48524956928` terminó fallando antes de arrancar los motores: 148
 La corrección trata los bytes no UTF-8 como un candidato de transporte inválido, no como contenido autorizado: rechaza la réplica de rsync y prueba ODU, Waterloo y PGLAF por HTTPS, en ese orden. Un espejo HTTPS que responde con bytes no UTF-8 también se rechaza y el adaptador continúa al siguiente. Si los tres espejos oficiales proporcionan contenido con codificación inválida, la obra concluye como `SOURCE_FORMAT_INVALID` y queda en cuarentena; el lote puede continuar con el resto de las fuentes. No se aceptan esos bytes ni se sustituyen por texto de catálogo.
 
 Se añadieron regresiones para: (1) rsync no UTF-8 seguido de ODU correcto para la obra danesa exacta #24486; (2) ODU HTTPS no UTF-8 seguido de Waterloo válido; (3) los tres espejos HTTPS no UTF-8, que deben terminar en `SOURCE_FORMAT_INVALID`. Los controles de título, autor, idioma, número de ebook y aviso de licencia se mantienen sin cambios. Los errores de derechos, integridad, host no autorizado y cancelación siguen siendo fatales cuando corresponda.
+
+
+## Fallback de último recurso a la URL de texto canónica fijada en allowlist — 2026-12-10
+
+Después de los tres espejos oficiales, la adquisición Gutenberg intenta ahora la URL de texto `source.sourceUrl` ya fijada por la entrada exacta de la allowlist. Solo se usa HTTPS con host permitido; no se solicita la ficha de catálogo. El texto directo sigue obligado a pasar UTF-8 estricto, cabecera exacta (título, autor, idioma, ID) y aviso de redistribución antes de aceptar cualquier byte.
+
+Se incluyen dos pruebas: *Don Quijote* (#2000) se recupera desde la URL canónica propietaria después de 404 en ODU, Waterloo y PGLAF; *Voyage au Centre de la Terre* (#4791) verifica la ruta alternativa `/ebooks/4791.txt.utf-8` y su redirección HTTPS dentro del mismo host permitido. El registro de 156 fuentes y sus permisos no cambia.
+
+
+## Resultado real de entrenamiento y selección de adaptadores — 2026-12-10
+
+La ejecución `48527059800` completó la adquisición de las 156/156 fuentes de la allowlist en los 30 idiomas y ejecutó los tres motores. El motor estadístico incorporó 1.524 registros. El motor neuronal llegó a 375.256 ejemplos acumulados (6 épocas, vocabulario de 3.885 y 256 negativos por ejemplo); el especialista entrenó 1.512 documentos en las nueve capas. La actualización neuronal incremental usó `language-adapters-only` con tasa efectiva 0,005.
+
+La evaluación estadística independiente pasó de 28/30 a 29/30 aciertos top-1 (top-3 se mantuvo en 30/30). En la evaluación neuronal comparable (3.130 ejemplos), la media de NLL mejoró de 4,24299 a 4,23331 y la precisión top-1 de 0,15041 a 0,15137; aun así, aparecieron regresiones por idioma: NLL en da/el/fr/it y precisión top-1 en da/el/fr/sv. La puerta pre/post rechazó el candidato; no se aceptó ni persistió checkpoint nuevo. Esos contadores describen entrenamiento procesado, no aprendizaje aceptado.
+
+Se implementa selección de adaptadores con el mismo holdout independiente por idioma: tras proponer un adaptador nuevo, se compara con el checkpoint anterior en NLL y precisión top-1. Si cualquiera empeora, solo ese vector adaptador se restaura; los otros idiomas mantienen los cambios que no retroceden. La selección verifica que embeddings, posiciones, pesos y sesgos compartidos no se muevan y que los adaptadores sin documentos nuevos permanezcan idénticos. Se registran ejemplos procesados, retenidos, revertidos y sin cambio. La puerta de nuevo aprendizaje usa únicamente ejemplos retenidos; si todos los adaptadores se revierten o no cambian, rechaza el ciclo como ausencia de nuevo aprendizaje.
+
+También se incorpora como última ruta la URL HTTPS de texto directo ya fijada para cada obra Gutenberg en la allowlist, tras ODU/Waterloo/PGLAF, manteniendo comprobaciones UTF-8, obra exacta y licencia. No se añaden fuentes ni se cambian derechos.

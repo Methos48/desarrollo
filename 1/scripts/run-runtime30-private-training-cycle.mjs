@@ -62,7 +62,9 @@ export function assertRuntime30NewLearningApplied(training, required) {
   const engines = training?.engineTrainingExecuted;
   const counts = {
     statistical: training?.statisticalRecordsAddedThisCycle,
-    neural: training?.neuralTrainingExamplesAddedThisCycle,
+    neural: Number.isSafeInteger(training?.neuralTrainingExamplesRetainedThisCycle)
+      ? training.neuralTrainingExamplesRetainedThisCycle
+      : training?.neuralTrainingExamplesAddedThisCycle,
     specialist: training?.specialistTrainingDocumentsUsedThisCycle,
   };
   if (engines && typeof engines === "object") {
@@ -351,6 +353,10 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       trainingSourceCount: training.trainingSourceCount ?? 0,
       statisticalRecordsAddedThisCycle: training.statisticalRecordsAddedThisCycle ?? 0,
       neuralTrainingExamplesAddedThisCycle: training.neuralTrainingExamplesAddedThisCycle ?? 0,
+      neuralTrainingExamplesRetainedThisCycle: training.neuralTrainingExamplesRetainedThisCycle ?? training.neuralTrainingExamplesAddedThisCycle ?? 0,
+      neuralTrainingExamplesRolledBackThisCycle: training.neuralTrainingExamplesRolledBackThisCycle ?? 0,
+      neuralTrainingExamplesUnchangedThisCycle: training.neuralTrainingExamplesUnchangedThisCycle ?? 0,
+      neuralAdapterRollbackSummary: training.neuralAdapterRollbackSummary ?? null,
       specialistTrainingDocumentsUsedThisCycle: training.specialistTrainingDocumentsUsedThisCycle ?? 0,
       engineTrainingExecuted: training.engineTrainingExecuted ?? {},
       newLearningRequired: requireNewLearning,

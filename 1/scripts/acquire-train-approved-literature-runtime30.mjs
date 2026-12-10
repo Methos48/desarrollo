@@ -585,12 +585,16 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  const candidates=[
   {mirror:"odu",url:resolveRuntime30GutenbergMirrorUrl(source),route:"project-gutenberg-odu-official-mirror"},
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
-  {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"}
+  {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"},
+  // Last resort: the exact owner-pinned direct text file from this allowlist entry.
+  // This is not the catalog page; all normal HTTPS, UTF-8, header and rights checks remain.
+  {mirror:"owner-pinned-source",url:source.sourceUrl,route:"project-gutenberg-owner-pinned-source-text",canonicalSource:true}
  ];
  let file=null,sourceUrl=null,acquisitionRoute=null;
  for(const candidate of candidates){
+  const progressPrefix=candidate.canonicalSource?"gutenberg-canonical-source":"gutenberg-https-mirror";
   try{
-   deps.onProgress?.(Object.freeze({event:"gutenberg-https-mirror-started",sourceId:source.sourceId,mirror:candidate.mirror}));
+   deps.onProgress?.(Object.freeze({event:progressPrefix+"-started",sourceId:source.sourceId,mirror:candidate.mirror}));
    const candidateFile=await gutenbergMirrorRequestQueue("https:"+new URL(candidate.url).hostname,()=>getText(
     candidate.url,source.sourceId+" official "+candidate.mirror+" mirror fallback",12*1024*1024,boundedRetry
    ));
@@ -604,7 +608,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     if(validationCode==="SOURCE_METADATA_MISMATCH")lastMetadataMismatch=error;
     else lastFormatInvalid=error;
     deps.onProgress?.(Object.freeze({
-     event:"gutenberg-https-mirror-content-rejected",
+     event:progressPrefix+"-content-rejected",
      sourceId:source.sourceId,
      mirror:candidate.mirror,
      errorCode:validationCode
@@ -625,7 +629,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
      {code:"SOURCE_FORMAT_INVALID"}
     );
     deps.onProgress?.(Object.freeze({
-     event:"gutenberg-https-mirror-content-rejected",
+     event:progressPrefix+"-content-rejected",
      sourceId:source.sourceId,
      mirror:candidate.mirror,
      errorCode:"SOURCE_FORMAT_INVALID",
@@ -637,7 +641,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    lastRetryableError=error;
    if(acquisitionFallbackReason===undefined)acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
    deps.onProgress?.(Object.freeze({
-    event:"gutenberg-https-mirror-failed",
+    event:progressPrefix+"-failed",
     sourceId:source.sourceId,
     mirror:candidate.mirror,
     errorCode:String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED")

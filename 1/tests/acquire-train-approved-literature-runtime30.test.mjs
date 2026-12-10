@@ -310,6 +310,107 @@ test("Project Gutenberg rejects stale rsync metadata and falls back to the pinne
  });
 });
 
+test("Project Gutenberg uses the exact allowlisted canonical Don Quijote text after all mirrors fail",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-es-don-quijote-2000");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: December 1, 1999 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK DON QUIJOTE ***",
+  "",
+  "Authorized canonical-text fixture."
+ ].join("\n");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(url===source.sourceUrl){
+    const bytes=new TextEncoder().encode(header);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.ok(events.some(event=>event.event==="gutenberg-canonical-source-started"&&event.mirror==="owner-pinned-source"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg follows only the allowlisted redirect of the pinned direct-text URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-fr-voyage-centre-terre-4791");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: December 1, 2003 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK VOYAGE AU CENTRE DE LA TERRE ***",
+  "",
+  "Authorized canonical-text fixture."
+ ].join("\n");
+ const calls=[];
+ const canonical="https://www.gutenberg.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async(url,options)=>{
+   calls.push({url,redirect:options.redirect});
+   if(url===source.sourceUrl)return {ok:false,status:302,url,headers:{get:()=>canonical}};
+   if(url===canonical){
+    const bytes=new TextEncoder().encode(header);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  }
+ });
+ assert.deepEqual(calls,[
+  {url:resolveRuntime30GutenbergMirrorUrl(source),redirect:"manual"},
+  {url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),redirect:"manual"},
+  {url:resolveRuntime30GutenbergFallbackMirrorUrl(source),redirect:"manual"},
+  {url:source.sourceUrl,redirect:"manual"},
+  {url:canonical,redirect:"manual"}
+ ]);
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
 test("Project Gutenberg falls back from ODU to the official Waterloo mirror and revalidates the exact work",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
  assert.ok(source);
