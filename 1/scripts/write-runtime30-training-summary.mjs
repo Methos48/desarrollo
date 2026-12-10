@@ -116,12 +116,14 @@ export function renderRuntime30TrainingSummary(result) {
   const prePost = isRecord(result.prePostHoldoutEvaluation) ? result.prePostHoldoutEvaluation : null;
   const statDelta = prePost?.statistical?.comparisons?.correctTop1;
   const neuralDelta = prePost?.neural?.comparisons?.meanNegativeLogLikelihood;
-  const statPrePostText = prePost?.statistical?.status === "comparable" && isRecord(statDelta)
+  const statPrePostText = prePost?.statistical?.status === "comparable" && isRecord(statDelta) &&
+      typeof statDelta.meanBefore === "number" && typeof statDelta.meanAfter === "number"
     ? percent(statDelta.meanBefore) + " → " + percent(statDelta.meanAfter) +
       " (macro Top-1; " + fmt(statDelta.improvedLanguages) + " idiomas mejoran, " +
       fmt(statDelta.degradedLanguages) + " empeoran)"
     : "No comparable: " + String(prePost?.statistical?.baselineUnavailableReason ?? "línea base ausente");
-  const neuralPrePostText = prePost?.neural?.status === "comparable" && isRecord(neuralDelta)
+  const neuralPrePostText = prePost?.neural?.status === "comparable" && isRecord(neuralDelta) &&
+      typeof neuralDelta.meanBefore === "number" && typeof neuralDelta.meanAfter === "number"
     ? neuralDelta.meanBefore.toFixed(4) + " → " + neuralDelta.meanAfter.toFixed(4) +
       " (macro NLL; menor es mejor; " + fmt(neuralDelta.improvedLanguages) + " idiomas mejoran, " +
       fmt(neuralDelta.degradedLanguages) + " empeoran)"
