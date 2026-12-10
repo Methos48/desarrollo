@@ -891,6 +891,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&specialistSchemaUnchanged&&specialistSourceLedgerUnchanged;
  let specialistTrainingMode;
  let specialistTrainingDocumentsUsedThisCycle=0;
+ let specialistTrainingSourceIdsThisCycle=new Set();
  let specialistDuplicateSegmentsSkipped=0;
  let specialistCorpusCheckpointPromise;
  if(sourceLedgerUnchanged){
@@ -900,6 +901,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
   specialistTrainingDocumentsUsedThisCycle=deduplicated.documents.length;
+  // Retain source IDs only; document text is released after worker completion.
+  // This lets the report count specialist schema-migration rebuilds accurately.
+  specialistTrainingSourceIdsThisCycle=new Set(deduplicated.documents.map(document=>document.sourceId));
   specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining",parallelWith:"neural-training"}));
   specialistCorpusCheckpointPromise=trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents).then(checkpoint=>{
@@ -1563,7 +1567,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   for(const bucket of accumulator.languages.values())for(const sourceId of bucket.sources)newlyTrainedSourceIds.add(sourceId);
  }
  if(engineTrainingExecuted.neural)for(const document of unseenNeuralDocuments)newlyTrainedSourceIds.add(document.sourceId);
- if(engineTrainingExecuted.specialist)for(const document of specialistTrainingDocuments)newlyTrainedSourceIds.add(document.sourceId);
+ if(engineTrainingExecuted.specialist)for(const sourceId of specialistTrainingSourceIdsThisCycle)newlyTrainedSourceIds.add(sourceId);
  const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
