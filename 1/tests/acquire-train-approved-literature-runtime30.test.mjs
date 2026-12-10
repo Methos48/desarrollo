@@ -570,11 +570,8 @@ test("Project Gutenberg uses only pinned mirrors and the exact allowlisted direc
   source.sourceUrl
  ]);
  assert.ok(calls.every(url=>allowed.has(url)),"no unpinned or catalog URL may be requested");
- assert.ok(calls.every(url=>{
-  const parsed=new URL(url);
-  return parsed.protocol==="https:"&&
-    !(parsed.hostname==="www.gutenberg.org"&&/^\\/ebooks\\/\\d+\\/?$/u.test(parsed.pathname));
- }));
+ assert.ok(calls.every(url=>new URL(url).pathname!=="/ebooks/"+source.ebookId),
+  "the human-facing catalog page must never be requested");
 });
 
 test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes rights or identity checks",async()=>{

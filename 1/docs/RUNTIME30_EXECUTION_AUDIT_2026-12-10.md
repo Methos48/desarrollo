@@ -200,3 +200,8 @@ También se incorpora como última ruta la URL HTTPS de texto directo ya fijada 
 ## Corrección de regresiones del CI tras introducir selector neuronal y URL canónica — 2026-12-10
 
 El CI del commit `21e1ccf` no inició adquisición ni entrenamiento. Falló durante las pruebas previas: el test importaba un nombre anterior del selector neuronal, y tres pruebas Gutenberg aún esperaban solo tres rutas tras añadir la cuarta ruta directa de texto. Se mueve el selector puro a `1/scripts/runtime30-neural-adapter-selection.mjs`, importado por el entrenador y las pruebas desde una ruta explícita compartida. Las pruebas de adquisición ahora esperan la URL exacta `source.sourceUrl` de la allowlist tras los tres espejos y verifican que no se soliciten páginas de catálogo ni destinos no fijados.
+
+
+## Ajuste de una expresión de prueba Gutenberg — 2026-12-10
+
+El siguiente CI cargó correctamente el módulo selector compartido, pero la prueba de exclusión de páginas de catálogo contenía escapes duplicados en una expresión regular y Node la rechazó al analizar el archivo. Se reemplaza por una comprobación directa del pathname exacto `/ebooks/{ebookId}`; la prueba también verifica que cada URL solicitada pertenezca a los tres mirrors fijados o a `source.sourceUrl`. No cambia el comportamiento de adquisición.
