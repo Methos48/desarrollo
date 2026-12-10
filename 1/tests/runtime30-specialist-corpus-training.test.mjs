@@ -304,7 +304,7 @@ test("learns hashed prefix, internal and suffix subword candidates across indepe
   assert.ok(morphology.subwordObservations>0);
   assert.ok(morphology.storedSubwordFeatureCount>=3);
   assert.ok(morphology.retainedSubwordFeatureCount>0);
-  assert.ok(morphology.retainedSubwordFeatureCount<=morphology.retainedSubwordFeatureCount+0);
+  assert.ok(morphology.retainedSubwordFeatureCount<=Math.min(256,morphology.storedSubwordFeatureCount));
   assert.ok(morphology.features.every(feature=>Object.keys(feature).sort().join(",")==="documentSupport,keyHash,occurrences,sourceSupport"),
     "serialized subword features must expose hashes and support counts, never literal subword text");
 });
