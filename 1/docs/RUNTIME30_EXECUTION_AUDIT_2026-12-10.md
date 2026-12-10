@@ -392,3 +392,12 @@ En el último sondeo documentado:
 - guardado de cache cifrada y comprobación final de ausencia de texto plano: pendientes.
 
 La allowlist mantiene 156 fuentes autorizadas y 30 idiomas base. En el último sondeo aún no se había publicado un informe terminal para esta nueva dimensión; no se atribuye al candidato ninguna mejora, fuente entrenada ni checkpoint aceptado hasta que aparezcan sus métricas y hashes finales. 
+
+
+## Corrección del rechazo de calidad y ampliación de los datos — 10-12-2026
+
+La ejecución de entrenamiento #425 (`48604527494`) adquirió y validó **156/156** fuentes aprobadas, separó **126 obras de entrenamiento** y **30 obras completas de holdout independiente** (cobertura 30/30, sin solapamiento), y completó los tres motores. El candidato neuronal de 16 dimensiones no fue aceptado: en la comparación pre/post de siguiente punto Unicode, su NLL macro pasó de 4,27112 a 4,36434; 20 idiomas empeoraron NLL y 11 empeoraron Top-1. La puerta `PREPOST_QUALITY_GATE_FAILED` conservó el checkpoint anterior; no se guardó el candidato ni se relajó la puerta.
+
+La auditoría identificó que la comparación que decidía la aceptación usaba solo **1.500 puntos** en total, unos 50 ejemplos por idioma, aunque el holdout completo contenía 24.000 puntos. Se corrigió el cálculo para comparar hasta **6.000 puntos** (200 por idioma cuando los 30 están disponibles), con softmax exacta y el mismo conjunto para ambos checkpoints. El presupuesto neuronal se elevó de **600.000 a 900.000 puntos** equilibrados (hasta 30.000 por idioma), sin superar el límite vigente de 2.000.000 ejemplos del motor. La evaluación de holdout sigue excluida del entrenamiento y de la selección de adapters; la puerta de no-regresión por idioma permanece intacta.
+
+La siguiente ejecución deberá demostrar si la mayor exposición de corpus mejora la generalización en los 30 idiomas. Un mayor presupuesto y una comparación más estable no constituyen por sí mismos una mejora demostrada; la aceptación sigue dependiendo de métricas y persistencia cifrada verificadas.

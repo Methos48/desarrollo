@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -340,6 +340,14 @@ test("full neural rebuild upgrades latent capacity while incremental resume pres
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize("yes",8),{code:"INVALID_FORCE_FULL_RETRAIN"});
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize(true,1),{code:"INVALID_NEURAL_EMBEDDING_SIZE"});
 });
+test("balances a larger 900k neural budget and evaluates pre/post quality on a larger independent slice",()=>{
+ assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,900_000);
+ assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),6_000);
+ assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(12_000),3_000);
+ assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(800),800);
+ assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(0),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
+ assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(1.5),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
+});
 test("full engine rebuild switch is explicit and rejects ambiguous values",()=>{
  assert.equal(resolveRuntime30ForceFullRetrain("false"),false);
  assert.equal(resolveRuntime30ForceFullRetrain("0"),false);
@@ -536,6 +544,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(result.neuralTrainingCodePointsUsed>0);
  assert.ok(result.neuralTrainingExamples<=RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
  assert.equal(result.neuralTrainingCodePointBudget,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
+ assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared>0);
+ assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared<=6_000);
  assert.equal(result.neuralHoldoutCodePointBudget,24_000);
  assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
  assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);
