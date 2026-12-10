@@ -55,8 +55,8 @@ const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
 // one complete source work per language excluded from every training engine.
 // This improves script coverage but remains a next-codepoint model, not semantic comprehension.
 const NEURAL_MAX_VOCABULARY=8192;
-// For large vocabularies, each target updates its positive class plus 256
-// deterministic, uniformly sampled negative classes; held-out inference stays exact.
+// This full-retrain cycle supersedes the old full-softmax pass: each target updates
+// its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=60_000;
