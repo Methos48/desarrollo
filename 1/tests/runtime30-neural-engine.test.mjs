@@ -132,6 +132,35 @@ test("trains on approved documents and evaluates a disjoint holdout across all 3
   assert.equal(holdoutDocuments.some(document => checkpoint.sourceIds.includes(document.sourceId)), false);
 });
 
+test("permits explicit exact-source replay only for frozen-shared-tensor language-adapter calibration",()=>{
+ const baseline=trainRuntime30NeuralModel(docs,options);
+ assert.throws(()=>trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,incrementalUpdateScope:"language-adapters-only"
+ }),/cannot replay a source already recorded/);
+ assert.throws(()=>trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,incrementalUpdateScope:"all-parameters",
+  allowAuthorizedReplayForAdapterCalibration:true
+ }),/only permitted for adapter-only calibration/);
+ const calibrated=trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,incrementalUpdateScope:"language-adapters-only",
+  allowAuthorizedReplayForAdapterCalibration:true
+ });
+ assert.deepEqual(calibrated.sourceIds,baseline.sourceIds,"replay must not duplicate source provenance");
+ assert.equal(calibrated.training.examples,baseline.training.examples*2);
+ assert.deepEqual(calibrated.embeddings,baseline.embeddings);
+ assert.deepEqual(calibrated.positionEmbeddings,baseline.positionEmbeddings);
+ assert.deepEqual(calibrated.outputWeights,baseline.outputWeights);
+ assert.deepEqual(calibrated.outputBias,baseline.outputBias);
+ assert.equal(calibrated.epochs,baseline.epochs+1);
+ assert.throws(()=>trainRuntime30NeuralModel([
+  {sourceId:"source-new",languageTag:"en",text:"new approved work"}
+ ],{
+  ...options,authorizedSourceIds:new Set(["source-new"]),epochs:1,
+  initialCheckpoint:baseline,incrementalUpdateScope:"language-adapters-only",
+  allowAuthorizedReplayForAdapterCalibration:true
+ }),/only replay sources already recorded/);
+});
+
 test("trains a deterministic own neural checkpoint and lowers its training loss", () => {
   const first = trainRuntime30NeuralModel(docs, options);
   const second = trainRuntime30NeuralModel(docs, options);
