@@ -346,7 +346,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.neuralAdapterCalibrationSummary?.examplesProcessed,adapterCalibration.examplesProcessed);
  const specialistDiagnostics=progress.find(event=>event.event==="specialist-independent-source-diagnostics-completed");
  assert.ok(specialistDiagnostics,"specialist diagnostics must run on every acquired whole-work holdout");
- assert.equal(specialistDiagnostics.languagesEvaluated,30);
+ assert.equal(specialistDiagnostics.languagesEvaluated,30,JSON.stringify(
+  specialistDiagnostics.perLanguage.map(item=>({languageTag:item.languageTag,executionStatus:item.executionStatus,failureCode:item.failureCode}))
+ ));
  assert.equal(specialistDiagnostics.completeLanguageCoverage,true);
  assert.equal(specialistDiagnostics.sourceCount,30);
  assert.equal(specialistDiagnostics.trainingSourceOverlapCount,0);
@@ -360,9 +362,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(specialistDiagnostics.perLanguage.length,30);
  assert.equal(specialistDiagnostics.perLayer.length,9);
  assert.ok(specialistDiagnostics.perLanguage.every(item=>
+  item.executionStatus==="complete"&&item.probedCodePoints<=1500&&
   item.outcome==="inconclusive"&&item.goldValidation===false&&item.selectionEligible===false&&
   item.sourceDisjoint===true&&/^[a-f0-9]{64}$/u.test(item.inputSha256)&&
   SPECIALIST_DIAGNOSTIC_LAYER_NAMES.every(layer=>Object.hasOwn(item.layers,layer))));
+ assert.equal(progress.some(event=>event.event==="neural-language-adapter-holdout-selection"),false,
+  "independent whole-work holdout must never select language adapters");
  assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.languagesEvaluated,30);
  assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.trainingSourceOverlapCount,0);
  assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.goldValidation,false);
