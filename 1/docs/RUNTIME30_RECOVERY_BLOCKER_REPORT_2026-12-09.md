@@ -119,6 +119,10 @@ En la última inspección de esta intervención:
 
 El commit de la ejecución #336 incluye el marcador `RUNTIME30-RETRAIN-NEURAL`: cuando llegue al paso de entrenamiento, obliga a reconstruir el checkpoint neuronal a partir de la muestra balanceada de las fuentes vigentes, en lugar de reutilizarlo sin cambios. El motor estadístico conserva el checkpoint compatible y agrega únicamente las nuevas versiones de fuente que no estén ya registradas; el especialista reconstruye su checkpoint si su esquema/ledger ya no es compatible. Por tanto, los deltas estadístico y especialista deberán confirmarse en el reporte final del ciclo; el marcador neuronal por sí solo no acredita entrenamiento ni resultado.
 
+## Presupuesto de adquisición por defecto para ciclos automáticos
+
+La inspección encontró que el entrenador TypeScript ya establece `DEFAULT_MAX_CODE_POINTS=24000`, y que el suelo de entrenamiento es 4.000 puntos por idioma después de reservar la obra de holdout. El workflow sobrescribía accidentalmente ese valor con 60.000 en pushes automáticos, contradiciendo su comentario operativo. Se corrigió el workflow para usar **24.000 puntos por idioma** como valor automático por defecto, y mantener 60.000/120.000 como opciones de ejecución manual. Esto no reduce la allowlist ni omite la auditoría individual de las 156 entradas: el límite afecta al presupuesto de texto muestreado por idioma que llega a los motores después de la adquisición y validación. El total potencial de muestra de entrenamiento es así de hasta 720.000 puntos antes de los holdouts y límites específicos de cada motor, en vez de hasta 1.800.000 con el override anterior.
+
 **No hay todavía en este informe conteos de fuentes adquiridas, hashes de obras aceptadas, ejemplos neuronales nuevos, records estadísticos añadidos, documentos especialista entrenados, métricas pre/post ni SHA del checkpoint persistido.** Se completarán solo desde el resumen/log real de una ejecución que alcance esos pasos.
 
 ## Límites arquitectónicos y evaluación pendientes
