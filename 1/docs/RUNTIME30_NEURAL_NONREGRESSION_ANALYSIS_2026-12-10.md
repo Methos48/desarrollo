@@ -1,0 +1,69 @@
+# Análisis de no regresión neuronal — RUNTIME-30
+**Fecha:** 2026-12-10  
+**Rama:** `main`  
+**Ejecución evaluada:** [authorized training #48540864225](https://github.com/Methos48/desarrollo/actions/runs/48540864225)  
+**Verificación técnica del candidato:** [RUNTIME-30 verification #48540864325](https://github.com/Methos48/desarrollo/actions/runs/48540864325)
+
+## Resultado y decisión
+
+El ciclo adquirió y validó **156/156 fuentes**. La partición conservó **126 obras de entrenamiento y 30 obras completas de holdout independiente**, una por idioma base, sin fuga. Los tres motores se ejecutaron. Sin embargo, el checkpoint neuronal candidato fue **rechazado** por la puerta final de no regresión y no reemplazó el checkpoint aceptado anterior. Los artefactos de esa ejecución no se cuentan como persistencia durable.
+
+No se cambió el umbral de aceptación ni se utilizó el holdout independiente para calibrar adaptadores.
+
+## Métricas comparables de las 30 obras independientes
+
+### Motor estadístico
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| Top-1 | 96,6667 % | 96,6667 % | 0 pp |
+| Top-3 | 100 % | 100 % | 0 pp |
+| Margen medio top-1 | 1,79181557 | 2,18590213 | +0,39408657 |
+
+El top-1 y top-3 se mantuvieron; el margen mejoró en 30/30 idiomas. Es una métrica de clasificación ortográfica entre perfiles, no una medida de comprensión.
+
+### Motor neuronal
+
+Comparación sobre la misma muestra independiente: **1.470 ejemplos, 30 idiomas, 1.500 puntos de código de entrada acotados**.
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| NLL medio | 4,27112367 | 4,19128341 | -0,07984027 |
+| Top-1 medio de siguiente punto de código | 14,7619 % | 16,0544 % | +1,2925 pp |
+
+El promedio mejoró, pero hubo regresiones individuales:
+
+- **NLL:** 15 idiomas mejoraron y 15 empeoraron. Regresiones: bengalí, alemán, griego, francés, hebreo, hindi, japonés, neerlandés, noruego, polaco, portugués, sueco, tailandés, turco y vietnamita.
+- **Top-1:** 12 idiomas mejoraron, 9 empeoraron y 9 quedaron iguales. Regresiones: árabe, alemán, hebreo, japonés, noruego, portugués, tamil, tailandés y vietnamita.
+
+La media favorable no compensa el daño por idioma. La puerta bloqueó correctamente el candidato.
+
+## Qué reveló la calibración anterior
+
+- Reconstrucción neuronal completa: 126 fuentes, 30 idiomas, 595.422 puntos de código, presupuesto 600.000, cuatro épocas.
+- Calibración posterior de adaptadores: 126 fuentes, 595.422 puntos de código y 593.910 ejemplos.
+- La selección de adaptadores sobre el holdout interno retuvo 11 idiomas y revirtió 19.
+- Aun después de esa selección interna, la evaluación sobre obras completas independientes mostró las regresiones indicadas. Esto evidencia que el pase de reconstrucción con tensores compartidos nuevos seguía degradando generalización en varios idiomas.
+
+## Corrección aplicada en `main`
+
+La estrategia de entrenamiento neuronal se cambió para un checkpoint anterior compatible:
+
+1. No se descarta el checkpoint neuronal aceptado solo porque se solicite reconstruir los motores estadístico y especialista.
+2. Se detectan las versiones de fuente realmente nuevas respecto del ledger neuronal. Solo esas fuentes autorizadas alimentan el pase incremental.
+3. Ese pase actualiza únicamente los adaptadores de idioma. Los embeddings compartidos, embeddings posicionales, pesos de salida y sesgos permanecen congelados.
+4. La tasa de aprendizaje efectiva calculada para el estado del checkpoint se pasa realmente al entrenador; ya no queda reemplazada por un `0.02` fijo.
+5. La selección/reversión por idioma usa exclusivamente fragmentos internos retenidos de las obras de entrenamiento. El código ya no selecciona adaptadores usando la evaluación de obras completas.
+6. Las 30 obras completas independientes se usan después, una sola vez por ciclo, para comparar el candidato ya seleccionado contra el baseline. Cualquier regresión mantiene el candidato rechazado.
+
+El motor estadístico y el especialista pueden reconstruirse desde el corpus autorizado mientras la red neuronal conserva su base compartida estable. Si no existe un checkpoint neuronal compatible, el primer entrenamiento sigue siendo un rebuild completo sujeto a la misma evaluación independiente.
+
+## Límites y estado
+
+- Este cambio reduce el riesgo de olvido catastrófico; **no garantiza** que la próxima actualización pase el holdout. La decisión depende de las métricas obtenidas en el próximo ciclo.
+- El predictor neuronal sigue siendo de siguiente punto de código Unicode con ventana de contexto 8. No se presenta como comprensión semántica general.
+- El especialista mantiene nueve capas, pero sus señales corpus-distribucionales y los diagnósticos de ejecución no son exactitud gold.
+- Las 48 variantes regionales sin fuente exacta siguen fuera de la cobertura regional. La cobertura del idioma base no se transfiere a una variante.
+- No se asigna porcentaje global de competencia lingüística.
+
+**Regla de aceptación:** solo un candidato con cobertura comparable de 30/30 y sin regresiones por idioma podrá reemplazar el checkpoint aceptado anterior.
