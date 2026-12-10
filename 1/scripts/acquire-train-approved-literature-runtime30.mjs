@@ -529,7 +529,7 @@ function isRetryableGutenbergEndpointError(error){
 /** Acquire from registered official HTTPS mirrors; never scrape the human-facing catalog site. */
 export async function fetchRuntime30GutenbergSource(source,deps={}){
  assertApprovedTestValidationSource(source);
- let lastRetryableError=null,lastMetadataMismatch=null,lastFormatInvalid=null;
+ let lastRetryableError=null,lastMetadataMismatch=null,lastFormatInvalid=null,lastLicenseError=null;
  let acquisitionFallbackReason;
  if(deps.enableOfficialRsyncFallback!==false){
   const rsyncFile=await fetchRuntime30GutenbergRsyncSource(source,deps);
@@ -560,9 +560,10 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     }catch(error){
      // Exact-ID files may still contain stale metadata or malformed content.
      // Reject only this candidate; never relax title, author, language, ID or rights.
-     if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(error?.code))throw error;
+     if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID","SOURCE_LICENSE_UNVERIFIED"].includes(error?.code))throw error;
      rsyncHeaderValid=false;
      if(error.code==="SOURCE_METADATA_MISMATCH")lastMetadataMismatch=error;
+     else if(error.code==="SOURCE_LICENSE_UNVERIFIED")lastLicenseError=error;
      else lastFormatInvalid=error;
      deps.onProgress?.(Object.freeze({
       event:"gutenberg-rsync-content-rejected",
@@ -604,8 +605,9 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     // A valid HTTPS response can still contain truncated/wrong work data.
     // Reject only the candidate and try the next pinned official mirror.
     const validationCode=error?.code;
-    if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID"].includes(validationCode))throw error;
+    if(!["SOURCE_METADATA_MISMATCH","SOURCE_FORMAT_INVALID","SOURCE_LICENSE_UNVERIFIED"].includes(validationCode))throw error;
     if(validationCode==="SOURCE_METADATA_MISMATCH")lastMetadataMismatch=error;
+    else if(validationCode==="SOURCE_LICENSE_UNVERIFIED")lastLicenseError=error;
     else lastFormatInvalid=error;
     deps.onProgress?.(Object.freeze({
      event:progressPrefix+"-content-rejected",
@@ -648,7 +650,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    }));
   }
  }
- if(!file)throw lastMetadataMismatch??lastFormatInvalid??lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ if(!file)throw lastLicenseError??lastMetadataMismatch??lastFormatInvalid??lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  // The selected mirror was validated against the exact authorized work above.
  return {...file,sourceUrl,acquisitionRoute,...(acquisitionFallbackReason===undefined?{}:{acquisitionFallbackReason})};
 }

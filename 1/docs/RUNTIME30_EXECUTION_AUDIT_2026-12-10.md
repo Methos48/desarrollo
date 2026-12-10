@@ -205,3 +205,8 @@ El CI del commit `21e1ccf` no inició adquisición ni entrenamiento. Falló dura
 ## Ajuste de una expresión de prueba Gutenberg — 2026-12-10
 
 El siguiente CI cargó correctamente el módulo selector compartido, pero la prueba de exclusión de páginas de catálogo contenía escapes duplicados en una expresión regular y Node la rechazó al analizar el archivo. Se reemplaza por una comprobación directa del pathname exacto `/ebooks/{ebookId}`; la prueba también verifica que cada URL solicitada pertenezca a los tres mirrors fijados o a `source.sourceUrl`. No cambia el comportamiento de adquisición.
+
+
+## Rechazo de copias Gutenberg sin aviso de redistribución y fallback seguro — 2026-12-10
+
+El ciclo `48531253700` adquirió y validó 151 fuentes; se detuvo al recibir `SOURCE_LICENSE_UNVERIFIED` para la réplica rsync de `project-gutenberg-ro-poezii-35323` (*Poezii*, eBook #35323). La réplica tenía campos de obra correctos pero carecía del aviso de redistribución. La ficha canónica del eBook confirma copyright de dominio público en EE. UU. y el texto canónico directo contiene el aviso de Project Gutenberg. Se rechaza la copia rsync incompleta y se continúa por los espejos HTTPS y la URL canónica exacta de la allowlist. Una copia solo puede aceptarse si conserva el aviso completo. Si ninguna lo contiene, `SOURCE_LICENSE_UNVERIFIED` sigue siendo fatal y la obra no entra al corpus.

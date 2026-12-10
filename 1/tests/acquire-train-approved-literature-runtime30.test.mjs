@@ -311,6 +311,118 @@ test("Project Gutenberg rejects stale rsync metadata and falls back to the pinne
  });
 });
 
+test("Project Gutenberg rejects an rsync copy without the rights notice and accepts only a verified canonical text fallback",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-poezii-35323");
+ assert.ok(source);
+ const withoutRights=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***",
+  "",
+  "This mirror copy intentionally omits the redistribution notice."
+ ].join("\n");
+ const canonical=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org. If you are not located in the United States,",
+  "you will have to check the laws of the country where you are located",
+  "before using this eBook.",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***",
+  "",
+  "Verified canonical work text."
+ ].join("\n");
+ const rsyncMirrors=[],httpsCalls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   rsyncMirrors.push(request.mirror);
+   if(request.mirror!=="pglaf"){
+    throw Object.assign(new Error("temporary rsync outage"),{code:"ETIMEDOUT"});
+   }
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(withoutRights)};
+  },
+  fetchImpl:async url=>{
+   httpsCalls.push(url);
+   if(url===source.sourceUrl){
+    const bytes=new TextEncoder().encode(canonical);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(rsyncMirrors,["ibiblio","mirrorservice","pglaf"]);
+ assert.deepEqual(httpsCalls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.ok(events.some(event=>event.event==="gutenberg-rsync-content-rejected"&&
+  event.errorCode==="SOURCE_LICENSE_UNVERIFIED"&&event.mirror==="pglaf"));
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg remains blocked when every pinned copy omits the redistribution notice",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-poezii-35323");
+ assert.ok(source);
+ const withoutRights=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***"
+ ].join("\n");
+ const calls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   if(request.mirror!=="pglaf")throw Object.assign(new Error("temporary rsync outage"),{code:"ETIMEDOUT"});
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(withoutRights)};
+  },
+  fetchImpl:async url=>{
+   calls.push(url);
+   const bytes=new TextEncoder().encode(withoutRights);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+});
+
 test("Project Gutenberg uses the exact allowlisted canonical Don Quijote text after all mirrors fail",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-es-don-quijote-2000");
  assert.ok(source);
