@@ -47,6 +47,36 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
   return true;
 }
 
+/**
+ * Prevent a successful acquisition/verification run from being reported as a
+ * learning cycle when every engine simply reuses an unchanged checkpoint.
+ * Each engine marked as executed must also report a positive update count.
+ */
+export function assertRuntime30NewLearningApplied(training, required) {
+  if (required !== true) return true;
+  const engines = training?.engineTrainingExecuted;
+  const counts = {
+    statistical: training?.statisticalRecordsAddedThisCycle,
+    neural: training?.neuralTrainingExamplesAddedThisCycle,
+    specialist: training?.specialistTrainingDocumentsUsedThisCycle,
+  };
+  if (training?.trainingExecuted !== true ||
+      !Number.isSafeInteger(training?.worksTrainedThisCycle) ||
+      training.worksTrainedThisCycle < 1 ||
+      !engines || typeof engines !== "object" ||
+      !Object.values(engines).some(value => value === true) ||
+      !Object.entries(counts).some(([engine, count]) => engines[engine] === true &&
+        Number.isSafeInteger(count) && count > 0)) {
+    fail("The cycle acquired or verified data but applied no measurable new learning; unchanged checkpoints cannot be reported as a successful training cycle.", "NO_NEW_LEARNING_APPLIED");
+  }
+  for (const [engine, count] of Object.entries(counts)) {
+    if (engines[engine] === true && (!Number.isSafeInteger(count) || count < 1)) {
+      fail("Engine " + engine + " was marked as trained without a positive update count.", "ENGINE_UPDATE_COUNT_MISSING");
+    }
+  }
+  return true;
+}
+
 export function assertRuntime30PrePostNonRegression(training, required) {
   if (required !== true || training?.trainingExecuted !== true) return true;
   const evaluation = training?.prePostHoldoutEvaluation;
@@ -275,6 +305,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
 
     const trainingEnv = { ...env, [KEY_ENV]: config.encodedKey };
     const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
+    const requireNewLearning = trainingEnv.RUNTIME30_REQUIRE_NEW_LEARNING === "true" ||
+      trainingEnv.RUNTIME30_REQUIRE_NEW_LEARNING === "1";
+    assertRuntime30NewLearningApplied(training, requireNewLearning);
     const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
     const requirePrePostNonRegression = trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "true" ||
@@ -301,6 +334,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       neuralTrainingExamplesAddedThisCycle: training.neuralTrainingExamplesAddedThisCycle ?? 0,
       specialistTrainingDocumentsUsedThisCycle: training.specialistTrainingDocumentsUsedThisCycle ?? 0,
       engineTrainingExecuted: training.engineTrainingExecuted ?? {},
+      newLearningRequired: requireNewLearning,
       newLearningApplied: training.trainingExecuted === true &&
         (training.worksTrainedThisCycle ?? 0) > 0 &&
         ((training.statisticalRecordsAddedThisCycle ?? 0) > 0 ||

@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
@@ -30,6 +30,37 @@ test("a requested full retrain must execute all three training engines",()=>{
     engineTrainingExecuted:{statistical:true,neural:true,specialist:false}
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
   assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
+});
+
+test("a required training cycle rejects checkpoint-only no-op runs and validates per-engine update counts",()=>{
+  const valid={
+    trainingExecuted:true,
+    worksTrainedThisCycle:30,
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+    statisticalRecordsAddedThisCycle:120,
+    neuralTrainingExamplesAddedThisCycle:2400,
+    specialistTrainingDocumentsUsedThisCycle:30
+  };
+  assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
+  assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,trainingExecuted:false,worksTrainedThisCycle:0,
+    engineTrainingExecuted:{statistical:false,neural:false,specialist:false},
+    statisticalRecordsAddedThisCycle:0,neuralTrainingExamplesAddedThisCycle:0,
+    specialistTrainingDocumentsUsedThisCycle:0
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
+    statisticalRecordsAddedThisCycle:0,neuralTrainingExamplesAddedThisCycle:0,
+    specialistTrainingDocumentsUsedThisCycle:0
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
+    statisticalRecordsAddedThisCycle:0
+  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,worksTrainedThisCycle:0
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
 });
 
 test("new training requires complete 30-language independent pre/post non-regression",()=>{
