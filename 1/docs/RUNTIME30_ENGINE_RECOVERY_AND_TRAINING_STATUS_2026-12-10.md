@@ -101,3 +101,17 @@ El ciclo privado comprueba que haya 30 filas únicas, al menos una observación 
 
 
 El tokenizador subléxico del especialista usa `segmentExtendedGraphemes` con datos propios UAX #29 / Unicode 18.0.0. Los n-gramas, prefijos y sufijos se forman sobre grafemas completos, no sobre puntos de código aislados. Esto protege marcas combinantes, conectores índicos, Hangul y ZWJ, sin convertir la evidencia en segmentación morfológica gold.
+
+## Incidencia y corrección del ciclo #364 — 2026-12-10
+
+El entrenamiento privado #364 (`48520684318`, commit `339f135`) terminó en fallo después de la fase de adquisición. La auditoría, compilación, pruebas de motores/integración, herramientas OCR y ciclo de checkpoint cifrado habían pasado. La adquisición validó **154 de 156 obras autorizadas**, cubrió los **30 idiomas** y registró dos fallos de fuente: un timeout de red de Project Gutenberg en español y un contenido con metadatos incompatibles en una obra rumana. No se inició el entrenamiento de motores ni se publicó checkpoint; los pasos de persistencia y auditoría final quedaron omitidos por el fallo.
+
+La causa inmediata fue una discrepancia entre el clasificador de cuarentena del entrenador y la política del adaptador de adquisición: el adaptador ya rechazaba correctamente contenido Gutenberg malformado o perteneciente a otra obra y continuaba con los demás espejos, pero el entrenador solo aceptaba fallos HTTP/red/OCR como cuarentena válida. Al finalizar, rechazó el informe porque `SOURCE_METADATA_MISMATCH` no estaba permitido para una obra Gutenberg.
+
+Corrección aplicada en `1/scripts/train-approved-literature-runtime30.mjs`: se permite poner en cuarentena **solo** `SOURCE_FORMAT_INVALID` y `SOURCE_METADATA_MISMATCH` de fuentes `project-gutenberg`, después de agotar los espejos oficiales. No se relajan la allowlist, los derechos, la licencia por obra, los hashes, el idioma ni la procedencia; tampoco se extiende esta excepción a Common Voice u otros tipos de fuente. Se añadieron regresiones para ambos errores, para impedir que una misma fuente figure como adquirida y fallida y para rechazar estos códigos en otros tipos de fuente.
+
+Commits de corrección:
+- `88d2f32939f3f6a66c83ce6d4827ad4c6db780cc` — clasificador de cuarentena Gutenberg.
+- `6ab0869c3875e7a7e735a4224e9dd65df1c509ab` — pruebas de regresión.
+
+El siguiente ciclo debe confirmar las pruebas nuevas, volver a adquirir únicamente las fuentes aprobadas, entrenar los motores con holdout intacto y persistir el bundle cifrado. Hasta que ese ciclo termine correctamente, no se afirma aprendizaje nuevo ni mejora de métricas.
