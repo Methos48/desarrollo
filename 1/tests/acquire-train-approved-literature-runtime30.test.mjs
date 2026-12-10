@@ -353,8 +353,8 @@ test("Project Gutenberg never uses the human-facing main site after both officia
  assert.ok(calls.every(url=>["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
 });
 
-test("Project Gutenberg rejects malformed mirror payloads, tries the next official mirror, and never falls back on access denial",async()=>{
- const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes rights or identity checks",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-el-erga-poiimata-pez-34169");
  assert.ok(source);
  const header=[
   "The Project Gutenberg eBook of "+source.title,"",
@@ -363,33 +363,62 @@ test("Project Gutenberg rejects malformed mirror payloads, tries the next offici
   "whatsoever. You may copy it, give it away or re-use it under the terms",
   "of the Project Gutenberg License included with this eBook or online","",
   "Title: "+source.title,"","Author: "+source.author,"",
-  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]","",
+  "Release date: October 30, 2010 [eBook #"+source.ebookId+"]","",
   "Language: "+source.expectedLanguage,"",
   "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***","",
   "Authorized exact-work fixture."
  ].join("\n");
- let calls=[];
+ const calls=[],events=[];
  const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
    calls.push(url);
    const body=new URL(url).hostname==="mirror.cs.odu.edu"
-    ?"A malformed mirror response without the Gutenberg start marker.":header;
+    ?"Truncated mirror response without the Gutenberg start marker.":header;
    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(body).buffer};
-  }
+  },
+  onProgress:event=>events.push(event)
  });
- assert.equal(calls.length,2,"malformed content must trigger the next pinned official mirror");
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
  assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"&&
+  event.sourceId===source.sourceId&&event.mirror==="odu"&&event.errorCode==="SOURCE_FORMAT_INVALID"));
  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
   title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
  });
- calls=[];
+
+ const malformedCalls=[];
  await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
-   calls.push(url);
+   malformedCalls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode("Malformed body without authorized metadata.").buffer};
+  }
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ assert.deepEqual(malformedCalls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source)
+ ]);
+
+ let rightsCalls=0;
+ const invalidRightsHeader=header.replace("Project Gutenberg License","unverified redistribution notice");
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   rightsCalls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidRightsHeader).buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(rightsCalls,1,"rights failures must remain fatal, not be treated as mirror corruption");
+
+ let accessCalls=0;
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   accessCalls++;
    return {ok:false,status:403,url,headers:{get:()=>null}};
   }
  }),{code:"SOURCE_HTTP_403"});
- assert.equal(calls.length,1,"non-retryable access failures must not trigger fallback");
+ assert.equal(accessCalls,1,"non-retryable access failures must not trigger fallback");
 });
 
 test("mirrored Project Gutenberg text must prove pinned title, author, language, eBook ID and redistribution notice",()=>{
