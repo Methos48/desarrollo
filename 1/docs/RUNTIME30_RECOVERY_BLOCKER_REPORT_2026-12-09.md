@@ -160,3 +160,55 @@ El presupuesto predeterminado del workflow pasa a **36.000 puntos por idioma**, 
 La red/descarga de Gutenberg permanece separada de este ajuste: los mirrors se intentan con el adaptador limitado y la corrección de código evita repetir una segunda vez toda la cadena si ya se agotó. Las obras que no se puedan obtener siguen marcadas como fallidas; el nuevo presupuesto no inventa fuentes ni convierte fallos en contenido. El presupuesto neuronal sigue limitado a 300.000 puntos, y los holdouts neuronales a 24.000 por pasada con softmax exacta.
 
 **Estado:** se ha corregido el mínimo de muestras para el patrón de indisponibilidad observado y se añade una prueba que comprueba el cálculo con los conteos reales de la allowlist. Solo el siguiente ciclo podrá confirmar que las fuentes restantes bastan para entrenar los tres motores y crear el checkpoint cifrado.
+
+
+---
+
+## Auditoría y reparación de la ejecución #48527059800 — 2026-12-10
+
+**Repositorio:** `Methos48/desarrollo` · **rama:** `main` · **área:** `1/`  
+**Ejecución:** [RUNTIME-30 authorized corpus training #48527059800](https://github.com/Methos48/desarrollo/actions/runs/48527059800)  
+**Commit de entrenamiento:** `618123bb8db90bff379698fb4044dc4ccb74c814`  
+**Job:** `149084459239`
+
+### Resultado real del ciclo
+
+La auditoría del registro, el build, las pruebas de motores/checkpoints, la instalación de herramientas y la recuperación del checkpoint cifrado terminaron correctamente. La adquisición produjo **156/156 eventos de fuente adquirida y validada**, cada uno con SHA-256 de la fuente muestreada y su identidad allowlist. La partición separó **126 fuentes de entrenamiento** y **30 obras completas independientes de holdout**, una por cada idioma base; el informe del ciclo registró cero fugas entre conjuntos.
+
+Distribución de las 156 fuentes por idioma base: inglés 15; chino 9; español y portugués 8 cada uno; alemán, francés y sueco 7 cada uno; danés 6; japonés e italiano 6 y 5, respectivamente; y turco 2. El reparto no equivale a equilibrio de volumen. Los 156 registros contienen 32 declaraciones CC0-1.0, 123 declaraciones de dominio público de Estados Unidos y una de Indonesia. El dominio público declarado para una jurisdicción no se presenta como autorización mundial. No se amplió la allowlist, no se usó código/modelo/peso neuronal de terceros y los datos de Tatoeba permanecieron excluidos.
+
+Los motores llegaron a estas etapas:
+
+| Frente | Trabajo observado en #48527059800 |
+|---|---:|
+| Estadístico | 1.524 registros; perfil SHA-256 `072d04b976bb23803c0db51a2a58ced21d1569f4616313de86f49f12713aab23` |
+| Neuronal | 228 documentos, 19 fuentes nuevas, 92.621 puntos de código muestreados, 375.256 ejemplos, seis épocas acumuladas en el checkpoint |
+| Especialista | 1.512 documentos, 30 idiomas y las nueve capas; checkpoint SHA-256 `7df4f7ccdd2914374896abe47db14b0a8c11b41f7e76407f256a833b4251edd5` |
+| Variantes | 19 locales exactos en el perfil neuronal de variantes; no equivale a cobertura de las 67 variantes del catálogo |
+
+El presupuesto neuronal disponible era de 632.586 puntos, pero el conjunto incremental aportó solo 92.621. La causa no fue que el algoritmo descartara arbitrariamente 80% del corpus: el checkpoint anterior ya contenía las otras versiones de fuente, y el modo incremental seleccionó únicamente las 19 versiones nuevas. El ciclo actualizó solo los adaptadores lingüísticos y mantuvo congelados los tensores compartidos.
+
+### Evaluación independiente pre/post
+
+El conjunto de comparación neuronal fue la misma muestra de obras completas no utilizadas para el entrenamiento, con 3.162 puntos de código comparados y 30/30 idiomas. La evaluación independiente adicional utilizó 50.606 puntos de código y también cubrió los 30 idiomas.
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| Identificación estadística top-1 | 93,33 % | 96,67 % | +3,33 puntos porcentuales |
+| Identificación estadística top-3 | 100 % | 100 % | 0 |
+| Margen estadístico medio | 1,4373 | 1,7874 | +0,3502 |
+| Neural NLL media (menor es mejor) | 4,2430 | 4,2333 | -0,0097 |
+| Neural siguiente-punto top-1 | 15,04 % | 15,14 % | +0,10 puntos porcentuales |
+
+La evaluación estadística corrigió el ranking top-1 del chino; el noruego siguió confundido con el danés. El NLL neuronal mejoró de media, pero empeoró en danés, griego, francés e italiano. La precisión neuronal empeoró en danés, griego, francés y sueco. La matriz estadística de margen también perdió margen en danés, italiano, neerlandés y noruego.
+
+**Decisión correcta:** `PREPOST_QUALITY_GATE_FAILED`; el candidato fue rechazado. No se actualizó el checkpoint privado persistente ni se guardó una nueva caché aceptada. El informe de entrenamiento se creó en el espacio temporal, pero eso no equivale a persistencia durable. Tampoco se declara una mejora lingüística general a partir de identificación ortográfica o predicción de puntos de código.
+
+### Correcciones introducidas para el siguiente ciclo
+
+1. `6857d561d919b7e8d429fe6d2cea6a55c8c385d1` aumenta el presupuesto neuronal de reconstrucción de 300.000 a 600.000 puntos de código equilibrados y, cuando se solicita reconstrucción completa, exige cobertura efectiva de las 30 lenguas y de todas las fuentes de entrenamiento no reservadas para holdout. El nuevo evento `neural-full-corpus-rebuild-coverage` registra cifras por idioma, fuentes, puntos y separación del holdout. Una reconstrucción incompleta falla antes de entrenar y no se presenta como completa.
+2. `9dd2d6c2ae1fe514a5ee12dc9016bcdabfb80a3b` configura la ejecución manual para 120.000 puntos por idioma y reconstrucción completa de los tres motores por defecto; amplía a 110 minutos el paso de adquisición/entrenamiento. El marcador `RUNTIME30-FULL-RETRAIN-120K` activa el mismo presupuesto en un push de recuperación.
+3. El commit de recuperación siguiente debe contener `RUNTIME30-FULL-RETRAIN` y `RUNTIME30-RETRAIN-NEURAL`: así el workflow reconstruye estadístico, neuronal y especialista desde el conjunto exacto de fuentes vigentes. El checkpoint anterior se conserva como baseline de comparación y solo se reemplaza tras superar todos los gates, cifrado, verificación SHA-256 y lectura de vuelta.
+
+**Estado de estas correcciones:** código y workflow escritos en `main`; la verificación de CI y el nuevo ciclo completo deben confirmarse con el run de Actions que se dispara por el commit de recuperación. Hasta que ese run cierre, no se atribuyen cifras nuevas de entrenamiento ni se declara resuelto el bloqueo de calidad.
+
