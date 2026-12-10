@@ -171,6 +171,11 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
  if(item.languageBase!==source.languageBase)return false;
  if(typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:404|408|410|425|429|5\d\d)$/u.test(item.errorCode))return true;
  if(item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED")return true;
+ // A Gutenberg work whose every pinned official mirror returns malformed or
+ // wrong-work content is quarantined as a source-level data failure. This is
+ // not a rights bypass: allowlist, license, hash and language checks remain fatal.
+ if(source.sourceType==="project-gutenberg"&&
+    ["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(item.errorCode))return true;
  return item.errorCode==="SOURCE_OCR_TIMEOUT"&&
   source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
 }
