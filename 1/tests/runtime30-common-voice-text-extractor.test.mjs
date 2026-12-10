@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmod, mkdtemp, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { extractRuntime30CommonVoiceTextCandidate } from "../scripts/extract-runtime30-common-voice-text.mjs";
 
@@ -15,7 +15,7 @@ async function makeArchive(files) {
     await writeFile(target, text, "utf8");
   }
   const archive = root + ".tar.gz";
-  execFileSync("tar", ["-czf", archive, "-C", root, "."], {stdio:"ignore"});
+  execFileSync("tar", ["-czf", archive, "-C", dirname(root), basename(root)], {stdio:"ignore"});
   const bytes = await readFile(archive);
   return {root, archive, bytes, sha256:createHash("sha256").update(bytes).digest("hex")};
 }

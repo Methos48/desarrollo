@@ -110,33 +110,39 @@ async function listArchiveMembers(archivePath) {
   } catch {
     fail("The official archive could not be listed as a readable gzip tar.", "CV_ARCHIVE_INVALID");
   }
-  return stdout.split(/\r?\n/u).filter(Boolean);
+  return stdout.split(/\\r?\\n/u).filter(Boolean).map(raw => ({raw, normalized: normalizeArchiveMember(raw)})).filter(item => item.normalized !== null);
 }
 
-function validateMemberPath(member) {
-  if (member.startsWith("/") || member.includes("\\") ||
-      member.split("/").some(part => part === ".." || part === ".")) {
+function normalizeArchiveMember(member) {
+  if (typeof member !== "string" || member.includes("\\") || member.startsWith("/")) {
     fail("Archive contains an unsafe member path.", "CV_ARCHIVE_PATH_UNSAFE");
   }
+  let normalized = member;
+  while (normalized.startsWith("./")) normalized = normalized.slice(2);
+  if (normalized === "" || normalized === ".") return null;
+  if (normalized.split("/").some(part => part === ".." || part === ".")) {
+    fail("Archive contains an unsafe member path.", "CV_ARCHIVE_PATH_UNSAFE");
+  }
+  return normalized;
 }
 
 function selectExactMember(members, kind, locale) {
   const leaf = kind === "scripted"
     ? "validated_sentences.tsv"
     : "ss-corpus-" + locale + ".tsv";
-  const matches = members.filter(member => {
-    validateMemberPath(member);
-    const parts = member.split("/");
-    return basename(member) === leaf && parts.includes(locale);
+  const matches = members.filter(({normalized}) => {
+    const parts = normalized.split("/");
+    return basename(normalized) === leaf && parts.includes(locale);
   });
   if (matches.length !== 1) {
     fail("Archive must contain exactly one locale-matched " + leaf + "; found " + matches.length + ".", "CV_ARCHIVE_MEMBER_AMBIGUOUS");
   }
-  const member = matches[0];
-  if (kind === "scripted" && !member.includes("cv-corpus-27.0-")) {
+  const member = matches[0].raw;
+  const normalized = matches[0].normalized;
+  if (kind === "scripted" && !normalized.includes("cv-corpus-27.0-")) {
     fail("Scripted archive member does not identify the pinned Common Voice 27.0 release.", "CV_ARCHIVE_RELEASE_MISMATCH");
   }
-  if (kind === "spontaneous" && !member.includes("sps-corpus-5.0-")) {
+  if (kind === "spontaneous" && !normalized.includes("sps-corpus-5.0-")) {
     fail("Spontaneous archive member does not identify the pinned Common Voice 5.0 release.", "CV_ARCHIVE_RELEASE_MISMATCH");
   }
   return member;
