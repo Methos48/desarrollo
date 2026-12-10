@@ -21,6 +21,49 @@ El snapshot canónico disponible al inspeccionar el repositorio es:
 
 El paso de auditoría de fuentes del workflow de entrenamiento terminó correctamente en la ejecución #336. Esto verifica el registro y su política, no demuestra que las 156 fuentes hayan sido descargadas, que cada obra haya superado la revisión individual de derechos ni que todos sus bytes se hayan incorporado al entrenamiento. Los datos de Tatoeba del catálogo de referencia no forman parte de esta autorización de entrenamiento y permanecen fuera del flujo.
 
+### Distribución observada por idioma y variante
+
+El registro `authorized-literature-sources-v1.json` contiene exactamente 156 obras/colecciones, distribuidas así por `languageBase`:
+
+| Idioma base | Fuentes | Locales explícitos observados |
+|---|---:|---|
+| árabe | 4 | ar |
+| bengalí | 4 | bn |
+| checo | 3 | cs |
+| danés | 6 | da |
+| alemán | 7 | de, de-AT, de-DE |
+| griego | 5 | el |
+| inglés | 15 | en, en-AU, en-CA, en-GB, en-IE, en-IN, en-JM, en-NZ, en-US, en-ZA |
+| español | 8 | es, es-ES, es-MX |
+| persa | 4 | fa |
+| francés | 7 | fr, fr-CA, fr-FR |
+| hebreo | 4 | he |
+| hindi | 4 | hi |
+| indonesio | 3 | id, id-ID |
+| italiano | 5 | it |
+| japonés | 6 | ja |
+| coreano | 5 | ko |
+| neerlandés | 4 | nl |
+| noruego | 4 | no, nb-NO, nn-NO |
+| polaco | 4 | pl |
+| portugués | 8 | pt, pt-BR, pt-PT |
+| rumano | 4 | ro |
+| ruso | 4 | ru |
+| sueco | 7 | sv, sv-SE |
+| tamil | 4 | ta |
+| tailandés | 4 | th |
+| turco | 2 | tr |
+| ucraniano | 4 | uk |
+| urdu | 4 | ur |
+| vietnamita | 4 | vi |
+| chino mandarín | 9 | zh-CN, zh-Hans, zh-Hant |
+
+Las etiquetas `unknown` no se cuentan como variante regional. Los recuentos de fuentes no equivalen a volumen de texto, balance de ejemplos ni calidad lingüística. La allowlist presenta por tanto una distribución desigual (2 fuentes para turco frente a 15 para inglés), y solo nueve idiomas muestran variantes regionales identificadas explícitamente. La adquisición debe informar puntos de código, obras independientes y locales efectivos por idioma; no basta con sumar fuentes.
+
+### Distribución de derechos declarados
+
+En el campo `workLicense` de los 156 registros se observan **32 CC0-1.0**, **123 de dominio público declarado en Estados Unidos** (102 con la etiqueta "Public domain in the United States" y 21 "Public domain in the USA") y **1 de dominio público declarado en Indonesia**. El alcance territorial de dominio público es relevante: la etiqueta de dominio público de una jurisdicción no prueba automáticamente que la obra esté en dominio público en todos los países. El paso de auditoría debe conservar la jurisdicción y la prueba individual de cada obra; las 123 entradas estadounidenses no deben presentarse como licencias CC0 ni como dominio público mundial.
+
 ## Causa raíz de los ciclos que no llegaban al entrenamiento
 
 La inspección del workflow y de los registros de las ejecuciones anteriores mostró que el trabajo de entrenamiento está protegido por una secuencia de gates: auditoría de la allowlist, build, suite de motores/checkpoints, herramientas de adquisición, ciclo de checkpoint cifrado y solo después descarga/adquisición y entrenamiento. Cuando falla una prueba del grupo de motores, los pasos posteriores se omiten. En particular, las ejecuciones anteriores #333 y #334 no llegaron a adquirir corpus ni a guardar checkpoints nuevos.
