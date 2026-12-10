@@ -179,11 +179,12 @@ test("Project Gutenberg rejects stale rsync metadata and falls back to the pinne
   "",
   "Authorized exact-work fixture."
  ].join("\n");
+ const staleHeader=header.replace("Title: "+source.title,"Title: Stale unauthorized title");
  const events=[],calls=[];
  const payload=await fetchRuntime30GutenbergSource(source,{
   runtime30GutenbergRsyncImpl:async request=>{
    assert.equal(request.mirror,"ibiblio");
-   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode("A stale rsync payload with the wrong title and no authorized header.")};
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(staleHeader)};
   },
   fetchImpl:async url=>{
    calls.push(url);
