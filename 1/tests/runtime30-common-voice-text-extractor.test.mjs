@@ -20,6 +20,13 @@ async function makeArchive(files) {
   return {root, archive, bytes, sha256:createHash("sha256").update(bytes).digest("hex")};
 }
 
+async function privateOutputPath(t, label) {
+  const directory=await mkdtemp(join(tmpdir(),"runtime30-cv-private-"+label+"-"));
+  const output=join(directory,"candidate.jsonl");
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  return output;
+}
+
 async function cleanFixture(fixture) {
   await rm(fixture.root, {recursive:true,force:true});
   await rm(fixture.archive, {force:true});
@@ -37,7 +44,7 @@ test("extracts only currently used validated Scripted sentences and strips all n
     "cv-corpus-27.0-2026-09-11/zh-TW/clips/unused.mp3":"not extracted"
   });
   t.after(()=>cleanFixture(fixture));
-  const output=join(tmpdir(),"runtime30-cv-output-"+Date.now()+".jsonl");
+  const output=await privateOutputPath(t,"scripted");
   const result=await extractRuntime30CommonVoiceTextCandidate({
     archivePath:fixture.archive,expectedArchiveSha256:fixture.sha256,expectedArchiveBytes:fixture.bytes.length,
     outputPath:output,datasetId:"cv-zh-tw",locale:"zh-TW",languageBase:"zh",datasetKind:"scripted-v27"
@@ -78,7 +85,7 @@ test("extracts only clean train-split spontaneous transcriptions without speaker
     "sps-corpus-5.0-2026-09-11-el-CY/audios/clip.mp3":"not extracted"
   });
   t.after(()=>cleanFixture(fixture));
-  const output=join(tmpdir(),"runtime30-sps-output-"+Date.now()+".jsonl");
+  const output=await privateOutputPath(t,"spontaneous");
   const result=await extractRuntime30CommonVoiceTextCandidate({
     archivePath:fixture.archive,expectedArchiveSha256:fixture.sha256,expectedArchiveBytes:fixture.bytes.length,
     outputPath:output,datasetId:"cv-el-cy",locale:"el-CY",languageBase:"el",datasetKind:"spontaneous-v5",
@@ -106,7 +113,7 @@ test("rejects a mismatched archive hash before reading any corpus text",async t=
       "sentence_id\tsentence\tvariant\tsentence_domain\tsource\tis_used\tclips_count\ns1\t文本\tcmn-TW\tgeneral\tsource\ttrue\t1\n"
   });
   t.after(()=>cleanFixture(fixture));
-  const output=join(tmpdir(),"runtime30-cv-bad-hash-"+Date.now()+".jsonl");
+  const output=await privateOutputPath(t,"bad-hash");
   await assert.rejects(()=>extractRuntime30CommonVoiceTextCandidate({
     archivePath:fixture.archive,expectedArchiveSha256:"0".repeat(64),expectedArchiveBytes:fixture.bytes.length,
     outputPath:output,datasetId:"cv-zh-tw",locale:"zh-TW",languageBase:"zh",datasetKind:"scripted-v27"
@@ -120,12 +127,26 @@ test("rejects an archive whose locale does not match the requested locale",async
       "sentence_id\tsentence\tvariant\tsentence_domain\tsource\tis_used\tclips_count\ns1\t文本\tzh-HK\tgeneral\tsource\ttrue\t1\n"
   });
   t.after(()=>cleanFixture(fixture));
-  const output=join(tmpdir(),"runtime30-cv-locale-mismatch-"+Date.now()+".jsonl");
+  const output=await privateOutputPath(t,"locale-mismatch");
   await assert.rejects(()=>extractRuntime30CommonVoiceTextCandidate({
     archivePath:fixture.archive,expectedArchiveSha256:fixture.sha256,expectedArchiveBytes:fixture.bytes.length,
     outputPath:output,datasetId:"cv-zh-tw",locale:"zh-TW",languageBase:"zh",datasetKind:"scripted-v27"
   }),error=>error.code==="CV_ARCHIVE_MEMBER_AMBIGUOUS");
   await assert.rejects(()=>stat(output));
+});
+
+
+test("refuses a shared system temporary directory instead of changing its permissions",async t=>{
+  const fixture=await makeArchive({
+    "cv-corpus-27.0-2026-09-11/zh-TW/validated_sentences.tsv":
+      "sentence_id\\tsentence\\tvariant\\tsentence_domain\\tsource\\tis_used\\tclips_count\\ns1\\t文本\\tcmn-TW\\tgeneral\\tsource\\ttrue\\t1\\n"
+  });
+  t.after(()=>cleanFixture(fixture));
+  const output=join(tmpdir(),"runtime30-cv-shared-output-"+Date.now()+".jsonl");
+  await assert.rejects(()=>extractRuntime30CommonVoiceTextCandidate({
+    archivePath:fixture.archive,expectedArchiveSha256:fixture.sha256,expectedArchiveBytes:fixture.bytes.length,
+    outputPath:output,datasetId:"cv-zh-tw",locale:"zh-TW",languageBase:"zh",datasetKind:"scripted-v27"
+  }),error=>error.code==="CV_OUTPUT_DIRECTORY_NOT_PRIVATE");
 });
 
 test("refuses archives and extracted text inside the public Git working tree",async t=>{

@@ -286,10 +286,13 @@ async function ensurePrivateExternalPaths(archivePath, outputPath) {
   if (isWithin(PROJECT_ROOT, archiveReal)) fail("External archives must stay outside the Git working tree.", "CV_ARCHIVE_MUST_STAY_PRIVATE");
   const outputParent = dirname(resolve(outputPath));
   await mkdir(outputParent, { recursive: true, mode: 0o700 });
-  await chmod(outputParent, 0o700);
   const outputParentReal = await realpath(outputParent);
   const outputReal = resolve(outputParentReal, basename(outputPath));
   if (isWithin(PROJECT_ROOT, outputReal)) fail("Extracted text must stay outside the Git working tree.", "CV_OUTPUT_MUST_STAY_PRIVATE");
+  const outputParentStats = await stat(outputParentReal);
+  if (!outputParentStats.isDirectory() || (outputParentStats.mode & 0o077) !== 0) {
+    fail("The output directory must be private (owner-only permissions); the extractor will not chmod a shared directory.", "CV_OUTPUT_DIRECTORY_NOT_PRIVATE");
+  }
   return { archiveReal, archiveStats, outputReal };
 }
 
