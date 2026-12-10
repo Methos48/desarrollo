@@ -36,6 +36,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly negativeSamples?: number;
   /** Keep shared multilingual tensors frozen during incremental source updates to avoid cross-language forgetting. */
   readonly incrementalUpdateScope?: Runtime30NeuralIncrementalUpdateScope;
+  /** Explicitly permit replay of already-checkpointed source versions for a language-adapter-only calibration pass. */
+  readonly allowAuthorizedReplayForAdapterCalibration?: boolean;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
   readonly initialCheckpoint?: Runtime30NeuralCheckpoint;
   /** Optional cooperative cancellation for long training runs. */
@@ -105,7 +107,17 @@ export function trainRuntime30NeuralModel(
   const sourceIds = [...new Set(documents.map((document) => document.sourceId))].sort();
   if (sourceIds.some((id) => !options.authorizedSourceIds.has(id))) throw new Error("Training blocked: a source is not in the approved RUNTIME-30 allowlist.");
   const previousSourceIds = new Set(options.initialCheckpoint?.sourceIds ?? []);
-  if (sourceIds.some((id) => previousSourceIds.has(id))) {
+  const adapterCalibrationReplay = options.allowAuthorizedReplayForAdapterCalibration === true;
+  if (options.allowAuthorizedReplayForAdapterCalibration !== undefined &&
+      typeof options.allowAuthorizedReplayForAdapterCalibration !== "boolean") {
+    throw new Error("allowAuthorizedReplayForAdapterCalibration must be a boolean.");
+  }
+  if (adapterCalibrationReplay &&
+      (!options.initialCheckpoint || options.incrementalUpdateScope !== "language-adapters-only")) {
+    throw new Error("Authorized source replay is only permitted for adapter-only calibration from an existing checkpoint.");
+  }
+  if (sourceIds.some((id) => previousSourceIds.has(id)) &&
+      (!adapterCalibrationReplay || sourceIds.some((id) => !previousSourceIds.has(id)))) {
     throw new Error("Incremental neural training cannot replay a source already recorded in the checkpoint; use a new versioned source ID.");
   }
   if (documents.some((document) => {
