@@ -50,7 +50,7 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
-const NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
+export const RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET=600_000;
 // Accelerated full-retraining profile: up to 600k Unicode code points, balanced
 // equally across the 30 base languages (20k each when all are represented), with
 // the project-owned 8,192-entry vocabulary and three SGD epochs by default.
@@ -1018,7 +1018,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??NEURAL_MAX_VOCABULARY;
  const neuralComputeScale=NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
- const neuralInitialBudget=Math.max(1_200,Math.floor(NEURAL_INITIAL_CODE_POINT_BUDGET*neuralComputeScale));
+ const neuralInitialBudget=Math.max(1_200,Math.floor(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET*neuralComputeScale));
  const neuralCodePointBudget=previousNeuralCheckpoint
   ?Math.min(NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples,neuralInitialBudget)
   :neuralInitialBudget;
