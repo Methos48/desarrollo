@@ -136,3 +136,12 @@ La inspección encontró que el entrenador TypeScript ya establece `DEFAULT_MAX_
 ## Criterio para cerrar la reparación
 
 La reparación del bloqueo de validación solo se considerará confirmada cuando la suite completa del commit actual pase. La adquisición/aprendizaje solo se considerará efectivo cuando el ciclo informe fuentes descargadas y aceptadas con procedencia/licencia/hashes, deltas reales de los motores, evaluación comparable sin fuga, checkpoint cifrado cuyo SHA sobreviva a la lectura de vuelta y ausencia de material plano en el repositorio o artefactos públicos. La mejora de capacidad solo se declarará con cambios medibles en los conjuntos de evaluación independientes, sin ocultar regresiones por idioma o variante.
+
+
+## Diagnóstico de repetición de transportes Project Gutenberg — 2026-12-10
+
+La inspección de los logs de la ejecución #336 (interrumpida antes de finalizar el lote) encontró 12 obras Project Gutenberg con `SOURCE_NETWORK_RETRIES_EXHAUSTED`. En esas obras se registraron dos fallos por título: el adaptador ya había recorrido sus tres mirrors rsync, los endpoints HTTPS ODU/PGLAF y su fallback curl limitado; después, el pool repitió la cadena completa mediante un retry a nivel de fuente. En la telemetría observada, los tiempos acumulados por título fueron de aproximadamente 2 a 4 minutos, sin recuperación de esas obras en ese ciclo. La ejecución fue cancelada durante la adquisición y no se considera entrenamiento completado.
+
+Se modificó `mapSourcesWithConcurrency` para no repetir a nivel de fuente un error de red agotado de Project Gutenberg. Se conservan los tres mirrors rsync, ambos mirrors HTTPS, curl limitado, validación de ID/título/autor/idioma/derechos y el registro de la fuente en cuarentena cuando todos los transportes fallan. Las demás familias de fuentes mantienen el retry limitado existente. Se añadió una prueba que demuestra que una obra Gutenberg agotada ejecuta una sola vez el adaptador, registra el fallo y permite continuar con el lote.
+
+**Efecto esperado:** evita reejecutar una cadena completa de transporte ya agotada por cada libro inaccesible. El tiempo ahorrado real dependerá del número de libros que fallen en una ejecución futura; no se declara un porcentaje de aceleración medido. Este cambio no amplía la allowlist ni transforma fallos de red en obras adquiridas.

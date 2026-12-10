@@ -1004,6 +1004,22 @@ test("quarantines only Indonesian public-domain scan OCR timeouts and keeps othe
  assert.deepEqual(result.failures,[{sourceId:"id-scan-slow",languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"}]);
 });
 
+test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
+ const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
+ let attempts=0;
+ const result=await mapSourcesWithConcurrency(sources,1,async()=>{
+  attempts++;
+  throw Object.assign(new Error("all registered Gutenberg mirrors exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ });
+ assert.equal(attempts,1,"the Gutenberg adapter has already tried its bounded rsync/HTTPS/curl routes");
+ assert.deepEqual(result.results,[undefined]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"project-gutenberg-fr-fixture-1",
+  languageBase:"fr",
+  errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"
+ }]);
+});
+
 test("retries one transient source failure and accepts it only after a full successful acquisition",async()=>{
   const sources=[{sourceId:"source-recovered",languageBase:"da"}];
   let attempts=0;

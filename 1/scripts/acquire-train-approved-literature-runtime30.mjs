@@ -198,7 +198,13 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|5[0-9]{2})$/u.test(code);
-     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceRetries<maxSourceRetries){
+     // Project Gutenberg already exhausts three registered rsync mirrors, two
+     // official HTTPS mirrors and the bounded curl fallback inside its adapter.
+     // Replaying that entire transport chain at source level duplicated 2-4 minutes
+     // per unavailable title in the observed runner logs without recovering a title.
+     // Keep the bounded internal failover, then quarantine this title and continue.
+     const sourceLevelRetryAllowed=source.sourceType!=="project-gutenberg";
+     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceLevelRetryAllowed&&sourceRetries<maxSourceRetries){
       sourceRetries++;
       try{retryOptions.onRetry?.(source,sourceRetries,code);}catch{/* Observers cannot change acquisition outcome. */}
       const retryWaitCompleted=await waitForRuntime30SourceRetry(retryDelayMs,controller.signal);
