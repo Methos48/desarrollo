@@ -566,7 +566,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.21.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.22.0");
+ assert.equal(report.sourceVersionIdPolicy,"runtime30-source-version/2");
+ assert.equal(report.neuralReplayCompatibleBaseline,false);
+ assert.equal(report.neuralReplayedSourceCount,0);
+ assert.equal(report.neuralTrainingExamplesReplayedThisCycle,0);
  assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
  assert.equal(report.neuralTrainingLanguageCount,30);
  assert.equal(report.neuralTrainingByLanguage.length,30);
