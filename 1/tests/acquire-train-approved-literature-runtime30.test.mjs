@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -9,6 +9,61 @@ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/author
 
 
 
+test("Brazilian rights proof verifies the owner-pinned Planalto source directly",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ const calls=[];
+ const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998. Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.";
+ const result=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ });
+ assert.deepEqual(calls,["https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"]);
+ assert.equal(result.proofProvider,"planalto");
+ assert.equal(result.proofFallbackReason,null);
+ assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+});
+test("Brazilian rights proof falls back to official Câmara only after transient Planalto failure",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source?.additionalRightsEvidence);
+ const calls=[],events=[];
+ const law=[
+  "<html><body>",
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "</body></html>"
+ ].join("\n");
+ const result=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="www.planalto.gov.br")
+    return {ok:false,status:503,url,headers:{get:()=>null}};
+   assert.equal(new URL(url).hostname,"www2.camara.leg.br");
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  },
+  sleepImpl:async()=>{},
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(calls.filter(url=>new URL(url).hostname==="www.planalto.gov.br").length,2);
+ assert.equal(calls.at(-1),"https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html");
+ assert.equal(result.proofProvider,"camara");
+ assert.equal(result.proofFallbackReason,"SOURCE_HTTP_503");
+ assert.equal(result.sourceUrl,calls.at(-1));
+ assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+ assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-fallback-used"&&event.verifiedArticle===41));
+});
+test("Brazilian rights proof does not mask invalid Planalto content behind another publisher",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ let calls=0;
+ await assert.rejects(()=>fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("<html>Different law, no Article 41.</html>").buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(calls,1);
+});
 test("official Gutenberg rsync recovery falls through to PGLAF and verifies the exact text",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
  assert.ok(source);

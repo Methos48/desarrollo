@@ -45,7 +45,55 @@ export function createRuntime30KeyedSerialQueue(){
 }
 const gutenbergMirrorRequestQueue=createRuntime30KeyedSerialQueue();
 const brazilianRightsProofCache=new WeakMap();
-
+const BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
+const BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL="https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html";
+function isBrazilianCopyrightStatuteProof(text){
+ const statute=htmlText(text);
+ return /lei\\s+n(?:º|&ordm;|o|°|\\.)?\\s*9[.,]610/iu.test(statute)&&
+  /Art\\.\\s*41\\b/iu.test(statute)&&/setenta\\s+anos/iu.test(statute)&&/falecimento/iu.test(statute);
+}
+function isRetryableBrazilianRightsProofFailure(error){
+ const code=String(error?.code??"");
+ return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
+  /^SOURCE_HTTP_(?:401|403|404|408|410|425|429|5[0-9]{2})$/u.test(code);
+}
+/** Use an alternate official publisher only for transport failures; verify the statute and Article 41 again. */
+export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.additionalRightsEvidence?.proofUrl!==BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL)
+  fail("Brazilian territorial rights proof is not the exact owner-pinned Lei 9.610/1998 source.","SOURCE_LICENSE_UNVERIFIED");
+ const candidates=[
+  {provider:"planalto",url:BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL},
+  {provider:"camara",url:BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL}
+ ];
+ let primaryFailureReason=null;
+ for(let index=0;index<candidates.length;index++){
+  const candidate=candidates[index];
+  try{
+   const law=await getText(candidate.url,"Brazilian copyright statute",2*1024*1024,{
+    ...deps,maxAttempts:2,requestTimeoutMs:15000
+   });
+   if(!isBrazilianCopyrightStatuteProof(law.text))
+    fail("Retrieved Brazilian legal proof does not contain verified Lei 9.610/1998 Article 41 wording.","SOURCE_LICENSE_UNVERIFIED");
+   deps.onProgress?.(Object.freeze({
+    event:index===0?"brazilian-copyright-proof-verified":"brazilian-copyright-proof-fallback-used",
+    provider:candidate.provider,primaryProvider:"planalto",primaryFailureReason,
+    verifiedArticle:41,law:"Lei 9.610/1998"
+   }));
+   return {...law,sourceUrl:candidate.url,proofProvider:candidate.provider,
+    proofFallbackReason:index===1?primaryFailureReason:null};
+  }catch(error){
+   if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
+   if(index!==0||!isRetryableBrazilianRightsProofFailure(error))throw error;
+   primaryFailureReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+   deps.onProgress?.(Object.freeze({
+    event:"brazilian-copyright-proof-primary-failed",
+    provider:candidate.provider,errorCode:primaryFailureReason,fallbackProvider:"camara"
+   }));
+  }
+ }
+ fail("No registered official Brazilian legal source could validate Lei 9.610/1998 Article 41.","SOURCE_LICENSE_UNVERIFIED");
+}
 async function getCachedBrazilianRightsProof(source,deps){
  const fetchImpl=deps.fetchImpl??fetch;
  let byUrl=brazilianRightsProofCache.get(fetchImpl);
@@ -53,7 +101,7 @@ async function getCachedBrazilianRightsProof(source,deps){
  const proofUrl=source.additionalRightsEvidence?.proofUrl;
  let promise=byUrl.get(proofUrl);
  if(!promise){
-  promise=getText(proofUrl,"Brazilian copyright statute",2*1024*1024,deps);
+  promise=fetchRuntime30BrazilianRightsProof(source,deps);
   byUrl.set(proofUrl,promise);
   void promise.catch(()=>{if(byUrl.get(proofUrl)===promise)byUrl.delete(proofUrl);});
  }
@@ -136,7 +184,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -1042,7 +1090,7 @@ async function acquireGutenbergInSequence(source,deps){
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,acquisitionFallbackReason:file.acquisitionFallbackReason,proofUrl:source.rightsProofUrl,
-  additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes)},
+  additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes),retrievedProofSourceUrl:law.sourceUrl,proofProvider:law.proofProvider,proofFallbackReason:law.proofFallbackReason??null},
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }

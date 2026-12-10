@@ -141,6 +141,8 @@ export function renderRuntime30TrainingSummary(result) {
     "| Idiomas del bundle | "+fmt(result.languagesTrained)+"/30 |",
     "| Fuentes autorizadas | "+fmt(result.authorizedSourceCount)+" |",
     "| Fuentes adquiridas y validadas | "+fmt(result.worksAcquiredAndValidated)+" |",
+    "| Holdouts compatibles con baseline previo | "+fmt(result.independentHoldoutBaselineCompatibleLanguages ?? 0)+"/30 |",
+    "| Holdouts que ya estaban en el baseline | "+fmt(result.independentHoldoutHoldoutAlreadyInBaselineLanguages ?? 0)+"/30 |",
     "| Obras con entrenamiento nuevo este ciclo | "+fmt(result.worksTrainedThisCycle)+" |",
     "| Puntos Unicode adquiridos/muestreados | "+fmt(result.totalSampledCodePoints)+" |",
     "| Registros estadísticos acumulados | "+fmt(result.recordsUsedForTraining)+" |",

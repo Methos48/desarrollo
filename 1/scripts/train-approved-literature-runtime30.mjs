@@ -96,12 +96,22 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  for(const languageBase of EXPECTED_LANGUAGES){
   const candidates=grouped.get(languageBase)??[];
   if(candidates.length===0)fail("Independent holdout selection has no acquired work for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
-  const baseLocaleCandidates=candidates.filter(source=>{
+  const isBaseLocaleSource=source=>{
    const locale=source.locale??source.expectedLanguage??source.languageBase;
    const resolved=resolveLanguageTag(locale);
    return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;
-  });
-  const pool=baseLocaleCandidates.length>0?baseLocaleCandidates:candidates;
+  };
+  const baselineUntrainedCandidates=baselineAvailable
+   ?candidates.filter(source=>!previouslyTrainedSourceIds.has(source.sourceId))
+   :candidates;
+  const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
+  const fallbackBaseLocaleCandidates=candidates.filter(isBaseLocaleSource);
+  // Exclude old sources across the full language before preferring a base-locale unseen source.
+  const pool=baselineUntrainedBaseLocale.length>0
+   ?baselineUntrainedBaseLocale
+   :(baselineUntrainedCandidates.length>0
+    ?baselineUntrainedCandidates
+    :(fallbackBaseLocaleCandidates.length>0?fallbackBaseLocaleCandidates:candidates));
   if(candidates.length<2){
    missingLanguages.push(languageBase);
    perLanguage.push(Object.freeze({
@@ -111,10 +121,8 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
    }));
    continue;
   }
-  const baselineUntrainedPool=baselineAvailable
-   ?pool.filter(source=>!previouslyTrainedSourceIds.has(source.sourceId))
-   :pool;
-  const selectionPool=baselineUntrainedPool.length>0?baselineUntrainedPool:pool;
+  const baselineUntrainedPool=baselineUntrainedCandidates;
+  const selectionPool=pool;
   const ranked=selectionPool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
    .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
   const holdoutSourceId=ranked[0]?.sourceId;
@@ -1936,6 +1944,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingCodePointsByLanguage:report.trainingCodePointsByLanguage,
   independentHoldoutSourceCount:report.independentHoldoutSourceCount,
   independentHoldoutLanguagesEvaluated:report.independentHoldoutLanguagesEvaluated,
+  independentHoldoutBaselineCompatibleLanguages:report.independentHoldoutBaselineCompatibleLanguages,
+  independentHoldoutHoldoutAlreadyInBaselineLanguages:report.independentHoldoutHoldoutAlreadyInBaselineLanguages,
   independentHoldoutMissingLanguages:report.independentHoldoutMissingLanguages,
   independentSourceHoldoutEvaluation:report.independentSourceHoldoutEvaluation,
   prePostHoldoutEvaluation:report.prePostHoldoutEvaluation,

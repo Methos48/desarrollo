@@ -106,3 +106,12 @@ A live inspection of the official University of Waterloo Gutenberg mirror showed
 The prior deterministic selector chose a holdout solely by a language/source hash. With full Romanian acquisition, it could select `common-voice-sentence-collector-ro`, even though the previous checkpoint had already trained on that only Romanian work. That makes Romanian pre/post metrics incomparable and blocks checkpoint acceptance despite recovering additional Romanian Gutenberg books.
 
 The selector now receives the previous checkpoint source ledgers, normalizes versioned IDs to source IDs, and deterministically prefers a whole work absent from the old checkpoint in each language. If no such work exists, it reports baseline-compatible holdout coverage as unavailable rather than claiming a valid comparison. Regression tests cover the Romanian case and the all-sources-already-trained case. This changes only evaluation partitioning; no corpus permissions or source identities are changed.
+
+
+## Shared Brazilian rights-proof transport fallback
+
+The latest acquisition run validated 135/156 sources and quarantined 21 Project Gutenberg works. Gutenberg verifies Brazilian territorial public-domain status before requesting a book mirror; all affected works share the owner-pinned Planalto statute URL. A shared legal-proof transport outage can therefore block Gutenberg before ODU/Waterloo/PGLAF is reached. The proof helper now retries Planalto with a short bounded policy and, only on retryable network/HTTP availability failures, retrieves the original publication of Lei 9.610/1998 from the official Câmara dos Deputados host. It rechecks the law identity, Article 41, the 70-year term and death wording. Invalid content, redirects, encoding errors and rights contradictions remain fatal. The allowlist's canonical proof URL and per-work territorial dates are unchanged; retrieved provider, URL and SHA-256 are recorded in private provenance.
+
+## Corrected baseline-aware holdout ordering
+
+The previous selector applied base-locale preference before excluding previously learned works. For Romanian, this hid newly acquired Gutenberg sources behind the already-trained Common Voice base-locale source. The selector now excludes prior-checkpoint sources across the entire language first, then prefers a base-locale source among the unseen works. It falls back to old sources only when no unseen work exists and reports baseline compatibility separately.
