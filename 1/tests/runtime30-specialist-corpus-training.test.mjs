@@ -74,6 +74,11 @@ test("all nine specialist objectives receive language-specific corpus signals in
       assert.ok(Number.isSafeInteger(layer.truncatedFeatureObservations));
       assert.ok(layer.truncatedFeatureObservations>=0);
       assert.equal(layer.featureCapacityReached,layer.truncatedFeatureObservations>0);
+      assert.ok(Number.isSafeInteger(layer.subwordObservations));
+      assert.ok(Number.isSafeInteger(layer.storedSubwordFeatureCount));
+      assert.ok(Number.isSafeInteger(layer.retainedSubwordFeatureCount));
+      assert.ok(layer.retainedSubwordFeatureCount<=layer.storedSubwordFeatureCount);
+      if(layer!==language.layers.morphology)assert.equal(layer.subwordObservations,0);
       assert.ok(layer.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)));
       assert.ok(layer.features.every(feature=>Number.isSafeInteger(feature.sourceSupport)&&feature.sourceSupport>=1));
       assert.equal(new Set(layer.features.map(feature=>feature.keyHash)).size,layer.retainedFeatureCount,
@@ -296,6 +301,10 @@ test("learns hashed prefix, internal and suffix subword candidates across indepe
   assert.ok(hashes.has(sharedSuffix),"suffix candidates should be represented");
   const prefix=morphology.features.find(feature=>feature.keyHash===sharedPrefix);
   assert.equal(prefix?.sourceSupport,2,"shared subword evidence must retain independent source support");
+  assert.ok(morphology.subwordObservations>0);
+  assert.ok(morphology.storedSubwordFeatureCount>=3);
+  assert.ok(morphology.retainedSubwordFeatureCount>0);
+  assert.ok(morphology.retainedSubwordFeatureCount<=morphology.retainedSubwordFeatureCount+0);
   assert.ok(morphology.features.every(feature=>Object.keys(feature).sort().join(",")==="documentSupport,keyHash,occurrences,sourceSupport"),
     "serialized subword features must expose hashes and support counts, never literal subword text");
 });
@@ -342,6 +351,9 @@ test("subword extraction executes across all 30 base-language scripts without cl
     const morphology=language.layers.morphology;
     assert.ok(morphology.observations>0,language.languageTag);
     assert.ok(morphology.features.length>0,language.languageTag);
+    assert.ok(morphology.subwordObservations>0,language.languageTag);
+    assert.ok(morphology.storedSubwordFeatureCount>0,language.languageTag);
+    assert.ok(morphology.retainedSubwordFeatureCount>0,language.languageTag);
     assert.ok(morphology.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)),language.languageTag);
     assert.equal(language.layers.syntax.features.length>0,true,language.languageTag);
   }
