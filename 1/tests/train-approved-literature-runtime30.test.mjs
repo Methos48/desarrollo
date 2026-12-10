@@ -873,6 +873,20 @@ test("rejects duplicate, acquired-and-failed, or language-mismatched quarantine 
  assert.equal(validateAcquisitionFailureReport([valid],allowed,[source.sourceId]),false);
  assert.equal(validateAcquisitionFailureReport([{...valid,languageBase:"xx"}],allowed,[]),false);
  assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_400"}],allowed,[]),false);
+ const gutenberg=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(gutenberg,"fixture must include an approved Gutenberg work");
+ for(const errorCode of ["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"]){
+  const quarantined={sourceId:gutenberg.sourceId,languageBase:gutenberg.languageBase,errorCode};
+  assert.equal(validateAcquisitionFailureReport([quarantined],allowed,[]),true,
+   "all official mirrors may fail source validation without invalidating unrelated authorized works");
+  assert.equal(validateAcquisitionFailureReport([quarantined],allowed,[gutenberg.sourceId]),false,
+   "a source cannot be both acquired and quarantined");
+ }
+ const commonVoice=registry.sources.find(item=>item.sourceType==="common-voice-sentence-collector");
+ assert.ok(commonVoice);
+ assert.equal(validateAcquisitionFailureReport([{
+  sourceId:commonVoice.sourceId,languageBase:commonVoice.languageBase,errorCode:"SOURCE_METADATA_MISMATCH"
+ }],allowed,[]),false,"Gutenberg-specific quarantine codes must not apply to other source types");
 });
 
 
