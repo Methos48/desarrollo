@@ -10,6 +10,7 @@ import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../script
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+const SPECIALIST_DIAGNOSTIC_LAYER_NAMES=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 test("accepts only allowlisted transient failures with the matching source language",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
  const source=registry.sources[0];
@@ -343,6 +344,33 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   item.sourceCount>0&&item.codePoints>0&&item.examples>0));
  assert.equal(result.neuralAdapterCalibrationSummary?.codePointsProcessed,adapterCalibration.codePointsProcessed);
  assert.equal(result.neuralAdapterCalibrationSummary?.examplesProcessed,adapterCalibration.examplesProcessed);
+ const specialistDiagnostics=progress.find(event=>event.event==="specialist-independent-source-diagnostics-completed");
+ assert.ok(specialistDiagnostics,"specialist diagnostics must run on every acquired whole-work holdout");
+ assert.equal(specialistDiagnostics.languagesEvaluated,30);
+ assert.equal(specialistDiagnostics.completeLanguageCoverage,true);
+ assert.equal(specialistDiagnostics.sourceCount,30);
+ assert.equal(specialistDiagnostics.trainingSourceOverlapCount,0);
+ assert.equal(specialistDiagnostics.layerCount,9);
+ assert.equal(specialistDiagnostics.goldValidation,false);
+ assert.equal(specialistDiagnostics.humanReviewed,false);
+ assert.equal(specialistDiagnostics.correctnessAccuracy,null);
+ assert.equal(specialistDiagnostics.selectionEligible,false);
+ assert.equal(specialistDiagnostics.rawTextStored,false);
+ assert.equal(specialistDiagnostics.rawTextPrinted,false);
+ assert.equal(specialistDiagnostics.perLanguage.length,30);
+ assert.equal(specialistDiagnostics.perLayer.length,9);
+ assert.ok(specialistDiagnostics.perLanguage.every(item=>
+  item.outcome==="inconclusive"&&item.goldValidation===false&&item.selectionEligible===false&&
+  item.sourceDisjoint===true&&/^[a-f0-9]{64}$/u.test(item.inputSha256)&&
+  SPECIALIST_DIAGNOSTIC_LAYER_NAMES.every(layer=>Object.hasOwn(item.layers,layer))));
+ assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.languagesEvaluated,30);
+ assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.trainingSourceOverlapCount,0);
+ assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.goldValidation,false);
+ assert.equal(result.specialistIndependentSourceDiagnostics?.length,30);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.status,"not-measured");
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.runtimeDiagnostic?.goldValidation,false);
+ assert.equal(JSON.stringify(result).includes("Proyecto propio de prueba"),false,
+  "specialist diagnostics must never serialize holdout source text");
  const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
  assert.ok(variantEvent);
  if(variantEvent.event==="variant-neural-training-skipped"){
