@@ -1195,6 +1195,42 @@ test("incremental neural adapter selection rolls back only languages whose indep
  }
 });
 
+
+test("adapter selection requires meaningful internal gains on both metrics, not merely absence of regression",()=>{
+ const baseline={
+  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es","fr"],vocabulary:["a","b"],
+  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
+  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
+ };
+ const candidate={...baseline,languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
+ const before=[
+  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
+  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
+  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
+ ];
+ const after=[
+  {languageTag:"en",meanNegativeLogLikelihood:1.98,nextCodePointTop1Accuracy:0.201},
+  {languageTag:"es",meanNegativeLogLikelihood:2.98,nextCodePointTop1Accuracy:0.31},
+  {languageTag:"fr",meanNegativeLogLikelihood:3.98,nextCodePointTop1Accuracy:0.402}
+ ];
+ const selectionPolicy={minimumNllImprovement:0.01,minimumTop1Improvement:0.002};
+ const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+  candidate,baseline,["en","es","fr"],before,after,selectionPolicy
+ );
+ assert.deepEqual(selected.rolledBackLanguageTags,["en"]);
+ assert.deepEqual(selected.retainedLanguageTags,["es","fr"]);
+ assert.deepEqual(selected.unchangedLanguageTags,[]);
+ assert.deepEqual(selected.selectionPolicy,selectionPolicy);
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2),
+  "English changes below the Top-1 improvement floor must be rolled back");
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),candidate.languageEmbeddings.slice(2,4));
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),candidate.languageEmbeddings.slice(4,6));
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+  candidate,baseline,["en","es","fr"],before,after,{minimumNllImprovement:-0.1,minimumTop1Improvement:0.002}
+ ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+});
+
 test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
  const baseline={
   schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,

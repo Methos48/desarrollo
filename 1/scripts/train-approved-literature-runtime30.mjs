@@ -66,6 +66,12 @@ const NEURAL_NEGATIVE_SAMPLES=256;
 // The last full replay improved aggregate metrics but left two opposing locale regressions on independent works.
 // Halve only the frozen-adapter step to reduce overshoot without moving shared multilingual tensors.
 const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
+// Only retain a language adapter when its same-source internal holdout improves
+// both NLL and next-codepoint Top-1 beyond small, explicit noise margins.
+const NEURAL_ADAPTER_SELECTION_POLICY=Object.freeze({
+ minimumNllImprovement:0.01,
+ minimumTop1Improvement:0.002
+});
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=24_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
@@ -1317,7 +1323,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    neuralCheckpoint,
    calibrationTags,
    calibrationBefore.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   calibrationAfter.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))
+   calibrationAfter.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
+   NEURAL_ADAPTER_SELECTION_POLICY
   );
   neuralCheckpoint=calibrationSelection.checkpoint;
   neuralAdapterCalibrationSummary=Object.freeze({
@@ -1329,6 +1336,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    holdoutScope:"same-source-internal",
    sharedTensorsFrozen:true,
    independentHoldoutUsedForSelection:false,
+   selectionPolicy:calibrationSelection.selectionPolicy,
    sourceCount:calibrationSourceCount,
    codePointsProcessed:calibrationCodePointsProcessed,
    examplesProcessed:calibrationExamplesProcessed,
@@ -1385,7 +1393,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    previousNeuralCheckpoint,
    updatedTags,
    baselineInternal.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   neuralHoldoutEvaluation.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))
+   neuralHoldoutEvaluation.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
+   NEURAL_ADAPTER_SELECTION_POLICY
   );
   neuralCheckpoint=internalSelection.checkpoint;
   const sumExamples=languageTags=>languageTags.reduce((sum,tag)=>sum+(neuralTrainingExamplesByLanguage.get(tag)??0),0);
@@ -1402,6 +1411,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,
    holdoutMetrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"],
+   selectionPolicy:internalSelection.selectionPolicy,
    selectionScope:"same-source-internal-holdout",
    independentHoldoutUsedForSelection:false,
    sharedTensorsFrozen:true
@@ -1417,6 +1427,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,
    rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,
+   selectionPolicy:internalSelection.selectionPolicy,
    sharedTensorsFrozen:true,
    independentHoldoutUsedForSelection:false
   }));

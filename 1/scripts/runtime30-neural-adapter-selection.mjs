@@ -4,7 +4,8 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  baselineCheckpoint,
  updatedLanguageTags,
  baselineRows,
- candidateRows
+ candidateRows,
+ selectionPolicy={}
 ){
  const invalid=message=>{throw Object.assign(new Error(message),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});};
  if(!candidateCheckpoint||!baselineCheckpoint||
@@ -28,6 +29,13 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  if(!Array.isArray(updatedLanguageTags)||!Array.isArray(baselineRows)||!Array.isArray(candidateRows)){
   invalid("Neural adapter selection requires updated language tags and two holdout metric arrays.");
  }
+ const minimumNllImprovement=selectionPolicy.minimumNllImprovement??0;
+ const minimumTop1Improvement=selectionPolicy.minimumTop1Improvement??0;
+ if(!Number.isFinite(minimumNllImprovement)||minimumNllImprovement<0||minimumNllImprovement>100||
+    !Number.isFinite(minimumTop1Improvement)||minimumTop1Improvement<0||minimumTop1Improvement>1){
+  invalid("Neural adapter selection improvement floors must be finite non-negative values within their metric ranges.");
+ }
+ const effectiveSelectionPolicy=Object.freeze({minimumNllImprovement,minimumTop1Improvement});
  const languageTags=candidateCheckpoint.languageTags;
  const updated=new Set(updatedLanguageTags);
  if(updated.size!==updatedLanguageTags.length||updatedLanguageTags.some(tag=>!languageTags.includes(tag))){
@@ -67,12 +75,17 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
    continue;
   }
   const prior=before.get(tag),next=after.get(tag);
-  const regressed=next.meanNegativeLogLikelihood>prior.meanNegativeLogLikelihood||
-    next.nextCodePointTop1Accuracy<prior.nextCodePointTop1Accuracy;
+  const nllImprovement=prior.meanNegativeLogLikelihood-next.meanNegativeLogLikelihood;
+  const top1Improvement=next.nextCodePointTop1Accuracy-prior.nextCodePointTop1Accuracy;
+  // Internal samples are drawn from training works. Require clear gains on both
+  // measures; merely avoiding regression on one small interleaved sample is not
+  // sufficient evidence to retain a parameter update.
+  const meetsImprovementFloors=nllImprovement>=minimumNllImprovement&&
+    top1Improvement>=minimumTop1Improvement;
   const adapterChanged=Array.from({length:size},(_,dimension)=>
     languageEmbeddings[offset+dimension]!==baselineCheckpoint.languageEmbeddings[offset+dimension]
   ).some(Boolean);
-  if(regressed){
+  if(!meetsImprovementFloors){
    for(let dimension=0;dimension<size;dimension++){
     languageEmbeddings[offset+dimension]=baselineCheckpoint.languageEmbeddings[offset+dimension];
    }
@@ -91,7 +104,8 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   updatedLanguageTags:Object.freeze([...updatedLanguageTags].sort()),
   retainedLanguageTags:Object.freeze(retainedLanguageTags.sort()),
   rolledBackLanguageTags:Object.freeze(rolledBackLanguageTags.sort()),
-  unchangedLanguageTags:Object.freeze(unchangedLanguageTags.sort())
+  unchangedLanguageTags:Object.freeze(unchangedLanguageTags.sort()),
+  selectionPolicy:effectiveSelectionPolicy
  });
 }
 
