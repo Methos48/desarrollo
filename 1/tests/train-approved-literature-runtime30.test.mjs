@@ -665,7 +665,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   onProgress:event=>resumedProgress.push(event)
  });
  const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
- const bundle=JSON.parse(await readFile(bundlePath,"utf8"));
+ const legacyBundleAfterResume=JSON.parse(await readFile(bundlePath,"utf8"));
+ assert.equal(legacyBundleAfterResume.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.7.0",
+  "the input checkpoint remains immutable while the resumed output is written separately");
+ const resumedBundlePath=secondOutput.replace(/\.json$/u,".checkpoint-bundle.json");
+ const bundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
  assert.equal(bundle.schema,"runtime30-private-checkpoint-bundle/1");
  assert.equal(bundle.sourceLedger.length,registry.sources.length-32);
  const sourceVersionIds=bundle.sourceLedger.map(item=>item.sourceVersionId);
