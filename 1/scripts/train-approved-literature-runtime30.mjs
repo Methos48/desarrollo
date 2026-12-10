@@ -1410,6 +1410,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    retainedExamples:neuralTrainingExamplesRetainedThisCycle,
    rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,
+   selectionMetrics:internalSelection.selectionMetrics,
    holdoutMetrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"],
    selectionPolicy:internalSelection.selectionPolicy,
    selectionScope:"same-source-internal-holdout",
@@ -1427,6 +1428,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,
    rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,
+   selectionMetrics:internalSelection.selectionMetrics,
    selectionPolicy:internalSelection.selectionPolicy,
    sharedTensorsFrozen:true,
    independentHoldoutUsedForSelection:false

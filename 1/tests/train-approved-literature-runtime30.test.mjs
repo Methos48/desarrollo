@@ -907,6 +907,20 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const forcedNeuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
  assert.ok(forcedNeuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
  assert.equal(forcedNeuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
+ const internalSelection=forcedProgress.find(event=>event.event==="neural-language-adapter-internal-holdout-selection");
+ assert.ok(internalSelection);
+ assert.equal(internalSelection.selectionMetrics.length,30);
+ assert.ok(internalSelection.selectionMetrics.every(row=>
+  Number.isFinite(row.baselineNll)&&Number.isFinite(row.candidateNll)&&
+  Number.isFinite(row.nllImprovement)&&Number.isFinite(row.baselineTop1)&&
+  Number.isFinite(row.candidateTop1)&&Number.isFinite(row.top1Improvement)&&
+  typeof row.nllFloorPassed==="boolean"&&typeof row.top1FloorPassed==="boolean"&&
+  ["retained","rolled-back","unchanged"].includes(row.decision)
+ ));
+ assert.deepEqual(
+  internalSelection.selectionMetrics.filter(row=>row.decision==="retained").map(row=>row.languageTag).sort(),
+  internalSelection.retainedLanguageTags
+ );
  assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,neural.learningRate);
  assert.equal(forcedNeuralCompleted.adapterLearningRateScale,0.5);
  const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
@@ -1222,6 +1236,18 @@ test("adapter selection requires meaningful internal gains on both metrics, not 
  assert.deepEqual(selected.retainedLanguageTags,["es","fr"]);
  assert.deepEqual(selected.unchangedLanguageTags,[]);
  assert.deepEqual(selected.selectionPolicy,selectionPolicy);
+ assert.deepEqual(selected.selectionMetrics.map(row=>row.languageTag),["en","es","fr"]);
+ const enMetrics=selected.selectionMetrics.find(row=>row.languageTag==="en");
+ const esMetrics=selected.selectionMetrics.find(row=>row.languageTag==="es");
+ const frMetrics=selected.selectionMetrics.find(row=>row.languageTag==="fr");
+ assert.equal(enMetrics.decision,"rolled-back");
+ assert.equal(enMetrics.nllFloorPassed,true);
+ assert.equal(enMetrics.top1FloorPassed,false);
+ assert.equal(esMetrics.decision,"retained");
+ assert.equal(esMetrics.nllFloorPassed,true);
+ assert.equal(esMetrics.top1FloorPassed,true);
+ assert.equal(frMetrics.decision,"retained");
+ assert.ok(Math.abs(frMetrics.top1Improvement-0.002)<1e-12);
  assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2),
   "English changes below the Top-1 improvement floor must be rolled back");
  assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),candidate.languageEmbeddings.slice(2,4));

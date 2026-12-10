@@ -63,6 +63,7 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  const rolledBackLanguageTags=[];
  const retainedLanguageTags=[];
  const unchangedLanguageTags=[];
+ const selectionMetrics=[];
  for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
   const tag=languageTags[languageIndex];
   const offset=languageIndex*size;
@@ -85,16 +86,34 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   const adapterChanged=Array.from({length:size},(_,dimension)=>
     languageEmbeddings[offset+dimension]!==baselineCheckpoint.languageEmbeddings[offset+dimension]
   ).some(Boolean);
+  let decision;
   if(!meetsImprovementFloors){
    for(let dimension=0;dimension<size;dimension++){
     languageEmbeddings[offset+dimension]=baselineCheckpoint.languageEmbeddings[offset+dimension];
    }
    rolledBackLanguageTags.push(tag);
+   decision="rolled-back";
   }else if(adapterChanged){
    retainedLanguageTags.push(tag);
+   decision="retained";
   }else{
    unchangedLanguageTags.push(tag);
+   decision="unchanged";
   }
+  selectionMetrics.push(Object.freeze({
+   languageTag:tag,
+   baselineNll:prior.meanNegativeLogLikelihood,
+   candidateNll:next.meanNegativeLogLikelihood,
+   nllImprovement,
+   baselineTop1:prior.nextCodePointTop1Accuracy,
+   candidateTop1:next.nextCodePointTop1Accuracy,
+   top1Improvement,
+   requiredNllImprovement:minimumNllImprovement,
+   requiredTop1Improvement:minimumTop1Improvement,
+   nllFloorPassed:nllImprovement>=minimumNllImprovement,
+   top1FloorPassed:top1Improvement>=minimumTop1Improvement,
+   decision
+  }));
  }
  const checkpoint=rolledBackLanguageTags.length>0
   ?Object.freeze({...candidateCheckpoint,languageEmbeddings})
@@ -105,6 +124,7 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   retainedLanguageTags:Object.freeze(retainedLanguageTags.sort()),
   rolledBackLanguageTags:Object.freeze(rolledBackLanguageTags.sort()),
   unchangedLanguageTags:Object.freeze(unchangedLanguageTags.sort()),
+  selectionMetrics:Object.freeze(selectionMetrics.sort((left,right)=>compareOrdinal(left.languageTag,right.languageTag))),
   selectionPolicy:effectiveSelectionPolicy
  });
 }
