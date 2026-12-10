@@ -34,6 +34,34 @@ const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
+export function validateRuntime30SpecialistSubwordSummary(summary) {
+  if (!summary || typeof summary !== "object" || !Array.isArray(summary.perLanguage) ||
+      summary.perLanguage.length !== 30 || summary.languagesWithSubwordData !== 30) {
+    fail("A rebuilt specialist checkpoint must report subword metrics for all 30 base languages.", "SPECIALIST_SUBWORD_METRICS_INVALID");
+  }
+  const tags = new Set();
+  let observations = 0, stored = 0, retained = 0;
+  for (const row of summary.perLanguage) {
+    if (!row || typeof row.languageTag !== "string" || !row.languageTag.trim() || tags.has(row.languageTag) ||
+        !Number.isSafeInteger(row.observations) || row.observations < 1 ||
+        !Number.isSafeInteger(row.storedUniqueFeatures) || row.storedUniqueFeatures < 1 ||
+        !Number.isSafeInteger(row.retainedCheckpointFeatures) || row.retainedCheckpointFeatures < 1 ||
+        row.retainedCheckpointFeatures > Math.min(256, row.storedUniqueFeatures) ||
+        row.storedUniqueFeatures > row.observations || row.storedUniqueFeatures > 20_000) {
+      fail("Specialist subword metrics contain a duplicate language or invalid feature counts.", "SPECIALIST_SUBWORD_METRICS_INVALID");
+    }
+    tags.add(row.languageTag);
+    observations += row.observations;
+    stored += row.storedUniqueFeatures;
+    retained += row.retainedCheckpointFeatures;
+  }
+  if (observations !== summary.totalObservations ||
+      stored !== summary.totalStoredUniqueFeatures ||
+      retained !== summary.totalRetainedCheckpointFeatures) {
+    fail("Specialist subword aggregate counts do not match their 30 per-language rows.", "SPECIALIST_SUBWORD_METRICS_INVALID");
+  }
+  return true;
+}
 function isOutsideRepository(candidate) {
   const relative = path.relative(REPOSITORY_ROOT, path.resolve(candidate));
   return relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative);
@@ -193,6 +221,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
 
     const trainingEnv = { ...env, [KEY_ENV]: config.encodedKey };
     const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
+    if (training.specialistCorpusPretrainingTrained === true) {
+      validateRuntime30SpecialistSubwordSummary(training.specialistSubwordTrainingSummary);
+    }
     dependencies.onProgress?.(Object.freeze({
       event: "training-summary-ready",
       status: training.status ?? "unknown",
