@@ -210,6 +210,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       neuralIndependentHoldoutLanguagesEvaluated: result.neuralIndependentHoldoutLanguagesEvaluated,
       neuralIndependentHoldoutMeanNegativeLogLikelihood: result.neuralIndependentHoldoutMeanNegativeLogLikelihood,
       neuralIndependentHoldoutPerLanguage: result.neuralIndependentHoldoutPerLanguage,
+      prePostHoldoutEvaluation: result.prePostHoldoutEvaluation,
       independentGoldValidation: result.independentGoldValidation ?? false,
       variantTrainingMatrixSummary: result.variantTrainingMatrixSummary,
       encryptedArtifacts,
