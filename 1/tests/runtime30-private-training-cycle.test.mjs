@@ -33,8 +33,9 @@ test("a requested full retrain must execute all three training engines",()=>{
 });
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
-  const perLanguage=Array.from({length:30},(_,index)=>({
-    languageTag:"tag-"+index,observations:10,storedUniqueFeatures:3,retainedCheckpointFeatures:2
+  const baseLanguages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+  const perLanguage=baseLanguages.map(languageTag=>({
+    languageTag,observations:10,storedUniqueFeatures:3,retainedCheckpointFeatures:2
   }));
   const summary={
     languagesWithSubwordData:30,totalObservations:300,totalStoredUniqueFeatures:90,
@@ -45,6 +46,9 @@ test("requires complete, consistent subword evidence for all 30 base-language pr
     {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,totalObservations:299}),
     {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
+    ...perLanguage.slice(0,29),{...perLanguage[29],languageTag:"xx"}
+  ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
     ...perLanguage.slice(0,29),{...perLanguage[29],languageTag:perLanguage[0].languageTag}
   ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
