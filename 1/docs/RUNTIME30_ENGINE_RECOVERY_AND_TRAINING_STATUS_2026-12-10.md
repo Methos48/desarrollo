@@ -195,3 +195,49 @@ Ejecución privada: [RUNTIME-30 authorized corpus training #403](https://github.
 En el snapshot fijado de `common-voice/common-voice` (`f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8)) existen archivos `sentence-collector.txt` para `zh-HK` (Git blob `823490a94a6b1c8ac76193317fce560f7ccfa12a`, 631.252 bytes) y `zh-TW` (Git blob `8654e7da16ca2095d6fbe73ab02da05d9148c0e5`, 379.520 bytes). El archivo de licencia del mismo commit declara CC0 1.0 Universal.
 
 Estos dos IDs **no** están en la fotografía exacta de autorización de 156 fuentes, por lo que no se agregan al registro ni se adquieren/entrenan. Permanecen como candidatos para una ampliación formal de la autorización. La cobertura regional autorizada sigue siendo **19/67** y no se eleva por detectar archivos externos no aprobados.
+
+## Resultado medido del ciclo privado #403 y corrección posterior — 2026-12-10
+
+La ejecución privada [#403](https://github.com/Methos48/desarrollo/actions/runs/48580987368) sí adquirió y validó las **156/156 fuentes**. Separó **126 obras de entrenamiento** y **30 obras completas de holdout**, con cobertura independiente de los 30 idiomas y cero fuga de fuentes. Los tres motores ejecutaron trabajo:
+
+- Estadístico: se generó un delta de perfil para 30 idiomas. En el holdout independiente, Top-1 permaneció en **96,6667 %** y Top-3 en **100 %** (sin cambios).
+- Neuronal: se procesaron **1.221.373 puntos de código** de un presupuesto de 1.265.173 y el ciclo replay registró ejemplos nuevos en el ledger de entrenamiento. El checkpoint base tenía 126 fuentes, seis épocas y tasa base 0,02. La tasa efectiva original del pase de adaptadores fue **0,0028571429**.
+- Especialista: preentrenamiento autosupervisado de **1.512 documentos**, 30 idiomas y nueve capas. Su diagnóstico sobre las obras independientes fue inconcluso: no produjo evidencia adjudicada que permita afirmar exactitud.
+- Los tensores neuronales compartidos permanecieron congelados durante el replay. La selección interna de adaptadores retuvo diez idiomas, revirtió veinte y no usó las obras completas de holdout.
+
+La evaluación neuronal independiente fue mixta y la puerta rechazó el candidato:
+
+| Métrica | Antes | Después | Resultado por idioma |
+|---|---:|---:|---|
+| NLL media (menor es mejor) | 4,238701 | 4,193336 | 9 mejoran, 1 empeora, 20 sin cambio |
+| Top-1 siguiente punto de código (mayor es mejor) | 14,7796 % | 15,7082 % | 7 mejoran, 1 empeora, 22 sin cambio |
+
+La regresión NLL fue turca (+0,165390); la regresión Top-1 fue inglesa (-0,019048). Por ello, `PREPOST_QUALITY_GATE_FAILED` conservó el checkpoint anterior. **La adquisición y el cómputo de gradientes ocurrieron, pero el candidato no fue aceptado ni persistido.** No se cuenta este ciclo como mejora incorporada.
+
+### Respuesta implementada en main: paso de adaptador más conservador
+
+Commit [bb666cbb1088585cc1413f75888e980956c71dcc](https://github.com/Methos48/desarrollo/commit/bb666cbb1088585cc1413f75888e980956c71dcc):
+
+- Añade `adapterLearningRateScale`, válido solo para `language-adapters-only`, limitado al intervalo (0, 1].
+- El siguiente replay multiplica la tasa efectiva internamente decaída por **0,5**. La tasa base 0,02 almacenada en el checkpoint no cambia.
+- Los embeddings compartidos, embeddings posicionales, pesos y sesgos de salida siguen congelados durante las actualizaciones de adaptadores.
+- La puerta pre/post independiente de 30 idiomas permanece intacta.
+- Se agregan pruebas unitarias de escala/validación y comprobación de congelación de tensores, además de asserts de la telemetría del entrenador.
+
+La escala 0,5 es una intervención conservadora que debe evaluarse con los mismos holdouts; no se presume que vaya a resolver las regresiones.
+
+### Verificación del commit de ajuste y ciclo actual #404
+
+La verificación paralela [#797](https://github.com/Methos48/desarrollo/actions/runs/48585954513) terminó sus cuatro trabajos con éxito:
+
+| Grupo | Pruebas aprobadas | Fallidas |
+|---|---:|---:|
+| Motores, red neuronal, especialista y checkpoints | 217 | 0 |
+| Morfología, sintaxis, semántica, pragmática e integración | 316 | 0 |
+| Adquisición, validación literaria y ledger | 193 | 0 |
+| Registro y cobertura de fuentes/idiomas | 8 | 0 |
+| **Total** | **734** | **0** |
+
+La nueva prueba `scales only the adapter learning rate while preserving frozen multilingual tensors` pasó.
+
+La ejecución privada [#404](https://github.com/Methos48/desarrollo/actions/runs/48585954537), sobre este commit, superó la auditoría exacta de derechos, compilación, la suite de regresiones, instalación/verificación OCR, ciclo de checkpoint cifrado y restauración del cache. En la última lectura estaba en el paso 11: adquisición, entrenamiento y persistencia del candidato. No se declara aprendizaje aceptado hasta recibir el resultado terminal, deltas pre/post 30/30, persistencia cifrada y comprobación de que no se publicó texto o checkpoint en claro.

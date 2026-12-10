@@ -72,3 +72,18 @@ El motor estadístico y el especialista pueden reconstruirse desde el corpus aut
 La afirmación del punto 4 anterior queda sustituida por la corrección de reanudación del commit `2bccb35105f398cabaaac7084d5a2db6f5baed8e`: el orquestador debe pasar la **tasa base configurada que está guardada en el checkpoint** (`previousNeuralCheckpoint.learningRate`). El motor neuronal aplica internamente una sola vez la reducción por épocas anteriores y mantiene esa tasa base al serializar el nuevo checkpoint. La tasa reducida del ciclo se registra en telemetría, pero no se pasa como opción de configuración porque rompería la comparación estricta de compatibilidad y provocaría una segunda reducción.
 
 La discrepancia se confirmó en el log del ciclo privado #399: el orquestador intentó continuar con tasa efectiva `0.002857142857142857`, mientras que el contrato de compatibilidad exige el valor base guardado. El código nuevo conserva intacta la validación del checkpoint; no relaja vocabulario, idiomas, semilla ni dimensiones de tensores.
+
+## Rechazo independiente #403 y respuesta de tasa adaptadora — 2026-12-10
+
+La ejecución privada #403 ([run](https://github.com/Methos48/desarrollo/actions/runs/48580987368)) adquirió 156/156 fuentes, particionó 126 obras de entrenamiento y 30 de holdout independiente, con 30/30 idiomas y sin fuga. El modelo estadístico quedó sin cambio en Top-1 (96,6667 %) y Top-3 (100 %). El especialista procesó 1.512 documentos / nueve capas, pero la evaluación especialista independiente quedó inconclusa.
+
+El replay neuronal sobre el checkpoint compatible mejoró las dos medias independientes:
+
+- NLL: 4,238701 → 4,193336 (menor es mejor; 9 idiomas mejoran, 1 empeora y 20 no cambian).
+- Top-1: 14,7796 % → 15,7082 % (7 mejoran, 1 empeora y 22 no cambian).
+
+Aun así, la evaluación por idioma detectó dos regresiones y rechazó el candidato: NLL turco +0,165390 y Top-1 inglés -0,019048. No se aceptó ni persistió checkpoint nuevo. Esto confirma que una media favorable no basta.
+
+El commit [bb666cbb](https://github.com/Methos48/desarrollo/commit/bb666cbb1088585cc1413f75888e980956c71dcc) introduce `adapterLearningRateScale=0.5` solo en actualizaciones de adaptadores. La tasa base de checkpoint continúa en 0,02, la tasa efectiva interna se reduce a la mitad y todos los tensores compartidos siguen congelados. No se usa el holdout independiente para calibrar; la puerta pre/post permanece sin cambios.
+
+La verificación #797 terminó correctamente con **217/217 pruebas de motores**, **316/316 pruebas lingüísticas/integración**, **193/193 de corpus/ledger** y **8/8 de registro/cobertura** (734 aprobadas, cero fallidas). Su nueva regresión de escala adaptadora pasó. El siguiente ciclo privado #404 se encuentra verificando el corpus y el candidato; hasta conocer su delta independiente por idioma, el factor 0,5 sigue siendo una hipótesis de corrección, no una mejora confirmada.
