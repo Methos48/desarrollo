@@ -199,6 +199,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       specialistCorpusCheckpointReused: result.specialistCorpusCheckpointReused,
       specialistLanguagesTrained: result.specialistLanguagesTrained,
       specialistDocumentsTrained: result.specialistDocumentsTrained,
+      specialistSubwordTrainingSummary: result.specialistSubwordTrainingSummary,
       specialistLayerCoverageByLanguage: result.specialistLayerCoverageByLanguage,
       runtimeEngineBundleLanguagesVerified: result.runtimeEngineBundleLanguagesVerified,
       statisticalIndependentHoldoutTop1Accuracy: result.statisticalIndependentHoldoutTop1Accuracy,
