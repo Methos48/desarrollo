@@ -30,6 +30,10 @@ const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
 const URL_ENV = "RUNTIME30_CHECKPOINT_STORE_URL";
 const TOKEN_ENV = "RUNTIME30_CHECKPOINT_STORE_TOKEN";
 const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
+const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
+  "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
+  "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
+]);
 
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
@@ -64,7 +68,13 @@ export function validateRuntime30SpecialistSubwordSummary(summary) {
     stored += row.storedUniqueFeatures;
     retained += row.retainedCheckpointFeatures;
   }
-  if (observations !== summary.totalObservations ||
+  if (RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !tags.has(tag)) ||
+      tags.size !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
+    fail("Specialist subword metrics must cover the exact 30 canonical RUNTIME-30 base languages.", "SPECIALIST_SUBWORD_METRICS_INVALID");
+  }
+  if (!Number.isSafeInteger(summary.totalObservations) || !Number.isSafeInteger(summary.totalStoredUniqueFeatures) ||
+      !Number.isSafeInteger(summary.totalRetainedCheckpointFeatures) ||
+      observations !== summary.totalObservations ||
       stored !== summary.totalStoredUniqueFeatures ||
       retained !== summary.totalRetainedCheckpointFeatures) {
     fail("Specialist subword aggregate counts do not match their 30 per-language rows.", "SPECIALIST_SUBWORD_METRICS_INVALID");
