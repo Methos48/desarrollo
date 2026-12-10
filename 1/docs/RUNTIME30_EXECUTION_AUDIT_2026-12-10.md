@@ -210,3 +210,8 @@ El siguiente CI cargó correctamente el módulo selector compartido, pero la pru
 ## Rechazo de copias Gutenberg sin aviso de redistribución y fallback seguro — 2026-12-10
 
 El ciclo `48531253700` adquirió y validó 151 fuentes; se detuvo al recibir `SOURCE_LICENSE_UNVERIFIED` para la réplica rsync de `project-gutenberg-ro-poezii-35323` (*Poezii*, eBook #35323). La réplica tenía campos de obra correctos pero carecía del aviso de redistribución. La ficha canónica del eBook confirma copyright de dominio público en EE. UU. y el texto canónico directo contiene el aviso de Project Gutenberg. Se rechaza la copia rsync incompleta y se continúa por los espejos HTTPS y la URL canónica exacta de la allowlist. Una copia solo puede aceptarse si conserva el aviso completo. Si ninguna lo contiene, `SOURCE_LICENSE_UNVERIFIED` sigue siendo fatal y la obra no entra al corpus.
+
+
+## Ajuste de expectativa de la prueba de derechos Gutenberg — 2026-12-10
+
+La prueba del eBook griego #34169 ahora espera cuatro respuestas verificadas (ODU, Waterloo, PGLAF y URL canónica de la allowlist) antes de afirmar `SOURCE_LICENSE_UNVERIFIED` cuando todas omiten el aviso. El caso 403 continúa esperando una sola solicitud, porque la denegación de acceso es un error HTTP no reintentable. Este cambio solo actualiza la expectativa del test.

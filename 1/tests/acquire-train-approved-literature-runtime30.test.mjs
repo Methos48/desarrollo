@@ -743,7 +743,7 @@ test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes
    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidRightsHeader).buffer};
   }
  }),{code:"SOURCE_LICENSE_UNVERIFIED"});
- assert.equal(rightsCalls,1,"rights failures must remain fatal, not be treated as mirror corruption");
+ assert.equal(rightsCalls,4,"the validator must inspect every pinned copy, then keep SOURCE_LICENSE_UNVERIFIED fatal if none proves redistribution rights");
 
  let accessCalls=0;
  await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
