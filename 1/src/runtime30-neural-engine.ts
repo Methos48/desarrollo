@@ -214,16 +214,24 @@ export function trainRuntime30NeuralModel(
   const vocabSize=vocabulary.length;
   if(previous){
     validateCheckpoint(previous);
-    if(previous.schema!==RUNTIME30_NEURAL_SCHEMA||previous.embeddingSize!==embeddingSize||
-       previous.contextWindowSize!==RUNTIME30_NEURAL_CONTEXT_WINDOW||
-       JSON.stringify(previous.vocabulary)!==JSON.stringify(vocabulary)||
-       JSON.stringify(previous.languageTags)!==JSON.stringify(languageTags)||
-       previous.seed!==seed||previous.learningRate!==learningRate||
-       previous.embeddings.length!==vocabSize*embeddingSize||
+    const incompatibilityFields:string[]=[];
+    if(previous.schema!==RUNTIME30_NEURAL_SCHEMA)incompatibilityFields.push("schema");
+    if(previous.embeddingSize!==embeddingSize)incompatibilityFields.push("embedding size");
+    if(previous.contextWindowSize!==RUNTIME30_NEURAL_CONTEXT_WINDOW)incompatibilityFields.push("context window");
+    if(JSON.stringify(previous.vocabulary)!==JSON.stringify(vocabulary))incompatibilityFields.push("vocabulary");
+    if(JSON.stringify(previous.languageTags)!==JSON.stringify(languageTags))incompatibilityFields.push("language tags");
+    if(previous.seed!==seed)incompatibilityFields.push("seed");
+    if(previous.learningRate!==learningRate)incompatibilityFields.push("learning rate");
+    if(previous.embeddings.length!==vocabSize*embeddingSize||
        previous.languageEmbeddings.length!==languageTags.length*embeddingSize||
        previous.positionEmbeddings.length!==RUNTIME30_NEURAL_CONTEXT_WINDOW*embeddingSize||
-       previous.outputWeights.length!==vocabSize*embeddingSize||previous.outputBias.length!==vocabSize){
-      throw new Error("Incremental neural training requires an exactly compatible checkpoint (schema, vocabulary, languages, seed, learning rate and tensor shapes).");
+       previous.outputWeights.length!==vocabSize*embeddingSize||
+       previous.outputBias.length!==vocabSize)incompatibilityFields.push("tensor shapes");
+    if(incompatibilityFields.length>0){
+      throw Object.assign(
+        new Error("Incremental neural training requires an exactly compatible checkpoint; mismatched fields: "+incompatibilityFields.join(", ")+"."),
+        {code:"NEURAL_CHECKPOINT_INCOMPATIBLE",incompatibilityFields:Object.freeze([...incompatibilityFields])}
+      );
     }
   }
   const embeddings=previous?Float64Array.from(previous.embeddings):new Float64Array(vocabSize*embeddingSize);

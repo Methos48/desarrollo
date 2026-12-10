@@ -153,3 +153,7 @@ La causa localizada en el contrato entre el orquestador y `runtime30-neural-engi
 Se añadió una regresión de integración que reanuda el bundle previo con `forceFullRetrain: true` y exige que los tres motores se ejecuten, el motor neuronal registre ejemplos de actualización, se reconozca que las fuentes neuronales son replay (no fuentes nuevas) y el ciclo termine correctamente. El resultado real de esa regresión y del workflow privado se registrará después de que CI ejecute el commit; esta documentación no anticipa ese resultado.
 
 **Datos que no cambian:** 156 fuentes autorizadas; 126 en la partición de entrenamiento; 30 en holdout; 0 fugas de holdout; 30/30 idiomas adquiridos. El ciclo #399 no produjo un checkpoint candidato aceptado ni una mejora lingüística pre/post; su resultado sigue contado como fallo, no como aprendizaje completado.
+
+## Diagnóstico de compatibilidad del checkpoint
+
+El motor neuronal ahora informa los campos concretos que impiden reanudar un checkpoint: esquema, tamaño de embedding, ventana contextual, vocabulario, tags de idioma, semilla, tasa base y dimensiones de tensores. El error conserva el código `NEURAL_CHECKPOINT_INCOMPATIBLE`; el mensaje de excepción también enumera los campos incompatibles. Una regresión unitaria confirma específicamente que pasar una tasa ya decaída se detecta como discrepancia de `learning rate`, mientras que la continuación con la tasa base del checkpoint sigue siendo la ruta válida.

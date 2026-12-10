@@ -203,6 +203,22 @@ test("continues neural SGD from a compatible checkpoint and accumulates its trai
   assert.notDeepEqual(continued.embeddings,first.embeddings);
 });
 
+test("reports the exact checkpoint field when a resumed update passes a decayed rate instead of the stored base rate",()=>{
+  const first=trainRuntime30NeuralModel(docs,options);
+  assert.throws(()=>trainRuntime30NeuralModel(docs.map(document=>({...document,sourceId:document.sourceId+"-replay"})),{
+    ...options,
+    authorizedSourceIds:new Set([...allowlist,"source-en-replay","source-es-replay"]),
+    initialCheckpoint:first,
+    learningRate:first.learningRate/(1+Math.min(first.epochs,12)),
+    epochs:1,
+  }),error=>{
+    assert.equal(error.code,"NEURAL_CHECKPOINT_INCOMPATIBLE");
+    assert.match(error.message,/mismatched fields: learning rate/u);
+    assert.deepEqual(error.incompatibilityFields,["learning rate"]);
+    return true;
+  });
+});
+
 test("isolates incremental learning to new language adapters and preserves shared multilingual weights",()=>{
   const first=trainRuntime30NeuralModel(docs,options);
   const continued=trainRuntime30NeuralModel([
