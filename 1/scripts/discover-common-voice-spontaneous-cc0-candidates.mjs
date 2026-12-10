@@ -33,6 +33,30 @@ async function getJson(url, fetchImpl=fetch) {
   if (finalUrl.pathname.startsWith("/api/") === false) fail("Unexpected MDC API redirect.", "MDC_REDIRECT_REJECTED");
   return response.json();
 }
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) {
+    fail("maxConcurrentMetadataAudits must be an integer between 1 and 4.", "MDC_CONCURRENCY_INVALID");
+  }
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  let firstError = null;
+  const workers = Array.from({length: Math.min(concurrency, items.length)}, async () => {
+    while (firstError === null) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      try {
+        results[index] = await worker(items[index], index);
+      } catch (error) {
+        if (firstError === null) firstError = error;
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (firstError !== null) throw firstError;
+  return results;
+}
+
 function datasetListUrl(page) {
   const url = new URL(API+"/datasets");
   url.searchParams.set("limit","100");
@@ -65,7 +89,10 @@ export function verifyCroissant(metadata, detail) {
     Array.isArray(metadata?.encodingFormat) &&
     metadata.encodingFormat.includes("audio/mpeg");
 }
-export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch}={}) {
+export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch,maxConcurrentMetadataAudits=4}={}) {
+  if(!Number.isInteger(maxConcurrentMetadataAudits)||maxConcurrentMetadataAudits<1||maxConcurrentMetadataAudits>4){
+    fail("maxConcurrentMetadataAudits must be an integer between 1 and 4.","MDC_CONCURRENCY_INVALID");
+  }
   const summaries = [];
   let page = 1, total = Infinity;
   while (summaries.length < total) {
@@ -78,51 +105,54 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch}
     if (page > 100) fail("MDC catalog pagination exceeded safety bound.");
   }
   const candidates = summaries.filter(verifySummary);
-  const detailed = [];
   const summaryLocaleCounts = Object.create(null);
-  const detailRejected = [];
-  const metadataRejected = [];
+  const matched = [];
+  const seenTargetLocales = new Set();
   for (const target of TARGETS) {
     for (const locale of target.locales) {
-      const matches = candidates.filter(item => item.locale === locale);
-      summaryLocaleCounts[locale] = matches.length;
-      for (const summary of matches) {
-        const detail = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)),fetchImpl);
-        if (!verifyDetail(detail,summary)) {
-          if (detailRejected.length < 5) detailRejected.push({id:summary.id,summaryName:summary.name,summaryLocale:summary.locale,summaryLicense:summary.licenseAbbreviation,detailName:detail?.name,detailLocale:detail?.locale,detailLicense:detail?.licenseAbbreviation,detailTask:detail?.task});
-          continue;
-        }
-        const metadata = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)+"/metadata"),fetchImpl);
-        if (!verifyCroissant(metadata,detail)) {
-          if (metadataRejected.length < 5) metadataRejected.push({id:summary.id,name:detail.name,locale:detail.locale,type:metadata?.["@type"],inLanguage:metadata?.inLanguage,license:metadata?.license,version:metadata?.version,encodingFormat:metadata?.encodingFormat});
-          continue;
-        }
-        detailed.push({
-          languageBase:target.language,
-          locale,
-          datasetId:detail.id,
-          slug:detail.slug ?? null,
-          name:detail.name,
-          version:"5.0",
-          croissantSchemaVersion:metadata.version ?? null,
-          licenseAbbreviation:detail.licenseAbbreviation,
-          licenseUrl:metadata.license,
-          task:detail.task,
-          format:detail.format ?? null,
-          encodingFormat:metadata.encodingFormat,
-          sizeBytes:detail.sizeBytes ?? null,
-          checksum:detail.checksum ?? null,
-          createdAt:detail.createdAt ?? null,
-          datasetUrl:detail.datasetUrl ?? metadata.url ?? null,
-          restrictions:detail.restrictions ?? null,
-          forbiddenUsage:detail.forbiddenUsage ?? null,
-          additionalConditions:detail.additionalConditions ?? null,
-          metadataUrl:API+"/datasets/"+encodeURIComponent(detail.id)+"/metadata",
-          rightsEvidenceUrl:"https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/"
-        });
-      }
+      if (seenTargetLocales.has(locale)) fail("A target locale maps to more than one base language: "+locale, "MDC_TARGET_LOCALE_DUPLICATE");
+      seenTargetLocales.add(locale);
+      const localeMatches = candidates.filter(item => item.locale === locale);
+      summaryLocaleCounts[locale] = localeMatches.length;
+      for (const summary of localeMatches) matched.push({target, locale, summary});
     }
   }
+  const audited = await mapWithConcurrency(matched, maxConcurrentMetadataAudits, async ({target, locale, summary}) => {
+    const detail = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)),fetchImpl);
+    if (!verifyDetail(detail,summary)) {
+      return {detailRejected:{id:summary.id,summaryName:summary.name,summaryLocale:summary.locale,summaryLicense:summary.licenseAbbreviation,detailName:detail?.name,detailLocale:detail?.locale,detailLicense:detail?.licenseAbbreviation,detailTask:detail?.task}};
+    }
+    const metadata = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)+"/metadata"),fetchImpl);
+    if (!verifyCroissant(metadata,detail)) {
+      return {metadataRejected:{id:summary.id,name:detail.name,locale:detail.locale,type:metadata?.["@type"],inLanguage:metadata?.inLanguage,license:metadata?.license,version:metadata?.version,encodingFormat:metadata?.encodingFormat}};
+    }
+    return {candidate:{
+      languageBase:target.language,
+      locale,
+      datasetId:detail.id,
+      slug:detail.slug ?? null,
+      name:detail.name,
+      version:"5.0",
+      croissantSchemaVersion:metadata.version ?? null,
+      licenseAbbreviation:detail.licenseAbbreviation,
+      licenseUrl:metadata.license,
+      task:detail.task,
+      format:detail.format ?? null,
+      encodingFormat:metadata.encodingFormat,
+      sizeBytes:detail.sizeBytes ?? null,
+      checksum:detail.checksum ?? null,
+      createdAt:detail.createdAt ?? null,
+      datasetUrl:detail.datasetUrl ?? metadata.url ?? null,
+      restrictions:detail.restrictions ?? null,
+      forbiddenUsage:detail.forbiddenUsage ?? null,
+      additionalConditions:detail.additionalConditions ?? null,
+      metadataUrl:API+"/datasets/"+encodeURIComponent(detail.id)+"/metadata",
+      rightsEvidenceUrl:"https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/"
+    }};
+  });
+  const detailed = audited.flatMap(item => item.candidate ? [item.candidate] : []);
+  const detailRejected = audited.flatMap(item => item.detailRejected ? [item.detailRejected] : []).slice(0,5);
+  const metadataRejected = audited.flatMap(item => item.metadataRejected ? [item.metadataRejected] : []).slice(0,5);
   const coverage = new Set(detailed.map(item=>item.languageBase));
   const exactLocales = new Set(detailed.map(item=>item.locale));
   const targetLocales = new Set(TARGETS.flatMap(target=>target.locales));
@@ -137,6 +167,8 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch}
     targetLanguageCount:TARGETS.length,
     catalogDatasetCount:summaries.length,
     releaseCandidateCount:candidates.length,
+    metadataAuditConcurrency:maxConcurrentMetadataAudits,
+    auditedCandidateCount:matched.length,
     summaryLocaleCounts,
     detailRejected,
     metadataRejected,
@@ -164,6 +196,8 @@ async function main() {
     release:result.release,
     catalogDatasetCount:result.catalogDatasetCount,
     releaseCandidateCount:result.releaseCandidateCount,
+    metadataAuditConcurrency:result.metadataAuditConcurrency,
+    auditedCandidateCount:result.auditedCandidateCount,
     summaryLocaleCounts:result.summaryLocaleCounts,
     detailRejected:result.detailRejected,
     metadataRejected:result.metadataRejected,

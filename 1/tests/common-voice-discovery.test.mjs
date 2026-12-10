@@ -52,6 +52,55 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
 });
 
 
+
+test("audits exact-locale dataset metadata concurrently with a strict cap and deterministic order",async()=>{
+  const {discoverCommonVoiceCandidates}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+  const localeSet=["en-US","en-GB","fr-CA"];
+  const rows=localeSet.map((locale,index)=>({
+    id:"dataset-"+index,
+    name:"Common Voice Scripted Speech 27.0 - "+locale,
+    locale,
+    licenseAbbreviation:"CC0-1.0",
+    license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
+    task:"ASR"
+  }));
+  let active=0,maxActive=0;
+  const fetchImpl=async(input)=>{
+    const url=new URL(String(input));
+    if(url.pathname==="/api/datasets"){
+      return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
+    }
+    const parts=url.pathname.split("/").filter(Boolean);
+    if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
+      active++; maxActive=Math.max(maxActive,active);
+      await new Promise(resolve=>setTimeout(resolve,8));
+      active--;
+      const row=rows.find(item=>item.id===parts[2]);
+      return new Response(JSON.stringify(row),{status:200,headers:{"content-type":"application/json"}});
+    }
+    if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
+      active++; maxActive=Math.max(maxActive,active);
+      await new Promise(resolve=>setTimeout(resolve,8));
+      active--;
+      const row=rows.find(item=>item.id===parts[2]);
+      return new Response(JSON.stringify({
+        "@type":"sc:Dataset",name:row.name,inLanguage:row.locale,
+        license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",
+        encodingFormat:["audio/mpeg"]
+      }),{status:200,headers:{"content-type":"application/json"}});
+    }
+    throw new Error("Unexpected URL: "+url.href);
+  };
+  const result=await discoverCommonVoiceCandidates({fetchImpl,maxConcurrentMetadataAudits:2});
+  assert.ok(maxActive<=2,"metadata audit concurrency must stay within the configured limit");
+  assert.ok(maxActive>1,"metadata audit should use the available bounded concurrency");
+  assert.equal(result.metadataAuditConcurrency,2);
+  assert.equal(result.auditedCandidateCount,rows.length);
+  assert.deepEqual(result.candidates.map(item=>item.datasetId),rows.map(item=>item.id));
+  assert.equal(result.acquisitionStatus,"not-acquired");
+  assert.equal(result.trainingStatus,"not-trained");
+});
+
 test("discovery target set covers all 97 exact RUNTIME-30 locale tags",async()=>{
  const {RUNTIME30_COMMON_VOICE_TARGETS}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
  const exactTags=RUNTIME30_COMMON_VOICE_TARGETS.flatMap(item=>item.locales);
