@@ -1327,6 +1327,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }));
  }
  const neuralTrainingExamplesByLanguage=new Map();
+ const neuralNewSourceIdsThisCycle=new Set();
  let neuralTrainingExamplesNewSourceThisCycle=0;
  let neuralTrainingExamplesReplayedThisCycle=0;
  for(const document of selectedNeuralDocuments){
@@ -1336,7 +1337,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    (neuralTrainingExamplesByLanguage.get(document.languageTag)??0)+examples
   );
   if(previousNeuralSources.has(document.sourceId))neuralTrainingExamplesReplayedThisCycle+=examples;
-  else neuralTrainingExamplesNewSourceThisCycle+=examples;
+  else{
+   neuralTrainingExamplesNewSourceThisCycle+=examples;
+   neuralNewSourceIdsThisCycle.add(document.sourceId);
+  }
  }
  let neuralTrainingExamplesRetainedThisCycle=[...neuralTrainingExamplesByLanguage.values()].reduce((sum,count)=>sum+count,0);
  let neuralTrainingExamplesRolledBackThisCycle=0;
@@ -2151,9 +2155,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingMode=previousNeuralCheckpoint
   ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
   :"initial-training";
- const neuralNewSourceCount=new Set(neuralTrainingDocuments
-  .filter(document=>!previousNeuralSources.has(document.sourceId))
-  .map(document=>document.sourceId)).size;
+ const neuralNewSourceCount=neuralNewSourceIdsThisCycle.size;
  const neuralReplayedSourceCount=replayCompatibleBaseline
   ?new Set(selectedNeuralDocuments.map(document=>document.sourceId).filter(sourceId=>previousNeuralSources.has(sourceId))).size
   :0;
