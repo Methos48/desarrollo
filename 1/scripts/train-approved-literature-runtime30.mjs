@@ -746,9 +746,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(await readFile(options.resumeNeuralCheckpointPath,"utf8"));
  }
  // Preserve pre-training snapshots even when an explicit rebuild invalidates resumable checkpoints.
- const baselineNeuralCheckpoint=previousNeuralCheckpoint;
- const baselineStatisticalProfile=previousStatisticalProfile;
- const baselineCheckpointBundle=previousCheckpointBundle;
+ let baselineNeuralCheckpoint=previousNeuralCheckpoint;
+ let baselineStatisticalProfile=previousStatisticalProfile;
+ let baselineCheckpointBundle=previousCheckpointBundle;
  const baselineSourceVersions=new Set([
   ...(baselineCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId),
   ...(baselineNeuralCheckpoint?.sourceIds??[]),
@@ -984,7 +984,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousNeuralCheckpoint=null;
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
-  dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; old aggregates cannot be subtracted safely"}));
+  // A stale or rights-incompatible checkpoint is not an evaluation baseline either.
+  baselineNeuralCheckpoint=null;
+  baselineStatisticalProfile=null;
+  baselineCheckpointBundle=null;
+  dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; stale weights and their pre/post baseline are both excluded"}));
  }
  const forceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
  if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
