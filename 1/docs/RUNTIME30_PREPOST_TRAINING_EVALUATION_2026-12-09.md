@@ -83,3 +83,8 @@ Los checkpoints y reportes de entrenamiento se generan fuera del repositorio. El
 ## Criterio para declarar mejora
 
 Una ejecución futura solo podrá afirmar mejora si aporta simultáneamente: checkpoint anterior y posterior con hashes, fuentes nuevas aceptadas y disjuntas del holdout, flags `engineTrainingExecuted` verdaderos para los motores que cambiaron, unidades de entrenamiento añadidas, comparación antes/después por idioma y ninguna degradación crítica oculta por el promedio. Para el motor especialista se necesita además la evaluación de casos lingüísticos, no solo el conteo de features.
+
+
+## Migración especialista 1.9.0 — 2026-12-09
+
+Las nuevas señales subléxicas cambian la extracción de features del especialista. Por ello el checkpoint pasa a `runtime30-specialist-corpus-pretraining/1.9.0`; un checkpoint 1.8.0 se acepta como entrada anterior y se reconstruye, no se reutiliza como perfil especialista actualizado. La siguiente ejecución marcada `RUNTIME30-FULL-RETRAIN` reconstruye además los motores estadístico y neuronal a partir de las fuentes vigentes, para que el ciclo genere un punto de comparación posterior coherente. No se presupone ningún resultado antes de completar CI, adquisición, entrenamiento y round-trip cifrado.
