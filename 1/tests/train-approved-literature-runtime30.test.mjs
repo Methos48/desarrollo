@@ -461,8 +461,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "specialist pretraining must launch before neural training so both worker pipelines overlap");
  assert.equal(progress[specialistStartIndex]?.parallelWith,"neural-training");
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
- assert.equal(progress.find(event=>event.event==="neural-training-started")?.languageCount,30);
- assert.equal(progress.find(event=>event.event==="neural-training-started")?.contextWindowSize,8);
+ const neuralStarted=progress.find(event=>event.event==="neural-training-started");
+ assert.equal(neuralStarted?.languageCount,30);
+ assert.equal(neuralStarted?.contextWindowSize,8);
+ assert.equal(neuralStarted?.checkpointBaseLearningRate,0.02);
+ assert.ok(neuralStarted?.effectiveLearningRate>0);
  assert.ok(progress.find(event=>event.event==="neural-training-started")?.trainingDocuments>0);
  assert.ok(progress.find(event=>event.event==="neural-training-sample-selected")?.sourceCount>0);
  const selectedNeural = progress.find(event=>event.event==="neural-training-sample-selected");
@@ -904,6 +907,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const forcedNeuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
  assert.ok(forcedNeuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
  assert.equal(forcedNeuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
+ assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,neural.learningRate);
+ const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
+ assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate/(1+Math.min(neural.epochs,12)));
  assert.equal(forcedProgress.find(event=>event.event==="neural-training-started")?.trainingMode,
   "baseline-preserving-authorized-corpus-adapter-replay");
 });

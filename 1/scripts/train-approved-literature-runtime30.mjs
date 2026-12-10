@@ -1139,6 +1139,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    contextWindowSize:8,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
+   checkpointBaseLearningRate:neuralBaseLearningRate,
    effectiveLearningRate:neuralEffectiveLearningRate,
    trainingMode:previousNeuralCheckpoint
     ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
@@ -1429,6 +1430,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
   trainingMode:neuralTrainingModeThisCycle,
   incrementalUpdateScope:neuralIncrementalUpdateScope,
+  checkpointBaseLearningRate:neuralBaseLearningRate,
   effectiveLearningRate:neuralEffectiveLearningRate
  }));
  // Publish bounded, text-free diagnostics per language so aggregate NLL cannot

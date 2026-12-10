@@ -165,3 +165,7 @@ La regresión del ciclo forzado confirmó que el motor neuronal ya continuaba de
 Se captura `neuralTrainingExecutedThisCycle` y el modo del ciclo antes de liberar el búfer. La clasificación del evento final y del resumen utiliza esos valores inmutables, no la longitud de una colección ya liberada. Se refuerza la prueba de integración para exigir `neural-training-completed` y `baseline-preserving-adapter-replay` después de un replay autorizado.
 
 Este fallo era de clasificación/telemetría: los asserts previos confirmaron que `engineTrainingExecuted.neural` era verdadero y que `neuralTrainingExamplesAddedThisCycle` y `neuralTrainingExamplesReplayedThisCycle` eran positivos. La ejecución privada de producción no llegó a empezar porque CI detuvo el workflow en la suite fallida; no se atribuye aún un entrenamiento de corpus aceptado al ciclo.
+
+## Telemetría de tasa neuronal — contrato base/efectiva
+
+Los eventos `neural-training-started` y `neural-training-completed` ahora informan por separado `checkpointBaseLearningRate` (tasa configurada y almacenada en el checkpoint) y `effectiveLearningRate` (tasa tras la reducción interna por épocas anteriores). Las pruebas verifican que una continuación emita el valor base leído del checkpoint y que la tasa efectiva corresponda a la reducción registrada. Esto deja observable el contrato de reanudación sin exponer datos del corpus ni debilitar la comprobación de compatibilidad.
