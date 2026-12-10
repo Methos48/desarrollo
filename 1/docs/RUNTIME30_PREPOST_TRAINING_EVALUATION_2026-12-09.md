@@ -40,14 +40,14 @@ El siguiente bloque necesario es una matriz de casos propia por idioma/tag y cap
 
 Se amplió el extractor propio del motor especialista en la capa de morfología para conservar señales subléxicas con posición explícita:
 
-- n-gramas de caracteres Unicode de anchura 2 a 5;
+- n-gramas de grafemas extendidos Unicode de anchura 2 a 5, segmentados con UAX #29 / Unicode 18.0.0 propio;
 - candidatos marcados como prefijo, internos o sufijo;
 - buckets de longitud de token;
 - señales de secuencias CJK/Thai reutilizando la segmentación determinista existente;
 - agregación por documentos y obras independientes, con límite de 20.000 features por idioma/capa y retención compacta de 256;
 - claves SHA-256; el texto de subpalabras no se serializa en el checkpoint.
 
-El mismo extractor de perfiles se utiliza al preentrenar y al comparar texto en runtime, por lo que las señales pueden ser consumidas por el motor sin mantener dos implementaciones divergentes. El esquema de checkpoint existente se mantiene: las nuevas features se agregan a la capa `morphology` y sus claves siguen siendo hashes.
+El mismo extractor de perfiles se utiliza al preentrenar y al comparar texto en runtime. La tokenización se apoya en el segmentador propio UAX #29 / Unicode 18.0.0, así que las marcas combinantes, secuencias índicas, sílabas Hangul y secuencias ZWJ se mantienen como grafemas completos. El esquema de checkpoint existente se mantiene: las nuevas features se agregan a la capa `morphology` y sus claves siguen siendo hashes.
 
 Esta es una ampliación real de la señal subléxica aprendida a partir de corpus autorizados, pero **no es BPE, no es un segmentador morfológico supervisado y no prueba límites de morfema correctos**. Los candidatos pueden reflejar ortografía, flexión, derivación o coincidencias de caracteres. Deben permanecer como evidencia distribucional provisional. La prueba nueva cubre fragmentos iniciales, internos y finales, soporte entre obras y ausencia de texto literal en el checkpoint; CI debe aprobar antes de considerarla verificada.
 
@@ -88,3 +88,6 @@ Una ejecución futura solo podrá afirmar mejora si aporta simultáneamente: che
 ## Migración especialista 1.9.0 — 2026-12-09
 
 Las nuevas señales subléxicas cambian la extracción de features del especialista. Por ello el checkpoint pasa a `runtime30-specialist-corpus-pretraining/1.9.0`; un checkpoint 1.8.0 se acepta como entrada anterior y se reconstruye, no se reutiliza como perfil especialista actualizado. La siguiente ejecución marcada `RUNTIME30-FULL-RETRAIN` reconstruye además los motores estadístico y neuronal a partir de las fuentes vigentes, para que el ciclo genere un punto de comparación posterior coherente. No se presupone ningún resultado antes de completar CI, adquisición, entrenamiento y round-trip cifrado.
+
+
+La tokenización especialista 1.9.0 usa grafemas extendidos completos como unidades para los n-gramas subléxicos; evita cortar un grafema en marcas combinantes o secuencias de unión. La comprobación sintética de ocho escrituras/secuencias verifica límites técnicos UAX #29, no exactitud de palabras ni comprensión.
