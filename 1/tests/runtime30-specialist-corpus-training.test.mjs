@@ -90,15 +90,15 @@ test("all nine specialist objectives receive language-specific corpus signals in
 
 test("specialist pretraining uses deterministic project-owned tokenization instead of host ICU",()=>{
   const samples=[
-    ["ar","هذا اختبار لغوي باللغة العربية.","project-deterministic-letter-number-runs"],
-    ["hi","यह हिंदी भाषा का परीक्षण है।","project-deterministic-letter-number-runs"],
-    ["bn","এটি বাংলা ভাষার একটি পরীক্ষা।","project-deterministic-letter-number-runs"],
-    ["ur","یہ اردو زبان کا ایک امتحان ہے۔","project-deterministic-letter-number-runs"],
-    ["ta","இது தமிழ் மொழி சோதனை.","project-deterministic-letter-number-runs"],
-    ["ru","Это проверка русского языка.","project-deterministic-letter-number-runs"],
-    ["zh","语言结构和上下文。","project-deterministic-script-character-ngrams"],
-    ["ja","これは日本語の文章です。","project-deterministic-script-character-ngrams"],
-    ["th","นี่คือข้อความภาษาไทย","project-deterministic-script-character-ngrams"]
+    ["ar","هذا اختبار لغوي باللغة العربية.","project-deterministic-grapheme-letter-number-runs"],
+    ["hi","यह हिंदी भाषा का परीक्षण है।","project-deterministic-grapheme-letter-number-runs"],
+    ["bn","এটি বাংলা ভাষার একটি পরীক্ষা।","project-deterministic-grapheme-letter-number-runs"],
+    ["ur","یہ اردو زبان کا ایک امتحان ہے۔","project-deterministic-grapheme-letter-number-runs"],
+    ["ta","இது தமிழ் மொழி சோதனை.","project-deterministic-grapheme-letter-number-runs"],
+    ["ru","Это проверка русского языка.","project-deterministic-grapheme-letter-number-runs"],
+    ["zh","语言结构和上下文。","project-deterministic-grapheme-character-ngrams"],
+    ["ja","これは日本語の文章です。","project-deterministic-grapheme-character-ngrams"],
+    ["th","นี่คือข้อความภาษาไทย","project-deterministic-grapheme-character-ngrams"]
   ];
   for(const [languageTag,text,strategy] of samples){
     const result=trainRuntime30SpecialistCorpusProfiles([{sourceId:"deterministic-"+languageTag,languageTag,text}]);
