@@ -310,6 +310,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
     const requireNewLearning = trainingEnv.RUNTIME30_REQUIRE_NEW_LEARNING === "true" ||
       trainingEnv.RUNTIME30_REQUIRE_NEW_LEARNING === "1";
     assertRuntime30NewLearningApplied(training, requireNewLearning);
+    // RUNTIME30-FULL-RETRAIN recovery cycle: the workflow commit marker invalidates all three engine checkpoints.
     const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
     const requirePrePostNonRegression = trainingEnv.RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION === "true" ||
