@@ -1019,9 +1019,20 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(forceFullRetrain){
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint?.sourceIds.length??0;
+  // Keep the previous neural snapshot only as the independent pre-training
+  // comparison baseline. Do not seed a supposed full rebuild from those weights.
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-checkpoint-invalidated-for-full-retrain",
+   sourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   reason:"forceFullRetrain rebuilds every trainable neural tensor from the current authorized training partition; the prior compatible checkpoint is retained only for identical pre/post evaluation"
+  }));
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-and-specialist-checkpoints-invalidated-for-full-retrain",
-   reason:"statistical and nine-layer specialist engines will rebuild from the complete authorized training partition; a compatible neural baseline is retained for a source-scoped adapter update so shared multilingual tensors are not discarded"
+   reason:"statistical, nine-layer specialist and neural engines rebuild from the complete authorized training partition; the prior neural checkpoint remains only as an evaluation baseline"
   }));
  }
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
@@ -1127,9 +1138,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // state before that buffer is released; its later length must not relabel a
  // completed update as a no-op checkpoint diagnostic.
  const neuralTrainingExecutedThisCycle=unseenNeuralDocuments.length>0;
- const neuralTrainingModeThisCycle=previousNeuralCheckpoint
-  ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
-  :"initial-training";
+ const neuralTrainingModeThisCycle=forceFullRetrain
+  ?"full-corpus-rebuild-from-approved-sources"
+  :previousNeuralCheckpoint
+   ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
+   :"initial-training";
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
@@ -1153,9 +1166,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    checkpointBaseLearningRate:neuralBaseLearningRate,
    adapterLearningRateScale:neuralAdapterLearningRateScale,
    effectiveLearningRate:neuralEffectiveLearningRate,
-   trainingMode:previousNeuralCheckpoint
-    ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
-    :"initial-approved-corpus-training"
+   trainingMode:forceFullRetrain
+    ?"full-approved-corpus-rebuild"
+    :previousNeuralCheckpoint
+     ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
+     :"initial-approved-corpus-training",
+   trainingCheckpointResumed:previousNeuralCheckpoint!==null,
+   evaluationBaselinePreserved:baselineNeuralCheckpoint!==null,
+   sharedTensorsFrozen:neuralIncrementalUpdateScope==="language-adapters-only"
   }));
  }else if(previousNeuralCheckpoint){
   dependencies.onProgress?.(Object.freeze({
@@ -2229,7 +2247,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   perLanguage:Object.freeze(specialistSubwordPerLanguage)
  });
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.22.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.23.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
@@ -2254,6 +2272,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 600000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   sourceIdentityMigrationSummary,
   neuralReplayCompatibleBaseline:replayCompatibleBaseline,
+  neuralFullCorpusRebuild:forceFullRetrain,
+  neuralTrainingCheckpointResumed:previousNeuralCheckpoint!==null,
+  neuralBaselinePreservedForEvaluation:forceFullRetrain&&baselineNeuralCheckpoint!==null,
+  neuralBaselineSourceCount:baselineNeuralCheckpoint?.sourceIds.length??0,
   neuralReplayedSourceCount,
   neuralTrainingExamplesReplayedThisCycle,
   neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).length,
