@@ -77,7 +77,7 @@ Las capas lingüísticas mantienen la política de abstención: un rasgo sin rec
 2. El informe debe identificar las fuentes descargadas, fallidas, en entrenamiento y en holdout, por idioma.
 3. Deben aparecer hashes del recurso y de la muestra procesada, sin persistir ni imprimir los textos.
 4. Los motores deben informar por separado el entrenamiento realmente ejecutado y los checkpoints reutilizados.
-5. La migración especialista debe emitir `runtime30-specialist-corpus-pretraining/1.8.0` y reportar la causa de reconstrucción.
+5. La migración especialista debe emitir `runtime30-specialist-corpus-pretraining/1.9.0` y reportar la causa de reconstrucción.
 6. Los holdouts no deben entrar al entrenamiento; cualquier idioma sin fuente independiente suficiente debe figurar como cobertura incompleta.
 7. Los siete artefactos deben permanecer cifrados, con round-trip verificado, clave no persistida y sin archivos en claro en el repositorio.
 8. La validación Gold independiente debe seguir en estado pendiente hasta reunir anotaciones y adjudicación independientes reales.
@@ -98,3 +98,6 @@ Esta versión añade señales subléxicas autosupervisadas; no equivale a BPE ni
 El perfil especialista 1.9.0 reporta por idioma: observaciones subléxicas procesadas, features únicos guardados en el mapa acotado y features retenidos en el checkpoint compacto. El sumario global incluye las tres sumas y el número de idiomas con datos subléxicos. Los textos literales de subpalabras no forman parte del reporte.
 
 El ciclo privado comprueba que haya 30 filas únicas, al menos una observación por idioma, límites válidos por capa y coincidencia entre sumas globales y filas individuales. Si la puerta falla, no acepta ni persiste el bundle cifrado del ciclo. La aprobación de esta puerta solo demuestra contabilidad e integridad del perfil, no segmentación morfológica correcta.
+
+
+El tokenizador subléxico del especialista usa `segmentExtendedGraphemes` con datos propios UAX #29 / Unicode 18.0.0. Los n-gramas, prefijos y sufijos se forman sobre grafemas completos, no sobre puntos de código aislados. Esto protege marcas combinantes, conectores índicos, Hangul y ZWJ, sin convertir la evidencia en segmentación morfológica gold.
