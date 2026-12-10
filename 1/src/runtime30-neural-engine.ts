@@ -36,6 +36,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly negativeSamples?: number;
   /** Keep shared multilingual tensors frozen during incremental source updates to avoid cross-language forgetting. */
   readonly incrementalUpdateScope?: Runtime30NeuralIncrementalUpdateScope;
+  /** Conservative multiplier for the epoch-decayed learning rate during adapter-only updates. */
+  readonly adapterLearningRateScale?: number;
   /** Explicitly permit replay of already-checkpointed source versions for a language-adapter-only calibration pass. */
   readonly allowAuthorizedReplayForAdapterCalibration?: boolean;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
@@ -140,6 +142,10 @@ export function trainRuntime30NeuralModel(
   if(!Number.isInteger(maxVocabulary)||maxVocabulary<8||maxVocabulary>8192)throw new Error("maxVocabulary must be between 8 and 8192.");
   const previous=options.initialCheckpoint;
   const incrementalUpdateScope=options.incrementalUpdateScope??"all-parameters";
+  const adapterLearningRateScale=options.adapterLearningRateScale??1;
+  if(!Number.isFinite(adapterLearningRateScale)||adapterLearningRateScale<=0||adapterLearningRateScale>1){
+    throw new Error("adapterLearningRateScale must be in (0, 1].");
+  }
   if(incrementalUpdateScope!=="all-parameters"&&incrementalUpdateScope!=="language-adapters-only"){
     throw new Error("incrementalUpdateScope must be all-parameters or language-adapters-only.");
   }
@@ -150,8 +156,11 @@ export function trainRuntime30NeuralModel(
   // the new documents. Shared token/position/output tensors remain unchanged,
   // preventing one language's new corpus from perturbing the other 29.
   const languageAdapterOnly=Boolean(previous)&&incrementalUpdateScope==="language-adapters-only";
+  if(adapterLearningRateScale!==1&&!languageAdapterOnly){
+    throw new Error("adapterLearningRateScale can only scale language-adapters-only updates.");
+  }
   const effectiveLearningRate=languageAdapterOnly
-    ?learningRate/(1+Math.min(previous?.epochs??0,12))
+    ?learningRate/(1+Math.min(previous?.epochs??0,12))*adapterLearningRateScale
     :learningRate;
   const counts=new Map<string,number>();
   const countsByLanguage=new Map<string,Map<string,number>>();

@@ -908,9 +908,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(forcedNeuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
  assert.equal(forcedNeuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
  assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralCompleted.adapterLearningRateScale,0.5);
  const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
  assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,neural.learningRate);
- assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate/(1+Math.min(neural.epochs,12)));
+ assert.equal(forcedNeuralStarted?.adapterLearningRateScale,0.5);
+ assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate/(1+Math.min(neural.epochs,12))*0.5);
  assert.equal(forcedProgress.find(event=>event.event==="neural-training-started")?.trainingMode,
   "baseline-preserving-authorized-corpus-adapter-replay");
 });

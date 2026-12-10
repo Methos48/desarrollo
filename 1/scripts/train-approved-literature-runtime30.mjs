@@ -63,6 +63,9 @@ const NEURAL_MAX_VOCABULARY=8192;
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
+// The last full replay improved aggregate metrics but left two opposing locale regressions on independent works.
+// Halve only the frozen-adapter step to reduce overshoot without moving shared multilingual tensors.
+const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=24_000;
 const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
@@ -1128,8 +1131,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // applies its epoch-based decay internally; passing the already-decayed value
  // here makes its exact-compatibility check reject every resumed checkpoint.
  const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??0.02;
+ const neuralAdapterLearningRateScale=neuralIncrementalUpdateScope==="language-adapters-only"
+  ?NEURAL_ADAPTER_LEARNING_RATE_SCALE:1;
  const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
-  neuralBaseLearningRate/(1+Math.min(previousNeuralCheckpoint?.epochs??0,12));
+  neuralBaseLearningRate/(1+Math.min(previousNeuralCheckpoint?.epochs??0,12))*neuralAdapterLearningRateScale;
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-training-started",
@@ -1140,6 +1145,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope,
    checkpointBaseLearningRate:neuralBaseLearningRate,
+   adapterLearningRateScale:neuralAdapterLearningRateScale,
    effectiveLearningRate:neuralEffectiveLearningRate,
    trainingMode:previousNeuralCheckpoint
     ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
@@ -1264,6 +1270,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
    incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
+   adapterLearningRateScale:neuralAdapterLearningRateScale,
    ...(replayCompatibleBaseline?{allowAuthorizedReplayForAdapterCalibration:true}:{}),
    ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
   });
@@ -1431,6 +1438,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   trainingMode:neuralTrainingModeThisCycle,
   incrementalUpdateScope:neuralIncrementalUpdateScope,
   checkpointBaseLearningRate:neuralBaseLearningRate,
+  adapterLearningRateScale:neuralAdapterLearningRateScale,
   effectiveLearningRate:neuralEffectiveLearningRate
  }));
  // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
@@ -2225,6 +2233,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingMode,
   neuralNewSourceCount,
   neuralIncrementalUpdateScope,
+  neuralAdapterLearningRateScale,
   neuralEffectiveLearningRate,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,

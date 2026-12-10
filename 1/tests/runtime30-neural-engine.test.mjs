@@ -250,6 +250,50 @@ test("isolates incremental learning to new language adapters and preserves share
   assert.equal(continued.training.examples,first.training.examples+Array.from("the language-specific adapter learns another English sequence.").length-1);
 });
 
+test("scales only the adapter learning rate while preserving frozen multilingual tensors",()=>{
+  const first=trainRuntime30NeuralModel(docs,options);
+  const nextDocuments=[
+    {sourceId:"source-en-next",languageTag:"en",text:"the language-specific adapter learns another English sequence."}
+  ];
+  const updateOptions={
+    ...options,
+    authorizedSourceIds:new Set([...allowlist,"source-en-next"]),
+    initialCheckpoint:first,
+    epochs:1,
+    incrementalUpdateScope:"language-adapters-only",
+  };
+  const fullStep=trainRuntime30NeuralModel(nextDocuments,updateOptions);
+  const conservativeStep=trainRuntime30NeuralModel(nextDocuments,{
+    ...updateOptions,
+    adapterLearningRateScale:0.5,
+  });
+  assert.equal(conservativeStep.learningRate,first.learningRate,"the stored checkpoint base rate remains compatible");
+  assert.equal(conservativeStep.epochs,first.epochs+1);
+  assert.deepEqual(conservativeStep.embeddings,first.embeddings);
+  assert.deepEqual(conservativeStep.positionEmbeddings,first.positionEmbeddings);
+  assert.deepEqual(conservativeStep.outputWeights,first.outputWeights);
+  assert.deepEqual(conservativeStep.outputBias,first.outputBias);
+  const enOffset=first.languageTags.indexOf("en")*first.embeddingSize;
+  const esOffset=first.languageTags.indexOf("es")*first.embeddingSize;
+  const baseEnglish=first.languageEmbeddings.slice(enOffset,enOffset+first.embeddingSize);
+  const fullEnglish=fullStep.languageEmbeddings.slice(enOffset,enOffset+first.embeddingSize);
+  const conservativeEnglish=conservativeStep.languageEmbeddings.slice(enOffset,enOffset+first.embeddingSize);
+  assert.notDeepEqual(fullEnglish,baseEnglish,"the normal adapter step must learn");
+  assert.notDeepEqual(conservativeEnglish,baseEnglish,"the reduced adapter step must still learn");
+  assert.notDeepEqual(conservativeEnglish,fullEnglish,"the explicit scale must change adapter update magnitude");
+  assert.deepEqual(
+    conservativeStep.languageEmbeddings.slice(esOffset,esOffset+first.embeddingSize),
+    first.languageEmbeddings.slice(esOffset,esOffset+first.embeddingSize),
+    "the untouched language adapter must remain unchanged"
+  );
+  assert.throws(()=>trainRuntime30NeuralModel(nextDocuments,{
+    ...updateOptions,adapterLearningRateScale:0
+  }),/adapterLearningRateScale must be in/);
+  assert.throws(()=>trainRuntime30NeuralModel(nextDocuments,{
+    ...updateOptions,incrementalUpdateScope:"all-parameters",adapterLearningRateScale:0.5
+  }),/can only scale language-adapters-only updates/);
+});
+
 test("rejects adapter-only incremental mode without a checkpoint or an unknown update scope",()=>{
   assert.throws(()=>trainRuntime30NeuralModel(docs,{
     ...options,incrementalUpdateScope:"language-adapters-only"
