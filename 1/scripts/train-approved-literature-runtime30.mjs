@@ -1640,8 +1640,24 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
+ const specialistSubwordPerLanguage=specialistCorpusCheckpoint.languages.map(language=>{
+  const morphology=language.layers.morphology;
+  return Object.freeze({
+   languageTag:language.languageTag,
+   observations:morphology.subwordObservations,
+   storedUniqueFeatures:morphology.storedSubwordFeatureCount,
+   retainedCheckpointFeatures:morphology.retainedSubwordFeatureCount
+  });
+ });
+ const specialistSubwordTrainingSummary=Object.freeze({
+  languagesWithSubwordData:specialistSubwordPerLanguage.filter(row=>row.observations>0).length,
+  totalObservations:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.observations,0),
+  totalStoredUniqueFeatures:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.storedUniqueFeatures,0),
+  totalRetainedCheckpointFeatures:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.retainedCheckpointFeatures,0),
+  perLanguage:Object.freeze(specialistSubwordPerLanguage)
+ });
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.20.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.21.0",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
   registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-09",
@@ -1650,7 +1666,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingExecuted,
   allEngineCheckpointsReused:!trainingExecuted,
   engineTrainingExecuted,
-  trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining",
+  trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
   statisticalTrainingMode,
   statisticalNewSourceCount,
   neuralTrainingMode,
@@ -1664,6 +1680,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingCodePointsByLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingCodePointsByLanguage.get(language)??0])),
   neuralTrainingByLanguage:neuralTrainingLanguageCoverage,
   specialistTrainingMode,
+  specialistSubwordTrainingSummary,
   specialistDuplicateSegmentsSkipped,
   variantSpecialistTrainingSummary,
   variantNeuralTrainingSummary,
@@ -1682,7 +1699,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingComponents:["statistical-character-ngram-profile","position-aware-neural-next-codepoint-model","specialist-morphology-pretraining","specialist-syntax-pretraining","specialist-grammatical-relations-pretraining","specialist-semantic-context-pretraining","specialist-semantic-relations-pretraining","specialist-pragmatics-pretraining","specialist-cultural-pragmatics-pretraining","specialist-idiom-candidate-pretraining","specialist-ambiguity-context-pretraining"],
   specialistCorpusPretrainingTrained:specialistTrainingMode!=="reused-unchanged-checkpoint",
   specialistCorpusCheckpointReused:specialistTrainingMode==="reused-unchanged-checkpoint",
-  specialistCorpusPretraining:{schema:specialistCorpusCheckpoint.schema,trainingMode:specialistCorpusCheckpoint.trainingMode,languagesTrained:specialistCorpusCheckpoint.languagesTrained,documentsTrained:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes,checkpointPath:specialistCheckpointPath,checkpointMustRemainPrivate:true,perLanguage:specialistCorpusCheckpoint.languages.map(language=>({languageTag:language.languageTag,documentCount:language.documentCount,tokenizationStrategy:language.tokenizationStrategy,tokenCount:language.tokenCount,sentenceCount:language.sentenceCount,layerObservations:Object.fromEntries(Object.entries(language.layers).map(([name,layer])=>[name,layer.observations]))}))},
+  specialistCorpusPretraining:{schema:specialistCorpusCheckpoint.schema,trainingMode:specialistCorpusCheckpoint.trainingMode,languagesTrained:specialistCorpusCheckpoint.languagesTrained,documentsTrained:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes,checkpointPath:specialistCheckpointPath,checkpointMustRemainPrivate:true,perLanguage:specialistCorpusCheckpoint.languages.map(language=>({languageTag:language.languageTag,documentCount:language.documentCount,tokenizationStrategy:language.tokenizationStrategy,tokenCount:language.tokenCount,sentenceCount:language.sentenceCount,layerObservations:Object.fromEntries(Object.entries(language.layers).map(([name,layer])=>[name,layer.observations])),morphologySubwordObservations:language.layers.morphology.subwordObservations,morphologySubwordStoredUniqueFeatures:language.layers.morphology.storedSubwordFeatureCount,morphologySubwordRetainedFeatures:language.layers.morphology.retainedSubwordFeatureCount}))},
   modelType:profile.modelType,
   targetLanguages:30,
   languagesTrained:profile.languageCount,
@@ -1832,6 +1849,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,
   specialistLanguagesTrained:specialistCorpusCheckpoint.languagesTrained,
   specialistDocumentsTrained:specialistCorpusCheckpoint.documentsTrained,
+  specialistSubwordTrainingSummary:report.specialistSubwordTrainingSummary,
   specialistDuplicateSegmentsSkipped:report.specialistDuplicateSegmentsSkipped,
   specialistTokenizationByLanguage:specialistCorpusCheckpoint.languages.map(language=>({
    languageTag:language.languageTag,
