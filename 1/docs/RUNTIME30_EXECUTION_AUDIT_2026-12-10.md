@@ -99,3 +99,10 @@ No overall completion percentage is assigned in this audit. The available eviden
 ## Follow-up acquisition correction: live mirror file naming
 
 A live inspection of the official University of Waterloo Gutenberg mirror showed that Danish work #41956 is published as `41956-0.txt` under `/gutenberg/4/1/9/5/41956/`; the previous hard-coded `-8.txt` variant is absent for that work. The adapter now prefers UTF-8 `-0.txt`, adds the listed Waterloo HTTPS mirror as a second transport, and retains PGLAF as the third fallback. Exact ebook ID, shard path, UTF-8, title, author, language, territorial-rights, size and hash checks remain mandatory. No allowlist entry or rights record was altered.
+
+
+## Baseline-compatible whole-work holdout selection
+
+The prior deterministic selector chose a holdout solely by a language/source hash. With full Romanian acquisition, it could select `common-voice-sentence-collector-ro`, even though the previous checkpoint had already trained on that only Romanian work. That makes Romanian pre/post metrics incomparable and blocks checkpoint acceptance despite recovering additional Romanian Gutenberg books.
+
+The selector now receives the previous checkpoint source ledgers, normalizes versioned IDs to source IDs, and deterministically prefers a whole work absent from the old checkpoint in each language. If no such work exists, it reports baseline-compatible holdout coverage as unavailable rather than claiming a valid comparison. Regression tests cover the Romanian case and the all-sources-already-trained case. This changes only evaluation partitioning; no corpus permissions or source identities are changed.

@@ -72,8 +72,16 @@ const sha256=value=>createHash("sha256").update(value).digest("hex");
  * only one acquired source remain trainable but are marked as lacking an
  * independent-work holdout; they are never silently counted as evaluated.
  */
-export function selectRuntime30IndependentHoldoutSources(sources){
- if(!Array.isArray(sources)||sources.length===0)fail("Independent holdout selection requires acquired source metadata.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrainedSourceVersions=new Set()){
+ if(!Array.isArray(sources)||sources.length===0||
+    (!(previouslyTrainedSourceVersions instanceof Set)&&!Array.isArray(previouslyTrainedSourceVersions))){
+  fail("Independent holdout selection requires acquired source metadata and an optional set of previous source versions.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ }
+ const previousValues=[...previouslyTrainedSourceVersions];
+ if(previousValues.some(value=>typeof value!=="string"||value.trim().length===0))
+  fail("Previous training source versions must be non-empty strings.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const previouslyTrainedSourceIds=new Set(previousValues.map(value=>value.split("@",1)[0]));
+ const baselineAvailable=previouslyTrainedSourceIds.size>0;
  const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
  const seen=new Set();
  for(const source of sources){
@@ -96,15 +104,29 @@ export function selectRuntime30IndependentHoldoutSources(sources){
   const pool=baseLocaleCandidates.length>0?baseLocaleCandidates:candidates;
   if(candidates.length<2){
    missingLanguages.push(languageBase);
-   perLanguage.push(Object.freeze({languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,trainingSourceCount:candidates.length,independentHoldoutAvailable:false}));
+   perLanguage.push(Object.freeze({
+    languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,
+    trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
+    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null
+   }));
    continue;
   }
-  const ranked=pool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
+  const baselineUntrainedPool=baselineAvailable
+   ?pool.filter(source=>!previouslyTrainedSourceIds.has(source.sourceId))
+   :pool;
+  const selectionPool=baselineUntrainedPool.length>0?baselineUntrainedPool:pool;
+  const ranked=selectionPool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
    .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
   const holdoutSourceId=ranked[0]?.sourceId;
   if(!holdoutSourceId)fail("Independent holdout selection could not choose a source for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const holdoutSourcePreviouslyTrained=baselineAvailable?previouslyTrainedSourceIds.has(holdoutSourceId):null;
   selected.push(holdoutSourceId);
-  perLanguage.push(Object.freeze({languageBase,availableSourceCount:candidates.length,holdoutSourceId,trainingSourceCount:candidates.length-1,independentHoldoutAvailable:true}));
+  perLanguage.push(Object.freeze({
+   languageBase,availableSourceCount:candidates.length,holdoutSourceId,
+   trainingSourceCount:candidates.length-1,independentHoldoutAvailable:true,
+   baselineIndependentHoldoutAvailable:baselineAvailable?baselineUntrainedPool.length>0:null,
+   holdoutSourcePreviouslyTrained
+  }));
  }
  const sourceIds=selected.sort();
  return Object.freeze({
@@ -609,6 +631,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // Preserve pre-training snapshots even when an explicit rebuild invalidates resumable checkpoints.
  const baselineNeuralCheckpoint=previousNeuralCheckpoint;
  const baselineStatisticalProfile=previousStatisticalProfile;
+ const baselineCheckpointBundle=previousCheckpointBundle;
+ const baselineSourceVersions=new Set([
+  ...(baselineCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId),
+  ...(baselineNeuralCheckpoint?.sourceIds??[]),
+  ...(baselineStatisticalProfile?.languages??[]).flatMap(language=>language?.sources??[])
+ ].filter(value=>typeof value==="string"&&value.length>0));
+ const baselineTrainedSourceIds=new Set([...baselineSourceVersions].map(value=>value.split("@",1)[0]));
  if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-09"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==156)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
  const sourceIds=ownerRegistry.sources.map(source=>source.sourceId);
  const sourceLanguages=ownerRegistry.sources.map(source=>source.languageBase);
@@ -751,7 +780,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
  // Select one complete acquired work per base language, only after transient
  // acquisition failures are known. This prevents accidental source leakage.
- const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows);
+ const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds);
  const independentHoldoutSourceIds=new Set(independentHoldoutSelection.sourceIds);
  const independentHoldoutSourceVersions=new Set();
  for(const row of sourceRows){
@@ -787,6 +816,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   sourceCount:independentHoldoutSelection.sourceCount,
   languagesEvaluated:independentHoldoutSelection.languagesEvaluated,
   completeLanguageCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  baselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
+  holdoutAlreadyInBaselineLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.holdoutSourcePreviouslyTrained===true).length,
   missingLanguages:independentHoldoutSelection.missingLanguages,
   trainingSourceCount:sourceRows.length-independentHoldoutSelection.sourceCount,
   selection:independentHoldoutSelection.perLanguage
@@ -1765,6 +1796,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingSourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingSourceRows.filter(row=>row.languageBase===language).length])),
   independentHoldoutSourceCount:independentHoldoutSelection.sourceCount,
   independentHoldoutLanguagesEvaluated:independentHoldoutSelection.languagesEvaluated,
+  independentHoldoutBaselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
+  independentHoldoutHoldoutAlreadyInBaselineLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.holdoutSourcePreviouslyTrained===true).length,
   independentHoldoutMissingLanguages:independentHoldoutSelection.missingLanguages,
   sourceLocaleDeclaredLabels,
   sourceLocaleUnmappedLabels,

@@ -101,6 +101,23 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(partial.missingLanguages,["tr"]);
  assert.equal(partial.perLanguage.find(item=>item.languageBase==="tr")?.trainingSourceCount,1);
 });
+test("prefers a newly acquired Romanian work for the independent holdout when Common Voice was already trained",()=>{
+ const priorSourceVersion="common-voice-sentence-collector-ro@previous-content-sha@previous-license-sha";
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,new Set([priorSourceVersion]));
+ const romanian=selection.perLanguage.find(item=>item.languageBase==="ro");
+ assert.ok(romanian);
+ assert.equal(romanian.baselineIndependentHoldoutAvailable,true);
+ assert.equal(romanian.holdoutSourcePreviouslyTrained,false);
+ assert.ok(romanian.holdoutSourceId.startsWith("project-gutenberg-ro-"));
+ assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
+});
+test("reports when every eligible independent holdout source is already in the prior baseline",()=>{
+ const previousSources=new Set(registry.sources.map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previousSources);
+ assert.equal(selection.sourceCount,30);
+ assert.ok(selection.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===false));
+ assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
+});
 test("adding the eight newly approved Gutenberg works preserves every prior independent holdout assignment",()=>{
  const addedSourceIds=new Set([
   "project-gutenberg-da-pelle-eroboreren-76563",
