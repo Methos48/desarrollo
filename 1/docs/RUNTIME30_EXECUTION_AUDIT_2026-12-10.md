@@ -288,3 +288,42 @@ La allowlist auditada conserva 156 IDs, cubriendo las 30 bases. Su distribución
 **Resultado del ciclo #417 aún no evaluable:** al último sondeo no había desglose terminal de obras adquiridas, errores de fuentes, partición de holdout, parámetros/unidades nuevas, métricas pre/post ni SHA-256 del nuevo checkpoint. En consecuencia, el total de aprendizaje nuevo confirmado y la mejora de calidad para #417 siguen siendo **no determinados**, no cero ni positivos. No se declara completado ni se le asigna porcentaje.
 
 La documentación de límites anteriores permanece vigente: el predictor neuronal actual está orientado al siguiente punto de código; las métricas estadísticas y neuronales por holdout no prueban comprensión semántica general; el pre/post del especialista sigue sin matriz lingüística comparable; y la matriz de variantes regionales exactas permanece como brecha distinta de la cobertura de los 30 idiomas base.
+
+
+## Corte adicional — datos internos del ciclo #417 y reparación del falso negativo
+
+**Run:** https://github.com/Methos48/desarrollo/actions/runs/48598999054  
+**Código del run:** `8ab266b955e30e8ef90804536ca829096320414b`.
+
+El job llegó hasta la validación final de full-retrain. Los eventos de entrenamiento demuestran que los motores sí ejecutaron trabajo nuevo:
+
+- **Adquisición/partición:** 156/156 fuentes adquiridas y validadas; 126 fuentes asignadas a entrenamiento y 30 obras completas al holdout independiente; 30/30 idiomas en holdout; cero fugas y los tres motores recibieron el mismo conjunto de 126 fuentes.
+- **Estadístico:** 2.568 registros de entrenamiento; SHA-256 del perfil `d75fe88c87ea07d349883aed4546b1758a75749b36a4609b1e383415565ba7b4`. El holdout independiente de identificación de idioma dio Top-1 29/30 (96,67%) y Top-3 30/30. El error fue noruego clasificado como danés (noruego quedó en segundo lugar). Esta prueba mide identificación de idioma, no calidad general de escritura.
+- **Neuronal:** evento de reconstrucción completa desde fuentes aprobadas; 30 idiomas; `all-parameters`; sin reanudar los pesos previos; 1.187.978 ejemplos acumulados, 4 épocas, vocabulario 4.711, 257 candidatos por ejemplo (reducción 18,33×); pérdida final de entrenamiento 2,784469 y pérdida de holdout interno 4,243240 sobre 23.497 ejemplos. El checkpoint nuevo no fue aceptado ni persistido.
+- **Especialista:** 1.512 documentos, 30 idiomas y 9 capas. SHA-256 del checkpoint especialista `8fa622fbadf879988fbd19edb0e8effdc6adecfdf410d292646a87b95f935e13`. Su diagnóstico sobre 30 obras independientes, sin solapamiento, es `inconclusive`: 0 evidencias `supported`, sin revisión humana ni gold; por tanto no acredita precisión semántica, sintáctica ni pragmática.
+- **Variantes:** entrenamiento neuronal exacto en 19 locales: `de-AT, de-DE, en-AU, en-CA, en-GB, en-US, es-ES, es-MX, fr-CA, fr-FR, id-ID, nb-NO, nn-NO, pt-BR, pt-PT, sv-SE, zh-CN, zh-Hans, zh-Hant`; 23.496 ejemplos y 7.832 ejemplos de holdout entre los 19 locales. No significa cobertura completa de los 67 tags regionales del catálogo.
+
+### Causa raíz del fallo #417
+
+La adquisición y el entrenamiento de los tres motores finalizaron y se generaron siete artefactos temporales cifrados, pero el orquestador rechazó el ciclo con `FULL_RETRAIN_INCOMPLETE`. El bug está en el límite de metadatos: `train-approved-literature-runtime30.mjs` sí emitía `neuralFullCorpusRebuild`, `neuralTrainingCheckpointResumed`, `neuralReplayCompatibleBaseline` y `neuralIncrementalUpdateScope`; el envoltorio `train-encrypted-approved-literature-runtime30.mjs` no los copiaba a su objeto de retorno. La guarda de `run-runtime30-private-training-cycle.mjs` recibía `undefined` y rechazaba incorrectamente la reconstrucción real.
+
+Correcciones en `main`:
+
+- Commit `d076210dc69ebac18729d177ba80c1d09f03351f`: el envoltorio cifra artefactos y propaga los cuatro flags de reconstrucción a la puerta de aceptación.
+- Commit `b08f4408377594e8c3093072129df9332d7931b7`: prueba end-to-end del traspaso de los metadatos y de `assertRuntime30FullRetrainCompleted`.
+- Commit `85f167a9f4966b0c3ca7e9d731c0985de54894b9`: la puerta exige además que se informe explícitamente si el checkpoint previo quedó preservado solo como baseline.
+- Commit `bdc9708426d1432a2bb5f375a43fd297fc5b708c`: pasa ese estado de baseline a través del envoltorio cifrado.
+- Commit `b7b0c3bfe1d75be70ddeae942a365fb78a8ffe23`: emite `full-retrain-provenance-gate` antes de la puerta para que futuros fallos expongan los flags recibidos sin exponer texto de corpus.
+
+Estas son correcciones de flujo/validación, no pruebas de mejora lingüística. A la hora de este corte los nuevos workflows estaban en cola; no se atribuye aún resultado a sus ejecuciones.
+
+### Estado de aceptación de #417
+
+El paso de entrenamiento y la transacción temporal de cifrado terminaron, pero la puerta falló antes del push del checkpoint; los pasos de persistencia/cache posterior y de comprobación final de plaintext fueron omitidos. Por tanto:
+
+- el aprendizaje fue ejecutado y medido en memoria en los tres motores;
+- no se dispone de un checkpoint final aceptado ni persistido de #417;
+- la comparación pre/post independiente aún no quedó emitida por el orquestador;
+- no se debe sumar #417 como ciclo completado ni como mejora de capacidad lingüística.
+
+La siguiente ejecución debe pasar la puerta de metadatos, emitir la matriz pre/post comparable de los 30 idiomas, aplicar la puerta de no-regresión, y completar el round-trip cifrado antes de aceptar el checkpoint.
