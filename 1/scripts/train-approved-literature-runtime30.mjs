@@ -425,6 +425,12 @@ function sourceMetadata(source,acquired){
   ocr:acquired.ocr??null
  };
 }
+/**
+ * Canonical source identity is independent of the sampled code-point budget.
+ * It binds the immutable upstream version, full normalized-text digest, locale,
+ * exact rights/jurisdiction and source-level provenance. sampleSha256 remains a
+ * separate audit field and must never be used as the source identity.
+ */
 export function createRuntime30TrainingSourceVersionId(source){
  if(!source||typeof source.sourceId!=="string"||source.sourceId.length===0||
     typeof source.sourceVersion!=="string"||source.sourceVersion.length===0||
