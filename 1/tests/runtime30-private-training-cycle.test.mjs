@@ -44,6 +44,8 @@ test("requires complete, consistent subword evidence for all 30 base-language pr
   assert.equal(validateRuntime30SpecialistSubwordSummary(summary),true);
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:perLanguage.slice(1)}),
     {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[perLanguage[1],perLanguage[0],...perLanguage.slice(2)]}),
+    {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,totalObservations:299}),
     {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
