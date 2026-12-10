@@ -107,6 +107,24 @@ test("extracts only clean train-split spontaneous transcriptions without speaker
   await rm(output+".manifest.json",{force:true});
 });
 
+test("rejects spontaneous archives whose directory locale suffix does not match the requested locale",async t=>{
+  const tsv=[
+    "client_id\taudio_id\taudio_file\tduration_ms\tprompt_id\tprompt\ttranscription\tvotes\tage\tgender\tlanguage\tsplit\tchar_per_sec\tquality_tags\tis_edited",
+    "client-secret\t1\ta.mp3\t5000\t10\tQuestion?\tGreek text.\t2\t30s\tfemale\tGreek\ttrain\t8\t\t1"
+  ].join("\n")+"\n";
+  const fixture=await makeArchive({
+    "sps-corpus-5.0-2026-09-11-el-GR/ss-corpus-el-CY.tsv":tsv
+  });
+  t.after(()=>cleanFixture(fixture));
+  const output=await privateOutputPath(t,"spontaneous-locale-mismatch");
+  await assert.rejects(()=>extractRuntime30CommonVoiceTextCandidate({
+    archivePath:fixture.archive,expectedArchiveSha256:fixture.sha256,expectedArchiveBytes:fixture.bytes.length,
+    outputPath:output,datasetId:"cv-el-cy",locale:"el-CY",languageBase:"el",datasetKind:"spontaneous-v5",
+    expectedLanguageName:"Cypriot Greek"
+  }),error=>error.code==="CV_ARCHIVE_MEMBER_AMBIGUOUS");
+  await assert.rejects(()=>stat(output));
+});
+
 test("rejects a mismatched archive hash before reading any corpus text",async t=>{
   const fixture=await makeArchive({
     "cv-corpus-27.0-2026-09-11/zh-TW/validated_sentences.tsv":
