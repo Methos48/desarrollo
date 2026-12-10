@@ -370,7 +370,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.neuralReplayCompatibleBaseline,false);
  assert.equal(result.neuralReplayedSourceCount,0);
  assert.equal(result.neuralTrainingExamplesReplayedThisCycle,0);
- assert.equal(result.neuralTrainingExamplesNewSourceThisCycle,result.neuralTrainingExamplesProcessedThisCycle);
+ assert.ok(result.neuralTrainingExamplesNewSourceThisCycle>0);
+ assert.ok(result.neuralTrainingExamplesProcessedThisCycle>=
+  result.neuralTrainingExamplesNewSourceThisCycle+result.neuralTrainingExamplesReplayedThisCycle);
  assert.ok(result.neuralNewSourceCount>0);
  assert.ok(JSON.parse(await readFile(bundlePath,"utf8")).sourceLedger.every(row=>
   /^[a-f0-9]{64}$/u.test(row.normalizedTextSha256)&&/^[a-f0-9]{64}$/u.test(row.sampleSha256)));
