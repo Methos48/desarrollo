@@ -87,6 +87,13 @@ test("private training performs an encrypted checkpoint push and verifies the pu
         specialistCorpusCheckpointReused: false,
         specialistLanguagesTrained: 30,
         specialistDocumentsTrained: 1200,
+        specialistSubwordTrainingSummary: {
+          languagesWithSubwordData: 30,
+          totalObservations: 30000,
+          totalStoredUniqueFeatures: 9000,
+          totalRetainedCheckpointFeatures: 6000,
+          perLanguage: Array.from({length:30},(_,index)=>({languageTag:"language-"+index,observations:1000,storedUniqueFeatures:300,retainedCheckpointFeatures:200}))
+        },
         specialistLayerCoverageByLanguage: [{ languageBase: "en", failureCount: 0, executedEngines: ["linguistic-specialist"] }],
         runtimeEngineBundleLanguagesVerified: 30,
         statisticalIndependentHoldoutTop1Accuracy: 0.7,
