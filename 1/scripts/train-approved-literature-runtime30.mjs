@@ -578,7 +578,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      !Array.isArray(previousCheckpointBundle.statisticalProfile?.languages)||
      previousCheckpointBundle.statisticalProfile.languages.length!==30||
      !previousCheckpointBundle.neuralCheckpoint||
-     !["runtime30-specialist-corpus-pretraining/1.4.0","runtime30-specialist-corpus-pretraining/1.5.0","runtime30-specialist-corpus-pretraining/1.6.0",RUNTIME30_SPECIALIST_CORPUS_SCHEMA].includes(previousCheckpointBundle.specialistCheckpoint?.schema)||
+     !["runtime30-specialist-corpus-pretraining/1.4.0","runtime30-specialist-corpus-pretraining/1.5.0","runtime30-specialist-corpus-pretraining/1.6.0","runtime30-specialist-corpus-pretraining/1.7.0",RUNTIME30_SPECIALIST_CORPUS_SCHEMA].includes(previousCheckpointBundle.specialistCheckpoint?.schema)||
      previousCheckpointBundle.specialistCheckpoint?.languagesTrained!==30||
      previousCheckpointBundle.specialistCheckpoint?.layersTrained?.length!==9)fail("Private checkpoint bundle schema or required engine snapshots are invalid.","CHECKPOINT_BUNDLE_INVALID");
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(JSON.stringify(previousCheckpointBundle.neuralCheckpoint));
