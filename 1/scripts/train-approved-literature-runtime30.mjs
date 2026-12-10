@@ -1100,7 +1100,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // The within-work holdout is used only to reject harmful adapter deltas. The separate
  // 30-work independent holdout remains untouched for the final release gate.
  let neuralAdapterCalibrationSummary=Object.freeze({status:"not-run",retainedLanguageTags:Object.freeze([]),rolledBackLanguageTags:Object.freeze([]),unchangedLanguageTags:Object.freeze([])});
- if(forceNeuralRetrain&&selectedNeuralDocuments.length>0){
+ if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
   const calibrationHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
   const calibrationHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,calibrationHoldoutBudget);
   const calibrationBefore=evaluateRuntime30NeuralModel(neuralCheckpoint,calibrationHoldout.documents);
@@ -1936,6 +1936,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingExamplesRolledBackThisCycle,
   neuralTrainingExamplesUnchangedThisCycle,
   neuralAdapterRollbackSummary,
+  neuralAdapterCalibrationSummary,
   specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:sourceRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
   totalRawSourceBytes:sourceRows.reduce((sum,row)=>sum+row.rawSourceBytes,0),
