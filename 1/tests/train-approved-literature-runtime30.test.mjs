@@ -665,11 +665,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(serialized.includes("語言"),false);
  assert.equal(serialized.includes("ngram"),true);
  assert.ok(result.profileBytes>0);
- // The 1.7.0 specialist checkpoint is the direct predecessor of 1.8.0.
+ // The 1.8.0 specialist checkpoint is the direct predecessor of 1.9.0.
  // Keep it loadable so a source expansion can rebuild it instead of blocking
  // the entire private training cycle.
  const legacyCompatibleBundle=JSON.parse(await readFile(bundlePath,"utf8"));
- legacyCompatibleBundle.specialistCheckpoint.schema="runtime30-specialist-corpus-pretraining/1.7.0";
+ legacyCompatibleBundle.specialistCheckpoint.schema="runtime30-specialist-corpus-pretraining/1.8.0";
  await writeFile(bundlePath,JSON.stringify(legacyCompatibleBundle));
  const secondOutput=path.join(root,"runtime30-resumed-profile.json");
  const resumedProgress=[];
@@ -685,7 +685,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  });
  const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
  const legacyBundleAfterResume=JSON.parse(await readFile(bundlePath,"utf8"));
- assert.equal(legacyBundleAfterResume.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.7.0",
+ assert.equal(legacyBundleAfterResume.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.8.0",
   "the input checkpoint remains immutable while the resumed output is written separately");
  const resumedBundlePath=secondOutput.replace(/\.json$/u,".checkpoint-bundle.json");
  const bundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
@@ -700,7 +700,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(resumedNeural.training.examples,neural.training.examples);
  assert.deepEqual(resumedNeural.sourceIds,neural.sourceIds);
  assert.equal(resumed.status,"trained-and-runtime-verified");
- assert.equal(bundle.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.8.0");
+ assert.equal(bundle.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.9.0");
  assert.equal(resumed.acquisitionExecuted,true);
  assert.equal(resumed.trainingPipelineExecuted,true);
  assert.equal(resumed.trainingExecuted,true);
