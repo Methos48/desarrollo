@@ -1655,7 +1655,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const requestText=Array.from(sample).slice(0,1500).join("");
   try{
    const response=await specialistDiagnosticBundle.linguisticSpecialist.analyze(createRuntime30EngineRequest({
-    text:requestText,languageTag,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
+    text:requestText,languageTag:languageBase,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
    }));
    const layers={};
    for(const layer of SPECIALIST_DIAGNOSTIC_LAYERS){
