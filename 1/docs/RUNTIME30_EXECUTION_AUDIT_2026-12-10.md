@@ -327,3 +327,19 @@ El paso de entrenamiento y la transacción temporal de cifrado terminaron, pero 
 - no se debe sumar #417 como ciclo completado ni como mejora de capacidad lingüística.
 
 La siguiente ejecución debe pasar la puerta de metadatos, emitir la matriz pre/post comparable de los 30 idiomas, aplicar la puerta de no-regresión, y completar el round-trip cifrado antes de aceptar el checkpoint.
+
+
+## Diagnóstico independiente posterior del modelo neuronal y variantes — #417
+
+El evento `neural-independent-source-holdout-language-metrics` sí se emitió durante el entrenamiento, antes del rechazo de la puerta de full-retrain. Es un holdout de obras independientes: 30/30 idiomas, 23.969 ejemplos, solapamiento con fuentes de entrenamiento = 0.
+
+- Promedio macro de NLL: **4,20194**.
+- Exactitud Top-1 del siguiente punto Unicode: **15,9415%** de promedio macro.
+- Menor Top-1: japonés 4,13%; tailandés 4,51%; turco 7,26%; chino 7,38%.
+- Mayor NLL: chino 7,9241; coreano 5,5704; hindi 5,4904; japonés 5,3426.
+
+Estas métricas describen únicamente predicción del siguiente punto Unicode. No miden palabras, segmentación, morfología, sintaxis, significado ni pragmática. Son valores posteriores sin comparación pre/post emitida; no permiten concluir mejora.
+
+Para las variantes, el checkpoint neuronal exacto cubrió 19 de los 67 tags regionales del catálogo (28,36%) con 23.496 ejemplos y 7.832 ejemplos de holdout. El propio evento marca `runtimeIntegrated=false`: hubo entrenamiento y prueba de diagnóstico, pero no integración en el runtime de producción. Además, las variantes de chino presentan cobertura de puntos 76,48–87,95%, mientras español-México y portugués-Brasil quedan en 99,76% y 99,76% respectivamente. No se declara cobertura regional completa ni uso en producción.
+
+Esta evidencia fija prioridades técnicas: integrar el checkpoint de variantes en la ruta de inferencia exact-locale; resolver cobertura de escritura/segmentación de zh/ja/th; elevar Top-1 de ja/th/tr/zh; y conectar un holdout etiquetado humano al especialista antes de atribuirle precisión en sus nueve capas.
