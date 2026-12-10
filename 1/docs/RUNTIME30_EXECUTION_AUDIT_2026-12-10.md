@@ -215,3 +215,51 @@ El ciclo `48531253700` adquirió y validó 151 fuentes; se detuvo al recibir `SO
 ## Ajuste de expectativa de la prueba de derechos Gutenberg — 2026-12-10
 
 La prueba del eBook griego #34169 ahora espera cuatro respuestas verificadas (ODU, Waterloo, PGLAF y URL canónica de la allowlist) antes de afirmar `SOURCE_LICENSE_UNVERIFIED` cuando todas omiten el aviso. El caso 403 continúa esperando una sola solicitud, porque la denegación de acceso es un error HTTP no reintentable. Este cambio solo actualiza la expectativa del test.
+
+## Ejecución de recuperación, calibración neuronal por idioma y verificación — 2026-12-10 (actualización posterior)
+
+### Cambios incorporados en `main`
+
+- El rebuild neuronal completo sigue exigiendo cubrir los 30 idiomas base y todas las fuentes no holdout que corresponden al candidato.
+- Después del pase que actualiza parámetros compartidos, se ejecuta una calibración adicional de adaptadores por idioma. La excepción de replay solo permite volver a consumir los mismos `sourceId` ya presentes en el checkpoint, exige un checkpoint inicial y exige `language-adapters-only`. El motor rechaza cualquier fuente nueva durante ese pase.
+- Los embeddings compartidos, embeddings posicionales, pesos de salida y sesgos se comprueban iguales antes/después de la calibración. Solo se modifican adaptadores de idioma.
+- La selección de adaptadores utiliza únicamente el holdout interno de fragmentos de las obras de entrenamiento. Revierte el adaptador de un idioma si empeora su NLL o su top-1 interno. No utiliza las 30 obras completas reservadas como holdout independiente para seleccionar adaptadores.
+- El evento y el informe registran idiomas retenidos, revertidos y sin cambios, cantidad de fuentes, puntos de código y ejemplos, además del desglose por idioma. El resumen queda expuesto también en el objeto de resultado del orquestador; antes solo quedaba en el reporte privado.
+- Se añadieron pruebas del replay permitido/prohibido, congelación de tensores compartidos, calibración obligatoria en un rebuild y exposición de contadores reales. No se alteró el umbral de aceptación final.
+
+### Verificación del commit `6e8bdd25fec7e6e591e0a12fb7114ebc15c35316`
+
+La ejecución [RUNTIME-30 verification #48540864325](https://github.com/Methos48/desarrollo/actions/runs/48540864325) terminó en **success**. Sus cuatro grupos ejecutaron las siguientes pruebas registradas en TAP:
+
+| Grupo | Pruebas aprobadas | Fallidas |
+|---|---:|---:|
+| Motores estadístico, neuronal, especialista y checkpoints | 213 | 0 |
+| Integración morfológica, sintáctica, semántica, pragmática e integración | 316 | 0 |
+| Registro, adquisición, validación de literatura y ledger | 195 | 0 |
+| Cobertura del registro y allowlist | 8 | 0 |
+| **Total** | **732** | **0** |
+
+El build y la auditoría de derechos también finalizaron con éxito. Esta verificación es técnica y no cuenta como entrenamiento nuevo ni como evaluación lingüística gold.
+
+### Estado del ciclo de adquisición/entrenamiento
+
+La ejecución [RUNTIME-30 authorized corpus training #48540864225](https://github.com/Methos48/desarrollo/actions/runs/48540864225) superó:
+
+- instalación de dependencias;
+- auditoría de la allowlist exacta;
+- compilación TypeScript;
+- las 213 pruebas de motores/checkpoints;
+- instalación/verificación de Poppler y Tesseract con soporte de indonesio;
+- pruebas del ciclo de checkpoint cifrado;
+- restauración del último checkpoint cifrado disponible en cache.
+
+En la última lectura de estado, el paso `Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint` seguía **in progress**. La adquisición, las métricas pre/post, la aceptación del candidato, la persistencia en cache y la comprobación final de ausencia de plaintext todavía no se contaban como terminadas. No se suman fuentes, ejemplos ni mejoras nuevos hasta leer el resultado terminal del job.
+
+### Criterios que siguen vigentes
+
+- Las 30 obras completas de holdout siguen separadas de los tres motores y de la selección de adaptadores.
+- La puerta pre/post independiente continúa exigiendo cobertura comparable para los 30 idiomas y ausencia de regresiones por idioma. Ningún promedio global reemplaza esa condición.
+- La allowlist no se amplió con datasets MDC de audio ni con fuentes CC-BY/no revisadas. La adquisición de transcripciones/Common Voice autorizadas ya registrada no equivale a adquirir los paquetes ASR v27.
+- Las 48 variantes regionales sin fuente exacta continúan como brecha de adquisición; el catálogo de idioma base y los locales no seleccionados no se cuentan como entrenamiento regional.
+- El especialista continúa siendo preentrenamiento autosupervisado de señales distribucionales y hashes de n-gramas/subpalabras. Sus nueve nombres de capa no equivalen a análisis lingüístico validado; la matriz real de casos ordinarios, ambiguos y adversariales sigue pendiente.
+- No se asigna un porcentaje global de competencia lingüística. El ciclo actual solo podrá declararse aprendizaje efectivo si muestra ejemplos nuevos, deltas comparables y aceptación por la puerta de calidad.
