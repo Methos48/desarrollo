@@ -562,6 +562,21 @@ test("divides each language's corpus budget across its authorized sources",()=>{
  assert.ok(sample.length>0);
 });
 
+test("36k default acquisition budget keeps training minimum after the observed Gutenberg source outage",async()=>{
+ const languageCounts=new Map();
+ for(const source of registry.sources)languageCounts.set(source.languageBase,(languageCounts.get(source.languageBase)??0)+1);
+ const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:5,perSource:7200,training:5400},ro:{sources:4,perSource:9000,training:6750}};
+ for(const [language,values] of Object.entries(expected)){
+  assert.equal(languageCounts.get(language),values.sources,language+" source registry count changed");
+  const perSource=resolveRuntime30BalancedSourceSampleBudget(36000,languageCounts.get(language));
+  assert.equal(perSource,values.perSource,language+" source budget changed");
+  // The runtime holdout reserves every fourth block from each surviving training
+  // work; 12 of 16 blocks (75%) remain available to the model trainer.
+  assert.equal(Math.floor(perSource*12/16),values.training);
+  assert.ok(Math.floor(perSource*12/16)>=4000,language+" must stay above MIN_CODE_POINTS even when only one approved source is trainable");
+ }
+});
+
 test("sampling is bounded by Unicode code points and preserves real text only in memory",()=>{
  const value="あ🙂".repeat(5000),sample=sampleTextEvenly(value,4000);
  assert.equal(Array.from(sample).length,4000);
