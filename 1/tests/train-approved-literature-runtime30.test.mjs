@@ -335,7 +335,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);
  assert.ok(progress.filter(event=>event.event==="source-acquired-and-validated").every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")));
  assert.equal(result.status,"trained-and-runtime-verified");
- assert.equal(result.trainingKind,"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining");
+ assert.equal(result.trainingKind,"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features");
  assert.equal(result.specialistCorpusPretrainingTrained,true);
  assert.equal(result.specialistLanguagesTrained,30);
  assert.equal(result.specialistTokenizationByLanguage.length,30);
