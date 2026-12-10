@@ -16,7 +16,7 @@ on:
         description: Per-language sample budget distributed over every allowlisted work; the 36k default keeps surviving Danish, Greek and Romanian sources above the training minimum during the observed Gutenberg outage
         required: true
         type: choice
-        default: "36000"
+        default: "120000"
         options:
           - "4000"
           - "20000"
@@ -28,12 +28,12 @@ on:
         description: Rebuild the neural checkpoint from all currently approved source versions using the expanded 300k code-point budget
         required: true
         type: boolean
-        default: false
+        default: true
       force_full_retrain:
         description: Rebuild statistical, neural and nine-layer specialist engines from the exact currently approved corpus
         required: true
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -105,7 +105,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-runtime30-private-checkpoint-v3-
       - name: Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint
-        timeout-minutes: 75
+        timeout-minutes: 110
         working-directory: 1
         env:
           RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
@@ -116,14 +116,14 @@ jobs:
           RUNTIME30_FORCE_FULL_RETRAIN: ${{ inputs.force_full_retrain || (github.event_name == 'push' && contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN')) }}
           RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true"
           RUNTIME30_REQUIRE_NEW_LEARNING: "true"
-        # Use the default 24k per base language on automatic main pushes (720k sampled code points total). This preserves the 4k training floor after a whole-work holdout even when an approved work temporarily fails to download. Larger 60k/120k passes remain available by manual dispatch.
+        # Standard automatic pushes retain the 36k recovery budget. A commit explicitly marked RUNTIME30-FULL-RETRAIN-120K performs the owner-requested full three-engine rebuild with the maximum 120k-per-language acquisition budget. Manual dispatch defaults to 120k and a full rebuild.
         # Project Gutenberg is validated from its mirrored text header plus the single cached Brazil statute proof; do not scrape human-only item pages.
         # Source acquisition now uses the official Project Gutenberg mirror while the original ebook pages remain the rights proof.
         # RUNTIME30-UNBLOCK-STALE-RUN: supersede the prior runner after updating the retry regression; verify the bounded retry policy and preserve all source/rights/checkpoint gates.
         run: |
           set -euo pipefail
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
-          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || '36000' }} | tee "$result_file"
+          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || (contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') && '120000') || '36000' }} | tee "$result_file"
           node scripts/write-runtime30-training-summary.mjs --input="$result_file" --summary="$GITHUB_STEP_SUMMARY"
           rm -f "$result_file"
       - name: Persist encrypted checkpoint cache for the next training cycle
