@@ -27,6 +27,7 @@ const REPOSITORY_ROOT=path.resolve(AREA,"..");
 const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-literature-sources-v1.json");
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 const DEFAULT_MAX_CODE_POINTS=24000;
 const MAX_TRAINING_CODE_POINTS=120000;
 const RECORD_CHUNK_CODE_POINTS=1000;
@@ -1586,6 +1587,114 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   else statisticalIndependentHoldoutBaselineEvaluation=evaluateRuntime30StatisticalIndependentHoldout(baselineStatisticalProfile,independentHoldoutSamples,sourceRows);
  }
  const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
+ const specialistIndependentSourceDiagnostics=[];
+ const specialistDiagnosticTrainingSourceIds=new Set(trainingSourceRows.map(row=>row.sourceId));
+ const specialistDiagnosticBundle=createRuntime30EngineBundle({
+  statistical:{profileJson,profileSha256,projectId:"runtime30-specialist-independent-diagnostic",documentId:"runtime30-independent-specialist",revision:1},
+  neuralCheckpoint,
+  ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+  specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+  specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+ });
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
+  const sample=independentHoldoutSamples.get(languageBase);
+  if(!source||typeof sample!=="string"||sample.length===0){
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,sourceId:source?.sourceId??null,executionStatus:"unavailable",
+    failureCode:"INDEPENDENT_HOLDOUT_SAMPLE_MISSING",evidenceCount:0,layers:Object.freeze({}),
+    outcome:"inconclusive",goldValidation:false,selectionEligible:false
+   }));
+   continue;
+  }
+  const sourceDisjoint=!specialistDiagnosticTrainingSourceIds.has(source.sourceId);
+  if(!sourceDisjoint)fail("Specialist diagnostic holdout source overlaps training: "+source.sourceId,"SPECIALIST_DIAGNOSTIC_HOLDOUT_LEAKAGE");
+  const requestText=sample.slice(0,1500);
+  try{
+   const response=await specialistDiagnosticBundle.linguisticSpecialist.analyze(createRuntime30EngineRequest({
+    text:requestText,languageTag,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
+   }));
+   const layers={};
+   for(const layer of SPECIALIST_DIAGNOSTIC_LAYERS){
+    const layerEvidence=response.evidence.filter(item=>item.layer===layer);
+    const statusCounts={};
+    for(const item of layerEvidence)statusCounts[item.status]=(statusCounts[item.status]??0)+1;
+    layers[layer]=Object.freeze({
+     evidenceCount:layerEvidence.length,
+     statusCounts:Object.freeze(statusCounts),
+     candidateCount:statusCounts.candidate??0,
+     supportedCount:statusCounts.supported??0,
+     abstainedCount:statusCounts.abstained??0,
+     unavailableCount:statusCounts.unavailable??0,
+     contradictedCount:statusCounts.contradicted??0
+    });
+   }
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,
+    sourceId:source.sourceId,
+    sourceDisjoint,
+    sourceCodePoints:countUnicodeCodePoints(sample),
+    probedCodePoints:countUnicodeCodePoints(requestText),
+    inputSha256:hash(requestText),
+    engineVersion:response.engineVersion,
+    executionStatus:"complete",
+    evidenceCount:response.evidence.length,
+    diagnosticLayerCount:SPECIALIST_DIAGNOSTIC_LAYERS.filter(layer=>layers[layer].evidenceCount>0).length,
+    layers:Object.freeze(layers),
+    outcome:"inconclusive",
+    scenarioAssignment:"not-assigned-without-reviewed-case-labels",
+    goldValidation:false,
+    selectionEligible:false
+   }));
+  }catch(error){
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,sourceId:source.sourceId,sourceDisjoint,
+    sourceCodePoints:countUnicodeCodePoints(sample),
+    probedCodePoints:countUnicodeCodePoints(requestText),
+    inputSha256:hash(requestText),
+    executionStatus:"failed",
+    failureCode:typeof error?.code==="string"?error.code:"SPECIALIST_DIAGNOSTIC_EXECUTION_FAILED",
+    evidenceCount:0,layers:Object.freeze({}),
+    outcome:"inconclusive",goldValidation:false,selectionEligible:false
+   }));
+  }
+ }
+ const specialistIndependentSourceDiagnosticLayerSummary=Object.freeze(SPECIALIST_DIAGNOSTIC_LAYERS.map(layer=>{
+  const rows=specialistIndependentSourceDiagnostics;
+  return Object.freeze({
+   layer,
+   languagesEvaluated:rows.filter(row=>row.executionStatus==="complete").length,
+   languagesWithEvidence:rows.filter(row=>row.layers[layer]?.evidenceCount>0).length,
+   totalEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.evidenceCount??0),0),
+   candidateEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.candidateCount??0),0),
+   supportedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.supportedCount??0),0),
+   abstainedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.abstainedCount??0),0),
+   unavailableEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.unavailableCount??0),0),
+   contradictedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.contradictedCount??0),0)
+  });
+ }));
+ const specialistIndependentSourceDiagnosticsSummary=Object.freeze({
+  status:specialistIndependentSourceDiagnostics.length===30&&specialistIndependentSourceDiagnostics.every(row=>row.executionStatus==="complete")
+   ?"diagnostic-complete":"partial",
+  languagesEvaluated:specialistIndependentSourceDiagnostics.filter(row=>row.executionStatus==="complete").length,
+  completeLanguageCoverage:specialistIndependentSourceDiagnostics.length===30&&specialistIndependentSourceDiagnostics.every(row=>row.executionStatus==="complete"),
+  sourceCount:specialistIndependentSourceDiagnostics.filter(row=>row.sourceDisjoint===true).length,
+  trainingSourceOverlapCount:specialistIndependentSourceDiagnostics.filter(row=>row.sourceDisjoint===false).length,
+  layerCount:SPECIALIST_DIAGNOSTIC_LAYERS.length,
+  goldValidation:false,
+  humanReviewed:false,
+  correctnessAccuracy:null,
+  outcome:"inconclusive",
+  selectionEligible:false,
+  rawTextStored:false,
+  rawTextPrinted:false,
+  perLayer:specialistIndependentSourceDiagnosticLayerSummary
+ });
+ dependencies.onProgress?.(Object.freeze({
+  event:"specialist-independent-source-diagnostics-completed",
+  ...specialistIndependentSourceDiagnosticsSummary,
+  perLanguage:Object.freeze(specialistIndependentSourceDiagnostics.map(row=>Object.freeze({...row})))
+ }));
  const statisticalMetricRows=evaluation=>evaluation?.perLanguage.map(row=>({languageBase:row.languageBase,correctTop1:row.correctTop1,correctTop3:row.correctTop3,top1ScoreMargin:row.top1ScoreMargin}))??[];
  const neuralPrePost=neuralIndependentHoldoutPrePostEvaluation??Object.freeze({status:"unavailable",scope:"same deterministic complete-work holdout; next-codepoint prediction only",codePointsCompared:0,baselineUnavailableReason:"no-independent-neural-holdout",before:null,after:null,comparisons:null});
  const prePostHoldoutEvaluation=Object.freeze({
@@ -1605,7 +1714,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    }):null
   }),
   neural:neuralPrePost,
-  specialist:Object.freeze({status:"not-measured",reason:"The specialist checkpoint stores self-supervised distributional hypotheses, not adjudicated linguistic outputs; this cycle does not yet run a comparable ordinary/ambiguous/adversarial specialist case matrix."})
+  specialist:Object.freeze({status:"not-measured",reason:"The specialist checkpoint stores self-supervised distributional hypotheses, not adjudicated linguistic outputs; this cycle does not yet run a comparable ordinary/ambiguous/adversarial specialist case matrix.",runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary})
  });
  dependencies.onProgress?.(Object.freeze({
   event:"statistical-independent-source-holdout-completed",
@@ -1956,6 +2065,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingExamplesUnchangedThisCycle,
   neuralAdapterRollbackSummary,
   neuralAdapterCalibrationSummary,
+  specialistIndependentSourceDiagnosticsSummary,
+  specialistIndependentSourceDiagnostics,
   specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:sourceRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
   totalRawSourceBytes:sourceRows.reduce((sum,row)=>sum+row.rawSourceBytes,0),
@@ -2140,6 +2251,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralAdapterCalibrationCodePointsProcessed:report.neuralAdapterCalibrationSummary?.codePointsProcessed??0,
   neuralAdapterCalibrationExamplesProcessed:report.neuralAdapterCalibrationSummary?.examplesProcessed??0,
   neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],
+  specialistIndependentSourceDiagnosticsSummary:report.specialistIndependentSourceDiagnosticsSummary,
+  specialistIndependentSourceDiagnostics:report.specialistIndependentSourceDiagnostics,
   specialistTrainingDocumentsUsedThisCycle:report.specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:report.totalSampledCodePoints,
   profileSha256,
