@@ -901,9 +901,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(forced.neuralTrainingExamplesReplayedThisCycle>0);
  assert.ok(forced.neuralTrainingExamplesAddedThisCycle>0,
   "the neural checkpoint training ledger must advance after the adapter update");
- const neuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
- assert.ok(neuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
- assert.equal(neuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
+ const forcedNeuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
+ assert.ok(forcedNeuralCompleted,"replayed neural updates must not be mislabeled as checkpoint-only diagnostics after text-buffer cleanup");
+ assert.equal(forcedNeuralCompleted.trainingMode,"baseline-preserving-adapter-replay");
  assert.equal(forcedProgress.find(event=>event.event==="neural-training-started")?.trainingMode,
   "baseline-preserving-authorized-corpus-adapter-replay");
 });
