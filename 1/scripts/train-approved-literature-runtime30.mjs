@@ -2160,11 +2160,17 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  if(engineTrainingExecuted.statistical){
   for(const bucket of accumulator.languages.values())for(const sourceId of bucket.sources)newlyTrainedSourceIds.add(sourceId);
  }
- if(engineTrainingExecuted.neural)for(const document of unseenNeuralDocuments)newlyTrainedSourceIds.add(document.sourceId);
+ if(engineTrainingExecuted.neural)for(const document of unseenNeuralDocuments){
+  if(!previousNeuralSources.has(document.sourceId))newlyTrainedSourceIds.add(document.sourceId);
+ }
  if(engineTrainingExecuted.specialist)for(const sourceId of specialistTrainingSourceIdsThisCycle)newlyTrainedSourceIds.add(sourceId);
  const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
+ const neuralTrainingExamplesNewSourceThisCycle=engineTrainingExecuted.neural
+  ?neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId))
+   .reduce((sum,document)=>sum+Math.max(0,countUnicodeCodePoints(document.text)-1),0)
+  :0;
  const specialistSubwordPerLanguage=specialistCorpusCheckpoint.languages.map(language=>{
   const morphology=language.layers.morphology;
   return Object.freeze({
@@ -2239,6 +2245,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   recordsUsedForTraining:profile.totalRecords,
   statisticalRecordsAddedThisCycle:accumulator.totalRecords,
   neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesProcessedThisCycle:neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesNewSourceThisCycle,
   neuralTrainingExamplesRetainedThisCycle,
   neuralTrainingExamplesRolledBackThisCycle,
   neuralTrainingExamplesUnchangedThisCycle,
@@ -2426,6 +2434,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   recordsUsedForTraining:report.recordsUsedForTraining,
   statisticalRecordsAddedThisCycle:report.statisticalRecordsAddedThisCycle,
   neuralTrainingExamplesAddedThisCycle:report.neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesProcessedThisCycle:report.neuralTrainingExamplesProcessedThisCycle,
+  neuralTrainingExamplesNewSourceThisCycle:report.neuralTrainingExamplesNewSourceThisCycle,
   neuralTrainingExamplesReplayedThisCycle:report.neuralTrainingExamplesReplayedThisCycle,
   neuralReplayCompatibleBaseline:report.neuralReplayCompatibleBaseline,
   neuralReplayedSourceCount:report.neuralReplayedSourceCount,
