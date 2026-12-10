@@ -60,6 +60,18 @@ El registro `authorized-literature-sources-v1.json` contiene exactamente 156 obr
 
 Las etiquetas `unknown` no se cuentan como variante regional. Los recuentos de fuentes no equivalen a volumen de texto, balance de ejemplos ni calidad lingüística. La allowlist presenta por tanto una distribución desigual (2 fuentes para turco frente a 15 para inglés), y solo nueve idiomas muestran variantes regionales identificadas explícitamente. La adquisición debe informar puntos de código, obras independientes y locales efectivos por idioma; no basta con sumar fuentes.
 
+### Modalidad de voz y locales adicionales: selección, no adquisición
+
+Los archivos `runtime30-common-voice-manifest-selection-v1.json` y `common-voice-v27-availability.json` definen una vía de voz separada del corpus textual:
+
+- La selección apunta a **Common Voice Scripted Speech 27.0**, release registrado con fecha 2026-09-17, previsto CC0-1.0 y con restricciones de no identificar hablantes, no re-alojar y no redistribuir.
+- Se seleccionaron **31 entradas de locale** para esa modalidad (incluye Bokmål y Nynorsk como dos entradas noruegas). La selección sigue marcada `selected-not-acquired`; los 31 registros de selección todavía tienen el ID exacto de dataset MDC sin resolver. El manifiesto ordena verificar versión, licencia y archivo exacto antes de descargar.
+- El snapshot de disponibilidad contiene **27 paquetes** con identificador y deja sin coincidencia exacta los tags base `no`, `sv` y `zh`. Esto es una discrepancia de alias/locale, no permiso para remapearlos automáticamente.
+- Hay **4 candidatos regionales** registrados y pendientes de revisión: `sv-SE`, `zh-CN`, `zh-HK` y `zh-TW`. En particular, `zh-HK` no se debe clasificar automáticamente como mandarín; primero se debe determinar la variedad hablada y la escritura.
+- Estos paquetes son datos de voz; no se incorporan al entrenador de literatura textual ni se suman a las 156 fuentes textuales. Requieren adquisición y evaluación acústica propias, credenciales oficiales y cumplimiento de las restricciones de la plataforma.
+
+Por ello, los locales de voz son una fuente potencial de equilibrio regional, no evidencia de que las variantes ya estén adquiridas o entrenadas.
+
 ### Distribución de derechos declarados
 
 En el campo `workLicense` de los 156 registros se observan **32 CC0-1.0**, **123 de dominio público declarado en Estados Unidos** (102 con la etiqueta "Public domain in the United States" y 21 "Public domain in the USA") y **1 de dominio público declarado en Indonesia**. El alcance territorial de dominio público es relevante: la etiqueta de dominio público de una jurisdicción no prueba automáticamente que la obra esté en dominio público en todos los países. Las 156 entradas tienen una jurisdicción registrada y al menos una referencia de derechos/licencia en el manifiesto (CC0 o prueba de dominio público, incluidos los campos alternativos `rightsProofUrl`/`lawProofUrl`); el paso de auditoría del workflow pasó. Las 123 entradas estadounidenses no deben presentarse como licencias CC0 ni como dominio público mundial. Esto acredita que el registro contiene referencias y pasó el control del repositorio, no una opinión legal universal ni una comprobación en vivo de todas las páginas remotas. Además, 17 registros no tienen locale explícito; `unknown` no se interpreta como una variante regional.
