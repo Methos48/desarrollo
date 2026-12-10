@@ -34,6 +34,15 @@ const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
+export function assertRuntime30FullRetrainCompleted(training, requested) {
+  if (requested !== true) return true;
+  const engines = training?.engineTrainingExecuted;
+  if (!engines || engines.statistical !== true || engines.neural !== true || engines.specialist !== true) {
+    fail("A requested full retrain did not execute all three engines (statistical, neural and specialist).", "FULL_RETRAIN_INCOMPLETE");
+  }
+  return true;
+}
+
 export function validateRuntime30SpecialistSubwordSummary(summary) {
   if (!summary || typeof summary !== "object" || !Array.isArray(summary.perLanguage) ||
       summary.perLanguage.length !== 30 || summary.languagesWithSubwordData !== 30) {
@@ -221,6 +230,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
 
     const trainingEnv = { ...env, [KEY_ENV]: config.encodedKey };
     const training = await train(trainingArgs, trainingEnv, dependencies.trainingDependencies ?? {});
+    const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
+    assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
     if (training.specialistCorpusPretrainingTrained === true) {
       validateRuntime30SpecialistSubwordSummary(training.specialistSubwordTrainingSummary);
     }
