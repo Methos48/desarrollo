@@ -702,6 +702,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let previousCheckpointBundle=null;
  let previousNeuralCheckpoint=null;
  let previousStatisticalProfile=null;
+ let sourceIdentityMigrationSummary=Object.freeze({
+  status:"not-needed-no-private-bundle",migrated:false,remappedCount:0,
+  stableIdentityPolicy:"runtime30-source-version/2"
+ });
  if(options.resumeCheckpointBundlePath){
   previousCheckpointBundle=JSON.parse(await readFile(options.resumeCheckpointBundlePath,"utf8"));
   if(previousCheckpointBundle?.schema!=="runtime30-private-checkpoint-bundle/1"||
@@ -716,6 +720,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      previousCheckpointBundle.specialistCheckpoint?.languagesTrained!==30||
      previousCheckpointBundle.specialistCheckpoint?.layersTrained?.length!==9)fail("Private checkpoint bundle schema or required engine snapshots are invalid.","CHECKPOINT_BUNDLE_INVALID");
   const sourceIdentityMigration=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(previousCheckpointBundle);
+  sourceIdentityMigrationSummary=Object.freeze({
+   status:sourceIdentityMigration.status,
+   migrated:sourceIdentityMigration.migrated,
+   remappedCount:sourceIdentityMigration.remappedCount,
+   stableIdentityPolicy:"runtime30-source-version/2"
+  });
   previousCheckpointBundle=sourceIdentityMigration.bundle;
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(JSON.stringify(previousCheckpointBundle.neuralCheckpoint));
   previousStatisticalProfile=previousCheckpointBundle.statisticalProfile;
@@ -2128,8 +2138,18 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  }
  const statisticalTrainingMode=previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild";
  const statisticalNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
- const neuralTrainingMode=previousNeuralCheckpoint?(unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint"):"initial-training";
- const neuralNewSourceCount=new Set(unseenNeuralDocuments.map(document=>document.sourceId)).size;
+ const neuralTrainingMode=previousNeuralCheckpoint
+  ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
+  :"initial-training";
+ const neuralNewSourceCount=new Set(neuralTrainingDocuments
+  .filter(document=>!previousNeuralSources.has(document.sourceId))
+  .map(document=>document.sourceId)).size;
+ const neuralReplayedSourceCount=replayCompatibleBaseline
+  ?new Set(selectedNeuralDocuments.map(document=>document.sourceId).filter(sourceId=>previousNeuralSources.has(sourceId))).size
+  :0;
+ const neuralTrainingExamplesReplayedThisCycle=replayCompatibleBaseline
+  ?selectedNeuralDocuments.reduce((sum,document)=>sum+Math.max(0,countUnicodeCodePoints(document.text)-1),0)
+  :0;
  const engineTrainingExecuted=Object.freeze({
   statistical:statisticalTrainingMode!=="reused-unchanged-checkpoint",
   neural:neuralTrainingMode!=="reused-unchanged-checkpoint",
@@ -2183,7 +2203,11 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
-  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; 300000 initial neural code-point budget; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 600000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  sourceIdentityMigrationSummary,
+  neuralReplayCompatibleBaseline:replayCompatibleBaseline,
+  neuralReplayedSourceCount,
+  neuralTrainingExamplesReplayedThisCycle,
   neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).length,
   neuralTrainingLanguagesWithNewData:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).map(item=>item.languageTag),
   trainingCodePointsByLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingCodePointsByLanguage.get(language)??0])),
@@ -2402,6 +2426,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   recordsUsedForTraining:report.recordsUsedForTraining,
   statisticalRecordsAddedThisCycle:report.statisticalRecordsAddedThisCycle,
   neuralTrainingExamplesAddedThisCycle:report.neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesReplayedThisCycle:report.neuralTrainingExamplesReplayedThisCycle,
+  neuralReplayCompatibleBaseline:report.neuralReplayCompatibleBaseline,
+  neuralReplayedSourceCount:report.neuralReplayedSourceCount,
+  sourceIdentityMigrationSummary:report.sourceIdentityMigrationSummary,
   neuralAdapterCalibrationSummary:report.neuralAdapterCalibrationSummary,
   neuralAdapterCalibrationCodePointsProcessed:report.neuralAdapterCalibrationSummary?.codePointsProcessed??0,
   neuralAdapterCalibrationExamplesProcessed:report.neuralAdapterCalibrationSummary?.examplesProcessed??0,
