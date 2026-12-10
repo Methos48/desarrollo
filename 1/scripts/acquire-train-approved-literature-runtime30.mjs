@@ -559,13 +559,27 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
   {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"}
  ];
- let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,acquisitionFallbackReason;
+ let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,lastMetadataMismatch=null,acquisitionFallbackReason;
  for(const candidate of candidates){
   try{
    deps.onProgress?.(Object.freeze({event:"gutenberg-https-mirror-started",sourceId:source.sourceId,mirror:candidate.mirror}));
-   file=await gutenbergMirrorRequestQueue("https:"+new URL(candidate.url).hostname,()=>getText(
+   const candidateFile=await gutenbergMirrorRequestQueue("https:"+new URL(candidate.url).hostname,()=>getText(
     candidate.url,source.sourceId+" official "+candidate.mirror+" mirror fallback",12*1024*1024,boundedRetry
    ));
+   try {
+    verifyRuntime30GutenbergTextHeader(source,candidateFile.text);
+   } catch (error) {
+    if (error?.code !== "SOURCE_METADATA_MISMATCH") throw error;
+    lastMetadataMismatch=error;
+    deps.onProgress?.(Object.freeze({
+     event:"gutenberg-https-mirror-content-rejected",
+     sourceId:source.sourceId,
+     mirror:candidate.mirror,
+     errorCode:"SOURCE_METADATA_MISMATCH"
+    }));
+    continue;
+   }
+   file=candidateFile;
    sourceUrl=candidate.url;
    acquisitionRoute=candidate.route;
    break;
@@ -581,9 +595,8 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    }));
   }
  }
- if(!file)throw lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
- // A mirror is transport failover only; exact work identity remains mandatory.
- verifyRuntime30GutenbergTextHeader(source,file.text);
+ if(!file)throw lastMetadataMismatch??lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ // The selected mirror was validated against the exact authorized work above.
  return {...file,sourceUrl,acquisitionRoute,...(acquisitionFallbackReason===undefined?{}:{acquisitionFallbackReason})};
 }
 

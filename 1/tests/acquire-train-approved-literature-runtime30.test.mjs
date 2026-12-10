@@ -248,6 +248,48 @@ test("Project Gutenberg falls back from ODU to the official Waterloo mirror and 
  });
 });
 
+test("Project Gutenberg rejects mismatched HTTPS mirror metadata and tries the next pinned mirror",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized exact-work fixture."
+ ].join("\n");
+ const stale=header.replace("Title: "+source.title,"Title: A different book");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   const body=new URL(url).hostname==="mirror.cs.odu.edu"?stale:header;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(body).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
 test("Project Gutenberg records a missing ODU mirror object and uses its pinned official Waterloo mirror",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-stuk-12698");
  assert.ok(source);
