@@ -902,8 +902,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const independentHoldoutSourceIds=new Set(independentHoldoutSelection.sourceIds);
  const independentHoldoutSourceVersions=new Set();
  for(const row of sourceRows){
-  const source=allowedSources.get(row.sourceId);
-  const sourceVersionId=row.sourceId+"@"+row.sampleSha256+"@"+sha256(source?.workLicense??"").slice(0,16);
+  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
   const isIndependentHoldout=independentHoldoutSourceIds.has(row.sourceId);
   row.independentHoldout=isIndependentHoldout;
   row.holdoutKind=isIndependentHoldout?"independent-source-work":"within-source-internal";
