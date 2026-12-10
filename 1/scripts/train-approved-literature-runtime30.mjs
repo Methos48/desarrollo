@@ -37,6 +37,8 @@ const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
+// Recovery/full-retrain runs rebuild the base model at 16 dimensions and regional models at 8;
+// incremental runs preserve the accepted checkpoint's exact dimension until a full rebuild passes holdout.
 export function resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousEmbeddingSize){
  if(typeof forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean when resolving neural capacity.","INVALID_FORCE_FULL_RETRAIN");
  if(previousEmbeddingSize!==undefined&&(!Number.isInteger(previousEmbeddingSize)||previousEmbeddingSize<2||previousEmbeddingSize>128)){
