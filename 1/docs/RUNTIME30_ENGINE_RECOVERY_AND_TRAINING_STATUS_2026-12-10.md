@@ -59,6 +59,8 @@ El workflow completado sobre el commit `092dc7b12ac85a29916d271599d4e653fa049789
 
 Por lo tanto, ese ciclo fue adquisición/validación seguida de reutilización de checkpoints; no debe describirse como un reentrenamiento nuevo. El siguiente ciclo parte del registro de 156 fuentes y debe mostrar explícitamente el delta que proviene de las ocho nuevas obras.
 
+La selección determinista de holdout se comparó entre el registro de 148 fuentes y el actual de 156: las ocho nuevas entradas no alteran ninguna de las 30 asignaciones anteriores. La regresión automatizada correspondiente vive en `1/tests/train-approved-literature-runtime30.test.mjs`; exige que futuras ampliaciones mantengan el holdout previo y evita fuga accidental de datos.
+
 ## Privacidad y persistencia
 
 El último resultado completado documentó siete artefactos de checkpoint cifrados con AES-256-GCM, clave no persistida, ausencia de checkpoint en claro y verificación de round-trip. La escritura al almacén remoto respondió HTTP 401; el runner utilizó como fallback el Actions Cache cifrado. El resultado no acreditó la privacidad del destino remoto (`destinationPrivacyVerifiedByStore=false`). No debe afirmarse que el almacén remoto quedó verificado mientras persista ese resultado. Los textos brutos y checkpoints en claro deben seguir fuera de Git y fuera de artefactos públicos.

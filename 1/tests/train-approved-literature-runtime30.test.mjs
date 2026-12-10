@@ -101,6 +101,25 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(partial.missingLanguages,["tr"]);
  assert.equal(partial.perLanguage.find(item=>item.languageBase==="tr")?.trainingSourceCount,1);
 });
+test("adding the eight newly approved Gutenberg works preserves every prior independent holdout assignment",()=>{
+ const addedSourceIds=new Set([
+  "project-gutenberg-da-pelle-eroboreren-76563",
+  "project-gutenberg-da-samlede-vaerker-24486",
+  "project-gutenberg-el-poios-fo-34133",
+  "project-gutenberg-ro-poezii-35323",
+  "project-gutenberg-sv-mor-i-sutre-17015",
+  "project-gutenberg-sv-elsa-52966",
+  "project-gutenberg-sv-nyarsafton-50112",
+  "project-gutenberg-sv-forvillelser-21862"
+ ]);
+ const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
+ const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
+ const expanded=selectRuntime30IndependentHoldoutSources(registry.sources);
+ assert.equal(priorRegistry.length,148);
+ assert.equal(expanded.sourceCount,30);
+ assert.deepEqual(expanded.sourceIds,prior.sourceIds,
+  "source expansion must not move an already-trained work into independent holdout");
+});
 test("rejects malformed independent holdout source registries",()=>{
  assert.throws(()=>selectRuntime30IndependentHoldoutSources([]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
  assert.throws(()=>selectRuntime30IndependentHoldoutSources([registry.sources[0],registry.sources[0]]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
