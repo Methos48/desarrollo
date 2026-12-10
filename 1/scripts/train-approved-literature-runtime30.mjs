@@ -1071,6 +1071,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const neuralPerLanguageRows=evaluation=>evaluation?.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))??[];
   neuralIndependentHoldoutPrePostEvaluation=Object.freeze({
    status:neuralBaseline?"comparable":"after-only",
+   languagesCompared:neuralBaseline?Math.min(neuralBaseline.languagesEvaluated,neuralComparableAfter.languagesEvaluated):0,
+   completeLanguageCoverage:neuralBaseline!==null&&neuralBaseline.languagesEvaluated===30&&neuralComparableAfter.languagesEvaluated===30,
    scope:"same deterministic subset of current complete-work holdout; next-codepoint prediction only",
    codePointsCompared:comparableHoldout.codePointsUsed,baselineUnavailableReason:neuralBaselineUnavailableReason,
    before:neuralBaseline?Object.freeze({examples:neuralBaseline.examples,meanNegativeLogLikelihood:neuralBaseline.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralBaseline.nextCodePointTop1Accuracy,languagesEvaluated:neuralBaseline.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralBaseline))}):null,
@@ -1347,6 +1349,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   schema:"runtime30-prepost-holdout-evaluation/1.0.0",
   statistical:Object.freeze({
    status:statisticalIndependentHoldoutBaselineEvaluation?"comparable":"after-only",
+   languagesCompared:statisticalIndependentHoldoutBaselineEvaluation?Math.min(statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated,independentSourceHoldoutEvaluation.languagesEvaluated):0,
+   completeLanguageCoverage:statisticalIndependentHoldoutBaselineEvaluation!==null&&statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated===30&&independentSourceHoldoutEvaluation.languagesEvaluated===30,
    scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
    baselineUnavailableReason:statisticalBaselineUnavailableReason,
    before:statisticalIndependentHoldoutBaselineEvaluation?Object.freeze({languagesEvaluated:statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated,top1Accuracy:statisticalIndependentHoldoutBaselineEvaluation.top1Accuracy,top3Recall:statisticalIndependentHoldoutBaselineEvaluation.top3Recall,meanTop1ScoreMargin:statisticalIndependentHoldoutBaselineEvaluation.meanTop1ScoreMargin,perLanguage:Object.freeze(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation))}):null,
