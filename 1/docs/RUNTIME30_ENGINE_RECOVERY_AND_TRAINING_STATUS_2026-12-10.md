@@ -169,3 +169,29 @@ Este fallo era de clasificación/telemetría: los asserts previos confirmaron qu
 ## Telemetría de tasa neuronal — contrato base/efectiva
 
 Los eventos `neural-training-started` y `neural-training-completed` ahora informan por separado `checkpointBaseLearningRate` (tasa configurada y almacenada en el checkpoint) y `effectiveLearningRate` (tasa tras la reducción interna por épocas anteriores). Las pruebas verifican que una continuación emita el valor base leído del checkpoint y que la tasa efectiva corresponda a la reducción registrada. Esto deja observable el contrato de reanudación sin exponer datos del corpus ni debilitar la comprobación de compatibilidad.
+
+
+## Verificación de recuperación #403 y suite paralela #795 — 2026-12-10
+
+HEAD verificado en `main`: `561e9526e5e400950171f7b8a5e1894b21c70efe`.
+
+La ejecución de verificación #795 terminó correctamente en sus cuatro trabajos:
+
+- Registro y cobertura de fuentes/variantes: aprobado.
+- Morfología, sintaxis, semántica, pragmática e integración: aprobado.
+- Motores estadístico, neuronal, especialista y checkpoints: **216/216 pruebas aprobadas, 0 fallos**.
+- Adquisición documental, validación de literatura y ledger de evaluación: aprobado.
+
+Ejecución: [RUNTIME-30 verification #795](https://github.com/Methos48/desarrollo/actions/runs/48580987102).
+
+La ejecución privada #403 superó los pasos previos de auditoría exacta del registro CC0/dominio público, build TypeScript, regresiones de motores/integración/checkpoint/presupuesto completo, instalación y comprobación OCR, ciclo de checkpoint cifrado y restauración del cache cifrado. En el último estado consultado seguía en el paso 11: adquisición de las fuentes autorizadas, reanudación/entrenamiento de motores y persistencia del checkpoint candidato.
+
+Ejecución privada: [RUNTIME-30 authorized corpus training #403](https://github.com/Methos48/desarrollo/actions/runs/48580987368).
+
+**No se declara todavía terminado el entrenamiento #403.** Aún no se dispone del resumen final con adquisición 156/156, partición train/holdout, contadores positivos por motor, evaluación pre/post completa de 30 idiomas ni resultado de escritura cifrada. El ciclo debe aceptar o rechazar el candidato con la puerta de no regresión; un rechazo conserva el checkpoint anterior y no se cuenta como mejora. La suite de 216 pruebas es evidencia de corrección del código, no de calidad lingüística adquirida.
+
+### Candidatos regionales observados, aún no autorizados
+
+En el snapshot fijado de `common-voice/common-voice` (`f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8)) existen archivos `sentence-collector.txt` para `zh-HK` (Git blob `823490a94a6b1c8ac76193317fce560f7ccfa12a`, 631.252 bytes) y `zh-TW` (Git blob `8654e7da16ca2095d6fbe73ab02da05d9148c0e5`, 379.520 bytes). El archivo de licencia del mismo commit declara CC0 1.0 Universal.
+
+Estos dos IDs **no** están en la fotografía exacta de autorización de 156 fuentes, por lo que no se agregan al registro ni se adquieren/entrenan. Permanecen como candidatos para una ampliación formal de la autorización. La cobertura regional autorizada sigue siendo **19/67** y no se eleva por detectar archivos externos no aprobados.
