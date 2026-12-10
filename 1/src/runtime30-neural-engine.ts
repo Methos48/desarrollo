@@ -116,9 +116,6 @@ export function trainRuntime30NeuralModel(
       (!options.initialCheckpoint || options.incrementalUpdateScope !== "language-adapters-only")) {
     throw new Error("Authorized source replay is only permitted for adapter-only calibration from an existing checkpoint.");
   }
-  if (adapterCalibrationReplay && sourceIds.some((id) => !previousSourceIds.has(id))) {
-    throw new Error("Adapter calibration may only replay sources already recorded in the checkpoint.");
-  }
   if (sourceIds.some((id) => previousSourceIds.has(id)) && !adapterCalibrationReplay) {
     throw new Error("Incremental neural training cannot replay a source already recorded in the checkpoint; use a new versioned source ID.");
   }
