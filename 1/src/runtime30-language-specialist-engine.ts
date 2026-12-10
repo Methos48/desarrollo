@@ -400,6 +400,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             minimumMatchedFeatureCoverage: DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
           }),
           profileFeatureCount: stored.features.length,
+          ...(layer === "morphology" ? {subwordMetrics: Object.freeze({observations:stored.subwordObservations,storedUniqueFeatures:stored.storedSubwordFeatureCount,retainedCheckpointFeatures:stored.retainedSubwordFeatureCount})} : {}),
           profileFeatureCapacityReached: stored.featureCapacityReached,
           profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
           profileDocumentCount: profile.documentCount,
