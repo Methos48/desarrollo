@@ -193,6 +193,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       neuralTrainingCheckpointResumed: result.neuralTrainingCheckpointResumed,
       neuralReplayCompatibleBaseline: result.neuralReplayCompatibleBaseline,
       neuralIncrementalUpdateScope: result.neuralIncrementalUpdateScope,
+      neuralBaselinePreservedForEvaluation: result.neuralBaselinePreservedForEvaluation,
       neuralNewSourceCount: result.neuralNewSourceCount,
       neuralTrainingExamples: result.neuralTrainingExamples,
       neuralTrainingObjectiveByEpoch: result.neuralTrainingObjectiveByEpoch ?? [],
