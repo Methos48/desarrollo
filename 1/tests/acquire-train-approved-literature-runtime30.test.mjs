@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -63,7 +63,7 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
   "-rw-r--r-- 100 2026/12/09 00:00:00 419560-8.txt",
   "-rw-r--r-- 100 2026/12/09 00:00:00 README.txt"
  ].join("\n");
- assert.deepEqual(parseRuntime30GutenbergRsyncTextFiles(listing,41956),["41956-8.txt","41956-0.txt"]);
+ assert.deepEqual(parseRuntime30GutenbergRsyncTextFiles(listing,41956),["41956-0.txt","41956-8.txt"]);
  const source=registry.sources.find(item=>item.ebookId===41956);
  assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
@@ -74,7 +74,11 @@ test("all twenty-one individually authorized Project Gutenberg works use only th
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
-   "https://mirror.cs.odu.edu/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-8.txt",
+   "https://mirror.cs.odu.edu/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt",
+  );
+  assert.equal(
+   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+   "https://mirror.csclub.uwaterloo.ca/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt"
   );
   assert.equal(
    resolveRuntime30GutenbergFallbackMirrorUrl(source),
@@ -97,7 +101,7 @@ test("all twenty-one individually authorized Project Gutenberg works use only th
  assert.throws(()=>resolveRuntime30GutenbergFallbackMirrorUrl({...source,sourceUrl:"https://example.invalid/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("Project Gutenberg falls back from the official ODU mirror to the official PGLAF mirror and revalidates the exact work",async()=>{
+test("Project Gutenberg falls back from ODU to the official Waterloo mirror and revalidates the exact work",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
  assert.ok(source);
  const header=[
@@ -133,16 +137,17 @@ test("Project Gutenberg falls back from the official ODU mirror to the official 
   sleepImpl:async()=>{}
  });
  assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
- assert.equal(calls.at(-1),resolveRuntime30GutenbergFallbackMirrorUrl(source));
- assert.equal(payload.sourceUrl,resolveRuntime30GutenbergFallbackMirrorUrl(source));
- assert.equal(payload.acquisitionRoute,"project-gutenberg-pglaf-official-mirror-fallback");
+ assert.equal(calls.at(-1),resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(calls.length,3);
  assert.equal(payload.acquisitionFallbackReason,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
   title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
  });
 });
 
-test("Project Gutenberg records a missing ODU mirror object and uses only its pinned official PGLAF mirror",async()=>{
+test("Project Gutenberg records a missing ODU mirror object and uses its pinned official Waterloo mirror",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-stuk-12698");
  assert.ok(source);
  const header=[
@@ -177,10 +182,9 @@ test("Project Gutenberg records a missing ODU mirror object and uses only its pi
  });
  assert.equal(calls.length,2);
  assert.equal(calls[0],resolveRuntime30GutenbergMirrorUrl(source));
- assert.equal(calls[1],resolveRuntime30GutenbergFallbackMirrorUrl(source));
- assert.equal(payload.acquisitionRoute,"project-gutenberg-pglaf-official-mirror-fallback");
- assert.equal(payload.acquisitionFallbackReason,"SOURCE_HTTP_404");
- assert.equal(payload.sourceUrl,resolveRuntime30GutenbergFallbackMirrorUrl(source));
+ assert.equal(calls[1],resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
   title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
  });
@@ -200,8 +204,9 @@ test("Project Gutenberg never uses the human-facing main site after both officia
   }
  }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
+ assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.csclub.uwaterloo.ca").length,2);
  assert.equal(calls.filter(url=>new URL(url).hostname==="gutenberg.pglaf.org").length,2);
- assert.ok(calls.every(url=>["mirror.cs.odu.edu","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
+ assert.ok(calls.every(url=>["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
 });
 
 test("Project Gutenberg does not fall back when primary content or access validation fails",async()=>{
@@ -516,28 +521,32 @@ test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTT
  assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
-test("Project Gutenberg curl fallback is pinned to exact HTTPS mirror paths and bounded transport",()=>{
- const odu="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
- const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
- assert.equal(args[args.indexOf("--max-time")+1],"30");
- assert.equal(args[args.indexOf("--retry")+1],"3");
- assert.ok(args.includes("--retry-connrefused"));
- assert.ok(!args.includes("--retry-all-errors"),"permanent HTTP and transfer errors must not be retried indiscriminately");
- assert.equal(args[args.indexOf("--retry-delay")+1],"1");
- assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
- assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
- assert.equal(args[args.indexOf("--proto")+1],"=https");
- assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
- assert.equal(args.at(-1),odu);
- const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
- assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
- assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
- assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
- assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt","","100"),{code:"SOURCE_ARGUMENT_INVALID"});
+test("Project Gutenberg curl fallback is pinned to ODU, Waterloo and PGLAF HTTPS paths",()=>{
+  const odu="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
+  const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
+  assert.equal(args[args.indexOf("--max-time")+1],"30");
+  assert.equal(args[args.indexOf("--retry")+1],"3");
+  assert.ok(args.includes("--retry-connrefused"));
+  assert.ok(!args.includes("--retry-all-errors"));
+  assert.equal(args[args.indexOf("--retry-delay")+1],"1");
+  assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
+  assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+  assert.equal(args[args.indexOf("--proto")+1],"=https");
+  assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+  assert.equal(args.at(-1),odu);
+  const waterloo="https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/34169-0.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(waterloo,"/tmp/runtime30-pg.txt",1024).at(-1),waterloo);
+  const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/1-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments(odu,"","100"),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch network failure",async()=>{
- const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
  let fetchCalls=0,curlCalls=0;
  const bytes=await getBytes(url,"Gutenberg mirror fixture",1024,{
   fetchImpl:async()=>{fetchCalls++;throw new TypeError("temporary TLS failure");},
@@ -548,7 +557,7 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
    assert.equal(maxBytes,1024);
    return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
   }
-  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  });
  assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
@@ -557,7 +566,7 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
 });
 
 test("Project Gutenberg curl fallback rejects mirror redirects that change the ebook ID or host",async()=>{
- const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-8.txt";
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
  await assert.rejects(()=>getBytes(url,"Gutenberg mirror fixture",1024,{
   fetchImpl:async()=>{throw new TypeError("temporary network failure");},
   sleepImpl:async()=>{},

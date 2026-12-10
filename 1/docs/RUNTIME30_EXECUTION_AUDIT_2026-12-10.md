@@ -72,7 +72,7 @@ Its green workflow status means acquisition, runtime checks and encrypted checkp
 
 ## Changes in this patch
 
-1. **Project Gutenberg ODU mirror routing.** The previous ODU URL used `/gutenberg-epub/epub/{id}/pg{id}.txt`, which did not match the currently listed ODU main collection. The resolver now uses the documented ODU `/gutenberg/{d1}/{d2}/{d3}/{d4}/{id}/{id}-8.txt` layout. The curl validator checks the four shard digits and the ebook ID in the filename; the PGLAF `/cache/epub/{id}/pg{id}.txt` fallback remains pinned. Existing title, author, language, ebook-ID, territorial-rights, size and hash validation remains in place.
+1. **Project Gutenberg ODU mirror routing.** The previous ODU URL used `/gutenberg-epub/epub/{id}/pg{id}.txt`, which did not match the currently listed ODU main collection. The resolver now uses the documented ODU `/gutenberg/{d1}/{d2}/{d3}/{d4}/{id}/{id}-0.txt` layout and falls back to the official Waterloo mirror before PGLAF. The curl validator checks the four shard digits and the ebook ID in the filename; the PGLAF `/cache/epub/{id}/pg{id}.txt` fallback remains pinned. Existing title, author, language, ebook-ID, territorial-rights, size and hash validation remains in place.
 2. **Mirror diagnostics.** The acquisition log now records text-free failure codes per failed rsync mirror and the ODU HTTPS fallback, while keeping permanent identity/integrity failures fatal.
 3. **Checkpoint quality acceptance gate.** When enabled in the private-training workflow, newly trained candidates must have comparable independent-source pre/post evaluations covering all 30 base languages in both statistical and neural engines. The gate rejects negative Top-1/Top-3 statistical deltas, negative neural Top-1 deltas, positive neural NLL deltas, and any per-language regression. It runs before the new checkpoint is pushed. A cycle that reuses checkpoints is not relabelled as new training.
 4. **Regression tests.** Tests cover the ODU route, wrong ODU shards/ebook IDs, incomplete 30-language holdouts, metric regression and checkpoint reuse.
@@ -94,3 +94,8 @@ The most recent completed cycle used AES-256-GCM and verified encrypted checkpoi
 ## Completion accounting
 
 No overall completion percentage is assigned in this audit. The available evidence measures acquisition, training execution and specific holdout metrics, but it does not provide a defensible denominator for completing genuine linguistic competence across all 30 languages and their regional varieties.
+
+
+## Follow-up acquisition correction: live mirror file naming
+
+A live inspection of the official University of Waterloo Gutenberg mirror showed that Danish work #41956 is published as `41956-0.txt` under `/gutenberg/4/1/9/5/41956/`; the previous hard-coded `-8.txt` variant is absent for that work. The adapter now prefers UTF-8 `-0.txt`, adds the listed Waterloo HTTPS mirror as a second transport, and retains PGLAF as the third fallback. Exact ebook ID, shard path, UTF-8, title, author, language, territorial-rights, size and hash checks remain mandatory. No allowlist entry or rights record was altered.
