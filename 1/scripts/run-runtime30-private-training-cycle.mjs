@@ -38,6 +38,11 @@ export const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
+/**
+ * This gate is paired with assertRuntime30NewLearningApplied: all three engine
+ * execution flags must be true here, and that second gate requires a positive
+ * statistical/neural/specialist update count before any candidate is accepted.
+ */
 export function assertRuntime30FullRetrainCompleted(training, requested) {
   if (requested !== true) return true;
   const engines = training?.engineTrainingExecuted;
