@@ -533,8 +533,10 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
     verifyRuntime30GutenbergTextHeader(source,text);
    } catch (error) {
     // An exact-ID rsync filename can still contain stale/wrong work metadata.
-    // Reject those bytes and continue through the separately pinned HTTPS mirrors;
-    // never train on the mismatched payload.
+    // SOURCE_FORMAT_INVALID means the candidate is malformed; SOURCE_METADATA_MISMATCH
+    // means its header identifies a different work. Both are transport failures here:
+    // reject the bytes, try only separately pinned official mirrors, and revalidate
+    // the exact title, author, language, ebook ID and redistribution notice before use.
     if (!["SOURCE_METADATA_MISMATCH", "SOURCE_FORMAT_INVALID"].includes(error?.code)) throw error;
     rsyncHeaderValid=false;
     deps.onProgress?.(Object.freeze({
