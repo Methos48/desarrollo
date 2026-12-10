@@ -931,6 +931,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(forcedNeuralStarted?.trainingMode,"full-approved-corpus-rebuild");
  assert.equal(forcedProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false,
   "a full rebuild must not announce an adapter-only checkpoint resume");
+});
+
 test("only exact owner-listed sources enter the trainer",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
