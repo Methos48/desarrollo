@@ -882,7 +882,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const forcedProgress=[];
  const forced=await trainApprovedLiteratureRuntime30({
   outputPath:forcedOutput,
-  reportPath:forcedOutput.replace(/\\.json$/u,".report.json"),
+  reportPath:forcedOutput.replace(/\.json$/u,".report.json"),
   resumeCheckpointBundlePath:resumedBundlePath,
   maxCodePoints:12000,
   overwrite:false,
