@@ -115,3 +115,25 @@ Commits de corrección:
 - `6ab0869c3875e7a7e735a4224e9dd65df1c509ab` — pruebas de regresión.
 
 El siguiente ciclo debe confirmar las pruebas nuevas, volver a adquirir únicamente las fuentes aprobadas, entrenar los motores con holdout intacto y persistir el bundle cifrado. Hasta que ese ciclo termine correctamente, no se afirma aprendizaje nuevo ni mejora de métricas.
+
+
+## Ciclo de entrenamiento #48522604572 — 2026-12-10
+
+El ciclo ejecutó adquisición y entrenamiento real, pero **no superó la puerta de no regresión** y no reemplazó ni persistió el checkpoint candidato.
+
+- Auditoría de allowlist, compilación, pruebas de motores/integración/checkpoints, herramientas OCR, ciclo cifrado y restauración del checkpoint anterior: aprobados.
+- Adquisición: **154/156** fuentes validadas en los 30 idiomas. Fallos en cuarentena: `project-gutenberg-es-don-quijote-2000` (`SOURCE_NETWORK_RETRIES_EXHAUSTED`) y `project-gutenberg-ro-nuvele-64597` (`SOURCE_METADATA_MISMATCH`). Distribución adquirida: ar 4, bn 4, cs 3, da 6, de 7, el 5, en 15, es 7, fa 4, fr 7, he 4, hi 4, id 3, it 5, ja 6, ko 5, nl 4, no 4, pl 4, pt 8, ro 3, ru 4, sv 7, ta 4, th 4, tr 2, uk 4, ur 4, vi 4, zh 9.
+- Partición: **124 obras de entrenamiento** y **30 obras de holdout independiente**, una por idioma, sin solapamiento entre ambos conjuntos.
+- Motor estadístico: perfil generado para 30 idiomas con 1.500 registros; holdout independiente con top-1 **0,966667** y top-3 **1,0**.
+- Motor neuronal: **365.160 ejemplos**, **6 épocas**, vocabulario de 3.885 puntos de código. Holdout independiente: 30 idiomas y cero solapamiento de fuentes; NLL media reportada aproximadamente **5,744**. La métrica no certifica comprensión semántica.
+- Motor especialista: preentrenamiento autosupervisado completado en 30 idiomas, 1.488 documentos y nueve capas.
+- Variantes: el submodelo neuronal se entrenó en 19 etiquetas regionales; el log marca `runtimeIntegrated=false`. Esto no demuestra cobertura de las 97 variantes.
+- La puerta `PREPOST_QUALITY_GATE_FAILED` detectó al menos una regresión por idioma en las métricas independientes estadísticas o neuronales. El candidato fue rechazado antes de persistir el bundle cifrado; el checkpoint anterior no fue sustituido. Los artefactos cifrados temporales se eliminaron al cerrar el ciclo.
+
+Ejecuciones:
+- [Entrenamiento #48522604572](https://github.com/Methos48/desarrollo/actions/runs/48522604572).
+- [Verificación paralela #48522604849](https://github.com/Methos48/desarrollo/actions/runs/48522604849), completada correctamente en los cuatro grupos.
+
+### Corrección diagnóstica siguiente
+
+El fallo anterior no imprimía el desglose numérico de las comparaciones pre/post, por lo que impedía identificar qué idioma y métrica causaron el rechazo. El commit `1d42c2ff8ccc5071b09ede23d19de0e4fa33ccb5` añade un evento de progreso con deltas por idioma, antes de ejecutar la misma puerta. El evento contiene solo métricas numéricas y metadatos, nunca texto del corpus. El siguiente ciclo debe usar esos deltas para corregir la causa del olvido/regresión —sin desactivar la puerta— y volver a evaluar antes de aceptar cualquier checkpoint.
