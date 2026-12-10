@@ -41,7 +41,7 @@ test("migrates legacy sampled-text checkpoint IDs only through their pinned cont
   sourceBlobSha256:null,rightsProofUrl:"https://example.invalid/rights",sourceProofUrl:null,
   rawSourceSha256:"f".repeat(64),sampleSha256:"c".repeat(64),sampledCodePoints:4000
  };
- const legacyId=item.sourceId+"@"+item.sampleSha256+"@"+sha256(item.workLicense).slice(0,16);
+ const legacyId=item.sourceId+"@"+item.sampleSha256+"@"+hash(item.workLicense).slice(0,16);
  const stableId=createRuntime30TrainingSourceVersionId(item);
  const bundle={
   schema:"runtime30-private-checkpoint-bundle/1",
