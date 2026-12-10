@@ -353,26 +353,43 @@ test("Project Gutenberg never uses the human-facing main site after both officia
  assert.ok(calls.every(url=>["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org"].includes(new URL(url).hostname)));
 });
 
-test("Project Gutenberg does not fall back when primary content or access validation fails",async()=>{
+test("Project Gutenberg rejects malformed mirror payloads, tries the next official mirror, and never falls back on access denial",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
  assert.ok(source);
- let calls=0;
- const invalidHeader="A different book without the pinned Project Gutenberg header.";
- await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,"",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online","",
+  "Title: "+source.title,"","Author: "+source.author,"",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]","",
+  "Language: "+source.expectedLanguage,"",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***","",
+  "Authorized exact-work fixture."
+ ].join("\n");
+ let calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
-   calls++;
-   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidHeader).buffer};
+   calls.push(url);
+   const body=new URL(url).hostname==="mirror.cs.odu.edu"
+    ?"A malformed mirror response without the Gutenberg start marker.":header;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(body).buffer};
   }
- }),{code:"SOURCE_FORMAT_INVALID"});
- assert.equal(calls,1,"invalid source content must be rejected, not hidden by a second endpoint");
- calls=0;
+ });
+ assert.equal(calls.length,2,"malformed content must trigger the next pinned official mirror");
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+ calls=[];
  await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
   fetchImpl:async url=>{
-   calls++;
+   calls.push(url);
    return {ok:false,status:403,url,headers:{get:()=>null}};
   }
  }),{code:"SOURCE_HTTP_403"});
- assert.equal(calls,1,"non-retryable access failures must not trigger fallback");
+ assert.equal(calls.length,1,"non-retryable access failures must not trigger fallback");
 });
 
 test("mirrored Project Gutenberg text must prove pinned title, author, language, eBook ID and redistribution notice",()=>{
@@ -1229,6 +1246,25 @@ test("quarantines only Indonesian public-domain scan OCR timeouts and keeps othe
  });
  assert.deepEqual(result.results,[undefined,"en-text","id-text"]);
  assert.deepEqual(result.failures,[{sourceId:"id-scan-slow",languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+});
+
+test("quarantines malformed Gutenberg works after mirror failover without aborting other sources",async()=>{
+ const sources=[
+  {sourceId:"bad-gutenberg",languageBase:"el",sourceType:"project-gutenberg"},
+  {sourceId:"good-gutenberg",languageBase:"el",sourceType:"project-gutenberg"},
+  {sourceId:"good-cc0",languageBase:"fr",sourceType:"cc0-repository-file"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+  if(source.sourceId==="bad-gutenberg")
+   throw Object.assign(new Error("all official mirrors returned malformed headers"),{code:"SOURCE_FORMAT_INVALID"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"good-gutenberg","good-cc0"]);
+ assert.deepEqual(result.failures,[{sourceId:"bad-gutenberg",languageBase:"el",errorCode:"SOURCE_FORMAT_INVALID"}]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"bad-cc0",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{throw Object.assign(new Error("malformed authorized source"),{code:"SOURCE_FORMAT_INVALID"});}),
+ {code:"SOURCE_FORMAT_INVALID"});
 });
 
 test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{

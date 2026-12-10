@@ -278,7 +278,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       }
       continue;
      }
-     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout){
+     const rejectedGutenbergPayload=source.sourceType==="project-gutenberg"&&["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(code);
+      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
@@ -561,7 +562,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
   {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"}
  ];
- let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,lastMetadataMismatch=null,acquisitionFallbackReason;
+ let file=null,sourceUrl=null,acquisitionRoute=null,lastRetryableError=null,lastMetadataMismatch=null,lastFormatInvalid=null,acquisitionFallbackReason;
  for(const candidate of candidates){
   try{
    deps.onProgress?.(Object.freeze({event:"gutenberg-https-mirror-started",sourceId:source.sourceId,mirror:candidate.mirror}));
@@ -597,7 +598,7 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    }));
   }
  }
- if(!file)throw lastMetadataMismatch??lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ if(!file)throw lastMetadataMismatch??lastFormatInvalid??lastRetryableError??Object.assign(new Error("All registered official Project Gutenberg mirrors failed."),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  // The selected mirror was validated against the exact authorized work above.
  return {...file,sourceUrl,acquisitionRoute,...(acquisitionFallbackReason===undefined?{}:{acquisitionFallbackReason})};
 }
