@@ -275,3 +275,16 @@ En la última lectura de estado, el paso `Acquire approved corpus, resume all en
 - La puerta independiente no cambió: si alguna de las 30 lenguas empeora en NLL o next-codepoint top-1, el candidato no reemplaza el checkpoint aceptado.
 
 La ejecución que verifica el último cambio es [RUNTIME-30 authorized training #48548204181](https://github.com/Methos48/desarrollo/actions/runs/48548204181) junto con las verificaciones disparadas por el mismo commit. Sus métricas de entrenamiento no se cuentan hasta que el paso de adquisición, evaluación, persistencia y no-plaintext haya finalizado correctamente.
+
+
+## Corte operativo adicional — ciclo #417 iniciado desde `main` (2026-12-10 17:06 UTC)
+
+La ejecución [RUNTIME-30 authorized corpus training #417](https://github.com/Methos48/desarrollo/actions/runs/48598999054) fue iniciada por el commit `8ab266b955e30e8ef90804536ca829096320414b`, que incluye la reparación de coincidencia de sufijos regionales de Common Voice y solicita `RUNTIME30-FULL-RETRAIN-120K`, `RUNTIME30-FULL-RETRAIN` y `RUNTIME30-RETRAIN-NEURAL`.
+
+En el último estado consultado, los pasos 1–10 terminaron en `success`: dependencias, auditoría de los 156 IDs autorizados, build, pruebas de motores/integración/checkpoint/presupuesto, instalación y verificación PDF/OCR, lifecycle de checkpoint cifrado y restauración de cache. El paso 11, “Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint”, seguía `in_progress`; pasos 12 y 13 (guardar cache nueva y confirmar ausencia de outputs plaintext) estaban pendientes.
+
+La allowlist auditada conserva 156 IDs, cubriendo las 30 bases. Su distribución comprobada es: ar 4, bn 4, cs 3, da 6, de 7, el 5, en 15, es 8, fa 4, fr 7, he 4, hi 4, id 3, it 5, ja 6, ko 5, nl 4, no 4, pl 4, pt 8, ro 4, ru 4, sv 7, ta 4, th 4, tr 2, uk 4, ur 4, vi 4 y zh 9. Son conteos de autorización, no de adquisición.
+
+**Resultado del ciclo #417 aún no evaluable:** al último sondeo no había desglose terminal de obras adquiridas, errores de fuentes, partición de holdout, parámetros/unidades nuevas, métricas pre/post ni SHA-256 del nuevo checkpoint. En consecuencia, el total de aprendizaje nuevo confirmado y la mejora de calidad para #417 siguen siendo **no determinados**, no cero ni positivos. No se declara completado ni se le asigna porcentaje.
+
+La documentación de límites anteriores permanece vigente: el predictor neuronal actual está orientado al siguiente punto de código; las métricas estadísticas y neuronales por holdout no prueban comprensión semántica general; el pre/post del especialista sigue sin matriz lingüística comparable; y la matriz de variantes regionales exactas permanece como brecha distinta de la cobertura de los 30 idiomas base.
