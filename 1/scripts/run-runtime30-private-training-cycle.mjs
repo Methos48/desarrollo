@@ -68,7 +68,7 @@ export function validateRuntime30SpecialistSubwordSummary(summary) {
     stored += row.storedUniqueFeatures;
     retained += row.retainedCheckpointFeatures;
   }
-  if (RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !tags.has(tag)) ||
+  if (RUNTIME30_BASE_LANGUAGE_TAGS.some((tag, index) => !tags.has(tag) || summary.perLanguage[index]?.languageTag !== tag) ||
       tags.size !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
     fail("Specialist subword metrics must cover the exact 30 canonical RUNTIME-30 base languages.", "SPECIALIST_SUBWORD_METRICS_INVALID");
   }
