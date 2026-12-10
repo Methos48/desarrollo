@@ -1327,12 +1327,16 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }));
  }
  const neuralTrainingExamplesByLanguage=new Map();
+ let neuralTrainingExamplesNewSourceThisCycle=0;
+ let neuralTrainingExamplesReplayedFromSelectedDocuments=0;
  for(const document of selectedNeuralDocuments){
-  const examples=Math.max(0,Array.from(normalizeUnicodeCanonical(document.text)).length-1);
+  const examples=Math.max(0,countUnicodeCodePoints(normalizeUnicodeCanonical(document.text))-1);
   neuralTrainingExamplesByLanguage.set(
    document.languageTag,
    (neuralTrainingExamplesByLanguage.get(document.languageTag)??0)+examples
   );
+  if(previousNeuralSources.has(document.sourceId))neuralTrainingExamplesReplayedFromSelectedDocuments+=examples;
+  else neuralTrainingExamplesNewSourceThisCycle+=examples;
  }
  let neuralTrainingExamplesRetainedThisCycle=[...neuralTrainingExamplesByLanguage.values()].reduce((sum,count)=>sum+count,0);
  let neuralTrainingExamplesRolledBackThisCycle=0;
@@ -2153,9 +2157,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralReplayedSourceCount=replayCompatibleBaseline
   ?new Set(selectedNeuralDocuments.map(document=>document.sourceId).filter(sourceId=>previousNeuralSources.has(sourceId))).size
   :0;
- const neuralTrainingExamplesReplayedThisCycle=replayCompatibleBaseline
-  ?selectedNeuralDocuments.reduce((sum,document)=>sum+Math.max(0,countUnicodeCodePoints(document.text)-1),0)
-  :0;
+ const neuralTrainingExamplesReplayedThisCycle=neuralTrainingExamplesReplayedFromSelectedDocuments;
  const engineTrainingExecuted=Object.freeze({
   statistical:statisticalTrainingMode!=="reused-unchanged-checkpoint",
   neural:neuralTrainingMode!=="reused-unchanged-checkpoint",
@@ -2174,9 +2176,14 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
  const neuralTrainingExamplesNewSourceThisCycle=engineTrainingExecuted.neural
-  ?neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId))
-   .reduce((sum,document)=>sum+Math.max(0,countUnicodeCodePoints(document.text)-1),0)
+  ?neuralTrainingExamplesNewSourceThisCycle
   :0;
+ const neuralTrainingExamplesProcessedThisCycle=neuralTrainingExamplesNewSourceThisCycle+
+  neuralTrainingExamplesReplayedThisCycle;
+ if(engineTrainingExecuted.neural&&
+    neuralTrainingExamplesProcessedThisCycle!==neuralTrainingExamplesAddedThisCycle){
+  fail("New-source plus replayed neural examples do not match the checkpoint example delta.","NEURAL_TRAINING_EXAMPLE_ACCOUNTING_MISMATCH");
+ }
  const specialistSubwordPerLanguage=specialistCorpusCheckpoint.languages.map(language=>{
   const morphology=language.layers.morphology;
   return Object.freeze({
@@ -2251,7 +2258,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   recordsUsedForTraining:profile.totalRecords,
   statisticalRecordsAddedThisCycle:accumulator.totalRecords,
   neuralTrainingExamplesAddedThisCycle,
-  neuralTrainingExamplesProcessedThisCycle:neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesProcessedThisCycle,
   neuralTrainingExamplesNewSourceThisCycle,
   neuralTrainingExamplesRetainedThisCycle,
   neuralTrainingExamplesRolledBackThisCycle,
