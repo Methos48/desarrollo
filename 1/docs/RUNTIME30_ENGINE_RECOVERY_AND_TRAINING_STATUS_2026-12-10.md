@@ -92,3 +92,9 @@ El extractor especialista ahora aprende subunidades Unicode de anchura 2 a 5 con
 El esquema especialista sube de `1.8.0` a `1.9.0`. El lector acepta `1.8.0` como predecesor compatible, pero fuerza una reconstrucción del perfil especialista para que los nuevos rasgos no queden omitidos por reutilizar un checkpoint anterior. La ejecución marcada `RUNTIME30-FULL-RETRAIN` fuerza además reconstrucción estadística y neuronal a partir de las fuentes actualmente autorizadas, siempre con holdout reservado y persistencia cifrada.
 
 Esta versión añade señales subléxicas autosupervisadas; no equivale a BPE ni a segmentación morfológica validada. La mejora solo podrá afirmarse después de la evaluación comparable por idioma y de verificar el bundle cifrado final.
+
+## Contabilidad subléxica y puerta de persistencia — 2026-12-09
+
+El perfil especialista 1.9.0 reporta por idioma: observaciones subléxicas procesadas, features únicos guardados en el mapa acotado y features retenidos en el checkpoint compacto. El sumario global incluye las tres sumas y el número de idiomas con datos subléxicos. Los textos literales de subpalabras no forman parte del reporte.
+
+El ciclo privado comprueba que haya 30 filas únicas, al menos una observación por idioma, límites válidos por capa y coincidencia entre sumas globales y filas individuales. Si la puerta falla, no acepta ni persiste el bundle cifrado del ciclo. La aprobación de esta puerta solo demuestra contabilidad e integridad del perfil, no segmentación morfológica correcta.
