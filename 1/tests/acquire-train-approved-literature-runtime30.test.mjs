@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -285,6 +285,63 @@ test("public corpus host requests can be serialized without overlapping download
  })));
  assert.equal(maximum,1);
  assert.deepEqual(results,[0,1,2,3,4,5]);
+});
+
+test("keyed mirror queues serialize each host but allow independent mirrors to progress together",async()=>{
+ const queue=createRuntime30KeyedSerialQueue();
+ const activeByHost=new Map();
+ const maxByHost=new Map();
+ let differentHostsOverlapped=false;
+ let totalActive=0;
+ const task=(host,delay)=>queue(host,async()=>{
+  const active=(activeByHost.get(host)??0)+1;
+  activeByHost.set(host,active);
+  maxByHost.set(host,Math.max(maxByHost.get(host)??0,active));
+  totalActive++;
+  if(totalActive>1&&new Set([...activeByHost].filter(([,count])=>count>0).map(([key])=>key)).size>1){
+   differentHostsOverlapped=true;
+  }
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  activeByHost.set(host,activeByHost.get(host)-1);
+  totalActive--;
+  return host;
+ });
+ const results=await Promise.all([
+  task("rsync:ibiblio",12),
+  task("rsync:ibiblio",2),
+  task("rsync:mirrorservice",8),
+  task("https:mirror.cs.odu.edu",4),
+ ]);
+ assert.deepEqual(results,["rsync:ibiblio","rsync:ibiblio","rsync:mirrorservice","https:mirror.cs.odu.edu"]);
+ assert.equal(maxByHost.get("rsync:ibiblio"),1,"a mirror must never receive overlapping acquisitions");
+ assert.equal(maxByHost.get("rsync:mirrorservice"),1);
+ assert.equal(maxByHost.get("https:mirror.cs.odu.edu"),1);
+ assert.equal(differentHostsOverlapped,true,"independent hosts should not wait behind one global queue");
+});
+
+test("Gutenberg rsync acquisitions share one active request per mirror across books",async()=>{
+ const sources=[
+  registry.sources.find(source=>source.sourceId==="project-gutenberg-da-hans-raaskov-41956"),
+  registry.sources.find(source=>source.sourceId==="project-gutenberg-da-det-graa-hus-12987"),
+ ];
+ assert.ok(sources.every(Boolean));
+ let active=0,maximum=0;
+ const results=await Promise.all(sources.map(source=>fetchRuntime30GutenbergRsyncSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   assert.equal(request.mirror,"ibiblio");
+   active++;
+   maximum=Math.max(maximum,active);
+   await new Promise(resolve=>setTimeout(resolve,8));
+   active--;
+   return {
+    bytes:new TextEncoder().encode("pinned fixture bytes"),
+    filename:"pg"+source.ebookId+".txt",
+   };
+  },
+ })));
+ assert.equal(results.length,2);
+ assert.equal(maximum,1,"parallel books must be serialized only while using the same rsync host");
+ assert.ok(results.every(result=>result.mirror==="ibiblio"));
 });
 
 test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async()=>{
