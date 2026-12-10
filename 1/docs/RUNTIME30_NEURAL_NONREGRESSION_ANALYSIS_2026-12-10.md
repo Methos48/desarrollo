@@ -67,3 +67,8 @@ El motor estadístico y el especialista pueden reconstruirse desde el corpus aut
 - No se asigna porcentaje global de competencia lingüística.
 
 **Regla de aceptación:** solo un candidato con cobertura comparable de 30/30 y sin regresiones por idioma podrá reemplazar el checkpoint aceptado anterior.
+## Aclaración posterior: tasa base del checkpoint — 2026-12-10
+
+La afirmación del punto 4 anterior queda sustituida por la corrección de reanudación del commit `2bccb35105f398cabaaac7084d5a2db6f5baed8e`: el orquestador debe pasar la **tasa base configurada que está guardada en el checkpoint** (`previousNeuralCheckpoint.learningRate`). El motor neuronal aplica internamente una sola vez la reducción por épocas anteriores y mantiene esa tasa base al serializar el nuevo checkpoint. La tasa reducida del ciclo se registra en telemetría, pero no se pasa como opción de configuración porque rompería la comparación estricta de compatibilidad y provocaría una segunda reducción.
+
+La discrepancia se confirmó en el log del ciclo privado #399: el orquestador intentó continuar con tasa efectiva `0.002857142857142857`, mientras que el contrato de compatibilidad exige el valor base guardado. El código nuevo conserva intacta la validación del checkpoint; no relaja vocabulario, idiomas, semilla ni dimensiones de tensores.
