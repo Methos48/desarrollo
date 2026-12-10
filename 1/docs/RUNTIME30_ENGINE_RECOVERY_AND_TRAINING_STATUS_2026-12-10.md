@@ -157,3 +157,11 @@ Se añadió una regresión de integración que reanuda el bundle previo con `for
 ## Diagnóstico de compatibilidad del checkpoint
 
 El motor neuronal ahora informa los campos concretos que impiden reanudar un checkpoint: esquema, tamaño de embedding, ventana contextual, vocabulario, tags de idioma, semilla, tasa base y dimensiones de tensores. El error conserva el código `NEURAL_CHECKPOINT_INCOMPATIBLE`; el mensaje de excepción también enumera los campos incompatibles. Una regresión unitaria confirma específicamente que pasar una tasa ya decaída se detecta como discrepancia de `learning rate`, mientras que la continuación con la tasa base del checkpoint sigue siendo la ruta válida.
+
+## Corrección de estado del evento neuronal después de liberar el corpus — 2026-12-10
+
+La regresión del ciclo forzado confirmó que el motor neuronal ya continuaba desde el checkpoint y aumentaba el ledger de ejemplos, pero el evento final podía quedar etiquetado como `neural-checkpoint-diagnostic-completed`. La causa era que el modo de replay reutiliza la referencia del búfer de documentos y ese búfer se vacía deliberadamente después del entrenamiento para liberar textos privados; el resumen consultaba su longitud después de limpiarlo.
+
+Se captura `neuralTrainingExecutedThisCycle` y el modo del ciclo antes de liberar el búfer. La clasificación del evento final y del resumen utiliza esos valores inmutables, no la longitud de una colección ya liberada. Se refuerza la prueba de integración para exigir `neural-training-completed` y `baseline-preserving-adapter-replay` después de un replay autorizado.
+
+Este fallo era de clasificación/telemetría: los asserts previos confirmaron que `engineTrainingExecuted.neural` era verdadero y que `neuralTrainingExamplesAddedThisCycle` y `neuralTrainingExamplesReplayedThisCycle` eran positivos. La ejecución privada de producción no llegó a empezar porque CI detuvo el workflow en la suite fallida; no se atribuye aún un entrenamiento de corpus aceptado al ciclo.

@@ -1113,6 +1113,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const unseenNeuralDocuments=replayCompatibleBaseline
   ?neuralTrainingDocuments
   :neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
+ // replayCompatibleBaseline deliberately aliases the full document buffer so
+ // authorized sources can be replayed for adapter calibration. Capture lifecycle
+ // state before that buffer is released; its later length must not relabel a
+ // completed update as a no-op checkpoint diagnostic.
+ const neuralTrainingExecutedThisCycle=unseenNeuralDocuments.length>0;
+ const neuralTrainingModeThisCycle=previousNeuralCheckpoint
+  ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
+  :"initial-training";
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
@@ -1405,7 +1413,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    independentHoldoutUsedForSelection:false
   }));
  }
- const neuralEvaluationEvent=unseenNeuralDocuments.length>0?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
+ const neuralEvaluationEvent=neuralTrainingExecutedThisCycle?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
  dependencies.onProgress?.(Object.freeze({
   event:neuralEvaluationEvent,
   languageCount:neuralCheckpoint.languageTags.length,
@@ -1419,7 +1427,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   finalLoss:neuralCheckpoint.training.finalLoss,
   holdoutExamples:neuralHoldoutEvaluation.examples,
   holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
-  trainingMode:unseenNeuralDocuments.length>0?(forceNeuralRetrain?"full-approved-corpus-rebuild":previousNeuralCheckpoint?"incremental-checkpoint-resume":"initial-training"):"reused-unchanged-checkpoint",
+  trainingMode:neuralTrainingModeThisCycle,
   incrementalUpdateScope:neuralIncrementalUpdateScope,
   effectiveLearningRate:neuralEffectiveLearningRate
  }));
@@ -2154,9 +2162,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  }
  const statisticalTrainingMode=previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild";
  const statisticalNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
- const neuralTrainingMode=previousNeuralCheckpoint
-  ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":unseenNeuralDocuments.length>0?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
-  :"initial-training";
+ const neuralTrainingMode=neuralTrainingModeThisCycle;
  const neuralNewSourceCount=neuralNewSourceIdsThisCycle.size;
  const neuralReplayedSourceCount=replayCompatibleBaseline
   ?new Set(selectedNeuralDocuments.map(document=>document.sourceId).filter(sourceId=>previousNeuralSources.has(sourceId))).size
