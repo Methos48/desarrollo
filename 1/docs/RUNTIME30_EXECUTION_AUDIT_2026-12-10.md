@@ -136,3 +136,15 @@ The previous selector applied base-locale preference before excluding previously
 - El fallback de almacenamiento remoto sigue sujeto a verificación independiente: AES-256-GCM y round-trip cifrado no prueban que el almacén privado remoto haya aceptado el checkpoint.
 
 No se asigna porcentaje global de competencia lingüística: la adquisición, el entrenamiento, la evaluación por idioma/variante y la mejora de capacidad tienen denominadores diferentes y todavía no existe un resultado completo de este ciclo que permita combinarlos.
+
+## Corrección de recuperación de espejos HTTPS Gutenberg — 2026-12-10
+
+El ciclo de entrenamiento 48515361157 superó auditoría de allowlist, build, suites de motores/integración y prueba del ciclo cifrado, pero falló durante adquisición en la obra griega `project-gutenberg-el-erga-poiimata-pez-34169`. El registro indicó `SOURCE_FORMAT_INVALID`: el espejo ODU entregó un payload sin el marcador de inicio Project Gutenberg. El fallo abortó el lote y canceló otras adquisiciones simultáneas; no se atribuye aprendizaje nuevo a este ciclo.
+
+La inspección de la edición canónica de Gutenberg #34169 confirmó que su cabecera identifica el título griego, Kostas Krystalles, idioma Greek y ebook #34169, e incluye el marcador de inicio esperado. El defecto estaba en el tratamiento de respuestas defectuosas de espejos HTTPS: el adaptador ya reintentaba errores de red y rechazos de metadatos, pero trataba `SOURCE_FORMAT_INVALID` como fatal inmediatamente en el primer espejo.
+
+La corrección ahora rechaza el payload malformado y continúa exclusivamente por ODU, Waterloo y PGLAF HTTPS fijados en el adaptador. Cada candidato debe volver a superar la validación exacta de título, autor, idioma, ID y aviso de licencia. Si todos devuelven payloads malformados, el adaptador termina con `SOURCE_FORMAT_INVALID`; no usa la página de catálogo, no acepta bytes no verificados y no relaja la evidencia territorial.
+
+Los errores de licencia (`SOURCE_LICENSE_UNVERIFIED`), metadatos de otra obra, denegación de acceso y errores de integridad siguen siendo fatales. Se añadió una regresión específica para el ebook griego #34169 que simula ODU malformado seguido de Waterloo correcto, además de una comprobación que rechaza el caso en que los tres espejos devuelven contenido inválido. La prueba de derechos se mantiene fatal y no habilita el fallback.
+
+La corrección y las pruebas se ejecutan en un nuevo ciclo completo forzado. Hasta que ese ciclo termine, publique deltas positivos de los motores y presente evaluación pre/post comparable, no se afirmará que se completó el reentrenamiento ni que mejoró la calidad lingüística.
