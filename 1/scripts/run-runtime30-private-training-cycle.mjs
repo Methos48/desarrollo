@@ -60,6 +60,13 @@ export function assertRuntime30NewLearningApplied(training, required) {
     neural: training?.neuralTrainingExamplesAddedThisCycle,
     specialist: training?.specialistTrainingDocumentsUsedThisCycle,
   };
+  if (engines && typeof engines === "object") {
+    for (const [engine, executed] of Object.entries(engines)) {
+      if (executed === true && (!Number.isSafeInteger(counts[engine]) || counts[engine] < 1)) {
+        fail("Engine " + engine + " was marked as trained without a positive update count.", "ENGINE_UPDATE_COUNT_MISSING");
+      }
+    }
+  }
   if (training?.trainingExecuted !== true ||
       !Number.isSafeInteger(training?.worksTrainedThisCycle) ||
       training.worksTrainedThisCycle < 1 ||
@@ -68,11 +75,6 @@ export function assertRuntime30NewLearningApplied(training, required) {
       !Object.entries(counts).some(([engine, count]) => engines[engine] === true &&
         Number.isSafeInteger(count) && count > 0)) {
     fail("The cycle acquired or verified data but applied no measurable new learning; unchanged checkpoints cannot be reported as a successful training cycle.", "NO_NEW_LEARNING_APPLIED");
-  }
-  for (const [engine, count] of Object.entries(counts)) {
-    if (engines[engine] === true && (!Number.isSafeInteger(count) || count < 1)) {
-      fail("Engine " + engine + " was marked as trained without a positive update count.", "ENGINE_UPDATE_COUNT_MISSING");
-    }
   }
   return true;
 }
