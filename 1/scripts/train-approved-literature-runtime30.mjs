@@ -1072,7 +1072,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   neuralIndependentHoldoutPrePostEvaluation=Object.freeze({
    status:neuralBaseline?"comparable":"after-only",
    scope:"same deterministic subset of current complete-work holdout; next-codepoint prediction only",
-   codePointsCompared:comparableHoldout.codePointsUsed,baselineUnavailableReason,
+   codePointsCompared:comparableHoldout.codePointsUsed,baselineUnavailableReason:neuralBaselineUnavailableReason,
    before:neuralBaseline?Object.freeze({examples:neuralBaseline.examples,meanNegativeLogLikelihood:neuralBaseline.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralBaseline.nextCodePointTop1Accuracy,languagesEvaluated:neuralBaseline.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralBaseline))}):null,
    after:Object.freeze({examples:neuralComparableAfter.examples,meanNegativeLogLikelihood:neuralComparableAfter.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralComparableAfter.nextCodePointTop1Accuracy,languagesEvaluated:neuralComparableAfter.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralComparableAfter))}),
    comparisons:neuralBaseline?Object.freeze({
