@@ -42,6 +42,8 @@ const base = () => {
     statisticalNewSourceCount:1,
     statisticalRecordsAddedThisCycle:20,
     neuralTrainingMode:"incremental-checkpoint-resume",
+    neuralEmbeddingSize:16,
+    variantNeuralEmbeddingSize:8,
     neuralIncrementalUpdateScope:"language-adapters-only",
     neuralFullCorpusRebuild:false,
     neuralTrainingCheckpointResumed:true,
@@ -79,6 +81,8 @@ test("renders 30 language rows and distinguishes available training data from ne
   assert.match(markdown,/\| zh \| 2 \| 1 \| 1,000 \| 0 \| 0 \| — \|/u);
   assert.match(markdown,/Validación Gold independiente: \*\*no acreditada\*\*/u);
   assert.match(markdown,/NLL de siguiente carácter/u);
+  assert.ok(markdown.includes("| Dimensión del modelo neuronal base | 16 |"));
+  assert.ok(markdown.includes("| Dimensión del modelo neuronal regional | 8 |"));
 });
 
 test("rejects an omitted language instead of hiding a zero-coverage language",()=>{
