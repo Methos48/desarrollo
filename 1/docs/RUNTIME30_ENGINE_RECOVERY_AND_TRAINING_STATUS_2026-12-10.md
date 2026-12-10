@@ -83,3 +83,12 @@ Las capas lingüísticas mantienen la política de abstención: un rasgo sin rec
 8. La validación Gold independiente debe seguir en estado pendiente hasta reunir anotaciones y adjudicación independientes reales.
 
 No se debe declarar terminado el objetivo de comprensión lingüística real de 30 idiomas solo porque la compilación, los tres motores o los 30 perfiles base estén presentes.
+
+
+## Actualización de arquitectura y migración — 2026-12-09
+
+El extractor especialista ahora aprende subunidades Unicode de anchura 2 a 5 con posición de prefijo/interior/sufijo y buckets de longitud de token, además de las señales previas. Las subunidades se almacenan solo como SHA-256 con soporte por documento y obra; la extracción de inferencia reutiliza la misma función determinista.
+
+El esquema especialista sube de `1.8.0` a `1.9.0`. El lector acepta `1.8.0` como predecesor compatible, pero fuerza una reconstrucción del perfil especialista para que los nuevos rasgos no queden omitidos por reutilizar un checkpoint anterior. La ejecución marcada `RUNTIME30-FULL-RETRAIN` fuerza además reconstrucción estadística y neuronal a partir de las fuentes actualmente autorizadas, siempre con holdout reservado y persistencia cifrada.
+
+Esta versión añade señales subléxicas autosupervisadas; no equivale a BPE ni a segmentación morfológica validada. La mejora solo podrá afirmarse después de la evaluación comparable por idioma y de verificar el bundle cifrado final.
