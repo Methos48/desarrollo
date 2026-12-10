@@ -1,4 +1,7 @@
 /** Pure incremental neural adapter selection; no corpus text or I/O. */
+function compareOrdinal(left,right) {
+ return left<right?-1:left>right?1:0;
+}
 export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  candidateCheckpoint,
  baselineCheckpoint,
