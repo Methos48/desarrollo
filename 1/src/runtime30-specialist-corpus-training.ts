@@ -9,6 +9,7 @@
 import { Sha256 } from "./sha256.js";
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { resolveLanguageTag } from "./language-catalog.js";
+import { segmentExtendedGraphemes } from "./unicode-grapheme-segmentation.js";
 
 export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.9.0" as const;
 
@@ -67,7 +68,7 @@ export interface Runtime30SpecialistLanguageTrainingSummary {
   readonly documentCount: number;
   readonly codePointCount: number;
   readonly tokenCount: number;
-  readonly tokenizationStrategy: "project-deterministic-script-character-ngrams" | "project-deterministic-letter-number-runs";
+  readonly tokenizationStrategy: "project-deterministic-grapheme-character-ngrams" | "project-deterministic-grapheme-letter-number-runs";
   readonly sentenceCount: number;
   readonly layers: Readonly<Record<Runtime30SpecialistTrainingLayer, Runtime30SpecialistLayerTrainingSummary>>;
 }
@@ -134,8 +135,8 @@ function createLayer(): MutableLayer {
 function tokenizationStrategy(languageTag: string): Runtime30SpecialistLanguageTrainingSummary["tokenizationStrategy"] {
   const base = languageTag.split("-")[0] ?? "";
   return ["zh", "ja", "th"].includes(base)
-    ? "project-deterministic-script-character-ngrams"
-    : "project-deterministic-letter-number-runs";
+    ? "project-deterministic-grapheme-character-ngrams"
+    : "project-deterministic-grapheme-letter-number-runs";
 }
 
 function createLanguage(languageTag: string): MutableLanguage {
@@ -191,23 +192,38 @@ function countUnicodeCodePoints(text: string): number {
   return count;
 }
 
+function splitGraphemes(text: string): string[] {
+  // Use the project's pinned UAX #29 / Unicode 18.0.0 segmenter so Indic
+  // conjuncts, Hangul syllable sequences, combining marks and ZWJ sequences
+  // remain indivisible training units. The text is already NFC-normalized.
+  const maxClusters = countUnicodeCodePoints(text);
+  const segmentation = segmentExtendedGraphemes(text, maxClusters);
+  if (segmentation === null) {
+    throw new TypeError("Specialist pretraining requires well-formed UTF-16 text.");
+  }
+  const boundaries = segmentation.boundariesUtf16;
+  const clusters: string[] = [];
+  for (let index = 1; index < boundaries.length; index++) {
+    clusters.push(text.slice(boundaries[index - 1] ?? 0, boundaries[index] ?? 0));
+  }
+  return clusters;
+}
+
 function tokenize(text: string, languageTag: string): string[] {
   // Pin canonical Unicode normalization to the project's UCD 18.0.0 tables.
   // Native String.normalize() can vary with the host Unicode implementation;
   // corpus-derived feature hashes must remain stable across runner versions.
   const canonicalText = normalizeUnicodeCanonical(text, "NFC");
+  const clusters = splitGraphemes(canonicalText);
   const base = languageTag.split("-")[0] ?? "";
   if (["zh", "ja", "th"].includes(base)) {
-    // Deterministic overlapping character bigrams for scripts without reliable
-    // whitespace word boundaries. Combining marks stay attached to their base.
-    // These units encode local context; they are NOT claimed to be lexical words.
+    // Deterministic overlapping grapheme bigrams for scripts without reliable
+    // whitespace word boundaries. These are context units, NOT lexical words.
     const runs: string[][] = [];
     let run: string[] = [];
-    for (const point of canonicalText) {
-      if (/[\p{L}\p{N}]/u.test(point)) {
-        run.push(point);
-      } else if (/\p{M}/u.test(point) && run.length > 0) {
-        run[run.length - 1] = (run[run.length - 1] ?? "") + point;
+    for (const cluster of clusters) {
+      if (/[\p{L}\p{N}]/u.test(cluster)) {
+        run.push(cluster);
       } else if (run.length > 0) {
         runs.push(run);
         run = [];
@@ -226,9 +242,20 @@ function tokenize(text: string, languageTag: string): string[] {
     }
     return tokens;
   }
-  // Deterministic Unicode letter/mark/number runs. This is a training unit
+  // Deterministic Unicode letter/grapheme/number runs. This is a training
   // heuristic, not a reviewed word tokenizer or morphological analyzer.
-  return Array.from(canonicalText.matchAll(/[\p{L}\p{M}\p{N}]+/gu), match => match[0] ?? "");
+  const tokens: string[] = [];
+  let run = "";
+  for (const cluster of clusters) {
+    if (/[\p{L}\p{N}]/u.test(cluster)) {
+      run += cluster;
+    } else if (run.length > 0) {
+      tokens.push(run);
+      run = "";
+    }
+  }
+  if (run.length > 0) tokens.push(run);
+  return tokens;
 }
 
 function splitSentences(text: string, _languageTag: string): string[] {
@@ -350,7 +377,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
       // Morphology: recurring character prefixes/suffixes as unlabelled candidates.
       for (const token of tokens) {
         throwIfAborted();
-        const points = Array.from(token);
+        const points = splitGraphemes(token);
         const tokenLength = points.length;
         // Keep the legacy affix candidates for checkpoint compatibility, then
         // add project-owned subword evidence at token boundaries and inside the
