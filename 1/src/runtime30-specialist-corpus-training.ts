@@ -52,6 +52,12 @@ export interface Runtime30SpecialistLayerTrainingSummary {
   readonly featureCapacityReached: boolean;
   /** Number of observations omitted after the bounded feature map reached capacity. */
   readonly truncatedFeatureObservations: number;
+  /** Morphology-only count of observed subword n-grams/boundary candidates before feature-cap truncation. */
+  readonly subwordObservations: number;
+  /** Distinct subword features retained in the bounded in-memory map; literals are never serialized. */
+  readonly storedSubwordFeatureCount: number;
+  /** Distinct subword hashes that survived compact checkpoint ranking. */
+  readonly retainedSubwordFeatureCount: number;
   readonly features: readonly Runtime30SpecialistFeature[];
 }
 
@@ -91,6 +97,8 @@ interface MutableLayer {
   observations: number;
   truncatedFeatureObservations: number;
   featureCapacityReached: boolean;
+  subwordObservations: number;
+  subwordFeatures: Set<string>;
   features: Map<string, MutableFeature>;
 }
 interface MutableLanguage {
@@ -120,7 +128,7 @@ function hashFeature(value: string): string {
 }
 
 function createLayer(): MutableLayer {
-  return { observations: 0, truncatedFeatureObservations: 0, featureCapacityReached: false, features: new Map() };
+  return { observations: 0, truncatedFeatureObservations: 0, featureCapacityReached: false, subwordObservations: 0, subwordFeatures: new Set(), features: new Map() };
 }
 
 function tokenizationStrategy(languageTag: string): Runtime30SpecialistLanguageTrainingSummary["tokenizationStrategy"] {
@@ -157,6 +165,8 @@ function observe(language: MutableLanguage, layerName: Runtime30SpecialistTraini
   feature: string, documentId: string, sourceId: string): void {
   const layer = language.layers[layerName];
   layer.observations++;
+  const isSubwordFeature = layerName === "morphology" && feature.startsWith("subword:");
+  if (isSubwordFeature) layer.subwordObservations++;
   // Aggregate by the exact transient feature string so hash collisions can
   // never merge distinct observations. Only the SHA-256 digest is serialized.
   let item = layer.features.get(feature);
@@ -169,6 +179,7 @@ function observe(language: MutableLanguage, layerName: Runtime30SpecialistTraini
     item = { count: 0, documents: new Set(), sources: new Set() };
     layer.features.set(feature, item);
   }
+  if (isSubwordFeature) layer.subwordFeatures.add(feature);
   item.count++;
   item.documents.add(documentId);
   item.sources.add(sourceId);
@@ -232,9 +243,11 @@ function compareOrdinal(left: string, right: string): number {
 }
 
 function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSummary {
-  const features = [...layer.features.entries()]
+  const rankedFeatures = [...layer.features.entries()]
     .map(([literalFeature, item]) => ({
+      literalFeature,
       keyHash: hashFeature(literalFeature),
+      isSubwordFeature: layer.subwordFeatures.has(literalFeature),
       occurrences: item.count,
       documentSupport: item.documents.size,
       sourceSupport: item.sources.size
@@ -249,6 +262,7 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
       compareOrdinal(left.keyHash, right.keyHash)
     )
     .slice(0, RETAINED_FEATURES_PER_LAYER_LANGUAGE);
+  const features = rankedFeatures.map(({literalFeature: _literalFeature, isSubwordFeature: _isSubwordFeature, ...item}) => item);
   return Object.freeze({
     observations: layer.observations,
     distinctFeatureCount: layer.features.size,
@@ -256,6 +270,9 @@ function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSumm
     storedFeatureCount: layer.features.size,
     featureCapacityReached: layer.featureCapacityReached,
     truncatedFeatureObservations: layer.truncatedFeatureObservations,
+    subwordObservations: layer.subwordObservations,
+    storedSubwordFeatureCount: layer.subwordFeatures.size,
+    retainedSubwordFeatureCount: rankedFeatures.filter(item => item.isSubwordFeature).length,
     features: Object.freeze(features.map(item => Object.freeze(item)))
   });
 }
