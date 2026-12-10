@@ -28,7 +28,22 @@ export function createRuntime30SerialQueue(){
   finally{release();}
  };
 }
-const gutenbergRequestQueue=createRuntime30SerialQueue();
+/**
+ * Serialize work per upstream host, not globally. Distinct approved mirrors can
+ * progress in parallel while each host still receives at most one acquisition
+ * operation at a time.
+ */
+export function createRuntime30KeyedSerialQueue(){
+ const queues=new Map();
+ return async function run(key,task){
+  if(typeof key!=="string"||key.trim().length===0)throw new TypeError("Keyed serial queue requires a non-empty host key.");
+  if(typeof task!=="function")throw new TypeError("Keyed serial queue task must be a function.");
+  let queue=queues.get(key);
+  if(!queue){queue=createRuntime30SerialQueue();queues.set(key,queue);}
+  return queue(task);
+ };
+}
+const gutenbergMirrorRequestQueue=createRuntime30KeyedSerialQueue();
 const brazilianRightsProofCache=new WeakMap();
 
 async function getCachedBrazilianRightsProof(source,deps){
@@ -371,20 +386,20 @@ export async function fetchRuntime30GutenbergRsyncSource(source,deps={}){
    }
    let bytes,filename;
    if(typeof deps.runtime30GutenbergRsyncImpl==="function"){
-    const result=await deps.runtime30GutenbergRsyncImpl({
+    const result=await gutenbergMirrorRequestQueue("rsync:"+mirrorName,()=>deps.runtime30GutenbergRsyncImpl({
      source,mirror:mirrorName,remoteDirectory,signal:deps.signal,maxBytes
-    });
+    }));
     bytes=result?.bytes;
     filename=result?.filename;
    }else{
     temporaryDirectory=await mkdtemp(path.join(tmpdir(),"runtime30-gutenberg-rsync-"));
     await chmod(temporaryDirectory,0o700);
-    const listing=await execFile("rsync",[
+    const listing=await gutenbergMirrorRequestQueue("rsync:"+mirrorName,()=>execFile("rsync",[
      "--list-only","--timeout=12","--no-motd",remoteDirectory
     ],{
      encoding:"utf8",maxBuffer:1_000_000,timeout:15_000,killSignal:"SIGKILL",
      ...(deps.signal?{signal:deps.signal}:{})
-    });
+    }));
     const candidates=parseRuntime30GutenbergRsyncTextFiles(listing.stdout,source.ebookId);
     if(candidates.length===0){
      throw Object.assign(new Error("Official rsync mirror has no exact-ID Project Gutenberg text file."),{code:"SOURCE_RSYNC_TEXT_FILE_NOT_FOUND"});
@@ -393,13 +408,13 @@ export async function fetchRuntime30GutenbergRsyncSource(source,deps={}){
     for(const candidate of candidates){
      const outputPath=path.join(temporaryDirectory,"source-"+candidate);
      try{
-      await execFile("rsync",[
+      await gutenbergMirrorRequestQueue("rsync:"+mirrorName,()=>execFile("rsync",[
        "--timeout=20","--no-motd","--max-size="+String(maxBytes),
        remoteDirectory+candidate,outputPath
       ],{
        encoding:"utf8",maxBuffer:100_000,timeout:25_000,killSignal:"SIGKILL",
        ...(deps.signal?{signal:deps.signal}:{})
-      });
+      }));
       bytes=await readFile(outputPath);
       filename=candidate;
       break;
@@ -467,11 +482,11 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  let file,sourceUrl=mirrorUrl,acquisitionRoute="project-gutenberg-odu-official-mirror";
  let acquisitionFallbackReason;
  try{
-  file=await getText(mirrorUrl,source.sourceId,12*1024*1024,boundedRetry);
+  file=await gutenbergMirrorRequestQueue("https:mirror.cs.odu.edu",()=>getText(mirrorUrl,source.sourceId,12*1024*1024,boundedRetry));
  }catch(error){
   if(!isRetryableGutenbergEndpointError(error))throw error;
   acquisitionFallbackReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
-  file=await getText(fallbackMirrorUrl,source.sourceId+" official PGLAF mirror fallback",12*1024*1024,boundedRetry);
+  file=await gutenbergMirrorRequestQueue("https:gutenberg.pglaf.org",()=>getText(fallbackMirrorUrl,source.sourceId+" official PGLAF mirror fallback",12*1024*1024,boundedRetry));
   sourceUrl=fallbackMirrorUrl;
   acquisitionRoute="project-gutenberg-pglaf-official-mirror-fallback";
  }
@@ -968,7 +983,7 @@ async function acquireCc0(source,proof,deps){
  return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:mcmUrl(source),proofUrl:source.licenseProofUrl,ocr:null};
 }
 async function acquireGutenberg(source,deps){
- return gutenbergRequestQueue(()=>acquireGutenbergInSequence(source,deps));
+ return acquireGutenbergInSequence(source,deps);
 }
 async function acquireGutenbergInSequence(source,deps){
  assertApprovedTestValidationSource(source);
