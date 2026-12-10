@@ -119,14 +119,16 @@ export function renderRuntime30TrainingSummary(result) {
   const statPrePostText = prePost?.statistical?.status === "comparable" && isRecord(statDelta) &&
       typeof statDelta.meanBefore === "number" && typeof statDelta.meanAfter === "number"
     ? percent(statDelta.meanBefore) + " → " + percent(statDelta.meanAfter) +
-      " (macro Top-1; " + fmt(statDelta.improvedLanguages) + " idiomas mejoran, " +
-      fmt(statDelta.degradedLanguages) + " empeoran)"
+      " (macro Top-1; " + fmt(prePost.statistical.languagesCompared ?? statDelta.languagesCompared) + "/30 idiomas comparados; " +
+      (prePost.statistical.completeLanguageCoverage === true ? "cobertura completa; " : "cobertura parcial; ") +
+      fmt(statDelta.improvedLanguages) + " mejoran, " + fmt(statDelta.degradedLanguages) + " empeoran)"
     : "No comparable: " + String(prePost?.statistical?.baselineUnavailableReason ?? "línea base ausente");
   const neuralPrePostText = prePost?.neural?.status === "comparable" && isRecord(neuralDelta) &&
       typeof neuralDelta.meanBefore === "number" && typeof neuralDelta.meanAfter === "number"
     ? neuralDelta.meanBefore.toFixed(4) + " → " + neuralDelta.meanAfter.toFixed(4) +
-      " (macro NLL; menor es mejor; " + fmt(neuralDelta.improvedLanguages) + " idiomas mejoran, " +
-      fmt(neuralDelta.degradedLanguages) + " empeoran)"
+      " (macro NLL; menor es mejor; " + fmt(prePost.neural.languagesCompared ?? neuralDelta.languagesCompared) + "/30 idiomas comparados; " +
+      (prePost.neural.completeLanguageCoverage === true ? "cobertura completa; " : "cobertura parcial; ") +
+      fmt(neuralDelta.improvedLanguages) + " mejoran, " + fmt(neuralDelta.degradedLanguages) + " empeoran)"
     : "No comparable: " + String(prePost?.neural?.baselineUnavailableReason ?? "línea base ausente");
 
   return [
