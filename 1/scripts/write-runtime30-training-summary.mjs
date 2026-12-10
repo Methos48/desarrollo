@@ -152,7 +152,7 @@ export function renderRuntime30TrainingSummary(result) {
     "| Checkpoint neuronal anterior reutilizado para entrenar | "+(result.neuralTrainingCheckpointResumed===true?"sí":"no")+" |",
     "| Checkpoint neuronal anterior reservado para evaluación | "+(result.neuralBaselinePreservedForEvaluation===true?"sí":"no")+" |",
     "| Dimensión del modelo neuronal base | "+(nonNegativeInteger(result.neuralEmbeddingSize)?fmt(result.neuralEmbeddingSize):"no informada")+" |",
-    "| Dimensión del modelo neuronal regional | "+(nonNegativeInteger(result.variantNeuralEmbeddingSize)&&result.variantNeuralEmbeddingSize>0?fmt(result.variantNeuralEmbeddingSize):"sin modelo regional")+" |
+    "| Dimensión del modelo neuronal regional | "+(nonNegativeInteger(result.variantNeuralEmbeddingSize)&&result.variantNeuralEmbeddingSize>0?fmt(result.variantNeuralEmbeddingSize):"sin modelo regional")+" |",
     "| Alcance de actualización neuronal | "+String(result.neuralIncrementalUpdateScope??"no informado")+" |",
     "| Objetivo neuronal por época | "+(Array.isArray(result.neuralTrainingObjectiveByEpoch)?[...new Set(result.neuralTrainingObjectiveByEpoch)].join(", "):"no informado")+" |",
     "| Clases de salida calculadas por ejemplo | "+fmt(result.neuralOutputCandidatesPerExample)+" |",
