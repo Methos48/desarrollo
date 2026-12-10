@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const key = Buffer.alloc(32, 7).toString("base64");
@@ -18,6 +18,27 @@ const env = {
   RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
+  const perLanguage=Array.from({length:30},(_,index)=>({
+    languageTag:"tag-"+index,observations:10,storedUniqueFeatures:3,retainedCheckpointFeatures:2
+  }));
+  const summary={
+    languagesWithSubwordData:30,totalObservations:300,totalStoredUniqueFeatures:90,
+    totalRetainedCheckpointFeatures:60,perLanguage
+  };
+  assert.equal(validateRuntime30SpecialistSubwordSummary(summary),true);
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:perLanguage.slice(1)}),
+    {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,totalObservations:299}),
+    {code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
+    ...perLanguage.slice(0,29),{...perLanguage[29],languageTag:perLanguage[0].languageTag}
+  ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+  assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
+    ...perLanguage.slice(0,29),{...perLanguage[29],retainedCheckpointFeatures:257}
+  ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
+});
 
 test("private training needs only the private store URL and token; encryption key is derived automatically", async () => {
   assert.throws(() => readPrivateStoreConfig({}), { code: "PRIVATE_STORE_URL_MISSING" });
@@ -137,6 +158,8 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(trainingEvent?.neuralTrainingMode, "incremental-checkpoint-resume");
   assert.equal(trainingEvent?.neuralNewSourceCount, 4);
   assert.equal(trainingEvent?.specialistCorpusPretrainingTrained, true);
+  assert.equal(trainingEvent?.specialistSubwordTrainingSummary?.languagesWithSubwordData,30);
+  assert.equal(trainingEvent?.specialistSubwordTrainingSummary?.totalObservations,30000);
   const persistenceEvent = progressEvents.find(event => event.event === "checkpoint-persistence-verified");
   assert.equal(persistenceEvent?.destination, "private-github-repository");
   assert.equal(persistenceEvent?.roundTripVerified, true);
