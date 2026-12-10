@@ -278,3 +278,24 @@ test("specialist feature-cap truncation is explicit and visible instead of silen
   assert.equal(uncapped.featureCapacityReached,false);
   assert.equal(uncapped.truncatedFeatureObservations,0);
 });
+
+test("learns hashed prefix, internal and suffix subword candidates across independent works",()=>{
+  const result=trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"subword-work-a",languageTag:"en",text:"running and unhappy"},
+    {sourceId:"subword-work-b",languageTag:"en",text:"runner and unhappiness"}
+  ]);
+  const morphology=result.languages.find(language=>language.languageTag==="en")?.layers.morphology;
+  assert.ok(morphology);
+  const hashes=new Set(morphology.features.map(feature=>feature.keyHash));
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  const sharedPrefix=digest("subword:3:prefix:run");
+  const internalFragment=digest("subword:4:internal:happ");
+  const sharedSuffix=digest("subword:2:suffix:ng");
+  assert.ok(hashes.has(sharedPrefix),"shared prefix should be represented across running/runner");
+  assert.ok(hashes.has(internalFragment),"internal character fragments should be represented");
+  assert.ok(hashes.has(sharedSuffix),"suffix candidates should be represented");
+  const prefix=morphology.features.find(feature=>feature.keyHash===sharedPrefix);
+  assert.equal(prefix?.sourceSupport,2,"shared subword evidence must retain independent source support");
+  assert.ok(morphology.features.every(feature=>Object.keys(feature).sort().join(",")==="documentSupport,keyHash,occurrences,sourceSupport"),
+    "serialized subword features must expose hashes and support counts, never literal subword text");
+});
