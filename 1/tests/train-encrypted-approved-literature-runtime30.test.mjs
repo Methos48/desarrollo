@@ -10,6 +10,7 @@ import {
   encryptRuntime30TrainingArtifacts,
   runEncryptedApprovedTraining,
 } from "../scripts/train-encrypted-approved-literature-runtime30.mjs";
+import { assertRuntime30FullRetrainCompleted } from "../scripts/run-runtime30-private-training-cycle.mjs";
 
 const root = await mkdtemp(path.join(os.tmpdir(), "runtime30-encrypted-training-test-"));
 const key = Buffer.alloc(32, 23);
@@ -107,7 +108,11 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           specialistTrainingDocumentsUsedThisCycle: 1100,
           statisticalTrainingMode: "incremental-delta-merged",
           statisticalNewSourceCount: 4,
-          neuralTrainingMode: "incremental-checkpoint-resume",
+          neuralTrainingMode: "full-corpus-rebuild-from-approved-sources",
+          neuralFullCorpusRebuild: true,
+          neuralTrainingCheckpointResumed: false,
+          neuralReplayCompatibleBaseline: false,
+          neuralIncrementalUpdateScope: "all-parameters",
           neuralNewSourceCount: 4,
           neuralTrainingExamples: 40000,
           neuralTrainingCodePointsUsed: 80000,
@@ -172,7 +177,12 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.equal(result.specialistTrainingDocumentsUsedThisCycle, 1100);
   assert.equal(result.statisticalTrainingMode, "incremental-delta-merged");
   assert.equal(result.statisticalNewSourceCount, 4);
-  assert.equal(result.neuralTrainingMode, "incremental-checkpoint-resume");
+  assert.equal(result.neuralTrainingMode, "full-corpus-rebuild-from-approved-sources");
+  assert.equal(result.neuralFullCorpusRebuild, true);
+  assert.equal(result.neuralTrainingCheckpointResumed, false);
+  assert.equal(result.neuralReplayCompatibleBaseline, false);
+  assert.equal(result.neuralIncrementalUpdateScope, "all-parameters");
+  assert.equal(assertRuntime30FullRetrainCompleted(result, true), true);
   assert.equal(result.neuralNewSourceCount, 4);
   assert.equal(result.neuralTrainingExamples, 40000);
   assert.equal(result.neuralTrainingCodePointsUsed, 80000);
