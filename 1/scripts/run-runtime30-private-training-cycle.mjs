@@ -39,15 +39,25 @@ function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
 /**
- * This gate is paired with assertRuntime30NewLearningApplied: all three engine
- * execution flags must be true here, and that second gate requires a positive
- * statistical/neural/specialist update count before any candidate is accepted.
+ * A full retrain must rebuild all three engines. In particular, a neural
+ * adapter-only replay is not a full rebuild even if its execution flag is true.
+ * The prior neural checkpoint may be preserved only as an independent
+ * pre-training evaluation baseline, never as initialization weights.
  */
 export function assertRuntime30FullRetrainCompleted(training, requested) {
   if (requested !== true) return true;
   const engines = training?.engineTrainingExecuted;
   if (!engines || engines.statistical !== true || engines.neural !== true || engines.specialist !== true) {
     fail("A requested full retrain did not execute all three engines (statistical, neural and specialist).", "FULL_RETRAIN_INCOMPLETE");
+  }
+  const neuralRebuiltFromScratch =
+    training?.neuralFullCorpusRebuild === true &&
+    training?.neuralTrainingCheckpointResumed === false &&
+    training?.neuralReplayCompatibleBaseline === false &&
+    training?.neuralIncrementalUpdateScope === "all-parameters" &&
+    training?.neuralTrainingMode === "full-corpus-rebuild-from-approved-sources";
+  if (!neuralRebuiltFromScratch) {
+    fail("A requested full retrain reused neural checkpoint weights or ran an adapter-only replay; all neural parameters must be rebuilt from the authorized training partition.", "FULL_RETRAIN_INCOMPLETE");
   }
   return true;
 }
@@ -377,6 +387,12 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       statisticalTrainingMode: training.statisticalTrainingMode ?? "unreported",
       statisticalNewSourceCount: training.statisticalNewSourceCount ?? 0,
       neuralTrainingMode: training.neuralTrainingMode ?? "unreported",
+      neuralIncrementalUpdateScope: training.neuralIncrementalUpdateScope ?? "unreported",
+      neuralFullCorpusRebuild: training.neuralFullCorpusRebuild === true,
+      neuralTrainingCheckpointResumed: training.neuralTrainingCheckpointResumed === true,
+      neuralReplayCompatibleBaseline: training.neuralReplayCompatibleBaseline === true,
+      neuralBaselinePreservedForEvaluation: training.neuralBaselinePreservedForEvaluation === true,
+      neuralBaselineSourceCount: training.neuralBaselineSourceCount ?? 0,
       neuralNewSourceCount: training.neuralNewSourceCount ?? 0,
       neuralTrainingExamples: training.neuralTrainingExamples ?? 0,
       neuralTrainingObjectiveByEpoch: training.neuralTrainingObjectiveByEpoch ?? [],
