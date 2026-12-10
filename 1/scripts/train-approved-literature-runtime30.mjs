@@ -1119,6 +1119,18 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   });
   const calibrationAfter=evaluateRuntime30NeuralModel(calibrationCandidate,calibrationHoldout.documents);
   const calibrationTags=[...new Set(selectedNeuralDocuments.map(document=>document.languageTag))].sort();
+  const calibrationPerLanguage=new Map();
+  for(const document of selectedNeuralDocuments){
+   const item=calibrationPerLanguage.get(document.languageTag)??{sourceIds:new Set(),codePoints:0,examples:0};
+   const points=countUnicodeCodePoints(document.text);
+   item.sourceIds.add(document.sourceId);
+   item.codePoints+=points;
+   item.examples+=Math.max(0,points-1);
+   calibrationPerLanguage.set(document.languageTag,item);
+  }
+  const calibrationSourceCount=new Set(selectedNeuralDocuments.map(document=>document.sourceId)).size;
+  const calibrationCodePointsProcessed=[...calibrationPerLanguage.values()].reduce((sum,item)=>sum+item.codePoints,0);
+  const calibrationExamplesProcessed=[...calibrationPerLanguage.values()].reduce((sum,item)=>sum+item.examples,0);
   const calibrationSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
    calibrationCandidate,
    neuralCheckpoint,
@@ -1136,6 +1148,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    holdoutScope:"same-source-internal",
    sharedTensorsFrozen:true,
    independentHoldoutUsedForSelection:false,
+   sourceCount:calibrationSourceCount,
+   codePointsProcessed:calibrationCodePointsProcessed,
+   examplesProcessed:calibrationExamplesProcessed,
+   languagesProcessed:calibrationTags.length,
+   perLanguage:Object.freeze([...calibrationPerLanguage.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([languageTag,item])=>Object.freeze({
+    languageTag,sourceCount:item.sourceIds.size,codePoints:item.codePoints,examples:item.examples
+   }))),
    calibrationEpochs:1,
    effectiveLearningRate:0.02/(1+Math.min(calibrationCandidate.epochs-1,12))
   });
