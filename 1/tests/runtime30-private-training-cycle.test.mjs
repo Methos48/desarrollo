@@ -19,16 +19,36 @@ const env = {
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
-test("a requested full retrain must execute all three training engines",()=>{
-  assert.equal(assertRuntime30FullRetrainCompleted({
-    engineTrainingExecuted:{statistical:true,neural:true,specialist:true}
-  },true),true);
+test("a requested full retrain must rebuild every neural parameter and execute all three engines",()=>{
+  const fullRebuild={
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+    neuralFullCorpusRebuild:true,
+    neuralTrainingCheckpointResumed:false,
+    neuralReplayCompatibleBaseline:false,
+    neuralIncrementalUpdateScope:"all-parameters",
+    neuralTrainingMode:"full-corpus-rebuild-from-approved-sources",
+    neuralBaselinePreservedForEvaluation:true
+  };
+  assert.equal(assertRuntime30FullRetrainCompleted(fullRebuild,true),true);
   assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    ...fullRebuild,
     engineTrainingExecuted:{statistical:true,neural:false,specialist:true}
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
   assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    ...fullRebuild,
     engineTrainingExecuted:{statistical:true,neural:true,specialist:false}
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
+  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    ...fullRebuild,
+    neuralTrainingCheckpointResumed:true
+  },true),{code:"FULL_RETRAIN_INCOMPLETE"});
+  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    ...fullRebuild,
+    neuralReplayCompatibleBaseline:true,
+    neuralIncrementalUpdateScope:"language-adapters-only",
+    neuralTrainingMode:"baseline-preserving-adapter-replay"
+  },true),{code:"FULL_RETRAIN_INCOMPLETE"},
+  "adapter-only replay is not a full neural retrain");
   assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
 });
 
