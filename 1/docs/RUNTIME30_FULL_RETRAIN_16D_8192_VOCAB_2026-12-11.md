@@ -40,3 +40,9 @@ El full retrain debe usar ahora:
 - incompatibilidad explícita entre pesos v4 y entrenamiento v5.
 
 Se añadieron pruebas que exigen predicciones diferentes para ab y ba, y que comprueban que un checkpoint v4 no se puede reanudar como pesos de v5. La reconstrucción con los 900k puntos de código equilibrados y 30 obras de holdout solo debe comenzar después de que build, pruebas y CI de este cambio pasen. Ningún peso v4 se adapta ni se reutiliza como punto inicial de v5.
+
+### Corrección adicional de SGD para caracteres repetidos — 2026-12-11
+
+La retropropagación v5 acumula ahora todas las contribuciones de las posiciones donde aparece el mismo carácter antes de actualizar su embedding compartido. La compuerta de cada distancia se actualiza por separado usando el embedding anterior a la actualización del ejemplo. Esto evita que el orden del bucle de contexto cambie el gradiente aplicado a un carácter repetido y hace que la actualización corresponda a la suma de derivadas del forward pass.
+
+Se reutilizan buffers acotados por vocabulario y ventana; el trabajo adicional no crea un array por carácter de corpus ni aumenta el límite de ejemplos. Una prueba con una secuencia repetitiva de 16 caracteres comprueba 30 predicciones de entrenamiento (dos épocas), finitud de embeddings y gates, y deltas reales en ambos tensores.
