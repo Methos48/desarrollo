@@ -51,7 +51,7 @@ const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
   "com.ua","net.ua","org.ua","gov.ua","edu.ua","com.gr","net.gr","org.gr"
 ]);
 function siteKeyFromHost(hostname) {
-  const labels=String(hostname??"").toLowerCase().replace(/\\.$/u,"").replace(/^www\\./u,"").split(".").filter(Boolean);
+  const labels=String(hostname??"").toLowerCase().replace(/\.$/u,"").replace(/^www\./u,"").split(".").filter(Boolean);
   if(labels.length<2)return "";
   const suffix=labels.slice(-2).join(".");
   const take= MULTI_LABEL_PUBLIC_SUFFIXES.has(suffix)?3:2;
