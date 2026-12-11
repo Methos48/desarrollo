@@ -383,6 +383,11 @@ export function trainRuntime30NeuralModel(
   const candidateTokens=new Int32Array(candidateCount);
   const selectedCandidates=candidateCount===vocabSize?null:new Uint8Array(vocabSize);
   const hiddenGradient=new Float64Array(embeddingSize);
+  const activationGradient=new Float64Array(embeddingSize);
+  // Repeated characters share one token-embedding row. Accumulate every
+  // position's contribution and apply one mathematically consistent update.
+  const tokenEmbeddingGradient=new Float64Array(vocabSize*embeddingSize);
+  const contextTokenIds=new Int32Array(RUNTIME30_NEURAL_CONTEXT_WINDOW);
   // With uniform sampling without replacement, each negative class has the same
   // inclusion probability (K-1)/(V-1). Correct its logit by -log(inclusion).
   const negativeLogitCorrection=candidateCount===vocabSize
@@ -472,17 +477,47 @@ export function trainRuntime30NeuralModel(
         }
         for(let d=0;d<embeddingSize;d++){
           const value=hidden[d]??0,gradient=(hiddenGradient[d]??0)*(1-value*value);
+          activationGradient[d]=gradient;
           languageEmbeddings[languageOffset+d]=(languageEmbeddings[languageOffset+d]??0)-effectiveLearningRate*gradient;
-          if(!languageAdapterOnly){
-            for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
-              const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
-              const distance=contextLength-1-contextIndex;
-              const ei=input*embeddingSize+d,pi=distance*embeddingSize+d;
+        }
+        if(!languageAdapterOnly){
+          let contextTokenCount=0;
+          for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
+            if((contextIndex&7)===0)throwIfAborted();
+            const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
+            const distance=contextLength-1-contextIndex;
+            let tokenSeen=false;
+            for(let slot=0;slot<contextTokenCount;slot++){
+              if(contextTokenIds[slot]===input){tokenSeen=true;break;}
+            }
+            if(!tokenSeen)contextTokenIds[contextTokenCount++]=input;
+            const tokenOffset=input*embeddingSize,positionOffset=distance*embeddingSize;
+            for(let d=0;d<embeddingSize;d++){
+              const ei=tokenOffset+d,pi=positionOffset+d;
               const tokenEmbedding=embeddings[ei]??0;
               const positionGate=positionEmbeddings[pi]??0;
-              // Backpropagate through tokenEmbedding * (1 + positionGate).
-              embeddings[ei]=tokenEmbedding-effectiveLearningRate*gradient*(1+positionGate)*contextScale;
-              positionEmbeddings[pi]=positionGate-effectiveLearningRate*gradient*tokenEmbedding*contextScale;
+              const gradient=activationGradient[d]??0;
+              // d/d(token) = gradient * (1 + gate); sum occurrences before
+              // changing the shared token row so every term uses the same
+              // pre-update parameter value for this training example.
+              tokenEmbeddingGradient[ei]=(tokenEmbeddingGradient[ei]??0)+
+                gradient*(1+positionGate)*contextScale;
+              // Each relative distance occurs once in this context, so its
+              // gate receives its own gradient using the original token row.
+              positionEmbeddings[pi]=positionGate-
+                effectiveLearningRate*gradient*tokenEmbedding*contextScale;
+            }
+          }
+          // One SGD update per distinct code point, after all of its context
+          // positions have contributed to the shared embedding gradient.
+          for(let slot=0;slot<contextTokenCount;slot++){
+            const input=contextTokenIds[slot]??vocabSize-1;
+            const tokenOffset=input*embeddingSize;
+            for(let d=0;d<embeddingSize;d++){
+              const index=tokenOffset+d;
+              embeddings[index]=(embeddings[index]??0)-
+                effectiveLearningRate*(tokenEmbeddingGradient[index]??0);
+              tokenEmbeddingGradient[index]=0;
             }
           }
         }
