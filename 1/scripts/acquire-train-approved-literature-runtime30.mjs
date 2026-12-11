@@ -205,10 +205,14 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
  const latestAuthorDeathYear=indivisible
   ?Math.max(...authorDeathYears.map(item=>item.deathYear))
   :source.authorDeathYear;
+ if(!Number.isInteger(latestAuthorDeathYear)||latestAuthorDeathYear<1||latestAuthorDeathYear>9999||
+    (indivisible&&source.authorDeathYear!==latestAuthorDeathYear)){
+  fail("Pinned author-death year does not match the complete co-author rights record.","SOURCE_LICENSE_UNVERIFIED");
+ }
  const expectedPublicDomainFrom=String(latestAuthorDeathYear+71)+"-01-01";
  const publicDomainFrom=Date.parse(String(evidence?.publicDomainFrom??"")+"T00:00:00.000Z");
  const statute=htmlText(lawText);
- const articlePresent=new RegExp("Art\\\\.\\\\s*"+expectedArticle+"\\\\b","u").test(statute);
+ const articlePresent=expectedArticle===42?/Art\.\s*42\b/u.test(statute):/Art\.\s*41\b/u.test(statute);
  if(!isBrazilianCopyrightStatuteProof(lawText)||!articlePresent||
     evidence?.jurisdiction!=="Brazil"||evidence?.law!=="Lei 9.610/1998"||
     evidence?.article!==expectedArticle||evidence?.termYears!==70||

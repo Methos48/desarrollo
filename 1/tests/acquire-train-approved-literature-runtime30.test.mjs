@@ -135,9 +135,7 @@ test("pinned MCM 404 is permanent and never switches to the Contents fallback",a
 test("Brazilian rights proof verifies the owner-pinned Planalto source directly",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
  const calls=[];
- const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.
-Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.
-Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
+ const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
  const result=await fetchRuntime30BrazilianRightsProof(source,{
   fetchImpl:async url=>{
    calls.push(url);
