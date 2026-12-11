@@ -148,6 +148,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   }
   if (!options || typeof options !== "object" || Array.isArray(options) ||
       (options.onMalformedRow !== undefined && typeof options.onMalformedRow !== "function") ||
+      (options.onParserStatistics !== undefined && typeof options.onParserStatistics !== "function") ||
       (options.maxQuarantinedRows !== undefined &&
         (!Number.isSafeInteger(options.maxQuarantinedRows) ||
          options.maxQuarantinedRows < 1 ||
@@ -155,6 +156,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
     fail("MaCoCu parser options require a valid optional observer and a quarantine limit no greater than the hard ceiling.", "SOURCE_ARGUMENT_INVALID");
   }
   const onMalformedRow = options.onMalformedRow;
+  const onParserStatistics = options.onParserStatistics;
   const maxQuarantinedRows = options.maxQuarantinedRows ?? RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let field = "";
@@ -167,6 +169,14 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   let totalRecords = 0;
   let dataRowsSeen = 0;
   let malformedRowsQuarantined = 0;
+  let blankPhysicalRowsSkipped = 0;
+  let recordSeparatorsCRLF = 0;
+  let recordSeparatorsLF = 0;
+  let recordSeparatorsCROnly = 0;
+  let quotedNewlineCharacters = 0;
+  let skipLFAfterCR = false;
+  let pendingCRWasBlank = false;
+  let trailingRecordWithoutSeparator = false;
   let parseError = null;
   let discardRecords = false;
   let decodingFailed = false;
@@ -231,8 +241,23 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   const consume = text => {
     const output = [];
     for (let index = 0; index < text.length; index++) {
-      if (discardRecords) continue;
       const character = text[index];
+      // CR closes a record immediately. If the next code point is LF, count
+      // one CRLF delimiter rather than a second empty physical row. This state
+      // survives chunk boundaries.
+      if (skipLFAfterCR) {
+        skipLFAfterCR = false;
+        if (character === "\n") {
+          recordSeparatorsCRLF++;
+          if (pendingCRWasBlank) blankPhysicalRowsSkipped++;
+          pendingCRWasBlank = false;
+          continue;
+        }
+        recordSeparatorsCROnly++;
+        if (pendingCRWasBlank) blankPhysicalRowsSkipped++;
+        pendingCRWasBlank = false;
+      }
+      if (discardRecords) continue;
       if (!headerSeen && row.length === 0 && field.length === 0 && !inQuotes && character === "\uFEFF") continue;
       if (inQuotes) {
         if (quotePending) {
@@ -247,6 +272,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
           quotePending = true;
           continue;
         } else {
+          if (character === "\r" || character === "\n") quotedNewlineCharacters++;
           field += character;
           if (field.length > MAX_RECORD_CHARS) {
             markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
@@ -256,7 +282,17 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       }
       if (afterQuote) {
         if (character === "\t") { finishField(); continue; }
-        if (character === "\n" || character === "\r") { finishRow(output); continue; }
+        if (character === "\n") {
+          recordSeparatorsLF++;
+          finishRow(output);
+          continue;
+        }
+        if (character === "\r") {
+          skipLFAfterCR = true;
+          pendingCRWasBlank = false;
+          finishRow(output);
+          continue;
+        }
         // Python csv.reader defaults to strict=False and appends a non-delimiter
         // suffix after a closing quote to the same field. Mirror that upstream
         // behavior; source MD5, positional width and quality filters still gate
@@ -274,7 +310,13 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       }
       if (character === "\t") {
         finishField();
-      } else if (character === "\n" || character === "\r") {
+      } else if (character === "\n") {
+        recordSeparatorsLF++;
+        if (field.length || row.length) finishRow(output);
+        else blankPhysicalRowsSkipped++;
+      } else if (character === "\r") {
+        pendingCRWasBlank = field.length === 0 && row.length === 0;
+        skipLFAfterCR = true;
         if (field.length || row.length) finishRow(output);
       } else {
         field += character;
@@ -314,6 +356,12 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
     fail("MaCoCu TSV stream could not be read completely.", "SOURCE_STREAM_READ_FAILED");
   }
 
+  if (skipLFAfterCR) {
+    recordSeparatorsCROnly++;
+    if (pendingCRWasBlank) blankPhysicalRowsSkipped++;
+    skipLFAfterCR = false;
+    pendingCRWasBlank = false;
+  }
   if (!discardRecords && quotePending) {
     quotePending = false;
     inQuotes = false;
@@ -323,9 +371,30 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
     markInvalid("MaCoCu TSV ended inside a quoted field.");
   }
   if (!discardRecords && (field.length || row.length)) {
+    trailingRecordWithoutSeparator = true;
     const output = [];
     finishRow(output);
     for (const record of output) yield record;
+  }
+  try {
+    onParserStatistics?.(Object.freeze({
+      headerColumns:headerSeen ? (headerMatches ? MACOCU_COLUMNS.length : row.length) : 0,
+      dataRowsSeen,
+      parsedRows:Math.max(0, dataRowsSeen - malformedRowsQuarantined),
+      malformedRowsQuarantined,
+      blankPhysicalRowsSkipped,
+      recordSeparators:Object.freeze({
+        crlf:recordSeparatorsCRLF,
+        lf:recordSeparatorsLF,
+        crOnly:recordSeparatorsCROnly,
+        total:recordSeparatorsCRLF + recordSeparatorsLF + recordSeparatorsCROnly
+      }),
+      quotedNewlineCharacters,
+      trailingRecordWithoutSeparator,
+      parseErrorCode:parseError?.code ?? null
+    }));
+  } catch {
+    // Diagnostic observers cannot change the corpus parser's outcome.
   }
   if (parseError !== null) throw parseError;
   if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
@@ -655,6 +724,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       const gunzip = createGunzip();
       const selector = createSampleSelector(source, maxSampleCodePoints);
       let malformedRowsQuarantined = 0;
+      let parserStatistics = null;
       const pipePromise = pipeline(compressedStream, compressedMeter, gunzip, decompressedMeter, {
         ...(deps.signal ? { signal:deps.signal } : {})
       });
@@ -671,6 +741,14 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
               expectedColumns:detail.expectedColumns,
               quarantinedRows:detail.quarantinedRows,
               maximumQuarantinedRows
+            }));
+          },
+          onParserStatistics: statistics => {
+            parserStatistics = statistics;
+            deps.onProgress?.(Object.freeze({
+              event:"macocu-parser-statistics",
+              sourceId:source.sourceId,
+              ...statistics
             }));
           }
         })) selector.observe(row);
@@ -755,7 +833,14 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       deps.onProgress?.(Object.freeze({
         event:"macocu-record-count-audited",
         sourceId:source.sourceId,
-        ...recordCountAudit
+        ...recordCountAudit,
+        blankPhysicalRowsSkipped:parserStatistics?.blankPhysicalRowsSkipped ?? null,
+        physicalRowsIncludingBlankLines:recordCountAudit.verifiedSourceRowCount +
+          (parserStatistics?.blankPhysicalRowsSkipped ?? 0),
+        physicalRowsIncludingBlankLinesMatchOfficial:parserStatistics !== null &&
+          recordCountAudit.verifiedSourceRowCount + parserStatistics.blankPhysicalRowsSkipped === source.expectedEntries,
+        recordSeparators:parserStatistics?.recordSeparators ?? null,
+        quotedNewlineCharacters:parserStatistics?.quotedNewlineCharacters ?? null
       }));
       const verifiedSourceRowCount = recordCountAudit.verifiedSourceRowCount;
       if (!recordCountAudit.matches) {

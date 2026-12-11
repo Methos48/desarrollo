@@ -241,6 +241,57 @@ test("MaCoCu parser treats CRLF as one record separator and does not emit phanto
   assert.equal(records[1][9],"second");
 });
 
+test("MaCoCu parser reports physical CRLF/LF/CR delimiters and blank rows without altering parsed records",async()=>{
+  const first=row("tr",{9:"first"});
+  const second=row("tr",{2:"Bu Türkçe cümle, alıntılanmış alan içinde\r\nikinci satırla devam eder ve kayıt sınırını değiştirmez."});
+  const third=row("tr",{9:"third"});
+  const encode=values=>values.map(encodeField).join("\t");
+  const payload=Buffer.from(
+    columns.join("\t")+"\r\n"+
+    encode(first)+"\r\n"+
+    "\r\n"+
+    encode(second)+"\r"+
+    encode(third)+"\n",
+    "utf8"
+  );
+  const chunks=[];
+  for(let index=0;index<payload.length;index+=23)chunks.push(payload.subarray(index,index+23));
+  const records=[];
+  let statistics=null;
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from(chunks),{
+    onParserStatistics:value=>{statistics=value;}
+  }))records.push(record);
+
+  assert.equal(records.length,3);
+  assert.equal(records[1][2],second[2]);
+  assert.deepEqual(statistics,{
+    headerColumns:28,
+    dataRowsSeen:3,
+    parsedRows:3,
+    malformedRowsQuarantined:0,
+    blankPhysicalRowsSkipped:1,
+    recordSeparators:{crlf:3,lf:1,crOnly:1,total:5},
+    quotedNewlineCharacters:2,
+    trailingRecordWithoutSeparator:false,
+    parseErrorCode:null
+  });
+});
+
+test("MaCoCu parser counts a final bare CR and blank final records deterministically",async()=>{
+  const payload=Buffer.from(columns.join("\t")+"\n"+row("tr").map(encodeField).join("\t")+"\r\r","utf8");
+  let statistics=null;
+  const records=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
+    onParserStatistics:value=>{statistics=value;}
+  }))records.push(record);
+  assert.equal(records.length,1);
+  assert.equal(statistics.recordSeparators.lf,1);
+  assert.equal(statistics.recordSeparators.crOnly,2);
+  assert.equal(statistics.blankPhysicalRowsSkipped,1);
+  assert.equal(statistics.dataRowsSeen,1);
+  assert.equal(statistics.trailingRecordWithoutSeparator,false);
+});
+
 test("MaCoCu parser drains the complete TSV after a wrong-width header and yields no training rows",async()=>{
   const badHeader=columns.slice(1);
   const payload=Buffer.from(badHeader.join("\t")+"\n"+row("tr").join("\t")+"\n"+row("tr").join("\t")+"\n","utf8");

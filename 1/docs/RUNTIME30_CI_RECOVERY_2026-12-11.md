@@ -126,3 +126,16 @@ La inspección del parser identificó una omisión concreta: fuera de campos ent
 Se agregaron pruebas de flujo por fragmentos que mezclan terminadores y mantienen un `CRLF` dentro de una celda entrecomillada, además de una prueba dedicada a `CRLF` sin filas vacías espurias. La cabecera de 28 columnas, el MD5 exacto, el conteo de CLARIN, el límite proporcional de cuarentena, los filtros de privacidad/calidad/dominio y el umbral de texto siguen obligatorios.
 
 **Criterio de comprobación pendiente:** en la próxima descarga del mismo objeto, el evento `macocu-record-count-audited` debe reconciliar exactamente el total con 1.646.739. Si la diferencia no es cero, el archivo seguirá rechazado y se continuará investigando; no se convertirá la hipótesis del terminador CR en una aceptación implícita.
+
+## Decimoprimera ronda: telemetría de líneas y filas físicas para el desfase MaCoCu — 11-12-2026
+
+La última adquisición con el archivo turco cuyo MD5 coincide con el objeto CLARIN observó 1.626.527 registros no vacíos (1.625.378 de 28 columnas y 1.149 puestos en cuarentena) frente a 1.646.739 entradas declaradas por el registro, una diferencia de 20.212. La corrección de terminadores CR/LF/CRLF no cambió este total, por lo que no se considera la causa del desfase.
+
+Una fuente externa derivada del mismo corpus informa 1.626.006 pares MaCoCu escaneados. Esa cifra no es el registro oficial ni se usa como autorización; sirve únicamente como comprobación independiente de que el orden de magnitud de las filas TSV está cerca de 1,626 millones y no de 1,646 millones. La fuente de referencia indica que la compilación mantiene licencias heterogéneas, por lo que sus pares no se importan al proyecto.
+
+Cambio aplicado:
+- El parser informa, sin exponer texto, las filas de datos vistas, las filas válidas, las malformadas, las filas físicas vacías omitidas, los terminadores CRLF/LF/CR aislado, los saltos dentro de campos entrecomillados y si quedó un último registro sin terminador.
+- El evento `macocu-record-count-audited` incluye el total observado más las filas físicas vacías, para poder compararlo con el valor CLARIN sin cambiar la puerta de aceptación.
+- Las nuevas pruebas cubren separadores mixtos, CRLF dentro de una celda entrecomillada, filas vacías y CR aislado al final del archivo.
+
+El conteo oficial 1.646.739, el MD5 exacto, el ancho de 28 columnas, el presupuesto de cuarentena, los filtros de privacidad/calidad/dominio y el holdout por obra permanecen obligatorios. La próxima ejecución solo podrá usar la información diagnóstica para decidir si el desfase proviene de filas vacías, definición de “entrada” o semántica de parseo. No se relaja ni se elimina el control de conteo.
