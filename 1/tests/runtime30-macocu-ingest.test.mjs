@@ -477,7 +477,7 @@ test("MaCoCu rejects more than 100 combined wrong-width rows regardless of devia
   const payload=Buffer.from(tsv(malformed),"utf8");
   await assert.rejects(async()=>{
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]))) {}
-  },{code:"SOURCE_FORMAT_INVALID"});
+  },{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
 });
 test("MaCoCu quarantine ceiling scales only with the exact pinned row count and stays hard-bounded",()=>{
   assert.equal(RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,0.001);
