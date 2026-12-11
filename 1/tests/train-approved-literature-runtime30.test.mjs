@@ -407,29 +407,19 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&
   item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
  assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
- const adapterCalibration=progress.find(event=>event.event==="neural-language-adapter-calibration-completed");
- assert.ok(adapterCalibration,"an initial all-parameter rebuild must calibrate adapters before independent holdout evaluation");
- assert.equal(adapterCalibration.status,"within-work-holdout-selected");
- assert.equal(adapterCalibration.sharedTensorsFrozen,true);
- assert.equal(adapterCalibration.independentHoldoutUsedForSelection,false);
- assert.equal(adapterCalibration.holdoutScope,"same-source-internal");
- assert.equal(adapterCalibration.calibrationEpochs,1);
-  assert.equal(adapterCalibration.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
-  assert.equal(adapterCalibration.effectiveLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE/4);
- assert.ok(adapterCalibration.retainedLanguageTags.length+
-  adapterCalibration.rolledBackLanguageTags.length+
-  adapterCalibration.unchangedLanguageTags.length>0);
- assert.equal(result.neuralAdapterCalibrationSummary?.status,"within-work-holdout-selected");
- assert.equal(result.neuralAdapterCalibrationSummary?.independentHoldoutUsedForSelection,false);
- assert.equal(adapterCalibration.languagesProcessed,30);
- assert.equal(adapterCalibration.perLanguage.length,30);
- assert.ok(adapterCalibration.sourceCount>=30);
- assert.ok(adapterCalibration.codePointsProcessed>0);
- assert.ok(adapterCalibration.examplesProcessed>0);
- assert.ok(adapterCalibration.perLanguage.every(item=>
-  item.sourceCount>0&&item.codePoints>0&&item.examples>0));
- assert.equal(result.neuralAdapterCalibrationSummary?.codePointsProcessed,adapterCalibration.codePointsProcessed);
- assert.equal(result.neuralAdapterCalibrationSummary?.examplesProcessed,adapterCalibration.examplesProcessed);
+ const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
+ assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
+ assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
+ assert.ok(epochSelection.epochsEvaluated>=1);
+ assert.equal(epochSelection.selectedEpoch,result.neuralModel.epochs);
+ assert.equal(epochSelection.validationHoldoutScope,"same-source-internal");
+ assert.equal(epochSelection.independentHoldoutUsedForSelection,false);
+ assert.equal(epochSelection.evaluations.length,epochSelection.epochsEvaluated);
+ assert.equal(result.neuralEpochSelectionSummary?.selectedEpoch,epochSelection.selectedEpoch);
+ assert.equal(result.neuralEpochSelectionSummary?.independentHoldoutUsedForSelection,false);
+ assert.equal(progress.some(event=>event.event==="neural-language-adapter-calibration-completed"),false,
+  "a redundant adapter-only replay pass must not follow full-parameter epoch selection");
+ assert.equal(result.neuralAdapterCalibrationSummary?.status,"superseded-by-epoch-selection");
  const specialistDiagnostics=progress.find(event=>event.event==="specialist-independent-source-diagnostics-completed");
  assert.ok(specialistDiagnostics,"specialist diagnostics must run on every acquired whole-work holdout");
  assert.equal(specialistDiagnostics.languagesEvaluated,30,JSON.stringify(

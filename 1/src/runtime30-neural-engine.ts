@@ -40,6 +40,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly adapterLearningRateScale?: number;
   /** Explicitly permit replay of already-checkpointed source versions for a language-adapter-only calibration pass. */
   readonly allowAuthorizedReplayForAdapterCalibration?: boolean;
+  /** Permit exact complete-source replay for one additional full-parameter epoch during internal validation selection. */
+  readonly allowAuthorizedReplayForFullParameterTraining?: boolean;
   /** Continue SGD from a compatible private checkpoint; vocabulary and language tags must match exactly. */
   readonly initialCheckpoint?: Runtime30NeuralCheckpoint;
   /** Optional cooperative cancellation for long training runs. */
@@ -110,15 +112,34 @@ export function trainRuntime30NeuralModel(
   if (sourceIds.some((id) => !options.authorizedSourceIds.has(id))) throw new Error("Training blocked: a source is not in the approved RUNTIME-30 allowlist.");
   const previousSourceIds = new Set(options.initialCheckpoint?.sourceIds ?? []);
   const adapterCalibrationReplay = options.allowAuthorizedReplayForAdapterCalibration === true;
+  const fullParameterTrainingReplay = options.allowAuthorizedReplayForFullParameterTraining === true;
   if (options.allowAuthorizedReplayForAdapterCalibration !== undefined &&
       typeof options.allowAuthorizedReplayForAdapterCalibration !== "boolean") {
     throw new Error("allowAuthorizedReplayForAdapterCalibration must be a boolean.");
   }
+  if (options.allowAuthorizedReplayForFullParameterTraining !== undefined &&
+      typeof options.allowAuthorizedReplayForFullParameterTraining !== "boolean") {
+    throw new Error("allowAuthorizedReplayForFullParameterTraining must be a boolean.");
+  }
+  if (adapterCalibrationReplay && fullParameterTrainingReplay) {
+    throw new Error("Adapter calibration replay and full-parameter training replay are mutually exclusive.");
+  }
   if (adapterCalibrationReplay &&
-      (!options.initialCheckpoint || options.incrementalUpdateScope !== "language-adapters-only")) {
+      (!options.initialCheckpoint || (options.incrementalUpdateScope ?? "all-parameters") !== "language-adapters-only")) {
     throw new Error("Authorized source replay is only permitted for adapter-only calibration from an existing checkpoint.");
   }
-  if (sourceIds.some((id) => previousSourceIds.has(id)) && !adapterCalibrationReplay) {
+  if (fullParameterTrainingReplay) {
+    const exactSourceSet = sourceIds.length === previousSourceIds.size &&
+      sourceIds.every((id) => previousSourceIds.has(id));
+    if (!options.initialCheckpoint ||
+        (options.incrementalUpdateScope ?? "all-parameters") !== "all-parameters" ||
+        !exactSourceSet ||
+        options.initialCheckpoint.manifestSha256 !== options.manifestSha256) {
+      throw new Error("Full-parameter replay requires the exact complete source set and manifest from an existing all-parameter checkpoint.");
+    }
+  }
+  if (sourceIds.some((id) => previousSourceIds.has(id)) &&
+      !adapterCalibrationReplay && !fullParameterTrainingReplay) {
     throw new Error("Incremental neural training cannot replay a source already recorded in the checkpoint; use a new versioned source ID.");
   }
   if (documents.some((document) => {
@@ -218,7 +239,9 @@ export function trainRuntime30NeuralModel(
   // Array.from for every training document. Each document remains a separate sequence.
   const sequences=documents.map(document=>({language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
   const exampleCount=sequences.reduce((sum,sequence)=>sum+Math.max(0,sequence.points.length-1),0);
-  const cumulativeExampleCount=(previous?.training.examples??0)+exampleCount;
+  // Exact full-parameter epoch replay processes the same examples again but
+  // must not inflate the unique-example ledger or source provenance.
+  const cumulativeExampleCount=(previous?.training.examples??0)+(fullParameterTrainingReplay?0:exampleCount);
   if(exampleCount<1||cumulativeExampleCount>MAX_TRAINING_EXAMPLES)throw new Error("Cumulative training examples must be between 1 and "+MAX_TRAINING_EXAMPLES+".");
   const vocabSize=vocabulary.length;
   if(previous){

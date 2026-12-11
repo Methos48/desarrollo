@@ -1312,96 +1312,117 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
- let neuralCheckpoint=previousNeuralCheckpoint&&unseenNeuralDocuments.length===0
-  ?Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256})
-  :await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-   authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
-   manifestSha256:provenanceSha256,
-   seed:30120626,
-   epochs:resolveRuntime30NeuralEpochs(),
-   learningRate:neuralBaseLearningRate,
-   embeddingSize:neuralEmbeddingSize,
-   maxVocabulary:neuralVocabularyLimit,
-   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
-   incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
-   adapterLearningRateScale:neuralAdapterLearningRateScale,
-   ...(replayCompatibleBaseline?{allowAuthorizedReplayForAdapterCalibration:true}:{}),
-   ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
-  });
-
- // Calibrate only the 30 language adapter vectors after the full-corpus rebuild.
- // The replay flag is restricted by the neural engine to exact source IDs already
- // present in this candidate checkpoint; shared embeddings/output tensors stay frozen.
- // The within-work holdout is used only to reject harmful adapter deltas. The separate
- // 30-work independent holdout remains untouched for the final release gate.
- let neuralAdapterCalibrationSummary=Object.freeze({status:"not-run",retainedLanguageTags:Object.freeze([]),rolledBackLanguageTags:Object.freeze([]),unchangedLanguageTags:Object.freeze([])});
- if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
-  const calibrationHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
-  const calibrationHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,calibrationHoldoutBudget);
-  const calibrationBefore=evaluateRuntime30NeuralModel(neuralCheckpoint,calibrationHoldout.documents);
-  const calibrationCandidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-   authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
-   manifestSha256:provenanceSha256,
-   seed:30120626,
+ let neuralCheckpoint;
+let neuralEpochSelectionSummary=Object.freeze({
+ status:"not-applicable",
+ epochsRequested:0,
+ epochsEvaluated:0,
+ selectedEpoch:null,
+ validationHoldoutScope:"not-run",
+ independentHoldoutUsedForSelection:false,
+ evaluations:Object.freeze([])
+});
+const requestedNeuralEpochs=resolveRuntime30NeuralEpochs();
+const neuralTrainingOptions={
+ authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
+ manifestSha256:provenanceSha256,
+ seed:30120626,
+ learningRate:neuralBaseLearningRate,
+ embeddingSize:neuralEmbeddingSize,
+ maxVocabulary:neuralVocabularyLimit,
+ negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+ incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
+ adapterLearningRateScale:neuralAdapterLearningRateScale,
+ ...(replayCompatibleBaseline?{allowAuthorizedReplayForAdapterCalibration:true}:{}),
+ ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
+};
+if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
+ neuralCheckpoint=Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256});
+ neuralEpochSelectionSummary=Object.freeze({
+  status:"checkpoint-reused",
+  epochsRequested:0,
+  epochsEvaluated:0,
+  selectedEpoch:neuralCheckpoint.epochs,
+  validationHoldoutScope:"not-run",
+  independentHoldoutUsedForSelection:false,
+  evaluations:Object.freeze([])
+ });
+}else if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
+ // Full rebuilds train one epoch at a time. Same-source internal blocks select
+ // the best epoch; the complete-work holdout remains untouched for release.
+ const selectionHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const selectionHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,selectionHoldoutBudget);
+ if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
+ let latestCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:1
+ });
+ let bestCheckpoint=latestCheckpoint;
+ let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
+ if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+ let selectedEpoch=1;
+ const epochEvaluations=[Object.freeze({
+  epoch:1,
+  meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
+  nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy
+ })];
+ for(let epoch=2;epoch<=requestedNeuralEpochs;epoch++){
+  const candidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+   ...neuralTrainingOptions,
    epochs:1,
-   learningRate:neuralBaseLearningRate,
-   embeddingSize:neuralCheckpoint.embeddingSize,
-   maxVocabulary:neuralVocabularyLimit,
-   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
-   incrementalUpdateScope:"language-adapters-only",
-   allowAuthorizedReplayForAdapterCalibration:true,
-   initialCheckpoint:neuralCheckpoint
+   initialCheckpoint:latestCheckpoint,
+   allowAuthorizedReplayForFullParameterTraining:true
   });
-  const calibrationAfter=evaluateRuntime30NeuralModel(calibrationCandidate,calibrationHoldout.documents);
-  const calibrationTags=[...new Set(selectedNeuralDocuments.map(document=>document.languageTag))].sort();
-  const calibrationPerLanguage=new Map();
-  for(const document of selectedNeuralDocuments){
-   const item=calibrationPerLanguage.get(document.languageTag)??{sourceIds:new Set(),codePoints:0,examples:0};
-   const points=countUnicodeCodePoints(document.text);
-   item.sourceIds.add(document.sourceId);
-   item.codePoints+=points;
-   item.examples+=Math.max(0,points-1);
-   calibrationPerLanguage.set(document.languageTag,item);
-  }
-  const calibrationSourceCount=new Set(selectedNeuralDocuments.map(document=>document.sourceId)).size;
-  const calibrationCodePointsProcessed=[...calibrationPerLanguage.values()].reduce((sum,item)=>sum+item.codePoints,0);
-  const calibrationExamplesProcessed=[...calibrationPerLanguage.values()].reduce((sum,item)=>sum+item.examples,0);
-  const calibrationSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-   calibrationCandidate,
-   neuralCheckpoint,
-   calibrationTags,
-   calibrationBefore.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   calibrationAfter.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   NEURAL_ADAPTER_SELECTION_POLICY
-  );
-  neuralCheckpoint=calibrationSelection.checkpoint;
-  neuralAdapterCalibrationSummary=Object.freeze({
-   status:"within-work-holdout-selected",
-   updatedLanguageCount:calibrationTags.length,
-   retainedLanguageTags:calibrationSelection.retainedLanguageTags,
-   rolledBackLanguageTags:calibrationSelection.rolledBackLanguageTags,
-   unchangedLanguageTags:calibrationSelection.unchangedLanguageTags,
-   holdoutScope:"same-source-internal",
-   sharedTensorsFrozen:true,
-   independentHoldoutUsedForSelection:false,
-   selectionPolicy:calibrationSelection.selectionPolicy,
-   sourceCount:calibrationSourceCount,
-   codePointsProcessed:calibrationCodePointsProcessed,
-   examplesProcessed:calibrationExamplesProcessed,
-   languagesProcessed:calibrationTags.length,
-   perLanguage:Object.freeze([...calibrationPerLanguage.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([languageTag,item])=>Object.freeze({
-    languageTag,sourceCount:item.sourceIds.size,codePoints:item.codePoints,examples:item.examples
-   }))),
-   calibrationEpochs:1,
-   checkpointBaseLearningRate:neuralBaseLearningRate,
-   effectiveLearningRate:neuralBaseLearningRate/(1+Math.min(calibrationCandidate.epochs-1,12))
-  });
-  dependencies.onProgress?.(Object.freeze({
-   event:"neural-language-adapter-calibration-completed",
-   ...neuralAdapterCalibrationSummary
+  const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
+  if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))fail("Neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+  epochEvaluations.push(Object.freeze({
+   epoch,
+   meanNegativeLogLikelihood:evaluation.meanNegativeLogLikelihood,
+   nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy
   }));
+  const nllDelta=evaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
+  const top1Tie=Math.abs(nllDelta)<=1e-12&&evaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
+  if(nllDelta< -1e-12||top1Tie){
+   bestCheckpoint=candidate;
+   bestEvaluation=evaluation;
+   selectedEpoch=epoch;
+  }
+  latestCheckpoint=candidate;
  }
- const neuralTrainingExamplesByLanguage=new Map();
+ neuralCheckpoint=bestCheckpoint;
+ neuralEpochSelectionSummary=Object.freeze({
+  status:"selected-best-internal-holdout-epoch",
+  epochsRequested:requestedNeuralEpochs,
+  epochsEvaluated:epochEvaluations.length,
+  selectedEpoch,
+  selectedMeanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
+  selectedNextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
+  validationHoldoutScope:"same-source-internal",
+  validationHoldoutSourceOverlapExpected:true,
+  independentHoldoutUsedForSelection:false,
+  selectionMetric:"macro-mean-negative-log-likelihood; top-1 used only as exact-NLL tie-breaker",
+  evaluations:Object.freeze(epochEvaluations)
+ });
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-epoch-selection-completed",
+  ...neuralEpochSelectionSummary
+ }));
+}else{
+ neuralCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:requestedNeuralEpochs
+ });
+}
+let neuralAdapterCalibrationSummary=Object.freeze({
+ status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
+ reason:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"
+  ?"Full-parameter rebuild now selects the best epoch using same-source internal holdout; a separate adapter-only replay pass is not applied."
+  :"No all-parameter rebuild requiring adapter calibration was performed.",
+ retainedLanguageTags:Object.freeze([]),
+ rolledBackLanguageTags:Object.freeze([]),
+ unchangedLanguageTags:Object.freeze([])
+});
+const neuralTrainingExamplesByLanguage=new Map();
  const neuralNewSourceIdsThisCycle=new Set();
  let neuralTrainingExamplesNewSourceThisCycle=0;
  let neuralTrainingExamplesReplayedThisCycle=0;
@@ -2351,6 +2372,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingExamplesUnchangedThisCycle,
   neuralAdapterRollbackSummary,
   neuralAdapterCalibrationSummary,
+  neuralEpochSelectionSummary,
   specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics,
   specialistTrainingDocumentsUsedThisCycle,
@@ -2547,6 +2569,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralReplayedSourceCount:report.neuralReplayedSourceCount,
   sourceIdentityMigrationSummary:report.sourceIdentityMigrationSummary,
   neuralAdapterCalibrationSummary:report.neuralAdapterCalibrationSummary,
+  neuralEpochSelectionSummary:report.neuralEpochSelectionSummary,
   neuralAdapterCalibrationCodePointsProcessed:report.neuralAdapterCalibrationSummary?.codePointsProcessed??0,
   neuralAdapterCalibrationExamplesProcessed:report.neuralAdapterCalibrationSummary?.examplesProcessed??0,
   neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],

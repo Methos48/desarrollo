@@ -168,6 +168,41 @@ test("permits explicit exact-source replay only for frozen-shared-tensor languag
  assert.deepEqual(mixed.outputBias,baseline.outputBias);
 });
 
+test("permits exact full-parameter source replay for epoch selection without duplicating the training ledger",()=>{
+ const baseline=trainRuntime30NeuralModel(docs,{...options,epochs:1});
+ const continued=trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,
+  incrementalUpdateScope:"all-parameters",
+  allowAuthorizedReplayForFullParameterTraining:true
+ });
+ assert.deepEqual(continued.sourceIds,baseline.sourceIds);
+ assert.equal(continued.training.examples,baseline.training.examples,
+  "replaying one epoch over the exact same source set must not inflate unique examples");
+ assert.equal(continued.epochs,baseline.epochs+1);
+ assert.equal(continued.training.lossByEpoch.length,baseline.training.lossByEpoch.length+1);
+ assert.notDeepEqual(continued.embeddings,baseline.embeddings);
+ assert.notDeepEqual(continued.outputWeights,baseline.outputWeights);
+ assert.throws(()=>trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,
+  incrementalUpdateScope:"language-adapters-only",
+  allowAuthorizedReplayForFullParameterTraining:true
+ }),/exact complete source set and manifest/u);
+ assert.throws(()=>trainRuntime30NeuralModel([
+  ...docs,{sourceId:"source-new",languageTag:"en",text:"a separate approved source"}
+ ],{
+  ...options,epochs:1,initialCheckpoint:baseline,
+  authorizedSourceIds:new Set([...allowlist,"source-new"]),
+  incrementalUpdateScope:"all-parameters",
+  allowAuthorizedReplayForFullParameterTraining:true
+ }),/exact complete source set and manifest/u);
+ assert.throws(()=>trainRuntime30NeuralModel(docs,{
+  ...options,epochs:1,initialCheckpoint:baseline,
+  manifestSha256:"b".repeat(64),
+  incrementalUpdateScope:"all-parameters",
+  allowAuthorizedReplayForFullParameterTraining:true
+ }),/exact complete source set and manifest/u);
+});
+
 test("trains a deterministic own neural checkpoint and lowers its training loss", () => {
   const first = trainRuntime30NeuralModel(docs, options);
   const second = trainRuntime30NeuralModel(docs, options);
