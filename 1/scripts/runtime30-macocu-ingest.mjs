@@ -126,19 +126,21 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   };
   const finishRow = output => {
     finishField();
-    if (row.length !== MACOCU_COLUMNS.length) {
-      fail("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".", "SOURCE_FORMAT_INVALID");
-    }
     if (!headerSeen) {
       headerSeen = true;
-      headerMatches = row.every((value, index) => value === MACOCU_COLUMNS[index]);
-    } else {
+      headerMatches = row.length === MACOCU_COLUMNS.length &&
+        row.every((value, index) => value === MACOCU_COLUMNS[index]);
+    } else if (!headerMatches) {
+      // A proxy/error page may have a completely different row shape. Once
+      // the header is known to be wrong, discard all subsequent rows while
+      // draining the stream for an exact compressed-byte checksum.
       totalRecords++;
-      // If the header is wrong, keep consuming and validating the complete
-      // stream without yielding any data. The caller can then compare the
-      // compressed-byte MD5 and distinguish a transient error page/mirror
-      // response from a genuinely changed, checksum-pinned corpus format.
-      if (headerMatches) output.push(row);
+    } else {
+      if (row.length !== MACOCU_COLUMNS.length) {
+        fail("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".", "SOURCE_FORMAT_INVALID");
+      }
+      totalRecords++;
+      output.push(row);
     }
     row = [];
   };
