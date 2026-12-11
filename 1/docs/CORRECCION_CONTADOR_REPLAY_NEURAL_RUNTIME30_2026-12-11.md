@@ -6,7 +6,7 @@ El modo `language-adapters-only` permite reproducir documentos de fuentes autori
 
 ## Corrección
 
-El ledger ahora cuenta ejemplos únicamente para segmentos cuyo `sourceId` no está ya registrado en el checkpoint. Una repetición exacta de fuentes existentes no aumenta `training.examples`; una repetición mixta suma solamente las fuentes/versiones nuevas. La cantidad de ejemplos efectivamente procesados en la ejecución sigue siendo visible por separado en los eventos del pipeline y los epochs siguen registrándose.
+El ledger ahora cuenta ejemplos únicamente para segmentos cuyo `sourceId` no está ya registrado en el checkpoint. Una repetición exacta de fuentes existentes no aumenta `training.examples`; una repetición mixta suma solamente las fuentes/versiones nuevas. La cantidad de ejemplos efectivamente procesados sí incluye ejemplos nuevos y reproducidos. El reporte conserva por separado fuentes nuevas, fuentes reproducidas y actualizaciones de adaptadores retenidas; un replay útil no queda etiquetado como ciclo sin aprendizaje.
 
 ## Regresiones cubiertas
 

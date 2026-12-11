@@ -391,7 +391,9 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       newLearningApplied: training.trainingExecuted === true &&
         (training.worksTrainedThisCycle ?? 0) > 0 &&
         ((training.statisticalRecordsAddedThisCycle ?? 0) > 0 ||
-         (training.neuralTrainingExamplesAddedThisCycle ?? 0) > 0 ||
+         (Number.isSafeInteger(training.neuralTrainingExamplesRetainedThisCycle)
+           ? training.neuralTrainingExamplesRetainedThisCycle
+           : training.neuralTrainingExamplesAddedThisCycle ?? 0) > 0 ||
          (training.specialistTrainingDocumentsUsedThisCycle ?? 0) > 0),
       prePostQualityGateRequired: requirePrePostNonRegression,
       sourcesPerLanguage: training.sourcesPerLanguage ?? {},

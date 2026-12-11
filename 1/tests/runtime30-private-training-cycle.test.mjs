@@ -64,6 +64,17 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     specialistTrainingDocumentsUsedThisCycle:30
   };
   assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
+  const adapterReplay={
+    trainingExecuted:true,
+    worksTrainedThisCycle:30,
+    engineTrainingExecuted:{statistical:false,neural:true,specialist:false},
+    statisticalRecordsAddedThisCycle:0,
+    neuralTrainingExamplesAddedThisCycle:0,
+    neuralTrainingExamplesRetainedThisCycle:1200,
+    specialistTrainingDocumentsUsedThisCycle:0
+  };
+  assert.equal(assertRuntime30NewLearningApplied(adapterReplay,true),true,
+    "retained adapter updates count as new learning even when replay adds no unique source examples");
   assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,neuralTrainingExamplesRetainedThisCycle:0

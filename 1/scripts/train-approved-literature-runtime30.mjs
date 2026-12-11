@@ -1423,10 +1423,12 @@ let neuralAdapterCalibrationSummary=Object.freeze({
  unchangedLanguageTags:Object.freeze([])
 });
 const neuralTrainingExamplesByLanguage=new Map();
+ const neuralProcessedSourceIdsThisCycle=new Set();
  const neuralNewSourceIdsThisCycle=new Set();
  let neuralTrainingExamplesNewSourceThisCycle=0;
  let neuralTrainingExamplesReplayedThisCycle=0;
  for(const document of selectedNeuralDocuments){
+  neuralProcessedSourceIdsThisCycle.add(document.sourceId);
   const examples=Math.max(0,countUnicodeCodePoints(normalizeUnicodeCanonical(document.text))-1);
   neuralTrainingExamplesByLanguage.set(
    document.languageTag,
@@ -2285,7 +2287,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const neuralTrainingMode=neuralTrainingModeThisCycle;
  const neuralNewSourceCount=neuralNewSourceIdsThisCycle.size;
  const neuralReplayedSourceCount=replayCompatibleBaseline
-  ?new Set(selectedNeuralDocuments.map(document=>document.sourceId).filter(sourceId=>previousNeuralSources.has(sourceId))).size
+  ?[...neuralProcessedSourceIdsThisCycle].filter(sourceId=>previousNeuralSources.has(sourceId)).length
   :0;
  const engineTrainingExecuted=Object.freeze({
   statistical:statisticalTrainingMode!=="reused-unchanged-checkpoint",
@@ -2297,8 +2299,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  if(engineTrainingExecuted.statistical){
   for(const bucket of accumulator.languages.values())for(const sourceId of bucket.sources)newlyTrainedSourceIds.add(sourceId);
  }
- if(engineTrainingExecuted.neural)for(const document of unseenNeuralDocuments){
-  if(!previousNeuralSources.has(document.sourceId))newlyTrainedSourceIds.add(document.sourceId);
+ if(engineTrainingExecuted.neural)for(const sourceId of neuralProcessedSourceIdsThisCycle){
+  newlyTrainedSourceIds.add(sourceId);
  }
  if(engineTrainingExecuted.specialist)for(const sourceId of specialistTrainingSourceIdsThisCycle)newlyTrainedSourceIds.add(sourceId);
  const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
@@ -2308,7 +2310,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingExamplesNewSourceThisCycle=0;
   neuralTrainingExamplesReplayedThisCycle=0;
  }
- const neuralTrainingExamplesProcessedThisCycle=neuralTrainingExamplesAddedThisCycle;
+ const neuralTrainingExamplesProcessedThisCycle=engineTrainingExecuted.neural
+  ?neuralTrainingExamplesNewSourceThisCycle+neuralTrainingExamplesReplayedThisCycle:0;
  const specialistSubwordPerLanguage=specialistCorpusCheckpoint.languages.map(language=>{
   const morphology=language.layers.morphology;
   return Object.freeze({
