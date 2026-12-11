@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -1017,7 +1017,7 @@ test("accepts OCR timeouts only for allowlisted Indonesian public-domain scan so
 
 test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const macocu=registry.sources.find(source=>source.sourceId==="macocu-tr-en-20");
+ const macocu=registry.sources.find(source=>source.sourceId===RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID);
  const greek=registry.sources.find(source=>source.sourceId==="macocu-el-en-10");
  const ukrainian=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
  assert.ok(macocu&&macocu.sourceType==="macocu-parallel-sentence-tsv"&&macocu.languageBase==="tr");
