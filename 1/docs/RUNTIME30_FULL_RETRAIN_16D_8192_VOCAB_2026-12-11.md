@@ -26,3 +26,17 @@ Se ejecutará una reconstrucción completa, sin inicializar los pesos con los mo
 No se acepta por terminar épocas ni por procesar ejemplos. El nuevo checkpoint solo puede persistirse si los deltas exactos demuestran cambios reales, las evaluaciones independientes cubren los 30 idiomas con cero solapamientos, no hay regresiones pareadas y se superan las pruebas de compilación, integración, cifrado y restauración.
 
 Si un idioma empeora en alguna métrica pareada requerida, el candidato completo se rechaza. El checkpoint anterior sigue siendo el estado operativo. Este documento describe el experimento previsto; no afirma que ya se haya ejecutado ni que haya mejorado la capacidad.
+
+## Corrección de representación contextual antes de entrenar — 2026-12-11
+
+Antes de lanzar la reconstrucción se detectó un error en el forward pass v4: embeddings de carácter y posición se sumaban por separado, por lo que el contexto era invariante a permutaciones de los mismos caracteres para una longitud dada. Esa arquitectura no representaba el orden real de la secuencia.
+
+El full retrain debe usar ahora:
+- schema runtime30-position-gated-char-context-v5 / versión neuronal 0.6.0;
+- gate por dimensión tokenEmbedding × (1 + positionGate);
+- gradientes acoplados a identidad del token y distancia relativa;
+- misma composición en entrenamiento, predicción y evaluación;
+- v4 conservado únicamente como baseline legible y evaluable con su fórmula antigua;
+- incompatibilidad explícita entre pesos v4 y entrenamiento v5.
+
+Se añadieron pruebas que exigen predicciones diferentes para ab y ba, y que comprueban que un checkpoint v4 no se puede reanudar como pesos de v5. La reconstrucción con los 900k puntos de código equilibrados y 30 obras de holdout solo debe comenzar después de que build, pruebas y CI de este cambio pasen. Ningún peso v4 se adapta ni se reutiliza como punto inicial de v5.
