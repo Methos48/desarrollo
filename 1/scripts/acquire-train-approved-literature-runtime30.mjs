@@ -1077,7 +1077,7 @@ export async function fetchRuntime30PinnedMcmFile(source,deps={}){
     !/^[a-f0-9]{40}$/u.test(String(file.sha??""))||file.truncated===true||file.download_url!==rawUrl){
   fail("Pinned GitHub Contents response does not match the exact authorized MCM file.","SOURCE_API_RESPONSE_INVALID");
  }
- const normalizedBase64=file.content.replace(/\\s+/gu,"");
+ const normalizedBase64=file.content.replace(/\s+/gu,"");
  if(normalizedBase64.length===0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(normalizedBase64)){
   fail("Pinned GitHub Contents response has invalid base64 file bytes.","SOURCE_API_RESPONSE_INVALID");
  }

@@ -19,7 +19,7 @@ test("pinned MCM CC0 file uses GitHub Contents only after raw transport failure 
  const blob=new Uint8Array(blobHeader.length+bytes.length);blob.set(blobHeader);blob.set(bytes,blobHeader.length);
  const gitSha=createHash("sha1").update(blob).digest("hex");
  const calls=[],events=[];
- const payload=JSON.stringify({type:"file",path:source.path,sha:gitSha,size:bytes.length,encoding:"base64",content:Buffer.from(bytes).toString("base64"),download_url:rawUrl});
+ const payload=JSON.stringify({type:"file",path:source.path,sha:gitSha,size:bytes.length,encoding:"base64",content:Buffer.from(bytes).toString("base64").replace(/(.{8})/gu,"$1\\n"),download_url:rawUrl});
  const fetchImpl=async(url)=>{
   calls.push(url);
   if(url===rawUrl)throw new Error("temporary raw host transport reset");
