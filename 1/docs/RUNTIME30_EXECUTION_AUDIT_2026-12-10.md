@@ -436,3 +436,16 @@ La ejecución #427 (`48709290951`) adquirió y validó **156/156 fuentes autoriz
 La primera reducción de tasa base de 0,02 a 0,005 redujo el deterioro NLL respecto del ciclo previo (4,404038), pero quedó por encima de la línea base 4,216606. El siguiente experimento controlado reduce la tasa de reconstrucción completa a **0,0025**, manteniendo la allowlist, la separación por obras completas y las puertas independientes. La calibración calcula su tasa efectiva desde la tasa guardada. Este cambio es una hipótesis a medir, no una mejora demostrada.
 
 El paso final de #427 falló en la puerta de calidad; por ello no se ejecutaron el guardado posterior de cache cifrada ni la comprobación final de ausencia de salidas en texto plano. La prueba del ciclo cifrado temporal sí pasó, pero no demuestra que se haya persistido un checkpoint nuevo aceptado.
+
+
+## Diagnóstico del ciclo #432 y acción correctiva — 11-12-2026
+
+La ejecución #432 (`48711853462`) validó **156/156 fuentes** de la allowlist aprobada y mantuvo la partición por obras completas: **126 fuentes de entrenamiento**, **30 de holdout independiente**, cobertura 30/30 y cero filtraciones. La adquisición no fue el bloqueo. El log registró 1.524 registros del perfil estadístico, 996.436 ejemplos en el motor neuronal y 1.512 documentos del especialista, pero el detalle de modo es decisivo:
+
+- Neuronal: `baseline-preserving-adapter-replay`, 9 épocas, solo adaptadores, `expectedNewSourceCount=0`, 126 fuentes reproducidas y tasa base conservada del checkpoint anterior (**0,02**, no la nueva tasa experimental 0,0025).
+- Especialista: checkpoint sin cambios reutilizado; 9 capas y 1.512 documentos ya entrenados.
+- La puerta detuvo el ciclo con `NO_NEW_LEARNING_APPLIED`. Los 7 artefactos cifrados temporales no equivalen a un checkpoint final aceptado; se omitieron el guardado de cache y la verificación final de ausencia de texto plano.
+
+**Causa:** el push era ordinario y no activó `RUNTIME30_FORCE_FULL_RETRAIN`; por ello el runner reanudó/reprodujo el baseline en vez de reconstruir pesos con la tasa actualizada. El control de nuevo aprendizaje funcionó correctamente y no se debilitó. La siguiente ejecución se lanzará explícitamente con `RUNTIME30-FULL-RETRAIN-120K` para reconstruir los tres motores con el máximo presupuesto configurado, manteniendo la misma allowlist, holdout independiente, puerta pre/post no-regresión y persistencia cifrada.
+
+El resultado del reintento solo se considerará entrenamiento válido cuando publique cambios medibles, supere las puertas independientes y complete la persistencia cifrada y la comprobación de no exposición de texto plano.
