@@ -34,7 +34,7 @@ const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-litera
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
-// RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede runners that checked out the earlier MaCoCu parser; start only after checksum-drain, retry/quarantine, and source-family regression gates are on main.
+// RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede runners using earlier MaCoCu parsing/retry logic; full rebuild may start only after current checksum-drain and acquisition regression gates pass.
 const DEFAULT_MAX_CODE_POINTS=24000;
 const MAX_TRAINING_CODE_POINTS=120000;
 const RECORD_CHUNK_CODE_POINTS=1000;
