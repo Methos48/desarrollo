@@ -50,7 +50,7 @@ Cada ficha fija el PID CLARIN, URL, hash MD5, número esperado de registros y l�
 
 El adaptador dedicado `runtime30-macocu-ingest.mjs` procesa gzip/TSV en streaming; verifica MD5 antes de devolver una muestra; valida exactamente las 28 columnas; usa únicamente `src_text`; y acepta solo la dirección original del idioma objetivo (`tr-orig`, `el-orig`, `uk-orig`). Rechaza valores de privacidad ausentes o positivos, boilerplate positivo/desconocido, hashes de pares ausentes, alineaciones bajo los umbrales fijados y textos que no correspondan al sistema de escritura objetivo. Deduplica por hash de par, limita 20 filas por dominio y limita la muestra transitoria de texto; no escribe el corpus bruto al disco ni al repositorio.
 
-Los umbrales conservadores fijados en cada registro son Bicleaner AI ≥0,85, Bifixer ≥0,80 y Bleualign ≥0,70. El filtro no interpreta estos umbrales como comprensión semántica ni como garantía de calidad humana; se aplican solo para reducir ruido de alineación y contaminación.
+Los umbrales de alineación fijados en cada registro son Bicleaner AI ≥0,85 y Bleualign ≥0,70. Bifixer no se trata como probabilidad: su campo es un ranking positivo (mayor es mejor) y se usa para escoger la mejor fila cuando varios segmentos comparten el mismo `bifixer_hash`. Las etiquetas de calidad de párrafo aceptadas son `good` y `neargood`; se descarta `short` y cualquier valor desconocido.
 
 **Estado al registrar esta ampliación:** los tres IDs están autorizados y el código de ingestión está conectado al pipeline, pero la adquisición completa y el entrenamiento aún deben ser ejecutados y medidos por GitHub Actions. La mera inclusión de los registros no es evidencia de que se hayan descargado, incorporado a parámetros o mejorado métricas.
 
