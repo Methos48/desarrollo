@@ -1322,12 +1322,14 @@ export {
   serializeRuntime30NeuralCheckpoint,
   parseRuntime30NeuralCheckpoint,
   RUNTIME30_NEURAL_SCHEMA,
+  RUNTIME30_NEURAL_LEGACY_SCHEMA_V4,
   RUNTIME30_NEURAL_VERSION,
 } from "./runtime30-neural-engine.js";
 export type {
   Runtime30TrainingDocument,
   Runtime30NeuralTrainingOptions,
   Runtime30NeuralCheckpoint,
+  Runtime30NeuralCheckpointSchema,
   Runtime30NeuralPrediction,
   Runtime30NeuralEngineOptions,
   Runtime30NeuralEvaluationDocument,
