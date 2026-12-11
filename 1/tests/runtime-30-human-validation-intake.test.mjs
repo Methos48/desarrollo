@@ -104,3 +104,23 @@ test("coverage aggregation preserves outcome counts across exact regional tags a
  assert.equal(regionalAmbiguous.awaitingTwoReviewsCount,1);
  assert.equal(report.scenarioDimensionCoverageMatrix.length,4850);
 });
+
+test("sparse 97-tag coverage aggregation accounts for every case exactly once",()=>{
+ const dimensions=RUNTIME30_HUMAN_REVIEW_DIMENSIONS;
+ const scenarios=RUNTIME30_HUMAN_REVIEW_SCENARIOS;
+ const cases=Array.from({length:5000},(_,i)=>item(
+  RUNTIME30_HUMAN_REVIEW_TAGS[i%RUNTIME30_HUMAN_REVIEW_TAGS.length],
+  dimensions[(i*7)%dimensions.length],
+  "stress-"+i,
+  scenarios[(i*3)%scenarios.length]
+ ));
+ const kit=buildRuntime30HumanValidationKit({cases});
+ assert.equal(kit.coverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ assert.equal(kit.scenarioCoverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ assert.equal(kit.scenarioDimensionCoverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ const report=auditRuntime30HumanValidation({casesText:jsonl(cases),reviewsText:"",adjudicationsText:""});
+ assert.equal(report.coverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ assert.equal(report.scenarioCoverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ assert.equal(report.scenarioDimensionCoverageMatrix.reduce((sum,x)=>sum+x.caseCount,0),cases.length);
+ assert.equal(report.scenarioDimensionCoverageMatrix.length,4850);
+});
