@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { assertExternalCorpusOperationDisabled, EXTERNAL_CORPUS_POLICY_ID, LEGACY_REFERENCE_ONLY_POLICY_ID } from "../scripts/external-corpus-policy.mjs";
+import { assertExternalCorpusOperationDisabled, EXTERNAL_CORPUS_POLICY_ID, TATOEBA_REFERENCE_ONLY_POLICY_ID, LEGACY_REFERENCE_ONLY_POLICY_ID } from "../scripts/external-corpus-policy.mjs";
 import { loadSourceRegistry } from "../scripts/acquire-tatoeba-corpus.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("owner permission enables the dedicated literature trainer while generic adapters remain blocked", () => {
-  assert.equal(EXTERNAL_CORPUS_POLICY_ID, "OWNER-CC0-PD-TRAINING-2026-12-05");
+  assert.equal(EXTERNAL_CORPUS_POLICY_ID, "OWNER-CC0-PD-TRAINING-2026-12-11");
+  assert.equal(TATOEBA_REFERENCE_ONLY_POLICY_ID, "OWNER-CC0-PD-TRAINING-2026-12-05");
   assert.equal(LEGACY_REFERENCE_ONLY_POLICY_ID, "OWNER-COPYRIGHT-REFERENCE-ONLY-2026-12-03");
   for (const operation of [
     "acquire-tatoeba-corpus.mjs","audit-tatoeba-corpus.mjs",
@@ -19,7 +20,7 @@ test("owner permission enables the dedicated literature trainer while generic ad
 
 test("the historical Tatoeba registry remains independently suspended", async () => {
   const { registry, tatoeba } = await loadSourceRegistry();
-  assert.equal(registry.authorization.currentPolicyId, EXTERNAL_CORPUS_POLICY_ID);
+  assert.equal(registry.authorization.currentPolicyId, TATOEBA_REFERENCE_ONLY_POLICY_ID);
   assert.equal(registry.authorization.externalDownloadAllowed, false);
   assert.equal(registry.authorization.externalImportAllowed, false);
   assert.equal(registry.authorization.trainingAllowed, false);

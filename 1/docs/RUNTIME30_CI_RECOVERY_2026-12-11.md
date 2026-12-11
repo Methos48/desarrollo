@@ -1,0 +1,23 @@
+# RUNTIME-30 — recuperación de CI y ciclo completo del 11-12-2026
+
+## Incidentes reproducidos en GitHub Actions
+
+HEAD anterior: `114ee49529850249170058ec6c7a06e8580d1be6`.
+
+La compilación TypeScript terminó correctamente. La verificación de RUNTIME-30 falló en tres aserciones, en dos jobs:
+
+1. La prueba del permiso de corpus esperaba el identificador literario del 5 de diciembre, aunque el permiso literario vigente ya era `OWNER-CC0-PD-TRAINING-2026-12-11`.
+2. El registro histórico de Tatoeba conserva su propio identificador `OWNER-CC0-PD-TRAINING-2026-12-05`. El validador lo comparaba erróneamente con el identificador del permiso literario. Se separó `TATOEBA_REFERENCE_ONLY_POLICY_ID` para mantener ambas políticas independientes.
+3. La prueba de estabilidad del holdout omitía el sufijo `-68828` de la fuente checa `project-gutenberg-cs-sto-jisker-ethickych-68828`. Esa omisión dejaba una fuente nueva dentro del conjunto histórico y producía 152 en lugar de 151.
+
+## Cambios aplicados
+
+- El permiso literario actual y la política histórica de Tatoeba tienen constantes independientes.
+- La admisión de Tatoeba sigue comprobando el ID histórico y exige que descarga, importación, entrenamiento, evaluación, incorporación y redistribución permanezcan deshabilitados; no se amplió su autorización.
+- El baseline del test de holdout ahora excluye el ID exacto de la obra checa nueva. El tamaño histórico esperado se mantiene en 151 y se conserva la prueba de que las asignaciones de holdout no cambian.
+
+## Entrenamiento y controles
+
+Este commit activa la comprobación completa y solicita una reconstrucción desde cero con el presupuesto de 120.000 puntos de código por idioma, según el flujo autorizado. La ejecución debe superar las pruebas de motores, adquirir y validar solo fuentes incluidas en la allowlist exacta, separar obras completas para holdout y persistir checkpoints únicamente cifrados.
+
+**Estado de evidencia al crear este documento:** pendiente de finalización de GitHub Actions. No se atribuye aprendizaje, cambio de parámetros, mejora por idioma ni éxito de entrenamiento hasta disponer del resumen final y de las métricas independientes antes/después. Los recuentos de muestras procesadas no se contabilizan como aprendizaje.

@@ -186,7 +186,7 @@ test("adding newly approved Gutenberg works preserves every prior independent ho
   "project-gutenberg-sv-forvillelser-21862",
   "project-gutenberg-cs-citanka-skoly-59765",
   "project-gutenberg-cs-cviceni-malickych-16843",
-  "project-gutenberg-cs-sto-jisker-ethickych"
+  "project-gutenberg-cs-sto-jisker-ethickych-68828"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);

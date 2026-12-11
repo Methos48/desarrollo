@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { assertExternalCorpusOperationDisabled, EXTERNAL_CORPUS_POLICY_ID } from "./external-corpus-policy.mjs";
+import { assertExternalCorpusOperationDisabled, TATOEBA_REFERENCE_ONLY_POLICY_ID } from "./external-corpus-policy.mjs";
 /**
  * Owner-authorized, training-only Tatoeba intake.
  * Uses Node built-ins only. It does not run inside the product runtime.
@@ -33,7 +33,7 @@ export async function loadSourceRegistry(filePath = REGISTRY_PATH) {
     throw new Error("El registro de fuentes externas tiene una versión o ID no admitidos.");
   }
   const ownerAuthorization = registry?.authorization;
-  if (ownerAuthorization?.currentPolicyId !== EXTERNAL_CORPUS_POLICY_ID ||
+  if (ownerAuthorization?.currentPolicyId !== TATOEBA_REFERENCE_ONLY_POLICY_ID ||
       ownerAuthorization.referenceUseAllowed !== true ||
       ownerAuthorization.externalDownloadAllowed !== false ||
       ownerAuthorization.externalImportAllowed !== false ||

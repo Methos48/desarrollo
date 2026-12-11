@@ -4,6 +4,9 @@
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
+// Tatoeba's historical registry is a separate reference-only authorization snapshot.
+// Never couple that frozen deny-policy ID to the newer literature-training permission.
+export const TATOEBA_REFERENCE_ONLY_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
 export const LEGACY_REFERENCE_ONLY_POLICY_ID = "OWNER-COPYRIGHT-REFERENCE-ONLY-2026-12-03";
 
 const DENIED_LICENSES = new Set([
