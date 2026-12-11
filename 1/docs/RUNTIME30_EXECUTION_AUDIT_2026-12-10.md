@@ -449,3 +449,36 @@ La ejecución #432 (`48711853462`) validó **156/156 fuentes** de la allowlist a
 **Causa:** el push era ordinario y no activó `RUNTIME30_FORCE_FULL_RETRAIN`; por ello el runner reanudó/reprodujo el baseline en vez de reconstruir pesos con la tasa actualizada. El control de nuevo aprendizaje funcionó correctamente y no se debilitó. La siguiente ejecución se lanzará explícitamente con `RUNTIME30-FULL-RETRAIN-120K` para reconstruir los tres motores con el máximo presupuesto configurado, manteniendo la misma allowlist, holdout independiente, puerta pre/post no-regresión y persistencia cifrada.
 
 El resultado del reintento solo se considerará entrenamiento válido cuando publique cambios medibles, supere las puertas independientes y complete la persistencia cifrada y la comprobación de no exposición de texto plano.
+
+
+## Resultado del reentrenamiento completo #433 — 11-12-2026
+
+Run: https://github.com/Methos48/desarrollo/actions/runs/48714280249
+
+La ejecución #433 validó **156/156 fuentes autorizadas**, sin fuentes en cuarentena, y particionó **126 obras completas para entrenamiento** y **30 obras completas de holdout independiente** (30/30 idiomas, cero filtraciones). El marcador explícito de reconstrucción completa sí funcionó:
+
+- Los motores estadístico, neuronal y especialista reconstruyeron sus artefactos desde la partición autorizada. El perfil estadístico procesó **2.568 registros**.
+- El modelo neuronal ejecutó reconstrucción completa de todos sus parámetros, sin reanudar pesos; tasa efectiva **0,0025**, dimensión **16**, vocabulario **5.205**, **1.762.604 ejemplos acumulados** y cuatro épocas contabilizadas (tres de reconstrucción y una de calibración). La pérdida de entrenamiento final fue 2,73519 y su holdout interno NLL 4,26604.
+- El especialista reconstruyó **1.512 documentos** en las nueve capas: morfología, sintaxis, relaciones gramaticales, semántica, relaciones semánticas, pragmática, pragmática cultural, modismos y ambigüedad. Su evaluación externa sigue como `not-measured`: no tiene gold humano adjudicado y no se le atribuye precisión.
+- La transacción temporal cifrada terminó con siete artefactos, pero no alcanzó la puerta de aceptación.
+
+### Comparación independiente pre/post del motor neuronal
+
+Mismo subconjunto independiente, **5.970 ejemplos / 30 idiomas**; el holdout no se usó para entrenamiento:
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| NLL macro (menor es mejor) | 4,216606 | 4,233359 | +0,016753 (peor) |
+| Top-1 siguiente punto Unicode | 14,9749 % | 15,6114 % | +0,6365 puntos porcentuales |
+
+La NLL mejoró en 10 idiomas y empeoró en 20. Top-1 mejoró en 15, empeoró en 11 y quedó igual en 4. Los 20 idiomas con NLL degradada fueron: bengalí, alemán, griego, inglés, español, francés, hebreo, hindi, japonés, neerlandés, noruego, polaco, portugués, sueco, tamil, tailandés, turco, ucraniano, urdu y chino. La puerta de no-regresión también exige que ninguna de las cuatro métricas independientes empeore en ningún idioma; por eso el candidato fue rechazado aunque Top-1 agregado subiera.
+
+La evaluación estadística quedó estable en Top-1 (**96,6667 %**) y Top-3 (**100 %**); el margen Top-1 mejoró **0,394087** de media y creció en los 30 idiomas. Esta señal no compensa la regresión neuronal.
+
+**Resultado de aceptación:** `PREPOST_QUALITY_GATE_FAILED`. El checkpoint anterior se conservó; el candidato no reemplazó al baseline. Los pasos posteriores de persistencia/cache cifrada y comprobación final de ausencia de texto plano quedaron omitidos. La adquisición y reconstrucción sí ocurrieron, pero este ciclo no entrega un nuevo checkpoint aceptado.
+
+### Siguiente experimento controlado
+
+El siguiente full retrain reduce la tasa inicial de **0,0025 a 0,00125** (mitad), manteniendo la misma allowlist, el mismo split 126/30, la dimensión 16, el presupuesto neuronal de **900.000 puntos**, la evaluación independiente por idioma y todas las puertas de aceptación. No se relaja el umbral de no-regresión. La reducción es una hipótesis de estabilización, no una mejora declarada.
+
+La metadata del muestreo también quedó corregida: el campo descriptivo ahora informa 900.000 puntos como el presupuesto de reconstrucción completa, en concordancia con `RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET`.
