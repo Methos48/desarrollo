@@ -25,6 +25,25 @@ const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
 export const RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS = 100;
 export const RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO = 0.001;
 export const RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT = 10_000;
+export const RUNTIME30_MACOCU_DEFAULT_MAX_CANDIDATE_ROWS = 50_000;
+export const RUNTIME30_MACOCU_TURKISH_MAX_CANDIDATE_ROWS = 200_000;
+
+/**
+ * Turkish MaCoCu has a markedly lower accepted-sample yield under the same
+ * strict quality/PII/direction policy. Inspect four times as many deterministic
+ * hash-selected candidates for Turkish; keep Greek/Ukrainian on the 50k budget.
+ * This changes sampling opportunity only, never the acceptance thresholds.
+ */
+export function resolveRuntime30MaCoCuMaximumCandidateRows(languageBase, expectedEntries) {
+  if (!["tr","el","uk"].includes(languageBase) ||
+      !Number.isSafeInteger(expectedEntries) || expectedEntries < 100_000) {
+    fail("MaCoCu candidate budget requires an approved language and exact pinned row count.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const budget = languageBase === "tr"
+    ? RUNTIME30_MACOCU_TURKISH_MAX_CANDIDATE_ROWS
+    : RUNTIME30_MACOCU_DEFAULT_MAX_CANDIDATE_ROWS;
+  return Math.min(expectedEntries, budget);
+}
 
 export function resolveRuntime30MaCoCuQuarantineLimit(expectedEntries) {
   if (!Number.isSafeInteger(expectedEntries) || expectedEntries < 100_000) {
@@ -97,7 +116,7 @@ export function summarizeRuntime30MaCoCuSampleSelection(selection) {
     fail("MaCoCu sample diagnostics require a selection summary.", "SOURCE_ARGUMENT_INVALID");
   }
   const countFields = [
-    "sourceRows","sampledCandidateRows","eligibleSampledRecords",
+    "sourceRows","maximumCandidateRows","candidateStride","sampledCandidateRows","eligibleSampledRecords",
     "uniqueSampledRecords","sampledCodePoints","uniqueDomainCount",
     "sampleCodePointLimit","selectedReservoirReplacements"
   ];
@@ -105,6 +124,9 @@ export function summarizeRuntime30MaCoCuSampleSelection(selection) {
     if (!Number.isSafeInteger(selection[key]) || selection[key] < 0) {
       fail("MaCoCu sample diagnostics contain an invalid count for " + key + ".", "SOURCE_ARGUMENT_INVALID");
     }
+  }
+  if(selection.candidateStride<1||selection.maximumCandidateRows<1){
+    fail("MaCoCu sample diagnostics contain an invalid candidate-selection bound.", "SOURCE_ARGUMENT_INVALID");
   }
   const rejectedByReason = selection.rejectedByReason;
   if (!rejectedByReason || typeof rejectedByReason !== "object" || Array.isArray(rejectedByReason)) {
@@ -119,6 +141,8 @@ export function summarizeRuntime30MaCoCuSampleSelection(selection) {
   }
   return Object.freeze({
     sourceRows:selection.sourceRows,
+    maximumCandidateRows:selection.maximumCandidateRows,
+    candidateStride:selection.candidateStride,
     sampledCandidateRows:selection.sampledCandidateRows,
     eligibleSampledRecords:selection.eligibleSampledRecords,
     uniqueSampledRecords:selection.uniqueSampledRecords,
@@ -634,7 +658,7 @@ function sampleMacocuTextEvenly(value, maximum) {
 
 function createSampleSelector(source, maxSampleCodePoints) {
   const maximumRecords = 10_000;
-  const maximumCandidateRows = 50_000;
+  const maximumCandidateRows = resolveRuntime30MaCoCuMaximumCandidateRows(source.languageBase,source.expectedEntries);
   const reservoir = [];
   const selectedByHash = new Map();
   const seenEligibleHashes = new Set();
@@ -710,6 +734,8 @@ function createSampleSelector(source, maxSampleCodePoints) {
     return {
       text,
       sourceRows,
+      maximumCandidateRows,
+      candidateStride:stride,
       sampledCandidateRows,
       eligibleSampledRecords:eligibleRecords,
       uniqueSampledRecords:unique.length,
