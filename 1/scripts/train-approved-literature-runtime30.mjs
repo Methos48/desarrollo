@@ -97,12 +97,14 @@ const NEURAL_MAX_VOCABULARY=8192;
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
-// The last full replay improved aggregate metrics but left two opposing locale regressions on independent works.
-// Halve only the frozen-adapter step to reduce overshoot without moving shared multilingual tensors.
-// RUNTIME30-RETRAIN-NEURAL-120K is the explicit recovery trigger for adapter-only replay when the approved source ledger is unchanged.
-// It reuses the accepted base checkpoint as the evaluation baseline, retains only adapters that clear both internal metrics,
-// and leaves the independent complete-work holdout as the final no-regression gate.
-const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
+// Controlled adapter replay on 2026-12-11 at scale 0.5 executed three added epochs,
+// but none of the 30 adapters met BOTH unchanged internal gates (NLL improvement >= 0.05
+// and Top-1 improvement >= 0.01); every candidate was rolled back. The next isolated
+// trial uses the full checkpoint-decayed adapter step. Shared tensors remain frozen,
+// source-diversity and internal-selection thresholds are unchanged, and the independent
+// complete-work holdout remains the final acceptance gate.
+// RUNTIME30-RETRAIN-NEURAL-120K explicitly replays the exact owner-approved source versions.
+export const RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE=1;
 // Adapter selection uses conservative same-source internal evidence rather than
 // accepting one- or two-hit improvements from a small sample. Require at least two
 // training works per language and clear NLL/Top-1 margins before retaining an adapter.
@@ -1192,7 +1194,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // here makes its exact-compatibility check reject every resumed checkpoint.
  const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??RUNTIME30_NEURAL_INITIAL_LEARNING_RATE;
  const neuralAdapterLearningRateScale=neuralIncrementalUpdateScope==="language-adapters-only"
-  ?NEURAL_ADAPTER_LEARNING_RATE_SCALE:1;
+  ?RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE:1;
  const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
   neuralBaseLearningRate/(1+Math.min(previousNeuralCheckpoint?.epochs??0,12))*neuralAdapterLearningRateScale;
  if(unseenNeuralDocuments.length>0){
