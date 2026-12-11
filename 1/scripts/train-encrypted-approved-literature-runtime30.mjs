@@ -168,6 +168,8 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       trainingExecuted: result.trainingExecuted,
       allEngineCheckpointsReused: result.allEngineCheckpointsReused,
       engineTrainingExecuted: result.engineTrainingExecuted,
+      // Preserve the original numeric ledgers: the private-cycle gate uses
+      // them to prove that every executed engine changed parameters.
       statisticalParameterDelta: result.statisticalParameterDelta,
       neuralParameterDelta: result.neuralParameterDelta,
       specialistParameterDelta: result.specialistParameterDelta,
