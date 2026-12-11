@@ -481,11 +481,13 @@ test("MaCoCu rejects more than 100 combined wrong-width rows regardless of devia
 });
 test("MaCoCu quarantine ceiling scales only with the exact pinned row count and stays hard-bounded",()=>{
   assert.equal(RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,0.001);
-  assert.equal(RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,5000);
+  assert.equal(RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,10000);
   assert.equal(resolveRuntime30MaCoCuQuarantineLimit(100000),100);
   assert.equal(resolveRuntime30MaCoCuQuarantineLimit(1646739),1646);
   assert.equal(resolveRuntime30MaCoCuQuarantineLimit(3583974),3583);
-  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(6406287),5000);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(6406287),6406);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(20000000),10000,
+    "the parser hard cap remains bounded without undercutting smaller source-specific 0.1% limits");
   assert.throws(()=>resolveRuntime30MaCoCuQuarantineLimit(99999),{code:"SOURCE_ARGUMENT_INVALID"});
   assert.throws(()=>resolveRuntime30MaCoCuQuarantineLimit(Number.MAX_SAFE_INTEGER+1),{code:"SOURCE_ARGUMENT_INVALID"});
 });
@@ -510,6 +512,25 @@ test("MaCoCu keeps valid rows when isolated malformed rows exceed the old fixed 
   assert.equal(accepted[1][2],intact[2]);
 });
 
+test("MaCoCu Ukrainian-size source can quarantine 5,001 malformed rows below its pinned 0.1% ceiling",async()=>{
+  const intact=row("uk");
+  const malformed=Array.from({length:5001},(_,index)=>
+    index%2===0?row("uk").slice(0,22):[...row("uk"),"unmapped-extra-field"]);
+  const payload=Buffer.from(tsv([intact,...malformed,intact]),"utf8");
+  const ceiling=resolveRuntime30MaCoCuQuarantineLimit(6406287);
+  const accepted=[];
+  let quarantined=0;
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
+    maxQuarantinedRows:ceiling,
+    onMalformedRow:detail=>{quarantined=detail.quarantinedRows;}
+  })) accepted.push(record);
+  assert.equal(ceiling,6406);
+  assert.equal(quarantined,5001);
+  assert.equal(accepted.length,2);
+  assert.ok(accepted.every(record=>record.length===28));
+  assert.equal(accepted[0][2],intact[2]);
+  assert.equal(accepted[1][2],intact[2]);
+});
 test("MaCoCu rejects malformed rows above the explicit per-source quarantine ceiling",async()=>{
   const malformed=Array.from({length:101},()=>row("tr").slice(0,22));
   const payload=Buffer.from(tsv(malformed),"utf8");
