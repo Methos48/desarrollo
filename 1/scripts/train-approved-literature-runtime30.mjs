@@ -245,6 +245,15 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
  // malformed-row quarantine as a general format or integrity bypass.
  if(source.sourceType==="macocu-parallel-sentence-tsv"&&
     item.errorCode==="SOURCE_QUARANTINE_LIMIT_EXCEEDED")return true;
+ // The pinned Turkish MaCoCu source can be byte-correct yet yield no records
+ // after the strict direction, PII, paragraph-quality and domain filters.
+ // Quarantine only this exact source/version event; never relax those filters
+ // or let another MaCoCu source use SOURCE_TEXT_TOO_SHORT as a bypass.
+ if(source.sourceId==="macocu-tr-en-20"&&
+    source.sourceType==="macocu-parallel-sentence-tsv"&&
+    source.languageBase==="tr"&&
+    item.languageBase==="tr"&&
+    item.errorCode==="SOURCE_TEXT_TOO_SHORT")return true;
  return item.errorCode==="SOURCE_OCR_TIMEOUT"&&
   source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
 }
