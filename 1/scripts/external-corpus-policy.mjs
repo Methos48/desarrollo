@@ -189,8 +189,8 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2012-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/21862/pg21862.txt"
   }],
-]);
-  ["project-gutenberg-cs-citanka-skoly-59765", {
+
+["project-gutenberg-cs-citanka-skoly-59765", {
     ebookId:59765,title:"Cítanka pro skoly obecné. Díl I",author:"Jan Stastny, Jan Lepar, Josef Sokol",
     expectedLanguage:"Czech",authorDeathYear:1913,
     authorDeathYears:[{author:"Jan Stastny",deathYear:1913},{author:"Jan Lepar",deathYear:1902},{author:"Josef Sokol",deathYear:1912}],
@@ -212,6 +212,7 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2015-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/68828/pg68828.txt"
   }],
+]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
