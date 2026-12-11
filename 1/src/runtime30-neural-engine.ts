@@ -830,7 +830,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
         provenance: [this.modelId, this.#checkpoint.manifestSha256],
       }],
       diagnostics: [
-        "Eight-code-point multilingual model with token-position gates and learned language embeddings; next-codepoint predictor, not a semantic or syntactic parser.",
+        "Eight-code-point multilingual model with token-position gates and learned language embeddings; next-codepoint predictor, not yet a semantic or syntactic parser.",
         ...(exactTrainingTag ? [] : ["Requested locale " + requestedTag + " is not an exact training tag; predictions use the explicitly reported base-language fallback " + modelLanguageTag + "."]),
       ],
     };
