@@ -737,6 +737,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.worksTrained,registry.sources.length-32);
  assert.ok(report.statisticalRecordsAddedThisCycle>0);
  assert.ok(report.neuralTrainingExamplesAddedThisCycle>0);
+ assert.equal(result.neuralTrainingExamplesRetainedThisCycle,report.neuralTrainingExamplesRetainedThisCycle);
+ assert.equal(result.neuralTrainingExamplesRolledBackThisCycle,report.neuralTrainingExamplesRolledBackThisCycle);
+ assert.equal(result.neuralTrainingExamplesUnchangedThisCycle,report.neuralTrainingExamplesUnchangedThisCycle);
+ assert.deepEqual(result.neuralAdapterRollbackSummary,report.neuralAdapterRollbackSummary);
  assert.ok(report.specialistTrainingDocumentsUsedThisCycle>0);
  assert.equal(report.holdoutSplit.strategy,"deterministic-complete-source-reservation-plus-within-source-internal-diagnostic");
  assert.equal(report.holdoutSplit.independentSourceHoldoutCount,30);

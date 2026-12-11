@@ -105,6 +105,13 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           recordsUsedForTraining: 12000,
           statisticalRecordsAddedThisCycle: 12000,
           neuralTrainingExamplesAddedThisCycle: 40000,
+          neuralTrainingExamplesProcessedThisCycle: 40000,
+          neuralTrainingExamplesNewSourceThisCycle: 40000,
+          neuralTrainingExamplesReplayedThisCycle: 0,
+          neuralTrainingExamplesRetainedThisCycle: 40000,
+          neuralTrainingExamplesRolledBackThisCycle: 0,
+          neuralTrainingExamplesUnchangedThisCycle: 0,
+          neuralAdapterRollbackSummary: { status: "full-parameter-rebuild", retainedExamples: 40000, rolledBackExamples: 0, unchangedExamples: 0 },
           specialistTrainingDocumentsUsedThisCycle: 1100,
           statisticalTrainingMode: "incremental-delta-merged",
           statisticalNewSourceCount: 4,
@@ -175,6 +182,13 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.equal(result.recordsUsedForTraining, 12000);
   assert.equal(result.statisticalRecordsAddedThisCycle, 12000);
   assert.equal(result.neuralTrainingExamplesAddedThisCycle, 40000);
+  assert.equal(result.neuralTrainingExamplesProcessedThisCycle, 40000);
+  assert.equal(result.neuralTrainingExamplesNewSourceThisCycle, 40000);
+  assert.equal(result.neuralTrainingExamplesReplayedThisCycle, 0);
+  assert.equal(result.neuralTrainingExamplesRetainedThisCycle, 40000);
+  assert.equal(result.neuralTrainingExamplesRolledBackThisCycle, 0);
+  assert.equal(result.neuralTrainingExamplesUnchangedThisCycle, 0);
+  assert.deepEqual(result.neuralAdapterRollbackSummary, { status: "full-parameter-rebuild", retainedExamples: 40000, rolledBackExamples: 0, unchangedExamples: 0 });
   assert.equal(result.specialistTrainingDocumentsUsedThisCycle, 1100);
   assert.equal(result.statisticalTrainingMode, "incremental-delta-merged");
   assert.equal(result.statisticalNewSourceCount, 4);
