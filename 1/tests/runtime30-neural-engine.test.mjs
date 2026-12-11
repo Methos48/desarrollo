@@ -458,6 +458,27 @@ test("v5 position gates learn token-position interactions and order-sensitive pr
     "SGD must change position gates through the token-position interaction gradient");
 });
 
+
+test("v5 accumulates repeated-character gradients without non-finite token or position parameters",()=>{
+  const checkpoint=trainRuntime30NeuralModel(
+    [{sourceId:"repeat-source",languageTag:"en",text:"aaaaaaaaaaaaaaaa"}],
+    {
+      authorizedSourceIds:new Set(["repeat-source"]),
+      manifestSha256:"d".repeat(64),
+      seed:23,epochs:2,embeddingSize:4,maxVocabulary:8,negativeSamples:2
+    }
+  );
+  const aIndex=checkpoint.vocabulary.indexOf("a");
+  assert.ok(aIndex>=0);
+  assert.equal(checkpoint.training.examples,30);
+  assert.ok(checkpoint.embeddings.every(Number.isFinite));
+  assert.ok(checkpoint.positionEmbeddings.every(Number.isFinite));
+  assert.ok(checkpoint.training.parameterUpdateSummary?.perTensor
+    .find(row=>row.tensor==="embeddings")?.changedParameterCount>0);
+  assert.ok(checkpoint.training.parameterUpdateSummary?.perTensor
+    .find(row=>row.tensor==="positionEmbeddings")?.changedParameterCount>0);
+});
+
 test("v4 additive checkpoints remain readable and retain their original legacy scoring semantics",()=>{
   const trained=trainRuntime30NeuralModel([{sourceId:"legacy-source",languageTag:"en",text:"abxyabxy"}],{
     authorizedSourceIds:new Set(["legacy-source"]),
