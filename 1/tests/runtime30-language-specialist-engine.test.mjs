@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Runtime30LanguageDocumentSpecialistEngine } from "../dist/runtime30-language-specialist-engine.js";
 import { trainRuntime30SpecialistCorpusProfiles } from "../dist/runtime30-specialist-corpus-training.js";
 import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
+import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "../dist/language-pragmatics.js";
 
 test("runs the project-owned linguistic runtime and abstains without reviewed resources",async()=>{
  const engine=new Runtime30LanguageDocumentSpecialistEngine();

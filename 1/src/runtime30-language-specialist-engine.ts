@@ -418,6 +418,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         languageTag: request.languageTag,
         layer,
         status,
+        span: {start:0,end:request.text.length},
         payload: {
           evidenceKind: "self-supervised-distributional-observation",
           profileLanguageTag: profile.languageTag,
