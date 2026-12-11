@@ -10,6 +10,7 @@ import {promisify} from "node:util";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {LANGUAGE_CATALOG,processLanguageDocument} from "../dist/index.js";
 import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./external-corpus-policy.mjs";
+import {acquireRuntime30MaCoCuParallelCorpus} from "./runtime30-macocu-ingest.mjs";
 import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
@@ -268,7 +269,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -1359,6 +1360,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="project-gutenberg")return acquireGutenberg(source,deps);
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
  if(source.sourceType==="librivox-indonesia-metadata")return acquireLibriVoxIndonesiaMetadata(source,deps);
+ if(source.sourceType==="macocu-parallel-sentence-tsv")return acquireRuntime30MaCoCuParallelCorpus(source,deps);
  fail("Source family is not allowlisted.","SOURCE_NOT_ALLOWLISTED");
 }
 
@@ -1541,7 +1543,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-09"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 156 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==156)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-11"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 159 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==159)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);
@@ -1570,7 +1572,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex,signal)=>{
   // Pass the pool-owned abort signal through every source adapter so a fatal
   // rights/integrity failure can stop active HTTP requests and OCR work.
-  const acquisitionDeps={...deps,signal};
+  const acquisitionDeps={...deps,signal,maxSampleCodePoints:perSourceBudgetByLanguage.get(source.languageBase)};
   let acquired=null,sample="";
   const acquisitionStartedAt=Date.now();
   deps.onProgress?.(Object.freeze({
