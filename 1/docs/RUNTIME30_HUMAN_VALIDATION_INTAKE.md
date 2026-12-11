@@ -33,3 +33,8 @@ Los revisores deben evaluar el mismo `caseId`, idioma, dimensión y escenario. L
 ```sh
 node --test tests/runtime-30-human-validation-intake.test.mjs
 ```
+
+
+## CI
+
+El workflow `.github/workflows/runtime30.yml` ejecuta `tests/runtime-30-human-validation-intake.test.mjs` en el job de adquisición y ledger. La presencia del comando en el workflow no sustituye el resultado: la aceptación requiere que el run correspondiente termine con éxito.
