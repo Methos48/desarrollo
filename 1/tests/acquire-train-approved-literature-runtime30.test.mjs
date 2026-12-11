@@ -1877,6 +1877,28 @@ test("quarantines malformed Gutenberg works after mirror failover without aborti
  {code:"SOURCE_FORMAT_INVALID"});
 });
 
+test("quarantines a MaCoCu source with an insufficient filtered sample without cancelling other approved works",async()=>{
+ const sources=[
+  {sourceId:"macocu-tr-low-sample",languageBase:"tr",sourceType:"macocu-parallel-sentence-tsv"},
+  {sourceId:"tr-public-domain-work",languageBase:"tr",sourceType:"cc0-repository-file"},
+  {sourceId:"macocu-el-valid",languageBase:"el",sourceType:"macocu-parallel-sentence-tsv"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId==="macocu-tr-low-sample")
+   throw Object.assign(new Error("strict filters leave fewer than 6000 code points"),{code:"SOURCE_TEXT_TOO_SHORT"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"tr-public-domain-work","macocu-el-valid"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"macocu-tr-low-sample",languageBase:"tr",errorCode:"SOURCE_TEXT_TOO_SHORT"
+ }]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"short-cc0-work",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{
+  throw Object.assign(new Error("approved work is unexpectedly too short"),{code:"SOURCE_TEXT_TOO_SHORT"});
+ }),{code:"SOURCE_TEXT_TOO_SHORT"});
+});
+
 test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
  const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
  let attempts=0;

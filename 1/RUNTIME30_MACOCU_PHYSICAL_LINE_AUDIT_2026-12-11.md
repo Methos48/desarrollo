@@ -108,3 +108,14 @@ dirección, dominio, idioma y duplicados. Esta instrumentación no hace que una
 fuente fallida sea aceptada ni constituye aprendizaje nuevo. Su única finalidad
 es identificar con precisión qué filtro limita la muestra en la próxima
 ejecución.
+
+
+## Aislamiento de MaCoCu con muestra insuficiente — 2026-12-11
+
+El orquestador ahora trata `SOURCE_TEXT_TOO_SHORT` como fallo local únicamente
+cuando procede de una entrada `macocu-parallel-sentence-tsv`. La obra se
+registra como fallida y no aporta texto; las demás fuentes aprobadas siguen su
+flujo. Los errores equivalentes en otras familias no se rebajan y continúan
+siendo fatales. La cobertura de idioma, selección de holdout, parámetros y
+evaluación independiente permanecen como puertas obligatorias. No se modifica
+ningún umbral de calidad ni se cuenta una descarga rechazada como adquisición.
