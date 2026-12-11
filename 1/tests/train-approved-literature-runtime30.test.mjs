@@ -411,7 +411,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
  assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
  assert.ok(epochSelection.epochsEvaluated>=1);
- assert.equal(epochSelection.selectedEpoch,result.neuralModel.epochs);
+ const neuralCompleted=progress.find(event=>event.event==="neural-training-completed");
+ assert.equal(epochSelection.selectedEpoch,neuralCompleted?.epochs);
  assert.equal(epochSelection.validationHoldoutScope,"same-source-internal");
  assert.equal(epochSelection.independentHoldoutUsedForSelection,false);
  assert.equal(epochSelection.evaluations.length,epochSelection.epochsEvaluated);
