@@ -177,3 +177,17 @@ test("MaCoCu parser drains the complete TSV after a wrong header and yields no t
   },{code:"SOURCE_FORMAT_INVALID"});
   assert.equal(consumed,chunks.length,"a complete stream is required before checksum-based retry classification");
 });
+
+test("MaCoCu parser drains a multiline wrong-shape response without emitting rows",async()=>{
+  const payload=Buffer.from("<html><body>Temporary repository response</body>\nretry later</html>\n","utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=5)chunks.push(payload.subarray(i,i+5));
+  let consumed=0;
+  const sourceStream=(async function*(){
+    for(const chunk of chunks){consumed++;yield chunk;}
+  })();
+  await assert.rejects(async()=>{
+    for await(const _record of parseRuntime30MaCoCuTsvRecords(sourceStream)){}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  assert.equal(consumed,chunks.length,"wrong-shaped upstream responses must be fully drained for MD5 classification");
+});
