@@ -11,7 +11,7 @@ import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js"
 import { resolveLanguageTag } from "./language-catalog.js";
 import { segmentExtendedGraphemes } from "./unicode-grapheme-segmentation.js";
 
-export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.9.0" as const;
+export const RUNTIME30_SPECIALIST_CORPUS_SCHEMA = "runtime30-specialist-corpus-pretraining/1.10.0" as const;
 
 export const RUNTIME30_SPECIALIST_TRAINING_LAYERS = [
   "morphology",
