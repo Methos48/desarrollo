@@ -583,11 +583,16 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         await pipePromise;
       } catch (error) {
         await pipePromise.catch(() => {});
-        if (["SOURCE_FORMAT_INVALID","SOURCE_ENCODING_INVALID"].includes(error?.code)) {
-          // The parser defers structural/UTF-8 failures until it has drained
-          // the decompressed stream. Compare the exact compressed bytes before
-          // deciding whether this is a bad upstream response or a genuinely
-          // malformed version of the pinned corpus.
+        const checksumDiagnosableCodes = [
+          "SOURCE_FORMAT_INVALID","SOURCE_ENCODING_INVALID","SOURCE_RECORD_TOO_LARGE",
+          "SOURCE_STREAM_READ_FAILED","Z_DATA_ERROR","Z_BUF_ERROR"
+        ];
+        if (checksumDiagnosableCodes.includes(error?.code)) {
+          // Structural errors and gzip truncation can be caused by an upstream
+          // proxy serving a partial/error object. The compressed meter has
+          // hashed every byte received, so retry when its digest differs from
+          // the exact CLARIN object pin. If the digest matches, the bad format
+          // belongs to the pinned source itself and remains a fatal rejection.
           const observedMd5 = md5.digest("hex");
           if (observedMd5 !== source.expectedMd5) {
             lastError = Object.assign(
@@ -601,7 +606,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
               maximumAttempts:maxAttempts,
               expectedMd5:source.expectedMd5,
               observedMd5,
-              parserErrorCode:error.code,
+              acquisitionErrorCode:error.code,
               action:attempt < maxAttempts ? "retry-same-pinned-url" : "quarantine-source"
             }));
             if (attempt < maxAttempts) {
@@ -611,10 +616,11 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
             break;
           }
         }
-        if (error?.code?.startsWith?.("SOURCE_")) throw error;
-        if (error?.code === "Z_DATA_ERROR" || error?.code === "Z_BUF_ERROR") {
-          fail("MaCoCu gzip stream is corrupt or truncated.", "SOURCE_ARCHIVE_INVALID");
+        if (error?.code === "SOURCE_STREAM_READ_FAILED" ||
+            error?.code === "Z_DATA_ERROR" || error?.code === "Z_BUF_ERROR") {
+          fail("MaCoCu gzip stream is corrupt, truncated or cannot be read.", "SOURCE_ARCHIVE_INVALID");
         }
+        if (error?.code?.startsWith?.("SOURCE_")) throw error;
         throw error;
       }
       if (compressedBytes < 1 || uncompressedBytes < 1 ||
