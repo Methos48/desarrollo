@@ -35,3 +35,30 @@ El registro solo conserva metadatos, procedencia, licencias y hashes. No añadir
 ## Ciclo técnico excluido por desajuste de autorización — 2026-12-08
 
 El entrenamiento `48098760851` completó técnicamente con 153 fuentes y entrenamiento estadístico/neural/especializado, pero su commit contenía 12 IDs fuera de la autorización específica de 141. No se cuenta como adquisición/entrenamiento autorizado ni se reutiliza su checkpoint cifrado v2. La reconstrucción v3 parte del snapshot exacto de 141 IDs y requiere pasar el auditor antes de adquirir datos.
+
+## Ampliación MaCoCu CC0 — 2026-12-11
+
+El inventario actual de main amplía el snapshot de autorización de 156 a **159 IDs exactos** e incorpora tres corpus paralelos sentence-level publicados por CLARIN.SI con CC0 1.0:
+
+| Idioma | Source ID | Registro | Entradas publicadas |
+|---|---|---:|---:|
+| Turco | `macocu-tr-en-20` | MaCoCu-tr-en 2.0 | 1.646.739 |
+| Griego | `macocu-el-en-10` | MaCoCu-el-en 1.0 | 3.583.974 |
+| Ucraniano | `macocu-uk-en-10` | MaCoCu-uk-en 1.0 | 6.406.287 |
+
+Cada ficha fija el PID CLARIN, URL, hash MD5, número esperado de registros y límites de bytes comprimidos/descomprimidos. La autorización no permite otros corpus MaCoCu, ni otros pares de idiomas.
+
+El adaptador dedicado `runtime30-macocu-ingest.mjs` procesa gzip/TSV en streaming; verifica MD5 antes de devolver una muestra; valida exactamente las 28 columnas; usa únicamente `src_text`; y acepta solo la dirección original del idioma objetivo (`tr-orig`, `el-orig`, `uk-orig`). Rechaza valores de privacidad ausentes o positivos, boilerplate positivo/desconocido, hashes de pares ausentes, alineaciones bajo los umbrales fijados y textos que no correspondan al sistema de escritura objetivo. Deduplica por hash de par, limita 20 filas por dominio y limita la muestra transitoria de texto; no escribe el corpus bruto al disco ni al repositorio.
+
+Los umbrales conservadores fijados en cada registro son Bicleaner AI ≥0,85, Bifixer ≥0,80 y Bleualign ≥0,70. El filtro no interpreta estos umbrales como comprensión semántica ni como garantía de calidad humana; se aplican solo para reducir ruido de alineación y contaminación.
+
+**Estado al registrar esta ampliación:** los tres IDs están autorizados y el código de ingestión está conectado al pipeline, pero la adquisición completa y el entrenamiento aún deben ser ejecutados y medidos por GitHub Actions. La mera inclusión de los registros no es evidencia de que se hayan descargado, incorporado a parámetros o mejorado métricas.
+
+La advertencia de menos de cuatro fuentes permanece para checo (3), indonesio (3) y turco (3). Griego pasa a seis fuentes; ucraniano a cinco. El recuento de fuentes no es una puntuación de capacidad.
+
+Fuentes y especificaciones:
+- Turkish-English MaCoCu-tr-en 2.0: https://hdl.handle.net/11356/1816
+- Greek-English MaCoCu-el-en 1.0: https://hdl.handle.net/11356/1856
+- Ukrainian-English MaCoCu-uk-en 1.0: https://hdl.handle.net/11356/1858
+- Metadatos de los 28 campos: https://huggingface.co/datasets/MaCoCu/parallel_data
+- Schema/parser oficial de los campos TSV: https://huggingface.co/datasets/MaCoCu/parallel_data/blob/main/parallel_data.py
