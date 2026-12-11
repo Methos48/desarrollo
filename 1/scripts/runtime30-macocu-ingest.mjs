@@ -16,7 +16,6 @@ const MACOCU_COLUMNS = Object.freeze([
 const ALLOWED_CLARIN_HOSTS = new Set(["www.clarin.si","clarin.si"]);
 const TRANSIENT_HTTP = new Set([408,425,429,500,502,503,504]);
 const MIN_BICLEANER_AI = 0.85;
-const MIN_BIFIXER = 0.80;
 const MIN_BLEUALIGN = 0.70;
 const MAX_RECORD_CHARS = 1_000_000;
 const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
@@ -598,11 +597,13 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
           rejectedByReason:selection.rejectedByReason,
           qualityThresholds:Object.freeze({
             bicleanerAi:MIN_BICLEANER_AI,
-            bifixer:MIN_BIFIXER,
+            bifixerRanking:"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
+            paragraphQuality:["good","neargood"],
             bleualign:MIN_BLEUALIGN,
-            nativeTranslationDirection:source.languageBase + "-orig",
-            personalInformationDetected:false,
-            sourceAndTargetBoilerplate:false
+            bicleanerAi:MIN_BICLEANER_AI,
+            nativeTranslationDirection:"first-orig-second-ht",
+            sourceTargetSameRegistrableSite:true,
+            personalInformationDetected:false
           })
         }
       };
