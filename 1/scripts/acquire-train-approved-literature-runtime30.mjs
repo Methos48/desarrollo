@@ -10,7 +10,7 @@ import {promisify} from "node:util";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {LANGUAGE_CATALOG,processLanguageDocument} from "../dist/index.js";
 import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./external-corpus-policy.mjs";
-import {acquireRuntime30MaCoCuParallelCorpus} from "./runtime30-macocu-ingest.mjs";
+import {acquireRuntime30MaCoCuParallelCorpus,verifyRuntime30MaCoCuRightsProof} from "./runtime30-macocu-ingest.mjs";
 import {auditRuntime30AuthorizedRegistry} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
@@ -1360,7 +1360,11 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="project-gutenberg")return acquireGutenberg(source,deps);
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
  if(source.sourceType==="librivox-indonesia-metadata")return acquireLibriVoxIndonesiaMetadata(source,deps);
- if(source.sourceType==="macocu-parallel-sentence-tsv")return acquireRuntime30MaCoCuParallelCorpus(source,deps);
+ if(source.sourceType==="macocu-parallel-sentence-tsv"){
+  const proof=await getText(source.licenseProofUrl,"CLARIN MaCoCu CC0 rights proof",2*1024*1024,deps);
+  verifyRuntime30MaCoCuRightsProof(source,proof.text);
+  return acquireRuntime30MaCoCuParallelCorpus(source,{...deps,licenseProofSha256:hash(proof.bytes)});
+ }
  fail("Source family is not allowlisted.","SOURCE_NOT_ALLOWLISTED");
 }
 
