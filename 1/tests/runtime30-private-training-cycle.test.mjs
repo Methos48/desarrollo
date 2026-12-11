@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, writeRuntime30PrivateCycleResultFile, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
 const parameterDelta = changedParameterCount => ({
@@ -27,6 +27,26 @@ const env = {
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
+test("writes the structured private-cycle summary to an exclusive, mode-0600 file outside the repository",async()=>{
+  const directory=await mkdtemp(path.join(os.tmpdir(),"runtime30-cycle-result-test-"));
+  const resultPath=path.join(directory,"runtime30-training-result.json");
+  const summary={status:"trained",trainingExecuted:true,languagesTrained:30,independentGoldValidation:false};
+  try{
+    const metadata=await writeRuntime30PrivateCycleResultFile(summary,resultPath);
+    const content=await readFile(resultPath,"utf8");
+    assert.deepEqual(JSON.parse(content),summary);
+    assert.equal(metadata.bytes,Buffer.byteLength(content,"utf8"));
+    assert.equal(metadata.sha256,sha256(content));
+    const mode=(await import("node:fs/promises")).stat;
+    const fileStat=await mode(resultPath);
+    assert.equal(fileStat.mode&0o777,0o600);
+    await assert.rejects(()=>writeRuntime30PrivateCycleResultFile(summary,resultPath),{code:"EEXIST"});
+    await assert.rejects(()=>writeRuntime30PrivateCycleResultFile(summary,new URL("../README.md",import.meta.url).pathname),
+      {code:"OUTPUT_PATH_INSIDE_REPOSITORY"});
+  }finally{
+    await rm(directory,{recursive:true,force:true});
+  }
+});
 test("a requested full retrain must rebuild every neural parameter and execute all three engines",()=>{
   const fullRebuild={
     engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
