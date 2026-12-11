@@ -48,3 +48,8 @@ El kit y el informe incluyen `scenarioDimensionCoverageMatrix`. Cada fila identi
 ## Alcance regional exacto
 
 El intake importa el catálogo del runtime en vez de mantener una segunda lista manual de variantes. Acepta solo los 97 tags que declara el catálogo actual (30 bases + 67 variantes), informa `languageCount` y `tagCount` por separado y genera sus matrices con filas vacías para las combinaciones aún no evaluadas. Registrar un tag no implica que haya corpus autorizado, entrenamiento regional ni validación humana de ese tag.
+
+
+## Rendimiento de las matrices
+
+La generación del kit y del informe agrega los casos en una sola pasada por dimensión, escenario y cruce exacto de tag. Después materializa las 970, 485 y 4.850 filas mediante búsquedas en mapas, sin volver a filtrar todo el conjunto por cada celda. El coste de agregación es lineal respecto al número de casos y la salida mantiene el orden y los denominadores fijos del esquema 1.0.0. Las pruebas cubren todos los estados de revisión y mantienen separados los locales regionales.
