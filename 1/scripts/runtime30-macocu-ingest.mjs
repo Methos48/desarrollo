@@ -20,10 +20,11 @@ const MIN_BLEUALIGN = 0.70;
 const MAX_RECORD_CHARS = 1_000_000;
 const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
 // Every malformed row is excluded. The per-file ceiling scales only from the exact
-// owner-pinned upstream row count, with a 0.1% ratio and a hard cap of 5,000.
+// owner-pinned upstream row count, with a 0.1% ratio and a 10,000-row parser hard cap.
+// The hard cap must not undercut the ratio-derived limit for any currently authorized source.
 export const RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS = 100;
 export const RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO = 0.001;
-export const RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT = 5_000;
+export const RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT = 10_000;
 
 export function resolveRuntime30MaCoCuQuarantineLimit(expectedEntries) {
   if (!Number.isSafeInteger(expectedEntries) || expectedEntries < 100_000) {
