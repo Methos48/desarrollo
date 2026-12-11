@@ -12,7 +12,7 @@ test("the closed owner allowlist has exactly 159 item-level authorized sources a
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
   assert.equal(report.sourceCount, 159);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","id"]);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","id","tr"]);
   assert.equal(report.perLanguage.id, 3);
   assert.equal(report.perLanguage.ro, 4);
   assert.equal(report.perLanguage.tr, 2);
