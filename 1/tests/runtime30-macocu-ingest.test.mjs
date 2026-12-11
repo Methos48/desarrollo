@@ -217,7 +217,7 @@ test("MaCoCu parser drains a multiline wrong-shape response without emitting row
 
 test("MaCoCu parser drains the full input after malformed quoted fields and emits no post-error records",async()=>{
   const validPrefix=columns.join("\t")+"\n";
-  const malformedRow=Array.from({length:28},(_,index)=>index===2?'"quoted field"unexpected suffix':"").join("\t")+"\n";
+  const malformedRow=Array.from({length:28},(_,index)=>index===2?'"unterminated field':"").join("\t")+"\n";
   const laterValidRow=row("tr").map(encodeField).join("\t")+"\n";
   const payload=Buffer.from(validPrefix+malformedRow+laterValidRow,"utf8");
   const chunks=[];

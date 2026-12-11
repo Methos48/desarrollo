@@ -174,7 +174,7 @@ test("reports when every eligible independent holdout source is already in the p
  assert.ok(selection.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===false));
  assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
 });
-test("adding the eight newly approved Gutenberg works preserves every prior independent holdout assignment",()=>{
+test("adding newly approved Gutenberg works preserves every prior independent holdout assignment",()=>{
  const addedSourceIds=new Set([
   "project-gutenberg-da-pelle-eroboreren-76563",
   "project-gutenberg-da-samlede-vaerker-24486",
@@ -183,7 +183,10 @@ test("adding the eight newly approved Gutenberg works preserves every prior inde
   "project-gutenberg-sv-mor-i-sutre-17015",
   "project-gutenberg-sv-elsa-52966",
   "project-gutenberg-sv-nyarsafton-50112",
-  "project-gutenberg-sv-forvillelser-21862"
+  "project-gutenberg-sv-forvillelser-21862",
+  "project-gutenberg-cs-citanka-skoly-59765",
+  "project-gutenberg-cs-cviceni-malickych-16843",
+  "project-gutenberg-cs-sto-jisker-ethickych"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
