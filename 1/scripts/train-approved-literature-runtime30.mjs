@@ -21,6 +21,12 @@ import {
 } from "./acquire-train-approved-literature-runtime30.mjs";
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "./runtime30-neural-adapter-selection.mjs";
+import {
+ measureRuntime30NeuralParameterDelta,
+ measureRuntime30StatisticalParameterDelta,
+ measureRuntime30SpecialistParameterDelta,
+ summarizeRuntime30AcceptedLearning
+} from "./runtime30-parameter-delta.mjs";
 
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const REPOSITORY_ROOT=path.resolve(AREA,"..");
@@ -1735,6 +1741,18 @@ const neuralTrainingExamplesByLanguage=new Map();
  const specialistOutcome=await specialistCorpusCheckpointPromise;
  if(specialistOutcome.error)throw specialistOutcome.error;
  const specialistCorpusCheckpoint=specialistOutcome.checkpoint;
+ const statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
+ const neuralParameterDelta=measureRuntime30NeuralParameterDelta(baselineNeuralCheckpoint,neuralCheckpoint);
+ const specialistParameterDelta=measureRuntime30SpecialistParameterDelta(
+  baselineCheckpointBundle?.specialistCheckpoint??null,
+  specialistCorpusCheckpoint
+ );
+ dependencies.onProgress?.(Object.freeze({
+  event:"runtime30-parameter-delta-measured",
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ }));
  specialistTrainingDocuments.length=0;
  const variantSpecialistOutcome=await variantSpecialistCorpusCheckpointPromise;
  if(variantSpecialistOutcome.error)throw variantSpecialistOutcome.error;
@@ -2337,6 +2355,12 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   totalRetainedCheckpointFeatures:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.retainedCheckpointFeatures,0),
   perLanguage:Object.freeze(specialistSubwordPerLanguage)
  });
+ const parameterDeltas=Object.freeze({
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ });
+ const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(parameterDeltas,prePostHoldoutEvaluation);
  const report={
   schemaVersion:"runtime30-authorized-literature-training-report/1.23.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
@@ -2400,6 +2424,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   languagesTrained:profile.languageCount,
   recordsUsedForTraining:profile.totalRecords,
   statisticalRecordsAddedThisCycle:accumulator.totalRecords,
+  statisticalParameterDelta,
+  neuralParameterDelta,
+  specialistParameterDelta,
+  learningAcceptanceSummary,
   neuralTrainingExamplesAddedThisCycle,
   neuralTrainingExamplesProcessedThisCycle,
   neuralTrainingExamplesNewSourceThisCycle,
@@ -2592,6 +2620,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralIndependentHoldoutEvaluation:report.neuralIndependentHoldoutEvaluation,
   recordsUsedForTraining:report.recordsUsedForTraining,
   statisticalRecordsAddedThisCycle:report.statisticalRecordsAddedThisCycle,
+  statisticalParameterDelta:report.statisticalParameterDelta,
+  neuralParameterDelta:report.neuralParameterDelta,
+  specialistParameterDelta:report.specialistParameterDelta,
+  learningAcceptanceSummary:report.learningAcceptanceSummary,
   neuralTrainingExamplesAddedThisCycle:report.neuralTrainingExamplesAddedThisCycle,
   neuralTrainingExamplesProcessedThisCycle:report.neuralTrainingExamplesProcessedThisCycle,
   neuralTrainingExamplesNewSourceThisCycle:report.neuralTrainingExamplesNewSourceThisCycle,

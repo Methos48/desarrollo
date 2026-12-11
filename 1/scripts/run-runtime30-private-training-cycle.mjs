@@ -64,35 +64,33 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
 }
 
 /**
- * Prevent a successful acquisition/verification run from being reported as a
- * learning cycle when every engine simply reuses an unchanged checkpoint.
- * Each engine marked as executed must also report a positive update count.
+ * Acquisition volume is not learning. Every engine marked as executed must
+ * prove that its final accepted checkpoint changed at least one numeric
+ * parameter, with a complete 30-language delta ledger. Examples and records
+ * are deliberately ignored as evidence of learning.
  */
 export function assertRuntime30NewLearningApplied(training, required) {
   if (required !== true) return true;
   const engines = training?.engineTrainingExecuted;
-  const counts = {
-    statistical: training?.statisticalRecordsAddedThisCycle,
-    neural: Number.isSafeInteger(training?.neuralTrainingExamplesRetainedThisCycle)
-      ? training.neuralTrainingExamplesRetainedThisCycle
-      : training?.neuralTrainingExamplesAddedThisCycle,
-    specialist: training?.specialistTrainingDocumentsUsedThisCycle,
-  };
-  if (engines && typeof engines === "object") {
-    for (const [engine, executed] of Object.entries(engines)) {
-      if (executed === true && (!Number.isSafeInteger(counts[engine]) || counts[engine] < 1)) {
-        fail("Engine " + engine + " was marked as trained without a positive update count.", "ENGINE_UPDATE_COUNT_MISSING");
-      }
-    }
+  if (!engines || typeof engines !== "object") {
+    fail("The cycle did not report which model engines actually executed.", "NO_NEW_LEARNING_APPLIED");
   }
-  if (training?.trainingExecuted !== true ||
-      !Number.isSafeInteger(training?.worksTrainedThisCycle) ||
-      training.worksTrainedThisCycle < 1 ||
-      !engines || typeof engines !== "object" ||
-      !Object.values(engines).some(value => value === true) ||
-      !Object.entries(counts).some(([engine, count]) => engines[engine] === true &&
-        Number.isSafeInteger(count) && count > 0)) {
-    fail("The cycle acquired or verified data but applied no measurable new learning; unchanged checkpoints cannot be reported as a successful training cycle.", "NO_NEW_LEARNING_APPLIED");
+  const executed = Object.entries(engines).filter(([, value]) => value === true);
+  if (training?.trainingExecuted !== true || executed.length === 0) {
+    fail("The cycle did not execute a model engine; acquisition and validation alone are not new learning.", "NO_NEW_LEARNING_APPLIED");
+  }
+  for (const [engine] of executed) {
+    const delta = training?.[engine + "ParameterDelta"];
+    const rows = delta?.perLanguage;
+    const tags = Array.isArray(rows) ? rows.map(row => row?.languageTag) : [];
+    if (delta?.status !== "changed" ||
+        !Number.isSafeInteger(delta.changedParameterCount) || delta.changedParameterCount < 1 ||
+        !Array.isArray(rows) || rows.length !== 30 ||
+        new Set(tags).size !== 30 ||
+        tags.some(tag => !RUNTIME30_BASE_LANGUAGE_TAGS.includes(tag)) ||
+        RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !tags.includes(tag))) {
+      fail("Engine " + engine + " was marked as trained without a verified positive parameter delta and a complete canonical 30-language ledger.", "ENGINE_PARAMETER_DELTA_MISSING");
+    }
   }
   return true;
 }
@@ -394,6 +392,10 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       independentHoldoutMissingLanguages: training.independentHoldoutMissingLanguages ?? [],
       trainingSourceCount: training.trainingSourceCount ?? 0,
       statisticalRecordsAddedThisCycle: training.statisticalRecordsAddedThisCycle ?? 0,
+      statisticalParameterDelta: training.statisticalParameterDelta ?? null,
+      neuralParameterDelta: training.neuralParameterDelta ?? null,
+      specialistParameterDelta: training.specialistParameterDelta ?? null,
+      learningAcceptanceSummary: training.learningAcceptanceSummary ?? null,
       neuralTrainingExamplesAddedThisCycle: training.neuralTrainingExamplesAddedThisCycle ?? 0,
       neuralTrainingExamplesRetainedThisCycle: training.neuralTrainingExamplesRetainedThisCycle ?? training.neuralTrainingExamplesAddedThisCycle ?? 0,
       neuralTrainingExamplesRolledBackThisCycle: training.neuralTrainingExamplesRolledBackThisCycle ?? 0,
@@ -403,12 +405,13 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       engineTrainingExecuted: training.engineTrainingExecuted ?? {},
       newLearningRequired: requireNewLearning,
       newLearningApplied: training.trainingExecuted === true &&
-        (training.worksTrainedThisCycle ?? 0) > 0 &&
-        ((training.statisticalRecordsAddedThisCycle ?? 0) > 0 ||
-         (Number.isSafeInteger(training.neuralTrainingExamplesRetainedThisCycle)
-           ? training.neuralTrainingExamplesRetainedThisCycle
-           : training.neuralTrainingExamplesAddedThisCycle ?? 0) > 0 ||
-         (training.specialistTrainingDocumentsUsedThisCycle ?? 0) > 0),
+        Object.entries(training.engineTrainingExecuted ?? {}).filter(([, executed]) => executed === true).length > 0 &&
+        Object.entries(training.engineTrainingExecuted ?? {}).filter(([, executed]) => executed === true)
+          .every(([engine]) => training[engine + "ParameterDelta"]?.status === "changed" &&
+            Number.isSafeInteger(training[engine + "ParameterDelta"]?.changedParameterCount) &&
+            training[engine + "ParameterDelta"].changedParameterCount > 0 &&
+            Array.isArray(training[engine + "ParameterDelta"]?.perLanguage) &&
+            training[engine + "ParameterDelta"].perLanguage.length === RUNTIME30_BASE_LANGUAGE_TAGS.length),
       prePostQualityGateRequired: requirePrePostNonRegression,
       sourcesPerLanguage: training.sourcesPerLanguage ?? {},
       trainingSourcesPerLanguage: training.trainingSourcesPerLanguage ?? {},

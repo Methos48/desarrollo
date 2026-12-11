@@ -11,6 +11,13 @@ import {
 import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 
+const parameterDelta = changedParameterCount => ({
+  status: changedParameterCount > 0 ? "changed" : "unchanged",
+  changedParameterCount,
+  perLanguage: RUNTIME30_BASE_LANGUAGE_TAGS.map((languageTag,index)=>({
+    languageTag,changedParameterCount:index===0?changedParameterCount:0
+  }))
+});
 const key = Buffer.alloc(32, 7).toString("base64");
 const env = {
   RUNTIME30_CHECKPOINT_STORE_URL: "https://api.github.com/repos/Methos48/runtime30-private-checkpoints/contents/runtime30/checkpoint-bundle.json",
@@ -52,6 +59,39 @@ test("a requested full retrain must rebuild every neural parameter and execute a
   assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
 });
 
+test("a required training cycle accepts only exact parameter deltas, never processed examples",()=>{
+  const valid={
+    trainingExecuted:true,
+    worksTrainedThisCycle:0,
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+    statisticalRecordsAddedThisCycle:0,
+    neuralTrainingExamplesAddedThisCycle:0,
+    neuralTrainingExamplesRetainedThisCycle:1200,
+    specialistTrainingDocumentsUsedThisCycle:0,
+    statisticalParameterDelta:parameterDelta(3),
+    neuralParameterDelta:parameterDelta(12),
+    specialistParameterDelta:parameterDelta(9)
+  };
+  assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
+  const retainedExamplesWithoutParameterChanges={
+    ...valid,
+    engineTrainingExecuted:{statistical:false,neural:true,specialist:false},
+    neuralParameterDelta:parameterDelta(0)
+  };
+  assert.throws(()=>assertRuntime30NewLearningApplied(retainedExamplesWithoutParameterChanges,true),
+    {code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,
+    engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
+    statisticalParameterDelta:parameterDelta(0)
+  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    ...valid,
+    engineTrainingExecuted:{statistical:false,neural:false,specialist:false}
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
+  assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
+});
+
 test("a required training cycle rejects checkpoint-only no-op runs and validates per-engine update counts",()=>{
   const valid={
     trainingExecuted:true,
@@ -61,7 +101,10 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     neuralTrainingExamplesAddedThisCycle:2400,
     neuralTrainingExamplesRetainedThisCycle:2100,
     neuralTrainingExamplesRolledBackThisCycle:300,
-    specialistTrainingDocumentsUsedThisCycle:30
+    specialistTrainingDocumentsUsedThisCycle:30,
+    statisticalParameterDelta:parameterDelta(4),
+    neuralParameterDelta:parameterDelta(6),
+    specialistParameterDelta:parameterDelta(3)
   };
   assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
   const adapterReplay={
@@ -71,14 +114,15 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     statisticalRecordsAddedThisCycle:0,
     neuralTrainingExamplesAddedThisCycle:0,
     neuralTrainingExamplesRetainedThisCycle:1200,
-    specialistTrainingDocumentsUsedThisCycle:0
+    specialistTrainingDocumentsUsedThisCycle:0,
+    neuralParameterDelta:parameterDelta(8)
   };
   assert.equal(assertRuntime30NewLearningApplied(adapterReplay,true),true,
-    "retained adapter updates count as new learning even when replay adds no unique source examples");
+    "an adapter-only replay is accepted only when the final checkpoint contains real scalar changes");
   assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
   assert.throws(()=>assertRuntime30NewLearningApplied({
-    ...valid,neuralTrainingExamplesRetainedThisCycle:0
-  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
+    ...valid,neuralParameterDelta:parameterDelta(0)
+  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,trainingExecuted:false,worksTrainedThisCycle:0,
     engineTrainingExecuted:{statistical:false,neural:false,specialist:false},
@@ -87,16 +131,16 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
   },true),{code:"NO_NEW_LEARNING_APPLIED"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
-    statisticalRecordsAddedThisCycle:0,neuralTrainingExamplesAddedThisCycle:0,
-    specialistTrainingDocumentsUsedThisCycle:0
-  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
+    statisticalRecordsAddedThisCycle:0,statisticalParameterDelta:parameterDelta(0),
+    neuralTrainingExamplesAddedThisCycle:0,specialistTrainingDocumentsUsedThisCycle:0
+  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
-    statisticalRecordsAddedThisCycle:0
-  },true),{code:"ENGINE_UPDATE_COUNT_MISSING"});
-  assert.throws(()=>assertRuntime30NewLearningApplied({
+    statisticalRecordsAddedThisCycle:120,statisticalParameterDelta:undefined
+  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  assert.equal(assertRuntime30NewLearningApplied({
     ...valid,worksTrainedThisCycle:0
-  },true),{code:"NO_NEW_LEARNING_APPLIED"});
+  },true),true,"source-work counters do not determine whether model parameters changed");
 });
 
 test("new training requires complete 30-language independent pre/post non-regression",()=>{

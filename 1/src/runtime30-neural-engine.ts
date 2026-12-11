@@ -51,6 +51,33 @@ export type Runtime30NeuralTrainingObjective =
   | "exact-softmax"
   | "importance-corrected-sampled-softmax";
 
+export interface Runtime30NeuralTensorParameterUpdate {
+  readonly tensor: string;
+  readonly parameterCount: number;
+  readonly changedParameterCount: number;
+  readonly totalAbsoluteDelta: number;
+  readonly l2Delta: number;
+  readonly maxAbsoluteDelta: number;
+}
+
+export interface Runtime30NeuralLanguageParameterUpdate {
+  readonly languageTag: string;
+  readonly parameterCount: number;
+  readonly changedParameterCount: number;
+  readonly totalAbsoluteDelta: number;
+  readonly l2Delta: number;
+}
+
+export interface Runtime30NeuralParameterUpdateSummary {
+  readonly method: "pre-post-sgd-tensor-snapshot";
+  readonly parameterCount: number;
+  readonly changedParameterCount: number;
+  readonly totalAbsoluteDelta: number;
+  readonly l2Delta: number;
+  readonly perTensor: readonly Runtime30NeuralTensorParameterUpdate[];
+  readonly perLanguage: readonly Runtime30NeuralLanguageParameterUpdate[];
+}
+
 export interface Runtime30NeuralCheckpoint {
   readonly schema: typeof RUNTIME30_NEURAL_SCHEMA;
   readonly modelId: string;
@@ -80,6 +107,8 @@ export interface Runtime30NeuralCheckpoint {
     readonly negativeSamplesPerExample?: number;
     /** Total output classes scored per target in the latest training call, including the target. */
     readonly outputCandidatesPerExample?: number;
+    /** Exact scalar parameter changes measured around the latest SGD call. */
+    readonly parameterUpdateSummary?: Runtime30NeuralParameterUpdateSummary;
   };
 }
 export interface Runtime30NeuralPrediction {
@@ -283,6 +312,16 @@ export function trainRuntime30NeuralModel(
     for(let i=0;i<positionEmbeddings.length;i++)positionEmbeddings[i]=(random()*2-1)*scale;
     for(let i=0;i<outputWeights.length;i++)outputWeights[i]=(random()*2-1)*scale;
   }
+  // Snapshot initialized/resumed tensors immediately before SGD. This records
+  // actual scalar changes and is also valid when there is no compatible prior
+  // checkpoint to compare at the outer training-cycle boundary.
+  const parameterSnapshots = {
+    embeddings: Float64Array.from(embeddings),
+    languageEmbeddings: Float64Array.from(languageEmbeddings),
+    positionEmbeddings: Float64Array.from(positionEmbeddings),
+    outputWeights: Float64Array.from(outputWeights),
+    outputBias: Float64Array.from(outputBias)
+  };
   const lossByEpoch:number[]=[...(previous?.training.lossByEpoch??[])];
   // Old v4 checkpoints predate the objective ledger and used exact full softmax.
   const objectiveByEpoch:Runtime30NeuralTrainingObjective[]=[
@@ -425,6 +464,63 @@ export function trainRuntime30NeuralModel(
     lossByEpoch.push(seen===0?0:loss/seen);
     objectiveByEpoch.push(trainingObjective);
   }
+  const summarizeParameterRange = (
+    before: Float64Array,
+    after: Float64Array,
+    tensor: string
+  ): Runtime30NeuralTensorParameterUpdate => {
+    let changedParameterCount = 0;
+    let totalAbsoluteDelta = 0;
+    let squaredDelta = 0;
+    let maxAbsoluteDelta = 0;
+    for (let index = 0; index < before.length; index++) {
+      const delta = (after[index] ?? 0) - (before[index] ?? 0);
+      const absolute = Math.abs(delta);
+      if (delta !== 0) changedParameterCount++;
+      totalAbsoluteDelta += absolute;
+      squaredDelta += delta * delta;
+      if (absolute > maxAbsoluteDelta) maxAbsoluteDelta = absolute;
+    }
+    return Object.freeze({
+      tensor,
+      parameterCount: before.length,
+      changedParameterCount,
+      totalAbsoluteDelta,
+      l2Delta: Math.sqrt(squaredDelta),
+      maxAbsoluteDelta
+    });
+  };
+  const parameterPerTensor = [
+    summarizeParameterRange(parameterSnapshots.embeddings, embeddings, "embeddings"),
+    summarizeParameterRange(parameterSnapshots.languageEmbeddings, languageEmbeddings, "languageEmbeddings"),
+    summarizeParameterRange(parameterSnapshots.positionEmbeddings, positionEmbeddings, "positionEmbeddings"),
+    summarizeParameterRange(parameterSnapshots.outputWeights, outputWeights, "outputWeights"),
+    summarizeParameterRange(parameterSnapshots.outputBias, outputBias, "outputBias")
+  ];
+  const parameterPerLanguage = languageTags.map((languageTag, languageIndex) => {
+    const start = languageIndex * embeddingSize;
+    const delta = summarizeParameterRange(
+      parameterSnapshots.languageEmbeddings.slice(start, start + embeddingSize),
+      languageEmbeddings.slice(start, start + embeddingSize),
+      "languageEmbeddings:" + languageTag
+    );
+    return Object.freeze({
+      languageTag,
+      parameterCount: delta.parameterCount,
+      changedParameterCount: delta.changedParameterCount,
+      totalAbsoluteDelta: delta.totalAbsoluteDelta,
+      l2Delta: delta.l2Delta
+    });
+  });
+  const parameterUpdateSummary: Runtime30NeuralParameterUpdateSummary = Object.freeze({
+    method: "pre-post-sgd-tensor-snapshot",
+    parameterCount: parameterPerTensor.reduce((sum, row) => sum + row.parameterCount, 0),
+    changedParameterCount: parameterPerTensor.reduce((sum, row) => sum + row.changedParameterCount, 0),
+    totalAbsoluteDelta: parameterPerTensor.reduce((sum, row) => sum + row.totalAbsoluteDelta, 0),
+    l2Delta: Math.sqrt(parameterPerTensor.reduce((sum, row) => sum + row.l2Delta * row.l2Delta, 0)),
+    perTensor: Object.freeze(parameterPerTensor),
+    perLanguage: Object.freeze(parameterPerLanguage)
+  });
   return {
     schema:RUNTIME30_NEURAL_SCHEMA,modelId:"runtime30-multilingual-context-window",modelVersion:RUNTIME30_NEURAL_VERSION,
     manifestSha256:options.manifestSha256.toLowerCase(),sourceIds:[...new Set([...(previous?.sourceIds??[]),...sourceIds])].sort(compareOrdinal),languageTags,seed,epochs:(previous?.epochs??0)+epochs,learningRate,vocabulary,
@@ -436,7 +532,8 @@ export function trainRuntime30NeuralModel(
       lossByEpoch,
       objectiveByEpoch,
       negativeSamplesPerExample:Math.min(negativeSamples,vocabSize-1),
-      outputCandidatesPerExample:candidateCount
+      outputCandidatesPerExample:candidateCount,
+      parameterUpdateSummary
     },
   };
 }
@@ -562,6 +659,13 @@ function snapshotRuntime30NeuralCheckpoint(
       ...(checkpoint.training.objectiveByEpoch === undefined
         ? {}
         : {objectiveByEpoch:Object.freeze([...checkpoint.training.objectiveByEpoch])}),
+      ...(checkpoint.training.parameterUpdateSummary === undefined
+        ? {}
+        : {parameterUpdateSummary:Object.freeze({
+            ...checkpoint.training.parameterUpdateSummary,
+            perTensor:Object.freeze(checkpoint.training.parameterUpdateSummary.perTensor.map(row=>Object.freeze({...row}))),
+            perLanguage:Object.freeze(checkpoint.training.parameterUpdateSummary.perLanguage.map(row=>Object.freeze({...row})))
+          })}),
     }),
   });
 }
@@ -693,6 +797,33 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
     (Number.isInteger(outputCandidatesPerExample)&&outputCandidatesPerExample>=2&&
       outputCandidatesPerExample<=checkpoint.vocabulary.length&&
       (negativeSamplesPerExample===undefined||outputCandidatesPerExample===negativeSamplesPerExample+1));
+  const parameterUpdateSummary=checkpoint.training?.parameterUpdateSummary;
+  const validParameterUpdateSummary=parameterUpdateSummary===undefined || (
+    parameterUpdateSummary.method==="pre-post-sgd-tensor-snapshot" &&
+    Number.isSafeInteger(parameterUpdateSummary.parameterCount) && parameterUpdateSummary.parameterCount>0 &&
+    Number.isSafeInteger(parameterUpdateSummary.changedParameterCount) &&
+    parameterUpdateSummary.changedParameterCount>=0 &&
+    parameterUpdateSummary.changedParameterCount<=parameterUpdateSummary.parameterCount &&
+    Number.isFinite(parameterUpdateSummary.totalAbsoluteDelta) && parameterUpdateSummary.totalAbsoluteDelta>=0 &&
+    Number.isFinite(parameterUpdateSummary.l2Delta) && parameterUpdateSummary.l2Delta>=0 &&
+    Array.isArray(parameterUpdateSummary.perTensor) && parameterUpdateSummary.perTensor.length===5 &&
+    parameterUpdateSummary.perTensor.every(row=>row && typeof row.tensor==="string" &&
+      Number.isSafeInteger(row.parameterCount) && row.parameterCount>0 &&
+      Number.isSafeInteger(row.changedParameterCount) && row.changedParameterCount>=0 &&
+      row.changedParameterCount<=row.parameterCount &&
+      Number.isFinite(row.totalAbsoluteDelta) && row.totalAbsoluteDelta>=0 &&
+      Number.isFinite(row.l2Delta) && row.l2Delta>=0 &&
+      Number.isFinite(row.maxAbsoluteDelta) && row.maxAbsoluteDelta>=0) &&
+    Array.isArray(parameterUpdateSummary.perLanguage) &&
+    parameterUpdateSummary.perLanguage.length===languageTags.length &&
+    parameterUpdateSummary.perLanguage.every((row,index)=>row &&
+      row.languageTag===languageTags[index] &&
+      Number.isSafeInteger(row.parameterCount) && row.parameterCount===embeddingSize &&
+      Number.isSafeInteger(row.changedParameterCount) && row.changedParameterCount>=0 &&
+      row.changedParameterCount<=row.parameterCount &&
+      Number.isFinite(row.totalAbsoluteDelta) && row.totalAbsoluteDelta>=0 &&
+      Number.isFinite(row.l2Delta) && row.l2Delta>=0)
+  );
   const validTraining = typeof checkpoint.training === "object" && checkpoint.training !== null &&
     Number.isSafeInteger(checkpoint.training.examples) && checkpoint.training.examples > 0 &&
     Number.isInteger(checkpoint.epochs) && checkpoint.epochs > 0 &&
@@ -700,7 +831,7 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
     checkpoint.training.lossByEpoch.length === checkpoint.epochs &&
     finiteArray(checkpoint.training.lossByEpoch) &&
     checkpoint.training.lossByEpoch.every(value => value >= 0) &&
-    validObjectiveHistory && validNegativeSampleCount && validCandidateCount &&
+    validObjectiveHistory && validNegativeSampleCount && validCandidateCount && validParameterUpdateSummary &&
     Number.isFinite(checkpoint.training.finalLoss) && checkpoint.training.finalLoss >= 0 &&
     checkpoint.training.finalLoss === checkpoint.training.lossByEpoch[checkpoint.epochs - 1];
   if (typeof checkpoint.modelId !== "string" || checkpoint.modelId.length === 0 ||

@@ -864,6 +864,21 @@ test("measures holdout vocabulary coverage separately for each trained language"
 });
 
 
+test("records exact scalar tensor changes during SGD with per-language adapter attribution",()=>{
+  const checkpoint=trainRuntime30NeuralModel(docs,options);
+  const summary=checkpoint.training.parameterUpdateSummary;
+  assert.ok(summary,"every fresh SGD run must persist exact parameter-change evidence");
+  assert.equal(summary.method,"pre-post-sgd-tensor-snapshot");
+  assert.equal(summary.perTensor.length,5);
+  assert.equal(summary.perLanguage.length,2);
+  assert.ok(summary.parameterCount>0);
+  assert.ok(summary.changedParameterCount>0,"fixture must exercise actual optimizer updates");
+  assert.equal(summary.changedParameterCount,summary.perTensor.reduce((sum,row)=>sum+row.changedParameterCount,0));
+  assert.ok(summary.perLanguage.every(row=>row.parameterCount===checkpoint.embeddingSize));
+  const parsed=parseRuntime30NeuralCheckpoint(serializeRuntime30NeuralCheckpoint(checkpoint));
+  assert.deepEqual(parsed.training.parameterUpdateSummary,summary);
+});
+
 test("uses reproducible seeded epoch shuffling without changing sequence boundaries",()=>{
   const first=trainRuntime30NeuralModel(docs,options);
   const repeated=trainRuntime30NeuralModel(docs,options);
