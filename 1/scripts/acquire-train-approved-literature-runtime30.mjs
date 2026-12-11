@@ -894,8 +894,11 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     requestUrl=nextUrl;
    }
   }catch(error){
-   if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
+   // fetch() may reject with the AbortSignal.reason supplied by a sibling source
+   // worker. Check the shared cancellation signal first so a cancelled source
+   // cannot impersonate the original permanent failure in the acquisition pool.
    if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+   if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
    lastNetworkError=error;
    if(attempt===maxAttempts-1)break;
    await sleep(Math.min(500*(2**attempt),10000),externalSignal);
