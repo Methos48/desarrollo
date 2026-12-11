@@ -59,8 +59,8 @@ concurrency:
 
 jobs:
   verify-and-train:
-    # Test-only commits validate in runtime30.yml but do not launch expensive corpus acquisition/training.
-    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'test(runtime30):') }}
+    # Test-only commits skip expensive acquisition by default. An explicit owner retrain marker always overrides that skip.
+    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'test(runtime30):') || contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
