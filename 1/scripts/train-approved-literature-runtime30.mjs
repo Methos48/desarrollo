@@ -100,6 +100,7 @@ const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
 // Adapter selection uses conservative same-source internal evidence rather than
 // accepting one- or two-hit improvements from a small sample. Require at least two
 // training works per language and clear NLL/Top-1 margins before retaining an adapter.
+// RUNTIME30-RETRAIN-NEURAL-120K: the recovery workflow replays approved source versions against the accepted baseline.
 const NEURAL_ADAPTER_SELECTION_POLICY=Object.freeze({
  minimumNllImprovement:0.05,
  minimumTop1Improvement:0.01,
