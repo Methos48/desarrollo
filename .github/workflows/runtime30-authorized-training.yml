@@ -12,6 +12,7 @@ on:
       - "1/scripts/train-encrypted-approved-literature-runtime30.mjs"
       - "1/scripts/train-character-ngram-profiles.mjs"
       - "1/scripts/acquire-train-approved-literature-runtime30.mjs"
+      - "1/scripts/parse-librivox-indonesia-*.mjs"
       - "1/scripts/audit-runtime30-authorized-registry.mjs"
       - "1/scripts/external-corpus-policy.mjs"
       - "1/scripts/preflight-runtime30-private-training.mjs"
