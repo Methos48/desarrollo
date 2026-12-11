@@ -16,6 +16,27 @@ const isRecord=v=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const ref=v=>typeof v==="string"&&v.length>2&&v.length<=512&&v.trim()===v&&!/[\r\n\t]/u.test(v);
 const time=v=>typeof v==="string"&&UTC.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString()===v;
 const key=x=>x.languageTag+"|"+x.dimension+"|"+(x.scenario??"ordinary")+"|"+x.caseId;
+const COVERAGE_SEPARATOR=String.fromCharCode(31);
+const EMPTY_COVERAGE=Object.freeze({caseCount:0,reviewConsensusCount:0,awaitingTwoReviewsCount:0,awaitingAdjudicationCount:0,correctionOrDisagreementCount:0});
+function aggregateCoverage(rows,dimensions){
+ const counts=new Map();
+ for(const row of rows){
+  const bucketKey=dimensions.map(name=>row[name]??"ordinary").join(COVERAGE_SEPARATOR);
+  let bucket=counts.get(bucketKey);
+  if(!bucket){
+   bucket={caseCount:0,reviewConsensusCount:0,awaitingTwoReviewsCount:0,awaitingAdjudicationCount:0,correctionOrDisagreementCount:0};
+   counts.set(bucketKey,bucket);
+  }
+  bucket.caseCount++;
+  if(row.status==="review-consensus-awaiting-external-authentication")bucket.reviewConsensusCount++;
+  else if(row.status==="awaiting-two-independent-reviews")bucket.awaitingTwoReviewsCount++;
+  else if(row.status==="awaiting-independent-adjudication")bucket.awaitingAdjudicationCount++;
+  else if(row.status==="review-requires-correction-or-adjudication")bucket.correctionOrDisagreementCount++;
+ }
+ return counts;
+}
+function coverageBucket(counts,...values){return counts.get(values.join(COVERAGE_SEPARATOR))??EMPTY_COVERAGE;}
+
 function parse(text,label){
  if(typeof text!=="string"||text.length>64*1024*1024)throw Error(label+" missing/too large");
  if(!text)return [];
@@ -52,14 +73,14 @@ export function buildRuntime30HumanValidationKit(input){
  const ids=new Set();for(const x of cases){if(ids.has(key(x)))throw Error("duplicate case "+x.caseId);ids.add(key(x));}
  const reviewerTemplate=cases.flatMap(x=>[1,2].map(reviewerSlot=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,reviewerSlot,reviewerReference:"",competenceEvidenceReference:"",variantExpertiseEvidenceReference:"",reviewEvidenceReference:"",independenceDeclaration:false,decision:"",reviewedAt:""})));
  const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
- const coverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_DIMENSIONS.map(dimension=>({languageTag,dimension,caseCount:cases.filter(x=>x.languageTag===languageTag&&x.dimension===dimension).length}))); 
- const scenarioCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,scenario,caseCount:cases.filter(x=>x.languageTag===languageTag&&x.scenario===scenario).length})));
+ const dimensionCounts=aggregateCoverage(cases,["languageTag","dimension"]);
+ const scenarioCounts=aggregateCoverage(cases,["languageTag","scenario"]);
+ const scenarioDimensionCounts=aggregateCoverage(cases,["languageTag","dimension","scenario"]);
+ const coverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_DIMENSIONS.map(dimension=>({languageTag,dimension,caseCount:coverageBucket(dimensionCounts,languageTag,dimension).caseCount})));
+ const scenarioCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,scenario,caseCount:coverageBucket(scenarioCounts,languageTag,scenario).caseCount})));
  const scenarioDimensionCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>
   RUNTIME30_HUMAN_REVIEW_DIMENSIONS.flatMap(dimension=>
-   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({
-    languageTag,dimension,scenario,
-    caseCount:cases.filter(x=>x.languageTag===languageTag&&x.dimension===dimension&&x.scenario===scenario).length
-   }))
+   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,dimension,scenario,caseCount:coverageBucket(scenarioDimensionCounts,languageTag,dimension,scenario).caseCount}))
   )
  );
  return Object.freeze({schemaVersion:"1.0.0",languageCount:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length,tagCount:RUNTIME30_HUMAN_REVIEW_TAGS.length,dimensionCount:RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,scenarioCount:RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,caseCount:cases.length,requiredIndependentReviews:cases.length*2,requiredAdjudications:cases.length,humanValidationStatus:"pending-external-review",reviewerTemplate:Object.freeze(reviewerTemplate),adjudicationTemplate:Object.freeze(adjudicationTemplate),coverageMatrix:Object.freeze(coverageMatrix),scenarioCoverageMatrix:Object.freeze(scenarioCoverageMatrix),scenarioDimensionCoverageMatrix:Object.freeze(scenarioDimensionCoverageMatrix)});
@@ -80,25 +101,14 @@ export function auditRuntime30HumanValidation(input){
   const ok=pair.every(r=>r.decision==="accept")&&adj.decision==="accept";
   rows.push({caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,status:ok?"review-consensus-awaiting-external-authentication":"review-requires-correction-or-adjudication",reviewerCount:2,adjudicatorReference:adj.adjudicatorReference,decision:adj.decision});
  }
- const coverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_DIMENSIONS.map(dimension=>{
-  const subset=rows.filter(x=>x.languageTag===languageTag&&x.dimension===dimension);
-  return {languageTag,dimension,caseCount:subset.length,reviewConsensusCount:subset.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,awaitingTwoReviewsCount:subset.filter(x=>x.status==="awaiting-two-independent-reviews").length,awaitingAdjudicationCount:subset.filter(x=>x.status==="awaiting-independent-adjudication").length,correctionOrDisagreementCount:subset.filter(x=>x.status==="review-requires-correction-or-adjudication").length};
- }));
- const scenarioCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>{
-  const subset=rows.filter(x=>x.languageTag===languageTag&&x.scenario===scenario);
-  return {languageTag,scenario,caseCount:subset.length,reviewConsensusCount:subset.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,awaitingTwoReviewsCount:subset.filter(x=>x.status==="awaiting-two-independent-reviews").length,awaitingAdjudicationCount:subset.filter(x=>x.status==="awaiting-independent-adjudication").length,correctionOrDisagreementCount:subset.filter(x=>x.status==="review-requires-correction-or-adjudication").length};
- }));
-
+ const dimensionCounts=aggregateCoverage(rows,["languageTag","dimension"]);
+ const scenarioCounts=aggregateCoverage(rows,["languageTag","scenario"]);
+ const scenarioDimensionCounts=aggregateCoverage(rows,["languageTag","dimension","scenario"]);
+ const coverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_DIMENSIONS.map(dimension=>({languageTag,dimension,...coverageBucket(dimensionCounts,languageTag,dimension)})));
+ const scenarioCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,scenario,...coverageBucket(scenarioCounts,languageTag,scenario)})));
  const scenarioDimensionCoverageMatrix=RUNTIME30_HUMAN_REVIEW_TAGS.flatMap(languageTag=>
   RUNTIME30_HUMAN_REVIEW_DIMENSIONS.flatMap(dimension=>
-   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>{
-    const subset=rows.filter(x=>x.languageTag===languageTag&&x.dimension===dimension&&x.scenario===scenario);
-    return {languageTag,dimension,scenario,caseCount:subset.length,
-     reviewConsensusCount:subset.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,
-     awaitingTwoReviewsCount:subset.filter(x=>x.status==="awaiting-two-independent-reviews").length,
-     awaitingAdjudicationCount:subset.filter(x=>x.status==="awaiting-independent-adjudication").length,
-     correctionOrDisagreementCount:subset.filter(x=>x.status==="review-requires-correction-or-adjudication").length};
-   })
+   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,dimension,scenario,...coverageBucket(scenarioDimensionCounts,languageTag,dimension,scenario)}))
   )
  );
  const consensus=rows.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,ready=coverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length,scenarioReady=scenarioCoverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length,scenarioDimensionReady=scenarioDimensionCoverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length;
