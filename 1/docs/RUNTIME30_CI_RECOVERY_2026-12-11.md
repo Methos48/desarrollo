@@ -74,3 +74,11 @@ Cambio aplicado:
 - El registro de progreso conserva el número de fila y el ancho observado para auditar el volumen de cuarentena.
 
 Esta corrección protege la alineación: **no convierte filas incompletas en datos entrenables**. Solo evita que un número reducido y aislado de filas estructuralmente anómalas invalide automáticamente el resto de un archivo cuyo hash, cabecera y registros intactos siguen cumpliendo los controles. No es aprendizaje lingüístico ni una fuente nueva. La ejecución #520 fallida tampoco cuenta como aprendizaje; la nueva ejecución debe completar adquisición de los 30 idiomas, entrenamiento, delta real de parámetros, evaluación independiente y persistencia cifrada antes de aceptar resultados.
+
+## Sexta ronda: sincronización de la prueba de contrato con la cuarentena de MaCoCu — 11-12-2026
+
+La CI #991 y el job de preflight de entrenamiento #521 compilaron correctamente y ejecutaron 208/209 y 289/290 pruebas, respectivamente. Ambas detectaron la misma expectativa obsoleta: un test antiguo todavía exigía que una fila de datos de tres columnas invalidara el archivo completo. Esa expectativa contradice la política nueva de cuarentena acotada aplicada en el parser.
+
+Corrección: se conserva la prueba de rechazo de cabeceras que no tienen exactamente 28 campos y se transforma la prueba de datos en una aserción positiva de cuarentena: la fila de tres columnas se informa pero nunca se emite; la fila íntegra posterior sí se emite con sus 28 posiciones intactas. No se cambia la implementación ni se reduce ningún control. Las pruebas específicas de cabeceras erróneas, límites de cuarentena, comillas, UTF-8, MD5 y calidad siguen vigentes.
+
+La compilación aprobada en los runs anteriores no equivale a suite aprobada. La nueva CI debe confirmar toda la matriz de pruebas antes de reactivar entrenamiento.

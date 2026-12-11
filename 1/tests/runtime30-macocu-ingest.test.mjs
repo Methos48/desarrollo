@@ -134,15 +134,25 @@ test("MaCoCu TSV parser follows the official positional schema and ignores heade
   assert.equal(records[0][24],"first-orig-second-ht");
 });
 
-test("MaCoCu TSV parser rejects a header or data row with the wrong number of positional columns", async()=>{
+test("MaCoCu parser rejects a wrong-width header but quarantines malformed data rows", async()=>{
   const shortHeader=columns.slice(1);
   await assert.rejects(async()=>{
     for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(shortHeader.join("\t")+"\n")]))) {}
   },{code:"SOURCE_FORMAT_INVALID"});
-  await assert.rejects(async()=>{
-    const malformed=columns.join("\t")+"\nonly\tthree\tcolumns\n";
-    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(malformed)]))){}
-  },{code:"SOURCE_FORMAT_INVALID"});
+
+  const malformed=columns.join("\t")+"\nonly\tthree\tcolumns\n"+row("tr").map(encodeField).join("\t")+"\n";
+  const records=[];
+  const quarantines=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(malformed)]),{
+    onMalformedRow:detail=>quarantines.push(detail)
+  })) records.push(record);
+
+  assert.equal(records.length,1);
+  assert.equal(records[0].length,28);
+  assert.equal(records[0][2],row("tr")[2]);
+  assert.deepEqual(quarantines,[
+    {rowNumber:1,observedColumns:3,expectedColumns:28,quarantinedRows:1}
+  ]);
 });
 
 test("MaCoCu TSV parser rejects invalid UTF-8 instead of silently replacing bytes", async()=>{
