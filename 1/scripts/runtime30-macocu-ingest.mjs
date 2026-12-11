@@ -209,7 +209,7 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
     return Object.freeze({ accepted:false, reason:"quality-threshold" });
   }
   const text = String(row[2] ?? "").normalize("NFC").trim();
-  if (text.length < 20 || !hasExpectedScript(text, language)) {
+  if (text.length < 20 || text.length > 20_000 || !hasExpectedScript(text, language)) {
     return Object.freeze({ accepted:false, reason:"language-or-length" });
   }
   const pairHash = String(row[19] ?? "").trim();
@@ -229,6 +229,41 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
     domain,
     quality:Object.freeze({ bleualign, bifixer, bicleaner })
   });
+}
+
+function sampleMacocuTextEvenly(value, maximum) {
+  const total = countCodePoints(value);
+  if (total <= maximum) return value;
+  const windows = 8;
+  const contentBudget = maximum - (windows - 1);
+  const baseWindowSize = Math.floor(contentBudget / windows);
+  const remainder = contentBudget % windows;
+  const gapBudget = total - contentBudget;
+  const ranges = [];
+  let consumed = 0;
+  for (let index = 0; index < windows; index++) {
+    const size = baseWindowSize + (index < remainder ? 1 : 0);
+    const gap = Math.floor(index * gapBudget / (windows - 1));
+    const start = consumed + gap;
+    ranges.push([start, start + size]);
+    consumed += size;
+  }
+  const output = [];
+  let windowIndex = 0;
+  let parts = [];
+  let pointIndex = 0;
+  for (const character of value) {
+    const [start, end] = ranges[windowIndex];
+    if (pointIndex >= start && pointIndex < end) parts.push(character);
+    if (pointIndex + 1 === end && windowIndex < windows - 1) {
+      output.push(parts.join(""));
+      parts = [];
+      windowIndex++;
+    }
+    pointIndex++;
+  }
+  output.push(parts.join(""));
+  return output.join("\n");
 }
 
 function createSampleSelector(source, maxSampleCodePoints) {
@@ -280,10 +315,10 @@ function createSampleSelector(source, maxSampleCodePoints) {
       unique.push(candidate.text);
     }
     const combined = unique.join("\n");
-    let points = 0;
-    for (const character of combined) { void character; points++; }
+    const text = sampleMacocuTextEvenly(combined, sampleCodePointLimit);
+    const points = countCodePoints(text);
     return {
-      text:combined,
+      text,
       sourceRows,
       sampledCandidateRows,
       eligibleSampledRecords:eligibleRecords,
