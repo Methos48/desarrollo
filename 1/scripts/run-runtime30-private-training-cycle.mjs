@@ -64,10 +64,12 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
 }
 
 /**
- * Acquisition volume is not learning. Every engine marked as executed must
- * prove that its final accepted checkpoint changed at least one numeric
- * parameter, with a complete 30-language delta ledger. Examples and records
- * are deliberately ignored as evidence of learning.
+ * Acquisition volume is not learning. Every executed engine must report a
+ * complete canonical 30-language parameter-delta ledger. A deterministic
+ * no-op in one engine is reported as unchanged, while the cycle proceeds only
+ * when at least one engine has a positive numeric delta. Independent pre/post
+ * holdout quality is still required before any candidate checkpoint is saved.
+ * Examples and processed records are deliberately ignored as evidence.
  */
 export function assertRuntime30NewLearningApplied(training, required) {
   if (required !== true) return true;
