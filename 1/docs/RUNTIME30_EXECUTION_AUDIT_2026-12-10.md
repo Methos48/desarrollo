@@ -572,3 +572,23 @@ Commits:
 - `3afb32907fef93ae723e931a88e2a04908d41385` — regresión de entrenamiento repetitivo.
 
 Esta corrección se incorporó antes de la nueva reconstrucción completa; la ejecución anterior #497 debe cancelarse antes de usar los pesos/código anteriores.
+
+## Alineación del encabezado MaCoCu con el contrato oficial posicional — 2026-12-11
+
+La validación anterior del parser exigía que los 28 rótulos de la primera fila coincidieran literalmente con una lista interna. La documentación/cargador oficial de `MaCoCu/parallel_data` muestra que el archivo TSV se consume saltando la primera fila y asignando las siguientes columnas por índice `row[0]` a `row[27]`; no exige validar esos rótulos. Exigir etiquetas exactas era una restricción del adaptador, no del contrato publicado, y podía rechazar el archivo CC0 exacto a pesar de que el objeto CLARIN estuviera fijado por hash.
+
+Corrección:
+- El parser exige ahora que la primera fila tenga exactamente 28 campos, pero no compara las palabras de encabezado.
+- Las filas de datos siguen exigiendo exactamente 28 campos y se interpretan con el orden posicional publicado.
+- La adquisición sigue calculando MD5 de todos los bytes comprimidos. Ninguna muestra puede salir del adaptador si el MD5 no coincide con el registro CLARIN exacto.
+- Respuestas truncadas, HTML, bytes inválidos o cualquier otro objeto cuyo hash no coincida se reintentan y luego se ponen en cuarentena; un fichero cuyo MD5 coincide pero cuya estructura real incumple los 28 campos sigue siendo rechazo fatal.
+- No se relajan los filtros nativos, PII, dirección, calidad, deduplicación ni diversidad de dominios.
+
+Pruebas añadidas: encabezado con etiquetas alternativas y 28 campos aceptado por el parser posicional; encabezado/filas con ancho incorrecto rechazados; los tests de drenaje siguen exigiendo consumir el flujo completo y no emitir filas de un objeto inválido.
+
+Referencias oficiales:
+- Dataset card y esquema resumido: https://huggingface.co/datasets/MaCoCu/parallel_data
+- Cargador oficial: https://huggingface.co/datasets/MaCoCu/parallel_data/blob/main/parallel_data.py (omite la primera fila y lee posiciones 0–27).
+- Registro CLARIN.SI turco: https://www.clarin.si/repository/xmlui/handle/11356/1816 (fija la URL, fichero sentence-level, CC0 y MD5).
+
+La ejecución fallida #497 no debe contarse como entrenamiento; la siguiente reconstrucción debe ejecutar esta corrección de parser antes de adquisición y usar v5 con el gradiente acumulado de tokens repetidos.
