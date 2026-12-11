@@ -92,3 +92,15 @@ La causa era un techo fijo de 100 filas que no reflejaba el tamaño exacto del a
 Cada fila con ancho distinto de 28 sigue descartándose íntegramente; no se rellena, trunca ni realinea. Cabecera de 28 campos, MD5 exacto, UTF-8/gzip, conteo oficial total (incluidas filas en cuarentena), privacidad, idioma, dirección de traducción, hashes, calidad, filtros de dominio y mínimo de texto aceptado siguen obligatorios. Si se supera el 0,1% o el techo absoluto, el archivo se rechaza. Se añadieron pruebas para los límites exactos de los tres manifiestos, la aceptación de 101 anomalías bajo el presupuesto turco y el rechazo por exceder el techo explícito.
 
 La corrección permite descartar anomalías aisladas sin perder el resto de registros íntegros de archivos grandes; no convierte anomalías en datos ni constituye aprendizaje. #523 no entrenó ni produjo checkpoint aceptado. El nuevo ciclo deberá superar de nuevo las 290 pruebas, adquirir las fuentes, cambiar realmente los parámetros y pasar evaluación independiente pre/post en los 30 idiomas.
+
+## Octava ronda: aceptación de mejora estricta e independiente por idioma — 11-12-2026
+
+La revisión del cierre de checkpoint detectó un hueco de aceptación: la puerta anterior exigía 30 idiomas comparables y cero regresiones, pero permitía que las cuatro métricas tuvieran delta cero en los 30 idiomas. Una prueba heredada declaraba válido precisamente ese caso. Los cambios numéricos de parámetros, por sí solos, no demuestran que la capacidad lingüística haya mejorado.
+
+Cambio aplicado en `run-runtime30-private-training-cycle.mjs`:
+- Para cada una de las cuatro métricas independientes (estadístico Top-1, estadístico Top-3, neuronal NLL y neuronal Top-1), se valida la cobertura exacta de las 30 etiquetas base, unicidad, valores before/after/delta finitos, coherencia aritmética de cada delta, media y contadores.
+- Se mantiene el requisito de cero regresiones por idioma y por métrica.
+- Adicionalmente, **cada uno de los 30 idiomas debe mejorar estrictamente al menos una de las cuatro métricas independientes**. Un idioma con todos los deltas en cero impide guardar el candidato, aunque los parámetros hayan cambiado.
+- Se amplían las regresiones para probar mejoras distribuidas entre motores, el rechazo de deltas todos cero, el rechazo de una regresión, y el rechazo de etiquetas duplicadas.
+
+Esta puerta solo se aplica a checkpoints recién entrenados con evaluación independiente comparable; la reutilización de un checkpoint sin entrenamiento no se confunde con una nueva mejora. La matriz mide clasificación ortográfica y predicción del siguiente punto de código, no comprensión semántica Gold. Cualquier run que estuviera ya ejecutándose en un SHA anterior debe reevaluarse bajo esta nueva política antes de declarar aprendizaje aceptado.

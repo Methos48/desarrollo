@@ -137,22 +137,70 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   if (!complete(statistical) || !complete(neural)) {
     fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in both statistical and neural engines.", "PREPOST_QUALITY_GATE_FAILED");
   }
+
   const metrics = [
     [statistical.comparisons?.correctTop1, "higher"],
     [statistical.comparisons?.correctTop3, "higher"],
     [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
     [neural.comparisons?.nextCodePointTop1Accuracy, "higher"]
   ];
-  const allLanguagesNonRegressed = metrics.every(([metric, direction]) =>
-    Number.isFinite(metric?.meanDelta) &&
-    Array.isArray(metric.perLanguage) &&
-    metric.perLanguage.length === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
-    (direction === "higher"
-      ? metric.meanDelta >= 0 && metric.perLanguage.every(row => Number.isFinite(row.delta) && row.delta >= 0)
-      : metric.meanDelta <= 0 && metric.perLanguage.every(row => Number.isFinite(row.delta) && row.delta <= 0))
-  );
-  if (!allLanguagesNonRegressed) {
-    fail("The candidate checkpoint regresses at least one statistical or neural independent holdout metric in the 30-language matrix; it must not replace the previous checkpoint.", "PREPOST_QUALITY_GATE_FAILED");
+  const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
+  const improvementsByLanguage = new Map(RUNTIME30_BASE_LANGUAGE_TAGS.map(tag => [tag, false]));
+  const tolerance = 1e-12;
+
+  for (const [metric, direction] of metrics) {
+    if (!Number.isFinite(metric?.meanDelta) ||
+        !Array.isArray(metric.perLanguage) ||
+        metric.perLanguage.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
+      fail("Every independent pre/post metric must contain exactly 30 comparable language rows.", "PREPOST_QUALITY_GATE_FAILED");
+    }
+
+    const seen = new Set();
+    let deltaSum = 0;
+    let improved = 0, degraded = 0, unchanged = 0;
+    for (const row of metric.perLanguage) {
+      const languageTag = row?.languageTag ?? row?.languageBase;
+      if (typeof languageTag !== "string" || !expectedTags.has(languageTag) || seen.has(languageTag) ||
+          !Number.isFinite(row.before) || !Number.isFinite(row.after) || !Number.isFinite(row.delta)) {
+        fail("Independent pre/post metrics must contain one finite, uniquely identified row for every canonical base language.", "PREPOST_QUALITY_GATE_FAILED");
+      }
+      seen.add(languageTag);
+      const calculatedDelta = row.after - row.before;
+      if (Math.abs(calculatedDelta - row.delta) > tolerance) {
+        fail("Independent pre/post metric delta does not match its before/after values.", "PREPOST_QUALITY_GATE_FAILED");
+      }
+      deltaSum += row.delta;
+      const improvedHere = direction === "higher" ? row.delta > tolerance : row.delta < -tolerance;
+      const degradedHere = direction === "higher" ? row.delta < -tolerance : row.delta > tolerance;
+      if (degradedHere) {
+        degraded++;
+      } else if (improvedHere) {
+        improved++;
+        improvementsByLanguage.set(languageTag, true);
+      } else {
+        unchanged++;
+      }
+    }
+
+    if (seen.size !== expectedTags.size ||
+        RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !seen.has(tag)) ||
+        degraded !== 0 ||
+        Math.abs(metric.meanDelta - deltaSum / RUNTIME30_BASE_LANGUAGE_TAGS.length) > tolerance ||
+        metric.improvedLanguages !== improved ||
+        metric.degradedLanguages !== degraded ||
+        metric.unchangedLanguages !== unchanged) {
+      fail("Each independent metric must reconcile its 30 language deltas and show no per-language regression.", "PREPOST_QUALITY_GATE_FAILED");
+    }
+  }
+
+  const languagesWithoutMeasuredImprovement = [...improvementsByLanguage]
+    .filter(([, improved]) => improved === false)
+    .map(([languageTag]) => languageTag);
+  if (languagesWithoutMeasuredImprovement.length > 0) {
+    fail(
+      "A newly trained checkpoint is not accepted unless every base language strictly improves at least one independent pre/post metric; unchanged languages: " + languagesWithoutMeasuredImprovement.join(", ") + ".",
+      "PREPOST_QUALITY_GATE_FAILED"
+    );
   }
   return true;
 }

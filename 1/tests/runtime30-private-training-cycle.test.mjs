@@ -160,28 +160,61 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
   },true),true,"source-work counters do not determine whether model parameters changed");
 });
 
-test("new training requires complete 30-language independent pre/post non-regression",()=>{
-  const rows=RUNTIME30_BASE_LANGUAGE_TAGS.map(languageTag=>({languageTag,before:1,after:1,delta:0,trend:"unchanged"}));
-  const metric=meanDelta=>({languagesCompared:30,meanDelta,improvedLanguages:0,degradedLanguages:0,unchangedLanguages:30,perLanguage:rows});
-  const training={trainingExecuted:true,prePostHoldoutEvaluation:{
-   statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:{correctTop1:metric(0),correctTop3:metric(0)}},
-   neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:{meanNegativeLogLikelihood:metric(0),nextCodePointTop1Accuracy:metric(0)}}
-  }};
-  assert.equal(assertRuntime30PrePostNonRegression(training,true),true);
-  assert.equal(assertRuntime30PrePostNonRegression({...training,trainingExecuted:false},true),true,
+test("new training requires measurable independent improvement for every one of the 30 languages",()=>{
+  const baselineRows=RUNTIME30_BASE_LANGUAGE_TAGS.map(languageTag=>({languageTag,before:0.5,after:0.5,delta:0,trend:"unchanged"}));
+  const makeMetric=(rows,direction)=>{
+    const improved=rows.filter(row=>direction==="higher"?row.delta>0:row.delta<0).length;
+    const degraded=rows.filter(row=>direction==="higher"?row.delta<0:row.delta>0).length;
+    return {
+      languagesCompared:30,
+      meanDelta:rows.reduce((sum,row)=>sum+row.delta,0)/30,
+      improvedLanguages:improved,
+      degradedLanguages:degraded,
+      unchangedLanguages:30-improved-degraded,
+      perLanguage:rows
+    };
+  };
+  const makeTraining=({allUnchanged=false,regressLanguage=null,duplicateTag=false}={})=>{
+    const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
+    const statTop1=tags.map((languageTag,index)=>{
+      const delta=allUnchanged?0:(index%2===0?0.01:0);
+      return {languageTag,before:0.5,after:0.5+delta,delta,trend:delta>0?"improved":"unchanged"};
+    });
+    const statTop3=tags.map(languageTag=>({languageTag,before:0.7,after:0.7,delta:0,trend:"unchanged"}));
+    const neuralNll=tags.map((languageTag,index)=>{
+      const delta=allUnchanged?0:(index%2===1?-0.02:0);
+      return {languageTag,before:2.0,after:2.0+delta,delta,trend:delta<0?"improved":"unchanged"};
+    });
+    const neuralTop1=tags.map(languageTag=>({languageTag,before:0.2,after:0.2,delta:0,trend:"unchanged"}));
+    if(regressLanguage){
+      const index=tags.indexOf(regressLanguage);
+      statTop1[index]={languageTag:regressLanguage,before:0.5,after:0.49,delta:-0.01,trend:"degraded"};
+    }
+    if(duplicateTag)statTop1[1]={...statTop1[1],languageTag:statTop1[0].languageTag};
+    const metrics={
+      correctTop1:makeMetric(statTop1,"higher"),
+      correctTop3:makeMetric(statTop3,"higher")
+    };
+    const neuralMetrics={
+      meanNegativeLogLikelihood:makeMetric(neuralNll,"lower"),
+      nextCodePointTop1Accuracy:makeMetric(neuralTop1,"higher")
+    };
+    return {trainingExecuted:true,prePostHoldoutEvaluation:{
+      statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:metrics},
+      neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics}
+    }};
+  };
+
+  assert.equal(assertRuntime30PrePostNonRegression(makeTraining(),true),true);
+  assert.equal(assertRuntime30PrePostNonRegression({...makeTraining(),trainingExecuted:false},true),true,
    "unchanged checkpoint reuse is not fresh learning");
-  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
-   ...training.prePostHoldoutEvaluation,statistical:{...training.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
-  }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
-  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
-   ...training.prePostHoldoutEvaluation,neural:{...training.prePostHoldoutEvaluation.neural,comparisons:{
-    ...training.prePostHoldoutEvaluation.neural.comparisons,meanNegativeLogLikelihood:metric(0.01)
-   }}
-  }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
-  assert.throws(()=>assertRuntime30PrePostNonRegression({...training,prePostHoldoutEvaluation:{
-   ...training.prePostHoldoutEvaluation,statistical:{...training.prePostHoldoutEvaluation.statistical,comparisons:{
-    ...training.prePostHoldoutEvaluation.statistical.comparisons,correctTop1:metric(-0.01)
-   }}
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({allUnchanged:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  const incomplete=makeTraining();
+  assert.throws(()=>assertRuntime30PrePostNonRegression({...incomplete,prePostHoldoutEvaluation:{
+   ...incomplete.prePostHoldoutEvaluation,
+   statistical:{...incomplete.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
   }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
 });
 
