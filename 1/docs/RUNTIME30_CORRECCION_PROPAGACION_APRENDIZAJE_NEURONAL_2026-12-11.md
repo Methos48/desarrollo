@@ -62,3 +62,8 @@ Se endurece la selección **interna** sin tocar el gate final:
 Un idioma que no tiene dos obras de entrenamiento suficientes conserva su adaptador anterior. Estas reglas buscan evitar aceptar mejoras mínimas de una muestra pequeña y evitan ajustar con una sola obra. No se usan las métricas del holdout completo para escoger adaptadores; el holdout sigue siendo únicamente el gate final de no regresión y ninguna actualización se promueve automáticamente.
 
 Se agregó una prueba unitaria que comprueba los tres límites, la restauración del adaptador y el rechazo de métricas de diversidad incompletas. La próxima ejecución debe demostrar su resultado con los 30 holdouts antes de persistir cualquier candidato.
+
+
+## Disparador explícito de replay — commit operativo
+
+El push que sigue a esta corrección debe incluir `RUNTIME30-RETRAIN-NEURAL-120K` para que el workflow no reutilice un checkpoint sin ejecutar entrenamiento. Se incluye además `RUNTIME30-UNBLOCK-STALE-RUN` para cancelar únicamente el ciclo anterior que no llevaba el marcador de replay. Este disparador no modifica el presupuesto ni las reglas de calidad: ejecuta el replay de adaptadores, la selección conservadora descrita arriba y el holdout independiente obligatorio.
