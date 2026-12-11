@@ -115,7 +115,7 @@ test("the closed training registry contains only the exact 159 owner-authorized 
     assert.equal(source.sourceProofUrl, source.rightsProofUrl);
     assert.match(source.expectedMd5, /^[a-f0-9]{32}$/u);
     assert.equal(source.minimumBicleanerAiScore, 0.85);
-    assert.equal(source.minimumBifixerScore, 0.80);
+    assert.equal(source.bifixerRankingPolicy, "positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability");
     assert.equal(source.minimumBleualignScore, 0.70);
   }
 
