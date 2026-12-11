@@ -269,6 +269,86 @@ function compareOrdinal(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+const MORPHOLOGY_RELATION_WINDOW_TOKENS = 6;
+const MORPHOLOGY_MIN_SHARED_GRAPHEMES = 3;
+
+/**
+ * Learn recurring surface-form families from nearby words in approved text.
+ * These are unlabelled hypotheses: a shared prefix/suffix does not prove a
+ * lemma, inflection, derivation or grammatical function. The same extractor
+ * runs during inference so identical family observations can be hash-matched.
+ */
+function observeMorphologicalFamilyRelations(
+  tokens: readonly string[],
+  language: MutableLanguage,
+  documentId: string,
+  sourceId: string
+): void {
+  const graphemes = new Map<string, readonly string[]>();
+  const pointsFor = (token: string): readonly string[] => {
+    let points = graphemes.get(token);
+    if (points === undefined) {
+      points = splitGraphemes(token);
+      graphemes.set(token, points);
+    }
+    return points;
+  };
+  const observed = new Set<string>();
+  for (let left = 0; left < tokens.length; left++) {
+    const leftToken = tokens[left] ?? "";
+    if (!leftToken) continue;
+    const leftPoints = pointsFor(leftToken);
+    for (let right = left + 1; right < Math.min(tokens.length, left + MORPHOLOGY_RELATION_WINDOW_TOKENS + 1); right++) {
+      const rightToken = tokens[right] ?? "";
+      if (!rightToken || rightToken === leftToken) continue;
+      const rightPoints = pointsFor(rightToken);
+      const minimumLength = Math.min(leftPoints.length, rightPoints.length);
+      if (minimumLength < MORPHOLOGY_MIN_SHARED_GRAPHEMES) continue;
+      const requiredSharedLength = Math.max(
+        MORPHOLOGY_MIN_SHARED_GRAPHEMES,
+        Math.ceil(minimumLength * 0.5)
+      );
+
+      let sharedPrefixLength = 0;
+      while (sharedPrefixLength < minimumLength &&
+        leftPoints[sharedPrefixLength] === rightPoints[sharedPrefixLength]) {
+        sharedPrefixLength++;
+      }
+      if (sharedPrefixLength >= requiredSharedLength) {
+        const sharedPrefix = leftPoints.slice(0, sharedPrefixLength).join("");
+        const tails = [
+          leftPoints.slice(sharedPrefixLength).join(""),
+          rightPoints.slice(sharedPrefixLength).join("")
+        ].sort(compareOrdinal);
+        const feature = "subword:family-prefix:" + sharedPrefix + ":" + tails.join("|");
+        if (!observed.has(feature)) {
+          observed.add(feature);
+          observe(language, "morphology", feature, documentId, sourceId);
+        }
+      }
+
+      let sharedSuffixLength = 0;
+      while (sharedSuffixLength < minimumLength &&
+        leftPoints[leftPoints.length - 1 - sharedSuffixLength] ===
+          rightPoints[rightPoints.length - 1 - sharedSuffixLength]) {
+        sharedSuffixLength++;
+      }
+      if (sharedSuffixLength >= requiredSharedLength) {
+        const sharedSuffix = leftPoints.slice(leftPoints.length - sharedSuffixLength).join("");
+        const heads = [
+          leftPoints.slice(0, leftPoints.length - sharedSuffixLength).join(""),
+          rightPoints.slice(0, rightPoints.length - sharedSuffixLength).join("")
+        ].sort(compareOrdinal);
+        const feature = "subword:family-suffix:" + sharedSuffix + ":" + heads.join("|");
+        if (!observed.has(feature)) {
+          observed.add(feature);
+          observe(language, "morphology", feature, documentId, sourceId);
+        }
+      }
+    }
+  }
+}
+
 function layerSummary(layer: MutableLayer): Runtime30SpecialistLayerTrainingSummary {
   const rankedFeatures = [...layer.features.entries()]
     .map(([literalFeature, item]) => ({
@@ -405,6 +485,7 @@ export function trainRuntime30SpecialistCorpusProfiles(
           }
         }
       }
+      observeMorphologicalFamilyRelations(tokens, language, documentId, document.sourceId);
       if (["zh", "ja", "th"].includes(document.languageTag.split("-")[0] ?? "")) {
         for (const token of tokens) {
           throwIfAborted();

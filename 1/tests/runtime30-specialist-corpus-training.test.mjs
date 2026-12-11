@@ -116,6 +116,45 @@ test("specialist pretraining uses deterministic project-owned tokenization inste
 });
 
 
+test("morphology pretraining links recurring prefix and suffix families without promoting them to reviewed parses",()=>{
+  const documents=[
+    {sourceId:"morphology-work-a",languageTag:"en",text:"cat cats sleep. unhappy happy now."},
+    {sourceId:"morphology-work-b",languageTag:"en",text:"cat cats rest. unhappy happy again."}
+  ];
+  const result=trainRuntime30SpecialistCorpusProfiles(documents);
+  const morphology=result.languages[0]?.layers.morphology;
+  assert.ok(morphology);
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  const prefix=morphology.features.find(feature=>
+    feature.keyHash===digest("subword:family-prefix:cat:|s")
+  );
+  const suffix=morphology.features.find(feature=>
+    feature.keyHash===digest("subword:family-suffix:happy:|un")
+  );
+  assert.ok(prefix,"recurring shared-prefix forms must become a matchable morphology candidate");
+  assert.ok(suffix,"recurring shared-suffix forms must become a matchable morphology candidate");
+  assert.equal(prefix.sourceSupport,2,"prefix family support must be counted across independent works");
+  assert.equal(suffix.sourceSupport,2,"suffix family support must be counted across independent works");
+  assert.ok(morphology.subwordObservations>0);
+  assert.equal(result.trainingMode,"self-supervised-distributional-pretraining");
+  assert.ok(result.limitations.some(item=>/not gold.*annotations/iu.test(item)),
+    "unlabelled morphology families must remain explicitly provisional");
+});
+
+test("morphology family candidates reject short shared fragments and stay deterministic",()=>{
+  const sample={sourceId:"short-fragment-work",languageTag:"en",text:"at atom in inside."};
+  const first=trainRuntime30SpecialistCorpusProfiles([sample]);
+  const second=trainRuntime30SpecialistCorpusProfiles([sample]);
+  assert.deepEqual(first,second);
+  const morphology=first.languages[0]?.layers.morphology;
+  assert.ok(morphology);
+  const digest=value=>createHash("sha256").update(value).digest("hex");
+  assert.equal(morphology.features.some(feature=>
+    feature.keyHash===digest("subword:family-prefix:at:m|")
+  ),false,"two-grapheme fragments must not be treated as morphology roots");
+  assert.ok(morphology.features.every(feature=>/^[a-f0-9]{64}$/u.test(feature.keyHash)));
+});
+
 test("specialist tokenization uses pinned Unicode NFC across Latin, Indic, Japanese and Hangul corpora",()=>{
   const cases=[
     ["es","café y acción; el niño está aquí.","cafe\u0301 y accio\u0301n; el nin\u0303o esta\u0301 aqui\u0301."],
