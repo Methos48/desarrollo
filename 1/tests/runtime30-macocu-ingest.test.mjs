@@ -12,6 +12,9 @@ import {
   RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
   RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,
   RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
+  RUNTIME30_MACOCU_DEFAULT_MAX_CANDIDATE_ROWS,
+  RUNTIME30_MACOCU_TURKISH_MAX_CANDIDATE_ROWS,
+  resolveRuntime30MaCoCuMaximumCandidateRows,
   resolveRuntime30MaCoCuQuarantineLimit
 } from "../scripts/runtime30-macocu-ingest.mjs";
 
@@ -381,10 +384,22 @@ test("MaCoCu record-count audit reconciles parsed rows and quarantined rows agai
   assert.throws(()=>auditRuntime30MaCoCuRecordCount(1,0,0),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
+test("MaCoCu expands only Turkish deterministic candidate sampling while preserving shared acceptance policy",()=>{
+  assert.equal(RUNTIME30_MACOCU_DEFAULT_MAX_CANDIDATE_ROWS,50000);
+  assert.equal(RUNTIME30_MACOCU_TURKISH_MAX_CANDIDATE_ROWS,200000);
+  assert.equal(resolveRuntime30MaCoCuMaximumCandidateRows("tr",1646739),200000);
+  assert.equal(resolveRuntime30MaCoCuMaximumCandidateRows("el",3583974),50000);
+  assert.equal(resolveRuntime30MaCoCuMaximumCandidateRows("uk",6406287),50000);
+  assert.equal(resolveRuntime30MaCoCuMaximumCandidateRows("tr",150000),150000);
+  assert.throws(()=>resolveRuntime30MaCoCuMaximumCandidateRows("en",100000),{code:"SOURCE_ARGUMENT_INVALID"});
+  assert.throws(()=>resolveRuntime30MaCoCuMaximumCandidateRows("tr",99999),{code:"SOURCE_ARGUMENT_INVALID"});
+});
 test("MaCoCu sample diagnostics expose only bounded aggregate counters and rejection reasons",()=>{
   const summary=summarizeRuntime30MaCoCuSampleSelection({
     text:"private corpus text must never be included",
     sourceRows:1_000,
+    maximumCandidateRows:50_000,
+    candidateStride:20,
     sampledCandidateRows:50,
     eligibleSampledRecords:4,
     uniqueSampledRecords:4,
@@ -396,6 +411,8 @@ test("MaCoCu sample diagnostics expose only bounded aggregate counters and rejec
   });
   assert.deepEqual(summary,{
     sourceRows:1_000,
+    maximumCandidateRows:50_000,
+    candidateStride:20,
     sampledCandidateRows:50,
     eligibleSampledRecords:4,
     uniqueSampledRecords:4,
@@ -407,7 +424,7 @@ test("MaCoCu sample diagnostics expose only bounded aggregate counters and rejec
   });
   assert.equal(Object.hasOwn(summary,"text"),false);
   assert.throws(()=>summarizeRuntime30MaCoCuSampleSelection({
-    sourceRows:-1,sampledCandidateRows:0,eligibleSampledRecords:0,uniqueSampledRecords:0,
+    sourceRows:-1,maximumCandidateRows:50000,candidateStride:20,sampledCandidateRows:0,eligibleSampledRecords:0,uniqueSampledRecords:0,
     sampledCodePoints:0,uniqueDomainCount:0,sampleCodePointLimit:0,selectedReservoirReplacements:0,
     rejectedByReason:{}
   }),{code:"SOURCE_ARGUMENT_INVALID"});
