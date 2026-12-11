@@ -32,6 +32,19 @@ test("local RUNTIME-30 policy authorizes only private training from the exact 16
   assert.match(auditDoc, /No añadir texto fuente, extractos, OCR, checkpoints, pesos ni artefactos privados/u);
 });
 
+test("all three MaCoCu sources match the canonical per-paragraph quality allowlist",async()=>{
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  const sources=registry.sources.filter(source=>source.sourceType==="macocu-parallel-sentence-tsv");
+  assert.deepEqual(sources.map(source=>source.sourceId),[
+    "macocu-tr-en-20","macocu-el-en-10","macocu-uk-en-10"
+  ]);
+  assert.equal(sources.length,3);
+  for(const source of sources){
+    assert.match(source.sourceScope,/every plus-separated src\/trg paragraph-quality label to be good or neargood/u);
+    assert.equal(assertApprovedTestValidationSource(source),true,source.sourceId);
+  }
+});
+
 test("only exact allowlisted CC0/public-domain sources pass the test/validation source guard", () => {
   for (const source of [
     {sourceId:"cc0-sample",sourceType:"cc0",collectionLicense:"CC0-1.0"},

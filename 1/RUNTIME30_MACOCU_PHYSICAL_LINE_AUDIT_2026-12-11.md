@@ -140,3 +140,19 @@ La prueba de regresión acepta `good+neargood` y `neargood+good`, y rechaza
 `good+short`, etiquetas desconocidas y separadores vacíos. El cambio corrige
 una lectura de metadatos; solo una nueva adquisición y entrenamiento con
 evaluación independiente podrá demostrar si incrementa el aprendizaje.
+
+
+## Reparación de sincronización de la allowlist — 2026-12-11
+
+La ejecución del commit `73669ee` se detuvo antes de la compilación porque
+la auditoría de autorización detectó que las tres entradas MaCoCu del
+manifiesto habían actualizado su descripción de calidades compuestas, pero
+la política canónica seguía exigiendo la descripción anterior exacta. No se
+descargó corpus en esa ejecución.
+
+Se sincronizó la frase de alcance de MaCoCu en
+`scripts/external-corpus-policy.mjs` con el manifiesto, conservando todos los
+pines individuales (ID, idioma, revisión, URL, hash, entradas, límites y
+licencia CC0). Se añadió una prueba que exige que exactamente las tres fuentes
+MaCoCu registradas pasen la guardia canónica. No se añadió ni habilitó ninguna
+fuente nueva y no cambió ningún criterio de selección de datos.

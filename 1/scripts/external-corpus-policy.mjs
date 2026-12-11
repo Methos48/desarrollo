@@ -385,7 +385,7 @@ export function assertApprovedTestValidationSource(source) {
   }
   if (source.sourceType === "macocu-parallel-sentence-tsv") {
     const approved = MACOCU_PARALLEL_SOURCES.get(id);
-    const expectedScope = "sentence-level TSV; src_text only; accept first-orig-second-ht (native source, human English translation) only; require PII=No; require src/trg paragraph quality good or neargood; require source/target URLs and domain_en to match the same registrable site; Bleualign>=0.70; Bicleaner AI>=0.85; Bifixer must be a positive finite higher-is-better duplicate ranking, not a normalized probability threshold; deduplicate by bifixer_hash; maximum 20 records per registrable site; reject unknown flags, other directions, low-quality alignments and invalid target script";
+    const expectedScope = "sentence-level TSV; src_text only; accept first-orig-second-ht (native source, human English translation) only; require PII=No; require every plus-separated src/trg paragraph-quality label to be good or neargood; require source/target URLs and domain_en to match the same registrable site; Bleualign>=0.70; Bicleaner AI>=0.85; Bifixer must be a positive finite higher-is-better duplicate ranking, not a normalized probability threshold; deduplicate by bifixer_hash; maximum 20 records per registrable site; reject unknown flags, other directions, low-quality alignments and invalid target script";
     if (!approved ||
         source.languageBase !== approved.languageBase ||
         source.title !== approved.title ||
