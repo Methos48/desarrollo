@@ -4,7 +4,7 @@ import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,RUNTIME30_SPECIALIST_CORPUS_SCHEMA,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,RUNTIME30_NEURAL_SCHEMA,RUNTIME30_SPECIALIST_CORPUS_SCHEMA,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -1065,8 +1065,26 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   baselineCheckpointBundle=null;
   dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; stale weights and their pre/post baseline are both excluded"}));
  }
- const forceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
  if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
+ const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
+ // A v4 checkpoint remains readable for the exact pre-training baseline, but it
+ // cannot seed the v5 token-position-gated model. Never reuse its source ledger
+ // to skip v5 training: automatically rebuild every engine and preserve v4 only
+ // for independent legacy scoring. The explicit workflow marker still controls
+ // capacity/budget and forces a full rebuild even when the stored schema is v5.
+ const neuralSchemaRequiresFullRebuild=Boolean(
+  previousNeuralCheckpoint&&previousNeuralCheckpoint.schema!==RUNTIME30_NEURAL_SCHEMA
+ );
+ const forceFullRetrain=explicitForceFullRetrain||neuralSchemaRequiresFullRebuild;
+ if(neuralSchemaRequiresFullRebuild&&!explicitForceFullRetrain){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-legacy-schema-forced-full-retrain",
+   previousSchema:previousNeuralCheckpoint.schema,
+   requiredSchema:RUNTIME30_NEURAL_SCHEMA,
+   trainingWeightsResumed:false,
+   legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null
+  }));
+ }
  if(forceFullRetrain){
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
