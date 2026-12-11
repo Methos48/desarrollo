@@ -21,9 +21,18 @@ Para la fuente turca fijada `macocu-tr-en-20`, el log informó:
 | Separadores fuera de campos entrecomillados | 1.626.528 (incluye cabecera) |
 
 La descarga turca superó la comprobación MD5 fijada antes del fallo de conteo.
-La diferencia exacta entre el total lógico y el total fijado era 20.212, igual
-al número de saltos de línea encontrados dentro de campos entrecomillados.
-La puerta anterior confundía registros TSV con líneas físicas.
+La diferencia exacta entre el total de registros lógicos observados y el
+número fijado por el registro de la fuente era 20.212, igual al número de
+saltos de línea encontrados dentro de campos entrecomillados.
+
+**Precisión sobre la semántica del contador:** la ficha CLARIN denomina al valor
+1.646.739 como «entries», pero no documenta si el conteo se obtuvo mediante
+filas TSV lógicas o líneas físicas. El archivo exacto supera el MD5 publicado y
+el conteo físico de datos, calculado como registros lógicos (incluidas las filas
+en cuarentena) más saltos dentro de campos entrecomillados y filas vacías,
+reconcilia ese valor. Por eso el cambio mantiene visibles los registros lógicos
+y hace una reconciliación física separada; no afirma que CLARIN documente el
+método físico ni que los saltos incorporen ejemplos nuevos.
 
 La fuente griega `macocu-el-en-10` tuvo un problema distinto: su checksum MD5
 observado no coincidió con el checksum autorizado después de un error de lectura
