@@ -72,7 +72,7 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
   assert.ok(evidence,source.sourceId);
   assert.equal(evidence.jurisdiction,"Brazil",source.sourceId);
   assert.equal(evidence.law,"Lei 9.610/1998",source.sourceId);
-  assert.equal(evidence.article,41,source.sourceId);
+  assert.equal(evidence.article,source.authorDeathYears?.length>1?42:41,source.sourceId);
   assert.equal(evidence.termYears,70,source.sourceId);
   assert.equal(evidence.publicDomainFrom,source.authorDeathYear+71+"-01-01",source.sourceId);
   assert.equal(evidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",source.sourceId);
@@ -101,12 +101,13 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
   assert.equal(assertApprovedTestValidationSource(source),true,id);
  }
  const multi=byId.get("project-gutenberg-cs-citanka-skoly-59765");
+ assert.equal(multi.additionalRightsEvidence.article,42);
  assert.deepEqual(multi.authorDeathYears,[
-  {author:"Jan Stastny",deathYear:1913},
+  {author:"Jan Stastný",deathYear:1913},
   {author:"Jan Lepar",deathYear:1902},
   {author:"Josef Sokol",deathYear:1912}
  ]);
- assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastny",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
 test("the closed training registry contains only the exact 162 owner-authorized sources", async () => {

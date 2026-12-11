@@ -78,7 +78,7 @@ test("the twenty-four authorized Project Gutenberg works remain individually pin
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
   const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
   assert.deepEqual(citanka.authorDeathYears,[
-    {author:"Jan Stastny",deathYear:1913},
+    {author:"Jan Stastný",deathYear:1913},
     {author:"Jan Lepar",deathYear:1902},
     {author:"Josef Sokol",deathYear:1912}
   ]);
@@ -96,7 +96,7 @@ test("the twenty-four authorized Project Gutenberg works remain individually pin
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
-    assert.equal(source.additionalRightsEvidence.article, 41);
+    assert.equal(source.additionalRightsEvidence.article, source.authorDeathYears?.length > 1 ? 42 : 41);
     assert.equal(source.additionalRightsEvidence.termYears, 70);
     assert.equal(source.additionalRightsEvidence.proofUrl, "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
     assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${source.authorDeathYear+71}-01-01`);

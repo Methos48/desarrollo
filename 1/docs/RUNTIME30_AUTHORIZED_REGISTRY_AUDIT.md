@@ -67,13 +67,13 @@ Fuentes y especificaciones:
 
 La instrucción del propietario del proyecto de esta fecha permite incorporar nuevas obras cuando los derechos estén verificados por obra y jurisdicción. Se agregan tres títulos checos de Project Gutenberg; no se amplía la autorización a paquetes de corpus con derechos subyacentes inciertos:
 
-| Source ID | Obra / autoría | eBook | Dominio público declarado por PG | Evidencia brasileña (Ley 9.610/1998, art. 41) |
+| Source ID | Obra / autoría | eBook | Dominio público declarado por PG | Evidencia brasileña (Ley 9.610/1998, arts. 41/42) |
 |---|---|---:|---|---|
-| `project-gutenberg-cs-citanka-skoly-59765` | `Cítanka pro skoly obecné. Díl I`; Jan Stastny (1913), Jan Lepar (1902), Josef Sokol (1912) | 59765 | EE. UU. | Desde 1984-01-01, calculado sobre la muerte del último coautor identificado (1913) |
+| `project-gutenberg-cs-citanka-skoly-59765` | `Cítanka pro skoly obecné. Díl I`; Jan Stastný (1913), Jan Lepar (1902), Josef Sokol (1912) | 59765 | EE. UU. | Desde 1984-01-01, por el art. 42 para coautoría indivisible, según el último coautor (1913) |
 | `project-gutenberg-cs-cviceni-malickych-16843` | `Cvičení maličkých ve svatém náboženství křesťansko-katolickém`; Peregrin Obdržálek (1891) | 16843 | EE. UU. | Desde 1962-01-01 |
 | `project-gutenberg-cs-sto-jisker-ethickych-68828` | `Sto jisker ethických`; Alexandr Batěk (1944) | 68828 | EE. UU. | Desde 2015-01-01 |
 
-Las fichas individuales de Project Gutenberg identifican los títulos, autores, idioma checo, números de eBook y estado de dominio público en EE. UU.; las fechas brasileñas aplican el término de vida más 70 años del artículo 41 y se validan en la política fuente por fuente. En la obra con varios autores se conservan y comparan los tres años de fallecimiento, sin reducir la evidencia a un solo autor.
+Las fichas individuales de Project Gutenberg identifican los títulos, autores, idioma checo, números de eBook y estado de dominio público en EE. UU.; las fechas brasileñas aplican el término de vida más 70 años del artículo 41 para autoría individual y del artículo 42 para coautoría indivisible y se validan en la política fuente por fuente. En la obra con varios autores se conservan y comparan los tres años de fallecimiento, sin reducir la evidencia a un solo autor.
 
 Esta ampliación lleva el registro de 159 a **162 fuentes autorizadas** y la cobertura registrada checa de 3 a 6 fuentes. Turco e indonesio permanecen en 3 registros cada uno. El registro no acredita todavía descarga, diversidad útil ni entrenamiento: los tres títulos quedan **pendientes de adquisición y evaluación**.
 

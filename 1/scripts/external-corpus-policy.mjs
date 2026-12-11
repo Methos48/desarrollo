@@ -191,11 +191,11 @@ const GUTENBERG = new Map([
   }],
 
 ["project-gutenberg-cs-citanka-skoly-59765", {
-    ebookId:59765,title:"Cítanka pro skoly obecné. Díl I",author:"Jan Stastny, Jan Lepar, Josef Sokol",
+    ebookId:59765,title:"Cítanka pro skoly obecné. Díl I",author:"Jan Stastný, Jan Lepar, Josef Sokol",
     expectedLanguage:"Czech",authorDeathYear:1913,
-    authorDeathYears:[{author:"Jan Stastny",deathYear:1913},{author:"Jan Lepar",deathYear:1902},{author:"Josef Sokol",deathYear:1912}],
+    authorDeathYears:[{author:"Jan Stastný",deathYear:1913},{author:"Jan Lepar",deathYear:1902},{author:"Josef Sokol",deathYear:1912}],
     releaseDate:"2019-06-16",
-    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1984-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":42,"termYears":70,"publicDomainFrom":"1984-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/59765/pg59765.txt"
   }],
   ["project-gutenberg-cs-cviceni-malickych-16843", {

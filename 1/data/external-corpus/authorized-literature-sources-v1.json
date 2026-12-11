@@ -258,11 +258,11 @@
       "sourceType": "project-gutenberg",
       "locale": "cs",
       "title": "Cítanka pro skoly obecné. Díl I",
-      "author": "Jan Stastny, Jan Lepar, Josef Sokol",
+      "author": "Jan Stastný, Jan Lepar, Josef Sokol",
       "authorDeathYear": 1913,
       "authorDeathYears": [
         {
-          "author": "Jan Stastny",
+          "author": "Jan Stastný",
           "deathYear": 1913
         },
         {
@@ -284,7 +284,7 @@
       "additionalRightsEvidence": {
         "jurisdiction": "Brazil",
         "law": "Lei 9.610/1998",
-        "article": 41,
+        "article": 42,
         "termYears": 70,
         "publicDomainFrom": "1984-01-01",
         "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
