@@ -792,8 +792,11 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
  const start=/\*{3}\s*START OF (?:THE )?PROJECT GUTENBERG EBOOK/iu.exec(text);
  if(!start||start.index>40000)fail("Project Gutenberg start marker is missing from the bounded metadata header.","SOURCE_FORMAT_INVALID");
  const header=text.slice(0,start.index);
- const field=name=>new RegExp("^"+name+":\\s*(.+)$","imu").exec(header)?.[1]?.trim()??"";
- const title=field("Title"),author=field("Author"),language=field("Language");
+ const field=name=>new RegExp("^"+name+":[ \\t]*(.+)$","imu").exec(header)?.[1]?.trim()??"";
+ const authorMatch=/^Author:[ \t]*(.+(?:\r?\n[ \t]+[^\r\n]+)*)/imu.exec(header);
+ const title=field("Title");
+ const author=(authorMatch?.[1]??"").replace(/\r?\n[ \t]+/gu," ").trim();
+ const language=field("Language");
  const ebookNumber=/\[eBook\s*#(\d+)\]/iu.exec(header)?.[1]??"";
  const normalize=value=>String(value).normalize("NFC").replace(/\s+/gu," ").trim().toLocaleLowerCase("und");
  if(normalize(title)!==normalize(source.title)||

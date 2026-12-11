@@ -986,6 +986,38 @@ test("mirrored Project Gutenberg text must prove pinned title, author, language,
  assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,header.replace("Project Gutenberg License","unverified license")),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("Gutenberg metadata validation reads all indented authors from real Czech headers",()=>{
+ const coauthored=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const singleA=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");
+ const singleB=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-sto-jisker-ethickych-68828");
+ const common=[
+  "The Project Gutenberg eBook of",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org."
+ ];
+ const header=(title,authorLines,date,id,startTitle)=>[
+  common[0]+" "+title,"",...common.slice(1),"",
+  "Title: "+title,"","Author: "+authorLines[0],...authorLines.slice(1).map(name=>"        "+name),"",
+  "Release date: "+date+" [eBook #"+id+"]","","Language: Czech","",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+startTitle+" ***"
+ ].join("\n");
+ const coauthoredHeader=header("Cítanka pro skoly obecné. Díl I",
+  ["Jan Stastný","Jan Lepar","Josef Sokol"],"June 16, 2019",59765,"CÍTANKA PRO SKOLY OBECNÉ. DÍL I");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(coauthored,coauthoredHeader),{
+  title:coauthored.title,author:"Jan Stastný Jan Lepar Josef Sokol",language:"Czech",ebookId:59765
+ });
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(coauthored,
+  coauthoredHeader.replace("        Jan Lepar\n","")),{code:"SOURCE_METADATA_MISMATCH"});
+ const singleHeaderA=header(singleA.title,["Peregrin Obdržálek"],"October 9, 2005",16843,
+  "CVIČENÍ MALIČKÝCH VE SVATÉM NÁBOŽENSTVÍ KŘESŤANSKO-KATOLICKÉM");
+ assert.equal(verifyRuntime30GutenbergTextHeader(singleA,singleHeaderA).ebookId,16843);
+ const singleHeaderB=header(singleB.title,["Alexandr Batěk"],"August 24, 2022",68828,"STO JISKER ETHICKÝCH");
+ assert.equal(verifyRuntime30GutenbergTextHeader(singleB,singleHeaderB).ebookId,68828);
+});
+
 test("official Project Gutenberg mirror host passes the HTTPS source gate",async()=>{
  const url="https://gutenberg.pglaf.org/cache/epub/34169/pg34169.txt";
  const bytes=await getBytes(url,"mirror allowlist test",1024,{
