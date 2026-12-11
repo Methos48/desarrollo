@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -414,6 +414,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(adapterCalibration.independentHoldoutUsedForSelection,false);
  assert.equal(adapterCalibration.holdoutScope,"same-source-internal");
  assert.equal(adapterCalibration.calibrationEpochs,1);
+  assert.equal(adapterCalibration.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
+  assert.equal(adapterCalibration.effectiveLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE/4);
  assert.ok(adapterCalibration.retainedLanguageTags.length+
   adapterCalibration.rolledBackLanguageTags.length+
   adapterCalibration.unchangedLanguageTags.length>0);
@@ -483,7 +485,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neuralStarted?.languageCount,30);
  assert.equal(neuralStarted?.embeddingSize,16);
  assert.equal(neuralStarted?.contextWindowSize,8);
- assert.equal(neuralStarted?.checkpointBaseLearningRate,0.02);
+ assert.equal(neuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.ok(neuralStarted?.effectiveLearningRate>0);
  assert.ok(progress.find(event=>event.event==="neural-training-started")?.trainingDocuments>0);
  assert.ok(progress.find(event=>event.event==="neural-training-sample-selected")?.sourceCount>0);
@@ -942,12 +944,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(forcedNeuralCompleted,"full neural rebuild must emit a completed training event");
  assert.equal(forcedNeuralCompleted.trainingMode,"full-corpus-rebuild-from-approved-sources");
  assert.equal(forcedNeuralCompleted.incrementalUpdateScope,"all-parameters");
- assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.equal(forcedNeuralCompleted.adapterLearningRateScale,1);
  const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
- assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.equal(forcedNeuralStarted?.adapterLearningRateScale,1);
- assert.equal(forcedNeuralStarted?.effectiveLearningRate,neural.learningRate);
+ assert.equal(forcedNeuralStarted?.effectiveLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.equal(forcedNeuralStarted?.trainingCheckpointResumed,false);
  assert.equal(forcedNeuralStarted?.evaluationBaselinePreserved,true);
  assert.equal(forcedNeuralStarted?.sharedTensorsFrozen,false);

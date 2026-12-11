@@ -401,3 +401,25 @@ La ejecución de entrenamiento #425 (`48604527494`) adquirió y validó **156/15
 La auditoría identificó que la comparación que decidía la aceptación usaba solo **1.500 puntos** en total, unos 50 ejemplos por idioma, aunque el holdout completo contenía 24.000 puntos. Se corrigió el cálculo para comparar hasta **6.000 puntos** (200 por idioma cuando los 30 están disponibles), con softmax exacta y el mismo conjunto para ambos checkpoints. El presupuesto neuronal se elevó de **600.000 a 900.000 puntos** equilibrados (hasta 30.000 por idioma), sin superar el límite vigente de 2.000.000 ejemplos del motor. La evaluación de holdout sigue excluida del entrenamiento y de la selección de adapters; la puerta de no-regresión por idioma permanece intacta.
 
 La siguiente ejecución deberá demostrar si la mayor exposición de corpus mejora la generalización en los 30 idiomas. Un mayor presupuesto y una comparación más estable no constituyen por sí mismos una mejora demostrada; la aceptación sigue dependiendo de métricas y persistencia cifrada verificadas.
+
+
+## Resultado del ciclo y ajuste de optimización — 10-12-2026, ejecución 48609025995
+
+### Evidencia de adquisición y entrenamiento
+
+- El auditor y la adquisición validaron **156/156 fuentes autorizadas** de la allowlist vigente. No se amplió el conjunto de derechos.
+- La partición asignó **126 obras completas** a entrenamiento y **30 obras completas** a holdout independiente: cobertura **30/30 idiomas** y **0 fuentes filtradas** a los motores desde el holdout.
+- Los tres motores ejecutaron entrenamiento real: el perfil estadístico incorporó **2.568 registros** (SHA-256 `03e4f84ea9a9b2ebc500cb0584096284bba852a550175392a7d4b55460f70379`); el modelo neuronal procesó **882.704 puntos Unicode**, acumuló **1.762.604 ejemplos**, usó dimensión **16**, vocabulario de **5.205** y 4 épocas contabilizadas (3 de reconstrucción más 1 de calibración); el especialista procesó **1.512 documentos** en **9 capas** y generó un candidato de **15.456.034 bytes** (SHA-256 `c990515f5b65d0a9bde96d88969ececd2ba44817b0c1193f7400ce19e8c686b7`).
+- La calibración interna de adaptadores retuvo 8 idiomas y revirtió 22; el holdout independiente no participó en esa selección.
+
+### Comparación independiente anterior/posterior
+
+La comparación estadística quedó estable en Top-1 (**96,6667% → 96,6667%**) y Top-3 (**100% → 100%**); el margen Top-1 medio aumentó de **1,7918 a 2,1859**. Para el motor neuronal, sobre el mismo subconjunto independiente de **5.970 ejemplos / 30 idiomas**, la pérdida media NLL (menor es mejor) empeoró de **4,216606 a 4,404038**: **10 idiomas mejoraron y 20 empeoraron**. La precisión Top-1 del siguiente punto Unicode subió de **14,9749% a 15,8124%**, pero **9 idiomas empeoraron**, 18 mejoraron y 3 quedaron iguales. Estos resultados no certifican comprensión lingüística; son métricas del objetivo de predicción de siguiente punto Unicode.
+
+El especialista sigue **sin una evaluación gold comparable**: diagnóstico 30/30, pero sin anotación humana, exactitud adjudicada ni elegibilidad de selección. Por ello sus 9 capas cuentan como preentrenadas, no como precisión lingüística demostrada. La cobertura regional neuronal verificada sigue en **19 de 67 tags**; faltan 48 y no se incorporan fuentes regionales no autorizadas.
+
+### Corrección aplicada para el siguiente ciclo
+
+El ciclo reconstruía pesos nuevos con tasa base **0,02** y después calibraba adaptadores. Las métricas independientes mostraron regresiones extendidas, por lo que se cambia la tasa inicial de reconstrucción completa a **0,005** (4 veces menor). La calibración usa ahora la misma tasa base guardada en el checkpoint, y el informe publica esa tasa y la tasa efectiva calculada; así se evita que entrenamiento, calibración y telemetría diverjan. Los checkpoints existentes conservan su tasa base exacta al continuar, por lo que no se modifica el contrato de compatibilidad ni se reescriben pesos aceptados.
+
+Este cambio es una **hipótesis de estabilización que debe validarse**, no una mejora declarada. La puerta independiente de no-regresión continúa intacta. La ejecución 48609025995 terminó con `PREPOST_QUALITY_GATE_FAILED`; el checkpoint candidato no fue aceptado ni reemplazó al anterior. La transacción privada temporal preparó 7 artefactos, pero no se ha demostrado la persistencia final cifrada de un nuevo bundle aceptado. La comparación especializada ordinaria/ambigua/adversarial y la evaluación humana continúan pendientes.

@@ -35,6 +35,9 @@ const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
+// A complete parameter rebuild starts conservatively; accepted legacy checkpoints
+// keep their stored base rate so exact-resume compatibility is never weakened.
+export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.005;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
 // Recovery/full-retrain runs rebuild the base model at 16 dimensions and regional models at 8;
@@ -1173,7 +1176,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // The checkpoint stores the configured/base learning rate. The neural engine
  // applies its epoch-based decay internally; passing the already-decayed value
  // here makes its exact-compatibility check reject every resumed checkpoint.
- const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??0.02;
+ const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??RUNTIME30_NEURAL_INITIAL_LEARNING_RATE;
  const neuralAdapterLearningRateScale=neuralIncrementalUpdateScope==="language-adapters-only"
   ?NEURAL_ADAPTER_LEARNING_RATE_SCALE:1;
  const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
@@ -1339,7 +1342,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    manifestSha256:provenanceSha256,
    seed:30120626,
    epochs:1,
-   learningRate:0.02,
+   learningRate:neuralBaseLearningRate,
    embeddingSize:neuralCheckpoint.embeddingSize,
    maxVocabulary:neuralVocabularyLimit,
    negativeSamples:NEURAL_NEGATIVE_SAMPLES,
@@ -1388,7 +1391,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     languageTag,sourceCount:item.sourceIds.size,codePoints:item.codePoints,examples:item.examples
    }))),
    calibrationEpochs:1,
-   effectiveLearningRate:0.02/(1+Math.min(calibrationCandidate.epochs-1,12))
+   checkpointBaseLearningRate:neuralBaseLearningRate,
+   effectiveLearningRate:neuralBaseLearningRate/(1+Math.min(calibrationCandidate.epochs-1,12))
   });
   dependencies.onProgress?.(Object.freeze({
    event:"neural-language-adapter-calibration-completed",
