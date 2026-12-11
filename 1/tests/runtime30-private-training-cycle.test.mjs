@@ -143,7 +143,7 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
     statisticalRecordsAddedThisCycle:0,statisticalParameterDelta:parameterDelta(0),
     neuralTrainingExamplesAddedThisCycle:0,specialistTrainingDocumentsUsedThisCycle:0
-  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
     statisticalRecordsAddedThisCycle:120,statisticalParameterDelta:undefined
