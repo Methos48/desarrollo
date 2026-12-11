@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 156-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 159-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -79,7 +79,7 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
  }
 });
 
-test("the closed training registry contains only the exact 156 owner-authorized sources", async () => {
+test("the closed training registry contains only the exact 159 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -94,7 +94,7 @@ test("the closed training registry contains only the exact 156 owner-authorized 
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))].sort(), [...expected].sort());
-  assert.equal(registry.sources.length, 156);
+  assert.equal(registry.sources.length, 159);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 102);
@@ -102,6 +102,23 @@ test("the closed training registry contains only the exact 156 owner-authorized 
   assert.equal(types["commons-public-domain-scan"], 1);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["librivox-indonesia-metadata"], 1);
+  assert.equal(types["macocu-parallel-sentence-tsv"], 3);
+  const macocu = registry.sources.filter(item => item.sourceType === "macocu-parallel-sentence-tsv");
+  assert.deepEqual(macocu.map(item => item.languageBase).sort(), ["el","tr","uk"]);
+  for (const source of macocu) {
+    assert.equal(source.workLicense, "CC0-1.0");
+    assert.equal(source.collectionLicense, "CC0-1.0");
+    assert.equal(source.cc0Verified, true);
+    assert.equal(source.rightsJurisdiction, "Worldwide");
+    assert.match(source.sourceUrl, /^https:\/\/www\.clarin\.si\/repository\/xmlui\/bitstream\/handle\/11356\//u);
+    assert.equal(source.licenseProofUrl, source.sourceProofUrl);
+    assert.equal(source.sourceProofUrl, source.rightsProofUrl);
+    assert.match(source.expectedMd5, /^[a-f0-9]{32}$/u);
+    assert.equal(source.minimumBicleanerAiScore, 0.85);
+    assert.equal(source.minimumBifixerScore, 0.80);
+    assert.equal(source.minimumBleualignScore, 0.70);
+  }
+
   const librivox = registry.sources.filter(item => item.sourceType === "librivox-indonesia-metadata");
   assert.equal(librivox.length, 1);
   assert.equal(librivox[0].languageBase, "id");
