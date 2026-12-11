@@ -24,15 +24,66 @@ function compatibleNeural(before,after) {
     JSON.stringify(before.vocabulary)===JSON.stringify(after.vocabulary)&&NEURAL_TENSORS.every(key=>
       Array.isArray(before[key])&&Array.isArray(after[key])&&before[key].length===after[key].length));
 }
-function validSnapshot(snapshot,tags) {
-  return Boolean(snapshot&&snapshot.method==="pre-post-sgd-tensor-snapshot"&&
-    Number.isSafeInteger(snapshot.parameterCount)&&snapshot.parameterCount>0&&
-    Number.isSafeInteger(snapshot.changedParameterCount)&&snapshot.changedParameterCount>=0&&
-    snapshot.changedParameterCount<=snapshot.parameterCount&&Array.isArray(snapshot.perTensor)&&
-    snapshot.perTensor.length===NEURAL_TENSORS.length&&Array.isArray(snapshot.perLanguage)&&
-    snapshot.perLanguage.length===tags.length&&snapshot.perLanguage.every(row=>row&&tags.includes(row.languageTag)&&
-      Number.isSafeInteger(row.parameterCount)&&Number.isSafeInteger(row.changedParameterCount)&&
-      row.changedParameterCount>=0&&row.changedParameterCount<=row.parameterCount));
+function approximatelyEqual(a,b) {
+  return Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(a),Math.abs(b));
+}
+function validDeltaRow(row,includeMaximum=false) {
+  return Boolean(row&&Number.isSafeInteger(row.parameterCount)&&row.parameterCount>0&&
+    Number.isSafeInteger(row.changedParameterCount)&&row.changedParameterCount>=0&&
+    row.changedParameterCount<=row.parameterCount&&
+    Number.isFinite(row.totalAbsoluteDelta)&&row.totalAbsoluteDelta>=0&&
+    Number.isFinite(row.l2Delta)&&row.l2Delta>=0&&
+    (!includeMaximum||(Number.isFinite(row.maxAbsoluteDelta)&&row.maxAbsoluteDelta>=0))&&
+    (row.changedParameterCount===0
+      ?row.totalAbsoluteDelta===0&&row.l2Delta===0&&(!includeMaximum||row.maxAbsoluteDelta===0)
+      :row.totalAbsoluteDelta>0&&(!includeMaximum||row.maxAbsoluteDelta>0)));
+}
+function validSnapshot(snapshot,tags,embeddingSize) {
+  if(!snapshot||snapshot.method!=="pre-post-sgd-tensor-snapshot"||
+    !Array.isArray(tags)||tags.length!==30||new Set(tags).size!==30||
+    !Number.isSafeInteger(embeddingSize)||embeddingSize<1||
+    !Number.isSafeInteger(snapshot.parameterCount)||snapshot.parameterCount<1||
+    !Number.isSafeInteger(snapshot.changedParameterCount)||snapshot.changedParameterCount<0||
+    snapshot.changedParameterCount>snapshot.parameterCount||
+    !Number.isFinite(snapshot.totalAbsoluteDelta)||snapshot.totalAbsoluteDelta<0||
+    !Number.isFinite(snapshot.l2Delta)||snapshot.l2Delta<0||
+    !Array.isArray(snapshot.perTensor)||snapshot.perTensor.length!==NEURAL_TENSORS.length||
+    !Array.isArray(snapshot.perLanguage)||snapshot.perLanguage.length!==tags.length)return false;
+
+  const tensors=new Map();
+  for(const row of snapshot.perTensor){
+    if(!validDeltaRow(row,true)||!NEURAL_TENSORS.includes(row.tensor)||tensors.has(row.tensor))return false;
+    tensors.set(row.tensor,row);
+  }
+  if(tensors.size!==NEURAL_TENSORS.length||NEURAL_TENSORS.some(name=>!tensors.has(name)))return false;
+
+  const languageRows=new Map();
+  for(const row of snapshot.perLanguage){
+    if(!validDeltaRow(row)||!tags.includes(row.languageTag)||languageRows.has(row.languageTag)||
+      row.parameterCount!==embeddingSize)return false;
+    languageRows.set(row.languageTag,row);
+  }
+  if(languageRows.size!==tags.length||tags.some(tag=>!languageRows.has(tag)))return false;
+
+  const tensorRows=[...tensors.values()];
+  const languageEmbedding=tensors.get("languageEmbeddings");
+  const totalParameters=total(tensorRows,"parameterCount");
+  const totalChanges=total(tensorRows,"changedParameterCount");
+  const totalAbsoluteDelta=total(tensorRows,"totalAbsoluteDelta");
+  const totalSquaredDelta=tensorRows.reduce((sum,row)=>sum+row.l2Delta*row.l2Delta,0);
+  const languageParameters=total(snapshot.perLanguage,"parameterCount");
+  const languageChanges=total(snapshot.perLanguage,"changedParameterCount");
+  const languageAbsoluteDelta=total(snapshot.perLanguage,"totalAbsoluteDelta");
+  const languageSquaredDelta=snapshot.perLanguage.reduce((sum,row)=>sum+row.l2Delta*row.l2Delta,0);
+
+  return totalParameters===snapshot.parameterCount&&
+    totalChanges===snapshot.changedParameterCount&&
+    approximatelyEqual(totalAbsoluteDelta,snapshot.totalAbsoluteDelta)&&
+    approximatelyEqual(Math.sqrt(totalSquaredDelta),snapshot.l2Delta)&&
+    languageParameters===languageEmbedding.parameterCount&&
+    languageChanges===languageEmbedding.changedParameterCount&&
+    approximatelyEqual(languageAbsoluteDelta,languageEmbedding.totalAbsoluteDelta)&&
+    approximatelyEqual(Math.sqrt(languageSquaredDelta),languageEmbedding.l2Delta);
 }
 export function measureRuntime30NeuralParameterDelta(baseline,candidate) {
   if(!candidate||!Array.isArray(candidate.languageTags)||candidate.languageTags.length!==30) invalid("Neural measurement requires all 30 base languages.");
@@ -58,7 +109,7 @@ export function measureRuntime30NeuralParameterDelta(baseline,candidate) {
     });
   }
   const snapshot=candidate.training?.parameterUpdateSummary;
-  if(!validSnapshot(snapshot,candidate.languageTags)){
+  if(!validSnapshot(snapshot,candidate.languageTags,candidate.embeddingSize)){
     return Object.freeze({engine:"neural",status:"unverifiable",comparisonBasis:"no-compatible-baseline-or-valid-optimizer-snapshot",
       baselineComparable:false,parameterCount:0,changedParameterCount:0,unchangedParameterCount:0,totalAbsoluteDelta:0,l2Delta:0,
       changedLanguageCount:0,changedLanguageTags:Object.freeze([]),perTensor:Object.freeze([]),perLanguage:Object.freeze([])});
