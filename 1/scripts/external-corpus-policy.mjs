@@ -19,7 +19,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     languageBase:"tr",sourceCommit:"MaCoCu-tr-en-2.0",
     title:"Turkish-English parallel corpus MaCoCu-tr-en 2.0",
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1816/MaCoCu-tr-en.sent.txt.gz?isAllowed=y&sequence=2",
-    proofUrl:"https://hdl.handle.net/11356/1816",
+    proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1816",
     path:"MaCoCu-tr-en.sent.txt.gz",
     expectedMd5:"49c056b3f4ffe58ed73607ec2c625d18",
     expectedEntries:1646739,maxCompressedBytes:700*1024*1024,maxUncompressedBytes:6*1024*1024*1024
@@ -28,7 +28,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     languageBase:"el",sourceCommit:"MaCoCu-el-en-1.0",
     title:"Greek-English parallel corpus MaCoCu-el-en 1.0",
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1856/MaCoCu-el-en.sent.txt.gz?isAllowed=y&sequence=2",
-    proofUrl:"https://hdl.handle.net/11356/1856",
+    proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1856",
     path:"MaCoCu-el-en.sent.txt.gz",
     expectedMd5:"2cd7050850215201ac98bb473cac05d3",
     expectedEntries:3583974,maxCompressedBytes:1400*1024*1024,maxUncompressedBytes:10*1024*1024*1024
@@ -37,7 +37,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     languageBase:"uk",sourceCommit:"MaCoCu-uk-en-1.0",
     title:"Ukrainian-English parallel corpus MaCoCu-uk-en 1.0",
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1858/MaCoCu-uk-en.sent.txt.gz?isAllowed=y&sequence=2",
-    proofUrl:"https://hdl.handle.net/11356/1858",
+    proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1858",
     path:"MaCoCu-uk-en.sent.txt.gz",
     expectedMd5:"2805b1b528caf35e360577319e4eb8b2",
     expectedEntries:6406287,maxCompressedBytes:2500*1024*1024,maxUncompressedBytes:18*1024*1024*1024
