@@ -27,3 +27,16 @@ El ciclo exitoso del 11-12-2026 registró 156 fuentes validadas en los 30 idioma
 ## Estado de validación de esta modificación
 
 La implementación y sus pruebas se incorporan en main. El resultado de compilación, las pruebas de CI y el siguiente ciclo de entrenamiento se anotarán después de que GitHub Actions los ejecute. No se declara éxito de esta corrección antes de esos resultados.
+
+
+## Endurecimiento del snapshot pre/post-SGD — 2026-12-11
+
+El fallback de medición cuando no existe un checkpoint neuronal compatible ahora valida la consistencia interna completa del snapshot antes de usarlo como evidencia:
+
+- los cinco tensores deben aparecer exactamente una vez, con nombres y dimensiones válidos;
+- los 30 tags deben ser únicos y estar representados exactamente una vez;
+- los contadores, normas y magnitudes deben ser finitos, no negativos y coherentes con la existencia de cambios reales;
+- los totales de parámetros/cambios deben coincidir con la suma de los tensores;
+- las 30 filas por idioma deben reconciliar exactamente con el tensor languageEmbeddings.
+
+Un snapshot duplicado, incompleto, con sumas discordantes o con contadores positivos pero deltas numéricos nulos se clasifica como unverifiable; no puede satisfacer la puerta de aprendizaje. Se añadieron pruebas negativas específicas para estas manipulaciones. Commits: 265cc763626c462bd6c0a23482e1e849eec68910 (validador), f7d30851b445090343fe7260cf9a718b8a463307 (pruebas). La validación CI y el ciclo de reentrenamiento disparado por el marcador deben confirmarse antes de aceptar el resultado.
