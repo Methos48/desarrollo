@@ -820,9 +820,13 @@ export interface Runtime30NeuralEvaluationReport {
   /** Base languages absent from this evaluation batch; never infer coverage from a partial average. */
   readonly missingLanguages: readonly string[];
   readonly completeLanguageCoverage: boolean;
+  readonly evaluationVocabularySize: number;
+  readonly evaluationTask: "checkpoint-vocabulary" | "shared-vocabulary-intersection";
+  readonly excludedTargetExamples: number;
   readonly perLanguage: readonly {
     readonly languageTag: string;
     readonly examples: number;
+    readonly excludedTargetExamples: number;
     readonly meanNegativeLogLikelihood: number;
     readonly nextCodePointTop1Accuracy: number;
   }[];
@@ -862,6 +866,13 @@ export interface Runtime30NeuralEvaluationOptions {
   readonly authorizedEvaluationSourceIds?: ReadonlySet<string>;
   /** Require evaluation sources to be disjoint from every checkpoint training source. */
   readonly requireDisjointSources?: boolean;
+  /**
+   * Optional common output inventory for a valid pre/post comparison.
+   * Every checkpoint must contain every listed token. Targets outside this
+   * intersection are excluded rather than being silently mapped to different
+   * model-specific <unk> classes.
+   */
+  readonly comparisonVocabulary?: readonly string[];
 }
 
 function resolveEvaluationSourceIds(
@@ -980,15 +991,30 @@ export function evaluateRuntime30NeuralModel(
   const vocabulary=new Map(checkpoint.vocabulary.map((point,index)=>[point,index]));
   const languageIndexByTag=new Map(checkpoint.languageTags.map((tag,index)=>[tag,index]));
   const unknownIndex=checkpoint.vocabulary.length-1;
+  const comparisonVocabulary=options.comparisonVocabulary;
+  if(comparisonVocabulary!==undefined&&(
+    !Array.isArray(comparisonVocabulary)||comparisonVocabulary.length<2||
+    comparisonVocabulary[comparisonVocabulary.length-1]!=="<unk>"||
+    new Set(comparisonVocabulary).size!==comparisonVocabulary.length||
+    comparisonVocabulary.some((point,index)=>typeof point!=="string"||
+      (point!=="<unk>"&&(Array.from(point).length!==1||!vocabulary.has(point)))||
+      (point==="<unk>"&&index!==comparisonVocabulary.length-1))
+  )){
+    throw new Error("Comparison vocabulary must be a unique checkpoint-supported code-point inventory ending in <unk>.");
+  }
+  const evaluationVocabulary=comparisonVocabulary??checkpoint.vocabulary;
+  const evaluationVocabularyIndex=new Map(evaluationVocabulary.map((point,index)=>[point,index]));
+  const evaluationCheckpointTokenIndices=evaluationVocabulary.map(point=>vocabulary.get(point)??unknownIndex);
   const embeddingSize=checkpoint.embeddingSize;
-  const vocabularySize=checkpoint.vocabulary.length;
+  const vocabularySize=evaluationVocabulary.length;
+  const sharedVocabulary=comparisonVocabulary!==undefined;
   // Reuse scratch storage across every held-out position. The prior implementation
   // allocated a context slice, hidden vector and full-vocabulary logits vector per
   // character; long multi-language evaluations caused avoidable allocation/GC churn.
   // Every entry is overwritten before use, so this does not couple examples.
   const hidden=new Float64Array(embeddingSize);
   const logits=new Float64Array(vocabularySize);
-  const perLanguage=new Map<string,{examples:number;loss:number;correct:number}>();
+  const perLanguage=new Map<string,{examples:number;loss:number;correct:number;excludedTargetExamples:number}>();
   for(const document of documents){
     if (!document || typeof document.sourceId !== "string" || document.sourceId.trim().length === 0 ||
         typeof document.languageTag !== "string" || typeof document.text !== "string" || document.text.length === 0) {
@@ -1000,7 +1026,7 @@ export function evaluateRuntime30NeuralModel(
     evaluationSources.add(document.sourceId);
     const points=Array.from(normalizeUnicodeCanonical(document.text));
     if(points.length<2)continue;
-    const metrics=perLanguage.get(document.languageTag)??{examples:0,loss:0,correct:0};
+    const metrics=perLanguage.get(document.languageTag)??{examples:0,loss:0,correct:0,excludedTargetExamples:0};
     const languageOffset=languageIndex*embeddingSize;
     for(let position=1;position<points.length;position++){
       const contextStart=Math.max(0,position-checkpoint.contextWindowSize);
@@ -1010,18 +1036,29 @@ export function evaluateRuntime30NeuralModel(
         let activation=checkpoint.languageEmbeddings[languageOffset+dimension]??0;
         for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
           const point=points[contextStart+contextIndex]??"";
-          const input=vocabulary.get(point)??unknownIndex;
+          const input=sharedVocabulary
+            ?(evaluationVocabularyIndex.has(point)?(vocabulary.get(point)??unknownIndex):unknownIndex)
+            :(vocabulary.get(point)??unknownIndex);
           const distance=contextLength-1-contextIndex;
           activation+=((checkpoint.embeddings[input*embeddingSize+dimension]??0)+
             (checkpoint.positionEmbeddings[distance*embeddingSize+dimension]??0))*contextScale;
         }
         hidden[dimension]=Math.tanh(activation);
       }
+      const targetPoint=points[position]??"";
+      const targetIndex=sharedVocabulary
+        ?evaluationVocabularyIndex.get(targetPoint)
+        :(evaluationVocabularyIndex.get(targetPoint)??unknownIndex);
+      if(targetIndex===undefined){
+        metrics.excludedTargetExamples++;
+        continue;
+      }
       let maximum=Number.NEGATIVE_INFINITY,bestIndex=0;
       for(let token=0;token<vocabularySize;token++){
-        let value=checkpoint.outputBias[token]??0;
+        const checkpointToken=evaluationCheckpointTokenIndices[token]??unknownIndex;
+        let value=checkpoint.outputBias[checkpointToken]??0;
         for(let dimension=0;dimension<embeddingSize;dimension++)
-          value+=(checkpoint.outputWeights[token*embeddingSize+dimension]??0)*(hidden[dimension]??0);
+          value+=(checkpoint.outputWeights[checkpointToken*embeddingSize+dimension]??0)*(hidden[dimension]??0);
         logits[token]=value;
         if(value>maximum){maximum=value;bestIndex=token;}
       }
@@ -1031,23 +1068,23 @@ export function evaluateRuntime30NeuralModel(
         logits[token]=probability;
         denominator+=probability;
       }
-      const target=vocabulary.get(points[position]??"")??unknownIndex;
-      metrics.loss-=Math.log(Math.max(Number.EPSILON,(logits[target]??0)/denominator));
-      if(bestIndex===target)metrics.correct++;
+      metrics.loss-=Math.log(Math.max(Number.EPSILON,(logits[targetIndex]??0)/denominator));
+      if(bestIndex===targetIndex)metrics.correct++;
       metrics.examples++;
     }
     perLanguage.set(document.languageTag,metrics);
   }
   const rows=[...perLanguage.entries()].sort(([a],[b])=>compareOrdinal(a,b)).map(([languageTag,metrics])=>({
-    languageTag,examples:metrics.examples,
-    meanNegativeLogLikelihood:metrics.loss/Math.max(1,metrics.examples),
-    nextCodePointTop1Accuracy:metrics.correct/Math.max(1,metrics.examples),
+    languageTag,examples:metrics.examples,excludedTargetExamples:metrics.excludedTargetExamples,
+    meanNegativeLogLikelihood:metrics.examples>0?metrics.loss/metrics.examples:0,
+    nextCodePointTop1Accuracy:metrics.examples>0?metrics.correct/metrics.examples:0,
   }));
   const examples=rows.reduce((sum,row)=>sum+row.examples,0);
+  const excludedTargetExamples=rows.reduce((sum,row)=>sum+row.excludedTargetExamples,0);
   const totalLoss=rows.reduce((sum,row)=>sum+row.meanNegativeLogLikelihood*row.examples,0);
   const totalCorrect=rows.reduce((sum,row)=>sum+row.nextCodePointTop1Accuracy*row.examples,0);
   if(examples===0)throw new Error("Neural holdout evaluation requires at least one next-code-point example.");
-  const evaluatedLanguages=new Set(rows.map(row=>row.languageTag));
+  const evaluatedLanguages=new Set(rows.filter(row=>row.examples>0).map(row=>row.languageTag));
   const missingLanguages=LANGUAGE_CATALOG.map(language=>language.tag).filter(languageTag=>!evaluatedLanguages.has(languageTag)).sort(compareOrdinal);
   return Object.freeze({
     examples,meanNegativeLogLikelihood:totalLoss/examples,
@@ -1056,9 +1093,12 @@ export function evaluateRuntime30NeuralModel(
       ? "same-source-internal" : "independent-sources",
     trainingSourceOverlapCount: [...evaluationSources].filter(sourceId => trainingSources.has(sourceId)).length,
     evaluationSourceCount: evaluationSources.size,
-    languagesEvaluated:rows.length,
+    languagesEvaluated:evaluatedLanguages.size,
     missingLanguages:Object.freeze(missingLanguages),
     completeLanguageCoverage:missingLanguages.length===0,
+    evaluationVocabularySize:vocabularySize,
+    evaluationTask:sharedVocabulary?"shared-vocabulary-intersection":"checkpoint-vocabulary",
+    excludedTargetExamples,
     perLanguage:Object.freeze(rows),
   });
 }

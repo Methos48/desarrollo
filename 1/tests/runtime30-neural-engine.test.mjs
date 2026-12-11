@@ -203,6 +203,45 @@ test("permits exact full-parameter source replay for epoch selection without dup
  }),/exact complete source set and manifest/u);
 });
 
+
+test("compares checkpoints with different output vocabularies on the exact same shared character inventory",()=>{
+  const baseline=trainRuntime30NeuralModel(docs,{...options,epochs:1,maxVocabulary:16});
+  const candidate=trainRuntime30NeuralModel(docs,{...options,epochs:1,maxVocabulary:64});
+  assert.notEqual(baseline.vocabulary.length,candidate.vocabulary.length,
+    "fixture must have different model output vocabularies");
+  const candidateTokens=new Set(candidate.vocabulary);
+  const shared=baseline.vocabulary.filter(token=>token!=="<unk>"&&candidateTokens.has(token)).sort();
+  shared.push("<unk>");
+  const holdout=[
+    {sourceId:"shared-holdout-en",languageTag:"en",text:"the cat sleeps 🧠"},
+    {sourceId:"shared-holdout-es",languageTag:"es",text:"el gato duerme 🧠"},
+  ];
+  const evaluationSourceIds=new Set(holdout.map(item=>item.sourceId));
+  const before=evaluateRuntime30NeuralModel(baseline,holdout,{
+    authorizedEvaluationSourceIds:evaluationSourceIds,requireDisjointSources:true,
+    comparisonVocabulary:shared
+  });
+  const after=evaluateRuntime30NeuralModel(candidate,holdout,{
+    authorizedEvaluationSourceIds:evaluationSourceIds,requireDisjointSources:true,
+    comparisonVocabulary:shared
+  });
+  assert.equal(before.evaluationTask,"shared-vocabulary-intersection");
+  assert.equal(after.evaluationTask,"shared-vocabulary-intersection");
+  assert.equal(before.evaluationVocabularySize,shared.length);
+  assert.equal(after.evaluationVocabularySize,shared.length);
+  assert.equal(before.examples,after.examples,
+    "both models must be scored on the same target positions");
+  assert.equal(before.excludedTargetExamples,after.excludedTargetExamples);
+  assert.ok(before.excludedTargetExamples>0,
+    "characters outside the shared inventory must be reported rather than mapped to model-specific unknown classes");
+  assert.equal(before.perLanguage.length,after.perLanguage.length);
+  assert.ok(before.perLanguage.every((row,index)=>row.examples===after.perLanguage[index]?.examples));
+  assert.throws(()=>evaluateRuntime30NeuralModel(baseline,holdout,{
+    authorizedEvaluationSourceIds:evaluationSourceIds,requireDisjointSources:true,
+    comparisonVocabulary:["not-in-vocabulary","<unk>"]
+  }),/checkpoint-supported code-point inventory/);
+});
+
 test("trains a deterministic own neural checkpoint and lowers its training loss", () => {
   const first = trainRuntime30NeuralModel(docs, options);
   const second = trainRuntime30NeuralModel(docs, options);

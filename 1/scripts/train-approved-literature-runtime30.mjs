@@ -1562,6 +1562,7 @@ const neuralTrainingExamplesByLanguage=new Map();
   const comparableHoldoutBudget=resolveRuntime30NeuralPrePostHoldoutBudget(neuralIndependentHoldoutBudget);
   const comparableHoldout=capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,comparableHoldoutBudget);
   let neuralBaseline=null,neuralBaselineUnavailableReason=null;
+  let sharedComparisonVocabulary=null;
   if(!baselineNeuralCheckpoint)neuralBaselineUnavailableReason="no-previous-compatible-neural-checkpoint";
   else{
    const baselineSources=new Set(baselineNeuralCheckpoint.sourceIds);
@@ -1569,10 +1570,28 @@ const neuralTrainingExamplesByLanguage=new Map();
    const missingTags=[...new Set(comparableHoldout.documents.map(document=>document.languageTag))].filter(tag=>!baselineNeuralCheckpoint.languageTags.includes(tag));
    if(overlap.length>0)neuralBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
    else if(missingTags.length>0)neuralBaselineUnavailableReason="previous-checkpoint-missing-holdout-language";
-   else neuralBaseline=evaluateRuntime30NeuralModel(baselineNeuralCheckpoint,comparableHoldout.documents,{authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),requireDisjointSources:true});
+   else{
+    const candidateVocabulary=new Set(neuralCheckpoint.vocabulary);
+    const common=baselineNeuralCheckpoint.vocabulary
+     .filter(token=>token!=="<unk>"&&candidateVocabulary.has(token))
+     .sort((left,right)=>left<right?-1:left>right?1:0);
+    if(common.length<64)neuralBaselineUnavailableReason="insufficient-shared-output-vocabulary";
+    else{
+     common.push("<unk>");
+     sharedComparisonVocabulary=Object.freeze(common);
+     neuralBaseline=evaluateRuntime30NeuralModel(baselineNeuralCheckpoint,comparableHoldout.documents,{
+      authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
+      requireDisjointSources:true,comparisonVocabulary:sharedComparisonVocabulary
+     });
+    }
+   }
   }
-  let neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),requireDisjointSources:true});
-  const neuralPerLanguageRows=evaluation=>evaluation?.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy}))??[];
+  let neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{
+   authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
+   requireDisjointSources:true,
+   ...(sharedComparisonVocabulary?{comparisonVocabulary:sharedComparisonVocabulary}:{})
+  });
+  const neuralPerLanguageRows=evaluation=>evaluation?.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy,examples:row.examples,excludedTargetExamples:row.excludedTargetExamples}))??[];
   neuralIndependentHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
   neuralIndependentHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
   if(neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount!==0||neuralIndependentHoldoutEvaluation.holdoutScope!=="independent-sources")
@@ -1590,8 +1609,13 @@ const neuralTrainingExamplesByLanguage=new Map();
    status:neuralBaseline?"comparable":"after-only",
    languagesCompared:neuralBaseline?Math.min(neuralBaseline.languagesEvaluated,neuralComparableAfter.languagesEvaluated):0,
    completeLanguageCoverage:neuralBaseline!==null&&neuralBaseline.languagesEvaluated===30&&neuralComparableAfter.languagesEvaluated===30,
-   scope:"same deterministic subset of current complete-work holdout; next-codepoint prediction only",
-   codePointsCompared:comparableHoldout.codePointsUsed,baselineUnavailableReason:neuralBaselineUnavailableReason,
+   scope:sharedComparisonVocabulary
+    ?"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only"
+    :"same independent works; checkpoint-specific vocabulary (not directly comparable)",
+   codePointsCompared:comparableHoldout.codePointsUsed,
+   sharedVocabularySize:sharedComparisonVocabulary?.length??null,
+   excludedTargetsOutsideSharedVocabulary:neuralBaseline?.excludedTargetExamples??null,
+   baselineUnavailableReason:neuralBaselineUnavailableReason,
    before:neuralBaseline?Object.freeze({examples:neuralBaseline.examples,meanNegativeLogLikelihood:neuralBaseline.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralBaseline.nextCodePointTop1Accuracy,languagesEvaluated:neuralBaseline.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralBaseline))}):null,
    after:Object.freeze({examples:neuralComparableAfter.examples,meanNegativeLogLikelihood:neuralComparableAfter.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralComparableAfter.nextCodePointTop1Accuracy,languagesEvaluated:neuralComparableAfter.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralComparableAfter))}),
    comparisons:neuralBaseline?Object.freeze({
