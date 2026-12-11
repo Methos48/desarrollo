@@ -85,6 +85,45 @@ export function auditRuntime30MaCoCuRecordCount(parsedRows, malformedRowsQuarant
   });
 }
 
+/**
+ * MaCoCu's owner-pinned expectedEntries value describes data lines in the
+ * downloaded TSV, not logical TSV records. A quoted text field may span
+ * physical lines; these must remain part of one training record while still
+ * contributing to the source-file line-count integrity check.
+ */
+export function auditRuntime30MaCoCuPhysicalLineCount(
+  parsedRows,
+  malformedRowsQuarantined,
+  quotedLineBreaks,
+  blankPhysicalRowsSkipped,
+  expectedEntries
+) {
+  if (!Number.isSafeInteger(parsedRows) || parsedRows < 0 ||
+      !Number.isSafeInteger(malformedRowsQuarantined) || malformedRowsQuarantined < 0 ||
+      !Number.isSafeInteger(quotedLineBreaks) || quotedLineBreaks < 0 ||
+      !Number.isSafeInteger(blankPhysicalRowsSkipped) || blankPhysicalRowsSkipped < 0 ||
+      !Number.isSafeInteger(expectedEntries) || expectedEntries < 1) {
+    fail(
+      "MaCoCu physical-line audit requires non-negative parser counts and a positive owner-pinned expectedEntries value.",
+      "SOURCE_ARGUMENT_INVALID"
+    );
+  }
+  const verifiedSourceRowCount = parsedRows + malformedRowsQuarantined;
+  const verifiedPhysicalDataLineCount =
+    verifiedSourceRowCount + quotedLineBreaks + blankPhysicalRowsSkipped;
+  return Object.freeze({
+    parsedRows,
+    malformedRowsQuarantined,
+    verifiedSourceRowCount,
+    quotedLineBreaks,
+    blankPhysicalRowsSkipped,
+    verifiedPhysicalDataLineCount,
+    expectedEntries,
+    difference: verifiedPhysicalDataLineCount - expectedEntries,
+    matches: verifiedPhysicalDataLineCount === expectedEntries
+  });
+}
+
 function siteKeyFromHost(hostname) {
   const labels=String(hostname??"").toLowerCase().replace(/\.$/u,"").replace(/^www\./u,"").split(".").filter(Boolean);
   if(labels.length<2)return "";
@@ -174,6 +213,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   let recordSeparatorsLF = 0;
   let recordSeparatorsCROnly = 0;
   let quotedNewlineCharacters = 0;
+  let quotedLineBreaks = 0;
+  let quotedSkipLFAfterCR = false;
   let skipLFAfterCR = false;
   let pendingCRWasBlank = false;
   let trailingRecordWithoutSeparator = false;
@@ -262,6 +303,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       if (inQuotes) {
         if (quotePending) {
           quotePending = false;
+          quotedSkipLFAfterCR = false;
           if (character === "\"") {
             field += "\"";
             continue;
@@ -269,10 +311,20 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
           inQuotes = false;
           afterQuote = true;
         } else if (character === "\"") {
+          quotedSkipLFAfterCR = false;
           quotePending = true;
           continue;
         } else {
           if (character === "\r" || character === "\n") quotedNewlineCharacters++;
+          if (character === "\r") {
+            quotedLineBreaks++;
+            quotedSkipLFAfterCR = true;
+          } else if (character === "\n") {
+            if (!quotedSkipLFAfterCR) quotedLineBreaks++;
+            quotedSkipLFAfterCR = false;
+          } else {
+            quotedSkipLFAfterCR = false;
+          }
           field += character;
           if (field.length > MAX_RECORD_CHARS) {
             markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
@@ -390,6 +442,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
         total:recordSeparatorsCRLF + recordSeparatorsLF + recordSeparatorsCROnly
       }),
       quotedNewlineCharacters,
+      quotedLineBreaks,
       trailingRecordWithoutSeparator,
       parseErrorCode:parseError?.code ?? null
     }));
@@ -830,28 +883,35 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         malformedRowsQuarantined,
         source.expectedEntries
       );
+      const physicalLineCountAudit = auditRuntime30MaCoCuPhysicalLineCount(
+        recordCountAudit.parsedRows,
+        recordCountAudit.malformedRowsQuarantined,
+        parserStatistics?.quotedLineBreaks ?? -1,
+        parserStatistics?.blankPhysicalRowsSkipped ?? -1,
+        source.expectedEntries
+      );
       deps.onProgress?.(Object.freeze({
         event:"macocu-record-count-audited",
         sourceId:source.sourceId,
         ...recordCountAudit,
-        blankPhysicalRowsSkipped:parserStatistics?.blankPhysicalRowsSkipped ?? null,
-        physicalRowsIncludingBlankLines:recordCountAudit.verifiedSourceRowCount +
-          (parserStatistics?.blankPhysicalRowsSkipped ?? 0),
-        physicalRowsIncludingBlankLinesMatchOfficial:parserStatistics !== null &&
-          recordCountAudit.verifiedSourceRowCount + parserStatistics.blankPhysicalRowsSkipped === source.expectedEntries,
+        ...physicalLineCountAudit,
+        physicalRowsIncludingBlankLines:physicalLineCountAudit.verifiedPhysicalDataLineCount,
+        physicalRowsIncludingBlankLinesMatchOfficial:physicalLineCountAudit.matches,
         recordSeparators:parserStatistics?.recordSeparators ?? null,
         quotedNewlineCharacters:parserStatistics?.quotedNewlineCharacters ?? null
       }));
       const verifiedSourceRowCount = recordCountAudit.verifiedSourceRowCount;
-      if (!recordCountAudit.matches) {
+      if (!physicalLineCountAudit.matches) {
         fail(
-          "MaCoCu record-count mismatch for " + source.sourceId +
-          ": parsed=" + recordCountAudit.parsedRows +
-          ", quarantined=" + recordCountAudit.malformedRowsQuarantined +
-          ", observedTotal=" + recordCountAudit.verifiedSourceRowCount +
-          ", ownerPinnedExpected=" + recordCountAudit.expectedEntries +
-          ", difference=" + recordCountAudit.difference + ".",
-          "SOURCE_RECORD_COUNT_MISMATCH"
+          "MaCoCu physical-line-count mismatch for " + source.sourceId +
+          ": parsed=" + physicalLineCountAudit.parsedRows +
+          ", quarantined=" + physicalLineCountAudit.malformedRowsQuarantined +
+          ", quotedLineBreaks=" + physicalLineCountAudit.quotedLineBreaks +
+          ", blankPhysicalRowsSkipped=" + physicalLineCountAudit.blankPhysicalRowsSkipped +
+          ", observedPhysicalDataLines=" + physicalLineCountAudit.verifiedPhysicalDataLineCount +
+          ", ownerPinnedExpected=" + physicalLineCountAudit.expectedEntries +
+          ", difference=" + physicalLineCountAudit.difference + ".",
+          "SOURCE_PHYSICAL_LINE_COUNT_MISMATCH"
         );
       }
       if (selection.sampledCodePoints < MIN_ACCEPTED_SAMPLE_CODE_POINTS) {

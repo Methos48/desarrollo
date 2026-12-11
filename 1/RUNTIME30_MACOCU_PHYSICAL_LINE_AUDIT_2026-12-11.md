@@ -1,0 +1,82 @@
+# RUNTIME-30 — auditoría de líneas físicas de MaCoCu (2026-12-11)
+
+## Incidente y evidencia
+
+El workflow privado de adquisición/entrenamiento `48799594987` falló en el commit
+`e108a5b7b63b1260db266737a7dfabeaeb025593`. La verificación técnica independiente
+`48799594974` terminó correctamente. El job fallido llegó hasta la adquisición
+de las fuentes MaCoCu; compilación, regresiones de motores, controles de privacidad
+y ciclo de checkpoint cifrado habían pasado.
+
+Para la fuente turca fijada `macocu-tr-en-20`, el log informó:
+
+| Medida | Valor |
+|---|---:|
+| Total de líneas de datos fijado en el registro | 1.646.739 |
+| Registros TSV lógicos observados (incluye filas en cuarentena) | 1.626.527 |
+| Registros válidos | 1.625.378 |
+| Filas mal formadas excluidas | 1.149 |
+| Saltos de línea dentro de campos entrecomillados | 20.212 |
+| Líneas físicas en campos entrecomillados reconocidas por el parser | 20.212 |
+| Separadores fuera de campos entrecomillados | 1.626.528 (incluye cabecera) |
+
+La descarga turca superó la comprobación MD5 fijada antes del fallo de conteo.
+La diferencia exacta entre el total lógico y el total fijado era 20.212, igual
+al número de saltos de línea encontrados dentro de campos entrecomillados.
+La puerta anterior confundía registros TSV con líneas físicas.
+
+La fuente griega `macocu-el-en-10` tuvo un problema distinto: su checksum MD5
+observado no coincidió con el checksum autorizado después de un error de lectura
+del stream. No se aceptó esa descarga. Requiere reintentar la misma URL fijada y
+volver a validar el MD5; esta corrección de conteo no altera ese requisito.
+
+## Corrección aplicada
+
+Se separaron dos magnitudes que no deben confundirse:
+
+1. **Registros lógicos:** registros parseados más registros mal formados puestos
+   en cuarentena. Esta cifra gobierna la selección de ejemplos y la calidad.
+2. **Líneas físicas de datos:** registros lógicos más los saltos de línea
+   contenidos dentro de campos entrecomillados y las filas físicas vacías
+   identificadas por el parser. Esta cifra se compara con el total fijado por
+   la fuente.
+
+El parser sigue conservando los saltos de línea dentro del texto; no divide un
+campo válido en ejemplos adicionales. El parser cuenta CRLF como un salto físico,
+aunque contenga dos caracteres, y LF o CR aislados como uno. La aceptación aún
+requiere checksum exacto, cabecera de 28 columnas, anchura estricta, límite de
+cuarentena, filtros de calidad/idioma/PII/dirección y mínimo de muestra. No se
+rellena, recorta ni realinea ninguna fila mal formada.
+
+## Pruebas añadidas
+
+- Un campo entrecomillado con CRLF incrementa dos caracteres de nueva línea pero
+  exactamente un salto físico.
+- El auditor de líneas reconcilia ejemplos lógicos, filas en cuarentena,
+  saltos citados y filas vacías sin aumentar el número de ejemplos.
+- El auditor rechaza conteos físicos que no coinciden con el total fijado y
+  argumentos inválidos.
+- Se conserva la prueba existente del auditor de registros lógicos.
+
+## Alcance
+
+Este cambio corrige el criterio de integridad de líneas para la fuente MaCoCu;
+no equivale a corpus adquirido/aceptado ni a aprendizaje nuevo. La fuente turca
+solo se puede marcar como aceptada si una nueva ejecución completa la descarga,
+MD5, filtros de calidad, selección, entrenamiento, evaluación antes/después y
+persistencia cifrada. La fuente griega solo puede aceptarse tras superar su
+propio checksum. Ningún cambio de parámetros, mejora lingüística o porcentaje
+de aprendizaje se atribuye a esta corrección de parser.
+
+## Procedencia y licencia
+
+La allowlist local fija las identificaciones, URLs, hashes y pruebas CC0 de cada
+fuente. La fuente MaCoCu se distribuye bajo CC0-1.0 conforme a la prueba de
+derechos archivada junto a su entrada y el registro de CLARIN.SI. La corrección
+no cambia licencias ni amplía el alcance de las fuentes aprobadas.
+
+Referencias:
+- MaCoCu: https://macocu.eu/
+- Prueba CLARIN.SI para la fuente turca: https://www.clarin.si/repository/xmlui/handle/11356/1816
+- Workflow de entrenamiento fallido: https://github.com/Methos48/desarrollo/actions/runs/48799594987
+- Workflow de verificación técnica: https://github.com/Methos48/desarrollo/actions/runs/48799594974

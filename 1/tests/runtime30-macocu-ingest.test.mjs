@@ -7,6 +7,7 @@ import {
   evaluateRuntime30MaCoCuRow,
   verifyRuntime30MaCoCuRightsProof,
   auditRuntime30MaCoCuRecordCount,
+  auditRuntime30MaCoCuPhysicalLineCount,
   RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
   RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,
   RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
@@ -272,6 +273,7 @@ test("MaCoCu parser reports physical CRLF/LF/CR delimiters and blank rows withou
     blankPhysicalRowsSkipped:1,
     recordSeparators:{crlf:3,lf:1,crOnly:1,total:5},
     quotedNewlineCharacters:2,
+    quotedLineBreaks:1,
     trailingRecordWithoutSeparator:false,
     parseErrorCode:null
   });
@@ -358,6 +360,33 @@ test("MaCoCu record-count audit reconciles parsed rows and quarantined rows agai
   });
   assert.throws(()=>auditRuntime30MaCoCuRecordCount(-1,0,100),{code:"SOURCE_ARGUMENT_INVALID"});
   assert.throws(()=>auditRuntime30MaCoCuRecordCount(1,0,0),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("MaCoCu physical-line audit reconciles quoted multiline fields without inflating logical training rows",()=>{
+  assert.deepEqual(auditRuntime30MaCoCuPhysicalLineCount(3,0,1,0,4),{
+    parsedRows:3,
+    malformedRowsQuarantined:0,
+    verifiedSourceRowCount:3,
+    quotedLineBreaks:1,
+    blankPhysicalRowsSkipped:0,
+    verifiedPhysicalDataLineCount:4,
+    expectedEntries:4,
+    difference:0,
+    matches:true
+  });
+  assert.deepEqual(auditRuntime30MaCoCuPhysicalLineCount(3,1,1,2,7),{
+    parsedRows:3,
+    malformedRowsQuarantined:1,
+    verifiedSourceRowCount:4,
+    quotedLineBreaks:1,
+    blankPhysicalRowsSkipped:2,
+    verifiedPhysicalDataLineCount:7,
+    expectedEntries:7,
+    difference:0,
+    matches:true
+  });
+  assert.equal(auditRuntime30MaCoCuPhysicalLineCount(3,0,1,0,5).matches,false);
+  assert.throws(()=>auditRuntime30MaCoCuPhysicalLineCount(3,0,-1,0,3),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("MaCoCu quarantines isolated wrong-width rows of different sizes without repairing or selecting them",async()=>{
