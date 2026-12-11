@@ -116,6 +116,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   let quotePending = false;
   let afterQuote = false;
   let headerSeen = false;
+  let headerMatches = false;
   let totalRecords = 0;
 
   const finishField = () => {
@@ -130,12 +131,14 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
     }
     if (!headerSeen) {
       headerSeen = true;
-      if (row.some((value, index) => value !== MACOCU_COLUMNS[index])) {
-        fail("MaCoCu TSV header differs from the pinned 28-column schema.", "SOURCE_FORMAT_INVALID");
-      }
+      headerMatches = row.every((value, index) => value === MACOCU_COLUMNS[index]);
     } else {
       totalRecords++;
-      output.push(row);
+      // If the header is wrong, keep consuming and validating the complete
+      // stream without yielding any data. The caller can then compare the
+      // compressed-byte MD5 and distinguish a transient error page/mirror
+      // response from a genuinely changed, checksum-pinned corpus format.
+      if (headerMatches) output.push(row);
     }
     row = [];
   };
@@ -207,6 +210,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
     for (const record of output) yield record;
   }
   if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
+  if (!headerMatches) fail("MaCoCu TSV header differs from the pinned 28-column schema.", "SOURCE_FORMAT_INVALID");
   if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
 }
 
@@ -538,6 +542,35 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         await pipePromise;
       } catch (error) {
         await pipePromise.catch(() => {});
+        if (error?.code === "SOURCE_FORMAT_INVALID" &&
+            String(error?.message ?? "").includes("header differs from the pinned 28-column schema")) {
+          // The parser deliberately drains the whole decompressed stream on a
+          // header mismatch, so this digest covers the complete compressed
+          // response. Never accept a different byte sequence under the pinned
+          // source ID: retry the transport, then quarantine it if the mirror
+          // keeps returning bytes that do not match the rights-record MD5.
+          const observedMd5 = md5.digest("hex");
+          if (observedMd5 !== source.expectedMd5) {
+            lastError = Object.assign(
+              new Error("CLARIN.SI response bytes differ from the exact owner-pinned MaCoCu file checksum."),
+              { code:"SOURCE_NETWORK_RETRIES_EXHAUSTED" }
+            );
+            deps.onProgress?.(Object.freeze({
+              event:"macocu-upstream-payload-checksum-mismatch",
+              sourceId:source.sourceId,
+              attempt,
+              maximumAttempts:maxAttempts,
+              expectedMd5:source.expectedMd5,
+              observedMd5,
+              action:attempt < maxAttempts ? "retry-same-pinned-url" : "quarantine-source"
+            }));
+            if (attempt < maxAttempts) {
+              await sleep(Math.min(1000 * attempt * attempt, 10_000));
+              continue;
+            }
+            break;
+          }
+        }
         if (error?.code?.startsWith?.("SOURCE_")) throw error;
         if (error?.code === "Z_DATA_ERROR" || error?.code === "Z_BUF_ERROR") {
           fail("MaCoCu gzip stream is corrupt or truncated.", "SOURCE_ARCHIVE_INVALID");
@@ -550,7 +583,27 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       }
       const actualMd5 = md5.digest("hex");
       if (actualMd5 !== source.expectedMd5) {
-        fail("MaCoCu compressed file MD5 differs from the official CLARIN.SI record.", "SOURCE_HASH_MISMATCH");
+        // Keep byte-integrity enforcement strict while allowing bounded retries
+        // for a stale proxy/object response. A non-matching copy is never passed
+        // to the sample selector as accepted training data.
+        lastError = Object.assign(
+          new Error("CLARIN.SI response bytes differ from the exact owner-pinned MaCoCu file checksum."),
+          { code:"SOURCE_NETWORK_RETRIES_EXHAUSTED" }
+        );
+        deps.onProgress?.(Object.freeze({
+          event:"macocu-upstream-payload-checksum-mismatch",
+          sourceId:source.sourceId,
+          attempt,
+          maximumAttempts:maxAttempts,
+          expectedMd5:source.expectedMd5,
+          observedMd5:actualMd5,
+          action:attempt < maxAttempts ? "retry-same-pinned-url" : "quarantine-source"
+        }));
+        if (attempt < maxAttempts) {
+          await sleep(Math.min(1000 * attempt * attempt, 10_000));
+          continue;
+        }
+        break;
       }
       const actualSha256 = sha256.digest("hex");
       const selection = selector.finish();
