@@ -174,7 +174,7 @@ test("reports when every eligible independent holdout source is already in the p
  assert.ok(selection.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===false));
  assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
 });
-test("adding newly approved Gutenberg works preserves every prior independent holdout assignment",()=>{
+test("new Gutenberg works can supply independent holdouts without reusing prior training sources",()=>{
  const addedSourceIds=new Set([
   "project-gutenberg-da-pelle-eroboreren-76563",
   "project-gutenberg-da-samlede-vaerker-24486",
@@ -190,11 +190,19 @@ test("adding newly approved Gutenberg works preserves every prior independent ho
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
- const expanded=selectRuntime30IndependentHoldoutSources(registry.sources);
+ const priorHoldoutIds=new Set(prior.sourceIds);
+ const previouslyTrainedVersions=priorRegistry
+  .filter(source=>!priorHoldoutIds.has(source.sourceId))
+  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
+ const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
+ const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
  assert.equal(priorRegistry.length,151);
  assert.equal(expanded.sourceCount,30);
- assert.deepEqual(expanded.sourceIds,prior.sourceIds,
-  "source expansion must not move an already-trained work into independent holdout");
+ assert.equal(expanded.languagesEvaluated,30);
+ assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
+ assert.ok(expanded.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===false));
+ assert.ok(expanded.sourceIds.every(sourceId=>!previouslyTrainedIds.has(sourceId)),
+  "no source used by the baseline may be reassigned to the independent holdout");
 });
 test("rejects malformed independent holdout source registries",()=>{
  assert.throws(()=>selectRuntime30IndependentHoldoutSources([]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});

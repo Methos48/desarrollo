@@ -21,3 +21,12 @@ La compilación TypeScript terminó correctamente. La verificación de RUNTIME-3
 Este commit activa la comprobación completa y solicita una reconstrucción desde cero con el presupuesto de 120.000 puntos de código por idioma, según el flujo autorizado. La ejecución debe superar las pruebas de motores, adquirir y validar solo fuentes incluidas en la allowlist exacta, separar obras completas para holdout y persistir checkpoints únicamente cifrados.
 
 **Estado de evidencia al crear este documento:** pendiente de finalización de GitHub Actions. No se atribuye aprendizaje, cambio de parámetros, mejora por idioma ni éxito de entrenamiento hasta disponer del resumen final y de las métricas independientes antes/después. Los recuentos de muestras procesadas no se contabilizan como aprendizaje.
+
+## Segunda ronda de correcciones de CI
+
+La verificación de `225db4d` compiló correctamente, pero dos pruebas detectaron expectativas desactualizadas:
+
+- El test del fallback legal usaba la primera obra Gutenberg del registro y asumía el artículo 41. Esa primera obra ahora es de coautoría indivisible; la prueba compara con el artículo exacto de la evidencia de derechos de esa obra. El caso de estatuto inválido también comprueba que falte el artículo requerido para esa obra.
+- El test de ampliación del registro seleccionaba el holdout sin pasar el conjunto de obras ya entrenadas, a diferencia del entrenamiento real. Ahora simula un baseline con las 151 fuentes antiguas, conserva una obra reservada por idioma y comprueba que ninguna fuente ya entrenada pueda pasar al holdout. Las fuentes nuevas pueden convertirse en reservas válidas, porque el modelo de baseline tampoco las había visto.
+
+Esta corrección no relaja la verificación jurídica ni los controles de fuga. La nueva ejecución de entrenamiento debe volver a pasar la batería completa antes de descargar o entrenar datos.

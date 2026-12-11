@@ -198,7 +198,7 @@ test("Brazilian rights proof falls back to official Câmara only after transient
  assert.equal(result.proofFallbackReason,"SOURCE_HTTP_503");
  assert.equal(result.sourceUrl,calls.at(-1));
  assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
- assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-fallback-used"&&event.verifiedArticle===41));
+ assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-fallback-used"&&event.verifiedArticle===source.additionalRightsEvidence.article));
 });
 test("Brazilian rights proof does not mask invalid Planalto content behind another publisher",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
@@ -206,7 +206,7 @@ test("Brazilian rights proof does not mask invalid Planalto content behind anoth
  await assert.rejects(()=>fetchRuntime30BrazilianRightsProof(source,{
   fetchImpl:async url=>{
    calls++;
-   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("<html>Different law, no Article 41.</html>").buffer};
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("<html>Different law, no Article "+source.additionalRightsEvidence.article+".</html>").buffer};
   }
  }),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.equal(calls,1);
