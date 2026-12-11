@@ -1280,7 +1280,7 @@ test("divides each language's corpus budget across its authorized sources",()=>{
 test("36k default acquisition budget keeps training minimum after the observed Gutenberg source outage",async()=>{
  const languageCounts=new Map();
  for(const source of registry.sources)languageCounts.set(source.languageBase,(languageCounts.get(source.languageBase)??0)+1);
- const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:5,perSource:7200,training:5400},ro:{sources:4,perSource:9000,training:6750}};
+ const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:6,perSource:6000,training:4500},ro:{sources:4,perSource:9000,training:6750}};
  for(const [language,values] of Object.entries(expected)){
   assert.equal(languageCounts.get(language),values.sources,language+" source registry count changed");
   const perSource=resolveRuntime30BalancedSourceSampleBudget(36000,languageCounts.get(language));
