@@ -3,11 +3,11 @@
 **Rama:** `main`  
 **Área:** `1/`  
 **Esquema compatible:** `1.0.0`  
-**Cobertura:** 30 idiomas base × 10 dimensiones × 5 escenarios
+**Cobertura:** 30 idiomas base, 97 tags exactos (67 variantes) × 10 dimensiones × 5 escenarios
 
 ## Objetivo
 
-Cada caso que pretenda convertirse en evidencia gold debe indicar su idioma, dimensión y escenario exactos. El intake distingue cinco clases: `ordinary`, `negative`, `ambiguous`, `adversarial` y `abstention`. La cobertura informa las 300 celdas idioma-dimensión y las 150 celdas idioma-escenario. Además, el campo scenarioDimensionCoverageMatrix registra el cruce completo de 1.500 celdas (30 idiomas × 10 dimensiones × 5 escenarios), incluso cuando una celda todavía no tiene casos; así, los casos ambiguos de semántica no se confunden con los casos ordinarios de sintaxis.
+Cada caso que pretenda convertirse en evidencia gold debe indicar su idioma, dimensión y escenario exactos. El intake distingue cinco clases: `ordinary`, `negative`, `ambiguous`, `adversarial` y `abstention`. El catálogo conserva 30 idiomas base y 67 variantes explícitas, para 97 tags exactos. La cobertura informa 970 celdas tag-dimensión, 485 celdas tag-escenario y 4.850 celdas en scenarioDimensionCoverageMatrix (97 tags × 10 dimensiones × 5 escenarios). Cada variante se audita separada de su idioma base y de sus variantes hermanas; por ejemplo, pt-BR no completa la cobertura de pt-PT.
 
 ## Compatibilidad
 
@@ -42,4 +42,9 @@ El workflow `.github/workflows/runtime30.yml` ejecuta `tests/runtime-30-human-va
 
 ## Matriz cruzada de auditoría
 
-El kit y el informe incluyen `scenarioDimensionCoverageMatrix`. Cada fila identifica exactamente idioma, dimensión y escenario, con conteos de casos, consenso, revisiones pendientes y discrepancias. La matriz tiene 1.500 filas fijas. Su presencia solo demuestra trazabilidad y cobertura del proceso; no demuestra que existan 1.500 conjuntos gold ni que el sistema tenga precisión en esos cruces.
+El kit y el informe incluyen `scenarioDimensionCoverageMatrix`. Cada fila identifica exactamente idioma, dimensión y escenario, con conteos de casos, consenso, revisiones pendientes y discrepancias. La matriz tiene 4.850 filas fijas. Su presencia solo demuestra trazabilidad y cobertura del proceso; no demuestra que existan 1.500 conjuntos gold ni que el sistema tenga precisión en esos cruces.
+
+
+## Alcance regional exacto
+
+El intake importa el catálogo del runtime en vez de mantener una segunda lista manual de variantes. Acepta solo los 97 tags que declara el catálogo actual (30 bases + 67 variantes), informa `languageCount` y `tagCount` por separado y genera sus matrices con filas vacías para las combinaciones aún no evaluadas. Registrar un tag no implica que haya corpus autorizado, entrenamiento regional ni validación humana de ese tag.
