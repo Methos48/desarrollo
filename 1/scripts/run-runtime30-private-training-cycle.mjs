@@ -79,18 +79,47 @@ export function assertRuntime30NewLearningApplied(training, required) {
   if (training?.trainingExecuted !== true || executed.length === 0) {
     fail("The cycle did not execute a model engine; acquisition and validation alone are not new learning.", "NO_NEW_LEARNING_APPLIED");
   }
+
+  // Engines may legitimately finish with different deltas: rebuilding a
+  // deterministic statistical profile from an unchanged source partition can
+  // produce the exact same counters while the neural model learns new tensors.
+  // Validate every executed engine's full 30-language ledger, but require at
+  // least one engine to demonstrate a real numeric change before continuing
+  // to the independent pre/post quality gate.
+  let enginesWithVerifiedChanges = 0;
   for (const [engine] of executed) {
     const delta = training?.[engine + "ParameterDelta"];
     const rows = delta?.perLanguage;
     const tags = Array.isArray(rows) ? rows.map(row => row?.languageTag) : [];
-    if (delta?.status !== "changed" ||
-        !Number.isSafeInteger(delta.changedParameterCount) || delta.changedParameterCount < 1 ||
-        !Array.isArray(rows) || rows.length !== 30 ||
-        new Set(tags).size !== 30 ||
+    const changedCountsValid = Array.isArray(rows) && rows.every(row =>
+      Number.isSafeInteger(row?.changedParameterCount) &&
+      row.changedParameterCount >= 0
+    );
+    const totalChanged = delta?.changedParameterCount;
+    const parameterCount = delta?.parameterCount;
+    const statusMatchesCount =
+      (delta?.status === "changed" && Number.isSafeInteger(totalChanged) && totalChanged > 0) ||
+      (delta?.status === "unchanged" && Number.isSafeInteger(totalChanged) && totalChanged === 0);
+    if (!statusMatchesCount ||
+        !Number.isSafeInteger(parameterCount) || parameterCount < totalChanged ||
+        !changedCountsValid ||
+        !Array.isArray(rows) || rows.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+        new Set(tags).size !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
         tags.some(tag => !RUNTIME30_BASE_LANGUAGE_TAGS.includes(tag)) ||
         RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !tags.includes(tag))) {
-      fail("Engine " + engine + " was marked as trained without a verified positive parameter delta and a complete canonical 30-language ledger.", "ENGINE_PARAMETER_DELTA_MISSING");
+      fail("Engine " + engine + " was marked as executed without a valid numeric parameter delta and a complete canonical 30-language ledger.", "ENGINE_PARAMETER_DELTA_MISSING");
     }
+    // Per-language neural rows measure language embeddings; shared embeddings,
+    // position tensors and output weights are reported separately. Therefore
+    // the sum of language rows must not exceed the global tensor delta.
+    const perLanguageChanged = rows.reduce((sum, row) => sum + row.changedParameterCount, 0);
+    if (!Number.isSafeInteger(perLanguageChanged) || perLanguageChanged > totalChanged) {
+      fail("Engine " + engine + " has an inconsistent per-language parameter delta.", "ENGINE_PARAMETER_DELTA_MISSING");
+    }
+    if (delta.status === "changed") enginesWithVerifiedChanges++;
+  }
+  if (enginesWithVerifiedChanges === 0) {
+    fail("No executed engine changed numeric model parameters; source acquisition, profile recomputation and processed examples do not count as learning.", "NO_NEW_LEARNING_APPLIED");
   }
   return true;
 }
