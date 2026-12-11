@@ -1015,6 +1015,28 @@ test("accepts OCR timeouts only for allowlisted Indonesian public-domain scan so
  },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
 });
 
+test("quarantines only checksum-verified MaCoCu malformed-row ceiling failures per exact source",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const macocu=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
+ const commonVoice=registry.sources.find(source=>source.sourceId==="common-voice-sentence-collector-uk");
+ assert.ok(macocu&&macocu.sourceType==="macocu-parallel-sentence-tsv");
+ assert.ok(commonVoice&&commonVoice.sourceType==="common-voice-sentence-collector");
+ const failure={sourceId:macocu.sourceId,languageBase:"uk",errorCode:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"};
+ assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
+ assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true,
+  "the parser drains the object and verifies its pinned MD5 before this source-local code is returned");
+ assert.equal(validateAcquisitionFailureReport([failure],allowed,[macocu.sourceId]),false,
+  "a source cannot be both acquired and quarantined");
+ assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"tr"},allowed),false);
+ assert.equal(isApprovedTransientSourceFailure({
+  ...failure,sourceId:commonVoice.sourceId
+ },allowed),false,"the MaCoCu-specific code cannot quarantine another source type");
+ assert.equal(isApprovedTransientSourceFailure({
+  ...failure,errorCode:"SOURCE_FORMAT_INVALID"
+ },allowed),false,"generic format failures remain fatal");
+ assert.equal(validateAcquisitionFailureReport([failure,failure],allowed,[]),false,
+  "duplicate quarantine events remain invalid");
+});
 test("rejects permanent source failures even when the source ID is allowlisted",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
