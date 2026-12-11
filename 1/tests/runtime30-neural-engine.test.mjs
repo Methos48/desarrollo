@@ -470,7 +470,7 @@ test("v5 accumulates repeated-character gradients without non-finite token or po
   );
   const aIndex=checkpoint.vocabulary.indexOf("a");
   assert.ok(aIndex>=0);
-  assert.equal(checkpoint.training.examples,30);
+  assert.equal(checkpoint.training.examples,15,"training examples count unique next-codepoint positions, not epochs");
   assert.ok(checkpoint.embeddings.every(Number.isFinite));
   assert.ok(checkpoint.positionEmbeddings.every(Number.isFinite));
   assert.ok(checkpoint.training.parameterUpdateSummary?.perTensor
