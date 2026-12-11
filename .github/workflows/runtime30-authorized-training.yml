@@ -79,7 +79,9 @@ jobs:
         run: npm run build
       - name: Run engine, integration, checkpoint, and full-corpus-budget regression tests
         working-directory: 1
-        run: npm run test:runtime30:engines
+        # The full 225-test engine/integration suite runs in runtime30.yml in parallel.
+        # This training gate runs the high-risk replay, checkpoint, specialist and source-pipeline suites only.
+        run: node --test tests/runtime30-neural-engine.test.mjs tests/runtime30-language-specialist-engine.test.mjs tests/runtime30-specialist-corpus-training.test.mjs tests/runtime30-private-checkpoint-store.test.mjs tests/runtime30-private-training-cycle.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/runtime30-training-worker.test.mjs tests/runtime30-variant-neural-budget.test.mjs
       - name: Install and verify PDF and Indonesian OCR tools
         timeout-minutes: 12
         run: |

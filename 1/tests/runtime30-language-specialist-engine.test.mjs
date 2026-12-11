@@ -316,6 +316,61 @@ test("computes only the requested specialist distributional layers during infere
  assert.ok(result.diagnostics.some(item => item.includes("artifact integrity is not independently verified")));
 });
 
+test("uses accepted surrounding context for separate distributional signals without attributing them to the target span",async()=>{
+  const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"context-family-work-a",languageTag:"en",text:"The quiet cat follows the old road."},
+   {sourceId:"context-family-work-b",languageTag:"en",text:"The quiet cat follows the old road again."}
+  ]);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({
+   corpusPretraining,corpusPretrainingSha256:"d".repeat(64)
+  });
+  const target="unseenmarker";
+  const withoutContext=await engine.analyze({
+   text:target,languageTag:"en",requestedLayers:["semantics"]
+  });
+  const withContext=await engine.analyze({
+   text:target,contextBefore:"The quiet cat follows the old road. ",
+   contextAfter:"The quiet cat follows the old road again.",
+   languageTag:"en",requestedLayers:["semantics"]
+  });
+  const plain=withoutContext.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+  const contextual=withContext.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+  assert.ok(plain);
+  assert.ok(contextual);
+  assert.equal(plain.payload.inputFeatureCount,contextual.payload.inputFeatureCount,
+   "target-only observations must not be replaced with the wider context");
+  assert.equal(contextual.payload.contextualEvidence.used,true);
+  assert.equal(contextual.payload.contextualEvidence.accepted,true);
+  assert.ok(contextual.payload.contextualEvidence.matchedFeatureCount>0,
+   "features that occur only in caller-supplied context must be measured");
+  assert.equal(contextual.payload.contextualEvidence.statusPromotionAllowed,false);
+  assert.deepEqual(contextual.span,{start:0,end:target.length},
+   "contextual matches must not expand the evidence span beyond the target fragment");
+  assert.equal(contextual.status,plain.status,
+   "context-only matches cannot promote an unsupported target fragment into a candidate");
+  assert.ok(contextual.payload.contextualEvidence.matchedFeatureHashes.every(hash=>/^[a-f0-9]{64}$/u.test(hash)));
+});
+
+test("does not use over-limit or empty surrounding context in distributional evidence",async()=>{
+  const textValue="The quiet cat follows the old road.";
+  const checkpoint=trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"bounded-context-a",languageTag:"en",text:textValue},
+   {sourceId:"bounded-context-b",languageTag:"en",text:textValue+" again."}
+  ]);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:checkpoint});
+  const empty=await engine.analyze({text:textValue,languageTag:"en",requestedLayers:["semantics"]});
+  const oversized=await engine.analyze({
+   text:textValue,contextBefore:"x".repeat(MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS),
+   languageTag:"en",requestedLayers:["semantics"]
+  });
+  const emptyPayload=empty.evidence.find(item=>item.sourceKind==="authorized-statistical-profile")?.payload;
+  const oversizedPayload=oversized.evidence.find(item=>item.sourceKind==="authorized-statistical-profile")?.payload;
+  assert.equal(emptyPayload?.contextualEvidence.used,false);
+  assert.equal(oversizedPayload?.contextualEvidence.used,false);
+  assert.equal(oversizedPayload?.contextualEvidence.accepted,false);
+  assert.equal(oversizedPayload?.contextualEvidence.matchedFeatureCount,0);
+});
+
 test("consumes private corpus pretraining as provisional distributional evidence only",async()=>{
  const text="The quiet cat follows the old road.";
  const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([

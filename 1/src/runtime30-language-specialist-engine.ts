@@ -278,7 +278,13 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     // It cannot create reviewed parses, resolve contradictions, or become "supported".
     if (this.#corpusPretraining) {
       const distributional = this.#buildDistributionalEvidence(
-        request, requestSequence, complete.engineVersion,
+        request,
+        requestSequence,
+        complete.engineVersion,
+        analysisText,
+        contextAccepted,
+        contextBefore.length,
+        contextAfter.length,
       );
       evidence.push(...distributional);
     }
@@ -304,6 +310,10 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     request: Runtime30EngineRequest,
     requestSequence: number,
     runtimeVersion: string,
+    analysisText: string,
+    contextAccepted: boolean,
+    contextBeforeUtf16Units: number,
+    contextAfterUtf16Units: number,
   ): Runtime30Evidence[] {
     const checkpoint = this.#corpusPretraining;
     if (!checkpoint) return [];
@@ -327,22 +337,50 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     const requestedProfileLayers = layers.filter(layer => requested.has(layer));
     if (requestedProfileLayers.length === 0) return [];
     const observed = trainRuntime30SpecialistCorpusProfiles([{
-      sourceId: "runtime-inference",
+      sourceId: "runtime-inference-target",
       languageTag: profile.languageTag,
       text: request.text,
     }], undefined, requestedProfileLayers);
     const observedLanguage = observed.languages[0];
     if (!observedLanguage) return [];
+
+    // Keep target-fragment matches separate from contextual matches. Context may
+    // add useful co-occurrence signals, but it must never be reported as evidence
+    // located inside the selected fragment or upgrade its candidate status alone.
+    const contextUsed = contextAccepted && (contextBeforeUtf16Units > 0 || contextAfterUtf16Units > 0);
+    const contextObserved = contextUsed && analysisText !== request.text
+      ? trainRuntime30SpecialistCorpusProfiles([{
+          sourceId: "runtime-inference-context",
+          languageTag: profile.languageTag,
+          text: analysisText,
+        }], undefined, requestedProfileLayers)
+      : null;
+    const contextObservedLanguage = contextObserved?.languages[0] ?? null;
     const output: Runtime30Evidence[] = [];
     for (const layer of layers) {
       if (!requested.has(layer)) continue;
       const stored = profile.layers[layer];
       const current = observedLanguage.layers[layer];
+      const contextCurrent = contextObservedLanguage?.layers[layer] ?? null;
       const storedByHash = new Map(stored.features.map(item => [item.keyHash,item]));
       const matches = current.features.flatMap(item => {
         const learned = storedByHash.get(item.keyHash);
         return learned ? [{observed:item,learned}] : [];
       });
+      const currentHashes = new Set(current.features.map(item => item.keyHash));
+      const contextOnlyMatches = (contextCurrent?.features ?? []).flatMap(item => {
+        if (currentHashes.has(item.keyHash)) return [];
+        const learned = storedByHash.get(item.keyHash);
+        return learned ? [{observed:item,learned}] : [];
+      });
+      const contextFeatureCount = contextCurrent?.features.length ?? 0;
+      const contextMatchedFeatureCount = contextOnlyMatches.length;
+      const contextOnlyFeatureCoverage = contextFeatureCount === 0
+        ? 0
+        : contextMatchedFeatureCount / contextFeatureCount;
+      const contextOnlyMatchedOccurrences = contextOnlyMatches.reduce(
+        (sum,item) => sum + item.observed.occurrences, 0
+      );
       const observedFeatureCount = current.features.length;
       const matchedFeatureCount = matches.length;
       const matchedFeatureCoverage = observedFeatureCount===0?0:matchedFeatureCount/observedFeatureCount;
@@ -400,15 +438,29 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             minimumMatchedFeatureCoverage: DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
           }),
           profileFeatureCount: stored.features.length,
+          contextualEvidence: Object.freeze({
+            used: contextUsed,
+            accepted: contextAccepted,
+            scope: contextUsed ? "context-only-matched-hashes; not-attributed-to-target-span" : "no-external-context",
+            beforeUtf16Units: contextBeforeUtf16Units,
+            afterUtf16Units: contextAfterUtf16Units,
+            inputFeatureCount: contextFeatureCount,
+            matchedFeatureCount: contextMatchedFeatureCount,
+            matchedFeatureCoverage: contextOnlyFeatureCoverage,
+            matchedObservedOccurrences: contextOnlyMatchedOccurrences,
+            matchedFeatureHashes: contextOnlyMatches.map(item => item.observed.keyHash),
+            statusPromotionAllowed: false,
+          }),
           ...(layer === "morphology" ? {subwordMetrics: Object.freeze({observations:stored.subwordObservations,storedUniqueFeatures:stored.storedSubwordFeatureCount,retainedCheckpointFeatures:stored.retainedSubwordFeatureCount})} : {}),
           profileFeatureCapacityReached: stored.featureCapacityReached,
           profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
           profileDocumentCount: profile.documentCount,
           featureHashes: matches.map(item => item.observed.keyHash),
-          interpretation: "Unlabelled corpus co-occurrence only; coverage and support are descriptive overlap statistics, not a morphology, syntax, semantic, pragmatic, idiom or cultural parse.",
+          interpretation: "Unlabelled corpus co-occurrence only; target-span and contextual overlap metrics are descriptive and do not constitute a morphology, syntax, semantic, pragmatic, idiom or cultural parse. Context-only matches never inherit the target span.",
           metricDefinitions: {
             matchedFeatureCoverage: "matched distinct observed feature hashes divided by all distinct observed feature hashes",
-            matchedObservedOccurrences: "occurrences of matched features in the current input",
+            matchedObservedOccurrences: "occurrences of matched features in the selected request text only",
+            contextualEvidence: "separate hashes observed only after adding accepted caller-supplied context; these matches do not alter target-span status",
             matchedProfileOccurrenceSupport: "training-corpus occurrences associated with matched feature hashes",
             matchedProfileDocumentSupport: "training documents containing matched feature hashes",
             matchedProfileIndependentSourceSupport: "maximum number of distinct authorized source works containing any one matched feature hash",
