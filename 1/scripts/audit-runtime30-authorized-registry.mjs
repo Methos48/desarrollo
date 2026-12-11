@@ -128,7 +128,8 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           !Number.isSafeInteger(source.expectedEntries) || source.expectedEntries < 100_000 ||
           !Number.isSafeInteger(source.maxCompressedBytes) || source.maxCompressedBytes < 100_000_000 ||
           !Number.isSafeInteger(source.maxUncompressedBytes) || source.maxUncompressedBytes < source.maxCompressedBytes ||
-          source.minimumBicleanerAiScore !== 0.85 || source.minimumBifixerScore !== 0.80 ||
+          source.minimumBicleanerAiScore !== 0.85 ||
+          source.bifixerRankingPolicy !== "positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability" ||
           source.minimumBleualignScore !== 0.70 || source.maximumRecordsPerDomain !== 20 ||
           !/sentence-level TSV/iu.test(source.sourceScope ?? "")) {
         errors.push(label + " MaCoCu source lacks pinned CC0 provenance, checksum, bounded stream limits or strict privacy/quality scope.");
