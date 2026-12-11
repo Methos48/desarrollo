@@ -1,0 +1,495 @@
+import { createHash } from "node:crypto";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
+import { assertApprovedTestValidationSource } from "./external-corpus-policy.mjs";
+
+const MACOCU_COLUMNS = Object.freeze([
+  "src_url","trg_url","src_text","trg_text","bleualign_score",
+  "src_deferred_hash","trg_deferred_hash","src_paragraph_id","trg_paragraph_id",
+  "src_doc_title","trg_doc_title","src_crawl_date","trg_crawl_date",
+  "src_file_type","trg_file_type","src_boilerplate","trg_boilerplate",
+  "src_heading_html_tag","trg_heading_html_tag","bifixer_hash","bifixer_score",
+  "bicleaner_ai_score","biroamer_entities_detected","dsi","translation_direction",
+  "en_document_level_variant","domain_en","en_domain_level_variant"
+]);
+const ALLOWED_CLARIN_HOSTS = new Set(["www.clarin.si","clarin.si"]);
+const TRANSIENT_HTTP = new Set([408,425,429,500,502,503,504]);
+const MIN_BICLEANER_AI = 0.85;
+const MIN_BIFIXER = 0.80;
+const MIN_BLEUALIGN = 0.70;
+const MAX_RECORD_CHARS = 1_000_000;
+const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
+
+function fail(message, code) {
+  throw Object.assign(new Error(message), { code });
+}
+function validateClarinUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { fail("MaCoCu source URL is invalid.", "SOURCE_URL_INVALID"); }
+  if (url.protocol !== "https:" || !ALLOWED_CLARIN_HOSTS.has(url.hostname) ||
+      url.username || url.password ||
+      !url.pathname.startsWith("/repository/xmlui/bitstream/handle/11356/")) {
+    fail("MaCoCu download must stay on the pinned HTTPS CLARIN.SI repository path.", "SOURCE_HOST_NOT_ALLOWLISTED");
+  }
+  return url;
+}
+function isFalseFlag(value) {
+  return ["false","0","no"].includes(String(value ?? "").trim().toLowerCase());
+}
+function finiteScore(value) {
+  const number = Number(String(value ?? "").trim());
+  return Number.isFinite(number) && number >= 0 && number <= 1 ? number : null;
+}
+function countCodePoints(value) {
+  let count = 0;
+  for (const _character of value) count++;
+  return count;
+}
+function fnv1a32(value) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+function createDeterministicRandom(seed) {
+  let state = fnv1a32(seed) || 0x9e3779b9;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 0x1_0000_0000;
+  };
+}
+function hasExpectedScript(text, languageBase) {
+  let letters = 0, expected = 0;
+  for (const character of text) {
+    if (!/\p{L}/u.test(character)) continue;
+    letters++;
+    if (languageBase === "el" && /\p{Script=Greek}/u.test(character)) expected++;
+    else if (languageBase === "uk" && /\p{Script=Cyrillic}/u.test(character)) expected++;
+    else if (languageBase === "tr" && /\p{Script=Latin}/u.test(character)) expected++;
+  }
+  if (letters < 8) return false;
+  const ratio = expected / letters;
+  if (languageBase === "el") return ratio >= 0.55;
+  if (languageBase === "uk") return ratio >= 0.70;
+  return ratio >= 0.75;
+}
+
+/**
+ * Read the exact 28-column sentence-level MaCoCu TSV schema.
+ * Quoted tabs, doubled quotes and quoted newlines are handled across stream chunks.
+ * The parser is strict: malformed UTF-8, malformed quoting, unexpected columns or
+ * changed headers stop acquisition before any text can enter training.
+ */
+export async function* parseRuntime30MaCoCuTsvRecords(readable) {
+  if (!readable || typeof readable[Symbol.asyncIterator] !== "function") {
+    fail("MaCoCu parser requires an async-readable byte stream.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let field = "";
+  let row = [];
+  let inQuotes = false;
+  let quotePending = false;
+  let afterQuote = false;
+  let headerSeen = false;
+  let totalRecords = 0;
+
+  const finishField = () => {
+    row.push(field);
+    field = "";
+    afterQuote = false;
+  };
+  const finishRow = output => {
+    finishField();
+    if (row.length !== MACOCU_COLUMNS.length) {
+      fail("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".", "SOURCE_FORMAT_INVALID");
+    }
+    if (!headerSeen) {
+      headerSeen = true;
+      if (row.some((value, index) => value !== MACOCU_COLUMNS[index])) {
+        fail("MaCoCu TSV header differs from the pinned 28-column schema.", "SOURCE_FORMAT_INVALID");
+      }
+    } else {
+      totalRecords++;
+      output.push(row);
+    }
+    row = [];
+  };
+  const consume = text => {
+    const output = [];
+    for (let index = 0; index < text.length; index++) {
+      const character = text[index];
+      if (inQuotes) {
+        if (quotePending) {
+          quotePending = false;
+          if (character === "\"") {
+            field += "\"";
+            continue;
+          }
+          inQuotes = false;
+          afterQuote = true;
+        } else if (character === "\"") {
+          quotePending = true;
+          continue;
+        } else {
+          field += character;
+          if (field.length > MAX_RECORD_CHARS) fail("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+          continue;
+        }
+      }
+      if (afterQuote) {
+        if (character === "\t") { finishField(); continue; }
+        if (character === "\n") { finishRow(output); continue; }
+        if (character === "\r" || character === " " || character === "\u0009") continue;
+        fail("MaCoCu TSV contains characters after a closing quote.", "SOURCE_FORMAT_INVALID");
+      }
+      if (character === "\"" && field.length === 0) {
+        inQuotes = true;
+        continue;
+      }
+      if (character === "\t") {
+        finishField();
+      } else if (character === "\n") {
+        if (field.length || row.length) finishRow(output);
+      } else if (character !== "\r") {
+        field += character;
+        if (field.length > MAX_RECORD_CHARS) fail("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+      }
+    }
+    return output;
+  };
+
+  try {
+    for await (const chunk of readable) {
+      const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+      for (const record of consume(text)) yield record;
+    }
+    const tail = decoder.decode();
+    for (const record of consume(tail)) yield record;
+  } catch (error) {
+    if (error?.code?.startsWith?.("SOURCE_")) throw error;
+    fail("MaCoCu TSV is not valid UTF-8 or could not be parsed.", "SOURCE_ENCODING_INVALID");
+  }
+  if (quotePending) {
+    quotePending = false;
+    inQuotes = false;
+    afterQuote = true;
+  }
+  if (inQuotes) fail("MaCoCu TSV ended inside a quoted field.", "SOURCE_FORMAT_INVALID");
+  if (field.length || row.length) {
+    const output = [];
+    finishRow(output);
+    for (const record of output) yield record;
+  }
+  if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
+  if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
+}
+
+export function evaluateRuntime30MaCoCuRow(row, source) {
+  if (!Array.isArray(row) || row.length !== MACOCU_COLUMNS.length) {
+    return Object.freeze({ accepted: false, reason: "schema" });
+  }
+  const language = source?.languageBase;
+  if (!["tr","el","uk"].includes(language)) return Object.freeze({ accepted:false, reason:"language-policy" });
+  if (!isFalseFlag(row[22])) return Object.freeze({ accepted:false, reason:"personal-information-or-unknown" });
+  if (!isFalseFlag(row[15]) || !isFalseFlag(row[16])) return Object.freeze({ accepted:false, reason:"boilerplate-or-unknown" });
+  if (String(row[24] ?? "").trim().toLowerCase() !== language + "-orig") {
+    return Object.freeze({ accepted:false, reason:"non-native-or-machine-translation-direction" });
+  }
+  const bleualign = finiteScore(row[4]);
+  const bifixer = finiteScore(row[20]);
+  const bicleaner = finiteScore(row[21]);
+  if (bleualign === null || bleualign < MIN_BLEUALIGN ||
+      bifixer === null || bifixer < MIN_BIFIXER ||
+      bicleaner === null || bicleaner < MIN_BICLEANER_AI) {
+    return Object.freeze({ accepted:false, reason:"quality-threshold" });
+  }
+  const text = String(row[2] ?? "").normalize("NFC").trim();
+  if (text.length < 20 || !hasExpectedScript(text, language)) {
+    return Object.freeze({ accepted:false, reason:"language-or-length" });
+  }
+  const pairHash = String(row[19] ?? "").trim();
+  if (!/^[a-f0-9]{16,128}$/iu.test(pairHash)) {
+    return Object.freeze({ accepted:false, reason:"missing-pair-hash" });
+  }
+  let domain;
+  try { domain = new URL(String(row[0] ?? "")).hostname.toLowerCase(); }
+  catch { return Object.freeze({ accepted:false, reason:"source-domain-invalid" }); }
+  if (!domain || domain === "localhost" || !domain.includes(".")) {
+    return Object.freeze({ accepted:false, reason:"source-domain-invalid" });
+  }
+  return Object.freeze({
+    accepted:true,
+    text,
+    pairHash,
+    domain,
+    quality:Object.freeze({ bleualign, bifixer, bicleaner })
+  });
+}
+
+function createSampleSelector(source, maxSampleCodePoints) {
+  const maximumRecords = 10_000;
+  const reservoir = [];
+  const random = createDeterministicRandom(source.sourceId + "|" + source.expectedMd5);
+  let eligibleRecords = 0;
+  let selectedReservoirReplacements = 0;
+  const seenHashes = new Set();
+  const domainCounts = new Map();
+  const maximumPerDomain = 20;
+  let rejectedByReason = Object.create(null);
+
+  const sampleCodePointLimit = Math.min(500_000, Math.max(12_000, Math.floor(maxSampleCodePoints * 4)));
+  const stride = Math.max(1, Math.ceil(source.expectedEntries / 10_000));
+  let sourceRows = 0;
+  let sampledCandidateRows = 0;
+
+  const observe = row => {
+    sourceRows++;
+    if ((sourceRows - 1) % stride !== 0) return;
+    sampledCandidateRows++;
+    const result = evaluateRuntime30MaCoCuRow(row, source);
+    if (!result.accepted) {
+      rejectedByReason[result.reason] = (rejectedByReason[result.reason] ?? 0) + 1;
+      return;
+    }
+    eligibleRecords++;
+    const candidate = { text:result.text, pairHash:result.pairHash, domain:result.domain };
+    if (reservoir.length < maximumRecords) {
+      reservoir.push(candidate);
+      return;
+    }
+    const replacementIndex = Math.floor(random() * eligibleRecords);
+    if (replacementIndex < maximumRecords) {
+      reservoir[replacementIndex] = candidate;
+      selectedReservoirReplacements++;
+    }
+  };
+
+  const finish = () => {
+    const unique = [];
+    for (const candidate of reservoir) {
+      if (seenHashes.has(candidate.pairHash)) continue;
+      seenHashes.add(candidate.pairHash);
+      const domainCount = domainCounts.get(candidate.domain) ?? 0;
+      if (domainCount >= maximumPerDomain) continue;
+      domainCounts.set(candidate.domain, domainCount + 1);
+      unique.push(candidate.text);
+    }
+    const combined = unique.join("\n");
+    let points = 0;
+    for (const character of combined) { void character; points++; }
+    return {
+      text:combined,
+      sourceRows,
+      sampledCandidateRows,
+      eligibleSampledRecords:eligibleRecords,
+      uniqueSampledRecords:unique.length,
+      sampledCodePoints:points,
+      uniqueDomainCount:domainCounts.size,
+      rejectedByReason:Object.freeze({ ...rejectedByReason }),
+      sampleCodePointLimit,
+      selectedReservoirReplacements
+    };
+  };
+  return { observe, finish };
+}
+
+function retryableStreamError(error) {
+  if (TRANSIENT_HTTP.has(Number(error?.httpStatus))) return true;
+  const code = String(error?.code ?? "");
+  return ["ECONNRESET","ECONNREFUSED","ETIMEDOUT","EPIPE","UND_ERR_SOCKET","UND_ERR_CONNECT_TIMEOUT","TimeoutError","AbortError"].includes(code);
+}
+
+/**
+ * Stream and validate the official CLARIN.SI MaCoCu sentence-level TSV.
+ * Compressed bytes are MD5/SHA-256 checked while streaming into gunzip; raw
+ * text is never written to disk. Only native-original, non-PII, non-boilerplate,
+ * high-quality native-language segments are retained transiently in memory.
+ */
+export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
+  assertApprovedTestValidationSource(source);
+  validateClarinUrl(source.sourceUrl);
+  if (source.sourceType !== "macocu-parallel-sentence-tsv") {
+    fail("MaCoCu acquisition requires an individually allowlisted MaCoCu source.", "SOURCE_NOT_ALLOWLISTED");
+  }
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const maxAttempts = deps.maxAttempts ?? 3;
+  const requestTimeoutMs = deps.requestTimeoutMs ?? 900_000;
+  const maxCompressedBytes = source.maxCompressedBytes;
+  const maxUncompressedBytes = source.maxUncompressedBytes;
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3 ||
+      !Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 10_000 || requestTimeoutMs > 900_000 ||
+      !Number.isSafeInteger(maxCompressedBytes) || maxCompressedBytes < 1 ||
+      !Number.isSafeInteger(maxUncompressedBytes) || maxUncompressedBytes < 1) {
+    fail("MaCoCu streaming limits are invalid or exceed the bounded policy.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const maxSampleCodePoints = Number.isSafeInteger(deps.maxSampleCodePoints)
+    ? Math.max(4_000, Math.min(250_000, deps.maxSampleCodePoints))
+    : 30_000;
+  const sleep = deps.sleepImpl ?? (milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)));
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (deps.signal?.aborted) fail("MaCoCu acquisition cancelled.", "SOURCE_ACQUISITION_ABORTED");
+    let response = null;
+    let requestUrl = source.sourceUrl;
+    try {
+      for (let redirects = 0; redirects <= 5; redirects++) {
+        validateClarinUrl(requestUrl);
+        const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+        const signal = deps.signal ? AbortSignal.any([deps.signal, timeoutSignal]) : timeoutSignal;
+        response = await fetchImpl(requestUrl, {
+          redirect:"manual",
+          signal,
+          headers:{ accept:"application/gzip, application/octet-stream", "user-agent":"MotorLiterario-RUNTIME30/1.0" }
+        });
+        if (![301,302,303,307,308].includes(response.status)) break;
+        if (redirects === 5) fail("MaCoCu download exceeded the five-redirect limit.", "SOURCE_REDIRECT_INVALID");
+        const location = response.headers?.get?.("location");
+        if (typeof location !== "string" || !location) fail("MaCoCu redirect omitted its location.", "SOURCE_REDIRECT_INVALID");
+        requestUrl = new URL(location, requestUrl).href;
+        validateClarinUrl(requestUrl);
+      }
+      if (!response?.ok) {
+        const status = Number(response?.status ?? 0);
+        const error = Object.assign(new Error("CLARIN.SI returned HTTP " + status + "."), { httpStatus:status, code:"SOURCE_HTTP_" + status });
+        if (TRANSIENT_HTTP.has(status) && attempt < maxAttempts) {
+          await sleep(Math.min(1000 * attempt * attempt, 10_000));
+          continue;
+        }
+        throw error;
+      }
+      const announcedLength = Number(response.headers?.get?.("content-length"));
+      if (Number.isFinite(announcedLength) && announcedLength > maxCompressedBytes) {
+        fail("MaCoCu compressed object exceeds its pinned size ceiling.", "SOURCE_SIZE_LIMIT_EXCEEDED");
+      }
+      if (!response.body) fail("CLARIN.SI response did not provide a streaming body.", "SOURCE_STREAM_MISSING");
+
+      const compressedStream = response.body instanceof Readable
+        ? response.body
+        : Readable.fromWeb(response.body);
+      const md5 = createHash("md5");
+      const sha256 = createHash("sha256");
+      let compressedBytes = 0;
+      let uncompressedBytes = 0;
+      const compressedMeter = new Transform({
+        transform(chunk, encoding, callback) {
+          compressedBytes += chunk.length;
+          if (compressedBytes > maxCompressedBytes) {
+            callback(Object.assign(new Error("MaCoCu compressed stream exceeded its pinned size ceiling."), { code:"SOURCE_SIZE_LIMIT_EXCEEDED" }));
+            return;
+          }
+          md5.update(chunk);
+          sha256.update(chunk);
+          callback(null, chunk);
+        }
+      });
+      const decompressedMeter = new Transform({
+        transform(chunk, encoding, callback) {
+          uncompressedBytes += chunk.length;
+          if (uncompressedBytes > maxUncompressedBytes) {
+            callback(Object.assign(new Error("MaCoCu decompressed stream exceeded its pinned expansion ceiling."), { code:"SOURCE_DECOMPRESSION_LIMIT_EXCEEDED" }));
+            return;
+          }
+          callback(null, chunk);
+        }
+      });
+      const gunzip = createGunzip();
+      const selector = createSampleSelector(source, maxSampleCodePoints);
+      const pipePromise = pipeline(compressedStream, compressedMeter, gunzip, decompressedMeter, {
+        ...(deps.signal ? { signal:deps.signal } : {})
+      });
+      try {
+        for await (const row of parseRuntime30MaCoCuTsvRecords(decompressedMeter)) selector.observe(row);
+        await pipePromise;
+      } catch (error) {
+        await pipePromise.catch(() => {});
+        if (error?.code?.startsWith?.("SOURCE_")) throw error;
+        if (error?.code === "Z_DATA_ERROR" || error?.code === "Z_BUF_ERROR") {
+          fail("MaCoCu gzip stream is corrupt or truncated.", "SOURCE_ARCHIVE_INVALID");
+        }
+        throw error;
+      }
+      if (compressedBytes < 1 || uncompressedBytes < 1 ||
+          compressedBytes > maxCompressedBytes || uncompressedBytes > maxUncompressedBytes) {
+        fail("MaCoCu stream sizes are outside the pinned bounds.", "SOURCE_SIZE_LIMIT_EXCEEDED");
+      }
+      const actualMd5 = md5.digest("hex");
+      if (actualMd5 !== source.expectedMd5) {
+        fail("MaCoCu compressed file MD5 differs from the official CLARIN.SI record.", "SOURCE_HASH_MISMATCH");
+      }
+      const actualSha256 = sha256.digest("hex");
+      const selection = selector.finish();
+      if (selection.sourceRows !== source.expectedEntries) {
+        fail("MaCoCu record count differs from the official CLARIN.SI entry count.", "SOURCE_RECORD_COUNT_MISMATCH");
+      }
+      if (selection.sampledCodePoints < MIN_ACCEPTED_SAMPLE_CODE_POINTS) {
+        fail("MaCoCu high-quality, native-original, non-PII sample is too small after strict filtering.", "SOURCE_TEXT_TOO_SHORT");
+      }
+      const text = selection.text;
+      const textSha256 = createHash("sha256").update(new TextEncoder().encode(text)).digest("hex");
+      deps.onProgress?.(Object.freeze({
+        event:"macocu-stream-acquisition-completed",
+        sourceId:source.sourceId,
+        compressedBytes,
+        uncompressedBytes,
+        records:selection.sourceRows,
+        sampledCandidateRows:selection.sampledCandidateRows,
+        eligibleSampledRecords:selection.eligibleSampledRecords,
+        selectedUniqueRecords:selection.uniqueSampledRecords,
+        selectedCodePoints:selection.sampledCodePoints,
+        selectedDomains:selection.uniqueDomainCount,
+        rejectedByReason:selection.rejectedByReason,
+        rawMd5Verified:true,
+        rawSha256:actualSha256,
+        textSha256
+      }));
+      return {
+        text,
+        rawSha256:actualSha256,
+        textSha256,
+        rawBytes:compressedBytes,
+        recordCount:selection.uniqueSampledRecords,
+        license:"CC0-1.0",
+        sourceUrl:source.sourceUrl,
+        proofUrl:source.licenseProofUrl,
+        sourceProofUrl:source.sourceProofUrl,
+        acquisitionRoute:"clarin-macocu-streamed-gzip-tsv",
+        macocu:{
+          version:source.sourceCommit,
+          expectedEntries:source.expectedEntries,
+          compressedMd5:actualMd5,
+          uncompressedBytes,
+          sampledCandidateRows:selection.sampledCandidateRows,
+          eligibleSampledRecords:selection.eligibleSampledRecords,
+          selectedUniqueRecords:selection.uniqueSampledRecords,
+          selectedCodePoints:selection.sampledCodePoints,
+          selectedDomains:selection.uniqueDomainCount,
+          rejectedByReason:selection.rejectedByReason,
+          qualityThresholds:Object.freeze({
+            bicleanerAi:MIN_BICLEANER_AI,
+            bifixer:MIN_BIFIXER,
+            bleualign:MIN_BLEUALIGN,
+            nativeTranslationDirection:source.languageBase + "-orig",
+            personalInformationDetected:false,
+            sourceAndTargetBoilerplate:false
+          })
+        }
+      };
+    } catch (error) {
+      if (deps.signal?.aborted || error?.code === "SOURCE_ACQUISITION_ABORTED") {
+        fail("MaCoCu acquisition cancelled.", "SOURCE_ACQUISITION_ABORTED");
+      }
+      if (error?.code?.startsWith?.("SOURCE_") && !retryableStreamError(error)) throw error;
+      lastError = error;
+      if (attempt >= maxAttempts || !retryableStreamError(error)) break;
+      await sleep(Math.min(1000 * attempt * attempt, 10_000));
+    }
+  }
+  fail("MaCoCu streaming acquisition failed after bounded retries: " + String(lastError?.name ?? "network failure"),
+    "SOURCE_NETWORK_RETRIES_EXHAUSTED");
+}
