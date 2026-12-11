@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -14,8 +14,8 @@ test("pinned MCM CC0 file uses GitHub Contents only after raw transport failure 
  const source=registry.sources.find(item=>item.sourceId==="mcm-add-ar-fc3ab7b7");
  assert.ok(source);
  const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
- const bytes=new TextEncoder().encode("---\\ntitle: fixture\\n---\\nArabic fixture prose.");
- const blobHeader=new TextEncoder().encode("blob "+bytes.length+"\\0");
+ const bytes=new TextEncoder().encode("---\ntitle: fixture\n---\nArabic fixture prose.");
+ const blobHeader=new TextEncoder().encode("blob "+bytes.length+"\0");
  const blob=new Uint8Array(blobHeader.length+bytes.length);blob.set(blobHeader);blob.set(bytes,blobHeader.length);
  const gitSha=createHash("sha1").update(blob).digest("hex");
  const calls=[],events=[];
@@ -50,6 +50,61 @@ test("pinned MCM Contents fallback rejects a different Git blob even when the pa
   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};
  };
  await assert.rejects(()=>fetchRuntime30PinnedMcmFile(source,{fetchImpl,sleepImpl:async()=>{},maxAttempts:1}),{code:"SOURCE_HASH_MISMATCH"});
+});
+
+
+test("official Indonesian BPK PDF legally verifies the Indonesian public-domain fallback after WIPO Lex HTTP 403",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ assert.ok(source);
+ const calls=[],events=[];
+ const pdf=new TextEncoder().encode("%PDF-1.7\nlicensed statute fixture");
+ const statute=[
+  "UNDANG-UNDANG REPUBLIK INDONESIA NOMOR 28 TAHUN 2014 TENTANG HAK CIPTA",
+  "PASAL 58 (1) buku, pamflet, dan semua hasil karya tulis lainnya",
+  "berlaku selama hidup Pencipta dan terus berlangsung selama 70 (tujuh puluh) tahun setelah Pencipta meninggal dunia, terhitung mulai tanggal 1 Januari tahun berikutnya."
+ ].join(" ");
+ const result=await fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(url===source.lawProofUrl)return {ok:false,status:403,url,headers:{get:()=>null}};
+   assert.equal(url,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf");
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
+  },
+  pdfToTextImpl:async filePath=>{
+   assert.match(filePath,/copyright-law\.pdf$/u);
+   return {stdout:statute};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[source.lawProofUrl,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf"]);
+ assert.equal(result.proofProvider,"indonesia-bpk-official-pdf");
+ assert.equal(result.proofFallbackReason,"SOURCE_HTTP_403");
+ assert.equal(result.sourceUrl,calls[1]);
+ assert.deepEqual(result.bytes,pdf);
+ assert.ok(events.some(event=>event.event==="indonesian-copyright-proof-fallback-verified"&&event.article===58));
+});
+
+test("Indonesian BPK fallback rejects a PDF that does not prove the exact Article 58 term",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const pdf=new TextEncoder().encode("%PDF-1.7\nnot the approved law");
+ await assert.rejects(()=>fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   if(url===source.lawProofUrl)return {ok:false,status:403,url,headers:{get:()=>null}};
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
+  },
+  pdfToTextImpl:async()=>({stdout:"Undang-Undang Republik Indonesia Nomor 28 Tahun 2014. Pasal 57. Hak moral berlaku tanpa batas waktu."})
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Indonesian WIPO Lex success still requires Article 58 and the author-death term",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const law="Law No. 28 of 2014 Article 58: books and written works are protected for 70 years after the author's death.";
+ const result=await fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer})
+ });
+ assert.equal(result.proofProvider,"wipo-lex");
+ assert.equal(result.proofFallbackReason,null);
+ assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
 });
 
 test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
