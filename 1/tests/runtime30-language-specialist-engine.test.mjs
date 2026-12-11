@@ -390,7 +390,8 @@ test("consumes private corpus pretraining as provisional distributional evidence
  assert.equal(distributional.length,9);
  assert.ok(distributional.every(item=>item.status==="candidate"||item.status==="abstained"));
  assert.ok(distributional.every(item=>item.payload.evidenceKind==="self-supervised-distributional-observation"));
- assert.ok(distributional.every(item=>item.payload.interpretation.includes("not a")));
+ assert.ok(distributional.every(item=>item.payload.interpretation.includes("not a validated")));
+  assert.ok(distributional.every(item=>item.payload.contextualEvidence.used===false));
  assert.ok(distributional.every(item=>item.payload.matchedFeatureCoverage>=0&&item.payload.matchedFeatureCoverage<=1));
  assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedObservedOccurrences)&&item.payload.matchedObservedOccurrences>=0));
  assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileOccurrenceSupport)&&item.payload.matchedProfileOccurrenceSupport>=0));

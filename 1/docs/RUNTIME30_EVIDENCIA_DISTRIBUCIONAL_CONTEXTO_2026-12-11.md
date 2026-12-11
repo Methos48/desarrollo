@@ -22,3 +22,7 @@ Se agregaron pruebas para (a) demostrar que el contexto añade hashes observable
 El workflow de entrenamiento ejecuta ahora el subconjunto crítico de pruebas de replay, checkpoint, especialista y adquisición. La suite completa de motores e integración sigue ejecutándose en paralelo en `runtime30.yml` y conserva sus gates. Esto evita repetir toda la suite de 225 pruebas antes de cada entrenamiento costoso.
 
 El checkpoint de preentrenamiento sigue siendo privado y limitado a fuentes CC0/dominio público ya autorizadas. No se añaden ejemplos de terceros ni se promueven borradores pendientes.
+
+## Ajuste de contrato textual
+
+La explicación de la evidencia distribucional conserva explícitamente la frase `not a validated ... parse`, para que los consumidores y las pruebas puedan reconocer que una coincidencia autosupervisada no es un análisis lingüístico validado.

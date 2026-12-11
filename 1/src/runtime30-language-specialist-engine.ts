@@ -457,7 +457,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           profileTruncatedFeatureObservations: stored.truncatedFeatureObservations,
           profileDocumentCount: profile.documentCount,
           featureHashes: matches.map(item => item.observed.keyHash),
-          interpretation: "Unlabelled corpus co-occurrence only; target-span and contextual overlap metrics are descriptive and do not constitute a morphology, syntax, semantic, pragmatic, idiom or cultural parse. Context-only matches never inherit the target span.",
+          interpretation: "Unlabelled corpus co-occurrence only; target-span and contextual overlap metrics are descriptive, not a validated morphology, syntax, semantic, pragmatic, idiom or cultural parse. Context-only matches never inherit the target span.",
           metricDefinitions: {
             matchedFeatureCoverage: "matched distinct observed feature hashes divided by all distinct observed feature hashes",
             matchedObservedOccurrences: "occurrences of matched features in the selected request text only",
