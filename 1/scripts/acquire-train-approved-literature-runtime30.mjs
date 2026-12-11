@@ -64,6 +64,7 @@ export function verifyRuntime30IndonesianCopyrightLawText(value,{officialIndones
    /meninggal\s+dunia/iu.test(law);
  }
  return /(?:article|pasal)\s*58\b/iu.test(law)&&
+  /\bbooks?\b/iu.test(law)&&/written\s+works/iu.test(law)&&
   /\b70\b/iu.test(law)&&/(?:death|meninggal)/iu.test(law);
 }
 /**
