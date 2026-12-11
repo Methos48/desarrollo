@@ -96,6 +96,20 @@ test("Indonesian BPK fallback rejects a PDF that does not prove the exact Articl
  }),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+
+test("Indonesian WIPO Lex success requires the correct book and written-work class",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const law="Law No. 28 of 2014 Article 58: performances are protected for 70 years after the author's death.";
+ let calls=0;
+ await assert.rejects(()=>fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(calls,1,"a successful but insufficient primary response must not be hidden by the fallback");
+});
+
 test("Indonesian WIPO Lex success still requires Article 58 and the author-death term",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
  const law="Law No. 28 of 2014 Article 58: books and written works are protected for 70 years after the author's death.";
