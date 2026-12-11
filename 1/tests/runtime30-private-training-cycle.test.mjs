@@ -361,13 +361,19 @@ test("falls back to encrypted Actions cache on private-store authorization failu
     await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope) + "\n", { flag: "wx", mode: 0o600 });
     return { status: "trained-and-runtime-verified", languagesTrained: 30, encryptedArtifacts: [] };
   };
-  const unauthorized = async () => { throw new Error("Private checkpoint repository verification failed with HTTP 401."); };
+  const unauthorized = async () => {
+    const error=new Error("Private checkpoint repository verification failed with HTTP 401.");
+    error.httpStatus=401;
+    error.checkpointStage="github-repository-metadata-read";
+    throw error;
+  };
   try {
     const first = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], cacheEnv, {
       pullImpl: unauthorized, pushImpl: unauthorized, trainImpl: train,
     });
     assert.equal(first.checkpointPersistence.storageFallback, "encrypted-actions-cache");
     assert.equal(first.checkpointPersistence.storageFallbackReason, "remote-push-http-401");
+    assert.equal(first.checkpointPersistence.storageFallbackStage, "github-repository-metadata-read");
     assert.equal(first.checkpointPersistence.destinationPrivacyVerifiedByStore, false);
     assert.equal(first.checkpointPersistence.roundTripVerified, true);
     const cachedEnvelope = await readFile(cachePath, "utf8");
@@ -379,6 +385,7 @@ test("falls back to encrypted Actions cache on private-store authorization failu
     assert.equal(second.checkpointPersistence.mode, "resumed-and-replaced");
     assert.equal(second.checkpointPersistence.storageFallback, "encrypted-actions-cache");
     assert.equal(second.checkpointPersistence.storageFallbackReason, "remote-push-http-401");
+    assert.equal(second.checkpointPersistence.storageFallbackStage, "github-repository-metadata-read");
     assert.equal(second.checkpointPersistence.roundTripVerified, true);
     assert.equal(generation, 2);
   } finally {

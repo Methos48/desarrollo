@@ -98,6 +98,53 @@ test("stores only encrypted checkpoint blobs in a separate private GitHub reposi
   assert.equal(restored.found,true);
   assert.deepEqual(JSON.parse(await readFile(outputPath,"utf8")),JSON.parse(payload));
 });
+test("labels a GitHub Contents write authorization failure without exposing endpoint or token",async()=>{
+  const inputPath=path.join(temp,"github-write-401.json");
+  await writeFile(inputPath,payload,{mode:0o600});
+  const url="https://api.github.com/repos/owner/runtime30-private-checkpoints/contents/runtime30/checkpoint-bundle.json";
+  let writeReached=false;
+  await assert.rejects(()=>pushRuntime30Checkpoint({
+    url,token:"fine-grained-token-with-sufficient-length",key,inputPath,
+    fetchImpl:async(requestUrl,init)=>{
+      if(requestUrl==="https://api.github.com/repos/owner/runtime30-private-checkpoints"){
+        return new Response(JSON.stringify({private:true}),{status:200});
+      }
+      if(init.method==="GET")return new Response(null,{status:404});
+      writeReached=true;
+      return new Response("unauthorized",{
+        status:401,
+        headers:{"content-type":"text/plain"}
+      });
+    }
+  }),error=>{
+    assert.equal(error.httpStatus,401);
+    assert.equal(error.checkpointStage,"github-contents-write");
+    assert.equal(error.code,"RUNTIME30_CHECKPOINT_HTTP_ERROR");
+    assert.equal(String(error.message).includes("fine-grained-token"),false);
+    assert.equal(String(error.message).includes("runtime30-private-checkpoints"),false);
+    return true;
+  });
+  assert.equal(writeReached,true);
+});
+
+test("labels private-repository verification failures before attempting checkpoint contents access",async()=>{
+  let contentsReached=false;
+  await assert.rejects(()=>pullRuntime30Checkpoint({
+    url:"https://api.github.com/repos/owner/runtime30-private-checkpoints/contents/runtime30/checkpoint-bundle.json",
+    token:"fine-grained-token-with-sufficient-length",key,
+    outputPath:path.join(temp,"repository-check-401.json"),
+    fetchImpl:async()=>{
+      return new Response("unauthorized",{status:401});
+    }
+  }),error=>{
+    assert.equal(error.httpStatus,401);
+    assert.equal(error.checkpointStage,"github-repository-metadata-read");
+    assert.equal(String(error.message).includes("fine-grained-token"),false);
+    return true;
+  });
+  assert.equal(contentsReached,false);
+});
+
 test("refuses GitHub checkpoint transfers unless repository metadata confirms private visibility",async()=>{
   let contentRequests=0;
   await assert.rejects(()=>pullRuntime30Checkpoint({

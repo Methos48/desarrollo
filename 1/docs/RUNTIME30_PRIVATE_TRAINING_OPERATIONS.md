@@ -149,3 +149,10 @@ Estos eventos no incluyen texto de corpus, rutas privadas, URL del almacén, tok
 - La selección de cambios utiliza exclusivamente la partición interna retenida de las mismas obras de entrenamiento. Se revierte el adaptador de cualquier idioma cuya pérdida NLL empeore o cuya precisión top-1 disminuya en esa evaluación interna.
 - Esta selección interna no se considera validación independiente ni prueba de comprensión. Las 30 obras completas reservadas continúan fuera de todo entrenamiento y selección; el control final de no regresión sobre el holdout independiente sigue siendo obligatorio y no se rebaja.
 - El evento `neural-language-adapter-calibration-completed` declara idiomas retenidos, revertidos y sin cambio, además de confirmar que los tensores compartidos permanecieron congelados y que el holdout independiente no se usó para seleccionar adaptadores.
+
+
+### Desglose seguro del error de autorización del almacén
+
+El ciclo emite ahora `storageFallbackStage` con una fase controlada (`github-repository-metadata-read`, `github-contents-read`, `github-contents-read-before-write`, `github-contents-write` o `remote-object-write`). Esto permite distinguir una falta de acceso al repositorio de una falta de permiso Contents write sin registrar la URL, el token ni los datos del checkpoint.
+
+Cuando el repositorio se verifica como privado y el PUT a Contents falla con HTTP 401, comprueba el Repository secret `RUNTIME30_CHECKPOINT_STORE_TOKEN`: token fino con acceso explícito al repositorio privado, permiso `Contents: Read and write`, sin caducar y autorizado por SSO si corresponde. La URL debe apuntar al archivo correcto en `Methos48/runtime30-private-checkpoints`. Tras corregir el secreto, el criterio de cierre es persistencia en `private-github-repository` y round-trip verificado, sin fallback. La clave AES no se debe regenerar para resolver un 401.

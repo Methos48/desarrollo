@@ -46,3 +46,18 @@ Un preflight correcto no significa que se haya adquirido corpus ni que el entren
 - Si pierdes la clave, los checkpoints cifrados existentes no podrán recuperarse.
 - Mantén una copia de seguridad segura de la clave fuera de GitHub.
 - No cambies la clave mientras haya checkpoints cifrados que deban reanudarse, salvo que primero migres y verifiques esos checkpoints.
+
+
+## 5. Diagnóstico específico de HTTP 401 en el almacenamiento remoto
+
+El ciclo mantiene la caché AES-256-GCM como fallback, pero ahora registra una fase técnica sanitizada en `storageFallbackStage`:
+
+| Fase | Interpretación y acción |
+|---|---|
+| `github-repository-metadata-read` | El token no puede consultar la metadata del repositorio privado. Comprueba que el repositorio exista, que la URL apunte al propietario y repositorio correctos, y que el token no esté vencido/revocado y tenga acceso a ese repositorio. |
+| `github-contents-read` | El repositorio pudo verificarse, pero el token no puede leer el archivo de Contents. Comprueba que el token tenga acceso al repositorio privado y permiso Contents Read. |
+| `github-contents-read-before-write` | La lectura previa a la actualización del checkpoint está denegada. Comprueba Contents Read y las reglas del repositorio. |
+| `github-contents-write` | El token pudo consultar el repositorio y el archivo, pero GitHub rechazó el PUT. La corrección más probable es conceder **Contents: Read and write** al token de acceso fino, limitado a `Methos48/runtime30-private-checkpoints`; revisa también expiración y autorización SSO de la organización. |
+| `remote-object-write` | El endpoint no es GitHub Contents API. Comprueba el token y permiso de escritura del proveedor configurado. |
+
+No envíes el token, la clave ni la URL privada por chat o por logs. Tras cambiar permisos, inicia una ejecución manual desde Actions y verifica que `checkpoint-persistence-verified.destination` sea `private-github-repository`, que `roundTripVerified` sea verdadero y que `storageFallbackStage` sea nulo. La caché cifrada sigue disponible mientras se corrige el repositorio remoto; no es necesario bajar los gates de entrenamiento.
