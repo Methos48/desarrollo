@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
+import { readFile } from "node:fs/promises";
 import {
   parseRuntime30MaCoCuTsvRecords,
-  evaluateRuntime30MaCoCuRow
+  evaluateRuntime30MaCoCuRow,
+  verifyRuntime30MaCoCuRightsProof
 } from "../scripts/runtime30-macocu-ingest.mjs";
 
 const columns = [
@@ -64,6 +66,34 @@ function encodeField(value) {
 function tsv(records) {
   return [columns.join("\t"),...records.map(item=>item.map(encodeField).join("\t"))].join("\n")+"\n";
 }
+
+test("MaCoCu requires the exact official CLARIN page to confirm title, file, MD5 and CC0",async()=>{
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  for(const source of registry.sources.filter(item=>item.sourceType==="macocu-parallel-sentence-tsv")){
+    assert.match(source.licenseProofUrl,/^https:\/\/www\.clarin\.si\/repository\/xmlui\/handle\/11356\//u);
+    const page=[
+      source.title,
+      source.path,
+      source.expectedMd5,
+      "This item is Publicly Available and licensed under: CC0-No Rights Reserved"
+    ].join(" ");
+    const verified=verifyRuntime30MaCoCuRightsProof(source,page);
+    assert.equal(verified.verified,true);
+    assert.equal(verified.license,"CC0-1.0");
+    assert.equal(verified.sourceId,source.sourceId);
+    assert.equal(verified.expectedMd5,source.expectedMd5);
+  }
+});
+
+test("MaCoCu rejects official pages that omit CC0, have a different title, filename or MD5",async()=>{
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  const source=registry.sources.find(item=>item.sourceId==="macocu-tr-en-20");
+  const base=[source.title,source.path,source.expectedMd5].join(" ");
+  assert.throws(()=>verifyRuntime30MaCoCuRightsProof(source,base),{code:"SOURCE_LICENSE_UNVERIFIED"});
+  assert.throws(()=>verifyRuntime30MaCoCuRightsProof(source,base+" CC-BY-4.0"),{code:"SOURCE_LICENSE_UNVERIFIED"});
+  assert.throws(()=>verifyRuntime30MaCoCuRightsProof(source,base.replace(source.title,"Unrelated corpus")+" CC0-No Rights Reserved"),{code:"SOURCE_LICENSE_UNVERIFIED"});
+  assert.throws(()=>verifyRuntime30MaCoCuRightsProof(source,base.replace(source.expectedMd5,"0".repeat(32))+" CC0-No Rights Reserved"),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
 
 test("MaCoCu TSV parser handles quoted tabs, escaped quotes, quoted newlines and split UTF-8 sequences", async()=>{
   const original=row("el");
