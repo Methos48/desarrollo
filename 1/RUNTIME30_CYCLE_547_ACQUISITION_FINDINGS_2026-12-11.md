@@ -4,6 +4,16 @@
 
 El ciclo privado #547 superó auditoría del registro, build, pruebas de motores/ingestión y ciclo local de checkpoint cifrado. La fase de adquisición recorrió las 162 entradas y llegó a registrar cobertura transitoria 30/30 idiomas. No existe un checkpoint nuevo, delta de parámetros aceptado ni evidencia de que se completara entrenamiento; la ejecución terminó antes de publicar el resultado cifrado. Por tanto, aprendizaje nuevo aceptado: 0/30.
 
+### Agregado real de adquisición
+
+- Fuentes adquiridas y validadas: **158/162**; rechazadas a nivel de fuente: **2/162** (`tr` y `uk`, ambas MaCoCu).
+- Muestra transitoria validada: **3.038.427 puntos de código**; asignación pre-entrenamiento: **2.278.725**; holdout interno de obra: **759.702**.
+- Cobertura de idiomas base con al menos una fuente adquirida: **30/30**.
+- Menor muestra por idioma: árabe 55.953; japonés 72.953; chino 74.358; vietnamita 74.715; turco 75.067 puntos de código.
+- Turco: dos fuentes útiles; 75.067 puntos de código. Indonesio: tres fuentes útiles; 86.950. Ucraniano: cuatro fuentes útiles; 92.996.
+
+Estos valores describen adquisición y partición de muestras, no entrenamiento, cambios de parámetros ni calidad lingüística. No se suman a progreso de aprendizaje.
+
 ## MaCoCu turco
 
 `macocu-tr-en-20` reconcilió su recuento completo de 1.646.739 filas: 1.625.378 registros TSV válidos y 1.149 filas mal formadas. El muestreo ampliado examinó 180.216 candidatos (stride 9, presupuesto 200.000), pero produjo 0 registros elegibles y 0 puntos de código. Los rechazos agregados fueron: 48.865 por dirección no admitida, 58.942 por PII/estado desconocido, 38.095 por umbral de calidad, 31.141 por calidad de párrafo y 3.173 por dominio inválido.
