@@ -43,6 +43,8 @@ const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
+export const RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION=0.5;
+export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
 // A complete parameter rebuild starts conservatively; accepted legacy checkpoints
 // keep their stored base rate so exact-resume compatibility is never weakened.
 // The 0.0025 full rebuild improved next-codepoint Top-1 but regressed macro NLL and 20/30 languages.
@@ -1159,7 +1161,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    // First-release comparison baseline: use the first half of every already
    // partitioned training segment. Complete-work holdouts were removed earlier.
    // This baseline is evaluation-only and never becomes initialization weights.
-   const prefix=takeRuntime30UnicodePrefix(document.text,0.5);
+   const prefix=takeRuntime30UnicodePrefix(document.text,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION);
    if(prefix.length>0){
     bootstrapStatisticalCodePointsByLanguage.set(
      source.languageBase,
@@ -1479,19 +1481,19 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
  let latestCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
   ...neuralTrainingOptions,
-  epochs:1
+  epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS
  });
  neuralInCycleBaselineCheckpoint=latestCheckpoint;
  let bestCheckpoint=latestCheckpoint;
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
- let selectedEpoch=1;
+ let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
  const epochEvaluations=[Object.freeze({
-  epoch:1,
+  epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
   meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
   nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy
  })];
- for(let epoch=2;epoch<=requestedNeuralEpochs;epoch++){
+ for(let epoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS+1;epoch<=requestedNeuralEpochs;epoch++){
   const candidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
    ...neuralTrainingOptions,
    epochs:1,
@@ -1545,7 +1547,7 @@ if(!baselineNeuralCheckpoint&&neuralInCycleBaselineCheckpoint){
  dependencies.onProgress?.(Object.freeze({
   event:"neural-bootstrap-baseline-ready",
   baselineKind:neuralBaselineEvaluationKind,
-  epoch:1,
+  epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
   languages:baselineNeuralCheckpoint.languageTags.length,
   sourceCount:baselineNeuralCheckpoint.sourceIds.length,
   trainingOnly:true,
