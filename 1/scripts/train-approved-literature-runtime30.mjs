@@ -168,6 +168,8 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
   const fallbackBaseLocaleCandidates=candidates.filter(isBaseLocaleSource);
   // Exclude old sources across the full language before preferring a base-locale unseen source.
+  // When new works arrive, the reserved holdout may rotate to a new unseen work; both
+  // baseline and candidate are evaluated on that same selected work, never on training text.
   const pool=baselineUntrainedBaseLocale.length>0
    ?baselineUntrainedBaseLocale
    :(baselineUntrainedCandidates.length>0
