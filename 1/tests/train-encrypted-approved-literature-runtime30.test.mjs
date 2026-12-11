@@ -66,6 +66,14 @@ test("runs the full training artifact handoff and persists every engine checkpoi
     ".variant-specialist-checkpoint.json",
   ];
   const trainingEvents = [];
+  // The private-cycle guard consumes these exact ledgers after encryption.
+  // This regression protects all three engine deltas from being dropped by
+  // the transport wrapper between the trainer and the acceptance gate.
+  const parameterDeltas = {
+    statistical: Object.freeze({ engine:"statistical", status:"changed", parameterCount:300, changedParameterCount:300, perLanguage:[{ languageTag:"en", changedParameterCount:10 }] }),
+    neural: Object.freeze({ engine:"neural", status:"changed", parameterCount:500, changedParameterCount:450, perLanguage:[{ languageTag:"en", parameterCount:16, changedParameterCount:16 }] }),
+    specialist: Object.freeze({ engine:"specialist", status:"changed", parameterCount:700, changedParameterCount:700, perLanguage:[{ languageTag:"en", changedParameterCount:20 }] })
+  };
   const result = await runEncryptedApprovedTraining(
     ["--output=" + outputPath, "--max-code-points=4000"],
     { RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key.toString("base64"), RUNTIME30_FORCE_FULL_RETRAIN: "true" },
@@ -86,6 +94,9 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           trainingExecuted: true,
           allEngineCheckpointsReused: false,
           engineTrainingExecuted: { statistical: true, neural: true, specialist: true },
+          statisticalParameterDelta: parameterDeltas.statistical,
+          neuralParameterDelta: parameterDeltas.neural,
+          specialistParameterDelta: parameterDeltas.specialist,
           trainingKind: "fixture",
           languagesTrained: 30,
           authorizedSourceCount: 151,
@@ -163,6 +174,9 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.equal(result.trainingExecuted, true);
   assert.equal(result.allEngineCheckpointsReused, false);
   assert.deepEqual(result.engineTrainingExecuted, { statistical: true, neural: true, specialist: true });
+  assert.deepEqual(result.statisticalParameterDelta, parameterDeltas.statistical);
+  assert.deepEqual(result.neuralParameterDelta, parameterDeltas.neural);
+  assert.deepEqual(result.specialistParameterDelta, parameterDeltas.specialist);
   assert.equal(result.authorizedSourceCount, 151);
   assert.equal(result.worksAcquiredAndValidated, 151);
   assert.equal(result.worksTrained, 149);
