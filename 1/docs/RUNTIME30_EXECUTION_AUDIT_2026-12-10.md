@@ -513,4 +513,8 @@ Commits en `main`:
 - `7b33c0be856d4d607248637e5a4bde86c7fd0ccc` — prueba de no propagación del error hermano.
 - `f5a7d9be80797e1b6b528d628bd19956814f53d1` — prueba de consumo completo ante cabecera incorrecta.
 
+
+- Endurecimiento adicional del parser MaCoCu: también las respuestas cuyo primer registro tiene una forma distinta (por ejemplo, HTML de error sin 28 columnas) se drenan completas sin emitir filas. La validación de longitud de las filas de datos solo se aplica después de una cabecera exacta. Esto permite clasificar el MD5 de una respuesta upstream incorrecta antes de decidir si se reintenta o si la versión con checksum exacto tiene una incompatibilidad de esquema. Commit: `f9e40129a1e2ee9109b4c4e79be131c94e696709`; prueba: `1b35d66afd02803b84a309f22b8c68fcca40082f`.
+- La puerta previa a la adquisición en `.github/workflows/runtime30-authorized-training.yml` ahora ejecuta también `acquire-train-approved-literature-runtime30.test.mjs` y `runtime30-macocu-ingest.test.mjs`; no inicia descargas si fallan estas pruebas.
+
 **Resultado de capacidad:** cero aprendizaje nuevo aceptado en #482; todas las correcciones anteriores a la ejecución de motores son correcciones de adquisición/fiabilidad, no del modelo. La revalidación CI del HEAD y el siguiente ciclo completo de adquisición/entrenamiento son los gates pendientes.
