@@ -13,9 +13,18 @@ import type {
   Runtime30NeuralEngine as Runtime30NeuralEngineContract,
 } from "./language-engine-contracts.js";
 
-export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-aware-char-context-v4";
-export const RUNTIME30_NEURAL_VERSION = "0.5.0";
+/**
+ * v4 added relative-position vectors additively. That formula was permutation
+ * invariant for a fixed-length context, so v5 replaces it with token-position
+ * gates and retains v4 only for faithful legacy checkpoint evaluation.
+ */
+export const RUNTIME30_NEURAL_LEGACY_SCHEMA_V4 = "runtime30-position-aware-char-context-v4";
+export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-gated-char-context-v5";
+export const RUNTIME30_NEURAL_VERSION = "0.6.0";
 export const RUNTIME30_NEURAL_CONTEXT_WINDOW = 8;
+export type Runtime30NeuralCheckpointSchema =
+  | typeof RUNTIME30_NEURAL_LEGACY_SCHEMA_V4
+  | typeof RUNTIME30_NEURAL_SCHEMA;
 
 export interface Runtime30TrainingDocument {
   readonly sourceId: string;
@@ -79,7 +88,7 @@ export interface Runtime30NeuralParameterUpdateSummary {
 }
 
 export interface Runtime30NeuralCheckpoint {
-  readonly schema: typeof RUNTIME30_NEURAL_SCHEMA;
+  readonly schema: Runtime30NeuralCheckpointSchema;
   readonly modelId: string;
   readonly modelVersion: string;
   readonly manifestSha256: string;
@@ -126,6 +135,18 @@ const MAX_EPOCHS = 20;
 const MAX_EMBEDDING_SIZE = 128;
 const DEFAULT_NEGATIVE_SAMPLES = 256;
 const MAX_NEGATIVE_SAMPLES = 4096;
+
+function combineRuntime30TokenAndPositionEmbedding(
+  schema: Runtime30NeuralCheckpointSchema,
+  tokenEmbedding: number,
+  positionEmbedding: number,
+): number {
+  // v4 checkpoints need their original additive semantics for a valid baseline;
+  // v5 uses a multiplicative gate so token identity and relative position interact.
+  return schema===RUNTIME30_NEURAL_LEGACY_SCHEMA_V4
+    ? tokenEmbedding+positionEmbedding
+    : tokenEmbedding*(1+positionEmbedding);
+}
 
 export function trainRuntime30NeuralModel(
   documents: readonly Runtime30TrainingDocument[],
@@ -408,7 +429,11 @@ export function trainRuntime30NeuralModel(
           for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
             const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
             const distance=contextLength-1-contextIndex;
-            activation+=((embeddings[input*embeddingSize+d]??0)+(positionEmbeddings[distance*embeddingSize+d]??0))*contextScale;
+            const tokenEmbedding=embeddings[input*embeddingSize+d]??0;
+            const positionGate=positionEmbeddings[distance*embeddingSize+d]??0;
+            // Multiplicative token-position interaction makes the representation
+            // depend on which character occupies each relative position.
+            activation+=tokenEmbedding*(1+positionGate)*contextScale;
           }
           hidden[d]=Math.tanh(activation);
         }
@@ -452,8 +477,11 @@ export function trainRuntime30NeuralModel(
               const input=sequence.points[contextStart+contextIndex]??vocabSize-1;
               const distance=contextLength-1-contextIndex;
               const ei=input*embeddingSize+d,pi=distance*embeddingSize+d;
-              embeddings[ei]=(embeddings[ei]??0)-effectiveLearningRate*gradient*contextScale;
-              positionEmbeddings[pi]=(positionEmbeddings[pi]??0)-effectiveLearningRate*gradient*contextScale;
+              const tokenEmbedding=embeddings[ei]??0;
+              const positionGate=positionEmbeddings[pi]??0;
+              // Backpropagate through tokenEmbedding * (1 + positionGate).
+              embeddings[ei]=tokenEmbedding-effectiveLearningRate*gradient*(1+positionGate)*contextScale;
+              positionEmbeddings[pi]=positionGate-effectiveLearningRate*gradient*tokenEmbedding*contextScale;
             }
           }
         }
@@ -578,8 +606,11 @@ function predictRuntime30NextCodePointValidated(
     for (let contextIndex = 0; contextIndex < inputs.length; contextIndex++) {
       const input = inputs[contextIndex] ?? checkpoint.vocabulary.length - 1;
       const distance = inputs.length - 1 - contextIndex;
-      activation += ((checkpoint.embeddings[input * embeddingSize + d] ?? 0) +
-        (checkpoint.positionEmbeddings[distance * embeddingSize + d] ?? 0)) * contextScale;
+      activation += combineRuntime30TokenAndPositionEmbedding(
+        checkpoint.schema,
+        checkpoint.embeddings[input * embeddingSize + d] ?? 0,
+        checkpoint.positionEmbeddings[distance * embeddingSize + d] ?? 0,
+      ) * contextScale;
     }
     hidden[d] = Math.tanh(activation);
   }
@@ -771,7 +802,10 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
 }
 
 function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
-  if (checkpoint.schema !== RUNTIME30_NEURAL_SCHEMA) throw new Error("Unsupported neural checkpoint schema.");
+  if (checkpoint.schema !== RUNTIME30_NEURAL_SCHEMA &&
+      checkpoint.schema !== RUNTIME30_NEURAL_LEGACY_SCHEMA_V4) {
+    throw new Error("Unsupported neural checkpoint schema.");
+  }
   if (!Array.isArray(checkpoint.vocabulary) || !Array.isArray(checkpoint.languageTags) ||
       !Array.isArray(checkpoint.sourceIds) || typeof checkpoint.training !== "object" ||
       checkpoint.training === null) {
@@ -864,7 +898,9 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
 }
 function isCheckpoint(value: unknown): value is Runtime30NeuralCheckpoint {
   return typeof value === "object" && value !== null &&
-    (value as { schema?: unknown }).schema === RUNTIME30_NEURAL_SCHEMA;
+    [RUNTIME30_NEURAL_SCHEMA,RUNTIME30_NEURAL_LEGACY_SCHEMA_V4].includes(
+      (value as { schema?: Runtime30NeuralCheckpointSchema }).schema as Runtime30NeuralCheckpointSchema
+    );
 }
 function compareOrdinal(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -1174,8 +1210,11 @@ export function evaluateRuntime30NeuralModel(
             ?(evaluationVocabularyIndex.has(point)?(vocabulary.get(point)??unknownIndex):unknownIndex)
             :(vocabulary.get(point)??unknownIndex);
           const distance=contextLength-1-contextIndex;
-          activation+=((checkpoint.embeddings[input*embeddingSize+dimension]??0)+
-            (checkpoint.positionEmbeddings[distance*embeddingSize+dimension]??0))*contextScale;
+          activation+=combineRuntime30TokenAndPositionEmbedding(
+            checkpoint.schema,
+            checkpoint.embeddings[input*embeddingSize+dimension]??0,
+            checkpoint.positionEmbeddings[distance*embeddingSize+dimension]??0,
+          )*contextScale;
         }
         hidden[dimension]=Math.tanh(activation);
       }
