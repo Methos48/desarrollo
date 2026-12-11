@@ -1136,28 +1136,53 @@ export function sampleRuntime30SentenceLinesEvenly(value,max=DEFAULT_MAX,minimum
   if(codePointLength(full)<minimum)fail("Sentence-line source is below the minimum sample size.","SOURCE_TEXT_TOO_SHORT");
   return full;
  }
- const averageSerializedPoints=fullPoints/lines.length;
- const targetRecords=Math.max(1,Math.min(lines.length,Math.floor((max+1)/averageSerializedPoints)));
- const stride=lines.length/targetRecords;
- const selected=[];
- let usedPoints=0,lastIndex=-1;
- for(let sampleIndex=0;sampleIndex<targetRecords;sampleIndex++){
-  const sourceIndex=Math.min(lines.length-1,Math.floor((sampleIndex+0.5)*stride));
-  if(sourceIndex===lastIndex)continue;
-  const linePoints=lengths[sourceIndex];
-  const requiredPoints=linePoints+(selected.length>0?1:0);
-  if(usedPoints+requiredPoints>max)continue;
-  selected.push(lines[sourceIndex]);
-  usedPoints+=requiredPoints;
-  lastIndex=sourceIndex;
- }
- const sample=selected.join("\n");
- const samplePoints=codePointLength(sample);
- if(samplePoints<minimum)fail("Evenly sampled complete sentence lines did not meet the minimum code-point budget.","SOURCE_TEXT_TOO_SHORT");
- if(samplePoints>max)fail("Sentence-line sampler exceeded the code-point budget.","SOURCE_SAMPLE_SIZE_INVALID");
- return sample;
-}
 
+ // Use equal source-position buckets. Within each bucket, examine complete
+ // sentence records nearest its midpoint and fill only the bucket's fixed
+ // code-point allowance. If long sentences make the first layout too sparse,
+ // halve the bucket count and retry; this reallocates capacity without
+ // clustering all selected examples at the beginning of the corpus.
+ let bucketCount=Math.max(1,Math.min(lines.length,Math.floor((max+1)/(fullPoints/lines.length))));
+ while(true){
+  const bucketBudget=Math.floor((max-(bucketCount-1))/bucketCount);
+  const selected=[];
+  for(let bucket=0;bucket<bucketCount;bucket++){
+   const start=Math.floor(bucket*lines.length/bucketCount);
+   const end=Math.floor((bucket+1)*lines.length/bucketCount);
+   let left=Math.floor((start+end-1)/2);
+   let right=left+1;
+   let chooseLeft=true;
+   let usedInBucket=0;
+   const bucketItems=[];
+   while(left>=start||right<end){
+    let sourceIndex;
+    if(left>=start&&right<end){
+     if(chooseLeft)sourceIndex=left--;
+     else sourceIndex=right++;
+     chooseLeft=!chooseLeft;
+    }else if(left>=start){
+     sourceIndex=left--;
+    }else{
+     sourceIndex=right++;
+    }
+    const required=lengths[sourceIndex]+(bucketItems.length>0?1:0);
+    if(usedInBucket+required>bucketBudget)continue;
+    bucketItems.push({sourceIndex,text:lines[sourceIndex]});
+    usedInBucket+=required;
+   }
+   selected.push(...bucketItems);
+  }
+  selected.sort((a,b)=>a.sourceIndex-b.sourceIndex);
+  const sample=selected.map(item=>item.text).join("\n");
+  const samplePoints=codePointLength(sample);
+  if(samplePoints>max)fail("Sentence-line sampler exceeded the code-point budget.","SOURCE_SAMPLE_SIZE_INVALID");
+  if(samplePoints>=minimum)return sample;
+  if(bucketCount===1){
+   fail("Complete sentence records could not meet the minimum code-point budget.","SOURCE_TEXT_TOO_SHORT");
+  }
+  bucketCount=Math.max(1,Math.floor(bucketCount/2));
+ }
+}
 function codePointLength(value){
  let count=0;
  for(const _point of value)count++;

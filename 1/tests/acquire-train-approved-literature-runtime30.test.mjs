@@ -1413,6 +1413,21 @@ test("Common Voice sentence sampling keeps whole line records and spreads select
  assert.ok(Math.max(...gaps)-Math.min(...gaps)<=2,"selection gaps must be close to uniform");
 });
 
+test("Common Voice sentence sampling fills uneven-length buckets without cutting sentence records",()=>{
+ const sentences=Array.from({length:200},(_,index)=>index%10===0
+  ?"Long record "+index+" "+("x".repeat(430))+"."
+  :"Short record "+String(index).padStart(3,"0")+" remains a complete sentence.");
+ const source=sentences.join("\n");
+ const sample=sampleRuntime30SentenceLinesEvenly(source,1000,200);
+ const selected=sample.split("\n");
+ assert.ok(Array.from(sample).length>=200);
+ assert.ok(Array.from(sample).length<=1000);
+ assert.ok(selected.every(line=>sentences.includes(line)));
+ const indices=selected.map(line=>sentences.indexOf(line));
+ assert.ok(indices[0]<25&&indices.at(-1)>175);
+ assert.deepEqual(indices,[...indices].sort((a,b)=>a-b));
+});
+
 test("Common Voice sentence sampling handles short files and rejects invalid budgets",()=>{
  const source=[" प्रथम वाक्य.","","第二句。","третє речення."].join("\n");
  assert.equal(sampleRuntime30SentenceLinesEvenly(source,100,10)," प्रथम वाक्य.\n第二句。\nтретє речення.");
@@ -1640,7 +1655,10 @@ test("missing and transiently unavailable sources are quarantined without droppi
   acquireImpl:async source=>{
    if(source.sourceId===skipped404.sourceId)throw Object.assign(new Error("pinned source no longer exists"),{code:"SOURCE_HTTP_404"});
    if(source.sourceId===skipped504.sourceId)throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_504"});
-   const text=("Approved sample "+source.languageBase+" — 真实文本🙂. ").repeat(1200);
+   const sentence="Approved sample "+source.languageBase+" — 真实文本🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:1200},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(1200);
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
   },
   runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
@@ -1707,7 +1725,10 @@ test("real-text validation exercises every allowlisted language without training
    activeAcquisitions++;
    maxObservedAcquisitions=Math.max(maxObservedAcquisitions,activeAcquisitions);
    await new Promise(resolve=>setTimeout(resolve,2));
-   const text=("Runtime check for "+source.languageBase+" — 真实文本🙂. ").repeat(1500);
+   const sentence="Runtime check for "+source.languageBase+" — 真实文本🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:1500},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(1500);
    sourceTextByLanguage.set(source.languageBase,text);
    activeAcquisitions--;
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
@@ -1770,7 +1791,10 @@ test("runtime validation aggregates multiple individually allowlisted works unde
  const report=await validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
   registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
-   const text=("Distinct work "+source.sourceId+" — real text 🙂. ").repeat(500);
+   const sentence="Distinct work "+source.sourceId+" — real text 🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:500},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(500);
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense,sourceUrl:"https://example.invalid/"+source.sourceId,proofUrl:"https://example.invalid/rights",ocr:null};
   },
   runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
