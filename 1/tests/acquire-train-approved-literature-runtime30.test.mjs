@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -1395,6 +1395,29 @@ test("36k default acquisition budget keeps training minimum after the observed G
   assert.equal(Math.floor(perSource*12/16),values.training);
   assert.ok(Math.floor(perSource*12/16)>=4000,language+" must stay above MIN_CODE_POINTS even when only one approved source is trainable");
  }
+});
+
+test("Common Voice sentence sampling keeps whole line records and spreads selection across the full source",()=>{
+ const sentences=Array.from({length:200},(_,index)=>"Record "+String(index).padStart(3,"0")+" — complete sentence with Unicode café 漢字.");
+ const source=sentences.join("\r\n");
+ const sample=sampleRuntime30SentenceLinesEvenly(source,1200,200);
+ const chosen=sample.split("\n");
+ assert.ok(chosen.length>1);
+ assert.ok(Array.from(sample).length<=1200);
+ assert.ok(Array.from(sample).length>=200);
+ assert.ok(chosen.every(line=>sentences.includes(line)),"every selected record must be an unchanged source line");
+ const indices=chosen.map(line=>sentences.indexOf(line));
+ assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),"source order must be preserved");
+ assert.ok(indices[0]<25&&indices.at(-1)>175,"selection must cover the beginning and end of the lexically ordered source");
+ const gaps=indices.slice(1).map((value,index)=>value-indices[index]);
+ assert.ok(Math.max(...gaps)-Math.min(...gaps)<=2,"selection gaps must be close to uniform");
+});
+
+test("Common Voice sentence sampling handles short files and rejects invalid budgets",()=>{
+ const source=[" प्रथम वाक्य.","","第二句。","третє речення."].join("\n");
+ assert.equal(sampleRuntime30SentenceLinesEvenly(source,100,10)," प्रथम वाक्य.\n第二句。\nтретє речення.");
+ assert.throws(()=>sampleRuntime30SentenceLinesEvenly("sentence",100,101),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>sampleRuntime30SentenceLinesEvenly("\n \n",100,10),{code:"SOURCE_TEXT_TOO_SHORT"});
 });
 
 test("sampling is bounded by Unicode code points and preserves real text only in memory",()=>{

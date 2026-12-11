@@ -1111,6 +1111,49 @@ export function sampleTextEvenly(value,max=DEFAULT_MAX,minimum=MIN){
  sample.push(parts.join(""));
  return sample.join("\n");
 }
+/**
+ * Sample a line-oriented Common Voice sentence collector without cutting
+ * sentence records at arbitrary code-point offsets. The deterministic
+ * midpoint grid covers the complete sorted file while respecting the same
+ * per-source code-point budget used by the other corpus families.
+ */
+export function sampleRuntime30SentenceLinesEvenly(value,max=DEFAULT_MAX,minimum=MIN_SOURCE_SAMPLE){
+ if(!Number.isSafeInteger(max)||max<1||!Number.isSafeInteger(minimum)||minimum<1||minimum>max){
+  fail("Sentence-line sample size is invalid.","INVALID_ARGUMENT");
+ }
+ const normalized=String(value).replace(/\u0000/gu,"").replace(/\r\n?/gu,"\n");
+ const lines=normalized.split("\n").filter(line=>line.trim().length>0);
+ if(lines.length===0)fail("Sentence-line source contains no non-empty records.","SOURCE_TEXT_TOO_SHORT");
+ const lengths=lines.map(codePointLength);
+ const contentPoints=lengths.reduce((sum,points)=>sum+points,0);
+ const fullPoints=contentPoints+Math.max(0,lines.length-1);
+ if(fullPoints<=max){
+  const full=lines.join("\n");
+  if(codePointLength(full)<minimum)fail("Sentence-line source is below the minimum sample size.","SOURCE_TEXT_TOO_SHORT");
+  return full;
+ }
+ const averageSerializedPoints=fullPoints/lines.length;
+ const targetRecords=Math.max(1,Math.min(lines.length,Math.floor((max+1)/averageSerializedPoints)));
+ const stride=lines.length/targetRecords;
+ const selected=[];
+ let usedPoints=0,lastIndex=-1;
+ for(let sampleIndex=0;sampleIndex<targetRecords;sampleIndex++){
+  const sourceIndex=Math.min(lines.length-1,Math.floor((sampleIndex+0.5)*stride));
+  if(sourceIndex===lastIndex)continue;
+  const linePoints=lengths[sourceIndex];
+  const requiredPoints=linePoints+(selected.length>0?1:0);
+  if(usedPoints+requiredPoints>max)continue;
+  selected.push(lines[sourceIndex]);
+  usedPoints+=requiredPoints;
+  lastIndex=sourceIndex;
+ }
+ const sample=selected.join("\n");
+ const samplePoints=codePointLength(sample);
+ if(samplePoints<minimum)fail("Evenly sampled complete sentence lines did not meet the minimum code-point budget.","SOURCE_TEXT_TOO_SHORT");
+ if(samplePoints>max)fail("Sentence-line sampler exceeded the code-point budget.","SOURCE_SAMPLE_SIZE_INVALID");
+ return sample;
+}
+
 function codePointLength(value){
  let count=0;
  for(const _point of value)count++;
@@ -1658,11 +1701,16 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    // The configured budget is per language, not per source. Divide it across
    // that language's authorized works so languages with many sources cannot
    // dominate statistical, neural and specialist training.
-   sample=sampleTextEvenly(rawText,perSourceBudgetByLanguage.get(source.languageBase)??MIN_SOURCE_SAMPLE,MIN_SOURCE_SAMPLE);
+   const sourceSampleBudget=perSourceBudgetByLanguage.get(source.languageBase)??MIN_SOURCE_SAMPLE;
+   const samplingStrategy=source.sourceType==="common-voice-sentence-collector"
+    ?"complete-source-lines-even-v1":"unicode-code-point-windows-even-v1";
+   sample=source.sourceType==="common-voice-sentence-collector"
+    ?sampleRuntime30SentenceLinesEvenly(rawText,sourceSampleBudget,MIN_SOURCE_SAMPLE)
+    :sampleTextEvenly(rawText,sourceSampleBudget,MIN_SOURCE_SAMPLE);
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);
@@ -1671,7 +1719,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }
    const codePoints=checks.reduce((sum,check)=>sum+check.codePointsSubmitted,0);
    const sampleSha256=hash(new TextEncoder().encode(sample));
-   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
+   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,samplingStrategy,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
    const row={languageBase:source.languageBase,sourceId:source.sourceId,segmentsTested:checks.length,codePointsTested:codePoints,statuses:checks.reduce((counts,check)=>(counts[check.status]=(counts[check.status]??0)+1,counts),{}),allReconstructedExactly:checks.every(check=>check.reconstructionExact),layersByChunk:checks.map((check,index)=>({sourceId:source.sourceId,chunkIndex:index,...(check.layerEvidence??summarizeRuntime30LayerEvidence(null))}))};
    const rows=runtimeByLanguage.get(source.languageBase)??[];
    rows.push(row);runtimeByLanguage.set(source.languageBase,rows);
