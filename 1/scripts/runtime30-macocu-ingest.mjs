@@ -75,7 +75,7 @@ function hasExpectedScript(text, languageBase) {
   if (letters < 8) return false;
   const ratio = expected / letters;
   if (languageBase === "el") return ratio >= 0.55;
-  if (languageBase === "uk") return ratio >= 0.70;
+  if (languageBase === "uk") return ratio >= 0.70 && /[іїєґІЇЄҐ]/u.test(text);
   return ratio >= 0.75;
 }
 
