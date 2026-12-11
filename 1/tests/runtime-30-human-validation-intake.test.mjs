@@ -4,7 +4,7 @@ import {auditRuntime30HumanValidation,buildRuntime30HumanValidationKit,RUNTIME30
 const stamp="2026-12-05T12:00:00.000Z";
 const item=(languageTag="en",dimension="morphology",caseId="case-1",scenario="ordinary")=>({schemaVersion:"1.0.0",caseId,languageTag,dimension,scenario,inputText:"authentic language excerpt",expectedValue:{annotation:"review independently"},sourceReference:"source:"+caseId});
 const review=(x,slot,who)=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario??"ordinary",reviewerSlot:slot,reviewerReference:who,competenceEvidenceReference:"competence:"+who,variantExpertiseEvidenceReference:"variant:"+who,reviewEvidenceReference:"review:"+who,independenceDeclaration:true,decision:"accept",reviewedAt:stamp});
-const adjudication=(x,who="adjudicator-3")=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario??"ordinary",adjudicatorReference:who,competenceEvidenceReference:"competence:"+who,adjudicationEvidenceReference:"adjudication:"+who,decision:"accept",reviewedAt:stamp});
+const adjudication=(x,who="adjudicator-3")=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario??"ordinary",adjudicatorReference:who,competenceEvidenceReference:"competence:"+who,variantExpertiseEvidenceReference:"variant:"+who,adjudicationEvidenceReference:"adjudication:"+who,decision:"accept",reviewedAt:stamp});
 const jsonl=rows=>rows.map(x=>JSON.stringify(x)).join("\n")+"\n";
 test("review kit covers 30 languages and ten linguistic dimensions",()=>{const kit=buildRuntime30HumanValidationKit({cases:[item("en","morphology","case-a"),item("ta","pragmatics","case-b")]});assert.equal(kit.languageCount,30);assert.equal(kit.dimensionCount,10);assert.equal(kit.scenarioCount,5);assert.equal(kit.coverageMatrix.length,970);assert.equal(kit.scenarioCoverageMatrix.length,485);assert.equal(kit.scenarioDimensionCoverageMatrix.length,4850);assert.equal(kit.requiredIndependentReviews,4);assert.equal(kit.requiredAdjudications,2);assert.equal(kit.humanValidationStatus,"pending-external-review");assert.deepEqual(RUNTIME30_HUMAN_REVIEW_DIMENSIONS,["morphology","syntax","contextual-sense","semantics","contextual-disambiguation","semantic-relations","complex-syntax","idiom","discourse-coherence","pragmatics"]);assert.deepEqual(RUNTIME30_HUMAN_REVIEW_SCENARIOS,["ordinary","negative","ambiguous","adversarial","abstention"]);assert.ok(RUNTIME30_HUMAN_REVIEW_LANGUAGES.includes("ta"));});
 test("two reviewers and a separate adjudicator yield consensus only pending external authentication",()=>{const x=item(),r=auditRuntime30HumanValidation({casesText:jsonl([x]),reviewsText:jsonl([review(x,1,"speaker-a"),review(x,2,"speaker-b")]),adjudicationsText:jsonl([adjudication(x)])});assert.equal(r.dimensionCount,10);assert.equal(r.coverageMatrix.length,970);assert.equal(r.reviewConsensusAwaitingExternalAuthentication,1);assert.equal(r.cases[0].status,"review-consensus-awaiting-external-authentication");assert.equal(r.speakerValidation.status,"not-certified");assert.equal(r.speakerValidation.nativeSpeakerStatusAuthenticated,false);assert.equal(r.speakerValidation.totalLanguageDimensions,970);assert.equal(r.acceptance.accreditedLanguages,0);});
@@ -67,6 +67,23 @@ test("human review intake keeps all 67 catalogued regional variants separate fro
  assert.equal(audited.speakerValidation.totalLanguageScenarios,485);
  assert.equal(audited.speakerValidation.totalLanguageDimensionScenarios,4850);
 });
+
+test("regional adjudicators must provide exact-variant expertise evidence",()=>{
+ const x=item("pt-BR","semantics","pt-br-adjudication","ambiguous");
+ const reviews=[review(x,1,"pt-br-reviewer-a"),review(x,2,"pt-br-reviewer-b")];
+ const missingExpertise=adjudication(x,"pt-br-adjudicator");
+ delete missingExpertise.variantExpertiseEvidenceReference;
+ assert.throws(()=>auditRuntime30HumanValidation({
+  casesText:jsonl([x]),reviewsText:jsonl(reviews),adjudicationsText:jsonl([missingExpertise])
+ }),/exact-variant expertise evidence/u);
+ const accepted=auditRuntime30HumanValidation({
+  casesText:jsonl([x]),reviewsText:jsonl(reviews),adjudicationsText:jsonl([adjudication(x,"pt-br-adjudicator")])
+ });
+ assert.equal(accepted.reviewConsensusAwaitingExternalAuthentication,1);
+ assert.equal(accepted.cases[0].status,"review-consensus-awaiting-external-authentication");
+ assert.equal(accepted.speakerValidation.status,"not-certified");
+});
+
 test("scenario labels outside the fixed evaluation protocol are rejected",()=>{
  assert.throws(()=>buildRuntime30HumanValidationKit({cases:[item("en","syntax","bad-scenario","sentiment")]}),/invalid gold case/u);
 });

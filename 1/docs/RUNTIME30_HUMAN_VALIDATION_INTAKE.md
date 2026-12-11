@@ -15,7 +15,7 @@ Los registros anteriores del esquema 1.0.0 que no tengan `scenario` se interpret
 
 ## Evidencia y no-autocertificación
 
-Cada caso necesita dos revisores independientes, evidencia separada de competencia y variante regional, y un adjudicador distinto. El consenso permanece en estado `review-consensus-awaiting-external-authentication`: este script no verifica identidades, credenciales ni condición de hablante nativo. Por tanto, no otorga certificaciones, no publica gold packages y no convierte ejemplos sintéticos o borradores propios en validación humana real.
+Cada caso necesita dos revisores independientes, evidencia separada de competencia y variante regional, y un adjudicador distinto. Para un tag regional, el adjudicador también debe aportar evidencia de experiencia en la variante exacta; una credencial del idioma base no cubre automáticamente pt-BR, pt-PT ni otra variante hermana. Los registros legacy de tags base siguen siendo compatibles. El consenso permanece en estado `review-consensus-awaiting-external-authentication`: este script no verifica identidades, credenciales ni condición de hablante nativo. Por tanto, no otorga certificaciones, no publica gold packages y no convierte ejemplos sintéticos o borradores propios en validación humana real.
 
 ## Formato
 
@@ -26,7 +26,7 @@ El campo `scenario` en casos, revisiones y adjudicaciones acepta exactamente:
 - `adversarial`: perturbación intencional para probar robustez y límites.
 - `abstention`: caso que requiere abstenerse ante evidencia insuficiente.
 
-Los revisores deben evaluar el mismo `caseId`, idioma, dimensión y escenario. Las métricas de cobertura no son métricas de precisión lingüística.
+Los revisores deben evaluar el mismo `caseId`, idioma, dimensión y escenario. La adjudicación regional debe aportar `variantExpertiseEvidenceReference` para el tag exacto. Las métricas de cobertura no son métricas de precisión lingüística.
 
 ## Comprobación
 

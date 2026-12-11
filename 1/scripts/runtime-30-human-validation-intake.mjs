@@ -10,7 +10,7 @@ export const RUNTIME30_HUMAN_REVIEW_LANGUAGES=Object.freeze(LANGUAGE_CATALOG.map
 export const RUNTIME30_HUMAN_REVIEW_TAGS=Object.freeze(LANGUAGE_CATALOG.flatMap(language=>[language.tag,...language.variants]));
 const CASE_KEYS=["schemaVersion","caseId","languageTag","dimension","scenario","inputText","expectedValue","sourceReference"];
 const REVIEW_KEYS=["schemaVersion","caseId","languageTag","dimension","scenario","reviewerSlot","reviewerReference","competenceEvidenceReference","variantExpertiseEvidenceReference","reviewEvidenceReference","independenceDeclaration","decision","reviewedAt"];
-const ADJ_KEYS=["schemaVersion","caseId","languageTag","dimension","scenario","adjudicatorReference","competenceEvidenceReference","adjudicationEvidenceReference","decision","reviewedAt"];
+const ADJ_KEYS=["schemaVersion","caseId","languageTag","dimension","scenario","adjudicatorReference","competenceEvidenceReference","variantExpertiseEvidenceReference","adjudicationEvidenceReference","decision","reviewedAt"];
 const DECISIONS=new Set(["accept","revise","reject","ambiguous"]),UTC=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 const isRecord=v=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const ref=v=>typeof v==="string"&&v.length>2&&v.length<=512&&v.trim()===v&&!/[\r\n\t]/u.test(v);
@@ -63,8 +63,10 @@ function validAdjudication(x){
  if(!isRecord(x)||Object.keys(x).some(k=>!ADJ_KEYS.includes(k))||x.schemaVersion!=="1.0.0"||!ref(x.caseId)||
  !RUNTIME30_HUMAN_REVIEW_TAGS.includes(x.languageTag)||!RUNTIME30_HUMAN_REVIEW_DIMENSIONS.includes(x.dimension)||
  (x.scenario!==undefined&&!RUNTIME30_HUMAN_REVIEW_SCENARIOS.includes(x.scenario))||
- !ref(x.adjudicatorReference)||!ref(x.competenceEvidenceReference)||!ref(x.adjudicationEvidenceReference)||
- !DECISIONS.has(x.decision)||!time(x.reviewedAt))throw Error("invalid adjudication evidence");
+ !ref(x.adjudicatorReference)||!ref(x.competenceEvidenceReference)||
+ (!RUNTIME30_HUMAN_REVIEW_LANGUAGES.includes(x.languageTag)&&!ref(x.variantExpertiseEvidenceReference))||
+ (x.variantExpertiseEvidenceReference!==undefined&&!ref(x.variantExpertiseEvidenceReference))||
+ !ref(x.adjudicationEvidenceReference)||!DECISIONS.has(x.decision)||!time(x.reviewedAt))throw Error("invalid adjudication/competence/exact-variant expertise evidence");
  return Object.freeze({...x,scenario:x.scenario??"ordinary"});
 }
 export function buildRuntime30HumanValidationKit(input){
@@ -72,7 +74,7 @@ export function buildRuntime30HumanValidationKit(input){
  if(!cases.length)throw Error("at least one case required");
  const ids=new Set();for(const x of cases){if(ids.has(key(x)))throw Error("duplicate case "+x.caseId);ids.add(key(x));}
  const reviewerTemplate=cases.flatMap(x=>[1,2].map(reviewerSlot=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,reviewerSlot,reviewerReference:"",competenceEvidenceReference:"",variantExpertiseEvidenceReference:"",reviewEvidenceReference:"",independenceDeclaration:false,decision:"",reviewedAt:""})));
- const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
+ const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",variantExpertiseEvidenceReference:"",adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
  const dimensionCounts=aggregateCoverage(cases,["languageTag","dimension"]);
  const scenarioCounts=aggregateCoverage(cases,["languageTag","scenario"]);
  const scenarioDimensionCounts=aggregateCoverage(cases,["languageTag","dimension","scenario"]);
