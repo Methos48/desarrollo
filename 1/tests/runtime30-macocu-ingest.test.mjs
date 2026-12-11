@@ -187,6 +187,17 @@ test("MaCoCu rejects personal-information-positive and unknown privacy flags",()
   assert.equal(evaluateRuntime30MaCoCuRow(base,source("tr")).accepted,true);
 });
 
+test("MaCoCu accepts composite paragraph labels only when every component is good or neargood",()=>{
+  const accepted=evaluateRuntime30MaCoCuRow(row("tr",{
+    15:"good+neargood",
+    16:" neargood + good "
+  }),source("tr"));
+  assert.equal(accepted.accepted,true);
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{15:"good+short"}),source("tr")).reason,"paragraph-quality");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{16:"neargood+unknown"}),source("tr")).reason,"paragraph-quality");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{15:"good++good"}),source("tr")).reason,"paragraph-quality");
+});
+
 test("MaCoCu rejects boilerplate, machine-origin direction and low-confidence alignments",()=>{
   assert.equal(evaluateRuntime30MaCoCuRow(row("el",{15:"short"}),source("el")).reason,"paragraph-quality");
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{16:""}),source("uk")).reason,"paragraph-quality");

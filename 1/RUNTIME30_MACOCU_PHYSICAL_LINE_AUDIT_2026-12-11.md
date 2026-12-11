@@ -119,3 +119,24 @@ flujo. Los errores equivalentes en otras familias no se rebajan y continúan
 siendo fatales. La cobertura de idioma, selección de holdout, parámetros y
 evaluación independiente permanecen como puertas obligatorias. No se modifica
 ningún umbral de calidad ni se cuenta una descarga rechazada como adquisición.
+
+
+## Corrección de etiquetas de calidad compuestas — 2026-12-11
+
+La inspección de filas visibles de MaCoCu-tr-en 2.0 mostró que los campos de
+calidad de párrafo pueden codificar varios párrafos con etiquetas concatenadas
+por `+`, por ejemplo `good+good` o `short+good`. El filtro anterior comparaba
+la cadena completa con `good`/`neargood`; por ello rechazaba también
+combinaciones donde todos los componentes eran aceptables.
+
+La evaluación ahora divide el valor por `+` y acepta la fila solo cuando **cada**
+etiqueta es `good` o `neargood`. Cualquier componente `short`, vacío o
+desconocido sigue rechazando la fila. No se modifican los límites de
+Bleualign/Bicleaner, PII, dirección de traducción, dominio, deduplicación ni
+muestra mínima. Los tres registros MaCoCu del manifiesto describen esta
+interpretación por componente.
+
+La prueba de regresión acepta `good+neargood` y `neargood+good`, y rechaza
+`good+short`, etiquetas desconocidas y separadores vacíos. El cambio corrige
+una lectura de metadatos; solo una nueva adquisición y entrenamiento con
+evaluación independiente podrá demostrar si incrementa el aprendizaje.

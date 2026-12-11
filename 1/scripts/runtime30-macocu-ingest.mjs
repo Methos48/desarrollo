@@ -530,6 +530,12 @@ export function verifyRuntime30MaCoCuRightsProof(source, pageHtml) {
   });
 }
 
+function hasOnlyAcceptedParagraphQuality(value) {
+  const labels = String(value ?? "").split("+").map(label => label.trim().toLowerCase());
+  return labels.length > 0 &&
+    labels.every(label => label.length > 0 && ACCEPTED_PARAGRAPH_QUALITY.has(label));
+}
+
 export function evaluateRuntime30MaCoCuRow(row, source) {
   if (!Array.isArray(row) || row.length !== MACOCU_COLUMNS.length) {
     return Object.freeze({ accepted: false, reason: "schema" });
@@ -537,10 +543,11 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
   const language = source?.languageBase;
   if (!["tr","el","uk"].includes(language)) return Object.freeze({ accepted:false, reason:"language-policy" });
   if (!isFalseFlag(row[22])) return Object.freeze({ accepted:false, reason:"personal-information-or-unknown" });
-  const sourceParagraphQuality=String(row[15]??"").trim().toLowerCase();
-  const targetParagraphQuality=String(row[16]??"").trim().toLowerCase();
-  if (!ACCEPTED_PARAGRAPH_QUALITY.has(sourceParagraphQuality) ||
-      !ACCEPTED_PARAGRAPH_QUALITY.has(targetParagraphQuality)) {
+  // Multi-paragraph segments serialize one quality label per paragraph,
+  // joined with "+". Every component must independently remain good/neargood;
+  // a single short/unknown component rejects the whole segment.
+  if (!hasOnlyAcceptedParagraphQuality(row[15]) ||
+      !hasOnlyAcceptedParagraphQuality(row[16])) {
     return Object.freeze({ accepted:false, reason:"paragraph-quality" });
   }
   // MaCoCu direction labels describe which side is original and whether the
