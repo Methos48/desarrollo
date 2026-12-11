@@ -164,10 +164,11 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       totalRecords++;
     } else {
       dataRowsSeen++;
-      if (row.length === MACOCU_COLUMNS.length - 1) {
-        // A row with one missing field is never repaired or passed to the
-        // positional selector. Quarantine only this bounded, isolated shape;
-        // all other wrong widths and malformed quoting remain fatal.
+      if (Math.abs(row.length - MACOCU_COLUMNS.length) === 1) {
+        // A row one column narrower or wider than the official 28-field schema
+        // is never repaired, realigned or passed to the positional selector.
+        // Quarantine only this bounded isolated shape; larger discrepancies,
+        // malformed quoting and an incorrect header remain fatal.
         malformedRowsQuarantined++;
         try {
           onMalformedRow?.(Object.freeze({
@@ -180,7 +181,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
           // Progress observers cannot change corpus acceptance.
         }
         if (malformedRowsQuarantined > RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS) {
-          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined one-column-short rows.");
+          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined single-column-width-mismatch rows.");
         }
       } else if (row.length !== MACOCU_COLUMNS.length) {
         markInvalid("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".");

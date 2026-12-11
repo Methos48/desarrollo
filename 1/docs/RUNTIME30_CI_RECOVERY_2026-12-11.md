@@ -57,3 +57,7 @@ Cambio aplicado:
 - El sumario registra cuántas filas se descartaron y cuántas filas intactas se evaluaron. Ningún contenido de una fila anómala se conserva o entrena.
 
 Se añadieron pruebas que intercalan una fila de 27 columnas entre dos filas válidas y verifican que solo las dos filas completas llegan al selector, además de una prueba que rechaza más de 100 filas cortas. No se cuenta este arreglo como aprendizaje ni como adquisición hasta que el próximo ciclo complete sus métricas y checkpoints.
+
+La ejecución de entrenamiento de `e646f2b` confirmó que el corpus turco contiene también filas aisladas de 29 columnas (el contrato sigue siendo exactamente 28). La cuarentena anterior descartaba filas de 27 columnas, pero rechazaba las de 29 y el ciclo volvía a abortar.
+
+La segunda corrección aplica la misma regla simétrica a desviaciones de una columna: 27 o 29. Ambas se descartan íntegramente, nunca se rellenan ni se realinean, y comparten un límite combinado de 100 filas por archivo. Cualquier fila con 26 columnas o menos, 30 o más, una cabecera distinta o comillas malformadas sigue invalidando la fuente. El checksum MD5 y el recuento oficial de filas (incluidas las cuarentenadas) siguen siendo obligatorios. La nueva prueba mezcla filas de 27 y 29 columnas y comprueba que ninguna llegue al selector; otra prueba demuestra que 101 anomalías combinadas hacen fallar la fuente.

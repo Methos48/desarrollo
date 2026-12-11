@@ -234,12 +234,13 @@ test("MaCoCu parser drains the full input after malformed quoted fields and emit
   assert.equal(emitted,0,"rows from an invalid MaCoCu object must not reach the training selector");
 });
 
-test("MaCoCu quarantines isolated one-column-short rows and keeps only intact 28-column rows",async()=>{
+test("MaCoCu quarantines isolated one-column-short and one-column-wide rows without repairing either",async()=>{
   const first=row("tr");
-  const malformed=row("tr");
-  malformed.pop();
+  const shortRow=row("tr");
+  shortRow.pop();
+  const wideRow=[...row("tr"),"unmapped-extra-field"];
   const last=row("tr",{2:"İkinci geçerli ve ayrı bir Türkçe cümle, kaynak metin."});
-  const payload=Buffer.from(tsv([first,malformed,last]),"utf8");
+  const payload=Buffer.from(tsv([first,shortRow,wideRow,last]),"utf8");
   const chunks=[];
   for(let i=0;i<payload.length;i+=17)chunks.push(payload.subarray(i,i+17));
   const quarantines=[];
@@ -252,15 +253,16 @@ test("MaCoCu quarantines isolated one-column-short rows and keeps only intact 28
   assert.ok(accepted.every(record=>record.length===28));
   assert.equal(accepted[0][2],first[2]);
   assert.equal(accepted[1][2],last[2]);
-  assert.deepEqual(quarantines,[{
-    rowNumber:2,
-    observedColumns:27,
-    expectedColumns:28,
-    quarantinedRows:1
-  }]);
+  assert.deepEqual(quarantines,[
+   {rowNumber:2,observedColumns:27,expectedColumns:28,quarantinedRows:1},
+   {rowNumber:3,observedColumns:29,expectedColumns:28,quarantinedRows:2}
+  ]);
 });
-test("MaCoCu rejects a source with more than the bounded number of one-column-short rows",async()=>{
-  const malformed=Array.from({length:RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS+1},()=>row("tr").slice(0,27));
+test("MaCoCu rejects more than 100 combined one-column-short or one-column-wide rows",async()=>{
+  const malformed=[
+    ...Array.from({length:51},()=>row("tr").slice(0,27)),
+    ...Array.from({length:50},()=>[...row("tr"),"unmapped-extra-field"])
+  ];
   const payload=Buffer.from(tsv(malformed),"utf8");
   await assert.rejects(async()=>{
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]))) {}
