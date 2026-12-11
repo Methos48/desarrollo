@@ -14,9 +14,10 @@ import type {
 } from "./language-engine-contracts.js";
 
 /**
- * v4 added relative-position vectors additively. That formula was permutation
- * invariant for a fixed-length context, so v5 replaces it with token-position
- * gates and retains v4 only for faithful legacy checkpoint evaluation.
+ * v4 added relative-position vectors additively. Because addition is commutative,
+ * it erased character order for equal-length contexts. v5 multiplies each token
+ * embedding by its learned relative-position gate. v4 remains read-only/evaluable
+ * with its original formula so old checkpoints remain valid baselines.
  */
 export const RUNTIME30_NEURAL_LEGACY_SCHEMA_V4 = "runtime30-position-aware-char-context-v4";
 export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-gated-char-context-v5";
@@ -101,7 +102,7 @@ export interface Runtime30NeuralCheckpoint {
   readonly contextWindowSize: number;
   readonly embeddingSize: number;
   readonly languageEmbeddings: readonly number[];
-  /** Learned relative-position vectors, indexed by distance from the target. */
+  /** Learned relative-position gates, indexed by distance from the target and embedding dimension. */
   readonly positionEmbeddings: readonly number[];
   readonly embeddings: readonly number[];
   readonly outputWeights: readonly number[];
@@ -794,7 +795,7 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
         provenance: [this.modelId, this.#checkpoint.manifestSha256],
       }],
       diagnostics: [
-        "Eight-code-point multilingual context-window neural model with learned language embeddings; not yet a semantic or syntactic parser.",
+        "Eight-code-point multilingual model with token-position gates and learned language embeddings; next-codepoint predictor, not a semantic or syntactic parser.",
         ...(exactTrainingTag ? [] : ["Requested locale " + requestedTag + " is not an exact training tag; predictions use the explicitly reported base-language fallback " + modelLanguageTag + "."]),
       ],
     };
