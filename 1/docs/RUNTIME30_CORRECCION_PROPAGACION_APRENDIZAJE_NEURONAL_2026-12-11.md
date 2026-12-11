@@ -67,3 +67,52 @@ Se agregó una prueba unitaria que comprueba los tres límites, la restauración
 ## Disparador explícito de replay — commit operativo
 
 El push que sigue a esta corrección debe incluir `RUNTIME30-RETRAIN-NEURAL-120K` para que el workflow no reutilice un checkpoint sin ejecutar entrenamiento. Se incluye además `RUNTIME30-UNBLOCK-STALE-RUN` para cancelar únicamente el ciclo anterior que no llevaba el marcador de replay. Este disparador no modifica el presupuesto ni las reglas de calidad: ejecuta el replay de adaptadores, la selección conservadora descrita arriba y el holdout independiente obligatorio.
+
+
+## Resultado del replay conservador — ejecución 48738223616
+
+[Entrenamiento](https://github.com/Methos48/desarrollo/actions/runs/48738223616) y [CI completo](https://github.com/Methos48/desarrollo/actions/runs/48738223614) finalizaron con éxito.
+
+### Datos y partición
+
+- Se adquirieron y validaron las 156 fuentes de la allowlist.
+- 126 obras entraron en los tres conjuntos de entrenamiento y 30 obras completas quedaron reservadas como holdout independiente, una por cada idioma base.
+- El auditor registró cero fugas entre entrenamiento y holdout.
+- Se ejecutó replay neuronal de adaptadores sobre el baseline aceptado; los tensores compartidos permanecieron congelados.
+
+### Selección de adaptadores
+
+La nueva selección interna (NLL mínimo 0.05; Top-1 mínimo 0.01; al menos dos obras distintas de entrenamiento) conservó seis idiomas:
+`cs, da, id, ru, uk, zh`.
+
+Se retuvieron 310.656 ejemplos asociados a esas seis actualizaciones. Se revirtieron 1.219.636 ejemplos asociados a los demás adaptadores. `tr` fue revertido específicamente por diversidad insuficiente: solo tenía una obra de entrenamiento distinta después de reservar su obra holdout. Los adaptadores revertidos conservaron exactamente el baseline.
+
+### Holdout neuronal independiente de 30 idiomas
+
+Evaluación comparable sobre las mismas obras completas y la intersección exacta de vocabulario de salida (3.885 caracteres; 6.000 puntos de código comparados):
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| NLL media | 4.123686 | 4.084798 | -0.039649 |
+| Top-1 siguiente carácter | 15.1423 % | 15.8875 % | +0.7786 puntos porcentuales |
+
+No hubo idiomas degradados en NLL ni en Top-1. Se aceptó la actualización de adaptadores y el checkpoint candidato pasó el gate independiente. Esto mide predicción del siguiente carácter; no certifica comprensión semántica.
+
+### Otros motores y persistencia
+
+- Motor estadístico: checkpoint reutilizado; cero registros estadísticos nuevos en este ciclo.
+- Especialista: checkpoint reutilizado sin reconstrucción; no se cuentan documentos nuevos de especialista.
+- Persistencia: checkpoint cifrado de 48.256.449 bytes; round-trip verificado y caché cifrada de GitHub Actions guardada. El push al almacén privado remoto respondió HTTP 401, por lo que se usó la caché cifrada como fallback.
+- El paso final confirmó que no se subieron checkpoints ni datos de entrenamiento en texto claro.
+
+### Trabajo de adquisición pendiente para turco — candidatos no incorporados
+
+La regla de diversidad detectó que el registro turco tiene dos fuentes totales, de las que una queda fuera como holdout. Durante la búsqueda se identificaron tres posibles obras turcas en Nexlib/Müteferrika, cuyas páginas las etiquetan como CC0 y dicen que el editor renuncia a los derechos de su edición:
+
+- [Kesik Baş](https://nexlib.net/kitap/38), Hüseyin Rahmi Gürpınar (1864–1944), novela, aproximadamente 37.898 palabras. EPUB anunciado: `https://www.nexlib.net/uploads/books/20261127063014_f9c833abcb.epub`.
+- [Hakka Sığındık](https://www.nexlib.net/kitap/36), Hüseyin Rahmi Gürpınar (1864–1944), novela, aproximadamente 28.182 palabras. EPUB anunciado: `https://www.nexlib.net/uploads/books/20261127063012_0a1d11c6ca.epub`.
+- [İki Ziyaret](https://nexlib.net/kitap/111), Memduh Şevket Esendal (1884–1952), relato, aproximadamente 5.105 palabras. EPUB anunciado: `https://nexlib.net/uploads/books/20261127063210_2b59bdbc49.epub`.
+
+La versión WIPO de la Ley turca 5846 actualizada hasta 2021 recoge en el artículo 27 un plazo de vida del autor más 70 años y calcula los plazos desde el 1 de enero del año siguiente al fallecimiento ([texto legal, artículo 27](https://www.wipo.int/wipolex/en/legislation/details/22507); [PDF, líneas sobre el artículo 27](https://wipolex-res.wipo.int/edocs/lexdocs/laws/en/tr/tr183en_1.pdf)). Las fechas de fallecimiento que aparecen en las páginas implicarían que esas obras subyacentes ya agotaron el plazo en Turquía; las páginas también declaran CC0 para las respectivas ediciones.
+
+**Importante:** estos tres elementos son candidatos de investigación, no fuentes autorizadas ni entrenadas. No se añadieron a la allowlist de 156: la descarga EPUB no pudo verificarse en este entorno, faltan hash SHA-256 de los archivos, extracción íntegra, validación de idioma/título/autor y una entrada de derechos auditada. No deben usarse en ningún entrenamiento hasta completar esas comprobaciones y la aprobación del registro.
