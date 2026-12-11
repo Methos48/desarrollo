@@ -93,6 +93,9 @@ const NEURAL_MAX_VOCABULARY=8192;
 const NEURAL_NEGATIVE_SAMPLES=256;
 // The last full replay improved aggregate metrics but left two opposing locale regressions on independent works.
 // Halve only the frozen-adapter step to reduce overshoot without moving shared multilingual tensors.
+// RUNTIME30-RETRAIN-NEURAL-120K is the explicit recovery trigger for adapter-only replay when the approved source ledger is unchanged.
+// It reuses the accepted base checkpoint as the evaluation baseline, retains only adapters that clear both internal metrics,
+// and leaves the independent complete-work holdout as the final no-regression gate.
 const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
 // Only retain a language adapter when its same-source internal holdout improves
 // both NLL and next-codepoint Top-1 beyond small, explicit noise margins.

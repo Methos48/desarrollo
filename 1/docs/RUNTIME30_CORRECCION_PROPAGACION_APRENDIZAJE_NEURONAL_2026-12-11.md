@@ -28,3 +28,21 @@ La siguiente ejecución debe atravesar el gate de aprendizaje con los contadores
 ## Alcance y privacidad
 
 No se añadieron fuentes. Continúa usándose únicamente la allowlist exacta de 156 obras CC0/dominio público aprobadas. El holdout completo permanece separado y no se incorporan textos claros ni checkpoints sin cifrar al repositorio o a artefactos públicos.
+
+
+## Resultado del ciclo posterior a la corrección — ejecución 48734049358
+
+[Workflow de entrenamiento](https://github.com/Methos48/desarrollo/actions/runs/48734049358) completado con éxito.
+
+- Adquisición: 156/156 fuentes validadas.
+- Partición: 126 fuentes de entrenamiento y 30 obras holdout completas, distribuidas entre 30 idiomas; cero fugas.
+- Estadístico: checkpoint reutilizado; cero registros estadísticos nuevos en este ciclo.
+- Neuronal base: checkpoint reutilizado; 375.256 ejemplos ya existentes, cero ejemplos nuevos y cero adaptadores actualizados en este ciclo.
+- Especialista: reconstrucción completa de 30 idiomas y nueve capas con 1.512 documentos.
+- Perfiles neuronales regionales: se procesaron 19 locales con fuente exacta, pero el informe indicó `runtimeIntegrated=false`; por ello no se consideran todavía integrados al runtime.
+- Holdout estadístico independiente: 30 idiomas, Top-1 96,6667 % y Top-3 100 %, sin cambio frente al baseline.
+- Holdout neuronal independiente: comparación válida en 30 idiomas sobre el vocabulario compartido; NLL media 4,1530926 y Top-1 15,6713 %, sin cambio frente al baseline porque el checkpoint neuronal se reutilizó.
+- Persistencia: checkpoint de 47.593.935 bytes cifrado con AES-256-GCM y round-trip verificado en GitHub Actions Cache. La subida al almacenamiento privado remoto respondió HTTP 401; se usó correctamente la caché cifrada como fallback.
+- La verificación final de la ejecución confirmó que no se subió ningún archivo de entrenamiento en texto claro.
+
+Este resultado cierra el defecto de propagación de métricas, pero no se presenta como una mejora del modelo neuronal base. El siguiente ciclo debe ejecutar explícitamente el replay de adaptadores para que se produzcan actualizaciones neuronales medibles. La selección interna y el holdout independiente siguen siendo gates obligatorios.
