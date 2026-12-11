@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-11",
-  "policyId": "OWNER-CC0-PD-TRAINING-2026-12-05",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 159 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-11-162",
+  "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned owner authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -249,6 +249,100 @@
       "licenseProofUrl": "https://github.com/tideswellgroup/multilingual-classics-markdown/blob/9b46e42725b2a7409d057eed93498682a3801099/LICENSE-CONTENT.md",
       "publicDomainVerified": true,
       "rightsJurisdiction": "United States"
+    },
+    {
+      "languageBase": "cs",
+      "languageName": "Czech",
+      "iso6393": "ces",
+      "sourceId": "project-gutenberg-cs-citanka-skoly-59765",
+      "sourceType": "project-gutenberg",
+      "locale": "cs",
+      "title": "Cítanka pro skoly obecné. Díl I",
+      "author": "Jan Stastny, Jan Lepar, Josef Sokol",
+      "authorDeathYear": 1913,
+      "authorDeathYears": [
+        {
+          "author": "Jan Stastny",
+          "deathYear": 1913
+        },
+        {
+          "author": "Jan Lepar",
+          "deathYear": 1902
+        },
+        {
+          "author": "Josef Sokol",
+          "deathYear": 1912
+        }
+      ],
+      "ebookId": 59765,
+      "expectedLanguage": "Czech",
+      "releaseDate": "2019-06-16",
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/59765/pg59765.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/59765",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1984-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
+    },
+    {
+      "languageBase": "cs",
+      "languageName": "Czech",
+      "iso6393": "ces",
+      "sourceId": "project-gutenberg-cs-cviceni-malickych-16843",
+      "sourceType": "project-gutenberg",
+      "locale": "cs",
+      "title": "Cvičení maličkých ve svatém náboženství křesťansko-katolickém",
+      "author": "Peregrin Obdržálek",
+      "authorDeathYear": 1891,
+      "ebookId": 16843,
+      "expectedLanguage": "Czech",
+      "releaseDate": "2005-10-09",
+      "lastUpdateDate": "2020-12-12",
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/16843/pg16843.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/16843",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1962-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
+    },
+    {
+      "languageBase": "cs",
+      "languageName": "Czech",
+      "iso6393": "ces",
+      "sourceId": "project-gutenberg-cs-sto-jisker-ethickych-68828",
+      "sourceType": "project-gutenberg",
+      "locale": "cs",
+      "title": "Sto jisker ethických",
+      "author": "Alexandr Batěk",
+      "authorDeathYear": 1944,
+      "ebookId": 68828,
+      "expectedLanguage": "Czech",
+      "releaseDate": "2022-08-24",
+      "lastUpdateDate": "2024-10-19",
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/68828/pg68828.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/68828",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "2015-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "da",

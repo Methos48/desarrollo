@@ -102,8 +102,10 @@ function hasExpectedScript(text, languageBase) {
 /**
  * Read the exact 28-column sentence-level MaCoCu TSV schema.
  * Quoted tabs, doubled quotes and quoted newlines are handled across stream chunks.
- * The parser is strict: malformed UTF-8, malformed quoting, unexpected columns or
- * changed headers stop acquisition before any text can enter training.
+ * Quote handling mirrors the upstream Hugging Face Python csv.reader contract
+ * (delimiter="\\t", quotechar='"', strict=False), including a non-delimiter suffix
+ * after a closing quote. Exact pinned MD5, 28-column width and row-quality filters
+ * remain mandatory before any source text can enter training.
  */
 export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   if (!readable || typeof readable[Symbol.asyncIterator] !== "function") {
@@ -190,8 +192,16 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
       if (afterQuote) {
         if (character === "\t") { finishField(); continue; }
         if (character === "\n") { finishRow(output); continue; }
-        if (character === "\r" || character === " " || character === "\u0009") continue;
-        markInvalid("MaCoCu TSV contains characters after a closing quote.");
+        if (character === "\r") continue;
+        // Python csv.reader defaults to strict=False and appends a non-delimiter
+        // suffix after a closing quote to the same field. Mirror that upstream
+        // behavior; source MD5, positional width and quality filters still gate
+        // every row eligible for the training selector.
+        field += character;
+        afterQuote = false;
+        if (field.length > MAX_RECORD_CHARS) {
+          markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+        }
         continue;
       }
       if (character === "\"" && field.length === 0) {

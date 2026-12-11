@@ -109,6 +109,19 @@ test("MaCoCu TSV parser handles quoted tabs, escaped quotes, quoted newlines and
   assert.equal(records[0][2],original[2]);
 });
 
+test("MaCoCu TSV parser mirrors upstream Python csv.reader handling of text after a closing quote", async()=>{
+  const values=row("tr");
+  values[9]='"quoted title"suffix';
+  const rawRow=values.map((value,index)=>index===9?value:encodeField(value)).join("\\t");
+  const payload=Buffer.from(columns.join("\\t")+"\\n"+rawRow+"\\n","utf8");
+  const records=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload])))records.push(record);
+  assert.equal(records.length,1);
+  assert.equal(records[0].length,28);
+  assert.equal(records[0][9],"quoted titlesuffix");
+  assert.equal(evaluateRuntime30MaCoCuRow(records[0],source("tr")).accepted,true);
+});
+
 test("MaCoCu TSV parser follows the official positional schema and ignores header label spelling", async()=>{
   const alternateHeader=columns.map((name,index)=>"column_"+String(index+1));
   const records=[];

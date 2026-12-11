@@ -1,9 +1,9 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 159-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 162-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
-export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
+export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
 export const LEGACY_REFERENCE_ONLY_POLICY_ID = "OWNER-COPYRIGHT-REFERENCE-ONLY-2026-12-03";
 
 const DENIED_LICENSES = new Set([
@@ -190,6 +190,28 @@ const GUTENBERG = new Map([
     sourceUrl:"https://www.gutenberg.org/cache/epub/21862/pg21862.txt"
   }],
 ]);
+  ["project-gutenberg-cs-citanka-skoly-59765", {
+    ebookId:59765,title:"Cítanka pro skoly obecné. Díl I",author:"Jan Stastny, Jan Lepar, Josef Sokol",
+    expectedLanguage:"Czech",authorDeathYear:1913,
+    authorDeathYears:[{author:"Jan Stastny",deathYear:1913},{author:"Jan Lepar",deathYear:1902},{author:"Josef Sokol",deathYear:1912}],
+    releaseDate:"2019-06-16",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1984-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/59765/pg59765.txt"
+  }],
+  ["project-gutenberg-cs-cviceni-malickych-16843", {
+    ebookId:16843,title:"Cvičení maličkých ve svatém náboženství křesťansko-katolickém",author:"Peregrin Obdržálek",
+    expectedLanguage:"Czech",authorDeathYear:1891,
+    releaseDate:"2005-10-09",lastUpdateDate:"2020-12-12",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1962-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/16843/pg16843.txt"
+  }],
+  ["project-gutenberg-cs-sto-jisker-ethickych-68828", {
+    ebookId:68828,title:"Sto jisker ethických",author:"Alexandr Batěk",
+    expectedLanguage:"Czech",authorDeathYear:1944,
+    releaseDate:"2022-08-24",lastUpdateDate:"2024-10-19",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2015-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/68828/pg68828.txt"
+  }],
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
@@ -208,10 +230,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 159 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 162 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 159-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 162-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -221,7 +243,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 159 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 162 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -311,6 +333,12 @@ export function assertApprovedTestValidationSource(source) {
         actualAdditional.termYears === expectedAdditional.termYears &&
         actualAdditional.publicDomainFrom === expectedAdditional.publicDomainFrom &&
         actualAdditional.proofUrl === expectedAdditional.proofUrl;
+    const expectedAuthorDeathYears = approved?.authorDeathYears;
+    const observedAuthorDeathYears = source.authorDeathYears;
+    const authorDeathYearsMatch = expectedAuthorDeathYears === undefined
+      ? observedAuthorDeathYears === undefined
+      : Array.isArray(observedAuthorDeathYears) &&
+        JSON.stringify(observedAuthorDeathYears) === JSON.stringify(expectedAuthorDeathYears);
     if (!approved || source.ebookId !== approved.ebookId ||
         source.title !== approved.title || source.author !== approved.author ||
         source.expectedLanguage !== approved.expectedLanguage ||
@@ -322,7 +350,7 @@ export function assertApprovedTestValidationSource(source) {
         (approved.releaseDate !== undefined && source.releaseDate !== approved.releaseDate) ||
         (approved.lastUpdateDate !== undefined && source.lastUpdateDate !== approved.lastUpdateDate) ||
         (source.sourceVariety ?? null) !== (approved.sourceVariety ?? null) ||
-        !additionalRightsMatch) {
+        !additionalRightsMatch || !authorDeathYearsMatch) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Project Gutenberg source does not match a specifically verified book and rights record.");
     }
     return true;

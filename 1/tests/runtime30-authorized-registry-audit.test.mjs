@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 159 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 162 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 159);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["cs","id","tr"]);
+  assert.equal(report.sourceCount, 162);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["id","tr"]);
   assert.equal(report.perLanguage.id, 3);
+  assert.equal(report.perLanguage.cs, 6);
   assert.equal(report.perLanguage.ro, 4);
   assert.equal(report.perLanguage.tr, 3);
   assert.equal(report.perLanguage.el, 6);
@@ -26,7 +27,7 @@ test("the closed owner allowlist has exactly 159 item-level authorized sources a
   assert.deepEqual(types, {
     "cc0-repository-file": 102,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 21,
+    "project-gutenberg": 24,
     "commons-public-domain-scan": 1,
     "librivox-indonesia-metadata": 1,
     "macocu-parallel-sentence-tsv": 3
@@ -46,10 +47,13 @@ test("the one authorized Indonesian scan is pinned to a bounded OCR page window"
   assert.equal(scan.rightsJurisdiction, "Indonesia");
 });
 
-test("the twenty-one authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
+test("the twenty-four authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
     "project-gutenberg-ro-nuvele-64597",
+    "project-gutenberg-cs-citanka-skoly-59765",
+    "project-gutenberg-cs-cviceni-malickych-16843",
+    "project-gutenberg-cs-sto-jisker-ethickych-68828",
     "project-gutenberg-ro-povesti-62916",
     "project-gutenberg-da-hans-raaskov-41956",
     "project-gutenberg-fr-voyage-centre-terre-4791",
@@ -72,6 +76,12 @@ test("the twenty-one authorized Project Gutenberg works remain individually pinn
     "project-gutenberg-sv-forvillelser-21862"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
+  const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+  assert.deepEqual(citanka.authorDeathYears,[
+    {author:"Jan Stastny",deathYear:1913},
+    {author:"Jan Lepar",deathYear:1902},
+    {author:"Josef Sokol",deathYear:1912}
+  ]);
   for (const source of registry.sources.filter(item => item.sourceType === "project-gutenberg")) {
     assert.equal(source.rightsJurisdiction, "United States");
     assert.equal(source.workLicense, "Public domain in the USA");
@@ -102,7 +112,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("159-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("162-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
