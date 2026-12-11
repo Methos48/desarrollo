@@ -14,6 +14,35 @@ const CC0_REPOSITORY = "tideswellgroup/multilingual-classics-markdown";
 const CC0_COMMIT = "9b46e42725b2a7409d057eed93498682a3801099";
 const COMMON_VOICE_REPOSITORY = "common-voice/common-voice";
 const COMMON_VOICE_COMMIT = "f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
+const MACOCU_PARALLEL_SOURCES = new Map([
+  ["macocu-tr-en-20",{
+    languageBase:"tr",sourceCommit:"MaCoCu-tr-en-2.0",
+    title:"Turkish-English parallel corpus MaCoCu-tr-en 2.0",
+    sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1816/MaCoCu-tr-en.sent.txt.gz?isAllowed=y&sequence=2",
+    proofUrl:"https://hdl.handle.net/11356/1816",
+    path:"MaCoCu-tr-en.sent.txt.gz",
+    expectedMd5:"49c056b3f4ffe58ed73607ec2c625d18",
+    expectedEntries:1646739,maxCompressedBytes:700*1024*1024,maxUncompressedBytes:6*1024*1024*1024
+  }],
+  ["macocu-el-en-10",{
+    languageBase:"el",sourceCommit:"MaCoCu-el-en-1.0",
+    title:"Greek-English parallel corpus MaCoCu-el-en 1.0",
+    sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1856/MaCoCu-el-en.sent.txt.gz?isAllowed=y&sequence=2",
+    proofUrl:"https://hdl.handle.net/11356/1856",
+    path:"MaCoCu-el-en.sent.txt.gz",
+    expectedMd5:"2cd7050850215201ac98bb473cac05d3",
+    expectedEntries:3583974,maxCompressedBytes:1400*1024*1024,maxUncompressedBytes:10*1024*1024*1024
+  }],
+  ["macocu-uk-en-10",{
+    languageBase:"uk",sourceCommit:"MaCoCu-uk-en-1.0",
+    title:"Ukrainian-English parallel corpus MaCoCu-uk-en 1.0",
+    sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1858/MaCoCu-uk-en.sent.txt.gz?isAllowed=y&sequence=2",
+    proofUrl:"https://hdl.handle.net/11356/1858",
+    path:"MaCoCu-uk-en.sent.txt.gz",
+    expectedMd5:"2805b1b528caf35e360577319e4eb8b2",
+    expectedEntries:6406287,maxCompressedBytes:2500*1024*1024,maxUncompressedBytes:18*1024*1024*1024
+  }]
+]);
 const COMMON_VOICE_LOCALE_LANGUAGE = new Map([
   ["en","en"],["zh-CN","zh"],["es","es"],["fr","fr"],["de","de"],["ru","ru"],
   ["ja","ja"],["pt","pt"],["it","it"],["ar","ar"],["ko","ko"],["nl","nl"],
@@ -315,6 +344,38 @@ export function assertApprovedTestValidationSource(source) {
         (source.expectedFileBytes ?? null) !== approved.expectedFileBytes ||
         (source.sourceVariety ?? null) !== approved.sourceVariety) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its pinned file, OCR range and individually verified rights record.");
+    }
+    return true;
+  }
+  if (source.sourceType === "macocu-parallel-sentence-tsv") {
+    const approved = MACOCU_PARALLEL_SOURCES.get(id);
+    const expectedScope = "sentence-level TSV; src_text only; native-origin direction only; reject personal-information-positive or unknown rows, boilerplate-positive or unknown rows, low-quality alignment, invalid script, pair duplicates and overrepresented domains";
+    if (!approved ||
+        source.languageBase !== approved.languageBase ||
+        source.title !== approved.title ||
+        source.author !== "MaCoCu consortium" ||
+        source.sourceRepo !== "CLARIN.SI" ||
+        source.sourceCommit !== approved.sourceCommit ||
+        source.path !== approved.path ||
+        source.sourceUrl !== approved.sourceUrl ||
+        source.sourceType !== "macocu-parallel-sentence-tsv" ||
+        source.expectedMd5 !== approved.expectedMd5 ||
+        source.expectedEntries !== approved.expectedEntries ||
+        source.maxCompressedBytes !== approved.maxCompressedBytes ||
+        source.maxUncompressedBytes !== approved.maxUncompressedBytes ||
+        source.workLicense !== "CC0-1.0" ||
+        source.collectionLicense !== "CC0-1.0" ||
+        source.cc0Verified !== true ||
+        source.rightsJurisdiction !== "Worldwide" ||
+        source.licenseProofUrl !== approved.proofUrl ||
+        source.sourceProofUrl !== approved.proofUrl ||
+        source.rightsProofUrl !== approved.proofUrl ||
+        source.sourceScope !== expectedScope ||
+        source.minimumBicleanerAiScore !== 0.85 ||
+        source.minimumBifixerScore !== 0.80 ||
+        source.minimumBleualignScore !== 0.70 ||
+        source.maximumRecordsPerDomain !== 20) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","MaCoCu source does not match its pinned CLARIN.SI CC0 record, object checksum, corpus schema and strict privacy/quality scope.");
     }
     return true;
   }
