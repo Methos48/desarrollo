@@ -89,3 +89,22 @@ Referencias:
 - Prueba CLARIN.SI para la fuente turca: https://www.clarin.si/repository/xmlui/handle/11356/1816
 - Workflow de entrenamiento fallido: https://github.com/Methos48/desarrollo/actions/runs/48799594987
 - Workflow de verificación técnica: https://github.com/Methos48/desarrollo/actions/runs/48799594974
+
+
+## Diagnóstico de muestra fallida — 2026-12-11
+
+La ejecución que superó el conteo físico de MaCoCu-tr-en-20 terminó después con
+`SOURCE_TEXT_TOO_SHORT`. El selector ya calculaba el número de candidatos,
+alineamientos elegibles, segmentos únicos, puntos de código, dominios y
+rechazos por causa, pero esos contadores solo se publicaban en el evento de
+adquisición exitosa. Por ello el fallo ocultaba precisamente la evidencia
+necesaria para localizar el filtro limitante.
+
+Se añadió el evento `macocu-sample-selection-audited` antes del control mínimo.
+Incluye únicamente contadores agregados y rechazos por motivo; nunca texto
+fuente, filas, hashes ni fragmentos de contenido. Se conserva el umbral de
+6.000 puntos de código y todos los controles de calidad, derechos, PII,
+dirección, dominio, idioma y duplicados. Esta instrumentación no hace que una
+fuente fallida sea aceptada ni constituye aprendizaje nuevo. Su única finalidad
+es identificar con precisión qué filtro limita la muestra en la próxima
+ejecución.

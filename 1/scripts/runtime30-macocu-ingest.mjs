@@ -91,6 +91,44 @@ export function auditRuntime30MaCoCuRecordCount(parsedRows, malformedRowsQuarant
  * physical lines; these must remain part of one training record while still
  * contributing to the source-file line-count integrity check.
  */
+export function summarizeRuntime30MaCoCuSampleSelection(selection) {
+  if (!selection || typeof selection !== "object" || Array.isArray(selection)) {
+    fail("MaCoCu sample diagnostics require a selection summary.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const countFields = [
+    "sourceRows","sampledCandidateRows","eligibleSampledRecords",
+    "uniqueSampledRecords","sampledCodePoints","uniqueDomainCount",
+    "sampleCodePointLimit","selectedReservoirReplacements"
+  ];
+  for (const key of countFields) {
+    if (!Number.isSafeInteger(selection[key]) || selection[key] < 0) {
+      fail("MaCoCu sample diagnostics contain an invalid count for " + key + ".", "SOURCE_ARGUMENT_INVALID");
+    }
+  }
+  const rejectedByReason = selection.rejectedByReason;
+  if (!rejectedByReason || typeof rejectedByReason !== "object" || Array.isArray(rejectedByReason)) {
+    fail("MaCoCu sample diagnostics require rejection counts grouped by reason.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const rejected = {};
+  for (const [reason,count] of Object.entries(rejectedByReason)) {
+    if (!/^[a-z][a-z0-9-]{0,63}$/u.test(reason) || !Number.isSafeInteger(count) || count < 0) {
+      fail("MaCoCu sample diagnostics contain an invalid rejection counter.", "SOURCE_ARGUMENT_INVALID");
+    }
+    rejected[reason] = count;
+  }
+  return Object.freeze({
+    sourceRows:selection.sourceRows,
+    sampledCandidateRows:selection.sampledCandidateRows,
+    eligibleSampledRecords:selection.eligibleSampledRecords,
+    uniqueSampledRecords:selection.uniqueSampledRecords,
+    sampledCodePoints:selection.sampledCodePoints,
+    uniqueDomainCount:selection.uniqueDomainCount,
+    sampleCodePointLimit:selection.sampleCodePointLimit,
+    selectedReservoirReplacements:selection.selectedReservoirReplacements,
+    rejectedByReason:Object.freeze(rejected)
+  });
+}
+
 export function auditRuntime30MaCoCuPhysicalLineCount(
   parsedRows,
   malformedRowsQuarantined,
@@ -901,6 +939,14 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         quotedNewlineCharacters:parserStatistics?.quotedNewlineCharacters ?? null
       }));
       const verifiedSourceRowCount = recordCountAudit.verifiedSourceRowCount;
+      const sampleSelectionDiagnostics = summarizeRuntime30MaCoCuSampleSelection(selection);
+      deps.onProgress?.(Object.freeze({
+        event:"macocu-sample-selection-audited",
+        sourceId:source.sourceId,
+        minimumAcceptedSampleCodePoints:MIN_ACCEPTED_SAMPLE_CODE_POINTS,
+        accepted:sampleSelectionDiagnostics.sampledCodePoints >= MIN_ACCEPTED_SAMPLE_CODE_POINTS,
+        ...sampleSelectionDiagnostics
+      }));
       if (!physicalLineCountAudit.matches) {
         fail(
           "MaCoCu physical-line-count mismatch for " + source.sourceId +

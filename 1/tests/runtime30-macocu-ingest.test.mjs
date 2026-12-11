@@ -8,6 +8,7 @@ import {
   verifyRuntime30MaCoCuRightsProof,
   auditRuntime30MaCoCuRecordCount,
   auditRuntime30MaCoCuPhysicalLineCount,
+  summarizeRuntime30MaCoCuSampleSelection,
   RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
   RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,
   RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
@@ -360,6 +361,38 @@ test("MaCoCu record-count audit reconciles parsed rows and quarantined rows agai
   });
   assert.throws(()=>auditRuntime30MaCoCuRecordCount(-1,0,100),{code:"SOURCE_ARGUMENT_INVALID"});
   assert.throws(()=>auditRuntime30MaCoCuRecordCount(1,0,0),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("MaCoCu sample diagnostics expose only bounded aggregate counters and rejection reasons",()=>{
+  const summary=summarizeRuntime30MaCoCuSampleSelection({
+    text:"private corpus text must never be included",
+    sourceRows:1_000,
+    sampledCandidateRows:50,
+    eligibleSampledRecords:4,
+    uniqueSampledRecords:4,
+    sampledCodePoints:1_200,
+    uniqueDomainCount:3,
+    sampleCodePointLimit:120_000,
+    selectedReservoirReplacements:0,
+    rejectedByReason:{"quality-threshold":31,"personal-information-or-unknown":15}
+  });
+  assert.deepEqual(summary,{
+    sourceRows:1_000,
+    sampledCandidateRows:50,
+    eligibleSampledRecords:4,
+    uniqueSampledRecords:4,
+    sampledCodePoints:1_200,
+    uniqueDomainCount:3,
+    sampleCodePointLimit:120_000,
+    selectedReservoirReplacements:0,
+    rejectedByReason:{"quality-threshold":31,"personal-information-or-unknown":15}
+  });
+  assert.equal(Object.hasOwn(summary,"text"),false);
+  assert.throws(()=>summarizeRuntime30MaCoCuSampleSelection({
+    sourceRows:-1,sampledCandidateRows:0,eligibleSampledRecords:0,uniqueSampledRecords:0,
+    sampledCodePoints:0,uniqueDomainCount:0,sampleCodePointLimit:0,selectedReservoirReplacements:0,
+    rejectedByReason:{}
+  }),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("MaCoCu physical-line audit reconciles quoted multiline fields without inflating logical training rows",()=>{
