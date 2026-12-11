@@ -1015,6 +1015,33 @@ test("accepts OCR timeouts only for allowlisted Indonesian public-domain scan so
  },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
 });
 
+test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const macocu=registry.sources.find(source=>source.sourceId==="macocu-tr-en-20");
+ const greek=registry.sources.find(source=>source.sourceId==="macocu-el-en-10");
+ const ukrainian=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
+ assert.ok(macocu&&macocu.sourceType==="macocu-parallel-sentence-tsv"&&macocu.languageBase==="tr");
+ assert.ok(greek&&greek.sourceType==="macocu-parallel-sentence-tsv"&&greek.languageBase==="el");
+ assert.ok(ukrainian&&ukrainian.sourceType==="macocu-parallel-sentence-tsv"&&ukrainian.languageBase==="uk");
+ const failure={sourceId:macocu.sourceId,languageBase:"tr",errorCode:"SOURCE_TEXT_TOO_SHORT"};
+ assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
+ assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true,
+  "only the exact pinned Turkish MaCoCu source may be quarantined after its strict filters leave fewer than the minimum sample");
+ assert.equal(validateAcquisitionFailureReport([failure],allowed,[macocu.sourceId]),false,
+  "a source cannot be both acquired and quarantined");
+ assert.equal(validateAcquisitionFailureReport([failure,failure],allowed,[]),false,
+  "duplicate quarantine events remain invalid");
+ assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"el"},allowed),false,
+  "the Turkish event cannot be reassigned to another language");
+ assert.equal(isApprovedTransientSourceFailure({...failure,sourceId:greek.sourceId,languageBase:"el"},allowed),false,
+  "other MaCoCu sources cannot use this exact-source exception");
+ assert.equal(isApprovedTransientSourceFailure({...failure,sourceId:ukrainian.sourceId,languageBase:"uk"},allowed),false,
+  "the Ukrainian source cannot use the Turkish filtered-empty exception");
+ assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_FORMAT_INVALID"},allowed),false,
+  "generic format failures remain fatal");
+ assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_HASH_MISMATCH"},allowed),false,
+  "source integrity failures remain fatal");
+});
 test("quarantines only checksum-verified MaCoCu malformed-row ceiling failures per exact source",()=>{
  const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
  const macocu=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
