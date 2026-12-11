@@ -129,3 +129,21 @@ El commit `03e413c789cf08f051c8876289762653e253921d` amplió la prueba de contra
 ## Presupuesto neuronal multilingüe ampliado — 2026-12-08
 
 El presupuesto inicial de selección neuronal se amplió de 40.000 a 80.000 puntos de código por ciclo, con asignación equilibrada por idioma y fuente; el holdout diagnóstico interno se amplió de 12.000 a 20.000 puntos de código. El límite acumulado de 2.000.000 de ejemplos y el vocabulario máximo no cambian. El informe privado registra ambos presupuestos y pasa a schema `1.16.0`. Esta ampliación busca aumentar la exposición contextual de los 30 idiomas sin confundir predicción de siguiente grafema con comprensión semántica. El holdout sigue siendo interno a las obras adquiridas, no es gold independiente ni una evaluación de comprensión humana.
+
+## 2026-12-11 — v5: interacción carácter × posición
+
+La inspección del forward pass v4 detectó un defecto de arquitectura: la activación sumaba por separado embeddings de carácter y vectores de posición. Como la suma es conmutativa, para ventanas de igual longitud dos permutaciones de los mismos caracteres producían la misma representación. El modelo se comportaba como una bolsa de caracteres contextualizada por longitud, no como un predictor sensible al orden.
+
+v5 (runtime30-position-gated-char-context-v5, versión 0.6.0) cambia la composición a:
+
+activation[d] = language[d] + mean_i(tokenEmbedding[token_i,d] × (1 + positionGate[distance_i,d]))
+
+El gradiente también cambia conforme a esa interacción:
+- dL/d tokenEmbedding = dL/d activation × (1 + positionGate)
+- dL/d positionGate = dL/d activation × tokenEmbedding
+
+La misma función de combinación se usa en entrenamiento, inferencia y evaluación. Se añade una prueba que fuerza tensores deterministas y exige distribuciones distintas para los contextos ab y ba. Otra prueba confirma que v4 conserva su fórmula aditiva solo al evaluar checkpoints antiguos.
+
+Los checkpoints v4 se pueden leer y puntuar con su fórmula original para conservar una comparación pre-entrenamiento fiel. No se permiten como pesos iniciales de v5: el entrenamiento incremental exige schema exacto y, por tanto, fuerza reconstrucción. El checkpoint v4 anterior solo permanece como baseline de evaluación; nunca se reinterpreta como si hubiera sido entrenado con gates.
+
+**Estado:** corrección de código y pruebas implementada en main; capacidad nueva no aceptada todavía. La compilación, CI de las pruebas nuevas y evaluación independiente del próximo full retrain deben confirmar el resultado. No usar el NLL anterior a v5 como si fuera una medida directa de la nueva arquitectura sin conservar la fórmula v4 al puntuarlo.
