@@ -161,3 +161,19 @@ test("MaCoCu rejects text outside the target script even when the translation-di
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{0:"https://news.example.ua/article",1:"https://news.other.ua/translated",26:"other.ua"}),source("uk")).reason,"cross-domain-alignment");
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{2:"Это русский текст без украинского скриптового сигнала."}),source("uk")).reason,"language-or-length");
 });
+
+test("MaCoCu parser drains the complete TSV after a wrong header and yields no training rows",async()=>{
+  const badHeader=[...columns];
+  badHeader[2]="unexpected_text_column";
+  const payload=Buffer.from(badHeader.join("\t")+"\n"+row("tr").join("\t")+"\n"+row("tr").join("\t")+"\n","utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=13)chunks.push(payload.subarray(i,i+13));
+  let consumed=0;
+  const sourceStream=(async function*(){
+    for(const chunk of chunks){consumed++;yield chunk;}
+  })();
+  await assert.rejects(async()=>{
+    for await(const _record of parseRuntime30MaCoCuTsvRecords(sourceStream)){}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  assert.equal(consumed,chunks.length,"a complete stream is required before checksum-based retry classification");
+});
