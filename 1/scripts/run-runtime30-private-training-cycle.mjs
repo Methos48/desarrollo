@@ -436,6 +436,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
         neuralTrainingMode: training?.neuralTrainingMode ?? "missing",
         neuralBaselinePreservedForEvaluation: typeof training?.neuralBaselinePreservedForEvaluation === "boolean"
           ? training.neuralBaselinePreservedForEvaluation : "missing",
+        neuralBaselineEvaluationKind: training?.neuralBaselineEvaluationKind ?? "missing",
+        statisticalBaselineEvaluationKind: training?.statisticalBaselineEvaluationKind ?? "missing",
       }));
     }
     assertRuntime30FullRetrainCompleted(training, forceFullRetrainRequested);
@@ -508,6 +510,8 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       neuralTrainingCheckpointResumed: training.neuralTrainingCheckpointResumed === true,
       neuralReplayCompatibleBaseline: training.neuralReplayCompatibleBaseline === true,
       neuralBaselinePreservedForEvaluation: training.neuralBaselinePreservedForEvaluation === true,
+      neuralBaselineEvaluationKind: training.neuralBaselineEvaluationKind ?? "unavailable",
+      statisticalBaselineEvaluationKind: training.statisticalBaselineEvaluationKind ?? "unavailable",
       neuralBaselineSourceCount: training.neuralBaselineSourceCount ?? 0,
       neuralNewSourceCount: training.neuralNewSourceCount ?? 0,
       neuralTrainingExamples: training.neuralTrainingExamples ?? 0,
