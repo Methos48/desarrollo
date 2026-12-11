@@ -1,13 +1,65 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {createHash} from "node:crypto";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 
 
+
+test("pinned MCM CC0 file uses GitHub Contents only after raw transport failure and verifies the exact Git blob",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="mcm-add-ar-fc3ab7b7");
+ assert.ok(source);
+ const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
+ const bytes=new TextEncoder().encode("---\\ntitle: fixture\\n---\\nArabic fixture prose.");
+ const blobHeader=new TextEncoder().encode("blob "+bytes.length+"\\0");
+ const blob=new Uint8Array(blobHeader.length+bytes.length);blob.set(blobHeader);blob.set(bytes,blobHeader.length);
+ const gitSha=createHash("sha1").update(blob).digest("hex");
+ const calls=[],events=[];
+ const payload=JSON.stringify({type:"file",path:source.path,sha:gitSha,size:bytes.length,encoding:"base64",content:Buffer.from(bytes).toString("base64"),download_url:rawUrl});
+ const fetchImpl=async(url)=>{
+  calls.push(url);
+  if(url===rawUrl)throw new Error("temporary raw host transport reset");
+  assert.match(url,/^https:\/\/api\.github\.com\/repos\/tideswellgroup\/multilingual-classics-markdown\/contents\//u);
+  const body=new TextEncoder().encode(payload);
+  return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};
+ };
+ const result=await fetchRuntime30PinnedMcmFile(source,{fetchImpl,sleepImpl:async()=>{},maxAttempts:2,onProgress:event=>events.push(event)});
+ assert.deepEqual(result.bytes,bytes);
+ assert.equal(result.acquisitionRoute,"mcm-pinned-github-contents-api");
+ assert.equal(result.sourceUrl,rawUrl);
+ assert.equal(calls.filter(url=>url===rawUrl).length,2);
+ assert.equal(calls.length,3);
+ assert.ok(events.some(event=>event.event==="mcm-pinned-contents-api-fallback-started"));
+ assert.ok(events.some(event=>event.event==="mcm-pinned-contents-api-fallback-completed"&&event.gitBlobSha1===gitSha));
+});
+
+test("pinned MCM Contents fallback rejects a different Git blob even when the path and commit match",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
+ const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
+ const bytes=new TextEncoder().encode("pinned file bytes"),badSha="0".repeat(40);
+ const payload=JSON.stringify({type:"file",path:source.path,sha:badSha,size:bytes.length,encoding:"base64",content:Buffer.from(bytes).toString("base64"),download_url:rawUrl});
+ const fetchImpl=async(url)=>{
+  if(url===rawUrl)throw new Error("temporary raw host transport reset");
+  const body=new TextEncoder().encode(payload);
+  return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};
+ };
+ await assert.rejects(()=>fetchRuntime30PinnedMcmFile(source,{fetchImpl,sleepImpl:async()=>{},maxAttempts:1}),{code:"SOURCE_HASH_MISMATCH"});
+});
+
+test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
+ let calls=0;
+ const fetchImpl=async(url)=>{
+  calls++;
+  return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+ };
+ await assert.rejects(()=>fetchRuntime30PinnedMcmFile(source,{fetchImpl,maxAttempts:1}),{code:"SOURCE_HTTP_404"});
+ assert.equal(calls,1);
+});
 
 test("Brazilian rights proof verifies the owner-pinned Planalto source directly",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");

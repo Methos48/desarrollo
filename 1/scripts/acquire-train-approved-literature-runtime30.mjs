@@ -184,7 +184,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -1042,6 +1042,52 @@ export function splitRuntimeChunks(value,locale="und"){
 function fm(value){const match=/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(value);if(!match)fail("Missing work frontmatter.","SOURCE_METADATA_MISSING");return match[1];}
 function yaml(value,key){const line=value.split(/\r?\n/u).find(item=>item.startsWith(key+":"));if(!line)return null;const v=line.slice(key.length+1).trim();return((v.startsWith('"')&&v.endsWith('"'))||(v.startsWith("'")&&v.endsWith("'")))?v.slice(1,-1):v;}
 function mcmUrl(source){return "https://raw.githubusercontent.com/"+MCM+"/"+PIN+"/"+source.path.split("/").map(encodeURIComponent).join("/");}
+function mcmContentsApiUrl(source){
+ return "https://api.github.com/repos/"+MCM+"/contents/"+source.path.split("/").map(encodeURIComponent).join("/")+"?ref="+PIN;
+}
+/**
+ * Fetch one exact MCM file pinned by owner-approved repository, commit and path.
+ * The raw endpoint is primary; the GitHub Contents API is a transport fallback only.
+ * The fallback must prove the same path, Git blob SHA-1, byte size and raw download URL.
+ */
+export async function fetchRuntime30PinnedMcmFile(source,deps={}){
+ assertApprovedTestValidationSource(source);
+ if(source.sourceType!=="cc0-repository-file"||source.sourceRepo!==MCM||source.sourceCommit!==PIN||
+    typeof source.path!=="string"||!source.path.startsWith("books/")){
+  fail("MCM fallback requires an exact owner-approved repository, commit and book path.","SOURCE_NOT_ALLOWLISTED");
+ }
+ const rawUrl=mcmUrl(source),maxBytes=12*1024*1024;
+ try{
+  const bytes=await getBytes(rawUrl,source.sourceId,maxBytes,{...deps,maxAttempts:deps.maxAttempts??3});
+  return Object.freeze({bytes,sourceUrl:rawUrl,acquisitionRoute:"mcm-pinned-raw-github"});
+ }catch(error){
+  const code=String(error?.code??"");
+  const retryable=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
+   /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code)||
+   (error?.name==="SyntaxError"&&/unexpected end of JSON input/iu.test(String(error?.message??"")));
+  if(!retryable)throw error;
+  deps.onProgress?.(Object.freeze({event:"mcm-pinned-contents-api-fallback-started",sourceId:source.sourceId,reason:code||"upstream-json-transport-error"}));
+ }
+ const apiUrl=mcmContentsApiUrl(source);
+ const response=await getText(apiUrl,source.sourceId+" pinned GitHub Contents fallback",4*1024*1024,{...deps,maxAttempts:deps.fallbackMaxAttempts??3});
+ let file;
+ try{file=JSON.parse(response.text);}catch{fail("Pinned GitHub Contents fallback returned malformed JSON.","SOURCE_API_RESPONSE_INVALID");}
+ if(!file||file.type!=="file"||file.path!==source.path||file.encoding!=="base64"||
+    typeof file.content!=="string"||!Number.isSafeInteger(file.size)||file.size<1||file.size>maxBytes||
+    !/^[a-f0-9]{40}$/u.test(String(file.sha??""))||file.truncated===true||file.download_url!==rawUrl){
+  fail("Pinned GitHub Contents response does not match the exact authorized MCM file.","SOURCE_API_RESPONSE_INVALID");
+ }
+ const normalizedBase64=file.content.replace(/\\s+/gu,"");
+ if(normalizedBase64.length===0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(normalizedBase64)){
+  fail("Pinned GitHub Contents response has invalid base64 file bytes.","SOURCE_API_RESPONSE_INVALID");
+ }
+ const bytes=Buffer.from(normalizedBase64,"base64");
+ if(bytes.length!==file.size||bytes.length===0||bytes.length>maxBytes||gitBlobSha1(bytes)!==file.sha){
+  fail("Pinned GitHub Contents bytes failed exact size or Git blob SHA-1 verification.","SOURCE_HASH_MISMATCH");
+ }
+ deps.onProgress?.(Object.freeze({event:"mcm-pinned-contents-api-fallback-completed",sourceId:source.sourceId,bytes:bytes.length,gitBlobSha1:file.sha}));
+ return Object.freeze({bytes:new Uint8Array(bytes),sourceUrl:rawUrl,acquisitionRoute:"mcm-pinned-github-contents-api"});
+}
 async function cc0Proof(deps){
  const base="https://raw.githubusercontent.com/"+MCM+"/"+PIN+"/";
  const [license,manifest]=await Promise.all([getText(base+"LICENSE-CONTENT.md","CC0 licence",200000,deps),getText(base+"manifest.json","CC0 manifest",2000000,deps)]);
@@ -1145,11 +1191,14 @@ async function acquireCc0(source,proof,deps){
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
  if(!item||item.title!==source.title||item.author!==source.author||item.locale!==source.locale||item.license!=="Public domain in the United States"||item.sacred_text===true)fail("Book does not match the pinned per-work manifest: "+source.sourceId,"SOURCE_MANIFEST_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(String(item.source_note??"")))fail("Editorial rights exception in book source note.","SOURCE_LICENSE_DENIED");
- const file=await getText(mcmUrl(source),source.sourceId,12*1024*1024,deps),metadata=fm(file.text);
+ const file=await fetchRuntime30PinnedMcmFile(source,deps);
+ let fileText;
+ try{fileText=new TextDecoder("utf-8",{fatal:true}).decode(file.bytes);}catch{fail("Downloaded CC0 work is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+ const metadata=fm(fileText);
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==source.title||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
- const text=stripMarkdownFrontmatter(file.text);
- return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:mcmUrl(source),proofUrl:source.licenseProofUrl,ocr:null};
+ const text=stripMarkdownFrontmatter(fileText);
+ return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,ocr:null};
 }
 async function acquireGutenberg(source,deps){
  return acquireGutenbergInSequence(source,deps);
@@ -1455,6 +1504,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
     sourceIndex:sourceIndex+1,
     totalSources:registry.sources.length,
     rawSourceBytes:acquired.rawBytes,
+    acquisitionRoute:acquired.acquisitionRoute??null,
     elapsedMilliseconds:Date.now()-acquisitionStartedAt
    }));
    if(typeof acquired?.text!=="string")fail("Source did not produce a transient text string: "+source.sourceId,"SOURCE_TEXT_INVALID");
@@ -1471,7 +1521,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);
@@ -1480,7 +1530,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }
    const codePoints=checks.reduce((sum,check)=>sum+check.codePointsSubmitted,0);
    const sampleSha256=hash(new TextEncoder().encode(sample));
-   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,acquiredAtUtc,sourceUrl:acquired.sourceUrl,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
+   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
    const row={languageBase:source.languageBase,sourceId:source.sourceId,segmentsTested:checks.length,codePointsTested:codePoints,statuses:checks.reduce((counts,check)=>(counts[check.status]=(counts[check.status]??0)+1,counts),{}),allReconstructedExactly:checks.every(check=>check.reconstructionExact),layersByChunk:checks.map((check,index)=>({sourceId:source.sourceId,chunkIndex:index,...(check.layerEvidence??summarizeRuntime30LayerEvidence(null))}))};
    const rows=runtimeByLanguage.get(source.languageBase)??[];
    rows.push(row);runtimeByLanguage.set(source.languageBase,rows);
