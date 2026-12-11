@@ -518,3 +518,21 @@ Commits en `main`:
 - La puerta previa a la adquisición en `.github/workflows/runtime30-authorized-training.yml` ahora ejecuta también `acquire-train-approved-literature-runtime30.test.mjs` y `runtime30-macocu-ingest.test.mjs`; no inicia descargas si fallan estas pruebas.
 
 **Resultado de capacidad:** cero aprendizaje nuevo aceptado en #482; todas las correcciones anteriores a la ejecución de motores son correcciones de adquisición/fiabilidad, no del modelo. La revalidación CI del HEAD y el siguiente ciclo completo de adquisición/entrenamiento son los gates pendientes.
+
+## Segundo fallo de MaCoCu y corrección del drenaje sintáctico — 2026-12-11
+
+La ejecución #488 (run [48766434007](https://github.com/Methos48/desarrollo/actions/runs/48766434007)) volvió a fallar antes de entrenar. Esta vez el error observado fue `SOURCE_FORMAT_INVALID: MaCoCu TSV contains characters after a closing quote`. El parser anterior ya podía drenar una cabecera distinta y una respuesta HTML sin 28 columnas, pero todavía lanzaba inmediatamente ante comillas sobrantes o columnas incorrectas después de una cabecera válida. Por eso aún no se alcanzaba el hash del objeto comprimido completo.
+
+Corrección aplicada en `runtime30-macocu-ingest.mjs`:
+- Los errores estructurales se registran y difieren hasta haber consumido todo el flujo descomprimido.
+- Cuando un registro queda malformado, el parser descarta los registros restantes y no devuelve una selección parcial.
+- También drena errores de UTF-8 y campos que excedan el límite de tamaño, manteniendo el límite de memoria.
+- El adaptador compara el MD5 de todos los bytes comprimidos recibidos con el MD5 oficial fijado en la autorización.
+- Un MD5 distinto provoca retry de la misma URL con límite y luego cuarentena de esa fuente; un MD5 coincidente con formato inválido sigue siendo un rechazo fatal de la versión autorizada.
+- La misma clasificación por checksum cubre streams truncados/errores gzip cuando el digest recibido permite distinguir un objeto incompleto de un archivo exacto pero inválido.
+
+Pruebas nuevas en `runtime30-macocu-ingest.test.mjs`: drenaje completo y cero emisión de filas para comillas mal formadas y para filas con número de columnas incorrecto.
+
+El esquema de 28 columnas coincide con el esquema público del adaptador oficial MaCoCu; el registro concreto y su hash siguen fijados en CLARIN.SI, no en el dataset genérico. Referencias: https://huggingface.co/datasets/MaCoCu/parallel_data/blob/main/parallel_data.py y https://www.clarin.si/repository/xmlui/handle/11356/1816.
+
+La reconstrucción #491 se activó con la corrección presente y ejecuta primero las suites de adquisición, motores y checkpoints. Hasta que termine adquisición y evaluación independiente, el aprendizaje nuevo aceptado se mantiene en **0/30**.
