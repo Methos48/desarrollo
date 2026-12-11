@@ -61,3 +61,16 @@ Se añadieron pruebas que intercalan una fila de 27 columnas entre dos filas vá
 La ejecución de entrenamiento de `e646f2b` confirmó que el corpus turco contiene también filas aisladas de 29 columnas (el contrato sigue siendo exactamente 28). La cuarentena anterior descartaba filas de 27 columnas, pero rechazaba las de 29 y el ciclo volvía a abortar.
 
 La segunda corrección aplica la misma regla simétrica a desviaciones de una columna: 27 o 29. Ambas se descartan íntegramente, nunca se rellenan ni se realinean, y comparten un límite combinado de 100 filas por archivo. Cualquier fila con 26 columnas o menos, 30 o más, una cabecera distinta o comillas malformadas sigue invalidando la fuente. El checksum MD5 y el recuento oficial de filas (incluidas las cuarentenadas) siguen siendo obligatorios. La nueva prueba mezcla filas de 27 y 29 columnas y comprueba que ninguna llegue al selector; otra prueba demuestra que 101 anomalías combinadas hacen fallar la fuente.
+
+## Quinta ronda: cuarentena acotada de filas MaCoCu con ancho anómalo — 11-12-2026
+
+La ejecución de entrenamiento #520 volvió a detenerse en la fuente turca `macocu-tr-en-20`: el encabezado tenía los 28 campos esperados y el archivo comprimido estaba fijado por MD5, pero una fila de datos presentó 22 columnas. La cuarentena previa cubría solo desviaciones de una columna (27/29), por lo que el parser rechazaba esa fila y abortaba el flujo completo de adquisición.
+
+Cambio aplicado:
+- Se mantiene obligatorio el encabezado exacto de 28 columnas, la integridad MD5 del archivo completo, la validez UTF-8/gzip, los filtros de calidad y la cuota mínima de texto aceptado.
+- Toda fila de datos con un ancho distinto de 28 se pone en cuarentena sin rellenar, truncar, desplazar ni realinear campos. Ninguna fila anómala llega al selector posicional.
+- Se conserva el límite combinado de 100 filas anómalas por archivo. La fila 101 invalida la fuente; las comillas malformadas, el encabezado incorrecto y los errores de integridad siguen siendo fatales.
+- Las pruebas ahora cubren anchos 3, 22, 27, 29 y 34, la preservación de las filas intactas y el rechazo al superar el límite combinado.
+- El registro de progreso conserva el número de fila y el ancho observado para auditar el volumen de cuarentena.
+
+Esta corrección protege la alineación: **no convierte filas incompletas en datos entrenables**. Solo evita que un número reducido y aislado de filas estructuralmente anómalas invalide automáticamente el resto de un archivo cuyo hash, cabecera y registros intactos siguen cumpliendo los controles. No es aprendizaje lingüístico ni una fuente nueva. La ejecución #520 fallida tampoco cuenta como aprendizaje; la nueva ejecución debe completar adquisición de los 30 idiomas, entrenamiento, delta real de parámetros, evaluación independiente y persistencia cifrada antes de aceptar resultados.

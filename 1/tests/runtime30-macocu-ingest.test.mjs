@@ -234,13 +234,14 @@ test("MaCoCu parser drains the full input after malformed quoted fields and emit
   assert.equal(emitted,0,"rows from an invalid MaCoCu object must not reach the training selector");
 });
 
-test("MaCoCu quarantines isolated one-column-short and one-column-wide rows without repairing either",async()=>{
+test("MaCoCu quarantines isolated wrong-width rows of different sizes without repairing or selecting them",async()=>{
   const first=row("tr");
-  const shortRow=row("tr");
-  shortRow.pop();
-  const wideRow=[...row("tr"),"unmapped-extra-field"];
+  const narrow22=row("tr").slice(0,22);
+  const short27=row("tr").slice(0,27);
+  const wide29=[...row("tr"),"unmapped-extra-field"];
+  const wide34=[...row("tr"),"extra-1","extra-2","extra-3","extra-4","extra-5","extra-6"];
   const last=row("tr",{2:"İkinci geçerli ve ayrı bir Türkçe cümle, kaynak metin."});
-  const payload=Buffer.from(tsv([first,shortRow,wideRow,last]),"utf8");
+  const payload=Buffer.from(tsv([first,narrow22,short27,wide29,wide34,last]),"utf8");
   const chunks=[];
   for(let i=0;i<payload.length;i+=17)chunks.push(payload.subarray(i,i+17));
   const quarantines=[];
@@ -254,29 +255,41 @@ test("MaCoCu quarantines isolated one-column-short and one-column-wide rows with
   assert.equal(accepted[0][2],first[2]);
   assert.equal(accepted[1][2],last[2]);
   assert.deepEqual(quarantines,[
-   {rowNumber:2,observedColumns:27,expectedColumns:28,quarantinedRows:1},
-   {rowNumber:3,observedColumns:29,expectedColumns:28,quarantinedRows:2}
+   {rowNumber:2,observedColumns:22,expectedColumns:28,quarantinedRows:1},
+   {rowNumber:3,observedColumns:27,expectedColumns:28,quarantinedRows:2},
+   {rowNumber:4,observedColumns:29,expectedColumns:28,quarantinedRows:3},
+   {rowNumber:5,observedColumns:34,expectedColumns:28,quarantinedRows:4}
   ]);
 });
-test("MaCoCu rejects more than 100 combined one-column-short or one-column-wide rows",async()=>{
+test("MaCoCu rejects more than 100 combined wrong-width rows regardless of deviation size",async()=>{
   const malformed=[
-    ...Array.from({length:51},()=>row("tr").slice(0,27)),
-    ...Array.from({length:50},()=>[...row("tr"),"unmapped-extra-field"])
+    ...Array.from({length:50},()=>row("tr").slice(0,22)),
+    ...Array.from({length:25},()=>row("tr").slice(0,27)),
+    ...Array.from({length:25},()=>[...row("tr"),"unmapped-extra-field"]),
+    [...row("tr"),"extra-1","extra-2","extra-3","extra-4","extra-5","extra-6"]
   ];
   const payload=Buffer.from(tsv(malformed),"utf8");
   await assert.rejects(async()=>{
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]))) {}
   },{code:"SOURCE_FORMAT_INVALID"});
 });
-test("MaCoCu parser drains malformed data-row column counts before rejecting the stream",async()=>{
-  const payload=Buffer.from(columns.join("\t")+"\nonly\tthree\tcolumns\n"+row("tr").map(encodeField).join("\t")+"\n","utf8");
+test("MaCoCu parser drains the stream, quarantines wrong-width rows and emits only intact rows",async()=>{
+  const intact=row("tr");
+  const payload=Buffer.from(columns.join("\t")+"\nonly\tthree\tcolumns\n"+intact.map(encodeField).join("\t")+"\n","utf8");
   const chunks=[];
   for(let i=0;i<payload.length;i+=9)chunks.push(payload.subarray(i,i+9));
-  let consumed=0,emitted=0;
+  let consumed=0;
+  const quarantines=[];
+  const accepted=[];
   const stream=(async function*(){for(const chunk of chunks){consumed++;yield chunk;}})();
-  await assert.rejects(async()=>{
-    for await(const record of parseRuntime30MaCoCuTsvRecords(stream)){emitted++;assert.equal(record.length,28);}
-  },{code:"SOURCE_FORMAT_INVALID"});
+  for await(const record of parseRuntime30MaCoCuTsvRecords(stream,{
+    onMalformedRow:detail=>quarantines.push(detail)
+  }))accepted.push(record);
   assert.equal(consumed,chunks.length);
-  assert.equal(emitted,0);
+  assert.equal(accepted.length,1);
+  assert.equal(accepted[0].length,28);
+  assert.equal(accepted[0][2],intact[2]);
+  assert.deepEqual(quarantines,[
+    {rowNumber:1,observedColumns:3,expectedColumns:28,quarantinedRows:1}
+  ]);
 });

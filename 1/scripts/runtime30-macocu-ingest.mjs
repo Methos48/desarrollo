@@ -19,7 +19,7 @@ const MIN_BICLEANER_AI = 0.85;
 const MIN_BLEUALIGN = 0.70;
 const MAX_RECORD_CHARS = 1_000_000;
 const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
-// Quarantine isolated one-column-short rows without relaxing the official 28-column schema.
+// Quarantine bounded wrong-width data rows; only exact 28-column rows may be selected.
 export const RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS = 100;
 
 function fail(message, code) {
@@ -164,11 +164,11 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       totalRecords++;
     } else {
       dataRowsSeen++;
-      if (Math.abs(row.length - MACOCU_COLUMNS.length) === 1) {
-        // A row one column narrower or wider than the official 28-field schema
-        // is never repaired, realigned or passed to the positional selector.
-        // Quarantine only this bounded isolated shape; larger discrepancies,
-        // malformed quoting and an incorrect header remain fatal.
+      if (row.length !== MACOCU_COLUMNS.length) {
+        // Never repair, pad, truncate or realign a malformed data row. Exact
+        // pinned-file MD5, the exact 28-column header, a combined quarantine
+        // ceiling and the downstream minimum-sample/quality filters remain
+        // mandatory. Only intact 28-column rows reach the positional selector.
         malformedRowsQuarantined++;
         try {
           onMalformedRow?.(Object.freeze({
@@ -181,10 +181,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
           // Progress observers cannot change corpus acceptance.
         }
         if (malformedRowsQuarantined > RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS) {
-          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined single-column-width-mismatch rows.");
+          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined wrong-width data rows.");
         }
-      } else if (row.length !== MACOCU_COLUMNS.length) {
-        markInvalid("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".");
       } else if (!discardRecords) {
         totalRecords++;
         output.push(row);
