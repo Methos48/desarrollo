@@ -423,3 +423,16 @@ El especialista sigue **sin una evaluación gold comparable**: diagnóstico 30/3
 El ciclo reconstruía pesos nuevos con tasa base **0,02** y después calibraba adaptadores. Las métricas independientes mostraron regresiones extendidas, por lo que se cambia la tasa inicial de reconstrucción completa a **0,005** (4 veces menor). La calibración usa ahora la misma tasa base guardada en el checkpoint, y el informe publica esa tasa y la tasa efectiva calculada; así se evita que entrenamiento, calibración y telemetría diverjan. Los checkpoints existentes conservan su tasa base exacta al continuar, por lo que no se modifica el contrato de compatibilidad ni se reescriben pesos aceptados.
 
 Este cambio es una **hipótesis de estabilización que debe validarse**, no una mejora declarada. La puerta independiente de no-regresión continúa intacta. La ejecución 48609025995 terminó con `PREPOST_QUALITY_GATE_FAILED`; el checkpoint candidato no fue aceptado ni reemplazó al anterior. La transacción privada temporal preparó 7 artefactos, pero no se ha demostrado la persistencia final cifrada de un nuevo bundle aceptado. La comparación especializada ordinaria/ambigua/adversarial y la evaluación humana continúan pendientes.
+
+
+## Resultado verificado de la reconstrucción #427 y siguiente ajuste — 2026-12-11
+
+La ejecución #427 (`48709290951`) adquirió y validó **156/156 fuentes autorizadas** y completó entrenamiento de los motores. La evaluación independiente de 30 idiomas no aceptó el candidato:
+
+- NLL neuronal macro: **4,216606 → 4,250088** (aumentó 0,033482; menor es mejor); **11 idiomas mejoraron y 19 empeoraron**.
+- Top-1 del siguiente punto Unicode: **14,9749 % → 16,1474 %** (+1,1725 puntos porcentuales); **20 idiomas mejoraron, 7 empeoraron y 3 quedaron iguales**.
+- La puerta `PREPOST_QUALITY_GATE_FAILED` rechazó el candidato y conservó el checkpoint anterior. No se publicó un checkpoint nuevo aceptado.
+
+La primera reducción de tasa base de 0,02 a 0,005 redujo el deterioro NLL respecto del ciclo previo (4,404038), pero quedó por encima de la línea base 4,216606. El siguiente experimento controlado reduce la tasa de reconstrucción completa a **0,0025**, manteniendo la allowlist, la separación por obras completas y las puertas independientes. La calibración calcula su tasa efectiva desde la tasa guardada. Este cambio es una hipótesis a medir, no una mejora demostrada.
+
+El paso final de #427 falló en la puerta de calidad; por ello no se ejecutaron el guardado posterior de cache cifrada ni la comprobación final de ausencia de salidas en texto plano. La prueba del ciclo cifrado temporal sí pasó, pero no demuestra que se haya persistido un checkpoint nuevo aceptado.

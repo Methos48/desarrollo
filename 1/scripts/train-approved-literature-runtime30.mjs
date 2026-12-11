@@ -37,7 +37,7 @@ const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
 // A complete parameter rebuild starts conservatively; accepted legacy checkpoints
 // keep their stored base rate so exact-resume compatibility is never weakened.
-export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.005;
+export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.0025;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
 // Recovery/full-retrain runs rebuild the base model at 16 dimensions and regional models at 8;

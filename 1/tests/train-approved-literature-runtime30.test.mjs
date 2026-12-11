@@ -958,6 +958,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "a full rebuild must not announce an adapter-only checkpoint resume");
 });
 
+test("full neural rebuild uses the next conservative learning-rate trial",()=>{
+ assert.equal(RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,0.0025);
+});
+
 test("only exact owner-listed sources enter the trainer",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
