@@ -191,3 +191,34 @@ test("MaCoCu parser drains a multiline wrong-shape response without emitting row
   },{code:"SOURCE_FORMAT_INVALID"});
   assert.equal(consumed,chunks.length,"wrong-shaped upstream responses must be fully drained for MD5 classification");
 });
+
+test("MaCoCu parser drains the full input after malformed quoted fields and emits no post-error records",async()=>{
+  const validPrefix=columns.join("\t")+"\n";
+  const malformedRow=Array.from({length:28},(_,index)=>index===2?'"quoted field"unexpected suffix':"").join("\t")+"\n";
+  const laterValidRow=row("tr").map(encodeField).join("\t")+"\n";
+  const payload=Buffer.from(validPrefix+malformedRow+laterValidRow,"utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=11)chunks.push(payload.subarray(i,i+11));
+  let consumed=0,emitted=0;
+  const stream=(async function*(){
+    for(const chunk of chunks){consumed++;yield chunk;}
+  })();
+  await assert.rejects(async()=>{
+    for await(const record of parseRuntime30MaCoCuTsvRecords(stream)){emitted++;assert.equal(record.length,28);}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  assert.equal(consumed,chunks.length,"syntax errors must not stop consuming the decompressed stream");
+  assert.equal(emitted,0,"rows from an invalid MaCoCu object must not reach the training selector");
+});
+
+test("MaCoCu parser drains malformed data-row column counts before rejecting the stream",async()=>{
+  const payload=Buffer.from(columns.join("\t")+"\nonly\tthree\tcolumns\n"+row("tr").map(encodeField).join("\t")+"\n","utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=9)chunks.push(payload.subarray(i,i+9));
+  let consumed=0,emitted=0;
+  const stream=(async function*(){for(const chunk of chunks){consumed++;yield chunk;}})();
+  await assert.rejects(async()=>{
+    for await(const record of parseRuntime30MaCoCuTsvRecords(stream)){emitted++;assert.equal(record.length,28);}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  assert.equal(consumed,chunks.length);
+  assert.equal(emitted,0);
+});
