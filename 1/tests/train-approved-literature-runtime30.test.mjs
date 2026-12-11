@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -220,6 +220,16 @@ test("splits source text into interleaved holdout spans without a code-point arr
  assert.equal(split.trainingCodePoints,Array.from(split.trainingSegments.join("")).length);
  assert.equal(split.holdoutCodePoints,Array.from(split.holdoutSegments.join("")).length);
  assert.throws(()=>splitRuntime30TrainingHoldoutText("abc",4,16),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
+});
+test("builds deterministic bootstrap prefixes on Unicode code-point boundaries",()=>{
+ const value="A😀B🧠CéD世界E";
+ assert.equal(takeRuntime30UnicodePrefix(value,0.5),"A😀B🧠C");
+ assert.equal(Array.from(takeRuntime30UnicodePrefix(value,0.5)).length,5);
+ assert.equal(takeRuntime30UnicodePrefix(value,1),value);
+ assert.equal(takeRuntime30UnicodePrefix("",0.5),"");
+ assert.throws(()=>takeRuntime30UnicodePrefix(value,0),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
+ assert.throws(()=>takeRuntime30UnicodePrefix(value,1.01),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
+ assert.throws(()=>takeRuntime30UnicodePrefix(123,0.5),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
 });
 test("streams statistical training chunks on Unicode code-point boundaries",()=>{
  const points=["A","😀","B","🧠","C","é","D","世界","E"];
