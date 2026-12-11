@@ -8,7 +8,8 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  updatedLanguageTags,
  baselineRows,
  candidateRows,
- selectionPolicy={}
+ selectionPolicy={},
+ trainingSourceCounts=[]
 ){
  const invalid=message=>{throw Object.assign(new Error(message),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});};
  if(!candidateCheckpoint||!baselineCheckpoint||
@@ -34,12 +35,34 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  }
  const minimumNllImprovement=selectionPolicy.minimumNllImprovement??0;
  const minimumTop1Improvement=selectionPolicy.minimumTop1Improvement??0;
+ const minimumTrainingSourceCount=selectionPolicy.minimumTrainingSourceCount??1;
  if(!Number.isFinite(minimumNllImprovement)||minimumNllImprovement<0||minimumNllImprovement>100||
-    !Number.isFinite(minimumTop1Improvement)||minimumTop1Improvement<0||minimumTop1Improvement>1){
-  invalid("Neural adapter selection improvement floors must be finite non-negative values within their metric ranges.");
+    !Number.isFinite(minimumTop1Improvement)||minimumTop1Improvement<0||minimumTop1Improvement>1||
+    !Number.isSafeInteger(minimumTrainingSourceCount)||minimumTrainingSourceCount<1||minimumTrainingSourceCount>100){
+  invalid("Neural adapter selection improvement floors and source-diversity floor must be valid bounded values.");
  }
- const effectiveSelectionPolicy=Object.freeze({minimumNllImprovement,minimumTop1Improvement});
+ const effectiveSelectionPolicy=Object.freeze({
+  minimumNllImprovement,minimumTop1Improvement,
+  ...(selectionPolicy.minimumTrainingSourceCount===undefined?{}:{minimumTrainingSourceCount})
+ });
  const languageTags=candidateCheckpoint.languageTags;
+ const trainingSourceCountByLanguage=new Map();
+ if(minimumTrainingSourceCount>1){
+  if(!Array.isArray(trainingSourceCounts)){
+   invalid("A source-diversity floor requires per-language training-source counts.");
+  }
+  for(const row of trainingSourceCounts){
+   if(!row||typeof row.languageTag!=="string"||!languageTags.includes(row.languageTag)||
+      !Number.isSafeInteger(row.sourceCount)||row.sourceCount<0||
+      trainingSourceCountByLanguage.has(row.languageTag)){
+    invalid("Training-source diversity metrics contain missing, duplicate or invalid per-language counts.");
+   }
+   trainingSourceCountByLanguage.set(row.languageTag,row.sourceCount);
+  }
+  if(trainingSourceCountByLanguage.size!==languageTags.length){
+   invalid("Training-source diversity metrics must cover every language in the candidate checkpoint.");
+  }
+ }
  const updated=new Set(updatedLanguageTags);
  if(updated.size!==updatedLanguageTags.length||updatedLanguageTags.some(tag=>!languageTags.includes(tag))){
   invalid("Neural adapter selection contains a duplicate or untrained language tag.");
@@ -66,6 +89,7 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
  const rolledBackLanguageTags=[];
  const retainedLanguageTags=[];
  const unchangedLanguageTags=[];
+ const insufficientSourceDiversityTags=[];
  const selectionMetrics=[];
  for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
   const tag=languageTags[languageIndex];
@@ -86,11 +110,20 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   // sufficient evidence to retain a parameter update.
   const meetsImprovementFloors=nllImprovement>=minimumNllImprovement&&
     top1Improvement>=minimumTop1Improvement;
+  const trainingSourceCount=minimumTrainingSourceCount>1?trainingSourceCountByLanguage.get(tag):null;
+  const sourceDiversityFloorPassed=trainingSourceCount===null||trainingSourceCount>=minimumTrainingSourceCount;
   const adapterChanged=Array.from({length:size},(_,dimension)=>
     languageEmbeddings[offset+dimension]!==baselineCheckpoint.languageEmbeddings[offset+dimension]
   ).some(Boolean);
   let decision;
-  if(!meetsImprovementFloors){
+  if(!sourceDiversityFloorPassed){
+   for(let dimension=0;dimension<size;dimension++){
+    languageEmbeddings[offset+dimension]=baselineCheckpoint.languageEmbeddings[offset+dimension];
+   }
+   rolledBackLanguageTags.push(tag);
+   insufficientSourceDiversityTags.push(tag);
+   decision="rolled-back-insufficient-source-diversity";
+  }else if(!meetsImprovementFloors){
    for(let dimension=0;dimension<size;dimension++){
     languageEmbeddings[offset+dimension]=baselineCheckpoint.languageEmbeddings[offset+dimension];
    }
@@ -111,6 +144,9 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
    baselineTop1:prior.nextCodePointTop1Accuracy,
    candidateTop1:next.nextCodePointTop1Accuracy,
    top1Improvement,
+   trainingSourceCount,
+   requiredTrainingSourceCount:minimumTrainingSourceCount,
+   sourceDiversityFloorPassed,
    requiredNllImprovement:minimumNllImprovement,
    requiredTop1Improvement:minimumTop1Improvement,
    nllFloorPassed:nllImprovement>=minimumNllImprovement,
@@ -127,6 +163,7 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   retainedLanguageTags:Object.freeze(retainedLanguageTags.sort()),
   rolledBackLanguageTags:Object.freeze(rolledBackLanguageTags.sort()),
   unchangedLanguageTags:Object.freeze(unchangedLanguageTags.sort()),
+  insufficientSourceDiversityTags:Object.freeze(insufficientSourceDiversityTags.sort()),
   selectionMetrics:Object.freeze(selectionMetrics.sort((left,right)=>compareOrdinal(left.languageTag,right.languageTag))),
   selectionPolicy:effectiveSelectionPolicy
  });

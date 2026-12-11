@@ -1288,6 +1288,49 @@ test("adapter selection requires meaningful internal gains on both metrics, not 
  ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
 });
 
+test("adapter selection applies conservative improvement margins and requires two independent training works per language",()=>{
+ const baseline={
+  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es","fr"],vocabulary:["a","b"],
+  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
+  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
+ };
+ const candidate={...baseline,languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
+ const before=[
+  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
+  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
+  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
+ ];
+ const after=[
+  {languageTag:"en",meanNegativeLogLikelihood:1.94,nextCodePointTop1Accuracy:0.212},
+  {languageTag:"es",meanNegativeLogLikelihood:2.93,nextCodePointTop1Accuracy:0.312},
+  {languageTag:"fr",meanNegativeLogLikelihood:3.96,nextCodePointTop1Accuracy:0.415}
+ ];
+ const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+  candidate,baseline,["en","es","fr"],before,after,
+  {minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2},
+  [{languageTag:"en",sourceCount:2},{languageTag:"es",sourceCount:1},{languageTag:"fr",sourceCount:3}]
+ );
+ assert.deepEqual(selected.retainedLanguageTags,["en"]);
+ assert.deepEqual(selected.rolledBackLanguageTags,["es","fr"]);
+ assert.deepEqual(selected.insufficientSourceDiversityTags,["es"]);
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),candidate.languageEmbeddings.slice(0,2));
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),baseline.languageEmbeddings.slice(4,6));
+ const es=selected.selectionMetrics.find(row=>row.languageTag==="es");
+ const fr=selected.selectionMetrics.find(row=>row.languageTag==="fr");
+ assert.equal(es.decision,"rolled-back-insufficient-source-diversity");
+ assert.equal(es.trainingSourceCount,1);
+ assert.equal(fr.decision,"rolled-back");
+ assert.equal(fr.nllFloorPassed,false);
+ assert.equal(fr.top1FloorPassed,true);
+ assert.deepEqual(selected.selectionPolicy,{minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2});
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+  candidate,baseline,["en","es","fr"],before,after,
+  {minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2}
+ ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+});
+
 test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
  const baseline={
   schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,

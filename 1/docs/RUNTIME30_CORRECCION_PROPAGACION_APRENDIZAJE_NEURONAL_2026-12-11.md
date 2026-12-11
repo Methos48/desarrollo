@@ -46,3 +46,19 @@ No se añadieron fuentes. Continúa usándose únicamente la allowlist exacta de
 - La verificación final de la ejecución confirmó que no se subió ningún archivo de entrenamiento en texto claro.
 
 Este resultado cierra el defecto de propagación de métricas, pero no se presenta como una mejora del modelo neuronal base. El siguiente ciclo debe ejecutar explícitamente el replay de adaptadores para que se produzcan actualizaciones neuronales medibles. La selección interna y el holdout independiente siguen siendo gates obligatorios.
+
+
+## Diagnóstico del replay posterior — ejecución 48735501795
+
+[Workflow](https://github.com/Methos48/desarrollo/actions/runs/48735501795) adquirió 156 fuentes, mantuvo el reparto 126 entrenamiento / 30 holdout completos y ejecutó el replay neuronal. La selección interna inicial retuvo diez idiomas y revirtió veinte. El candidato mejoró la media global del holdout neuronal (NLL `4.14381 → 4.10659`; Top-1 `15,08 % → 15,85 %`), pero no fue aceptado: NLL empeoró en ar, ro y tr; Top-1 empeoró en ro y tr. El gate por idioma lo rechazó correctamente y preservó el checkpoint anterior.
+
+## Corrección de selección conservadora
+
+Se endurece la selección **interna** sin tocar el gate final:
+- mejora mínima de NLL: `0.05`;
+- mejora mínima de Top-1: `0.01` (un punto porcentual);
+- mínimo de dos obras de entrenamiento distintas para que un idioma pueda retener una actualización de adaptador.
+
+Un idioma que no tiene dos obras de entrenamiento suficientes conserva su adaptador anterior. Estas reglas buscan evitar aceptar mejoras mínimas de una muestra pequeña y evitan ajustar con una sola obra. No se usan las métricas del holdout completo para escoger adaptadores; el holdout sigue siendo únicamente el gate final de no regresión y ninguna actualización se promueve automáticamente.
+
+Se agregó una prueba unitaria que comprueba los tres límites, la restauración del adaptador y el rechazo de métricas de diversidad incompletas. La próxima ejecución debe demostrar su resultado con los 30 holdouts antes de persistir cualquier candidato.

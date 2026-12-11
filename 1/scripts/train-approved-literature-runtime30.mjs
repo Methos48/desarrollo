@@ -97,11 +97,13 @@ const NEURAL_NEGATIVE_SAMPLES=256;
 // It reuses the accepted base checkpoint as the evaluation baseline, retains only adapters that clear both internal metrics,
 // and leaves the independent complete-work holdout as the final no-regression gate.
 const NEURAL_ADAPTER_LEARNING_RATE_SCALE=0.5;
-// Only retain a language adapter when its same-source internal holdout improves
-// both NLL and next-codepoint Top-1 beyond small, explicit noise margins.
+// Adapter selection uses conservative same-source internal evidence rather than
+// accepting one- or two-hit improvements from a small sample. Require at least two
+// training works per language and clear NLL/Top-1 margins before retaining an adapter.
 const NEURAL_ADAPTER_SELECTION_POLICY=Object.freeze({
- minimumNllImprovement:0.01,
- minimumTop1Improvement:0.002
+ minimumNllImprovement:0.05,
+ minimumTop1Improvement:0.01,
+ minimumTrainingSourceCount:2
 });
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
 const NEURAL_HOLDOUT_CODE_POINT_BUDGET=24_000;
@@ -1469,7 +1471,8 @@ const neuralTrainingExamplesByLanguage=new Map();
    updatedTags,
    baselineInternal.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
    neuralHoldoutEvaluation.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   NEURAL_ADAPTER_SELECTION_POLICY
+   NEURAL_ADAPTER_SELECTION_POLICY,
+   neuralTrainingLanguageCoverage
   );
   neuralCheckpoint=internalSelection.checkpoint;
   const sumExamples=languageTags=>languageTags.reduce((sum,tag)=>sum+(neuralTrainingExamplesByLanguage.get(tag)??0),0);
@@ -1482,6 +1485,7 @@ const neuralTrainingExamplesByLanguage=new Map();
    retainedLanguageTags:internalSelection.retainedLanguageTags,
    rolledBackLanguageTags:internalSelection.rolledBackLanguageTags,
    unchangedLanguageTags:internalSelection.unchangedLanguageTags,
+   insufficientSourceDiversityTags:internalSelection.insufficientSourceDiversityTags,
    retainedExamples:neuralTrainingExamplesRetainedThisCycle,
    rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,
@@ -1500,6 +1504,7 @@ const neuralTrainingExamplesByLanguage=new Map();
    retainedLanguageTags:internalSelection.retainedLanguageTags,
    rolledBackLanguageTags:internalSelection.rolledBackLanguageTags,
    unchangedLanguageTags:internalSelection.unchangedLanguageTags,
+   insufficientSourceDiversityTags:internalSelection.insufficientSourceDiversityTags,
    retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,
    rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
    unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,
