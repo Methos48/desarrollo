@@ -560,3 +560,15 @@ Commits:
 - 364d88db7fe043a7dee22daad0caddfbf5cdf0a0 — exportación pública del tipo/schema legado.
 
 El entrenamiento #491 se inició antes de esta corrección y no puede producir un checkpoint válido de v5. Debe cancelarse/sustituirse antes de aceptar parámetros. **Aprendizaje v5 nuevo aceptado: 0/30** hasta que la CI de v5 y la reconstrucción independiente terminen correctamente.
+
+## Corrección del gradiente para tokens repetidos — 2026-12-11
+
+La primera implementación de v5 actualizaba el mismo embedding una vez por aparición dentro de la ventana. Como los caracteres repetidos comparten fila, las apariciones posteriores usaban una fila ya modificada en el mismo ejemplo. Se corrigió acumulando el gradiente de todas las posiciones por ID de carácter y aplicando una sola actualización por token al final del ejemplo. Cada gate de posición se actualiza por separado con el embedding previo. El buffer de acumulación es de tamaño vocabulario × embedding y se reutiliza; las entradas tocadas se ponen a cero después de cada ejemplo.
+
+La regresión usa un documento de 16 caracteres repetidos, dos épocas y exige 30 ejemplos, finitud de los dos tensores y cambios reales en los embeddings y gates.
+
+Commits:
+- `80e56ca2e42902fc2ea7264f2d6fc1d2bd075da9` — acumulación exacta de gradiente de embedding para caracteres repetidos.
+- `3afb32907fef93ae723e931a88e2a04908d41385` — regresión de entrenamiento repetitivo.
+
+Esta corrección se incorporó antes de la nueva reconstrucción completa; la ejecución anterior #497 debe cancelarse antes de usar los pesos/código anteriores.
