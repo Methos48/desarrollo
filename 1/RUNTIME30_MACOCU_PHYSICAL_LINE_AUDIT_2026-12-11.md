@@ -156,3 +156,18 @@ pines individuales (ID, idioma, revisión, URL, hash, entradas, límites y
 licencia CC0). Se añadió una prueba que exige que exactamente las tres fuentes
 MaCoCu registradas pasen la guardia canónica. No se añadió ni habilitó ninguna
 fuente nueva y no cambió ningún criterio de selección de datos.
+
+
+## Reparación de evidencia de calidad tras el cambio compuesto — 2026-12-11
+
+La primera ejecución del cambio compuesto falló cuatro pruebas porque el objeto
+de evidencia seguía haciendo referencia a las variables de calidad originales,
+eliminadas al refactorizar la condición. La validación del registro y la
+compilación sí pasaron, pero las pruebas MaCoCu fallaron antes de toda adquisición.
+
+Se restauró la captura de los valores normalizados de ambos campos antes de
+validarlos y se añadió una aserción que exige que el resultado mantenga los dos
+valores compuestos exactos en la evidencia de calidad. La validación sigue
+exigiendo que todos los componentes sean good/neargood. Esta reparación elimina
+un error de implementación; no constituye una mejora de modelo ni una
+aceptación de datos.

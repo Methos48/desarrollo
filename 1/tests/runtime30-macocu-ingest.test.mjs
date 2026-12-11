@@ -193,6 +193,13 @@ test("MaCoCu accepts composite paragraph labels only when every component is goo
     16:" neargood + good "
   }),source("tr"));
   assert.equal(accepted.accepted,true);
+  assert.deepEqual(accepted.quality,{
+    bleualign:0.96,
+    bifixerRanking:92.75,
+    bicleaner:0.96,
+    sourceParagraphQuality:"good+neargood",
+    targetParagraphQuality:"neargood + good"
+  });
   assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{15:"good+short"}),source("tr")).reason,"paragraph-quality");
   assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{16:"neargood+unknown"}),source("tr")).reason,"paragraph-quality");
   assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{15:"good++good"}),source("tr")).reason,"paragraph-quality");

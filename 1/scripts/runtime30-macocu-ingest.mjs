@@ -544,10 +544,12 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
   if (!["tr","el","uk"].includes(language)) return Object.freeze({ accepted:false, reason:"language-policy" });
   if (!isFalseFlag(row[22])) return Object.freeze({ accepted:false, reason:"personal-information-or-unknown" });
   // Multi-paragraph segments serialize one quality label per paragraph,
-  // joined with "+". Every component must independently remain good/neargood;
-  // a single short/unknown component rejects the whole segment.
-  if (!hasOnlyAcceptedParagraphQuality(row[15]) ||
-      !hasOnlyAcceptedParagraphQuality(row[16])) {
+  // joined with "+". Preserve the normalized values in evidence while checking
+  // every component independently; a short/unknown component rejects the row.
+  const sourceParagraphQuality=String(row[15]??"").trim().toLowerCase();
+  const targetParagraphQuality=String(row[16]??"").trim().toLowerCase();
+  if (!hasOnlyAcceptedParagraphQuality(sourceParagraphQuality) ||
+      !hasOnlyAcceptedParagraphQuality(targetParagraphQuality)) {
     return Object.freeze({ accepted:false, reason:"paragraph-quality" });
   }
   // MaCoCu direction labels describe which side is original and whether the
