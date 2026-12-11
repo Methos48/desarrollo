@@ -240,6 +240,11 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
  // not a rights bypass: allowlist, license, hash and language checks remain fatal.
  if(source.sourceType==="project-gutenberg"&&
     ["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(item.errorCode))return true;
+ // MaCoCu emits this code only after fully consuming the pinned object and
+ // verifying its compressed MD5; isolate that exact source without treating
+ // malformed-row quarantine as a general format or integrity bypass.
+ if(source.sourceType==="macocu-parallel-sentence-tsv"&&
+    item.errorCode==="SOURCE_QUARANTINE_LIMIT_EXCEEDED")return true;
  return item.errorCode==="SOURCE_OCR_TIMEOUT"&&
   source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
 }
