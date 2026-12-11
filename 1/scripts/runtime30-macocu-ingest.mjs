@@ -341,6 +341,7 @@ function createSampleSelector(source, maxSampleCodePoints) {
   const maximumCandidateRows = 50_000;
   const reservoir = [];
   const selectedByHash = new Map();
+  const seenEligibleHashes = new Set();
   const random = createDeterministicRandom(source.sourceId + "|" + source.expectedMd5);
   const stride = Math.max(1, Math.ceil(source.expectedEntries / maximumCandidateRows));
   const hashOffset = fnv1a32(source.sourceId + "|" + source.expectedMd5) % stride;
@@ -369,11 +370,16 @@ function createSampleSelector(source, maxSampleCodePoints) {
     const existingIndex=selectedByHash.get(result.pairHash);
     if(existingIndex!==undefined){
       const previous=reservoir[existingIndex];
-      if(result.quality.bifixerRanking>previous.bifixerRanking){
+      if(result.quality.bifixerRanking>previous.quality.bifixerRanking){
         reservoir[existingIndex]={...result};
       }
       return;
     }
+    // Count each eligible alignment hash once, whether or not it entered the
+    // bounded reservoir. Otherwise duplicates omitted from the reservoir would
+    // inflate the replacement denominator and receive extra sampling chances.
+    if(seenEligibleHashes.has(result.pairHash))return;
+    seenEligibleHashes.add(result.pairHash);
     eligibleRecords++;
     const candidate = { ...result };
     if (reservoir.length < maximumRecords) {
@@ -596,11 +602,9 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
           selectedDomains:selection.uniqueDomainCount,
           rejectedByReason:selection.rejectedByReason,
           qualityThresholds:Object.freeze({
-            bicleanerAi:MIN_BICLEANER_AI,
             bifixerRanking:"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
             paragraphQuality:["good","neargood"],
             bleualign:MIN_BLEUALIGN,
-            bicleanerAi:MIN_BICLEANER_AI,
             nativeTranslationDirection:"first-orig-second-ht",
             sourceTargetSameRegistrableSite:true,
             personalInformationDetected:false
