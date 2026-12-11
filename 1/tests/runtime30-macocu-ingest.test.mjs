@@ -109,10 +109,21 @@ test("MaCoCu TSV parser handles quoted tabs, escaped quotes, quoted newlines and
   assert.equal(records[0][2],original[2]);
 });
 
-test("MaCoCu TSV parser rejects a changed header and malformed column count", async()=>{
-  const badHeader=[...columns];badHeader[2]="english_text";
+test("MaCoCu TSV parser follows the official positional schema and ignores header label spelling", async()=>{
+  const alternateHeader=columns.map((name,index)=>"column_"+String(index+1));
+  const records=[];
+  const payload=tsv([row("tr")]).replace(columns.join("\t"),alternateHeader.join("\t"));
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(payload)])))records.push(record);
+  assert.equal(records.length,1);
+  assert.equal(records[0].length,28);
+  assert.equal(records[0][2],row("tr")[2]);
+  assert.equal(records[0][24],"first-orig-second-ht");
+});
+
+test("MaCoCu TSV parser rejects a header or data row with the wrong number of positional columns", async()=>{
+  const shortHeader=columns.slice(1);
   await assert.rejects(async()=>{
-    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(badHeader.join("\t")+"\n")]))){}
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(shortHeader.join("\t")+"\n")]))) {}
   },{code:"SOURCE_FORMAT_INVALID"});
   await assert.rejects(async()=>{
     const malformed=columns.join("\t")+"\nonly\tthree\tcolumns\n";
@@ -162,9 +173,8 @@ test("MaCoCu rejects text outside the target script even when the translation-di
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{2:"Это русский текст без украинского скриптового сигнала."}),source("uk")).reason,"language-or-length");
 });
 
-test("MaCoCu parser drains the complete TSV after a wrong header and yields no training rows",async()=>{
-  const badHeader=[...columns];
-  badHeader[2]="unexpected_text_column";
+test("MaCoCu parser drains the complete TSV after a wrong-width header and yields no training rows",async()=>{
+  const badHeader=columns.slice(1);
   const payload=Buffer.from(badHeader.join("\t")+"\n"+row("tr").join("\t")+"\n"+row("tr").join("\t")+"\n","utf8");
   const chunks=[];
   for(let i=0;i<payload.length;i+=13)chunks.push(payload.subarray(i,i+13));
