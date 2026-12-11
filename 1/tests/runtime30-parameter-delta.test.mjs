@@ -18,12 +18,59 @@ test("neural delta counts exact changed tensor scalars per language",()=>{
   assert.deepEqual(delta.changedLanguageTags,["l00","l02"]);
   assert.equal(delta.perLanguage.find(row=>row.languageTag==="l01").changedParameterCount,0);
 });
-test("neural measurement falls back to validated pre/post-SGD snapshot for incompatible vocabularies",()=>{
-  const perTensor=["embeddings","languageEmbeddings","positionEmbeddings","outputWeights","outputBias"].map(tensor=>({tensor,parameterCount:4,changedParameterCount:tensor==="languageEmbeddings"?2:0,totalAbsoluteDelta:tensor==="languageEmbeddings"?0.5:0,l2Delta:tensor==="languageEmbeddings"?0.4:0}));
-  const snapshot={method:"pre-post-sgd-tensor-snapshot",parameterCount:20,changedParameterCount:2,totalAbsoluteDelta:0.5,l2Delta:0.4,perTensor,perLanguage:languages.map((languageTag,i)=>({languageTag,parameterCount:2,changedParameterCount:i===0?2:0,totalAbsoluteDelta:i===0?0.5:0,l2Delta:i===0?0.4:0}))};
-  const candidate=neural({embeddingSize:3,training:{parameterUpdateSummary:snapshot}});
-  const delta=measureRuntime30NeuralParameterDelta(neural(),candidate);
-  assert.equal(delta.comparisonBasis,"pre-post-sgd-tensor-snapshot");assert.equal(delta.changedParameterCount,2);assert.deepEqual(delta.changedLanguageTags,["l00"]);
+function snapshotFixture(){
+  const l2=Math.sqrt(0.125);
+  const perTensor=[
+    {tensor:"embeddings",parameterCount:9,changedParameterCount:0,totalAbsoluteDelta:0,l2Delta:0,maxAbsoluteDelta:0},
+    {tensor:"languageEmbeddings",parameterCount:90,changedParameterCount:2,totalAbsoluteDelta:0.5,l2Delta:l2,maxAbsoluteDelta:0.25},
+    {tensor:"positionEmbeddings",parameterCount:24,changedParameterCount:0,totalAbsoluteDelta:0,l2Delta:0,maxAbsoluteDelta:0},
+    {tensor:"outputWeights",parameterCount:9,changedParameterCount:0,totalAbsoluteDelta:0,l2Delta:0,maxAbsoluteDelta:0},
+    {tensor:"outputBias",parameterCount:3,changedParameterCount:0,totalAbsoluteDelta:0,l2Delta:0,maxAbsoluteDelta:0}
+  ];
+  const perLanguage=languages.map((languageTag,i)=>({
+    languageTag,parameterCount:3,changedParameterCount:i===0?2:0,
+    totalAbsoluteDelta:i===0?0.5:0,l2Delta:i===0?l2:0
+  }));
+  return {
+    method:"pre-post-sgd-tensor-snapshot",parameterCount:135,changedParameterCount:2,
+    totalAbsoluteDelta:0.5,l2Delta:l2,perTensor,perLanguage
+  };
+}
+function measureSnapshot(snapshot){
+  const candidate=neural({
+    embeddingSize:3,languageEmbeddings:Array(90).fill(0),
+    training:{parameterUpdateSummary:snapshot}
+  });
+  return measureRuntime30NeuralParameterDelta(neural(),candidate);
+}
+test("neural measurement accepts a complete internally consistent pre/post-SGD snapshot",()=>{
+  const delta=measureSnapshot(snapshotFixture());
+  assert.equal(delta.comparisonBasis,"pre-post-sgd-tensor-snapshot");
+  assert.equal(delta.changedParameterCount,2);
+  assert.deepEqual(delta.changedLanguageTags,["l00"]);
+  assert.equal(delta.perLanguage.length,30);
+});
+test("neural measurement rejects fabricated or internally inconsistent SGD snapshots",()=>{
+  const mutations=[
+    snapshot=>{snapshot.perLanguage[29].languageTag=snapshot.perLanguage[0].languageTag;},
+    snapshot=>{snapshot.changedParameterCount++;},
+    snapshot=>{snapshot.totalAbsoluteDelta+=1;},
+    snapshot=>{snapshot.perTensor[0].tensor="languageEmbeddings";},
+    snapshot=>{
+      const row=snapshot.perTensor.find(item=>item.tensor==="languageEmbeddings");
+      row.totalAbsoluteDelta=0;row.l2Delta=0;row.maxAbsoluteDelta=0;
+      snapshot.perLanguage[0].totalAbsoluteDelta=0;snapshot.perLanguage[0].l2Delta=0;
+    },
+    snapshot=>{snapshot.perLanguage[0].parameterCount=2;}
+  ];
+  for(const mutate of mutations){
+    const snapshot=structuredClone(snapshotFixture());
+    mutate(snapshot);
+    const delta=measureSnapshot(snapshot);
+    assert.equal(delta.status,"unverifiable");
+    assert.equal(delta.changedParameterCount,0);
+    assert.deepEqual(delta.changedLanguageTags,[]);
+  }
 });
 test("statistical delta counts hashed n-gram parameters, not source/record metadata",()=>{
   const before=stat({l00:{[hash("1")]:2,[hash("2")]:3}});
