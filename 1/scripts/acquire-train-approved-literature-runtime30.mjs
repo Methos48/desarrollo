@@ -47,6 +47,89 @@ const gutenbergMirrorRequestQueue=createRuntime30KeyedSerialQueue();
 const brazilianRightsProofCache=new WeakMap();
 const BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
 const BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL="https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html";
+const INDONESIAN_COPYRIGHT_STATUTE_BPK_URL="https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf";
+function isRetryableIndonesianLawProofFailure(error){
+ const code=String(error?.code??"");
+ return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
+  /^SOURCE_HTTP_(?:401|403|404|408|410|425|429|5[0-9]{2})$/u.test(code);
+}
+/** Verify that the cited statute actually covers literary works for 70 years after an author's death. */
+export function verifyRuntime30IndonesianCopyrightLawText(value,{officialIndonesianPdf=false}={}){
+ const law=htmlText(value).normalize("NFKC");
+ if(officialIndonesianPdf){
+  return /undang.?undang\s+republik\s+indonesia\s+nomor\s+28\s+tahun\s+2014/iu.test(law)&&
+   /pasal\s*58\b/iu.test(law)&&/\bbuku\b/iu.test(law)&&
+   /hasil\s+karya\s+tulis/iu.test(law)&&
+   /70\s*\(\s*tujuh\s+puluh\s*\)\s*tahun/iu.test(law)&&
+   /meninggal\s+dunia/iu.test(law);
+ }
+ return /(?:article|pasal)\s*58\b/iu.test(law)&&
+  /\b70\b/iu.test(law)&&/(?:death|meninggal)/iu.test(law);
+}
+/**
+ * WIPO Lex is the primary law citation. If it is unavailable at the transport
+ * layer, retrieve the same statute from the official Indonesian BPK legal
+ * repository and verify the act, Article 58, covered work class and term.
+ * A bad/contradictory primary response is never hidden by the fallback.
+ */
+export async function fetchRuntime30IndonesianLawProof(source,deps={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-public-domain-scan"||
+    source?.lawProofUrl!=="https://www.wipo.int/wipolex/en/legislation/details/15600"){
+  fail("Indonesian law fallback requires the exact owner-approved source record.","SOURCE_NOT_ALLOWLISTED");
+ }
+ let primaryFailureReason=null;
+ try{
+  const law=await getText(source.lawProofUrl,"Indonesian copyright law",2*1024*1024,{
+   ...deps,maxAttempts:deps.lawProofMaxAttempts??2,requestTimeoutMs:deps.lawProofTimeoutMs??15000
+  });
+  if(!verifyRuntime30IndonesianCopyrightLawText(law.text)){
+   fail("WIPO Lex response does not verify Indonesian Copyright Act Article 58 and its author-death term.","SOURCE_LICENSE_UNVERIFIED");
+  }
+  deps.onProgress?.(Object.freeze({event:"indonesian-copyright-proof-verified",provider:"wipo-lex",article:58}));
+  return {...law,sourceUrl:source.lawProofUrl,proofProvider:"wipo-lex",proofFallbackReason:null};
+ }catch(error){
+  if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
+  if(!isRetryableIndonesianLawProofFailure(error))throw error;
+  primaryFailureReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+  deps.onProgress?.(Object.freeze({event:"indonesian-copyright-proof-primary-failed",
+   provider:"wipo-lex",errorCode:primaryFailureReason,fallbackProvider:"indonesia-bpk-official-pdf"}));
+ }
+ const pdf=await getBytes(INDONESIAN_COPYRIGHT_STATUTE_BPK_URL,"Indonesian official Copyright Act No. 28/2014 PDF",8*1024*1024,{
+  ...deps,maxAttempts:deps.lawFallbackMaxAttempts??3,requestTimeoutMs:deps.lawFallbackTimeoutMs??30000
+ });
+ if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-"){
+  fail("Indonesian BPK legal fallback is not a PDF.","SOURCE_LAW_PROOF_INVALID");
+ }
+ const directory=await mkdtemp(path.join(tmpdir(),"runtime30-id-law-"));
+ let text;
+ try{
+  await chmod(directory,0o700);
+  const pdfPath=path.join(directory,"copyright-law.pdf");
+  await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+  let extraction;
+  try{
+   extraction=deps.pdfToTextImpl
+    ? await deps.pdfToTextImpl(pdfPath)
+    : await runRuntime30OcrCommand("pdftotext",[pdfPath,"-"],{encoding:"utf8",maxBuffer:4_000_000});
+  }catch(error){
+   if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
+   fail("Unable to extract text from the official Indonesian BPK statute PDF.","SOURCE_LAW_PROOF_EXTRACTION_FAILED");
+  }
+  text=typeof extraction==="string"?extraction:String(extraction?.stdout??"");
+ }finally{
+  await rm(directory,{recursive:true,force:true});
+ }
+ if(!verifyRuntime30IndonesianCopyrightLawText(text,{officialIndonesianPdf:true})){
+  fail("Official Indonesian BPK PDF does not prove Act No. 28/2014 Article 58 for books and other written works.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ deps.onProgress?.(Object.freeze({event:"indonesian-copyright-proof-fallback-verified",
+  provider:"indonesia-bpk-official-pdf",article:58,primaryFailureReason,
+  proofUrl:INDONESIAN_COPYRIGHT_STATUTE_BPK_URL}));
+ return {bytes:new Uint8Array(pdf),text,sourceUrl:INDONESIAN_COPYRIGHT_STATUTE_BPK_URL,
+  proofProvider:"indonesia-bpk-official-pdf",proofFallbackReason:primaryFailureReason};
+}
+
 function isBrazilianCopyrightStatuteProof(text){
  const statute=htmlText(text);
  return /lei\s+n(?:º|&ordm;|o|°|\.)?\s*9[.,]610/iu.test(statute)&&
@@ -184,7 +267,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -1231,7 +1314,8 @@ async function acquireGutenbergInSequence(source,deps){
 }
 async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
- const [rightsPage,authorPage,lawPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps),getText(source.lawProofUrl,"Indonesian copyright law",2000000,deps)]);
+ const [rightsPage,authorPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps)]);
+ const lawPage=await fetchRuntime30IndonesianLawProof(source,deps);
  const rights=htmlText(rightsPage.text),author=htmlText(authorPage.text),law=htmlText(lawPage.text);
  const rightsFileSizeVerified=source.expectedFileBytes===undefined||
   rights.replace(/,/gu,"").includes(String(source.expectedFileBytes));
@@ -1239,7 +1323,7 @@ async function acquireIndonesian(source,deps){
     !rights.includes(source.title)||!rights.includes(source.author)||!rightsFileSizeVerified||
     (source.expectedFileSha1&&!rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase()))||
     !author.includes(source.author)||!author.includes(String(source.authorDeathYear))||
-    !(/70/.test(law)&&/(death|meninggal)/iu.test(law))) {
+    !verifyRuntime30IndonesianCopyrightLawText(law,{officialIndonesianPdf:lawPage.proofProvider==="indonesia-bpk-official-pdf"})) {
   fail("Indonesian work rights, exact file identity or author term not verified.","SOURCE_LICENSE_UNVERIFIED");
  }
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes??15*1024*1024,deps);
@@ -1264,7 +1348,7 @@ async function acquireIndonesian(source,deps){
    const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
    if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
-   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,lawProofUrl:lawPage.sourceUrl,lawProofSha256:hash(lawPage.bytes),lawProofProvider:lawPage.proofProvider,lawProofFallbackReason:lawPage.proofFallbackReason??null,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
