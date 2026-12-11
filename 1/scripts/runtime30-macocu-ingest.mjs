@@ -308,7 +308,10 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
           // Progress observers cannot change corpus acceptance.
         }
         if (malformedRowsQuarantined > maxQuarantinedRows) {
-          markInvalid("MaCoCu TSV exceeded the maximum of " + maxQuarantinedRows + " quarantined wrong-width data rows.");
+          markInvalid(
+            "MaCoCu TSV exceeded the maximum of " + maxQuarantinedRows + " quarantined wrong-width data rows.",
+            "SOURCE_QUARANTINE_LIMIT_EXCEEDED"
+          );
         }
       } else if (!discardRecords) {
         totalRecords++;
@@ -856,7 +859,8 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       } catch (error) {
         await pipePromise.catch(() => {});
         const checksumDiagnosableCodes = [
-          "SOURCE_FORMAT_INVALID","SOURCE_ENCODING_INVALID","SOURCE_RECORD_TOO_LARGE",
+          "SOURCE_FORMAT_INVALID","SOURCE_QUARANTINE_LIMIT_EXCEEDED",
+          "SOURCE_ENCODING_INVALID","SOURCE_RECORD_TOO_LARGE",
           "SOURCE_STREAM_READ_FAILED","Z_DATA_ERROR","Z_BUF_ERROR"
         ];
         if (checksumDiagnosableCodes.includes(error?.code)) {

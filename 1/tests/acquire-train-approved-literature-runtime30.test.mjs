@@ -1900,6 +1900,32 @@ test("quarantines malformed Gutenberg works after mirror failover without aborti
  {code:"SOURCE_FORMAT_INVALID"});
 });
 
+test("quarantines only a MaCoCu source that exceeds its malformed-row ceiling after checksum validation",async()=>{
+ const sources=[
+  {sourceId:"macocu-uk-over-quarantine",languageBase:"uk",sourceType:"macocu-parallel-sentence-tsv"},
+  {sourceId:"uk-common-voice",languageBase:"uk",sourceType:"common-voice-sentence-collector"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+  if(source.sourceId==="macocu-uk-over-quarantine")
+   throw Object.assign(new Error("pinned MaCoCu file exceeded its wrong-width row ceiling"),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"uk-common-voice"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"macocu-uk-over-quarantine",languageBase:"uk",errorCode:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"
+ }]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"macocu-invalid-header",languageBase:"uk",sourceType:"macocu-parallel-sentence-tsv"}
+ ],1,async()=>{
+  throw Object.assign(new Error("invalid header/schema"),{code:"SOURCE_FORMAT_INVALID"});
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"cc0-invalid",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{
+  throw Object.assign(new Error("not a MaCoCu quarantine event"),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+ }),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+});
+
 test("quarantines a MaCoCu source with an insufficient filtered sample without cancelling other approved works",async()=>{
  const sources=[
   {sourceId:"macocu-tr-low-sample",languageBase:"tr",sourceType:"macocu-parallel-sentence-tsv"},

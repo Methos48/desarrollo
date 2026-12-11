@@ -517,7 +517,7 @@ test("MaCoCu rejects malformed rows above the explicit per-source quarantine cei
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
       maxQuarantinedRows:100
     })){}
-  },{code:"SOURCE_FORMAT_INVALID"});
+  },{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
   await assert.rejects(async()=>{
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
       maxQuarantinedRows:RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT+1

@@ -414,7 +414,11 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      // Quarantine that work and continue other independent acquisitions; later
      // language-coverage and holdout gates still decide whether training can run.
      const insufficientMaCoCuSample=source.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_TEXT_TOO_SHORT";
-      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample){
+     // A pinned MaCoCu object can be byte-correct yet exceed the strict
+     // wrong-width-row ceiling. Reject only that source after checksum
+     // verification; do not cancel independent language data.
+     const exceededMaCoCuQuarantineLimit=source.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_QUARANTINE_LIMIT_EXCEEDED";
+      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
