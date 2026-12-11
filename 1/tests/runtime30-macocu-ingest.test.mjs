@@ -1,0 +1,130 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import {
+  parseRuntime30MaCoCuTsvRecords,
+  evaluateRuntime30MaCoCuRow
+} from "../scripts/runtime30-macocu-ingest.mjs";
+
+const columns = [
+  "src_url","trg_url","src_text","trg_text","bleualign_score",
+  "src_deferred_hash","trg_deferred_hash","src_paragraph_id","trg_paragraph_id",
+  "src_doc_title","trg_doc_title","src_crawl_date","trg_crawl_date",
+  "src_file_type","trg_file_type","src_boilerplate","trg_boilerplate",
+  "src_heading_html_tag","trg_heading_html_tag","bifixer_hash","bifixer_score",
+  "bicleaner_ai_score","biroamer_entities_detected","dsi","translation_direction",
+  "en_document_level_variant","domain_en","en_domain_level_variant"
+];
+function source(languageBase) {
+  return { languageBase };
+}
+function row(languageBase, overrides = {}) {
+  const languageText = {
+    tr:"Bu bölüm, anlatının gelişimini ve karakterlerin kararlarını açık bir dille incelemektedir. ",
+    el:"Αυτό το τμήμα εξετάζει με σαφή τρόπο την εξέλιξη της αφήγησης και τις αποφάσεις των χαρακτήρων. ",
+    uk:"Цей уривок докладно розглядає розвиток оповіді та рішення персонажів у контексті подій. "
+  }[languageBase];
+  const values = [
+    "https://example."+({tr:"tr",el:"gr",uk:"ua"}[languageBase])+"/story/page",
+    "https://example.com/story/page",
+    languageText.repeat(35),
+    "THIS ENGLISH SIDE MUST NEVER BE USED FOR THE TARGET LANGUAGE MODEL.",
+    "0.96",
+    "source-hash-1234567890abcdef",
+    "target-hash-1234567890abcdef",
+    "p1:1s1/1",
+    "p1:1s1/1",
+    "title",
+    "English title",
+    "2023-01-01",
+    "2023-01-01",
+    "html",
+    "html",
+    "false",
+    "false",
+    "",
+    "",
+    "abcdef0123456789",
+    "0.94",
+    "0.96",
+    "false",
+    "",
+    languageBase+"-orig",
+    "UNK",
+    "example.com",
+    "UNK"
+  ];
+  for (const [key,value] of Object.entries(overrides)) values[Number(key)] = value;
+  return values;
+}
+function encodeField(value) {
+  const text=String(value);
+  return /[\t"\r\n]/u.test(text) ? '"'+text.replace(/"/gu,'""')+'"' : text;
+}
+function tsv(records) {
+  return [columns.join("\t"),...records.map(item=>item.map(encodeField).join("\t"))].join("\n")+"\n";
+}
+
+test("MaCoCu TSV parser handles quoted tabs, escaped quotes, quoted newlines and split UTF-8 sequences", async()=>{
+  const original=row("el");
+  original[9]='Τίτλος "δοκιμή"\tκαι συνέχεια\nδεύτερη γραμμή';
+  const bytes=Buffer.from(tsv([original]),"utf8");
+  const chunks=[];
+  for(let i=0;i<bytes.length;i+=7)chunks.push(bytes.subarray(i,i+7));
+  const records=[];
+  for await(const item of parseRuntime30MaCoCuTsvRecords(Readable.from(chunks)))records.push(item);
+  assert.equal(records.length,1);
+  assert.equal(records[0].length,28);
+  assert.equal(records[0][9],original[9]);
+  assert.equal(records[0][2],original[2]);
+});
+
+test("MaCoCu TSV parser rejects a changed header and malformed column count", async()=>{
+  const badHeader=[...columns];badHeader[2]="english_text";
+  await assert.rejects(async()=>{
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(badHeader.join("\t")+"\n")]))){}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  await assert.rejects(async()=>{
+    const malformed=columns.join("\t")+"\nonly\tthree\tcolumns\n";
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(malformed)]))){}
+  },{code:"SOURCE_FORMAT_INVALID"});
+});
+
+test("MaCoCu TSV parser rejects invalid UTF-8 instead of silently replacing bytes", async()=>{
+  const bytes=Buffer.concat([Buffer.from(columns.join("\t")+"\n"),Buffer.from([0xff,0xfe,0xfd])]);
+  await assert.rejects(async()=>{
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([bytes]))){}
+  },{code:"SOURCE_ENCODING_INVALID"});
+});
+
+test("MaCoCu filter accepts native-original, high-quality, non-PII Turkish/Greek/Ukrainian source segments only",()=>{
+  for(const language of ["tr","el","uk"]){
+    const result=evaluateRuntime30MaCoCuRow(row(language),source(language));
+    assert.equal(result.accepted,true,language);
+    assert.equal(result.domain,"example."+({tr:"tr",el:"gr",uk:"ua"}[language]));
+    assert.equal(result.pairHash,"abcdef0123456789");
+    assert.doesNotMatch(result.text,/THIS ENGLISH SIDE MUST NEVER BE USED/u);
+  }
+});
+
+test("MaCoCu rejects personal-information-positive and unknown privacy flags",()=>{
+  const base=row("tr");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{22:"true"}),source("tr")).reason,"personal-information-or-unknown");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{22:""}),source("tr")).reason,"personal-information-or-unknown");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{22:"unknown"}),source("tr")).reason,"personal-information-or-unknown");
+  assert.equal(evaluateRuntime30MaCoCuRow(base,source("tr")).accepted,true);
+});
+
+test("MaCoCu rejects boilerplate, machine-origin direction and low-confidence alignments",()=>{
+  assert.equal(evaluateRuntime30MaCoCuRow(row("el",{15:"true"}),source("el")).reason,"boilerplate-or-unknown");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{16:"unknown"}),source("uk")).reason,"boilerplate-or-unknown");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{24:"en-orig"}),source("tr")).reason,"non-native-or-machine-translation-direction");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("el",{21:"0.79"}),source("el")).reason,"quality-threshold");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{20:"0.79"}),source("uk")).reason,"quality-threshold");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{4:"0.69"}),source("tr")).reason,"quality-threshold");
+});
+
+test("MaCoCu rejects text outside the target script even when the translation-direction field is native",()=>{
+  assert.equal(evaluateRuntime30MaCoCuRow(row("el",{2:"This is English text and not Greek content."}),source("el")).reason,"language-or-length");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{2:"Это русский текст без украинского скриптового сигнала."}),source("uk")).reason,"language-or-length");
+});
