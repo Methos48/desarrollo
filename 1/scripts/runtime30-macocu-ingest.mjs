@@ -19,6 +19,8 @@ const MIN_BICLEANER_AI = 0.85;
 const MIN_BLEUALIGN = 0.70;
 const MAX_RECORD_CHARS = 1_000_000;
 const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
+// Quarantine isolated one-column-short rows without relaxing the official 28-column schema.
+export const RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS = 100;
 
 function fail(message, code) {
   throw Object.assign(new Error(message), { code });
@@ -107,10 +109,15 @@ function hasExpectedScript(text, languageBase) {
  * after a closing quote. Exact pinned MD5, 28-column width and row-quality filters
  * remain mandatory before any source text can enter training.
  */
-export async function* parseRuntime30MaCoCuTsvRecords(readable) {
+export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   if (!readable || typeof readable[Symbol.asyncIterator] !== "function") {
     fail("MaCoCu parser requires an async-readable byte stream.", "SOURCE_ARGUMENT_INVALID");
   }
+  if (!options || typeof options !== "object" || Array.isArray(options) ||
+      (options.onMalformedRow !== undefined && typeof options.onMalformedRow !== "function")) {
+    fail("MaCoCu parser options must contain only an optional malformed-row observer.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const onMalformedRow = options.onMalformedRow;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let field = "";
   let row = [];
@@ -120,6 +127,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   let headerSeen = false;
   let headerMatches = false;
   let totalRecords = 0;
+  let dataRowsSeen = 0;
+  let malformedRowsQuarantined = 0;
   let parseError = null;
   let discardRecords = false;
   let decodingFailed = false;
@@ -144,9 +153,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
       headerSeen = true;
       // The official Hugging Face MaCoCu loader discards row 0 and maps
       // every subsequent row by numeric index (0..27); it does not validate
-      // the header labels. Mirror that documented file contract: require the
-      // exact 28-field width, then let the pinned CLARIN MD5 authenticate the
-      // exact authorized object before any sampled text can be returned.
+      // the header labels. Require the exact 28-field header before reading data.
       headerMatches = row.length === MACOCU_COLUMNS.length;
       if (!headerMatches) {
         markInvalid("MaCoCu TSV header does not contain exactly 28 positional fields.");
@@ -155,11 +162,32 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
       // A proxy/error page may have a completely different row shape. Keep
       // draining it without treating its rows as candidate training examples.
       totalRecords++;
-    } else if (row.length !== MACOCU_COLUMNS.length) {
-      markInvalid("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".");
     } else {
-      totalRecords++;
-      if (!discardRecords) output.push(row);
+      dataRowsSeen++;
+      if (row.length === MACOCU_COLUMNS.length - 1) {
+        // A row with one missing field is never repaired or passed to the
+        // positional selector. Quarantine only this bounded, isolated shape;
+        // all other wrong widths and malformed quoting remain fatal.
+        malformedRowsQuarantined++;
+        try {
+          onMalformedRow?.(Object.freeze({
+            rowNumber: dataRowsSeen,
+            observedColumns: row.length,
+            expectedColumns: MACOCU_COLUMNS.length,
+            quarantinedRows: malformedRowsQuarantined
+          }));
+        } catch {
+          // Progress observers cannot change corpus acceptance.
+        }
+        if (malformedRowsQuarantined > RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS) {
+          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined one-column-short rows.");
+        }
+      } else if (row.length !== MACOCU_COLUMNS.length) {
+        markInvalid("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".");
+      } else if (!discardRecords) {
+        totalRecords++;
+        output.push(row);
+      }
     }
     row = [];
   };
@@ -266,7 +294,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   if (parseError !== null) throw parseError;
   if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
   if (!headerMatches) fail("MaCoCu TSV header does not contain exactly 28 positional fields.", "SOURCE_FORMAT_INVALID");
-  if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
+  if (dataRowsSeen === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
 }
 
 export function verifyRuntime30MaCoCuRightsProof(source, pageHtml) {
@@ -589,11 +617,25 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       });
       const gunzip = createGunzip();
       const selector = createSampleSelector(source, maxSampleCodePoints);
+      let malformedRowsQuarantined = 0;
       const pipePromise = pipeline(compressedStream, compressedMeter, gunzip, decompressedMeter, {
         ...(deps.signal ? { signal:deps.signal } : {})
       });
       try {
-        for await (const row of parseRuntime30MaCoCuTsvRecords(decompressedMeter)) selector.observe(row);
+        for await (const row of parseRuntime30MaCoCuTsvRecords(decompressedMeter, {
+          onMalformedRow: detail => {
+            malformedRowsQuarantined = detail.quarantinedRows;
+            deps.onProgress?.(Object.freeze({
+              event:"macocu-malformed-row-quarantined",
+              sourceId:source.sourceId,
+              rowNumber:detail.rowNumber,
+              observedColumns:detail.observedColumns,
+              expectedColumns:detail.expectedColumns,
+              quarantinedRows:detail.quarantinedRows,
+              maximumQuarantinedRows:RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS
+            }));
+          }
+        })) selector.observe(row);
         await pipePromise;
       } catch (error) {
         await pipePromise.catch(() => {});
@@ -667,8 +709,9 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       }
       const actualSha256 = sha256.digest("hex");
       const selection = selector.finish();
-      if (selection.sourceRows !== source.expectedEntries) {
-        fail("MaCoCu record count differs from the official CLARIN.SI entry count.", "SOURCE_RECORD_COUNT_MISMATCH");
+      const verifiedSourceRowCount = selection.sourceRows + malformedRowsQuarantined;
+      if (verifiedSourceRowCount !== source.expectedEntries) {
+        fail("MaCoCu record count differs from the official CLARIN.SI entry count after bounded malformed-row quarantine.", "SOURCE_RECORD_COUNT_MISMATCH");
       }
       if (selection.sampledCodePoints < MIN_ACCEPTED_SAMPLE_CODE_POINTS) {
         fail("MaCoCu high-quality, native-original, non-PII sample is too small after strict filtering.", "SOURCE_TEXT_TOO_SHORT");
@@ -680,7 +723,9 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         sourceId:source.sourceId,
         compressedBytes,
         uncompressedBytes,
-        records:selection.sourceRows,
+        records:verifiedSourceRowCount,
+        parsedRows:selection.sourceRows,
+        malformedRowsQuarantined,
         sampledCandidateRows:selection.sampledCandidateRows,
         eligibleSampledRecords:selection.eligibleSampledRecords,
         selectedUniqueRecords:selection.uniqueSampledRecords,
@@ -706,6 +751,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         macocu:{
           version:source.sourceCommit,
           expectedEntries:source.expectedEntries,
+          malformedRowsQuarantined,
           compressedMd5:actualMd5,
           uncompressedBytes,
           sampledCandidateRows:selection.sampledCandidateRows,

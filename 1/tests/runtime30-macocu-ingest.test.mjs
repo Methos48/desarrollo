@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import {
   parseRuntime30MaCoCuTsvRecords,
   evaluateRuntime30MaCoCuRow,
-  verifyRuntime30MaCoCuRightsProof
+  verifyRuntime30MaCoCuRightsProof,
+  RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS
 } from "../scripts/runtime30-macocu-ingest.mjs";
 
 const columns = [
@@ -233,6 +234,38 @@ test("MaCoCu parser drains the full input after malformed quoted fields and emit
   assert.equal(emitted,0,"rows from an invalid MaCoCu object must not reach the training selector");
 });
 
+test("MaCoCu quarantines isolated one-column-short rows and keeps only intact 28-column rows",async()=>{
+  const first=row("tr");
+  const malformed=row("tr");
+  malformed.pop();
+  const last=row("tr",{2:"İkinci geçerli ve ayrı bir Türkçe cümle, kaynak metin."});
+  const payload=Buffer.from(tsv([first,malformed,last]),"utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=17)chunks.push(payload.subarray(i,i+17));
+  const quarantines=[];
+  const accepted=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from(chunks),{
+    onMalformedRow:detail=>quarantines.push(detail)
+  }))accepted.push(record);
+  assert.equal(RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,100);
+  assert.equal(accepted.length,2);
+  assert.ok(accepted.every(record=>record.length===28));
+  assert.equal(accepted[0][2],first[2]);
+  assert.equal(accepted[1][2],last[2]);
+  assert.deepEqual(quarantines,[{
+    rowNumber:2,
+    observedColumns:27,
+    expectedColumns:28,
+    quarantinedRows:1
+  }]);
+});
+test("MaCoCu rejects a source with more than the bounded number of one-column-short rows",async()=>{
+  const malformed=Array.from({length:RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS+1},()=>row("tr").slice(0,27));
+  const payload=Buffer.from(tsv(malformed),"utf8");
+  await assert.rejects(async()=>{
+    for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]))) {}
+  },{code:"SOURCE_FORMAT_INVALID"});
+});
 test("MaCoCu parser drains malformed data-row column counts before rejecting the stream",async()=>{
   const payload=Buffer.from(columns.join("\t")+"\nonly\tthree\tcolumns\n"+row("tr").map(encodeField).join("\t")+"\n","utf8");
   const chunks=[];

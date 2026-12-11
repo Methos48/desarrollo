@@ -44,3 +44,16 @@ Se añadió una prueba de adquisición completa que:
 El fallo de los espejos con metadatos/formato no se convierte en aceptación automática: siguen siendo rechazados y el adaptador continúa solo hacia las rutas oficiales fijadas. La adquisición completa y el entrenamiento deben volver a pasar antes de admitir cualquier aprendizaje.
 
 La salida de adquisición también conserva el resultado derivado de `validateRuntime30BrazilianGutenbergRights` (artículo aplicado, último fallecimiento de coautor y fecha de dominio público), además de los datos originales del manifiesto. La prueba de extremo a extremo comprueba expresamente esos campos.
+
+## Cuarta ronda: adquisición MaCoCu sin pérdida de corpus válido
+
+La ejecución de adquisición sobre `19ac608` alcanzó MaCoCu y falló en una fila Turkish-English de 27 columnas, frente al contrato upstream oficial de 28 columnas. La especificación de Hugging Face mantiene 28 campos posicionales y accede al índice `row[27]`; por ello no se rellena la columna faltante ni se desplazan índices.
+
+Cambio aplicado:
+- El parser conserva obligatorio el encabezado de 28 columnas y todas las filas completas.
+- Una fila de datos aislada con exactamente 27 columnas se pone en cuarentena y no llega al selector de entrenamiento.
+- Se permite como máximo 100 filas de ese tipo por archivo; una fila de cualquier otro ancho incorrecto, una comilla sin cerrar, UTF-8 inválido o exceso de cuarentena sigue invalidando la fuente.
+- El MD5 exacto del archivo comprimido, el recuento total oficial de filas (incluidas las cuarentenadas), filtros de privacidad, idioma/dirección, umbrales de calidad, hash de pares, dominio y CC0 continúan siendo obligatorios.
+- El sumario registra cuántas filas se descartaron y cuántas filas intactas se evaluaron. Ningún contenido de una fila anómala se conserva o entrena.
+
+Se añadieron pruebas que intercalan una fila de 27 columnas entre dos filas válidas y verifican que solo las dos filas completas llegan al selector, además de una prueba que rechaza más de 100 filas cortas. No se cuenta este arreglo como aprendizaje ni como adquisición hasta que el próximo ciclo complete sus métricas y checkpoints.
