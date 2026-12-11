@@ -256,8 +256,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       }
       if (afterQuote) {
         if (character === "\t") { finishField(); continue; }
-        if (character === "\n") { finishRow(output); continue; }
-        if (character === "\r") continue;
+        if (character === "\n" || character === "\r") { finishRow(output); continue; }
         // Python csv.reader defaults to strict=False and appends a non-delimiter
         // suffix after a closing quote to the same field. Mirror that upstream
         // behavior; source MD5, positional width and quality filters still gate
@@ -275,9 +274,9 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       }
       if (character === "\t") {
         finishField();
-      } else if (character === "\n") {
+      } else if (character === "\n" || character === "\r") {
         if (field.length || row.length) finishRow(output);
-      } else if (character !== "\r") {
+      } else {
         field += character;
         if (field.length > MAX_RECORD_CHARS) {
           markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");

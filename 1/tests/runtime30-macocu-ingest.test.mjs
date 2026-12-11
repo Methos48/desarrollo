@@ -201,6 +201,46 @@ test("MaCoCu rejects text outside the target script even when the translation-di
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{2:"Это русский текст без украинского скриптового сигнала."}),source("uk")).reason,"language-or-length");
 });
 
+test("MaCoCu parser accepts LF, CRLF and bare CR record separators while preserving quoted CRLF text",async()=>{
+  const first=row("tr",{9:"first title"});
+  const multiline=row("tr",{2:"Bu Türkçe cümle, alıntılanmış alan içinde\r\nikinci satırla devam eder ve kayıt sınırını değiştirmez."});
+  const last=row("tr",{9:"last title"});
+  const encodeRecord=values=>values.map(encodeField).join("\t");
+  const payloadText=[
+    columns.join("\t"),
+    encodeRecord(first),
+    encodeRecord(multiline),
+    encodeRecord(last),
+    ""
+  ].join("\r");
+  const payload=Buffer.from(payloadText,"utf8");
+  const chunks=[];
+  for(let i=0;i<payload.length;i+=19)chunks.push(payload.subarray(i,i+19));
+  const records=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from(chunks)))records.push(record);
+  assert.equal(records.length,3);
+  assert.ok(records.every(record=>record.length===28));
+  assert.equal(records[0][9],"first title");
+  assert.equal(records[1][2],multiline[2]);
+  assert.equal(records[2][9],"last title");
+});
+
+test("MaCoCu parser treats CRLF as one record separator and does not emit phantom blank rows",async()=>{
+  const first=row("tr",{9:"first"});
+  const second=row("tr",{9:"second"});
+  const payload=Buffer.from(
+    columns.join("\t")+"\r\n"+
+    encodeField(first[0])+"\t"+first.slice(1).map(encodeField).join("\t")+"\r\n"+
+    second.map(encodeField).join("\t")+"\r\n",
+    "utf8"
+  );
+  const records=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload])))records.push(record);
+  assert.equal(records.length,2);
+  assert.equal(records[0][9],"first");
+  assert.equal(records[1][9],"second");
+});
+
 test("MaCoCu parser drains the complete TSV after a wrong-width header and yields no training rows",async()=>{
   const badHeader=columns.slice(1);
   const payload=Buffer.from(badHeader.join("\t")+"\n"+row("tr").join("\t")+"\n"+row("tr").join("\t")+"\n","utf8");

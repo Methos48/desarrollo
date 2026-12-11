@@ -116,3 +116,13 @@ Cambio aplicado:
 - Se añaden pruebas de igualdad exacta, diferencia negativa y argumentos inválidos.
 
 No se ha cambiado el criterio de aceptación de registros. MD5 exacto, número oficial de entradas, cabecera de 28 columnas, cuarentena acotada, privacidad y filtros de calidad siguen obligatorios. La próxima ejecución podrá señalar el desfase exacto en vez de registrar solo un fallo genérico. No es adquisición nueva ni aprendizaje.
+
+## Décima ronda: compatibilidad con terminadores CR, LF y CRLF en MaCoCu — 11-12-2026
+
+El diagnóstico exacto de #526 confirmó para el archivo turco, con MD5 coincidente con el objeto oficial, 1.625.378 filas de 28 columnas + 1.149 filas en cuarentena = 1.626.527 registros observados, frente a 1.646.739 entradas declaradas por CLARIN (diferencia: −20.212). No se modifica el conteo oficial ni se acepta ese archivo con un desfase.
+
+La inspección del parser identificó una omisión concreta: fuera de campos entrecomillados, el código ignoraba `CR` y solo terminaba registros ante `LF`. Esto no cubría los tres formatos de terminador de registro admitidos por CSV/TSV: `LF`, `CRLF` y `CR` aislado. El parser ahora termina el registro al encontrar `CR` fuera de comillas; el `LF` posterior de un `CRLF` no crea una fila fantasma porque el registro ya quedó cerrado. Dentro de campos entrecomillados, ambos caracteres siguen conservándose como contenido y no separan registros.
+
+Se agregaron pruebas de flujo por fragmentos que mezclan terminadores y mantienen un `CRLF` dentro de una celda entrecomillada, además de una prueba dedicada a `CRLF` sin filas vacías espurias. La cabecera de 28 columnas, el MD5 exacto, el conteo de CLARIN, el límite proporcional de cuarentena, los filtros de privacidad/calidad/dominio y el umbral de texto siguen obligatorios.
+
+**Criterio de comprobación pendiente:** en la próxima descarga del mismo objeto, el evento `macocu-record-count-audited` debe reconciliar exactamente el total con 1.646.739. Si la diferencia no es cero, el archivo seguirá rechazado y se continuará investigando; no se convertirá la hipótesis del terminador CR en una aceptación implícita.
