@@ -1157,6 +1157,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
   "librivox-indonesia-metadata",
+  "macocu-parallel-sentence-tsv",
   "project-gutenberg"
  ].sort());
  for(const family of families){
