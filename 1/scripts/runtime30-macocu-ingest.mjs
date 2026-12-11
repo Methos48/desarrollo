@@ -118,7 +118,19 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   let headerSeen = false;
   let headerMatches = false;
   let totalRecords = 0;
+  let parseError = null;
+  let discardRecords = false;
+  let decodingFailed = false;
 
+  const markInvalid = (message, code = "SOURCE_FORMAT_INVALID") => {
+    if (parseError === null) parseError = Object.assign(new Error(message), { code });
+    discardRecords = true;
+    field = "";
+    row = [];
+    inQuotes = false;
+    quotePending = false;
+    afterQuote = false;
+  };
   const finishField = () => {
     row.push(field);
     field = "";
@@ -130,23 +142,25 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
       headerSeen = true;
       headerMatches = row.length === MACOCU_COLUMNS.length &&
         row.every((value, index) => value === MACOCU_COLUMNS[index]);
-    } else if (!headerMatches) {
-      // A proxy/error page may have a completely different row shape. Once
-      // the header is known to be wrong, discard all subsequent rows while
-      // draining the stream for an exact compressed-byte checksum.
-      totalRecords++;
-    } else {
-      if (row.length !== MACOCU_COLUMNS.length) {
-        fail("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".", "SOURCE_FORMAT_INVALID");
+      if (!headerMatches) {
+        markInvalid("MaCoCu TSV header differs from the pinned 28-column schema.");
       }
+    } else if (!headerMatches) {
+      // A proxy/error page may have a completely different row shape. Keep
+      // draining it without treating its rows as candidate training examples.
       totalRecords++;
-      output.push(row);
+    } else if (row.length !== MACOCU_COLUMNS.length) {
+      markInvalid("MaCoCu TSV row has " + row.length + " columns; expected " + MACOCU_COLUMNS.length + ".");
+    } else {
+      totalRecords++;
+      if (!discardRecords) output.push(row);
     }
     row = [];
   };
   const consume = text => {
     const output = [];
     for (let index = 0; index < text.length; index++) {
+      if (discardRecords) continue;
       const character = text[index];
       if (!headerSeen && row.length === 0 && field.length === 0 && !inQuotes && character === "\uFEFF") continue;
       if (inQuotes) {
@@ -163,7 +177,9 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
           continue;
         } else {
           field += character;
-          if (field.length > MAX_RECORD_CHARS) fail("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+          if (field.length > MAX_RECORD_CHARS) {
+            markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+          }
           continue;
         }
       }
@@ -171,7 +187,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
         if (character === "\t") { finishField(); continue; }
         if (character === "\n") { finishRow(output); continue; }
         if (character === "\r" || character === " " || character === "\u0009") continue;
-        fail("MaCoCu TSV contains characters after a closing quote.", "SOURCE_FORMAT_INVALID");
+        markInvalid("MaCoCu TSV contains characters after a closing quote.");
+        continue;
       }
       if (character === "\"" && field.length === 0) {
         inQuotes = true;
@@ -183,34 +200,56 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
         if (field.length || row.length) finishRow(output);
       } else if (character !== "\r") {
         field += character;
-        if (field.length > MAX_RECORD_CHARS) fail("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+        if (field.length > MAX_RECORD_CHARS) {
+          markInvalid("MaCoCu TSV field exceeds the bounded record limit.", "SOURCE_RECORD_TOO_LARGE");
+        }
       }
     }
-    return output;
+    // Do not expose any rows from a chunk that later proved malformed.
+    return discardRecords ? [] : output;
   };
 
   try {
     for await (const chunk of readable) {
-      const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+      if (decodingFailed) continue;
+      let text;
+      try {
+        text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+      } catch {
+        decodingFailed = true;
+        markInvalid("MaCoCu TSV is not valid UTF-8.", "SOURCE_ENCODING_INVALID");
+        continue;
+      }
       for (const record of consume(text)) yield record;
     }
-    const tail = decoder.decode();
-    for (const record of consume(tail)) yield record;
+    if (!decodingFailed) {
+      let tail = "";
+      try {
+        tail = decoder.decode();
+      } catch {
+        markInvalid("MaCoCu TSV is not valid UTF-8.", "SOURCE_ENCODING_INVALID");
+      }
+      for (const record of consume(tail)) yield record;
+    }
   } catch (error) {
     if (error?.code?.startsWith?.("SOURCE_")) throw error;
-    fail("MaCoCu TSV is not valid UTF-8 or could not be parsed.", "SOURCE_ENCODING_INVALID");
+    fail("MaCoCu TSV stream could not be read completely.", "SOURCE_STREAM_READ_FAILED");
   }
-  if (quotePending) {
+
+  if (!discardRecords && quotePending) {
     quotePending = false;
     inQuotes = false;
     afterQuote = true;
   }
-  if (inQuotes) fail("MaCoCu TSV ended inside a quoted field.", "SOURCE_FORMAT_INVALID");
-  if (field.length || row.length) {
+  if (!discardRecords && inQuotes) {
+    markInvalid("MaCoCu TSV ended inside a quoted field.");
+  }
+  if (!discardRecords && (field.length || row.length)) {
     const output = [];
     finishRow(output);
     for (const record of output) yield record;
   }
+  if (parseError !== null) throw parseError;
   if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
   if (!headerMatches) fail("MaCoCu TSV header differs from the pinned 28-column schema.", "SOURCE_FORMAT_INVALID");
   if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
@@ -544,13 +583,11 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         await pipePromise;
       } catch (error) {
         await pipePromise.catch(() => {});
-        if (error?.code === "SOURCE_FORMAT_INVALID" &&
-            String(error?.message ?? "").includes("header differs from the pinned 28-column schema")) {
-          // The parser deliberately drains the whole decompressed stream on a
-          // header mismatch, so this digest covers the complete compressed
-          // response. Never accept a different byte sequence under the pinned
-          // source ID: retry the transport, then quarantine it if the mirror
-          // keeps returning bytes that do not match the rights-record MD5.
+        if (["SOURCE_FORMAT_INVALID","SOURCE_ENCODING_INVALID"].includes(error?.code)) {
+          // The parser defers structural/UTF-8 failures until it has drained
+          // the decompressed stream. Compare the exact compressed bytes before
+          // deciding whether this is a bad upstream response or a genuinely
+          // malformed version of the pinned corpus.
           const observedMd5 = md5.digest("hex");
           if (observedMd5 !== source.expectedMd5) {
             lastError = Object.assign(
@@ -564,6 +601,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
               maximumAttempts:maxAttempts,
               expectedMd5:source.expectedMd5,
               observedMd5,
+              parserErrorCode:error.code,
               action:attempt < maxAttempts ? "retry-same-pinned-url" : "quarantine-source"
             }));
             if (attempt < maxAttempts) {
