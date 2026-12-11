@@ -1343,9 +1343,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const expected=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-05");
- assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-09");
+ assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-11");
  assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
- assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 156 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 159 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
  assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
  assert.equal(registry.neuralTrainingAllowed,true);
  assert.equal(registry.neuralCheckpointCreationAllowed,true);
@@ -1362,13 +1362,28 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,156);
+ assert.equal(registry.sources.length,159);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":21,"commons-public-domain-scan":1,"librivox-indonesia-metadata":1});
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":21,"commons-public-domain-scan":1,"librivox-indonesia-metadata":1,"macocu-parallel-sentence-tsv":3});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,21);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,1);
+ const macocu=registry.sources.filter(source=>source.sourceType==="macocu-parallel-sentence-tsv");
+ assert.equal(macocu.length,3);
+ assert.deepEqual(macocu.map(source=>source.languageBase).sort(),["el","tr","uk"]);
+ for(const source of macocu){
+  assert.equal(source.workLicense,"CC0-1.0");
+  assert.equal(source.collectionLicense,"CC0-1.0");
+  assert.equal(source.cc0Verified,true);
+  assert.equal(source.rightsJurisdiction,"Worldwide");
+  assert.match(source.expectedMd5,/^[a-f0-9]{32}$/u);
+  assert.ok(source.expectedEntries>100000);
+  assert.equal(source.minimumBicleanerAiScore,0.85);
+  assert.equal(source.minimumBifixerScore,0.80);
+  assert.equal(source.minimumBleualignScore,0.70);
+  assert.equal(source.maximumRecordsPerDomain,20);
+ }
  for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
 });
 test("unlisted, CC-BY, unpinned and generic external-training operations are rejected",()=>{
