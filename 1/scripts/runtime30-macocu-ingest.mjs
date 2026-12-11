@@ -123,6 +123,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
     const output = [];
     for (let index = 0; index < text.length; index++) {
       const character = text[index];
+      if (!headerSeen && row.length === 0 && field.length === 0 && !inQuotes && character === "\uFEFF") continue;
       if (inQuotes) {
         if (quotePending) {
           quotePending = false;
@@ -335,6 +336,7 @@ function createSampleSelector(source, maxSampleCodePoints) {
 
 function retryableStreamError(error) {
   if (TRANSIENT_HTTP.has(Number(error?.httpStatus))) return true;
+  if (error?.name === "TypeError") return true;
   const code = String(error?.code ?? "");
   return ["ECONNRESET","ECONNREFUSED","ETIMEDOUT","EPIPE","UND_ERR_SOCKET","UND_ERR_CONNECT_TIMEOUT","TimeoutError","AbortError"].includes(code);
 }
