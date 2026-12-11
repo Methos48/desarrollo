@@ -130,9 +130,16 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
   assert.equal(assertRuntime30NewLearningApplied(adapterReplay,true),true,
     "an adapter-only replay is accepted only when the final checkpoint contains real scalar changes");
   assert.equal(assertRuntime30NewLearningApplied({trainingExecuted:false},false),true);
-  assert.throws(()=>assertRuntime30NewLearningApplied({
-    ...valid,neuralParameterDelta:parameterDelta(0)
-  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  const malformedDelta={
+    ...valid,
+    neuralParameterDelta:{
+      ...parameterDelta(0),
+      perLanguage:parameterDelta(0).perLanguage.slice(1)
+    }
+  };
+  assert.throws(()=>assertRuntime30NewLearningApplied(malformedDelta,true),
+    {code:"ENGINE_PARAMETER_DELTA_MISSING"},
+    "an executed engine with an incomplete 30-language ledger is rejected even when other engines change");
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,trainingExecuted:false,worksTrainedThisCycle:0,
     engineTrainingExecuted:{statistical:false,neural:false,specialist:false},
