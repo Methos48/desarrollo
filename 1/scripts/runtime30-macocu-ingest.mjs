@@ -190,6 +190,43 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
 }
 
+export function verifyRuntime30MaCoCuRightsProof(source, pageHtml) {
+  assertApprovedTestValidationSource(source);
+  if (source?.sourceType !== "macocu-parallel-sentence-tsv") {
+    fail("MaCoCu rights verification requires an individually allowlisted source.", "SOURCE_NOT_ALLOWLISTED");
+  }
+  const proof = String(pageHtml)
+    .replace(/<script\b[\s\S]*?<\/script>/giu, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/giu, " ")
+    .replace(/<[^>]+>/gu, " ")
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&quot;/giu, "\"")
+    .replace(/&#39;|&apos;/giu, "'")
+    .replace(/&lt;/giu, "<")
+    .replace(/&gt;/giu, ">")
+    .replace(/\s+/gu, " ")
+    .trim();
+  const cc0 = /CC0[-\s]*No Rights Reserved/iu.test(proof) ||
+    /Creative Commons Zero(?:\s+1\.0)?/iu.test(proof) ||
+    /CC0\s*1\.0/iu.test(proof);
+  if (!proof.includes(source.title) ||
+      !proof.includes(source.path) ||
+      !proof.toLowerCase().includes(String(source.expectedMd5).toLowerCase()) ||
+      !cc0) {
+    fail("Official CLARIN.SI item page does not prove the exact MaCoCu title, sentence-file MD5 and CC0 license.", "SOURCE_LICENSE_UNVERIFIED");
+  }
+  return Object.freeze({
+    verified:true,
+    license:"CC0-1.0",
+    proofUrl:source.licenseProofUrl,
+    sourceId:source.sourceId,
+    title:source.title,
+    file:source.path,
+    expectedMd5:source.expectedMd5
+  });
+}
+
 export function evaluateRuntime30MaCoCuRow(row, source) {
   if (!Array.isArray(row) || row.length !== MACOCU_COLUMNS.length) {
     return Object.freeze({ accepted: false, reason: "schema" });
@@ -495,6 +532,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
         sourceUrl:source.sourceUrl,
         proofUrl:source.licenseProofUrl,
         sourceProofUrl:source.sourceProofUrl,
+        licenseProofSha256:deps.licenseProofSha256??null,
         acquisitionRoute:"clarin-macocu-streamed-gzip-tsv",
         macocu:{
           version:source.sourceCommit,
