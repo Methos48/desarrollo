@@ -536,3 +536,27 @@ Pruebas nuevas en `runtime30-macocu-ingest.test.mjs`: drenaje completo y cero em
 El esquema de 28 columnas coincide con el esquema público del adaptador oficial MaCoCu; el registro concreto y su hash siguen fijados en CLARIN.SI, no en el dataset genérico. Referencias: https://huggingface.co/datasets/MaCoCu/parallel_data/blob/main/parallel_data.py y https://www.clarin.si/repository/xmlui/handle/11356/1816.
 
 La reconstrucción #491 se activó con la corrección presente y ejecuta primero las suites de adquisición, motores y checkpoints. Hasta que termine adquisición y evaluación independiente, el aprendizaje nuevo aceptado se mantiene en **0/30**.
+
+## Corrección del defecto de orden neuronal y versionado v5 — 2026-12-11
+
+Durante la revisión de capacidad se detectó que el forward pass v4 sumaba tokenEmbedding + positionEmbedding por posición y luego promediaba el contexto. La suma separada hace que permutar los caracteres de una ventana de longitud fija no cambie la representación. Esto invalida la afirmación de sensibilidad al orden para v4, aunque los vectores posicionales sí cambiasen durante SGD.
+
+Se corrigieron conjuntamente entrenamiento, inferencia y evaluación con una compuerta multiplicativa por dimensión:
+tokenEmbedding[token,d] * (1 + positionGate[distance,d]).
+Su gradiente actualiza el embedding del token en función de su compuerta y la compuerta en función del embedding del token. La salida depende así de la asociación entre carácter y posición, no solo de sus sumas independientes.
+
+Versionado y compatibilidad:
+- v5: runtime30-position-gated-char-context-v5, versión 0.6.0.
+- v4: lectura/evaluación de legado con la fórmula aditiva original para mantener un baseline pre/post válido.
+- Un checkpoint v4 no puede inicializar entrenamiento v5; los nuevos pesos deben construirse desde cero bajo el nuevo schema.
+- Pruebas: comparación de predicciones deterministas para ab frente a ba; conservación del scoring histórico v4; bloqueo de reanudación v4→v5.
+
+Commits:
+- 2a1c02270fa2af243fd0eb221d36f4392c7e29d0 — interacción token/posición y schema v5 en entrenamiento, inferencia y evaluación.
+- 7e120a6161f42627307eb6508376a881df96a0fa — prueba de sensibilidad al orden y conservación de evaluación v4.
+- ca8d9592d5064a5b0a4f8992e3c87317be686eb3 — integración que espera schema v5.
+- 7b08db5a985cf6797c9fdfbe6f9da0721c5d905f — documentación de semántica de los gates.
+- abe89e443fb88f963209df256de9a13f60191979 — rechazo de reanudación v4 como pesos v5.
+- 364d88db7fe043a7dee22daad0caddfbf5cdf0a0 — exportación pública del tipo/schema legado.
+
+El entrenamiento #491 se inició antes de esta corrección y no puede producir un checkpoint válido de v5. Debe cancelarse/sustituirse antes de aceptar parámetros. **Aprendizaje v5 nuevo aceptado: 0/30** hasta que la CI de v5 y la reconstrucción independiente terminen correctamente.
