@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -1395,6 +1395,40 @@ test("36k default acquisition budget keeps training minimum after the observed G
   assert.equal(Math.floor(perSource*12/16),values.training);
   assert.ok(Math.floor(perSource*12/16)>=4000,language+" must stay above MIN_CODE_POINTS even when only one approved source is trainable");
  }
+});
+
+test("Common Voice record sanitizer removes exact duplicates, contact details, URLs, IPs and control characters",()=>{
+ const source=[
+  "Duplicate phrase.",
+  "Duplicate phrase.",
+  "Call +1 (555) 123-4567 for help.",
+  "Visit https://example.org/private",
+  "Contact person@example.org",
+  "Server 192.0.2.10 is unavailable.",
+  "Broken"+String.fromCodePoint(2)+"control character.",
+  "مَرحبًا بالعالم — नमस्ते दुनिया."
+ ].join("\r\n");
+ const result=sanitizeRuntime30CommonVoiceSentenceCollector(source);
+ assert.equal(result.text,"Duplicate phrase.\nمَرحبًا بالعالم — नमस्ते दुनिया.");
+ assert.deepEqual(result.audit,{
+  rawRecordCount:8,
+  retainedRecords:2,
+  emptyRecords:0,
+  duplicateRecordsRemoved:1,
+  sensitiveRecordsRemoved:4,
+  controlRecordsRemoved:1
+ });
+});
+
+test("Common Voice record sanitizer is stable for CRLF, NFC duplicates and blank lines",()=>{
+ const composed="café — 世界.";
+ const decomposed="cafe\u0301 — 世界.";
+ const result=sanitizeRuntime30CommonVoiceSentenceCollector([composed,"",decomposed,"", "नमस्ते."].join("\r\n"));
+ assert.equal(result.text,"café — 世界.\nनमस्ते.");
+ assert.equal(result.audit.rawRecordCount,3);
+ assert.equal(result.audit.retainedRecords,2);
+ assert.equal(result.audit.duplicateRecordsRemoved,1);
+ assert.equal(result.audit.emptyRecords,2);
 });
 
 test("Common Voice sentence sampling keeps whole line records and spreads selection across the full source",()=>{

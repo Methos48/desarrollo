@@ -1346,6 +1346,52 @@ function gitBlobSha1(bytes){
  blob.set(header,0);blob.set(bytes,header.length);
  return createHash("sha1").update(blob).digest("hex");
 }
+/**
+ * Remove line-level privacy hazards and exact duplicates from the pinned
+ * Common Voice sentence collector. Original bytes remain hash-verified before
+ * this transform; aggregate counters preserve an auditable rejection trail.
+ */
+export function sanitizeRuntime30CommonVoiceSentenceCollector(value){
+ const lines=String(value).replace(/\r\n?/gu,"\n").split("\n");
+ const seen=new Set(),accepted=[];
+ let rawRecordCount=0,emptyRecords=0,duplicateRecordsRemoved=0;
+ let sensitiveRecordsRemoved=0,controlRecordsRemoved=0;
+ const emailPattern=/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/iu;
+ const urlPattern=/(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>()]+/iu;
+ const ipv4Pattern=/(?<![\p{N}.])(?:\d{1,3}\.){3}\d{1,3}(?![\p{N}.])/u;
+ const phonePattern=/\+?\p{Nd}[\p{Nd}\s().-]{6,}\p{Nd}/gu;
+ for(const rawLine of lines){
+  if(rawLine.trim().length===0){emptyRecords++;continue;}
+  rawRecordCount++;
+  const line=rawLine.normalize("NFC");
+  if(/\p{Cc}/u.test(line)){
+   controlRecordsRemoved++;
+   continue;
+  }
+  const phoneMatches=line.match(phonePattern)??[];
+  const containsPhone=phoneMatches.some(candidate=>Array.from(candidate).filter(point=>/\p{Nd}/u.test(point)).length>=8);
+  if(emailPattern.test(line)||urlPattern.test(line)||ipv4Pattern.test(line)||containsPhone){
+   sensitiveRecordsRemoved++;
+   continue;
+  }
+  if(seen.has(line)){
+   duplicateRecordsRemoved++;
+   continue;
+  }
+  seen.add(line);
+  accepted.push(line);
+ }
+ const text=accepted.join("\n");
+ const retainedRecords=accepted.length;
+ return Object.freeze({
+  text,
+  audit:Object.freeze({
+   rawRecordCount,retainedRecords,emptyRecords,duplicateRecordsRemoved,
+   sensitiveRecordsRemoved,controlRecordsRemoved
+  })
+ });
+}
+
 async function acquireCommonVoiceSentenceCollector(source,proof,deps){
  assertApprovedTestValidationSource(source);
  if(!proof||proof.commit!==COMMON_VOICE_PIN||
@@ -1356,16 +1402,11 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
  if(file.bytes.length!==source.blobSize||gitBlobSha1(file.bytes)!==source.blobSha) {
   fail("Common Voice sentence-collector file does not match the pinned Git blob.","SOURCE_HASH_MISMATCH");
  }
- const text=file.text.replace(/\r\n?/gu,"\n").trim();
- let recordCount=0,lineHasContent=false;
- for(let index=0;index<text.length;index++){
-  const code=text.charCodeAt(index);
-  if(code===10){if(lineHasContent)recordCount++;lineHasContent=false;}
-  else if(code!==9&&code!==13&&code!==32)lineHasContent=true;
- }
- if(lineHasContent)recordCount++;
- if(text.length<MIN||recordCount<100) {
-  fail("Common Voice sentence-collector file is too small or has too few non-empty records.","SOURCE_TEXT_TOO_SHORT");
+ const sanitized=sanitizeRuntime30CommonVoiceSentenceCollector(file.text);
+ const text=sanitized.text;
+ const recordCount=sanitized.audit.rawRecordCount;
+ if(text.length<MIN||sanitized.audit.retainedRecords<100) {
+  fail("Common Voice sentence-collector file is too small after duplicate, privacy and control-character filtering.","SOURCE_TEXT_TOO_SHORT");
  }
  return {
   text,
@@ -1373,6 +1414,8 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
   textSha256:hash(new TextEncoder().encode(text)),
   rawBytes:file.bytes.length,
   recordCount,
+  retainedRecordCount:sanitized.audit.retainedRecords,
+  recordAudit:sanitized.audit,
   license:"CC0-1.0",
   sourceUrl:commonVoiceUrl(source),
   proofUrl:source.licenseProofUrl,
@@ -1739,7 +1782,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);
@@ -1748,7 +1791,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }
    const codePoints=checks.reduce((sum,check)=>sum+check.codePointsSubmitted,0);
    const sampleSha256=hash(new TextEncoder().encode(sample));
-   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,samplingStrategy,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
+   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,samplingStrategy,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
    const row={languageBase:source.languageBase,sourceId:source.sourceId,segmentsTested:checks.length,codePointsTested:codePoints,statuses:checks.reduce((counts,check)=>(counts[check.status]=(counts[check.status]??0)+1,counts),{}),allReconstructedExactly:checks.every(check=>check.reconstructionExact),layersByChunk:checks.map((check,index)=>({sourceId:source.sourceId,chunkIndex:index,...(check.layerEvidence??summarizeRuntime30LayerEvidence(null))}))};
    const rows=runtimeByLanguage.get(source.languageBase)??[];
    rows.push(row);runtimeByLanguage.set(source.languageBase,rows);
