@@ -30,3 +30,15 @@ La verificación de `225db4d` compiló correctamente, pero dos pruebas detectaro
 - El test de ampliación del registro seleccionaba el holdout sin pasar el conjunto de obras ya entrenadas, a diferencia del entrenamiento real. Ahora simula un baseline con las 151 fuentes antiguas, conserva una obra reservada por idioma y comprueba que ninguna fuente ya entrenada pueda pasar al holdout. Las fuentes nuevas pueden convertirse en reservas válidas, porque el modelo de baseline tampoco las había visto.
 
 Esta corrección no relaja la verificación jurídica ni los controles de fuga. La nueva ejecución de entrenamiento debe volver a pasar la batería completa antes de descargar o entrenar datos.
+
+## Tercera ronda: bloqueo real de adquisición Gutenberg
+
+La reconstrucción completa pasó build, auditoría, las suites de regresión, herramientas OCR y ciclo de checkpoint cifrado, pero falló durante la primera adquisición Gutenberg. La ruta de ensamblado intentaba copiar `evidence`, un identificador no definido, al producir el registro de evidencia territorial. La corrección usa exclusivamente `source.additionalRightsEvidence`, el objeto exacto del manifiesto aprobado, y añade hash del texto legal recuperado, URL efectivamente consultada y proveedor.
+
+Se añadió una prueba de adquisición completa que:
+- valida la obra checa exacta del manifiesto;
+- obtiene el texto de la ley brasileña y el libro desde el espejo HTTPS oficial fijado;
+- comprueba que el cuerpo del libro se extrae;
+- exige que la evidencia Article 42, su URL, el SHA-256 de la ley y el proveedor Planalto se conserven en el resultado.
+
+El fallo de los espejos con metadatos/formato no se convierte en aceptación automática: siguen siendo rechazados y el adaptador continúa solo hacia las rutas oficiales fijadas. La adquisición completa y el entrenamiento deben volver a pasar antes de admitir cualquier aprendizaje.

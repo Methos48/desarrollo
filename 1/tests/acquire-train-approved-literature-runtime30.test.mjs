@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -159,6 +159,51 @@ test("Brazilian territorial proof selects Article 42 only for the exact indivisi
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 43. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("full Gutenberg acquisition retains the exact owner-pinned territorial rights evidence",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ assert.ok(source);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\n");
+ const book=[
+  "Title: "+source.title,
+  "Author: "+source.author,
+  "Language: "+source.expectedLanguage,
+  "[eBook #"+source.ebookId+"]",
+  "",
+  "The Project Gutenberg eBook of "+source.title,
+  "This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost.",
+  "Project Gutenberg License",
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***",
+  "Texto de prueba adquirido desde el espejo oficial y limitado a esta obra autorizada.",
+  "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***"
+ ].join("\n");
+ const lawBytes=new TextEncoder().encode(law);
+ const bookBytes=new TextEncoder().encode(book);
+ const calls=[];
+ const fetchImpl=async url=>{
+  calls.push(url);
+  const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
+  return {ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ };
+ const acquired=await acquireRuntime30GutenbergWork(source,{fetchImpl,enableOfficialRsyncFallback:false});
+ assert.equal(acquired.text,"Texto de prueba adquirido desde el espejo oficial y limitado a esta obra autorizada.");
+ assert.equal(acquired.license,"Public domain in the USA");
+ assert.equal(acquired.proofUrl,source.rightsProofUrl);
+ assert.deepEqual(calls,[source.additionalRightsEvidence.proofUrl,resolveRuntime30GutenbergMirrorUrl(source)]);
+ assert.deepEqual(
+  Object.fromEntries(["jurisdiction","law","article","termYears","publicDomainFrom","proofUrl"].map(key=>[key,acquired.additionalRightsEvidence[key]])),
+  source.additionalRightsEvidence
+ );
+ assert.match(acquired.additionalRightsEvidence.proofSha256,/^[0-9a-f]{64}$/u);
+ assert.equal(acquired.additionalRightsEvidence.retrievedProofSourceUrl,source.additionalRightsEvidence.proofUrl);
+ assert.equal(acquired.additionalRightsEvidence.proofProvider,"planalto");
+ assert.equal(acquired.additionalRightsEvidence.proofFallbackReason,null);
+});
 test("Brazilian rights-proof event records the exact Article 42 selected for co-authorship",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
  const events=[];

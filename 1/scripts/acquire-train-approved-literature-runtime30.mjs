@@ -1336,6 +1336,10 @@ async function acquireCc0(source,proof,deps){
 async function acquireGutenberg(source,deps){
  return acquireGutenbergInSequence(source,deps);
 }
+// Expose the exact work acquisition boundary so its rights/provenance result is tested end-to-end.
+export async function acquireRuntime30GutenbergWork(source,deps={}){
+ return acquireGutenbergInSequence(source,deps);
+}
 async function acquireGutenbergInSequence(source,deps){
  assertApprovedTestValidationSource(source);
  if(!source.additionalRightsEvidence){
@@ -1348,7 +1352,7 @@ async function acquireGutenbergInSequence(source,deps){
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,acquisitionFallbackReason:file.acquisitionFallbackReason,proofUrl:source.rightsProofUrl,
-  additionalRightsEvidence:{...evidence,proofSha256:hash(law.bytes),retrievedProofSourceUrl:law.sourceUrl,proofProvider:law.proofProvider,proofFallbackReason:law.proofFallbackReason??null},
+  additionalRightsEvidence:{...source.additionalRightsEvidence,proofSha256:hash(law.bytes),retrievedProofSourceUrl:law.sourceUrl,proofProvider:law.proofProvider,proofFallbackReason:law.proofFallbackReason??null},
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
