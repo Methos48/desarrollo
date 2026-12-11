@@ -21,6 +21,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1816/MaCoCu-tr-en.sent.txt.gz?isAllowed=y&sequence=2",
     proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1816",
     path:"MaCoCu-tr-en.sent.txt.gz",
+    bifixerRankingPolicy:"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
     expectedMd5:"49c056b3f4ffe58ed73607ec2c625d18",
     expectedEntries:1646739,maxCompressedBytes:700*1024*1024,maxUncompressedBytes:6*1024*1024*1024
   }],
@@ -30,6 +31,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1856/MaCoCu-el-en.sent.txt.gz?isAllowed=y&sequence=2",
     proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1856",
     path:"MaCoCu-el-en.sent.txt.gz",
+    bifixerRankingPolicy:"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
     expectedMd5:"2cd7050850215201ac98bb473cac05d3",
     expectedEntries:3583974,maxCompressedBytes:1400*1024*1024,maxUncompressedBytes:10*1024*1024*1024
   }],
@@ -39,6 +41,7 @@ const MACOCU_PARALLEL_SOURCES = new Map([
     sourceUrl:"https://www.clarin.si/repository/xmlui/bitstream/handle/11356/1858/MaCoCu-uk-en.sent.txt.gz?isAllowed=y&sequence=2",
     proofUrl:"https://www.clarin.si/repository/xmlui/handle/11356/1858",
     path:"MaCoCu-uk-en.sent.txt.gz",
+    bifixerRankingPolicy:"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
     expectedMd5:"2805b1b528caf35e360577319e4eb8b2",
     expectedEntries:6406287,maxCompressedBytes:2500*1024*1024,maxUncompressedBytes:18*1024*1024*1024
   }]
@@ -349,7 +352,7 @@ export function assertApprovedTestValidationSource(source) {
   }
   if (source.sourceType === "macocu-parallel-sentence-tsv") {
     const approved = MACOCU_PARALLEL_SOURCES.get(id);
-    const expectedScope = "sentence-level TSV; src_text only; native-origin direction only; reject personal-information-positive or unknown rows, boilerplate-positive or unknown rows, low-quality alignment, invalid script, pair duplicates and overrepresented domains";
+    const expectedScope = "sentence-level TSV; src_text only; accept first-orig-second-ht (native source, human English translation) only; require PII=No; require src/trg paragraph quality good or neargood; require source/target URLs and domain_en to match the same registrable site; Bleualign>=0.70; Bicleaner AI>=0.85; Bifixer must be a positive finite higher-is-better duplicate ranking, not a normalized probability threshold; deduplicate by bifixer_hash; maximum 20 records per registrable site; reject unknown flags, other directions, low-quality alignments and invalid target script";
     if (!approved ||
         source.languageBase !== approved.languageBase ||
         source.title !== approved.title ||
@@ -372,7 +375,7 @@ export function assertApprovedTestValidationSource(source) {
         source.rightsProofUrl !== approved.proofUrl ||
         source.sourceScope !== expectedScope ||
         source.minimumBicleanerAiScore !== 0.85 ||
-        source.minimumBifixerScore !== 0.80 ||
+        source.bifixerRankingPolicy !== approved.bifixerRankingPolicy ||
         source.minimumBleualignScore !== 0.70 ||
         source.maximumRecordsPerDomain !== 20) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","MaCoCu source does not match its pinned CLARIN.SI CC0 record, object checksum, corpus schema and strict privacy/quality scope.");
