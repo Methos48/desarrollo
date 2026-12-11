@@ -188,7 +188,7 @@ test("adding the eight newly approved Gutenberg works preserves every prior inde
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources);
- assert.equal(priorRegistry.length,148);
+ assert.equal(priorRegistry.length,151);
  assert.equal(expanded.sourceCount,30);
  assert.deepEqual(expanded.sourceIds,prior.sourceIds,
   "source expansion must not move an already-trained work into independent holdout");
