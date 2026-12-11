@@ -70,3 +70,37 @@ test("human review intake keeps all 67 catalogued regional variants separate fro
 test("scenario labels outside the fixed evaluation protocol are rejected",()=>{
  assert.throws(()=>buildRuntime30HumanValidationKit({cases:[item("en","syntax","bad-scenario","sentiment")]}),/invalid gold case/u);
 });
+
+test("coverage aggregation preserves outcome counts across exact regional tags and scenarios",()=>{
+ const accepted=item("en","morphology","accepted-case","ordinary");
+ const pendingAdjudication=item("en","morphology","pending-adjudication","ordinary");
+ const pendingReviews=item("en","morphology","pending-reviews","ordinary");
+ const correction=item("en","morphology","correction-case","adversarial");
+ const regional=item("pt-BR","semantics","regional-ambiguous","ambiguous");
+ const reviews=[
+  review(accepted,1,"reviewer-accepted-a"),review(accepted,2,"reviewer-accepted-b"),
+  review(pendingAdjudication,1,"reviewer-pending-a"),review(pendingAdjudication,2,"reviewer-pending-b"),
+  review(pendingReviews,1,"reviewer-only"),
+  {...review(correction,1,"reviewer-correction-a"),decision:"revise"},
+  review(correction,2,"reviewer-correction-b")
+ ];
+ const adjudications=[adjudication(accepted,"judge-accepted"),adjudication(correction,"judge-correction")];
+ const report=auditRuntime30HumanValidation({casesText:jsonl([accepted,pendingAdjudication,pendingReviews,correction,regional]),reviewsText:jsonl(reviews),adjudicationsText:jsonl(adjudications)});
+ const dimension=report.coverageMatrix.find(x=>x.languageTag==="en"&&x.dimension==="morphology");
+ assert.deepEqual({
+  caseCount:dimension.caseCount,
+  reviewConsensusCount:dimension.reviewConsensusCount,
+  awaitingTwoReviewsCount:dimension.awaitingTwoReviewsCount,
+  awaitingAdjudicationCount:dimension.awaitingAdjudicationCount,
+  correctionOrDisagreementCount:dimension.correctionOrDisagreementCount
+ },{caseCount:4,reviewConsensusCount:1,awaitingTwoReviewsCount:1,awaitingAdjudicationCount:1,correctionOrDisagreementCount:1});
+ const ordinary=report.scenarioDimensionCoverageMatrix.find(x=>x.languageTag==="en"&&x.dimension==="morphology"&&x.scenario==="ordinary");
+ assert.equal(ordinary.caseCount,3);
+ assert.equal(ordinary.reviewConsensusCount,1);
+ const adversarial=report.scenarioDimensionCoverageMatrix.find(x=>x.languageTag==="en"&&x.dimension==="morphology"&&x.scenario==="adversarial");
+ assert.equal(adversarial.correctionOrDisagreementCount,1);
+ const regionalAmbiguous=report.scenarioDimensionCoverageMatrix.find(x=>x.languageTag==="pt-BR"&&x.dimension==="semantics"&&x.scenario==="ambiguous");
+ assert.equal(regionalAmbiguous.caseCount,1);
+ assert.equal(regionalAmbiguous.awaitingTwoReviewsCount,1);
+ assert.equal(report.scenarioDimensionCoverageMatrix.length,4850);
+});
