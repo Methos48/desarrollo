@@ -595,11 +595,40 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
   }
 }
 
+export async function writeRuntime30PrivateCycleResultFile(result, resultPath, dependencies = {}) {
+  if (!result || typeof result !== "object" || Array.isArray(result) ||
+      typeof resultPath !== "string" || !resultPath.trim()) {
+    fail("Private cycle result persistence requires a summary object and an explicit output path.", "PRIVATE_CYCLE_RESULT_INVALID");
+  }
+  const absolutePath = path.resolve(resultPath);
+  if (!isOutsideRepository(absolutePath)) {
+    fail("Private cycle result must remain outside the Git repository.", "OUTPUT_PATH_INSIDE_REPOSITORY");
+  }
+  const json = JSON.stringify(result, null, 2);
+  if (typeof json !== "string") fail("Private cycle result is not serializable JSON.", "PRIVATE_CYCLE_RESULT_INVALID");
+  const content = json + "\n";
+  const write = dependencies.writeFileImpl ?? writeFile;
+  const setMode = dependencies.chmodImpl ?? chmod;
+  await write(absolutePath, content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  await setMode(absolutePath, 0o600);
+  return Object.freeze({
+    path: absolutePath,
+    bytes: Buffer.byteLength(content, "utf8"),
+    sha256: createHash("sha256").update(content, "utf8").digest("hex"),
+  });
+}
+
 async function main() {
   const result = await runRuntime30PrivateTrainingCycle(process.argv.slice(2), process.env, {
     onProgress: event => process.stderr.write(JSON.stringify({ type: "runtime30-training-progress", ...event }) + "\n"),
   });
-  process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+  const resultPath = process.env.RUNTIME30_PRIVATE_CYCLE_RESULT_PATH;
+  if (resultPath) {
+    const written = await writeRuntime30PrivateCycleResultFile(result, resultPath);
+    process.stdout.write(JSON.stringify({ resultFileWritten: true, bytes: written.bytes, sha256: written.sha256 }) + "\n");
+  } else {
+    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+  }
 }
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   main().catch(error => {
