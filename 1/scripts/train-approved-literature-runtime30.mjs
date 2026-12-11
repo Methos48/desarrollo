@@ -362,6 +362,22 @@ function countUnicodeCodePoints(value){
  for(const _point of value)count++;
  return count;
 }
+export function takeRuntime30UnicodePrefix(value,fraction=0.5){
+ if(typeof value!=="string"||!Number.isFinite(fraction)||fraction<=0||fraction>1){
+  fail("A Unicode bootstrap prefix requires text and a fraction in (0, 1].","RUNTIME30_BOOTSTRAP_PREFIX_INVALID");
+ }
+ const total=countUnicodeCodePoints(value);
+ if(total===0)return "";
+ const target=Math.max(1,Math.ceil(total*fraction));
+ const points=[];
+ let seen=0;
+ for(const point of value){
+  if(seen>=target)break;
+  points.push(point);
+  seen++;
+ }
+ return points.join("");
+}
 const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
  ["Latin",/\p{Script=Latin}/u],["Cyrillic",/\p{Script=Cyrillic}/u],
  ["Han",/\p{Script=Han}/u],["Arabic",/\p{Script=Arabic}/u],
@@ -1131,11 +1147,35 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }));
  }
  const previousStatisticalSourceIds=new Set((previousStatisticalProfile?.languages??[]).flatMap(language=>language.sources??[]));
+ const bootstrapStatisticalBaselineRequired=baselineStatisticalProfile===null;
+ const bootstrapStatisticalAccumulator=bootstrapStatisticalBaselineRequired?createCharacterNgramAccumulator():null;
+ const bootstrapStatisticalCodePointsByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,0]));
  for(const document of specialistTrainingDocuments){
   if(previousStatisticalSourceIds.has(document.sourceId))continue;
   const sourceId=document.sourceId.slice(0,document.sourceId.indexOf("@"));
   const source=allowedSources.get(sourceId);
   if(!source)fail("Versioned statistical training document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+  if(bootstrapStatisticalAccumulator){
+   // First-release comparison baseline: use the first half of every already
+   // partitioned training segment. Complete-work holdouts were removed earlier.
+   // This baseline is evaluation-only and never becomes initialization weights.
+   const prefix=takeRuntime30UnicodePrefix(document.text,0.5);
+   if(prefix.length>0){
+    bootstrapStatisticalCodePointsByLanguage.set(
+     source.languageBase,
+     (bootstrapStatisticalCodePointsByLanguage.get(source.languageBase)??0)+countUnicodeCodePoints(prefix)
+    );
+    forEachRuntime30UnicodeChunk(prefix,RECORD_CHUNK_CODE_POINTS,chunk=>{
+     addCharacterNgramRecord(bootstrapStatisticalAccumulator,{
+      languageBase:source.languageBase,
+      sourceLanguageCode:source.iso6393,
+      text:chunk,
+      source:document.sourceId,
+      license:source.workLicense
+     });
+    });
+   }
+  }
   forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
    addCharacterNgramRecord(accumulator,{
     languageBase:source.languageBase,
@@ -1169,6 +1209,32 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  if(profile.languageCount!==30||profile.languages.length!==30||EXPECTED_LANGUAGES.some(language=>!profile.languages.some(item=>item.languageBase===language))){
   fail("Merged statistical checkpoint does not cover all 30 required languages.","STATISTICAL_TRAINING_COVERAGE_INCOMPLETE");
+ }
+ let statisticalBaselineEvaluationKind=baselineStatisticalProfile?"previous-compatible-checkpoint":null;
+ if(bootstrapStatisticalAccumulator){
+  if(bootstrapStatisticalAccumulator.totalRecords<1||
+     EXPECTED_LANGUAGES.some(language=>(bootstrapStatisticalCodePointsByLanguage.get(language)??0)<1)){
+   fail("Same-cycle statistical baseline did not obtain training-only text for all 30 languages.","STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+  }
+  const bootstrapProfile=finalizeCharacterNgramModel(bootstrapStatisticalAccumulator,{
+   alpha:0.1,
+   manifestSha256:sha256(provenanceSha256+":runtime30-same-cycle-half-text-baseline-v1")
+  });
+  if(bootstrapProfile.languageCount!==30||bootstrapProfile.languages.length!==30||
+     EXPECTED_LANGUAGES.some(language=>!bootstrapProfile.languages.some(item=>item.languageBase===language))){
+   fail("Same-cycle statistical baseline must cover all 30 languages.","STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+  }
+  baselineStatisticalProfile=bootstrapProfile;
+  statisticalBaselineEvaluationKind="same-cycle-half-training-text";
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-bootstrap-baseline-ready",
+   baselineKind:statisticalBaselineEvaluationKind,
+   languages:bootstrapProfile.languageCount,
+   records:bootstrapProfile.totalRecords,
+   trainingOnly:true,
+   completeWorkHoldoutsUsed:false,
+   perLanguageCodePoints:Object.freeze(Object.fromEntries(bootstrapStatisticalCodePointsByLanguage))
+  }));
  }
  const profileJson=JSON.stringify(profile,null,2)+"\n";
  const profileSha256=sha256(profileJson);
@@ -1368,6 +1434,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
+ const neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
+ let neuralInCycleBaselineCheckpoint=null;
  let neuralCheckpoint;
 let neuralEpochSelectionSummary=Object.freeze({
  status:"not-applicable",
@@ -1413,6 +1481,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   ...neuralTrainingOptions,
   epochs:1
  });
+ neuralInCycleBaselineCheckpoint=latestCheckpoint;
  let bestCheckpoint=latestCheckpoint;
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
@@ -1468,6 +1537,21 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   ...neuralTrainingOptions,
   epochs:requestedNeuralEpochs
  });
+}
+let neuralBaselineEvaluationKind=baselineNeuralCheckpoint?"previous-compatible-checkpoint":null;
+if(!baselineNeuralCheckpoint&&neuralInCycleBaselineCheckpoint){
+ baselineNeuralCheckpoint=neuralInCycleBaselineCheckpoint;
+ neuralBaselineEvaluationKind="same-cycle-first-epoch";
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-bootstrap-baseline-ready",
+  baselineKind:neuralBaselineEvaluationKind,
+  epoch:1,
+  languages:baselineNeuralCheckpoint.languageTags.length,
+  sourceCount:baselineNeuralCheckpoint.sourceIds.length,
+  trainingOnly:true,
+  completeWorkHoldoutsUsed:false,
+  initializationWeightsReusedForCandidate:false
+ }));
 }
 let neuralAdapterCalibrationSummary=Object.freeze({
  status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
@@ -1668,6 +1752,7 @@ const neuralTrainingExamplesByLanguage=new Map();
   }
   neuralIndependentHoldoutPrePostEvaluation=Object.freeze({
    status:neuralBaseline?"comparable":"after-only",
+   baselineKind:neuralBaselineEvaluationKind??"unavailable",
    languagesCompared:neuralBaseline?Math.min(neuralBaseline.languagesEvaluated,neuralComparableAfter.languagesEvaluated):0,
    completeLanguageCoverage:neuralBaseline!==null&&neuralBaseline.languagesEvaluated===30&&neuralComparableAfter.languagesEvaluated===30,
    scope:sharedComparisonVocabulary
@@ -1786,7 +1871,7 @@ const neuralTrainingExamplesByLanguage=new Map();
  if(specialistOutcome.error)throw specialistOutcome.error;
  const specialistCorpusCheckpoint=specialistOutcome.checkpoint;
  const statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
- const neuralParameterDelta=measureRuntime30NeuralParameterDelta(baselineNeuralCheckpoint,neuralCheckpoint);
+ const neuralParameterDelta=measureRuntime30NeuralParameterDelta(neuralParameterDeltaBaselineCheckpoint,neuralCheckpoint);
  const specialistParameterDelta=measureRuntime30SpecialistParameterDelta(
   baselineCheckpointBundle?.specialistCheckpoint??null,
   specialistCorpusCheckpoint
@@ -2081,6 +2166,7 @@ const neuralTrainingExamplesByLanguage=new Map();
   schema:"runtime30-prepost-holdout-evaluation/1.0.0",
   statistical:Object.freeze({
    status:statisticalIndependentHoldoutBaselineEvaluation?"comparable":"after-only",
+   baselineKind:statisticalBaselineEvaluationKind??"unavailable",
    languagesCompared:statisticalIndependentHoldoutBaselineEvaluation?Math.min(statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated,independentSourceHoldoutEvaluation.languagesEvaluated):0,
    completeLanguageCoverage:statisticalIndependentHoldoutBaselineEvaluation!==null&&statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated===30&&independentSourceHoldoutEvaluation.languagesEvaluated===30,
    scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
@@ -2434,7 +2520,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralReplayCompatibleBaseline:replayCompatibleBaseline,
   neuralFullCorpusRebuild:forceFullRetrain,
   neuralTrainingCheckpointResumed:previousNeuralCheckpoint!==null,
-  neuralBaselinePreservedForEvaluation:forceFullRetrain&&baselineNeuralCheckpoint!==null,
+  neuralBaselinePreservedForEvaluation:forceFullRetrain&&neuralBaselineEvaluationKind==="previous-compatible-checkpoint",
+  neuralBaselineEvaluationKind:neuralBaselineEvaluationKind??"unavailable",
+  statisticalBaselineEvaluationKind:statisticalBaselineEvaluationKind??"unavailable",
   neuralBaselineSourceCount:baselineNeuralCheckpoint?.sourceIds.length??0,
   neuralReplayedSourceCount,
   neuralTrainingExamplesReplayedThisCycle,
