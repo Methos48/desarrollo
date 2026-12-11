@@ -68,6 +68,23 @@ const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
   "co.nz","com.tr","net.tr","org.tr","gov.tr","edu.tr","k12.tr",
   "com.ua","net.ua","org.ua","gov.ua","edu.ua","com.gr","net.gr","org.gr"
 ]);
+export function auditRuntime30MaCoCuRecordCount(parsedRows, malformedRowsQuarantined, expectedEntries) {
+  if (!Number.isSafeInteger(parsedRows) || parsedRows < 0 ||
+      !Number.isSafeInteger(malformedRowsQuarantined) || malformedRowsQuarantined < 0 ||
+      !Number.isSafeInteger(expectedEntries) || expectedEntries < 1) {
+    fail("MaCoCu record-count audit requires non-negative parsed/quarantined counts and a positive owner-pinned expectedEntries value.", "SOURCE_ARGUMENT_INVALID");
+  }
+  const verifiedSourceRowCount = parsedRows + malformedRowsQuarantined;
+  return Object.freeze({
+    parsedRows,
+    malformedRowsQuarantined,
+    verifiedSourceRowCount,
+    expectedEntries,
+    difference: verifiedSourceRowCount - expectedEntries,
+    matches: verifiedSourceRowCount === expectedEntries
+  });
+}
+
 function siteKeyFromHost(hostname) {
   const labels=String(hostname??"").toLowerCase().replace(/\.$/u,"").replace(/^www\./u,"").split(".").filter(Boolean);
   if(labels.length<2)return "";
@@ -731,9 +748,27 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       }
       const actualSha256 = sha256.digest("hex");
       const selection = selector.finish();
-      const verifiedSourceRowCount = selection.sourceRows + malformedRowsQuarantined;
-      if (verifiedSourceRowCount !== source.expectedEntries) {
-        fail("MaCoCu record count differs from the official CLARIN.SI entry count after bounded malformed-row quarantine.", "SOURCE_RECORD_COUNT_MISMATCH");
+      const recordCountAudit = auditRuntime30MaCoCuRecordCount(
+        selection.sourceRows,
+        malformedRowsQuarantined,
+        source.expectedEntries
+      );
+      deps.onProgress?.(Object.freeze({
+        event:"macocu-record-count-audited",
+        sourceId:source.sourceId,
+        ...recordCountAudit
+      }));
+      const verifiedSourceRowCount = recordCountAudit.verifiedSourceRowCount;
+      if (!recordCountAudit.matches) {
+        fail(
+          "MaCoCu record-count mismatch for " + source.sourceId +
+          ": parsed=" + recordCountAudit.parsedRows +
+          ", quarantined=" + recordCountAudit.malformedRowsQuarantined +
+          ", observedTotal=" + recordCountAudit.verifiedSourceRowCount +
+          ", ownerPinnedExpected=" + recordCountAudit.expectedEntries +
+          ", difference=" + recordCountAudit.difference + ".",
+          "SOURCE_RECORD_COUNT_MISMATCH"
+        );
       }
       if (selection.sampledCodePoints < MIN_ACCEPTED_SAMPLE_CODE_POINTS) {
         fail("MaCoCu high-quality, native-original, non-PII sample is too small after strict filtering.", "SOURCE_TEXT_TOO_SHORT");

@@ -6,6 +6,7 @@ import {
   parseRuntime30MaCoCuTsvRecords,
   evaluateRuntime30MaCoCuRow,
   verifyRuntime30MaCoCuRightsProof,
+  auditRuntime30MaCoCuRecordCount,
   RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
   RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,
   RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
@@ -245,6 +246,27 @@ test("MaCoCu parser drains the full input after malformed quoted fields and emit
   },{code:"SOURCE_FORMAT_INVALID"});
   assert.equal(consumed,chunks.length,"syntax errors must not stop consuming the decompressed stream");
   assert.equal(emitted,0,"rows from an invalid MaCoCu object must not reach the training selector");
+});
+
+test("MaCoCu record-count audit reconciles parsed rows and quarantined rows against the owner-pinned total",()=>{
+  assert.deepEqual(auditRuntime30MaCoCuRecordCount(1_645_590,1_149,1_646_739),{
+    parsedRows:1_645_590,
+    malformedRowsQuarantined:1_149,
+    verifiedSourceRowCount:1_646_739,
+    expectedEntries:1_646_739,
+    difference:0,
+    matches:true
+  });
+  assert.deepEqual(auditRuntime30MaCoCuRecordCount(1_645_390,1_149,1_646_739),{
+    parsedRows:1_645_390,
+    malformedRowsQuarantined:1_149,
+    verifiedSourceRowCount:1_646_539,
+    expectedEntries:1_646_739,
+    difference:-200,
+    matches:false
+  });
+  assert.throws(()=>auditRuntime30MaCoCuRecordCount(-1,0,100),{code:"SOURCE_ARGUMENT_INVALID"});
+  assert.throws(()=>auditRuntime30MaCoCuRecordCount(1,0,0),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
 test("MaCoCu quarantines isolated wrong-width rows of different sizes without repairing or selecting them",async()=>{

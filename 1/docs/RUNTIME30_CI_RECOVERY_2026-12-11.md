@@ -104,3 +104,15 @@ Cambio aplicado en `run-runtime30-private-training-cycle.mjs`:
 - Se amplían las regresiones para probar mejoras distribuidas entre motores, el rechazo de deltas todos cero, el rechazo de una regresión, y el rechazo de etiquetas duplicadas.
 
 Esta puerta solo se aplica a checkpoints recién entrenados con evaluación independiente comparable; la reutilización de un checkpoint sin entrenamiento no se confunde con una nueva mejora. La matriz mide clasificación ortográfica y predicción del siguiente punto de código, no comprensión semántica Gold. Cualquier run que estuviera ya ejecutándose en un SHA anterior debe reevaluarse bajo esta nueva política antes de declarar aprendizaje aceptado.
+
+## Novena ronda: diagnóstico exacto del conteo de registros MaCoCu — 11-12-2026
+
+El ciclo #524 confirmó que el límite proporcional ya permite procesar las fuentes sin exceder la cuota: al abortar, el contador acumulado mostraba 1.149 filas en cuarentena para turco (límite 1.646) y 1.122 para griego (límite 3.583). No obstante, la fuente turca seguía fallando por `SOURCE_RECORD_COUNT_MISMATCH`. La metadata oficial CLARIN.SI identifica exactamente 1.646.739 entradas para el archivo turco, por lo que no se cambia el valor autorizado ni se acepta un conteo aproximado.
+
+Cambio aplicado:
+- Se extrae una auditoría pura que calcula `parsedRows + malformedRowsQuarantined` y lo reconcilia con el `expectedEntries` inmutable del registro.
+- Antes de fallar, el runner emite un evento sin texto con `parsedRows`, `malformedRowsQuarantined`, `verifiedSourceRowCount`, `expectedEntries` y `difference`.
+- El error conserva esos cinco valores en el mensaje. Esto permite distinguir entre filas físicas omitidas por el parser, registros malformados no contabilizados y una cifra de manifiesto equivocada sin relajar la validación.
+- Se añaden pruebas de igualdad exacta, diferencia negativa y argumentos inválidos.
+
+No se ha cambiado el criterio de aceptación de registros. MD5 exacto, número oficial de entradas, cabecera de 28 columnas, cuarentena acotada, privacidad y filtros de calidad siguen obligatorios. La próxima ejecución podrá señalar el desfase exacto en vez de registrar solo un fallo genérico. No es adquisición nueva ni aprendizaje.
