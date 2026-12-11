@@ -526,7 +526,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.neuralHoldoutVocabularyCoverage.languagesEvaluated,30);
  assert.equal(result.neuralHoldoutVocabularyCoverage.perLanguage.length,30);
  assert.ok(result.neuralHoldoutVocabularyCoverage.perLanguage.every(item=>item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
- assert.equal(result.neuralModelSchema,"runtime30-position-aware-char-context-v4");
+ assert.equal(result.neuralModelSchema,"runtime30-position-gated-char-context-v5");
  assert.equal(result.neuralContextWindowSize,8);
  assert.ok(result.recordsUsedForTraining>=90);
  assert.equal(result.rawTextPersisted,false);
@@ -543,7 +543,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
  assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);
  const neural=JSON.parse(await readFile(neuralPath,"utf8"));
- assert.equal(neural.schema,"runtime30-position-aware-char-context-v4");
+ assert.equal(neural.schema,"runtime30-position-gated-char-context-v5");
  assert.equal(result.neuralVocabularyLimit,8192);
  assert.equal(result.neuralVocabularySize,neural.vocabulary.length);
  assert.ok(neural.vocabulary.length<=result.neuralVocabularyLimit);
@@ -1221,7 +1221,7 @@ test("rejects identical normalized samples across different works of the same la
 
 test("incremental neural adapter selection rolls back only languages whose independent holdout regresses",()=>{
  const baseline={
-  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
   languageTags:["en","es","fr"],vocabulary:["a","b"],
   languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
   embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
@@ -1252,7 +1252,7 @@ test("incremental neural adapter selection rolls back only languages whose indep
 
 test("adapter selection requires meaningful internal gains on both metrics, not merely absence of regression",()=>{
  const baseline={
-  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
   languageTags:["en","es","fr"],vocabulary:["a","b"],
   languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
   embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
@@ -1303,7 +1303,7 @@ test("adapter selection requires meaningful internal gains on both metrics, not 
 
 test("adapter selection applies conservative improvement margins and requires two independent training works per language",()=>{
  const baseline={
-  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
   languageTags:["en","es","fr"],vocabulary:["a","b"],
   languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
   embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
@@ -1346,7 +1346,7 @@ test("adapter selection applies conservative improvement margins and requires tw
 
 test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
  const baseline={
-  schema:"runtime30-position-aware-char-context-v4",embeddingSize:2,contextWindowSize:8,
+  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
   languageTags:["en","es"],vocabulary:["a"],languageEmbeddings:[0.1,0.2,0.3,0.4],
   embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6],outputBias:[7]
  };
