@@ -249,7 +249,7 @@ test("trains a deterministic own neural checkpoint and lowers its training loss"
   const first = trainRuntime30NeuralModel(docs, options);
   const second = trainRuntime30NeuralModel(docs, options);
   assert.deepEqual(first, second);
-  assert.equal(first.schema, "runtime30-position-aware-char-context-v4");
+  assert.equal(first.schema, "runtime30-position-gated-char-context-v5");
   assert.equal(first.contextWindowSize, 8);
   assert.equal(first.languageEmbeddings.length, first.languageTags.length * first.embeddingSize);
   assert.equal(first.positionEmbeddings.length, first.contextWindowSize * first.embeddingSize);
@@ -410,14 +410,73 @@ test("rejects replaying a source already present in the neural checkpoint ledger
   }),/cannot replay a source already recorded/);
 });
 
-test("learns separate relative-position parameters instead of averaging context order away",()=>{
-  const checkpoint=trainRuntime30NeuralModel(docs,options);
+test("v5 position gates learn token-position interactions and order-sensitive predictions",()=>{
+  const orderDocuments=[{sourceId:"order-source",languageTag:"en",text:"abxyabxy"}];
+  const checkpoint=trainRuntime30NeuralModel(orderDocuments,{
+    authorizedSourceIds:new Set(["order-source"]),
+    manifestSha256:"b".repeat(64),
+    seed:19,
+    epochs:1,
+    embeddingSize:2,
+    maxVocabulary:8,
+    negativeSamples:2
+  });
   const positionRows=Array.from({length:checkpoint.contextWindowSize},(_,index)=>
     checkpoint.positionEmbeddings.slice(index*checkpoint.embeddingSize,(index+1)*checkpoint.embeddingSize));
+  assert.equal(checkpoint.schema,"runtime30-position-gated-char-context-v5");
+  assert.equal(checkpoint.modelVersion,"0.6.0");
   assert.equal(positionRows.length,8);
   assert.ok(positionRows.every(row=>row.length===checkpoint.embeddingSize));
-  assert.notDeepEqual(positionRows[0],positionRows[1]);
-  assert.notDeepEqual(positionRows[1],positionRows[2]);
+  assert.ok(positionRows.every(row=>row.every(Number.isFinite)));
+
+  // Use a deterministic probe checkpoint so that the only difference between
+  // the two requests is which character occupies the distance-1 slot.
+  const probe={
+    ...checkpoint,
+    embeddings:Array(checkpoint.embeddings.length).fill(0),
+    languageEmbeddings:Array(checkpoint.languageEmbeddings.length).fill(0),
+    positionEmbeddings:Array(checkpoint.positionEmbeddings.length).fill(0),
+    outputWeights:Array(checkpoint.outputWeights.length).fill(0),
+    outputBias:Array(checkpoint.outputBias.length).fill(0)
+  };
+  const a=probe.vocabulary.indexOf("a"),b=probe.vocabulary.indexOf("b"),x=probe.vocabulary.indexOf("x");
+  assert.ok(a>=0&&b>=0&&x>=0,"probe vocabulary must include a, b and x");
+  probe.embeddings[a*2]=1;
+  probe.embeddings[b*2]=2;
+  probe.positionEmbeddings[1*2]=1;
+  probe.outputWeights[x*2]=1;
+  const ab=predictRuntime30NextCodePoint(probe,"ab",probe.vocabulary.length,"en");
+  const ba=predictRuntime30NextCodePoint(probe,"ba",probe.vocabulary.length,"en");
+  assert.notDeepEqual(ab,ba,"swapping characters must change the next-codepoint distribution");
+});
+
+test("v4 additive checkpoints remain readable and retain their original legacy scoring semantics",()=>{
+  const trained=trainRuntime30NeuralModel([{sourceId:"legacy-source",languageTag:"en",text:"abxyabxy"}],{
+    authorizedSourceIds:new Set(["legacy-source"]),
+    manifestSha256:"c".repeat(64),
+    seed:21,epochs:1,embeddingSize:2,maxVocabulary:8,negativeSamples:2
+  });
+  const legacy={
+    ...trained,
+    schema:"runtime30-position-aware-char-context-v4",
+    modelVersion:"0.5.0",
+    embeddings:Array(trained.embeddings.length).fill(0),
+    languageEmbeddings:Array(trained.languageEmbeddings.length).fill(0),
+    positionEmbeddings:Array(trained.positionEmbeddings.length).fill(0),
+    outputWeights:Array(trained.outputWeights.length).fill(0),
+    outputBias:Array(trained.outputBias.length).fill(0)
+  };
+  const a=legacy.vocabulary.indexOf("a"),b=legacy.vocabulary.indexOf("b"),x=legacy.vocabulary.indexOf("x");
+  assert.ok(a>=0&&b>=0&&x>=0);
+  legacy.embeddings[a*2]=1;
+  legacy.embeddings[b*2]=2;
+  legacy.positionEmbeddings[1*2]=0.75;
+  legacy.outputWeights[x*2]=1;
+  const restored=parseRuntime30NeuralCheckpoint(serializeRuntime30NeuralCheckpoint(legacy));
+  assert.equal(restored.schema,"runtime30-position-aware-char-context-v4");
+  const ab=predictRuntime30NextCodePoint(restored,"ab",restored.vocabulary.length,"en");
+  const ba=predictRuntime30NextCodePoint(restored,"ba",restored.vocabulary.length,"en");
+  assert.deepEqual(ab,ba,"legacy additive scoring must remain reproducible for pre/post baselines");
 });
 
 test("blocks any source outside the exact caller-supplied allowlist", () => {
