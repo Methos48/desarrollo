@@ -203,6 +203,10 @@ test("full Gutenberg acquisition retains the exact owner-pinned territorial righ
  assert.equal(acquired.additionalRightsEvidence.retrievedProofSourceUrl,source.additionalRightsEvidence.proofUrl);
  assert.equal(acquired.additionalRightsEvidence.proofProvider,"planalto");
  assert.equal(acquired.additionalRightsEvidence.proofFallbackReason,null);
+ assert.equal(acquired.additionalRightsEvidence.latestAuthorDeathYear,1913,
+  "the returned rights record must preserve the result derived by the legal validator");
+ assert.equal(acquired.additionalRightsEvidence.article,42);
+ assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"1984-01-01");
 });
 test("Brazilian rights-proof event records the exact Article 42 selected for co-authorship",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");

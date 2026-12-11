@@ -1346,13 +1346,13 @@ async function acquireGutenbergInSequence(source,deps){
   fail("Project Gutenberg source is missing the verified Brazilian territorial rights record.","SOURCE_LICENSE_UNVERIFIED");
  }
  const law=await getCachedBrazilianRightsProof(source,deps);
- validateRuntime30BrazilianGutenbergRights(source,law.text);
+ const evidence=validateRuntime30BrazilianGutenbergRights(source,law.text);
  const file=await fetchRuntime30GutenbergSource(source,deps);
  const text=stripProjectGutenberg(file.text);
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,acquisitionFallbackReason:file.acquisitionFallbackReason,proofUrl:source.rightsProofUrl,
-  additionalRightsEvidence:{...source.additionalRightsEvidence,proofSha256:hash(law.bytes),retrievedProofSourceUrl:law.sourceUrl,proofProvider:law.proofProvider,proofFallbackReason:law.proofFallbackReason??null},
+  additionalRightsEvidence:{...source.additionalRightsEvidence,...evidence,proofSha256:hash(law.bytes),retrievedProofSourceUrl:law.sourceUrl,proofProvider:law.proofProvider,proofFallbackReason:law.proofFallbackReason??null},
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }

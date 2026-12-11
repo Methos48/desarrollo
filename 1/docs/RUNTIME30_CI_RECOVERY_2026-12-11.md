@@ -42,3 +42,5 @@ Se añadió una prueba de adquisición completa que:
 - exige que la evidencia Article 42, su URL, el SHA-256 de la ley y el proveedor Planalto se conserven en el resultado.
 
 El fallo de los espejos con metadatos/formato no se convierte en aceptación automática: siguen siendo rechazados y el adaptador continúa solo hacia las rutas oficiales fijadas. La adquisición completa y el entrenamiento deben volver a pasar antes de admitir cualquier aprendizaje.
+
+La salida de adquisición también conserva el resultado derivado de `validateRuntime30BrazilianGutenbergRights` (artículo aplicado, último fallecimiento de coautor y fecha de dominio público), además de los datos originales del manifiesto. La prueba de extremo a extremo comprueba expresamente esos campos.
