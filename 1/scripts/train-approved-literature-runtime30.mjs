@@ -37,7 +37,9 @@ const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
 // A complete parameter rebuild starts conservatively; accepted legacy checkpoints
 // keep their stored base rate so exact-resume compatibility is never weakened.
-export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.0025;
+// The 0.0025 full rebuild improved next-codepoint Top-1 but regressed macro NLL and 20/30 languages.
+// Run a controlled half-rate trial; the independent per-language acceptance gate remains unchanged.
+export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.00125;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
 // Recovery/full-retrain runs rebuild the base model at 16 dimensions and regional models at 8;
@@ -2302,7 +2304,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
-  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 600000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 900000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   sourceIdentityMigrationSummary,
   neuralReplayCompatibleBaseline:replayCompatibleBaseline,
   neuralFullCorpusRebuild:forceFullRetrain,
