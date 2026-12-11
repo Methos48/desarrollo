@@ -34,7 +34,7 @@ jobs:
           - name: Morphology, syntax, semantics, pragmatics and integration
             command: npm run verify:runtime-30
           - name: Corpus acquisition, literature validation and evaluation ledger
-            command: npm run test:common-voice-discovery && npm run test:common-voice-spontaneous-discovery && npm run verify:approved-literature-runtime30 && npm run test:runtime30-variant-source-coverage && node --test tests/runtime30-ai-evaluation-ledger.test.mjs && node --test tests/runtime30-common-voice-text-extractor.test.mjs
+            command: npm run test:common-voice-discovery && npm run test:common-voice-spontaneous-discovery && npm run verify:approved-literature-runtime30 && npm run test:runtime30-variant-source-coverage && node --test tests/runtime30-ai-evaluation-ledger.test.mjs && node --test tests/runtime-30-human-validation-intake.test.mjs && node --test tests/runtime30-common-voice-text-extractor.test.mjs
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
