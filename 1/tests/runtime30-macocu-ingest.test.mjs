@@ -27,8 +27,8 @@ function row(languageBase, overrides = {}) {
     uk:"Цей уривок докладно розглядає розвиток оповіді та рішення персонажів у контексті подій. "
   }[languageBase];
   const values = [
-    "https://example."+({tr:"tr",el:"gr",uk:"ua"}[languageBase])+"/story/page",
-    "https://example.com/story/page",
+    "https://www.example."+({tr:"tr",el:"gr",uk:"ua"}[languageBase])+"/story/page",
+    "https://example."+({tr:"tr",el:"gr",uk:"ua"}[languageBase])+"/translation/page",
     languageText.repeat(35),
     "THIS ENGLISH SIDE MUST NEVER BE USED FOR THE TARGET LANGUAGE MODEL.",
     "0.96",
@@ -42,18 +42,18 @@ function row(languageBase, overrides = {}) {
     "2023-01-01",
     "html",
     "html",
-    "false",
-    "false",
+    "good",
+    "neargood",
     "",
     "",
     "abcdef0123456789",
-    "0.94",
+    "92.75",
     "0.96",
     "false",
     "",
-    languageBase+"-orig",
+    "first-orig-second-ht",
     "UNK",
-    "example.com",
+    "example."+({tr:"tr",el:"gr",uk:"ua"}[languageBase]),
     "UNK"
   ];
   for (const [key,value] of Object.entries(overrides)) values[Number(key)] = value;
@@ -132,6 +132,7 @@ test("MaCoCu filter accepts native-original, high-quality, non-PII Turkish/Greek
     const result=evaluateRuntime30MaCoCuRow(row(language),source(language));
     assert.equal(result.accepted,true,language);
     assert.equal(result.domain,"example."+({tr:"tr",el:"gr",uk:"ua"}[language]));
+    assert.equal(result.quality.bifixerRanking,92.75,"Bifixer values are higher-is-better rankings, not [0,1] probabilities");
     assert.equal(result.pairHash,"abcdef0123456789");
     assert.doesNotMatch(result.text,/THIS ENGLISH SIDE MUST NEVER BE USED/u);
   }
@@ -146,15 +147,17 @@ test("MaCoCu rejects personal-information-positive and unknown privacy flags",()
 });
 
 test("MaCoCu rejects boilerplate, machine-origin direction and low-confidence alignments",()=>{
-  assert.equal(evaluateRuntime30MaCoCuRow(row("el",{15:"true"}),source("el")).reason,"boilerplate-or-unknown");
-  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{16:"unknown"}),source("uk")).reason,"boilerplate-or-unknown");
-  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{24:"en-orig"}),source("tr")).reason,"non-native-or-machine-translation-direction");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("el",{15:"short"}),source("el")).reason,"paragraph-quality");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{16:""}),source("uk")).reason,"paragraph-quality");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{24:"second-orig-first-ht"}),source("tr")).reason,"non-native-or-machine-translation-direction");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{24:"first-orig-second-mt"}),source("tr")).reason,"non-native-or-machine-translation-direction");
   assert.equal(evaluateRuntime30MaCoCuRow(row("el",{21:"0.79"}),source("el")).reason,"quality-threshold");
-  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{20:"0.79"}),source("uk")).reason,"quality-threshold");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{20:"not-a-number"}),source("uk")).reason,"quality-threshold");
   assert.equal(evaluateRuntime30MaCoCuRow(row("tr",{4:"0.69"}),source("tr")).reason,"quality-threshold");
 });
 
 test("MaCoCu rejects text outside the target script even when the translation-direction field is native",()=>{
   assert.equal(evaluateRuntime30MaCoCuRow(row("el",{2:"This is English text and not Greek content."}),source("el")).reason,"language-or-length");
+  assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{0:"https://news.example.ua/article",1:"https://news.other.ua/translated",26:"other.ua"}),source("uk")).reason,"cross-domain-alignment");
   assert.equal(evaluateRuntime30MaCoCuRow(row("uk",{2:"Это русский текст без украинского скриптового сигнала."}),source("uk")).reason,"language-or-length");
 });
