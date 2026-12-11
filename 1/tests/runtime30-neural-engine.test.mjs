@@ -479,6 +479,25 @@ test("v4 additive checkpoints remain readable and retain their original legacy s
   assert.deepEqual(ab,ba,"legacy additive scoring must remain reproducible for pre/post baselines");
 });
 
+
+test("v4 checkpoints remain evaluation baselines but cannot be resumed as v5 training weights",()=>{
+  const current=trainRuntime30NeuralModel(docs,options);
+  const legacy={
+    ...current,
+    schema:"runtime30-position-aware-char-context-v4",
+    modelVersion:"0.5.0"
+  };
+  const restored=parseRuntime30NeuralCheckpoint(serializeRuntime30NeuralCheckpoint(legacy));
+  assert.equal(restored.schema,"runtime30-position-aware-char-context-v4");
+  assert.doesNotThrow(()=>evaluateRuntime30NeuralModel(restored,docs));
+  assert.throws(()=>trainRuntime30NeuralModel(docs,{
+    ...options,
+    initialCheckpoint:restored,
+    allowAuthorizedReplayForFullParameterTraining:true
+  }),error=>error?.code==="NEURAL_CHECKPOINT_INCOMPATIBLE" &&
+    error?.incompatibilityFields?.includes("schema"));
+});
+
 test("blocks any source outside the exact caller-supplied allowlist", () => {
   assert.throws(
     () => trainRuntime30NeuralModel([{ ...docs[0], sourceId: "unapproved" }], options),
