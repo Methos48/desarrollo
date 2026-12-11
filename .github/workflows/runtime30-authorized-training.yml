@@ -127,6 +127,7 @@ jobs:
           RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true"
           RUNTIME30_REQUIRE_NEW_LEARNING: "true"
         # Standard automatic pushes retain the 36k recovery budget. A commit explicitly marked RUNTIME30-FULL-RETRAIN-120K performs the owner-requested full three-engine rebuild with the maximum 120k-per-language acquisition budget. Manual dispatch defaults to 120k and a full rebuild.
+        # Do not confuse an ordinary adapter replay with a full retrain: when a learning-rate or trainer change must rebuild model weights, use the explicit RUNTIME30-FULL-RETRAIN-120K push marker. The NO_NEW_LEARNING_APPLIED guard is intentionally fatal when all checkpoint source versions are already represented.
         # Project Gutenberg is validated from its mirrored text header plus the single cached Brazil statute proof; do not scrape human-only item pages.
         # Source acquisition now uses the official Project Gutenberg mirror while the original ebook pages remain the rights proof.
         # RUNTIME30-UNBLOCK-STALE-RUN: supersede the prior runner after updating the retry regression; verify the bounded retry policy and preserve all source/rights/checkpoint gates.
