@@ -147,3 +147,9 @@ La misma función de combinación se usa en entrenamiento, inferencia y evaluaci
 Los checkpoints v4 se pueden leer y puntuar con su fórmula original para conservar una comparación pre-entrenamiento fiel. No se permiten como pesos iniciales de v5: el entrenamiento incremental exige schema exacto y, por tanto, fuerza reconstrucción. El checkpoint v4 anterior solo permanece como baseline de evaluación; nunca se reinterpreta como si hubiera sido entrenado con gates.
 
 **Estado:** corrección de código y pruebas implementada en main; capacidad nueva no aceptada todavía. La compilación, CI de las pruebas nuevas y evaluación independiente del próximo full retrain deben confirmar el resultado. No usar el NLL anterior a v5 como si fuera una medida directa de la nueva arquitectura sin conservar la fórmula v4 al puntuarlo.
+
+### Corrección adicional de SGD para caracteres repetidos — 2026-12-11
+
+La retropropagación v5 acumula ahora todas las contribuciones de las posiciones donde aparece el mismo carácter antes de actualizar su embedding compartido. La compuerta de cada distancia se actualiza por separado usando el embedding anterior a la actualización del ejemplo. Esto evita que el orden del bucle de contexto cambie el gradiente aplicado a un carácter repetido y hace que la actualización corresponda a la suma de derivadas del forward pass.
+
+Se reutilizan buffers acotados por vocabulario y ventana; el trabajo adicional no crea un array por carácter de corpus ni aumenta el límite de ejemplos. Una prueba con una secuencia repetitiva de 16 caracteres comprueba 30 predicciones de entrenamiento (dos épocas), finitud de embeddings y gates, y deltas reales en ambos tensores.
