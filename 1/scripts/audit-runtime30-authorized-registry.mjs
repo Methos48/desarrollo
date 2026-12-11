@@ -28,18 +28,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-09" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-11" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 156 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-09-156" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "e27069eb6b92234b7497dd03137da9bc2c26a1b1" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 159 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-11-159" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "2138ad62dc64ac2dbe792c7944c84641131c75c0" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 156 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 159 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 156 ||
-      AUTHORIZED_SOURCE_IDS.size !== 156 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 159 ||
+      AUTHORIZED_SOURCE_IDS.size !== 159 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -118,6 +118,21 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           !Number.isInteger(source.authorDeathYear)) {
         errors.push(label + " public-domain scan lacks item-specific rights/provenance evidence.");
       }
+    } else if (source?.sourceType === "macocu-parallel-sentence-tsv") {
+      if (source.workLicense !== "CC0-1.0" || source.collectionLicense !== "CC0-1.0" ||
+          source.cc0Verified !== true || source.rightsJurisdiction !== "Worldwide" ||
+          !present(source.sourceRepo) || !present(source.sourceCommit) || !present(source.path) ||
+          !present(source.sourceUrl) || !present(source.licenseProofUrl) ||
+          source.licenseProofUrl !== source.sourceProofUrl || source.licenseProofUrl !== source.rightsProofUrl ||
+          !/^[a-f0-9]{32}$/u.test(source.expectedMd5 ?? "") ||
+          !Number.isSafeInteger(source.expectedEntries) || source.expectedEntries < 100_000 ||
+          !Number.isSafeInteger(source.maxCompressedBytes) || source.maxCompressedBytes < 100_000_000 ||
+          !Number.isSafeInteger(source.maxUncompressedBytes) || source.maxUncompressedBytes < source.maxCompressedBytes ||
+          source.minimumBicleanerAiScore !== 0.85 || source.minimumBifixerScore !== 0.80 ||
+          source.minimumBleualignScore !== 0.70 || source.maximumRecordsPerDomain !== 20 ||
+          !/sentence-level TSV/iu.test(source.sourceScope ?? "")) {
+        errors.push(label + " MaCoCu source lacks pinned CC0 provenance, checksum, bounded stream limits or strict privacy/quality scope.");
+      }
     } else {
       errors.push(label + " uses an unsupported sourceType.");
     }
@@ -131,7 +146,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 156-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 159-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
