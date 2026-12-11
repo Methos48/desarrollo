@@ -33,6 +33,7 @@ const REPOSITORY_ROOT=path.resolve(AREA,"..");
 const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-literature-sources-v1.json");
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 // RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
 const DEFAULT_MAX_CODE_POINTS=24000;
@@ -249,7 +250,7 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
  // after the strict direction, PII, paragraph-quality and domain filters.
  // Quarantine only this exact source/version event; never relax those filters
  // or let another MaCoCu source use SOURCE_TEXT_TOO_SHORT as a bypass.
- if(source.sourceId==="macocu-tr-en-20"&&
+ if(source.sourceId===RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID&&
     source.sourceType==="macocu-parallel-sentence-tsv"&&
     source.languageBase==="tr"&&
     item.languageBase==="tr"&&
