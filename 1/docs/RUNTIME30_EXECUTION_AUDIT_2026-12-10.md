@@ -482,3 +482,35 @@ La evaluación estadística quedó estable en Top-1 (**96,6667 %**) y Top-3 (**1
 El siguiente full retrain reduce la tasa inicial de **0,0025 a 0,00125** (mitad), manteniendo la misma allowlist, el mismo split 126/30, la dimensión 16, el presupuesto neuronal de **900.000 puntos**, la evaluación independiente por idioma y todas las puertas de aceptación. No se relaja el umbral de no-regresión. La reducción es una hipótesis de estabilización, no una mejora declarada.
 
 La metadata del muestreo también quedó corregida: el campo descriptivo ahora informa 900.000 puntos como el presupuesto de reconstrucción completa, en concordancia con `RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET`.
+
+
+## Corrección de adquisición y cancelación de fuentes — 2026-12-11
+
+### Fallo observado en el ciclo #482
+
+La ejecución de entrenamiento [#48763450339](https://github.com/Methos48/desarrollo/actions/runs/48763450339) completó auditoría de autorizaciones, compilación, suites de motores, pruebas de herramientas OCR y ciclo de checkpoint cifrado, pero terminó durante la adquisición. El primer error visible fue `SOURCE_FORMAT_INVALID` en la cabecera TSV del MaCoCu turco. No se ejecutaron los motores estadístico, neuronal ni especialista, no se creó un checkpoint candidato y no se acepta aprendizaje nuevo.
+
+El log también mostraba que una descarga indonesia cancelada por ese primer error heredó el mismo código de error del `AbortSignal.reason`, por lo que parecía una segunda corrupción independiente. Se corrigió el orden de clasificación en `getBytes`: una señal compartida ya abortada se informa como `SOURCE_ACQUISITION_ABORTED` antes de propagar cualquier código `SOURCE_*` recibido como razón de cancelación.
+
+### Corrección del flujo MaCoCu
+
+- El parser ahora consume el flujo TSV completo cuando la cabecera de 28 columnas no coincide, pero no emite ninguna fila al selector. Esto permite comprobar el MD5 de los bytes comprimidos completos sin incorporar datos de un formato no validado.
+- Si la cabecera difiere y el MD5 no coincide con el registro CLARIN fijado, la respuesta se trata como objeto upstream incorrecto: se reintenta la misma URL dentro del límite configurado y, si persiste, la fuente se pone en cuarentena mediante `SOURCE_NETWORK_RETRIES_EXHAUSTED`. No cancela las otras fuentes.
+- Si la cabecera difiere pero el MD5 sí coincide exactamente, la incompatibilidad es real para la versión autorizada y sigue siendo un error fatal `SOURCE_FORMAT_INVALID`.
+- El camino de hash incorrecto después de parsear también reintenta, pero nunca permite que ese contenido entre al selector o al entrenamiento.
+
+La página de registro oficial del MaCoCu turco identifica el fichero sentence-level `MaCoCu-tr-en.sent.txt.gz`, su checksum MD5 `49c056b3f4ffe58ed73607ec2c625d18` y la licencia CC0-No Rights Reserved: https://www.clarin.si/repository/xmlui/handle/11356/1816. Los límites de filtrado de PII, dirección original/humana, calidad y dominios permanecen sin cambios.
+
+### Regresiones añadidas y CI
+
+- `tests/acquire-train-approved-literature-runtime30.test.mjs`: comprueba que una cancelación compartida con razón `SOURCE_FORMAT_INVALID` no se atribuya falsamente a la fuente cancelada.
+- `tests/runtime30-macocu-ingest.test.mjs`: comprueba que una cabecera incorrecta no provoque salida temprana y que el parser consuma todos los bytes antes de que el caller clasifique el checksum.
+- El paso previo al entrenamiento incluye ahora ambas suites de adquisición, además de motores, checkpoints y presupuesto; el entrenamiento no inicia corpus si fallan.
+
+Commits en `main`:
+- `2741215238de4fc250139e52a5284cb1df9735f1` — clasificación correcta de cancelación compartida.
+- `f49c8983a6b07511a133e65fa0714b572674e9b5` — retry/quarantine por checksum MaCoCu.
+- `7b33c0be856d4d607248637e5a4bde86c7fd0ccc` — prueba de no propagación del error hermano.
+- `f5a7d9be80797e1b6b528d628bd19956814f53d1` — prueba de consumo completo ante cabecera incorrecta.
+
+**Resultado de capacidad:** cero aprendizaje nuevo aceptado en #482; todas las correcciones anteriores a la ejecución de motores son correcciones de adquisición/fiabilidad, no del modelo. La revalidación CI del HEAD y el siguiente ciclo completo de adquisición/entrenamiento son los gates pendientes.
