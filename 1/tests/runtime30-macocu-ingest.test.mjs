@@ -6,7 +6,10 @@ import {
   parseRuntime30MaCoCuTsvRecords,
   evaluateRuntime30MaCoCuRow,
   verifyRuntime30MaCoCuRightsProof,
-  RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS
+  RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
+  RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,
+  RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
+  resolveRuntime30MaCoCuQuarantineLimit
 } from "../scripts/runtime30-macocu-ingest.mjs";
 
 const columns = [
@@ -282,6 +285,51 @@ test("MaCoCu rejects more than 100 combined wrong-width rows regardless of devia
   await assert.rejects(async()=>{
     for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]))) {}
   },{code:"SOURCE_FORMAT_INVALID"});
+});
+test("MaCoCu quarantine ceiling scales only with the exact pinned row count and stays hard-bounded",()=>{
+  assert.equal(RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO,0.001);
+  assert.equal(RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,5000);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(100000),100);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(1646739),1646);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(3583974),3583);
+  assert.equal(resolveRuntime30MaCoCuQuarantineLimit(6406287),5000);
+  assert.throws(()=>resolveRuntime30MaCoCuQuarantineLimit(99999),{code:"SOURCE_ARGUMENT_INVALID"});
+  assert.throws(()=>resolveRuntime30MaCoCuQuarantineLimit(Number.MAX_SAFE_INTEGER+1),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("MaCoCu keeps valid rows when isolated malformed rows exceed the old fixed cap but stay below the pinned-ratio ceiling",async()=>{
+  const intact=row("tr");
+  const malformed=Array.from({length:101},(_,index)=>index%2===0?row("tr").slice(0,22):[...row("tr"),"unmapped-extra-field"]);
+  const payload=Buffer.from(tsv([intact,...malformed,intact]),"utf8");
+  const ceiling=resolveRuntime30MaCoCuQuarantineLimit(1646739);
+  const accepted=[];
+  const quarantines=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
+    maxQuarantinedRows:ceiling,
+    onMalformedRow:detail=>quarantines.push(detail)
+  }))accepted.push(record);
+  assert.equal(ceiling,1646);
+  assert.equal(quarantines.length,101);
+  assert.equal(quarantines.at(-1).quarantinedRows,101);
+  assert.equal(accepted.length,2);
+  assert.ok(accepted.every(record=>record.length===28));
+  assert.equal(accepted[0][2],intact[2]);
+  assert.equal(accepted[1][2],intact[2]);
+});
+
+test("MaCoCu rejects malformed rows above the explicit per-source quarantine ceiling",async()=>{
+  const malformed=Array.from({length:101},()=>row("tr").slice(0,22));
+  const payload=Buffer.from(tsv(malformed),"utf8");
+  await assert.rejects(async()=>{
+    for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
+      maxQuarantinedRows:100
+    })){}
+  },{code:"SOURCE_FORMAT_INVALID"});
+  await assert.rejects(async()=>{
+    for await(const _record of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{
+      maxQuarantinedRows:RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT+1
+    })){}
+  },{code:"SOURCE_ARGUMENT_INVALID"});
 });
 test("MaCoCu parser drains the stream, quarantines wrong-width rows and emits only intact rows",async()=>{
   const intact=row("tr");

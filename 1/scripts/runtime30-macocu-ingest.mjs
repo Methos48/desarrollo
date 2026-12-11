@@ -19,8 +19,24 @@ const MIN_BICLEANER_AI = 0.85;
 const MIN_BLEUALIGN = 0.70;
 const MAX_RECORD_CHARS = 1_000_000;
 const MIN_ACCEPTED_SAMPLE_CODE_POINTS = 6_000;
-// Quarantine bounded wrong-width data rows; only exact 28-column rows may be selected.
+// Every malformed row is excluded. The per-file ceiling scales only from the exact
+// owner-pinned upstream row count, with a 0.1% ratio and a hard cap of 5,000.
 export const RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS = 100;
+export const RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO = 0.001;
+export const RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT = 5_000;
+
+export function resolveRuntime30MaCoCuQuarantineLimit(expectedEntries) {
+  if (!Number.isSafeInteger(expectedEntries) || expectedEntries < 100_000) {
+    fail("MaCoCu expectedEntries must be the exact owner-pinned count of at least 100,000 rows.", "SOURCE_ARGUMENT_INVALID");
+  }
+  return Math.min(
+    RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT,
+    Math.max(
+      RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS,
+      Math.floor(expectedEntries * RUNTIME30_MACOCU_MAX_QUARANTINE_RATIO)
+    )
+  );
+}
 
 function fail(message, code) {
   throw Object.assign(new Error(message), { code });
@@ -114,10 +130,15 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
     fail("MaCoCu parser requires an async-readable byte stream.", "SOURCE_ARGUMENT_INVALID");
   }
   if (!options || typeof options !== "object" || Array.isArray(options) ||
-      (options.onMalformedRow !== undefined && typeof options.onMalformedRow !== "function")) {
-    fail("MaCoCu parser options must contain only an optional malformed-row observer.", "SOURCE_ARGUMENT_INVALID");
+      (options.onMalformedRow !== undefined && typeof options.onMalformedRow !== "function") ||
+      (options.maxQuarantinedRows !== undefined &&
+        (!Number.isSafeInteger(options.maxQuarantinedRows) ||
+         options.maxQuarantinedRows < 1 ||
+         options.maxQuarantinedRows > RUNTIME30_MACOCU_HARD_QUARANTINE_LIMIT))) {
+    fail("MaCoCu parser options require a valid optional observer and a quarantine limit no greater than the hard ceiling.", "SOURCE_ARGUMENT_INVALID");
   }
   const onMalformedRow = options.onMalformedRow;
+  const maxQuarantinedRows = options.maxQuarantinedRows ?? RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let field = "";
   let row = [];
@@ -180,8 +201,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
         } catch {
           // Progress observers cannot change corpus acceptance.
         }
-        if (malformedRowsQuarantined > RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS) {
-          markInvalid("MaCoCu TSV exceeded the maximum of " + RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS + " quarantined wrong-width data rows.");
+        if (malformedRowsQuarantined > maxQuarantinedRows) {
+          markInvalid("MaCoCu TSV exceeded the maximum of " + maxQuarantinedRows + " quarantined wrong-width data rows.");
         }
       } else if (!discardRecords) {
         totalRecords++;
@@ -537,6 +558,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
   const requestTimeoutMs = deps.requestTimeoutMs ?? 900_000;
   const maxCompressedBytes = source.maxCompressedBytes;
   const maxUncompressedBytes = source.maxUncompressedBytes;
+  const maximumQuarantinedRows = resolveRuntime30MaCoCuQuarantineLimit(source.expectedEntries);
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3 ||
       !Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 10_000 || requestTimeoutMs > 900_000 ||
       !Number.isSafeInteger(maxCompressedBytes) || maxCompressedBytes < 1 ||
@@ -622,6 +644,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
       });
       try {
         for await (const row of parseRuntime30MaCoCuTsvRecords(decompressedMeter, {
+          maxQuarantinedRows:maximumQuarantinedRows,
           onMalformedRow: detail => {
             malformedRowsQuarantined = detail.quarantinedRows;
             deps.onProgress?.(Object.freeze({
@@ -631,7 +654,7 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
               observedColumns:detail.observedColumns,
               expectedColumns:detail.expectedColumns,
               quarantinedRows:detail.quarantinedRows,
-              maximumQuarantinedRows:RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS
+              maximumQuarantinedRows
             }));
           }
         })) selector.observe(row);
