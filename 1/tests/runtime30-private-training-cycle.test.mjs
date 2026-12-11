@@ -13,6 +13,7 @@ import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scrip
 
 const parameterDelta = changedParameterCount => ({
   status: changedParameterCount > 0 ? "changed" : "unchanged",
+  parameterCount: Math.max(30,changedParameterCount),
   changedParameterCount,
   perLanguage: RUNTIME30_BASE_LANGUAGE_TAGS.map((languageTag,index)=>({
     languageTag,changedParameterCount:index===0?changedParameterCount:0
@@ -79,12 +80,12 @@ test("a required training cycle accepts only exact parameter deltas, never proce
     neuralParameterDelta:parameterDelta(0)
   };
   assert.throws(()=>assertRuntime30NewLearningApplied(retainedExamplesWithoutParameterChanges,true),
-    {code:"ENGINE_PARAMETER_DELTA_MISSING"});
+    {code:"NO_NEW_LEARNING_APPLIED"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,
     engineTrainingExecuted:{statistical:true,neural:false,specialist:false},
     statisticalParameterDelta:parameterDelta(0)
-  },true),{code:"ENGINE_PARAMETER_DELTA_MISSING"});
+  },true),{code:"NO_NEW_LEARNING_APPLIED"});
   assert.throws(()=>assertRuntime30NewLearningApplied({
     ...valid,
     engineTrainingExecuted:{statistical:false,neural:false,specialist:false}
@@ -107,6 +108,15 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
     specialistParameterDelta:parameterDelta(3)
   };
   assert.equal(assertRuntime30NewLearningApplied(valid,true),true);
+  const statisticalNoOpWithNeuralAndSpecialistChanges={
+    ...valid,
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+    statisticalParameterDelta:parameterDelta(0),
+    neuralParameterDelta:parameterDelta(12),
+    specialistParameterDelta:parameterDelta(9)
+  };
+  assert.equal(assertRuntime30NewLearningApplied(statisticalNoOpWithNeuralAndSpecialistChanges,true),true,
+    "a deterministic statistical no-op must not discard verifiable neural and specialist parameter updates");
   const adapterReplay={
     trainingExecuted:true,
     worksTrainedThisCycle:30,
