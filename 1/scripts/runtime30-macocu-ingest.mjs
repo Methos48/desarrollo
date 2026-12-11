@@ -41,6 +41,27 @@ function finiteScore(value) {
   const number = Number(String(value ?? "").trim());
   return Number.isFinite(number) && number >= 0 && number <= 1 ? number : null;
 }
+function finiteBifixerRanking(value) {
+  const number = Number(String(value ?? "").trim());
+  return Number.isFinite(number) && number > 0 && number <= 1_000_000 ? number : null;
+}
+const ACCEPTED_PARAGRAPH_QUALITY = new Set(["good","neargood"]);
+const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
+  "co.uk","org.uk","gov.uk","ac.uk","com.au","net.au","org.au","edu.au",
+  "co.nz","com.tr","net.tr","org.tr","gov.tr","edu.tr","k12.tr",
+  "com.ua","net.ua","org.ua","gov.ua","edu.ua","com.gr","net.gr","org.gr"
+]);
+function siteKeyFromHost(hostname) {
+  const labels=String(hostname??"").toLowerCase().replace(/\\.$/u,"").replace(/^www\\./u,"").split(".").filter(Boolean);
+  if(labels.length<2)return "";
+  const suffix=labels.slice(-2).join(".");
+  const take= MULTI_LABEL_PUBLIC_SUFFIXES.has(suffix)?3:2;
+  return labels.slice(-take).join(".");
+}
+function siteKeyFromUrl(value) {
+  try{return siteKeyFromHost(new URL(String(value)).hostname);}
+  catch{return "";}
+}
 function countCodePoints(value) {
   let count = 0;
   for (const _character of value) count++;
@@ -234,15 +255,24 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
   const language = source?.languageBase;
   if (!["tr","el","uk"].includes(language)) return Object.freeze({ accepted:false, reason:"language-policy" });
   if (!isFalseFlag(row[22])) return Object.freeze({ accepted:false, reason:"personal-information-or-unknown" });
-  if (!isFalseFlag(row[15]) || !isFalseFlag(row[16])) return Object.freeze({ accepted:false, reason:"boilerplate-or-unknown" });
-  if (String(row[24] ?? "").trim().toLowerCase() !== language + "-orig") {
+  const sourceParagraphQuality=String(row[15]??"").trim().toLowerCase();
+  const targetParagraphQuality=String(row[16]??"").trim().toLowerCase();
+  if (!ACCEPTED_PARAGRAPH_QUALITY.has(sourceParagraphQuality) ||
+      !ACCEPTED_PARAGRAPH_QUALITY.has(targetParagraphQuality)) {
+    return Object.freeze({ accepted:false, reason:"paragraph-quality" });
+  }
+  // MaCoCu direction labels describe which side is original and whether the
+  // opposite side was human- or machine-translated. The registered corpora
+  // store the target language in src_text and English in trg_text, so only
+  // source-original / target-human-translation pairs are retained.
+  if (String(row[24]??"").trim().toLowerCase() !== "first-orig-second-ht") {
     return Object.freeze({ accepted:false, reason:"non-native-or-machine-translation-direction" });
   }
   const bleualign = finiteScore(row[4]);
-  const bifixer = finiteScore(row[20]);
+  const bifixerRanking = finiteBifixerRanking(row[20]);
   const bicleaner = finiteScore(row[21]);
   if (bleualign === null || bleualign < MIN_BLEUALIGN ||
-      bifixer === null || bifixer < MIN_BIFIXER ||
+      bifixerRanking === null ||
       bicleaner === null || bicleaner < MIN_BICLEANER_AI) {
     return Object.freeze({ accepted:false, reason:"quality-threshold" });
   }
@@ -254,18 +284,21 @@ export function evaluateRuntime30MaCoCuRow(row, source) {
   if (!/^[a-f0-9]{16,128}$/iu.test(pairHash)) {
     return Object.freeze({ accepted:false, reason:"missing-pair-hash" });
   }
-  let domain;
-  try { domain = new URL(String(row[0] ?? "")).hostname.toLowerCase(); }
-  catch { return Object.freeze({ accepted:false, reason:"source-domain-invalid" }); }
-  if (!domain || domain === "localhost" || !domain.includes(".")) {
+  const sourceSite=siteKeyFromUrl(row[0]);
+  const targetSite=siteKeyFromUrl(row[1]);
+  const englishDomain=siteKeyFromHost(row[26]);
+  if (!sourceSite || !targetSite || !englishDomain) {
     return Object.freeze({ accepted:false, reason:"source-domain-invalid" });
+  }
+  if (sourceSite !== targetSite || targetSite !== englishDomain) {
+    return Object.freeze({ accepted:false, reason:"cross-domain-alignment" });
   }
   return Object.freeze({
     accepted:true,
     text,
     pairHash,
-    domain,
-    quality:Object.freeze({ bleualign, bifixer, bicleaner })
+    domain:targetSite,
+    quality:Object.freeze({ bleualign, bifixerRanking, bicleaner, sourceParagraphQuality, targetParagraphQuality })
   });
 }
 
@@ -306,8 +339,12 @@ function sampleMacocuTextEvenly(value, maximum) {
 
 function createSampleSelector(source, maxSampleCodePoints) {
   const maximumRecords = 10_000;
+  const maximumCandidateRows = 50_000;
   const reservoir = [];
+  const selectedByHash = new Map();
   const random = createDeterministicRandom(source.sourceId + "|" + source.expectedMd5);
+  const stride = Math.max(1, Math.ceil(source.expectedEntries / maximumCandidateRows));
+  const hashOffset = fnv1a32(source.sourceId + "|" + source.expectedMd5) % stride;
   let eligibleRecords = 0;
   let selectedReservoirReplacements = 0;
   const seenHashes = new Set();
@@ -316,28 +353,42 @@ function createSampleSelector(source, maxSampleCodePoints) {
   let rejectedByReason = Object.create(null);
 
   const sampleCodePointLimit = Math.min(500_000, Math.max(12_000, Math.floor(maxSampleCodePoints * 4)));
-  const stride = Math.max(1, Math.ceil(source.expectedEntries / 10_000));
   let sourceRows = 0;
   let sampledCandidateRows = 0;
 
   const observe = row => {
     sourceRows++;
-    if ((sourceRows - 1) % stride !== 0) return;
+    const rowHash=String(row?.[19]??"").trim();
+    if (!/^[a-f0-9]{16,128}$/iu.test(rowHash)) return;
+    if (fnv1a32(rowHash) % stride !== hashOffset) return;
     sampledCandidateRows++;
     const result = evaluateRuntime30MaCoCuRow(row, source);
     if (!result.accepted) {
       rejectedByReason[result.reason] = (rejectedByReason[result.reason] ?? 0) + 1;
       return;
     }
+    const existingIndex=selectedByHash.get(result.pairHash);
+    if(existingIndex!==undefined){
+      const previous=reservoir[existingIndex];
+      if(result.quality.bifixerRanking>previous.bifixerRanking){
+        reservoir[existingIndex]={...result};
+      }
+      return;
+    }
     eligibleRecords++;
-    const candidate = { text:result.text, pairHash:result.pairHash, domain:result.domain };
+    const candidate = { ...result };
     if (reservoir.length < maximumRecords) {
+      const index=reservoir.length;
       reservoir.push(candidate);
+      selectedByHash.set(candidate.pairHash,index);
       return;
     }
     const replacementIndex = Math.floor(random() * eligibleRecords);
     if (replacementIndex < maximumRecords) {
+      const removed=reservoir[replacementIndex];
+      selectedByHash.delete(removed.pairHash);
       reservoir[replacementIndex] = candidate;
+      selectedByHash.set(candidate.pairHash,replacementIndex);
       selectedReservoirReplacements++;
     }
   };
