@@ -146,7 +146,8 @@ test("permits explicit exact-source replay only for frozen-shared-tensor languag
   allowAuthorizedReplayForAdapterCalibration:true
  });
  assert.deepEqual(calibrated.sourceIds,baseline.sourceIds,"replay must not duplicate source provenance");
- assert.equal(calibrated.training.examples,baseline.training.examples*2);
+ assert.equal(calibrated.training.examples,baseline.training.examples,
+   "replaying already recorded sources must not inflate the unique-example ledger");
  assert.deepEqual(calibrated.embeddings,baseline.embeddings);
  assert.deepEqual(calibrated.positionEmbeddings,baseline.positionEmbeddings);
  assert.deepEqual(calibrated.outputWeights,baseline.outputWeights);
@@ -166,6 +167,8 @@ test("permits explicit exact-source replay only for frozen-shared-tensor languag
  assert.deepEqual(mixed.positionEmbeddings,baseline.positionEmbeddings);
  assert.deepEqual(mixed.outputWeights,baseline.outputWeights);
  assert.deepEqual(mixed.outputBias,baseline.outputBias);
+  assert.equal(mixed.training.examples,baseline.training.examples+Array.from("new approved work").length-1,
+   "a mixed replay counts only examples from newly introduced source IDs");
 });
 
 test("permits exact full-parameter source replay for epoch selection without duplicating the training ledger",()=>{

@@ -237,11 +237,14 @@ export function trainRuntime30NeuralModel(
   // Store token IDs in 16-bit typed arrays: the vocabulary is capped at 8192, so every
   // token fits safely while avoiding the much larger boxed-number arrays created by
   // Array.from for every training document. Each document remains a separate sequence.
-  const sequences=documents.map(document=>({language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
+  const sequences=documents.map(document=>({sourceId:document.sourceId,language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
   const exampleCount=sequences.reduce((sum,sequence)=>sum+Math.max(0,sequence.points.length-1),0);
-  // Exact full-parameter epoch replay processes the same examples again but
-  // must not inflate the unique-example ledger or source provenance.
-  const cumulativeExampleCount=(previous?.training.examples??0)+(fullParameterTrainingReplay?0:exampleCount);
+  // Count only examples from source IDs not already recorded in the baseline.
+  // Full-parameter and adapter-calibration replays may process approved text
+  // again, but replay does not create new unique source examples.
+  const newSourceExampleCount=sequences.reduce((sum,sequence)=>sum+
+    (previousSourceIds.has(sequence.sourceId)?0:Math.max(0,sequence.points.length-1)),0);
+  const cumulativeExampleCount=(previous?.training.examples??0)+newSourceExampleCount;
   if(exampleCount<1||cumulativeExampleCount>MAX_TRAINING_EXAMPLES)throw new Error("Cumulative training examples must be between 1 and "+MAX_TRAINING_EXAMPLES+".");
   const vocabSize=vocabulary.length;
   if(previous){
