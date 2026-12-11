@@ -7,7 +7,7 @@
 
 ## Objetivo
 
-Cada caso que pretenda convertirse en evidencia gold debe indicar su idioma, dimensión y escenario exactos. El intake distingue cinco clases: `ordinary`, `negative`, `ambiguous`, `adversarial` y `abstention`. La cobertura informa por separado las 300 celdas idioma-dimensión y las 150 celdas idioma-escenario.
+Cada caso que pretenda convertirse en evidencia gold debe indicar su idioma, dimensión y escenario exactos. El intake distingue cinco clases: `ordinary`, `negative`, `ambiguous`, `adversarial` y `abstention`. La cobertura informa las 300 celdas idioma-dimensión y las 150 celdas idioma-escenario. Además, el campo scenarioDimensionCoverageMatrix registra el cruce completo de 1.500 celdas (30 idiomas × 10 dimensiones × 5 escenarios), incluso cuando una celda todavía no tiene casos; así, los casos ambiguos de semántica no se confunden con los casos ordinarios de sintaxis.
 
 ## Compatibilidad
 
@@ -38,3 +38,8 @@ node --test tests/runtime-30-human-validation-intake.test.mjs
 ## CI
 
 El workflow `.github/workflows/runtime30.yml` ejecuta `tests/runtime-30-human-validation-intake.test.mjs` en el job de adquisición y ledger. La presencia del comando en el workflow no sustituye el resultado: la aceptación requiere que el run correspondiente termine con éxito.
+
+
+## Matriz cruzada de auditoría
+
+El kit y el informe incluyen `scenarioDimensionCoverageMatrix`. Cada fila identifica exactamente idioma, dimensión y escenario, con conteos de casos, consenso, revisiones pendientes y discrepancias. La matriz tiene 1.500 filas fijas. Su presencia solo demuestra trazabilidad y cobertura del proceso; no demuestra que existan 1.500 conjuntos gold ni que el sistema tenga precisión en esos cruces.

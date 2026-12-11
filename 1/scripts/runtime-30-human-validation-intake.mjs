@@ -52,7 +52,15 @@ export function buildRuntime30HumanValidationKit(input){
  const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
  const coverageMatrix=RUNTIME30_HUMAN_REVIEW_LANGUAGES.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_DIMENSIONS.map(dimension=>({languageTag,dimension,caseCount:cases.filter(x=>x.languageTag===languageTag&&x.dimension===dimension).length}))); 
  const scenarioCoverageMatrix=RUNTIME30_HUMAN_REVIEW_LANGUAGES.flatMap(languageTag=>RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({languageTag,scenario,caseCount:cases.filter(x=>x.languageTag===languageTag&&x.scenario===scenario).length})));
- return Object.freeze({schemaVersion:"1.0.0",languageCount:30,dimensionCount:RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,scenarioCount:RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,caseCount:cases.length,requiredIndependentReviews:cases.length*2,requiredAdjudications:cases.length,humanValidationStatus:"pending-external-review",reviewerTemplate:Object.freeze(reviewerTemplate),adjudicationTemplate:Object.freeze(adjudicationTemplate),coverageMatrix:Object.freeze(coverageMatrix),scenarioCoverageMatrix:Object.freeze(scenarioCoverageMatrix)});
+ const scenarioDimensionCoverageMatrix=RUNTIME30_HUMAN_REVIEW_LANGUAGES.flatMap(languageTag=>
+  RUNTIME30_HUMAN_REVIEW_DIMENSIONS.flatMap(dimension=>
+   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>({
+    languageTag,dimension,scenario,
+    caseCount:cases.filter(x=>x.languageTag===languageTag&&x.dimension===dimension&&x.scenario===scenario).length
+   }))
+  )
+ );
+ return Object.freeze({schemaVersion:"1.0.0",languageCount:30,dimensionCount:RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,scenarioCount:RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,caseCount:cases.length,requiredIndependentReviews:cases.length*2,requiredAdjudications:cases.length,humanValidationStatus:"pending-external-review",reviewerTemplate:Object.freeze(reviewerTemplate),adjudicationTemplate:Object.freeze(adjudicationTemplate),coverageMatrix:Object.freeze(coverageMatrix),scenarioCoverageMatrix:Object.freeze(scenarioCoverageMatrix),scenarioDimensionCoverageMatrix:Object.freeze(scenarioDimensionCoverageMatrix)});
 }
 export function auditRuntime30HumanValidation(input){
  const cases=parse(input?.casesText,"cases").map(validCase),reviews=parse(input?.reviewsText??"","reviews").map(validReview),adjudications=parse(input?.adjudicationsText??"","adjudications").map(validAdjudication);
@@ -78,8 +86,21 @@ export function auditRuntime30HumanValidation(input){
   const subset=rows.filter(x=>x.languageTag===languageTag&&x.scenario===scenario);
   return {languageTag,scenario,caseCount:subset.length,reviewConsensusCount:subset.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,awaitingTwoReviewsCount:subset.filter(x=>x.status==="awaiting-two-independent-reviews").length,awaitingAdjudicationCount:subset.filter(x=>x.status==="awaiting-independent-adjudication").length,correctionOrDisagreementCount:subset.filter(x=>x.status==="review-requires-correction-or-adjudication").length};
  }));
- const consensus=rows.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,ready=coverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length,scenarioReady=scenarioCoverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length;
- return Object.freeze({schemaVersion:"1.0.0",status:"audited-process-evidence",languageCount:30,dimensionCount:RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,scenarioCount:RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,caseCount:rows.length,reviewRecords:reviews.length,adjudicationRecords:adjudications.length,reviewConsensusAwaitingExternalAuthentication:consensus,dimensionsMeetingMinimum50ReviewedCases:ready,scenariosMeetingMinimum50ReviewedCases:scenarioReady,coverageMatrix:Object.freeze(coverageMatrix),scenarioCoverageMatrix:Object.freeze(scenarioCoverageMatrix),cases:Object.freeze(rows),speakerValidation:Object.freeze({status:"not-certified",reason:"identity and competence evidence require independent external authentication",evidenceReferencesAudited:false,nativeSpeakerStatusAuthenticated:false,minimumCasesPerLanguageDimension:50,languageDimensionsAtMinimum:ready,totalLanguageDimensions:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length*RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,minimumCasesPerLanguageScenario:50,languageScenariosAtMinimum:scenarioReady,totalLanguageScenarios:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length*RUNTIME30_HUMAN_REVIEW_SCENARIOS.length}),acceptance:Object.freeze({accreditedLanguages:0,accreditedDimensions:0,goldPackagesReleased:0,reason:"the intake cannot authenticate identities, credentials or native-speaker competence"})});
+
+ const scenarioDimensionCoverageMatrix=RUNTIME30_HUMAN_REVIEW_LANGUAGES.flatMap(languageTag=>
+  RUNTIME30_HUMAN_REVIEW_DIMENSIONS.flatMap(dimension=>
+   RUNTIME30_HUMAN_REVIEW_SCENARIOS.map(scenario=>{
+    const subset=rows.filter(x=>x.languageTag===languageTag&&x.dimension===dimension&&x.scenario===scenario);
+    return {languageTag,dimension,scenario,caseCount:subset.length,
+     reviewConsensusCount:subset.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,
+     awaitingTwoReviewsCount:subset.filter(x=>x.status==="awaiting-two-independent-reviews").length,
+     awaitingAdjudicationCount:subset.filter(x=>x.status==="awaiting-independent-adjudication").length,
+     correctionOrDisagreementCount:subset.filter(x=>x.status==="review-requires-correction-or-adjudication").length};
+   })
+  )
+ );
+ const consensus=rows.filter(x=>x.status==="review-consensus-awaiting-external-authentication").length,ready=coverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length,scenarioReady=scenarioCoverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length,scenarioDimensionReady=scenarioDimensionCoverageMatrix.filter(x=>x.caseCount>=50&&x.reviewConsensusCount>=50).length;
+ return Object.freeze({schemaVersion:"1.0.0",status:"audited-process-evidence",languageCount:30,dimensionCount:RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,scenarioCount:RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,caseCount:rows.length,reviewRecords:reviews.length,adjudicationRecords:adjudications.length,reviewConsensusAwaitingExternalAuthentication:consensus,dimensionsMeetingMinimum50ReviewedCases:ready,scenariosMeetingMinimum50ReviewedCases:scenarioReady,scenarioDimensionsMeetingMinimum50ReviewedCases:scenarioDimensionReady,coverageMatrix:Object.freeze(coverageMatrix),scenarioCoverageMatrix:Object.freeze(scenarioCoverageMatrix),scenarioDimensionCoverageMatrix:Object.freeze(scenarioDimensionCoverageMatrix),cases:Object.freeze(rows),speakerValidation:Object.freeze({status:"not-certified",reason:"identity and competence evidence require independent external authentication",evidenceReferencesAudited:false,nativeSpeakerStatusAuthenticated:false,minimumCasesPerLanguageDimension:50,languageDimensionsAtMinimum:ready,totalLanguageDimensions:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length*RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length,minimumCasesPerLanguageScenario:50,languageScenariosAtMinimum:scenarioReady,totalLanguageScenarios:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length*RUNTIME30_HUMAN_REVIEW_SCENARIOS.length,minimumCasesPerLanguageDimensionScenario:50,languageDimensionScenariosAtMinimum:scenarioDimensionReady,totalLanguageDimensionScenarios:RUNTIME30_HUMAN_REVIEW_LANGUAGES.length*RUNTIME30_HUMAN_REVIEW_DIMENSIONS.length*RUNTIME30_HUMAN_REVIEW_SCENARIOS.length}),acceptance:Object.freeze({accreditedLanguages:0,accreditedDimensions:0,goldPackagesReleased:0,reason:"the intake cannot authenticate identities, credentials or native-speaker competence"})});
 }
 async function main(){
  const args=new Map();for(const a of process.argv.slice(2)){const m=/^--(cases|reviews|adjudications|output)=(.*)$/u.exec(a);if(!m||args.has(m[1]))throw Error("invalid arg "+a);args.set(m[1],m[2]);}
