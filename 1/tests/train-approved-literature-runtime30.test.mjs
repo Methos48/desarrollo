@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,compareRuntime30PerLanguageMetrics} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -915,6 +915,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   onProgress:event=>forcedProgress.push(event)
  });
  assert.equal(forced.status,"trained-and-runtime-verified");
+ assert.equal(forced.neuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
+ assert.equal(RUNTIME30_NEURAL_MAX_VOCABULARY,8192);
  assert.equal(forced.neuralFullCorpusRebuild,true);
  assert.equal(forced.neuralReplayCompatibleBaseline,false,
   "a full rebuild must not replay or resume the previous neural weights");
@@ -939,9 +941,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(forcedNeuralCompleted,"full neural rebuild must emit a completed training event");
  assert.equal(forcedNeuralCompleted.trainingMode,"full-corpus-rebuild-from-approved-sources");
  assert.equal(forcedNeuralCompleted.incrementalUpdateScope,"all-parameters");
+ assert.equal(forcedNeuralCompleted.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
+ assert.equal(forcedNeuralCompleted.vocabularyLimit,RUNTIME30_NEURAL_MAX_VOCABULARY);
+ assert.ok(forcedNeuralCompleted.vocabularySize<=RUNTIME30_NEURAL_MAX_VOCABULARY);
  assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.equal(forcedNeuralCompleted.adapterLearningRateScale,1);
  const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
+ assert.equal(forcedNeuralStarted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
  assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.equal(forcedNeuralStarted?.adapterLearningRateScale,1);
  assert.equal(forcedNeuralStarted?.effectiveLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
@@ -953,8 +959,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "a full rebuild must not announce an adapter-only checkpoint resume");
 });
 
-test("full neural rebuild uses the next controlled half-rate trial after the 0.0025 NLL regression",()=>{
+test("controlled full neural rebuild uses 16 dimensions and an 8192-entry vocabulary",()=>{
  assert.equal(RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,0.00125);
+ assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,16);
+ assert.equal(RUNTIME30_NEURAL_MAX_VOCABULARY,8192);
 });
 
 test("adapter-only recovery increases the step after the half-rate replay retained no adapters",()=>{

@@ -1,0 +1,28 @@
+# RUNTIME-30 — ensayo de reconstrucción de capacidad neuronal 16D / vocabulario 8.192
+
+**Fecha:** 11-12-2026  
+**Activación:** commit marcado `RUNTIME30-FULL-RETRAIN-120K`.
+
+## Motivo
+
+Los ciclos de adquisición de los commits `0234af4f` y `080938cc` validaron las 156 fuentes autorizadas y particionaron 126 obras de entrenamiento y 30 obras completas de holdout, con cobertura de 30 idiomas y cero solapamiento. No produjeron aprendizaje nuevo: el checkpoint ya contenía las mismas versiones de fuentes y los tres motores fueron reutilizados. La guarda `NO_NEW_LEARNING_APPLIED` rechazó correctamente esos ciclos.
+
+El replay adaptador a escala 0,5 modificó internamente candidatos, pero ninguno de los 30 adaptadores superó simultáneamente los umbrales de NLL y Top-1; los 30 fueron revertidos. Los criterios no se relajarán.
+
+## Ensayo siguiente
+
+Se ejecutará una reconstrucción completa, sin inicializar los pesos con los modelos anteriores:
+
+- modelo neuronal inicializado desde cero con dimensión de embedding **16**;
+- límite de vocabulario neuronal **8.192**;
+- tasa inicial **0,00125**, tres épocas controladas y presupuesto de adquisición de hasta **120.000 puntos de código por idioma**;
+- reconstrucción de los motores estadístico, neuronal y especialista de nueve capas;
+- solo fuentes CC0/dominio público exactas de la allowlist vigente;
+- 30 obras completas independientes reservadas para evaluación, sin compartirlas con los 126 documentos de entrenamiento;
+- el checkpoint neuronal anterior se conserva exclusivamente como baseline de evaluación pre/post, no como pesos iniciales.
+
+## Aceptación
+
+No se acepta por terminar épocas ni por procesar ejemplos. El nuevo checkpoint solo puede persistirse si los deltas exactos demuestran cambios reales, las evaluaciones independientes cubren los 30 idiomas con cero solapamientos, no hay regresiones pareadas y se superan las pruebas de compilación, integración, cifrado y restauración.
+
+Si un idioma empeora en alguna métrica pareada requerida, el candidato completo se rechaza. El checkpoint anterior sigue siendo el estado operativo. Este documento describe el experimento previsto; no afirma que ya se haya ejecutado ni que haya mejorado la capacidad.

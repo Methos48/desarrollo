@@ -93,10 +93,16 @@ export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBud
 // equal language budgets and then distributes each language's share across its
 // source works and contiguous blocks. Complete-work holdouts remain disjoint.
 // This is still next-codepoint prediction, not semantic-comprehension certification.
-const NEURAL_MAX_VOCABULARY=8192;
+export const RUNTIME30_NEURAL_MAX_VOCABULARY=8192;
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
+// Controlled capacity rebuild, triggered by RUNTIME30-FULL-RETRAIN-120K:
+// start fresh neural and statistical/specialist parameters from the current exact
+// 126-work training partition; use 16-dimensional embeddings and an 8,192-entry
+// vocabulary. Keep the compatible prior neural checkpoint only for pre/post
+// comparison. The 30 complete-work holdouts and all per-language no-regression
+// gates remain unchanged; no candidate is persisted unless those gates pass.
 // Controlled adapter replay on 2026-12-11 at scale 0.5 executed three added epochs,
 // but none of the 30 adapters met BOTH unchanged internal gates (NLL improvement >= 0.05
 // and Top-1 improvement >= 0.01); every candidate was rolled back. The next isolated
@@ -1231,8 +1237,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }else{
   fail("No new neural documents or reusable neural checkpoint are available.","NEURAL_TRAINING_EMPTY");
  }
- const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??NEURAL_MAX_VOCABULARY;
- const neuralComputeScale=NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
+ const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??RUNTIME30_NEURAL_MAX_VOCABULARY;
+ const neuralComputeScale=RUNTIME30_NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
  const neuralInitialBudget=Math.max(1_200,Math.floor(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET*neuralComputeScale));
  const neuralCodePointBudget=previousNeuralCheckpoint
   ?Math.min(NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples,neuralInitialBudget)
