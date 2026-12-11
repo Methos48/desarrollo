@@ -140,10 +140,14 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
     finishField();
     if (!headerSeen) {
       headerSeen = true;
-      headerMatches = row.length === MACOCU_COLUMNS.length &&
-        row.every((value, index) => value === MACOCU_COLUMNS[index]);
+      // The official Hugging Face MaCoCu loader discards row 0 and maps
+      // every subsequent row by numeric index (0..27); it does not validate
+      // the header labels. Mirror that documented file contract: require the
+      // exact 28-field width, then let the pinned CLARIN MD5 authenticate the
+      // exact authorized object before any sampled text can be returned.
+      headerMatches = row.length === MACOCU_COLUMNS.length;
       if (!headerMatches) {
-        markInvalid("MaCoCu TSV header differs from the pinned 28-column schema.");
+        markInvalid("MaCoCu TSV header does not contain exactly 28 positional fields.");
       }
     } else if (!headerMatches) {
       // A proxy/error page may have a completely different row shape. Keep
@@ -251,7 +255,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable) {
   }
   if (parseError !== null) throw parseError;
   if (!headerSeen) fail("MaCoCu TSV is empty or has no header.", "SOURCE_FORMAT_INVALID");
-  if (!headerMatches) fail("MaCoCu TSV header differs from the pinned 28-column schema.", "SOURCE_FORMAT_INVALID");
+  if (!headerMatches) fail("MaCoCu TSV header does not contain exactly 28 positional fields.", "SOURCE_FORMAT_INVALID");
   if (totalRecords === 0) fail("MaCoCu TSV contains no data records.", "SOURCE_TEXT_TOO_SHORT");
 }
 
