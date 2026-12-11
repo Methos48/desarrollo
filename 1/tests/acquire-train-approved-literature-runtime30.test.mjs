@@ -1403,16 +1403,17 @@ test("Common Voice record sanitizer removes exact duplicates, contact details, U
   "Duplicate phrase.",
   "Call +1 (555) 123-4567 for help.",
   "Visit https://example.org/private",
+  "The event begins on 2024-12-11.",
   "Contact person@example.org",
   "Server 192.0.2.10 is unavailable.",
   "Broken"+String.fromCodePoint(2)+"control character.",
   "مَرحبًا بالعالم — नमस्ते दुनिया."
  ].join("\r\n");
  const result=sanitizeRuntime30CommonVoiceSentenceCollector(source);
- assert.equal(result.text,"Duplicate phrase.\nمَرحبًا بالعالم — नमस्ते दुनिया.");
+ assert.equal(result.text,"Duplicate phrase.\nThe event begins on 2024-12-11.\nمَرحبًا بالعالم — नमस्ते दुनिया.");
  assert.deepEqual(result.audit,{
-  rawRecordCount:8,
-  retainedRecords:2,
+  rawRecordCount:9,
+  retainedRecords:3,
   emptyRecords:0,
   duplicateRecordsRemoved:1,
   sensitiveRecordsRemoved:4,

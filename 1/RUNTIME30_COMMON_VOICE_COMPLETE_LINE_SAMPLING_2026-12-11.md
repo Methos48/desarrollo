@@ -50,3 +50,11 @@ describe el material transformado. Los contadores no incluyen texto, líneas,
 identificadores personales ni contenido privado. Se mantienen los filtros de
 idioma, presupuesto y el muestreo de frases completas. La eliminación por
 patrones es una defensa heurística, no una certificación de anonimización.
+
+
+### Precisión del detector telefónico
+
+Se añadieron exclusiones para fechas numéricas reconocibles con grupos
+`YYYY-MM-DD`, `YYYY/MM/DD`, `DD-MM-YYYY` y `MM/DD/YYYY`. Una fecha no debe
+contabilizarse como teléfono ni provocar la eliminación de toda la frase.
+La prueba incorpora `2024-12-11` y exige que el registro permanezca intacto.

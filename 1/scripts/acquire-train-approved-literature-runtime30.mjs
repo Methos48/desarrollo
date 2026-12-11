@@ -1369,7 +1369,15 @@ export function sanitizeRuntime30CommonVoiceSentenceCollector(value){
    continue;
   }
   const phoneMatches=line.match(phonePattern)??[];
-  const containsPhone=phoneMatches.some(candidate=>Array.from(candidate).filter(point=>/\p{Nd}/u.test(point)).length>=8);
+  const containsPhone=phoneMatches.some(candidate=>{
+   const groups=candidate.match(/\p{Nd}+/gu)??[];
+   const digitCount=groups.reduce((sum,group)=>sum+Array.from(group).length,0);
+   const dateLike=!/[+()]/u.test(candidate)&&groups.length===3&&(
+    (groups[0].length===4&&groups[1].length<=2&&groups[2].length<=2)||
+    (groups[0].length<=2&&groups[1].length<=2&&groups[2].length===4)
+   );
+   return digitCount>=8&&!dateLike;
+  });
   if(emailPattern.test(line)||urlPattern.test(line)||ipv4Pattern.test(line)||containsPhone){
    sensitiveRecordsRemoved++;
    continue;
