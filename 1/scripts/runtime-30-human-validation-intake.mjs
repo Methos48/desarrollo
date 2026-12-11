@@ -74,7 +74,7 @@ export function buildRuntime30HumanValidationKit(input){
  if(!cases.length)throw Error("at least one case required");
  const ids=new Set();for(const x of cases){if(ids.has(key(x)))throw Error("duplicate case "+x.caseId);ids.add(key(x));}
  const reviewerTemplate=cases.flatMap(x=>[1,2].map(reviewerSlot=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,reviewerSlot,reviewerReference:"",competenceEvidenceReference:"",variantExpertiseEvidenceReference:"",reviewEvidenceReference:"",independenceDeclaration:false,decision:"",reviewedAt:""})));
- const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",variantExpertiseEvidenceReference:"",adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
+ const adjudicationTemplate=cases.map(x=>({schemaVersion:"1.0.0",caseId:x.caseId,languageTag:x.languageTag,dimension:x.dimension,scenario:x.scenario,adjudicatorReference:"",competenceEvidenceReference:"",...(RUNTIME30_HUMAN_REVIEW_LANGUAGES.includes(x.languageTag)?{}:{variantExpertiseEvidenceReference:""}),adjudicationEvidenceReference:"",decision:"",reviewedAt:""}));
  const dimensionCounts=aggregateCoverage(cases,["languageTag","dimension"]);
  const scenarioCounts=aggregateCoverage(cases,["languageTag","scenario"]);
  const scenarioDimensionCounts=aggregateCoverage(cases,["languageTag","dimension","scenario"]);
