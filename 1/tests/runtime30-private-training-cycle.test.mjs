@@ -291,6 +291,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
     keyDerivation: "configured-encryption-secret",
     storageFallback: "private-github-repository",
     storageFallbackReason: null,
+    storageFallbackStage: null,
     destinationPrivacyVerifiedByStore: true,
     persisted: true,
     roundTripVerified: true,
