@@ -77,6 +77,7 @@ test("the twenty-four authorized Project Gutenberg works remain individually pin
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
   const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+  assert.equal(citanka.authorshipType,"coauthored-indivisible");
   assert.deepEqual(citanka.authorDeathYears,[
     {author:"Jan Stastný",deathYear:1913},
     {author:"Jan Lepar",deathYear:1902},

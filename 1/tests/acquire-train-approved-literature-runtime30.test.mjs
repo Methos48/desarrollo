@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -135,7 +135,9 @@ test("pinned MCM 404 is permanent and never switches to the Contents fallback",a
 test("Brazilian rights proof verifies the owner-pinned Planalto source directly",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
  const calls=[];
- const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998. Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.";
+ const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.
+Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.
+Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
  const result=await fetchRuntime30BrazilianRightsProof(source,{
   fetchImpl:async url=>{
    calls.push(url);
@@ -147,6 +149,29 @@ test("Brazilian rights proof verifies the owner-pinned Planalto source directly"
  assert.equal(result.proofFallbackReason,null);
  assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
 });
+test("Brazilian territorial proof selects Article 42 only for the exact indivisible co-authored source",()=>{
+ const coauthored=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const individual=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");
+ assert.equal(coauthored.authorshipType,"coauthored-indivisible");
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(coauthored,"LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),
+  {article:42,latestAuthorDeathYear:1913,publicDomainFrom:"1984-01-01"});
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(individual,"LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),
+  {article:41,latestAuthorDeathYear:1891,publicDomainFrom:"1962-01-01"});
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights(coauthored,
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 43. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Brazilian rights-proof event records the exact Article 42 selected for co-authorship",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const events=[];
+ await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.").buffer}),
+  onProgress:event=>events.push(event)
+ });
+ assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-verified"&&event.verifiedArticle===42&&
+  JSON.stringify(event.verifiedArticles)==="[41,42]"));
+});
+
 test("Brazilian rights proof falls back to official Câmara only after transient Planalto failure",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
  assert.ok(source?.additionalRightsEvidence);
@@ -155,6 +180,7 @@ test("Brazilian rights proof falls back to official Câmara only after transient
   "<html><body>",
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.",
   "</body></html>"
  ].join("\n");
  const result=await fetchRuntime30BrazilianRightsProof(source,{

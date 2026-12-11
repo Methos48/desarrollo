@@ -288,7 +288,8 @@
         "termYears": 70,
         "publicDomainFrom": "1984-01-01",
         "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
-      }
+      },
+      "authorshipType": "coauthored-indivisible"
     },
     {
       "languageBase": "cs",

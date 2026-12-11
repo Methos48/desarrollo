@@ -101,6 +101,7 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
   assert.equal(assertApprovedTestValidationSource(source),true,id);
  }
  const multi=byId.get("project-gutenberg-cs-citanka-skoly-59765");
+ assert.equal(multi.authorshipType,"coauthored-indivisible");
  assert.equal(multi.additionalRightsEvidence.article,42);
  assert.deepEqual(multi.authorDeathYears,[
   {author:"Jan Stastný",deathYear:1913},

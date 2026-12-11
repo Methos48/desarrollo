@@ -135,14 +135,16 @@ export async function fetchRuntime30IndonesianLawProof(source,deps={}){
 function isBrazilianCopyrightStatuteProof(text){
  const statute=htmlText(text);
  return /lei\s+n(?:º|&ordm;|o|°|\.)?\s*9[.,]610/iu.test(statute)&&
-  /Art\.\s*41\b/iu.test(statute)&&/setenta\s+anos/iu.test(statute)&&/falecimento/iu.test(statute);
+  /Art\.\s*41\b/iu.test(statute)&&/Art\.\s*42\b/iu.test(statute)&&
+  /setenta\s+anos/iu.test(statute)&&/falecimento/iu.test(statute)&&
+  /co[-\s]?autoria/iu.test(statute)&&/último dos co[-\s]?autores sobreviventes/iu.test(statute);
 }
 function isRetryableBrazilianRightsProofFailure(error){
  const code=String(error?.code??"");
  return code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
   /^SOURCE_HTTP_(?:401|403|404|408|410|425|429|5[0-9]{2})$/u.test(code);
 }
-/** Use an alternate official publisher only for transport failures; verify the statute and Article 41 again. */
+/** Use an alternate official publisher only for transport failures; verify the full Article 41/42 rules. */
 export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
  assertApprovedTestValidationSource(source);
  if(source?.additionalRightsEvidence?.proofUrl!==BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL)
@@ -159,11 +161,11 @@ export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
     ...deps,maxAttempts:2,requestTimeoutMs:15000
    });
    if(!isBrazilianCopyrightStatuteProof(law.text))
-    fail("Retrieved Brazilian legal proof does not contain verified Lei 9.610/1998 Article 41 wording.","SOURCE_LICENSE_UNVERIFIED");
+    fail("Retrieved Brazilian legal proof does not contain verified Lei 9.610/1998 Articles 41 and 42 wording.","SOURCE_LICENSE_UNVERIFIED");
    deps.onProgress?.(Object.freeze({
     event:index===0?"brazilian-copyright-proof-verified":"brazilian-copyright-proof-fallback-used",
     provider:candidate.provider,primaryProvider:"planalto",primaryFailureReason,
-    verifiedArticle:41,law:"Lei 9.610/1998"
+    verifiedArticle:source.additionalRightsEvidence.article,verifiedArticles:[41,42],law:"Lei 9.610/1998"
    }));
    return {...law,sourceUrl:candidate.url,proofProvider:candidate.provider,
     proofFallbackReason:index===1?primaryFailureReason:null};
@@ -177,8 +179,47 @@ export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
    }));
   }
  }
- fail("No registered official Brazilian legal source could validate Lei 9.610/1998 Article 41.","SOURCE_LICENSE_UNVERIFIED");
+ fail("No registered official Brazilian legal source could validate Lei 9.610/1998 Articles 41 and 42.","SOURCE_LICENSE_UNVERIFIED");
 }
+/**
+ * Validate territorial protection against the exact pinned authorship category.
+ * Article 41 applies to individual authors; Article 42 applies only to an
+ * explicitly registered indivisible co-authored work and uses the latest
+ * co-author death. The official full statute must prove both clauses.
+ */
+export function validateRuntime30BrazilianGutenbergRights(source,lawText){
+ assertApprovedTestValidationSource(source);
+ const evidence=source?.additionalRightsEvidence;
+ const indivisible=source?.authorshipType==="coauthored-indivisible";
+ const authorDeathYears=Array.isArray(source?.authorDeathYears)?source.authorDeathYears:[];
+ const validCoauthors=authorDeathYears.length>=2&&authorDeathYears.every(item=>
+  item&&typeof item.author==="string"&&item.author.trim().length>0&&
+  Number.isInteger(item.deathYear)&&item.deathYear>=1&&item.deathYear<=9999);
+ if(indivisible&&!validCoauthors){
+  fail("Indivisible co-authored work is missing complete author-death evidence.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ if(!indivisible&&authorDeathYears.length>0){
+  fail("A work without the indivisible co-authorship designation cannot use co-author rights evidence.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const expectedArticle=indivisible?42:41;
+ const latestAuthorDeathYear=indivisible
+  ?Math.max(...authorDeathYears.map(item=>item.deathYear))
+  :source.authorDeathYear;
+ const expectedPublicDomainFrom=String(latestAuthorDeathYear+71)+"-01-01";
+ const publicDomainFrom=Date.parse(String(evidence?.publicDomainFrom??"")+"T00:00:00.000Z");
+ const statute=htmlText(lawText);
+ const articlePresent=new RegExp("Art\\\\.\\\\s*"+expectedArticle+"\\\\b","u").test(statute);
+ if(!isBrazilianCopyrightStatuteProof(lawText)||!articlePresent||
+    evidence?.jurisdiction!=="Brazil"||evidence?.law!=="Lei 9.610/1998"||
+    evidence?.article!==expectedArticle||evidence?.termYears!==70||
+    evidence?.publicDomainFrom!==expectedPublicDomainFrom||
+    !Number.isFinite(publicDomainFrom)||publicDomainFrom>Date.now()||
+    evidence?.proofUrl!==BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL){
+  fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({article:expectedArticle,latestAuthorDeathYear,publicDomainFrom:expectedPublicDomainFrom});
+}
+
 async function getCachedBrazilianRightsProof(source,deps){
  const fetchImpl=deps.fetchImpl??fetch;
  let byUrl=brazilianRightsProofCache.get(fetchImpl);
@@ -1296,18 +1337,8 @@ async function acquireGutenbergInSequence(source,deps){
  if(!source.additionalRightsEvidence){
   fail("Project Gutenberg source is missing the verified Brazilian territorial rights record.","SOURCE_LICENSE_UNVERIFIED");
  }
- const evidence=source.additionalRightsEvidence;
  const law=await getCachedBrazilianRightsProof(source,deps);
- const statute=htmlText(law.text);
- const expectedPublicDomainFrom=String(source.authorDeathYear+71)+"-01-01";
- const publicDomainFrom=Date.parse(evidence.publicDomainFrom+"T00:00:00.000Z");
- if(!/Art\.\s*41/iu.test(statute)||!/setenta\s+anos/iu.test(statute)||!/falecimento/iu.test(statute)||
-    evidence.jurisdiction!=="Brazil"||evidence.law!=="Lei 9.610/1998"||evidence.article!==41||
-    evidence.termYears!==70||evidence.publicDomainFrom!==expectedPublicDomainFrom||
-    !Number.isFinite(publicDomainFrom)||publicDomainFrom>Date.now()||
-    evidence.proofUrl!=="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"){
-  fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
- }
+ validateRuntime30BrazilianGutenbergRights(source,law.text);
  const file=await fetchRuntime30GutenbergSource(source,deps);
  const text=stripProjectGutenberg(file.text);
  return {
