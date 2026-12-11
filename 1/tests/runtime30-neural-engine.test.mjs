@@ -448,6 +448,14 @@ test("v5 position gates learn token-position interactions and order-sensitive pr
   const ab=predictRuntime30NextCodePoint(probe,"ab",probe.vocabulary.length,"en");
   const ba=predictRuntime30NextCodePoint(probe,"ba",probe.vocabulary.length,"en");
   assert.notDeepEqual(ab,ba,"swapping characters must change the next-codepoint distribution");
+  const evalAb=evaluateRuntime30NeuralModel(probe,[{sourceId:"order-source",languageTag:"en",text:"abx"}]);
+  const evalBa=evaluateRuntime30NeuralModel(probe,[{sourceId:"order-source",languageTag:"en",text:"bax"}]);
+  assert.notEqual(evalAb.meanNegativeLogLikelihood,evalBa.meanNegativeLogLikelihood,
+    "holdout scoring must use the same order-sensitive v5 representation as inference");
+  const parameterUpdates=checkpoint.training.parameterUpdateSummary;
+  assert.ok(parameterUpdates?.perTensor.find(row=>row.tensor==="embeddings")?.changedParameterCount>0);
+  assert.ok(parameterUpdates?.perTensor.find(row=>row.tensor==="positionEmbeddings")?.changedParameterCount>0,
+    "SGD must change position gates through the token-position interaction gradient");
 });
 
 test("v4 additive checkpoints remain readable and retain their original legacy scoring semantics",()=>{
