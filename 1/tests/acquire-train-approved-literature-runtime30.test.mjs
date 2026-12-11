@@ -2069,3 +2069,21 @@ test("stops scheduling new source downloads when the acquisition pool is cancell
  assert.equal(calls,1);
 });
 
+test("shared source cancellation does not propagate a sibling SOURCE_* failure as this source's own failure",async()=>{
+ const controller=new AbortController();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled sibling fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async()=>{
+    calls++;
+    const siblingFailure=Object.assign(new Error("another source had a permanent format failure"),{code:"SOURCE_FORMAT_INVALID"});
+    controller.abort(siblingFailure);
+    throw controller.signal.reason;
+   },
+   sleepImpl:async()=>{throw new Error("cancelled requests must not back off");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});
