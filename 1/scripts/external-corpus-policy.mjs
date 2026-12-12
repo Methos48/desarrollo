@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 164-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 165-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -266,6 +266,17 @@ const INDONESIAN_SCANS = new Map([
     pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:35*1024*1024,
     expectedFileSha1:"ec856c82176d4ee2e51b4c761e67fa5fc8f942cb",expectedFileBytes:31276632,sourceVariety:null
   }],
+  ["commons-id-sair-rempah-rempah-1918", {
+    title:"Sair rempah-rempah",author:"Marco Kartodikromo",publicationYear:1918,authorDeathYear:1932,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/6/63/Sair_rempah_rempah.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Sair_rempah_rempah.pdf?oldid=1122844807",
+    authorProofUrl:"https://commons.wikimedia.org/wiki/Category:Marco_Kartodikromo?oldid=595777987",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:10,to:54},ocrLanguage:"ind",maxBytes:5*1024*1024,
+    expectedFileSha1:null,expectedFileBytes:null,
+    sourceVariety:"Historical Low Malay / early Indonesian-Malay continuum (1918); pre-standard orthography. Preserve original spelling; do not treat as contemporary standard Indonesian.",
+    publicDomainProofBasis:"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58"
+  }],
 ]);
 
 function rejectSource(sourceId, code, message) {
@@ -287,7 +298,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 164 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 165 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -421,7 +432,8 @@ export function assertApprovedTestValidationSource(source) {
         (source.maxBytes ?? 15*1024*1024) !== approved.maxBytes ||
         (source.expectedFileSha1 ?? null) !== approved.expectedFileSha1 ||
         (source.expectedFileBytes ?? null) !== approved.expectedFileBytes ||
-        (source.sourceVariety ?? null) !== approved.sourceVariety) {
+        (source.sourceVariety ?? null) !== approved.sourceVariety ||
+        (source.publicDomainProofBasis ?? null) !== (approved.publicDomainProofBasis ?? null)) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its pinned file, OCR range and individually verified rights record.");
     }
     return true;
