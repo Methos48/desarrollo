@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-167",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-170",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-167",
-  "sourceRegistryBaselineCommit": "e7733d118f992de5f5bad3816f2df2505f8908d8",
-  "authorizedSourceCount": 167,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-170",
+  "sourceRegistryBaselineCommit": "de9cfa3b3049191cfb2db3891c312f8e63c049b9",
+  "authorizedSourceCount": 170,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -172,6 +172,9 @@
     "project-gutenberg-sv-elsa-52966",
     "project-gutenberg-sv-forvillelser-21862",
     "project-gutenberg-sv-mor-i-sutre-17015",
-    "project-gutenberg-sv-nyarsafton-50112"
+    "project-gutenberg-sv-nyarsafton-50112",
+    "project-gutenberg-zh-xia-pian-qi-wen-27768",
+    "project-gutenberg-zh-yu-li-hun-25521",
+    "project-gutenberg-zh-zhao-hua-xi-shi-25271"
   ]
 }

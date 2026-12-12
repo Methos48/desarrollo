@@ -179,3 +179,19 @@ El registro y snapshot pasan de 165 a **167 source IDs**; los archivos MCM de 10
 ## Longitud normalizada estricta de los nuevos relatos — 2026-12-12
 
 Las secciones H2 nuevas quedan fijadas a longitudes Unicode después de aplicar exactamente `stripMarkdownFrontmatter` al texto extraído: `Falaka` = **11.546 puntos de código**; `Diyet` = **17.609 puntos de código**. El adquiridor compara la longitud calculada de la sección ya normalizada con el valor autorizado antes de escribir el ledger. Un desajuste detiene la fuente con `SOURCE_SEGMENT_LENGTH_MISMATCH`; un conteo ausente o inválido se rechaza. La longitud se registra como `segmentCodePoints` para poder auditar el segmento realmente utilizado. Esto detecta truncamientos o mezclas, pero no equivale a una métrica de aprendizaje.
+
+
+## Ampliación de chino moderno con tres obras de dominio público — 2026-12-12
+
+Se añaden tres obras chinas de autores distintos desde Project Gutenberg, separadas de la colección MCM y etiquetadas como `zh-Hant` por su escritura tradicional. Cada entrada tiene ID propio, metadatos de obra y fecha de versión fijados, fuente de texto UTF-8, prueba individual de Project Gutenberg y evidencia territorial adicional para Brasil conforme a la Lei 9.610/1998, artículo 41 (vida del autor más 70 años).
+
+| ID | Obra | Autor (fallecimiento) | eBook | Dominio público en Brasil desde |
+|---|---|---|---:|---|
+| `project-gutenberg-zh-zhao-hua-xi-shi-25271` | 朝花夕拾 | Xun Lu (1936) | 25271 | 2007-01-01 |
+| `project-gutenberg-zh-yu-li-hun-25521` | 玉梨魂 | Zhenya Xu (1937) | 25521 | 2008-01-01 |
+| `project-gutenberg-zh-xia-pian-qi-wen-27768` | 瞎騙奇聞 | Jianren Wu (1910) | 27768 | 1981-01-01 |
+
+Fichas oficiales de derechos y metadatos: [朝花夕拾, eBook 25271](https://www.gutenberg.org/ebooks/25271), [玉梨魂, eBook 25521](https://www.gutenberg.org/ebooks/25521) y [瞎騙奇聞, eBook 27768](https://www.gutenberg.org/ebooks/27768). Las fechas de fallecimiento y la declaración estadounidense de dominio público proceden de las fichas individuales; los textos fuente se registran con URL directa y sus hashes se generan durante la adquisición. La prueba legal brasileña está fijada en https://www.planalto.gov.br/ccivil_03/leis/l9610.htm.
+
+El registro y snapshot pasan de **167 a 170 source IDs**; Project Gutenberg pasa de **24 a 27**; las fuentes de chino pasan de **9 a 12**. Los tres nuevos IDs corresponden a autores distintos. La inclusión en la allowlist no acredita adquisición, calidad del texto ni aprendizaje; esos resultados se contabilizarán solo después de superar las comprobaciones de versión, integridad, partición, entrenamiento y holdout.
+

@@ -5,13 +5,13 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 167 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 170 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 167);
+  assert.equal(report.sourceCount, 170);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.cs, 6);
@@ -22,12 +22,13 @@ test("the closed owner allowlist has exactly 167 item-level authorized sources a
   assert.equal(report.perLanguage.da, 6);
   assert.equal(report.perLanguage.el, 6);
   assert.equal(report.perLanguage.no, 4);
+  assert.equal(report.perLanguage.zh, 12);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
   assert.deepEqual(types, {
     "cc0-repository-file": 106,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 24,
+    "project-gutenberg": 27,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3
   });
@@ -51,7 +52,7 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
 
 });
 
-test("the twenty-four authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
+test("the twenty-seven authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
     "project-gutenberg-ro-nuvele-64597",
@@ -77,9 +78,50 @@ test("the twenty-four authorized Project Gutenberg works remain individually pin
     "project-gutenberg-sv-mor-i-sutre-17015",
     "project-gutenberg-sv-elsa-52966",
     "project-gutenberg-sv-nyarsafton-50112",
-    "project-gutenberg-sv-forvillelser-21862"
+    "project-gutenberg-sv-forvillelser-21862",
+    "project-gutenberg-zh-zhao-hua-xi-shi-25271",
+    "project-gutenberg-zh-xia-pian-qi-wen-27768",
+    "project-gutenberg-zh-yu-li-hun-25521"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
+test("three modern Chinese Project Gutenberg works have exact individual U.S. and Brazil rights metadata", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const byId = new Map(registry.sources.map(source => [source.sourceId, source]));
+  const expected = [
+    ["project-gutenberg-zh-zhao-hua-xi-shi-25271",25271,"朝花夕拾","Xun Lu",1936,"2007-01-01","2008-05-01","2021-01-03","Republican-era written Chinese; traditional characters"],
+    ["project-gutenberg-zh-yu-li-hun-25521",25521,"玉梨魂","Zhenya Xu",1937,"2008-01-01","2008-05-19",undefined,"Early twentieth-century Chinese fiction; traditional characters"],
+    ["project-gutenberg-zh-xia-pian-qi-wen-27768",27768,"瞎騙奇聞","Jianren Wu",1910,"1981-01-01","2009-01-11","2021-01-04","Late Qing Chinese fiction; traditional characters"]
+  ];
+  const authors = new Set();
+  for (const [id,ebookId,title,author,deathYear,publicDomainFrom,releaseDate,lastUpdateDate,sourceVariety] of expected) {
+    const source = byId.get(id);
+    assert.ok(source,id);
+    assert.equal(source.languageBase,"zh",id);
+    assert.equal(source.locale,"zh-Hant",id);
+    assert.equal(source.ebookId,ebookId,id);
+    assert.equal(source.title,title,id);
+    assert.equal(source.author,author,id);
+    assert.equal(source.authorDeathYear,deathYear,id);
+    assert.equal(source.expectedLanguage,"Chinese",id);
+    assert.equal(source.workLicense,"Public domain in the USA",id);
+    assert.equal(source.rightsJurisdiction,"United States",id);
+    assert.equal(source.sourceUrl,`https://www.gutenberg.org/cache/epub/${ebookId}/pg${ebookId}.txt`,id);
+    assert.equal(source.rightsProofUrl,`https://www.gutenberg.org/ebooks/${ebookId}`,id);
+    assert.equal(source.releaseDate,releaseDate,id);
+    assert.equal(source.lastUpdateDate,lastUpdateDate,id);
+    assert.equal(source.additionalRightsEvidence.jurisdiction,"Brazil",id);
+    assert.equal(source.additionalRightsEvidence.law,"Lei 9.610/1998",id);
+    assert.equal(source.additionalRightsEvidence.article,41,id);
+    assert.equal(source.additionalRightsEvidence.termYears,70,id);
+    assert.equal(source.additionalRightsEvidence.publicDomainFrom,publicDomainFrom,id);
+    assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",id);
+    assert.equal(source.sourceVariety,sourceVariety,id);
+    assert.ok(Date.parse(publicDomainFrom+"T00:00:00.000Z")<Date.UTC(2026,0,1),id);
+    assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
+    authors.add(author);
+  }
+  assert.equal(authors.size,3);
+});
   const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
   assert.equal(citanka.authorshipType,"coauthored-indivisible");
   assert.deepEqual(citanka.authorDeathYears,[
@@ -97,7 +139,7 @@ test("the twenty-four authorized Project Gutenberg works remain individually pin
   }
   const expanded = registry.sources.filter(source =>
     source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 24);
+  assert.equal(expanded.length, 27);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
@@ -117,7 +159,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("167-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("170-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
