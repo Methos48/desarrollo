@@ -72,7 +72,7 @@ const base = () => {
 test("renders 30 language rows and distinguishes available training data from neural delta",()=>{
   const result=base();
   const markdown=renderRuntime30TrainingSummary(result);
-  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \|/gmu)||[]).length,30);
+  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 2 \| 1 \| 1,000 \|/gmu)||[]).length,30);
   assert.match(markdown,/Puntos neuronales nuevos/);
   assert.match(markdown,/Reconstrucción neuronal de todos los parámetros \| no/u);
   assert.match(markdown,/Checkpoint neuronal anterior reutilizado para entrenar \| sí/u);
@@ -83,6 +83,52 @@ test("renders 30 language rows and distinguishes available training data from ne
   assert.match(markdown,/NLL de siguiente carácter/u);
   assert.ok(markdown.includes("| Dimensión del modelo neuronal base | 16 |"));
   assert.ok(markdown.includes("| Dimensión del modelo neuronal regional | 8 |"));
+});
+
+test("renders the independent before-after metrics and parameter deltas for all 30 languages",()=>{
+  const result=base();
+  const statTop1=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.4,after:0.45,delta:0.05,trend:"improved"}));
+  const statTop3=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.6,after:0.7,delta:0.1,trend:"improved"}));
+  const neuralNll=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:2,after:1.8,delta:-0.2,trend:"improved"}));
+  const neuralTop1=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.2,after:0.25,delta:0.05,trend:"improved"}));
+  const parameterRows=RUNTIME30_SUMMARY_LANGUAGES.map((language,index)=>({
+    languageTag:language,changedParameterCount:index+1
+  }));
+  const comparisons=(perLanguage,meanBefore,meanAfter)=>({
+    languagesCompared:30,meanBefore,meanAfter,meanDelta:meanAfter-meanBefore,
+    improvedLanguages:30,degradedLanguages:0,unchangedLanguages:0,perLanguage
+  });
+  result.prePostHoldoutEvaluation={
+    statistical:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      comparisons:{
+        correctTop1:comparisons(statTop1,0.4,0.45),
+        correctTop3:comparisons(statTop3,0.6,0.7)
+      }
+    },
+    neural:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      baselineKind:"same-cycle-untrained-initialization",
+      comparisons:{
+        meanNegativeLogLikelihood:comparisons(neuralNll,2,1.8),
+        nextCodePointTop1Accuracy:comparisons(neuralTop1,0.2,0.25)
+      }
+    },
+    specialist:{status:"not-measured"}
+  };
+  result.statisticalParameterDelta={perLanguage:parameterRows};
+  result.neuralParameterDelta={perLanguage:parameterRows};
+  result.specialistParameterDelta={perLanguage:parameterRows};
+  result.neuralBaselineEvaluationKind="same-cycle-untrained-initialization";
+  result.learningAcceptanceSummary={
+    acceptedLanguageCount:30,targetLanguageCount:30,acceptedCoveragePercent:100,
+    acceptedLanguageTags:[...RUNTIME30_SUMMARY_LANGUAGES]
+  };
+  const markdown=renderRuntime30TrainingSummary(result);
+  assert.match(markdown,/Progreso verificable por idiomas con ganancia independiente \| 100\.0% \(30\/30\)/u);
+  assert.match(markdown,/Baseline neuronal usado \| same-cycle-untrained-initialization/u);
+  assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| ganancia independiente \|/u);
+  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| (?:40|60|2\.000|20)\.0?%/gmu)||[]).length,30);
 });
 
 test("rejects an omitted language instead of hiding a zero-coverage language",()=>{
