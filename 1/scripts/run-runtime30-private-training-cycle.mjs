@@ -23,6 +23,11 @@ import {
   encryptRuntime30Checkpoint,
   decryptRuntime30Checkpoint,
 } from "./runtime30-private-checkpoint-store.mjs";
+import {
+  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,
+  assertRuntime30TrainingSourceCountsPerLanguage
+} from "./runtime30-training-source-diversity.mjs";
+export { RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE } from "./runtime30-training-source-diversity.mjs";
 
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPOSITORY_ROOT = path.resolve(AREA, "..");
@@ -35,13 +40,6 @@ export const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
   "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
 ]);
 
-/**
- * A new checkpoint needs two distinct non-holdout training works per base
- * language, in addition to its separate complete-work holdout. This prevents
- * a language represented by a single training work from being silently
- * accepted as sufficiently diverse.
- */
-export const RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE = 2;
 
 function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
@@ -147,28 +145,7 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   }
 
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
-  const expectedSourceTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
-  if (!trainingSourcesPerLanguage || typeof trainingSourcesPerLanguage !== "object" ||
-      Array.isArray(trainingSourcesPerLanguage)) {
-    fail("A new checkpoint requires an auditable count of distinct non-holdout training works for every base language.", "TRAINING_SOURCE_DIVERSITY_INSUFFICIENT");
-  }
-  const sourceCountTags = Object.keys(trainingSourcesPerLanguage);
-  const languagesBelowSourceMinimum = RUNTIME30_BASE_LANGUAGE_TAGS
-    .filter(languageTag =>
-      !Number.isSafeInteger(trainingSourcesPerLanguage[languageTag]) ||
-      trainingSourcesPerLanguage[languageTag] < RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
-    )
-    .map(languageTag => languageTag + "=" + String(trainingSourcesPerLanguage[languageTag] ?? "missing"));
-  const unexpectedSourceTags = sourceCountTags.filter(languageTag => !expectedSourceTags.has(languageTag));
-  if (sourceCountTags.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
-      unexpectedSourceTags.length > 0 || languagesBelowSourceMinimum.length > 0) {
-    fail(
-      "A new checkpoint requires at least " + RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE +
-      " distinct non-holdout training works for every base language; insufficient coverage: " +
-      [...languagesBelowSourceMinimum, ...unexpectedSourceTags.map(tag => tag + "=unexpected")].join(", ") + ".",
-      "TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"
-    );
-  }
+  assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage, RUNTIME30_BASE_LANGUAGE_TAGS);
 
   const metrics = [
     [statistical.comparisons?.correctTop1, "higher"],

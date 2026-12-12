@@ -108,3 +108,16 @@ El round-trip del bundle cifrado pasó y no se persistió ningún checkpoint en 
 El ciclo 595 pasó las puertas que estaban vigentes al ejecutarse y registró mejoras neuronales de siguiente punto de código en 30/30 idiomas frente a su baseline cero-épocas. La nueva regla de diversidad hace explícito que, con el umbral actual, **Turco (1 obra de entrenamiento) no califica para la próxima aceptación de un checkpoint nuevo**. El motor especialista sigue sin aprendizaje lingüístico aceptado.
 
 No se transforma el número de ejemplos procesados ni el número de fuentes autorizadas en porcentaje de comprensión.
+
+
+## Endurecimiento adicional: preflight antes del entrenamiento
+
+En el commit siguiente, la misma regla de diversidad se comparte entre el entrenador y la puerta de promoción:
+
+- Los conteos se calculan por `sourceId` inmutable y por idioma base; varias versiones o bloques de una misma fuente no cuentan como obras distintas.
+- Después de escoger el holdout completo y antes de crear el perfil estadístico o arrancar los workers especialista/neuronales, el pipeline emite `training-source-diversity-audited` con conteos agregados.
+- Si el ciclo va a producir un candidato nuevo y cualquier idioma tiene menos de dos fuentes de entrenamiento distintas, se aborta antes de los motores con `TRAINING_SOURCE_DIVERSITY_INSUFFICIENT`.
+- La puerta de promoción vuelve a validar el mismo mapa después de las métricas independientes; el preflight no sustituye la aceptación final.
+- Si un ciclo solo reutiliza checkpoints sin crear un candidato, el preflight registra el estado pero no bloquea la reutilización.
+
+La segunda fuente turca propuesta para revisión es Common Voice Scripted Speech 27.0, dataset ID `cmu5wkah500c2o10719lem8m8`, locale `tr`, con licencia declarada CC0-1.0. Su ficha describe 410.411 frases validadas y un miembro `validated_sentences.tsv`; el paquete completo incluye audio y metadatos de hablantes, por lo que no está autorizado incorporarlo sin revisar el origen de cada texto, limitar la extracción al miembro textual, excluir identificadores/demografía/audio, fijar SHA-256 del archivo y recibir el paquete mediante el canal oficial. Sigue como **candidato no descargado/no adquirido/no entrenado**; el ID en catálogo no incrementa la diversidad ni el progreso.

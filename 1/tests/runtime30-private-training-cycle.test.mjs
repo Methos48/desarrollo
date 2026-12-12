@@ -10,6 +10,11 @@ import {
 } from "../dist/runtime30-private-checkpoint-crypto.js";
 import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, writeRuntime30PrivateCycleResultFile, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
+import {
+  countRuntime30TrainingSourcesPerLanguage,
+  assertRuntime30TrainingSourceCountsPerLanguage,
+  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
+} from "../scripts/runtime30-training-source-diversity.mjs";
 
 const parameterDelta = changedParameterCount => ({
   status: changedParameterCount > 0 ? "changed" : "unchanged",
@@ -26,6 +31,50 @@ const env = {
   RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+test("training-source diversity counts distinct source IDs per base language",()=>{
+  const tags=["en","tr"];
+  const rows=[
+    {languageBase:"en",sourceId:"en-book-a"},
+    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2"},
+    {languageBase:"en",sourceId:"en-book-b"},
+    {languageBase:"tr",sourceId:"tr-book-a"},
+    {languageBase:"tr",sourceId:"tr-book-b"}
+  ];
+  const counts=countRuntime30TrainingSourcesPerLanguage(rows,tags);
+  assert.deepEqual(counts,{en:2,tr:2});
+  assert.equal(assertRuntime30TrainingSourceCountsPerLanguage(counts,tags),true);
+  assert.equal(RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,2);
+});
+
+test("training-source diversity does not count duplicated samples or source versions as independent works",()=>{
+  const tags=["en","tr"];
+  const rows=[
+    {languageBase:"en",sourceId:"en-book-a"},
+    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2"},
+    {languageBase:"tr",sourceId:"tr-book-a"}
+  ];
+  const counts=countRuntime30TrainingSourcesPerLanguage(rows,tags);
+  assert.deepEqual(counts,{en:1,tr:1});
+  assert.throws(()=>assertRuntime30TrainingSourceCountsPerLanguage(counts,tags),
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
+});
+
+test("training-source diversity rejects missing, unexpected, or cross-language source identities",()=>{
+  const tags=["en","tr"];
+  assert.throws(()=>countRuntime30TrainingSourcesPerLanguage([
+    {languageBase:"en",sourceId:"en-a"},
+    {languageBase:"xx",sourceId:"unexpected"}
+  ],tags),{code:"TRAINING_SOURCE_DIVERSITY_INVALID"});
+  assert.throws(()=>countRuntime30TrainingSourcesPerLanguage([
+    {languageBase:"en",sourceId:"shared-source"},
+    {languageBase:"tr",sourceId:"shared-source"}
+  ],tags),{code:"TRAINING_SOURCE_DIVERSITY_INVALID"});
+  assert.throws(()=>assertRuntime30TrainingSourceCountsPerLanguage({en:2},tags),
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
+  assert.throws(()=>assertRuntime30TrainingSourceCountsPerLanguage({en:2,tr:2,xx:2},tags),
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
+});
 
 test("writes the structured private-cycle summary to an exclusive, mode-0600 file outside the repository",async()=>{
   const directory=await mkdtemp(path.join(os.tmpdir(),"runtime30-cycle-result-test-"));

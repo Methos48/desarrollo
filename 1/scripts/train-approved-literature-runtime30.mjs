@@ -19,6 +19,11 @@ import {
 import {
   validateApprovedLiteratureRuntime30
 } from "./acquire-train-approved-literature-runtime30.mjs";
+import {
+  countRuntime30TrainingSourcesPerLanguage,
+  assertRuntime30TrainingSourceCountsPerLanguage,
+  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
+} from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "./runtime30-neural-adapter-selection.mjs";
 import {
@@ -1100,6 +1105,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   selection:independentHoldoutSelection.perLanguage
  }));
  const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
+ const trainingSourcesPerLanguage=countRuntime30TrainingSourcesPerLanguage(trainingSourceRows,EXPECTED_LANGUAGES);
  const currentSourceVersionIds=new Set(trainingSourceRows.map(createRuntime30TrainingSourceVersionId));
  const expectedTrainingSourceVersions=currentSourceVersionIds;
  const statisticalTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
@@ -1190,6 +1196,25 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
  if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
+ const priorSourceLedgerVersionsForPreflight=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"));
+ const priorSourceLedgerMatchesForPreflight=Boolean(previousCheckpointBundle)&&
+  priorSourceLedgerVersionsForPreflight.size===currentSourceVersionIds.size&&
+  [...currentSourceVersionIds].every(sourceVersionId=>priorSourceLedgerVersionsForPreflight.has(sourceVersionId));
+ const specialistSchemaMatchesForPreflight=previousCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
+ const trainingCandidateWillBeCreated=forceFullRetrain||forceNeuralRetrain||
+  !previousCheckpointBundle||!previousNeuralCheckpoint||!previousStatisticalProfile||
+  accumulator.totalRecords>0||!priorSourceLedgerMatchesForPreflight||!specialistSchemaMatchesForPreflight;
+ dependencies.onProgress?.(Object.freeze({
+  event:"training-source-diversity-audited",
+  candidateTrainingWillExecute:trainingCandidateWillBeCreated,
+  minimumDistinctTrainingSourcesPerLanguage:RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,
+  trainingSourcesPerLanguage
+ }));
+ if(trainingCandidateWillBeCreated){
+  // Fail before statistical profile creation, specialist workers or neural SGD.
+  // The promotion gate repeats this assertion after evaluation as defense in depth.
+  assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage,EXPECTED_LANGUAGES);
+ }
  if(forceNeuralRetrain&&previousNeuralCheckpoint){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-baseline-preserved-for-adapter-update",
@@ -2716,7 +2741,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   worksTrained:worksTrainedThisCycle,
   worksTrainedThisCycle,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
-  trainingSourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingSourceRows.filter(row=>row.languageBase===language).length])),
+  trainingSourcesPerLanguage,
   independentHoldoutSourceCount:independentHoldoutSelection.sourceCount,
   independentHoldoutLanguagesEvaluated:independentHoldoutSelection.languagesEvaluated,
   independentHoldoutBaselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
