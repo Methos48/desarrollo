@@ -16,7 +16,7 @@ test("the closed owner allowlist has exactly 167 item-level authorized sources a
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.cs, 6);
   assert.equal(report.perLanguage.ro, 4);
-  assert.equal(report.perLanguage.tr, 5);
+  assert.equal(report.perLanguage.tr, 7);
   assert.equal(report.perLanguage.el, 6);
   assert.equal(report.perLanguage.uk, 5);
   assert.equal(report.perLanguage.da, 6);
