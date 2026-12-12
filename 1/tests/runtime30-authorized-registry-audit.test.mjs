@@ -84,6 +84,37 @@ test("the twenty-seven authorized Project Gutenberg works remain individually pi
     "project-gutenberg-zh-yu-li-hun-25521"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
+  const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+  assert.equal(citanka.authorshipType,"coauthored-indivisible");
+  assert.deepEqual(citanka.authorDeathYears,[
+    {author:"Jan Stastný",deathYear:1913},
+    {author:"Jan Lepar",deathYear:1902},
+    {author:"Josef Sokol",deathYear:1912}
+  ]);
+  for (const source of registry.sources.filter(item => item.sourceType === "project-gutenberg")) {
+    assert.equal(source.rightsJurisdiction, "United States");
+    assert.equal(source.workLicense, "Public domain in the USA");
+    assert.equal(source.sourceUrl, source.ebookId === 4791
+      ? "https://www.gutenberg.org/ebooks/4791.txt.utf-8"
+      : `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
+    assert.equal(source.rightsProofUrl, `https://www.gutenberg.org/ebooks/${source.ebookId}`);
+  }
+  const expanded = registry.sources.filter(source =>
+    source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
+  assert.equal(expanded.length, 27);
+  for (const source of expanded) {
+    assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
+    assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
+    assert.equal(source.additionalRightsEvidence.article, source.authorDeathYears?.length > 1 ? 42 : 41);
+    assert.equal(source.additionalRightsEvidence.termYears, 70);
+    assert.equal(source.additionalRightsEvidence.proofUrl, "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+    assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${source.authorDeathYear+71}-01-01`);
+    assert.ok(Date.parse(source.additionalRightsEvidence.publicDomainFrom+"T00:00:00.000Z") < Date.UTC(2026,0,1));
+    if (source.releaseDate !== undefined) assert.match(source.releaseDate, /^\d{4}-\d{2}-\d{2}$/u);
+  }
+});
+
+
 test("three modern Chinese Project Gutenberg works have exact individual U.S. and Brazil rights metadata", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const byId = new Map(registry.sources.map(source => [source.sourceId, source]));
@@ -117,39 +148,10 @@ test("three modern Chinese Project Gutenberg works have exact individual U.S. an
     assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",id);
     assert.equal(source.sourceVariety,sourceVariety,id);
     assert.ok(Date.parse(publicDomainFrom+"T00:00:00.000Z")<Date.UTC(2026,0,1),id);
-    assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
     authors.add(author);
   }
   assert.equal(authors.size,3);
-});
-  const citanka=registry.sources.find(source=>source.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
-  assert.equal(citanka.authorshipType,"coauthored-indivisible");
-  assert.deepEqual(citanka.authorDeathYears,[
-    {author:"Jan Stastný",deathYear:1913},
-    {author:"Jan Lepar",deathYear:1902},
-    {author:"Josef Sokol",deathYear:1912}
-  ]);
-  for (const source of registry.sources.filter(item => item.sourceType === "project-gutenberg")) {
-    assert.equal(source.rightsJurisdiction, "United States");
-    assert.equal(source.workLicense, "Public domain in the USA");
-    assert.equal(source.sourceUrl, source.ebookId === 4791
-      ? "https://www.gutenberg.org/ebooks/4791.txt.utf-8"
-      : `https://www.gutenberg.org/cache/epub/${source.ebookId}/pg${source.ebookId}.txt`);
-    assert.equal(source.rightsProofUrl, `https://www.gutenberg.org/ebooks/${source.ebookId}`);
-  }
-  const expanded = registry.sources.filter(source =>
-    source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 27);
-  for (const source of expanded) {
-    assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
-    assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
-    assert.equal(source.additionalRightsEvidence.article, source.authorDeathYears?.length > 1 ? 42 : 41);
-    assert.equal(source.additionalRightsEvidence.termYears, 70);
-    assert.equal(source.additionalRightsEvidence.proofUrl, "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
-    assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${source.authorDeathYear+71}-01-01`);
-    assert.ok(Date.parse(source.additionalRightsEvidence.publicDomainFrom+"T00:00:00.000Z") < Date.UTC(2026,0,1));
-    if (source.releaseDate !== undefined) assert.match(source.releaseDate, /^\d{4}-\d{2}-\d{2}$/u);
-  }
+  assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
 });
 
 test("rejects any extra source ID even when its metadata otherwise resembles a pinned CC0 source", async () => {
