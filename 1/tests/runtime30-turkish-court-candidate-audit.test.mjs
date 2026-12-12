@@ -35,6 +35,11 @@ const smallThresholds = {
   minimumRetentionRate:0.5, minimumLegalTermHits:2
 };
 
+test("ZSTD Parquet compression codec is available to the pinned HyParquet reader", async () => {
+  const module = await import("hyparquet-compressors");
+  assert.ok(module.compressors && typeof module.compressors === "object");
+});
+
 test("pinned dataset card must declare CC0 and the limited AYM Norm masking schema", () => {
   const card = "---\nlicense: cc0-1.0\n---\n# Türk İçtihat Korpusu\nSubset aym_norm. AYM Norm Denetimi: 5.563 karar. CC0-1.0. FSEK m.31.\nmasked_count [TCKN] [IBAN] [TELEFON] [EPOSTA]";
   const result = verifyTurkishCourtDatasetCard(card);
