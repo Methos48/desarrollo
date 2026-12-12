@@ -160,3 +160,17 @@ La regla de diversidad no cambia: un checkpoint nuevo necesita al menos dos obra
 - Added `commons-id-sair-rempah-rempah-1918`, *Sair rempah-rempah* by Marco Kartodikromo. The pinned Commons revision records the 1918 publication and the origin-country life-plus-70 public-domain declaration. The author authority record gives 18 March 1932 as the death date; Indonesian Copyright Act No. 28/2014 Article 58 applies life plus 70 years to books and written works, beginning 1 January of the next year. The resulting public-domain start is 1 January 2003.
 - The scanned work is tagged as historical Low Malay / early Indonesian-Malay continuum, with pre-standard orthography. It is not labeled contemporary standard Indonesian; text is retained as-is and OCR remains unreviewed.
 - PDF source URL and Commons proof pages are pinned; no SHA-1 or exact file byte count is claimed because neither was exposed by the verified file record. Acquired-byte and OCR text hashes must be recorded by the acquisition job.
+
+
+## Incorporación de dos relatos turcos con primera publicación verificada — 2026-12-12
+
+Se incorporan *Falaka* y *Diyet* como secciones H2 independientes del archivo MCM fijado en commit `9b46e42725b2a7409d057eed93498682a3801099`, sin duplicar la antología completa. Cada relato tiene ID, autor, primera publicación, prueba bibliográfica, derechos individuales y jurisdicción propios; la colección declara CC0-1.0.
+
+| ID | Obra | Primera publicación |
+|---|---|---|
+| `mcm-tr-story-falaka-1917` | *Falaka* | *Yeni Mecmua*, vol. 1, núm. 2, 19-07-1917, p. 38 |
+| `mcm-tr-story-diyet-1918` | *Diyet* | *Yeni Mecmua*, vol. 2, núm. 27, 10-01-1918, pp. 16–19 |
+
+Evidencias: [Marmara Üniversitesi, bibliografía de *Falaka*](https://openaccess.marmara.edu.tr/server/api/core/bitstreams/5df837f6-2f35-448f-a086-db415c31b2f5/content#page=27) y [Türk Dil Kurumu, referencia de *Diyet*](https://www.tdk.gov.tr/wp-content/uploads/2018/08/11_%C3%82dem-CEYHAN-_-De%C4%9Ferler-E%C4%9Fitimi-Y%C3%B6n%C3%BCnden-%C3%96mer-Seyfeddin%E2%80%99in-Birka%C3%A7-Hik%C3%A2yesi-1.pdf#page=10). Ambas obras son de Ömer Seyfettin (fallecido en 1920).
+
+El registro y snapshot pasan de 165 a **167 source IDs**; los archivos MCM de 104 a **106**; el inventario turco de 5 a **7**. La autorización no acredita adquisición ni aprendizaje. MaCoCu turco conserva todos los filtros y no se cuenta cuando no produce filas elegibles.

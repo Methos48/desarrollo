@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 165-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 167-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -17,6 +17,18 @@ const CC0_REPOSITORY = "tideswellgroup/multilingual-classics-markdown";
 const CC0_COMMIT = "9b46e42725b2a7409d057eed93498682a3801099";
 
 const MCM_TURKISH_STORY_SEGMENTS = new Map([
+  ["mcm-tr-story-diyet-1918",Object.freeze({
+    title:"Diyet",repositoryBookTitle:"Seçme Hikâyeler",author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
+    path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
+    firstPublication:"Yeni Mecmua, volume 2, issue 27, 10 January 1918, pages 16–19",firstPublicationDate:"1918-01-10",
+    publicationProofUrl:"https://www.tdk.gov.tr/wp-content/uploads/2018/08/11_%C3%82dem-CEYHAN-_-De%C4%9Ferler-E%C4%9Fitimi-Y%C3%B6n%C3%BCnden-%C3%96mer-Seyfeddin%E2%80%99in-Birka%C3%A7-Hik%C3%A2yesi-1.pdf#page=10",authorDeathYear:1920
+  })],
+  ["mcm-tr-story-falaka-1917",Object.freeze({
+    title:"Falaka",repositoryBookTitle:"Seçme Hikâyeler",author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
+    path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
+    firstPublication:"Yeni Mecmua, volume 1, issue 2, 19 July 1917, page 38",firstPublicationDate:"1917-07-19",
+    publicationProofUrl:"https://openaccess.marmara.edu.tr/server/api/core/bitstreams/5df837f6-2f35-448f-a086-db415c31b2f5/content#page=27",authorDeathYear:1920
+  })],
   ["mcm-tr-story-pembe-incili-kaftan-1917",Object.freeze({
     title:"Pembe İncili Kaftan",repositoryBookTitle:"Seçme Hikâyeler",
     author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
@@ -285,10 +297,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 165 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 167 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 165-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 167-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -298,7 +310,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 165 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 167 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

@@ -1592,9 +1592,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const expected=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-11");
- assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-165");
+ assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-167");
  assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
- assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 165 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 167 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
  assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
  assert.equal(registry.neuralTrainingAllowed,true);
  assert.equal(registry.neuralCheckpointCreationAllowed,true);
@@ -1611,11 +1611,11 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,165);
+ assert.equal(registry.sources.length,167);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":104,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3});
+ assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,24);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -2416,12 +2416,15 @@ test("MCM Turkish story extractor returns one exact H2 body and excludes sibling
   "---","title: Seçme Hikâyeler","---",
   "## Kaşağı","K".repeat(700),
   "## Pembe İncili Kaftan","P".repeat(800),
-  "## Falaka","F".repeat(700)
+  "## Falaka","F".repeat(700),
+  "## Diyet","D".repeat(700)
  ].join("\n");
  const selected=extractRuntime30McmStorySegment(markdown,"Pembe İncili Kaftan");
  assert.equal(selected,"P".repeat(800));
  assert.equal(selected.includes("Kaşağı"),false);
  assert.equal(selected.includes("Falaka"),false);
+  assert.equal(extractRuntime30McmStorySegment(markdown,"Falaka"),"F".repeat(700));
+  assert.equal(extractRuntime30McmStorySegment(markdown,"Diyet"),"D".repeat(700));
  assert.throws(()=>extractRuntime30McmStorySegment(markdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
  assert.throws(()=>extractRuntime30McmStorySegment(markdown+"\n## Pembe İncili Kaftan\n"+"Q".repeat(700),"Pembe İncili Kaftan"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
 });
@@ -2432,6 +2435,7 @@ test("MCM acquisition segments the original Markdown before generic heading norm
   "## Kaşağı","K".repeat(700),
   "## Pembe İncili Kaftan","P".repeat(800),
   "## Falaka","F".repeat(700),
+  "## Diyet","D".repeat(700),
   "## Başını Vermeyen Şehit","S".repeat(700)
  ].join("\n");
  const selected=normalizeRuntime30McmSourceText(rawMarkdown,"Pembe İncili Kaftan");
@@ -2439,6 +2443,7 @@ test("MCM acquisition segments the original Markdown before generic heading norm
  assert.equal(selected.includes("Kaşağı"),false);
  assert.equal(selected.includes("Falaka"),false);
  assert.equal(selected.includes("Başını Vermeyen Şehit"),false);
+  assert.equal(normalizeRuntime30McmSourceText(rawMarkdown,"Diyet"),"D".repeat(700));
  assert.throws(()=>normalizeRuntime30McmSourceText(rawMarkdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
  assert.equal(normalizeRuntime30McmSourceText(rawMarkdown,undefined).includes("## Pembe İncili Kaftan"),false);
 });
@@ -2450,11 +2455,16 @@ test("MCM Turkish story source versions bind the exact segment title, while non-
  };
  const pembe=resolveRuntime30SourceVersion({...base,segmentTitle:"Pembe İncili Kaftan"});
  const kasagi=resolveRuntime30SourceVersion({...base,segmentTitle:"Kaşağı"});
+ const falaka=resolveRuntime30SourceVersion({...base,segmentTitle:"Falaka"});
+ const diyet=resolveRuntime30SourceVersion({...base,segmentTitle:"Diyet"});
  const noSegment=resolveRuntime30SourceVersion(base);
  assert.equal(pembe,"git:"+base.sourceCommit+":"+base.path+"#story:Pembe%20%C4%B0ncili%20Kaftan");
  const registryPembe=registry.sources.find(source=>source.sourceId==="mcm-tr-story-pembe-incili-kaftan-1917");
  const rawSha256="a".repeat(64);
  assert.equal(resolveRuntime30SourceVersion(registryPembe,rawSha256),"git:"+registryPembe.sourceCommit+":"+registryPembe.path+"#story:"+encodeURIComponent(registryPembe.segmentTitle));
  assert.notEqual(pembe,kasagi);
+ assert.notEqual(falaka,diyet);
+ assert.notEqual(falaka,pembe);
+ assert.notEqual(diyet,pembe);
  assert.equal(noSegment,"git:"+base.sourceCommit+":"+base.path);
 });

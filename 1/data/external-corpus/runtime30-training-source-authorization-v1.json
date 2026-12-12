@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-165",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-167",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-165",
-  "sourceRegistryBaselineCommit": "e7733d118f992de5f5bad3816f2df2505f8908d8",
-  "authorizedSourceCount": 165,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-167",
+  "sourceRegistryBaselineCommit": "c49325da89f034821d250c1dd711d35a9fe7376a",
+  "authorizedSourceCount": 167,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -141,6 +141,8 @@
     "mcm-ta--",
     "mcm-th--",
     "mcm-tr-story-basini-vermeyen-sehit-1917",
+    "mcm-tr-story-diyet-1918",
+    "mcm-tr-story-falaka-1917",
     "mcm-tr-story-kasagi-1919",
     "mcm-tr-story-pembe-incili-kaftan-1917",
     "mcm-uk--",

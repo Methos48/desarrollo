@@ -77,3 +77,8 @@ Corrección: el ledger ahora persiste `repositoryBookTitle`, `segmentTitle`, `fi
 Validación: el job de regresiones de entrenamiento #611 (`48963251703`) superó instalación, auditoría de fuentes, build y toda la suite de motores/integración/checkpoints (paso 7 `success`). La verificación paralela #1098 (`48963251656`) pasó ya registry/language-source coverage e integración; las suites de motores y corpus continuaban ejecutándose al registrar esta nota.
 
 El cambio de ledger no constituye aprendizaje: #610 no llegó a adquirir corpus ni a actualizar parámetros. El siguiente ciclo se fuerza a reconstruir los tres motores con hasta 120.000 puntos de código por idioma, manteniendo los 164 IDs exactos, el holdout completo, la diversidad mínima y las puertas pre/post/no-regresión.
+
+
+## Dos relatos turcos más autorizados — 2026-12-12
+
+Se añaden solo las secciones H2 *Falaka* (11.484 puntos de código) y *Diyet* (17.543), del mismo archivo MCM fijado. Sus publicaciones originales están documentadas por Marmara Üniversitesi y Türk Dil Kurumu. Cada segmento se extrae sin obras hermanas, se identifica por encabezado y conserva split completo por obra. El snapshot pasa a 167 IDs y siete registros turcos. La inclusión en allowlist no significa que las nuevas secciones hayan sido descargadas o entrenadas; el siguiente ciclo debe validar adquisición, hash, holdout, parámetros y no-regresión.
