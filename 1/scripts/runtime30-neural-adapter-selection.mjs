@@ -73,17 +73,20 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
    if(!row||typeof row.languageTag!=="string"||!languageTags.includes(row.languageTag)||
       !Number.isFinite(row.meanNegativeLogLikelihood)||
       !Number.isFinite(row.nextCodePointTop1Accuracy)||map.has(row.languageTag)){
-    invalid(name+" contains missing, duplicate or invalid per-language metrics.");
+    invalid(name+" contains duplicate, invalid or untrained per-language metrics.");
    }
    map.set(row.languageTag,row);
   }
-  if(map.size!==languageTags.length||languageTags.some(tag=>!map.has(tag))){
-   invalid(name+" must cover every language in the neural checkpoint.");
+  if(updatedLanguageTags.some(tag=>!map.has(tag))){
+   invalid(name+" must cover every updated language adapter.");
   }
   return map;
  };
  const before=rowsByLanguage(baselineRows,"Baseline holdout");
  const after=rowsByLanguage(candidateRows,"Candidate holdout");
+ if(before.size!==after.size||[...before.keys()].some(tag=>!after.has(tag))){
+  invalid("Baseline and candidate holdout metrics must cover the exact same language set.");
+ }
  const size=candidateCheckpoint.embeddingSize;
  const languageEmbeddings=[...candidateCheckpoint.languageEmbeddings];
  const rolledBackLanguageTags=[];

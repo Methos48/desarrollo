@@ -937,6 +937,34 @@ export async function writePrivateFilesTransaction(entries,overwrite=false,depen
   }
  }
 }
+export function selectRuntime30AdapterCalibrationHoldoutDocuments(documents,baselineSourceIds,updatedLanguageTags){
+ const invalid=message=>{throw Object.assign(new Error(message),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});};
+ if(!Array.isArray(documents)||!(baselineSourceIds instanceof Set)||!Array.isArray(updatedLanguageTags)||updatedLanguageTags.length===0){
+  invalid("Adapter calibration requires internal holdout documents, baseline provenance and updated language tags.");
+ }
+ if([...baselineSourceIds].some(sourceId=>typeof sourceId!=="string"||sourceId.trim().length===0)){
+  invalid("Baseline checkpoint provenance contains an invalid source ID.");
+ }
+ const updated=new Set(updatedLanguageTags);
+ if(updated.size!==updatedLanguageTags.length||updatedLanguageTags.some(tag=>typeof tag!=="string"||tag.trim().length===0)){
+  invalid("Adapter calibration updated language tags must be unique non-empty strings.");
+ }
+ if(documents.some(document=>!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0||
+    typeof document.languageTag!=="string"||document.languageTag.trim().length===0||typeof document.text!=="string"||document.text.length===0)){
+  invalid("Adapter calibration holdout contains malformed internal documents.");
+ }
+ const selected=documents.filter(document=>updated.has(document.languageTag)&&!baselineSourceIds.has(document.sourceId));
+ const covered=new Set(selected.map(document=>document.languageTag));
+ const missing=updatedLanguageTags.filter(tag=>!covered.has(tag));
+ if(missing.length>0){
+  invalid("Adapter calibration requires same-source internal holdout blocks from sources absent in the previous checkpoint for every updated language; missing: "+missing.join(", "));
+ }
+ if(selected.some(document=>baselineSourceIds.has(document.sourceId))){
+  invalid("Adapter calibration baseline holdout must be disjoint from previous checkpoint training provenance.");
+ }
+ return Object.freeze(selected.slice());
+}
+
 export async function trainApprovedLiteratureRuntime30(options={},dependencies={}){
  const parsed=options.outputPath?options:parseApprovedTrainingOptions([]);
  const outputPath=path.resolve(options.outputPath??parsed.outputPath);
@@ -1861,14 +1889,37 @@ const neuralTrainingExamplesByLanguage=new Map();
  let neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
  let neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
  if(neuralIncrementalUpdateScope==="language-adapters-only"&&previousNeuralCheckpoint&&neuralTrainingExamplesByLanguage.size>0){
-  const baselineInternal=evaluateRuntime30NeuralModel(previousNeuralCheckpoint,sampledNeuralHoldout.documents);
   const updatedTags=[...neuralTrainingExamplesByLanguage.keys()].sort();
+  // The previous checkpoint cannot score an internal block from a newly acquired
+  // work via its own provenance: that complete work was absent from its ledger.
+  // Compare both models on only the new-source interleaved holdout blocks. They
+  // remain reserved from candidate training, and are disjoint from the old model.
+  const adapterCalibrationHoldoutDocuments=selectRuntime30AdapterCalibrationHoldoutDocuments(
+   sampledNeuralHoldout.documents,
+   new Set(previousNeuralCheckpoint.sourceIds),
+   updatedTags
+  );
+  const adapterCalibrationHoldoutSourceIds=new Set(adapterCalibrationHoldoutDocuments.map(document=>document.sourceId));
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-adapter-calibration-holdout-selected",
+   sourceCount:adapterCalibrationHoldoutSourceIds.size,
+   documentCount:adapterCalibrationHoldoutDocuments.length,
+   updatedLanguageTags:Object.freeze(updatedTags),
+   previousCheckpointDisjoint:true,
+   selectionScope:"new-source-same-work-interleaved-holdout",
+   independentWholeWorkHoldoutUsed:false
+  }));
+  const baselineInternal=evaluateRuntime30NeuralModel(previousNeuralCheckpoint,adapterCalibrationHoldoutDocuments,{
+   authorizedEvaluationSourceIds:adapterCalibrationHoldoutSourceIds,
+   requireDisjointSources:true
+  });
+  const candidateInternal=evaluateRuntime30NeuralModel(neuralCheckpoint,adapterCalibrationHoldoutDocuments);
   const internalSelection=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
    neuralCheckpoint,
    previousNeuralCheckpoint,
    updatedTags,
    baselineInternal.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
-   neuralHoldoutEvaluation.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
+   candidateInternal.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy})),
    NEURAL_ADAPTER_SELECTION_POLICY,
    neuralTrainingLanguageCoverage
   );

@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
@@ -1557,6 +1557,24 @@ test("adapter selection requires meaningful internal gains on both metrics, not 
  ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
 });
 
+test("adapter calibration holdout uses only new-source internal blocks for updated languages",()=>{
+ const documents=[
+  {sourceId:"old-en",languageTag:"en",text:"previously trained english work"},
+  {sourceId:"new-en",languageTag:"en",text:"new english work holdout"},
+  {sourceId:"old-es",languageTag:"es",text:"previously trained spanish work"},
+  {sourceId:"new-es",languageTag:"es",text:"new spanish work holdout"}
+ ];
+ const selected=selectRuntime30AdapterCalibrationHoldoutDocuments(documents,new Set(["old-en","old-es"]),["en"]);
+ assert.deepEqual(selected,[documents[1]]);
+ assert.ok(selected.every(document=>!new Set(["old-en","old-es"]).has(document.sourceId)));
+ assert.throws(()=>selectRuntime30AdapterCalibrationHoldoutDocuments(
+  documents,new Set(["old-en","new-en","old-es","new-es"]),["en"]
+ ),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});
+ assert.throws(()=>selectRuntime30AdapterCalibrationHoldoutDocuments(
+  documents,new Set(["old-en"]),["en","fr"]
+ ),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});
+});
+
 test("adapter selection applies conservative improvement margins and requires two independent training works per language",()=>{
  const baseline={
   schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
@@ -1598,6 +1616,25 @@ test("adapter selection applies conservative improvement margins and requires tw
   candidate,baseline,["en","es","fr"],before,after,
   {minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2}
  ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+});
+
+test("incremental adapter selection accepts sparse holdout metrics only for updated languages",()=>{
+ const baseline={
+  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es"],vocabulary:["a"],
+  languageEmbeddings:[0.1,0.2,0.3,0.4],
+  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6],outputBias:[7]
+ };
+ const candidate={...baseline,languageEmbeddings:[0.2,0.3,0.3,0.4]};
+ const before=[{languageTag:"en",meanNegativeLogLikelihood:1,nextCodePointTop1Accuracy:0.5}];
+ const after=[{languageTag:"en",meanNegativeLogLikelihood:0.8,nextCodePointTop1Accuracy:0.6}];
+ const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],before,after);
+ assert.deepEqual(selected.retainedLanguageTags,["en"]);
+ assert.deepEqual(selected.rolledBackLanguageTags,[]);
+ assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2),baseline.languageEmbeddings.slice(2),
+  "languages without new-source updates remain byte-for-byte unchanged");
+ assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],[],after),
+  {code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
 });
 
 test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
