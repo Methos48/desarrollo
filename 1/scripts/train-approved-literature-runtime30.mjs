@@ -543,6 +543,12 @@ function sourceMetadata(source,acquired){
   title:source.title,
   author:source.author,
   sourceVariety:source.sourceVariety??null,
+  repositoryBookTitle:source.repositoryBookTitle??null,
+  segmentTitle:source.segmentTitle??null,
+  firstPublication:source.firstPublication??null,
+  firstPublicationDate:source.firstPublicationDate??null,
+  publicationProofUrl:source.publicationProofUrl??null,
+  authorDeathYear:source.authorDeathYear??null,
   sourceType:source.sourceType,
   workLicense:source.workLicense,
   collectionLicense:source.collectionLicense??null,
@@ -596,6 +602,7 @@ export function createRuntime30TrainingSourceVersionId(source){
   source.workLicense,source.collectionLicense??null,source.jurisdiction,
   source.sourceCommit??null,source.sourcePath??null,source.sourceEbookId??null,
   source.sourceBlobSha1??null,source.sourceBlobSha256??null,
+  source.segmentTitle??null,source.firstPublicationDate??null,source.publicationProofUrl??null,
   source.rightsProofUrl??null,source.sourceProofUrl??null
  ];
  return source.sourceId+"@"+sha256(JSON.stringify(identity)).slice(0,32);
