@@ -23,7 +23,7 @@ const MCM_TURKISH_STORY_SEGMENTS = new Map([
     path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
     firstPublication:"Yeni Mecmua, volume 1, issue 17, 1 November 1917, pages 333–337",
     firstPublicationDate:"1917-11-01",
-    publicationProofUrl:"https://katalog.marmara.edu.tr/veriler/yordambt/cokluortam/8D/64ca2604e08d7.pdf#page=129",
+    publicationProofUrl:"https://search.trdizin.gov.tr/tr/yayin/detay/1113216/pembe-incili-kaftan-ekseninde-suleyman-sevket-tanlinin-yayinlarinda-tarihi-kisiliklere-mudahale",
     authorDeathYear:1920
   })],
   ["mcm-tr-story-basini-vermeyen-sehit-1917",Object.freeze({
