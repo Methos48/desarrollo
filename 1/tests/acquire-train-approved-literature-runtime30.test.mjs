@@ -2162,7 +2162,7 @@ test("allows one additional transient retry only for pinned MaCoCu archives",asy
  },undefined,{maxSourceRetries:1,maxMacocuSourceRetries:2,retryDelayMs:0});
  assert.equal(ordinaryAttempts,2,"non-MaCoCu sources retain one source-level retry");
  assert.equal(ordinary.failures.length,1);
- assert.throws(()=>mapSourcesWithConcurrency([source],1,async()=>source,undefined,{maxMacocuSourceRetries:3}),
+ await assert.rejects(()=>mapSourcesWithConcurrency([source],1,async()=>source,undefined,{maxMacocuSourceRetries:3}),
   {code:"INVALID_ARGUMENT"});
 });
 
