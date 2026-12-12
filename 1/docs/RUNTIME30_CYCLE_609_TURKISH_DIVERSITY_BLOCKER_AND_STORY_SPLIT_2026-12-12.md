@@ -64,3 +64,16 @@ El siguiente ciclo debe completar: auditoría CC0/dominio público e integridad 
 ## Promoción a main y siguiente ciclo — 2026-12-12
 
 Esta revisión cambia la identidad exacta del corpus autorizado y, por ello, no reutiliza ni promueve checkpoints anteriores de 162 fuentes. El push de promoción solicita una reconstrucción desde cero de los tres motores con el presupuesto configurado de 120.000 puntos de código por idioma, conservando la auditoría exacta del registro, el holdout por obra, la diversidad mínima de dos obras de entrenamiento, la evaluación pre/post por idioma, los controles de no regresión y la persistencia cifrada. La promoción de código y la activación del workflow no se cuentan como aprendizaje; el estado de aceptación depende del resultado del entrenamiento y del holdout.
+
+## Diagnóstico y reparación del fallo de regresión #610 — 2026-12-12
+
+El primer replay de la ampliación de fuentes (workflow #610, run `48962738269`) se detuvo antes de adquisición por dos expectativas de prueba desactualizadas y una omisión real en el ledger:
+
+1. El test histórico del inventario previo esperaba 151 source IDs; tras sustituir una entrada turca por tres relatos, el mismo baseline excluyendo las 11 obras Gutenberg nuevas contiene 153 IDs. Se actualizó la expectativa de conteo sin modificar el selector de holdout.
+2. El checkpoint construía `sourceVersionId` con `segmentTitle`, `firstPublicationDate` y `publicationProofUrl`, pero el objeto `sourceLedger` no persistía esos campos. En una reanudación, la migración no podía recomponer la identidad inmutable de las historias y los clasificaba como fuentes nuevas; por eso la prueba detectó entrenamiento estadístico/neuronal repetido al forzar únicamente una reconstrucción especialista.
+
+Corrección: el ledger ahora persiste `repositoryBookTitle`, `segmentTitle`, `firstPublication`, `firstPublicationDate`, `publicationProofUrl`, `authorDeathYear` y `sourceVariety` junto a cada source ID. Las regresiones exigen que los tres relatos conserven la misma procedencia en el informe y, para los que entrenan, en el checkpoint; también verifican que el ciclo de reanudación pueda reconocer fuentes idénticas y reutilizar los motores estadístico/neuronal mientras reconstruye solo el especialista ante un cambio de esquema.
+
+Validación: el job de regresiones de entrenamiento #611 (`48963251703`) superó instalación, auditoría de fuentes, build y toda la suite de motores/integración/checkpoints (paso 7 `success`). La verificación paralela #1098 (`48963251656`) pasó ya registry/language-source coverage e integración; las suites de motores y corpus continuaban ejecutándose al registrar esta nota.
+
+El cambio de ledger no constituye aprendizaje: #610 no llegó a adquirir corpus ni a actualizar parámetros. El siguiente ciclo se fuerza a reconstruir los tres motores con hasta 120.000 puntos de código por idioma, manteniendo los 164 IDs exactos, el holdout completo, la diversidad mínima y las puertas pre/post/no-regresión.
