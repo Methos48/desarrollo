@@ -419,7 +419,7 @@ test("alternative neural learning rate requires a meaningful macro-NLL gain and 
  assert.equal(accepted.accepted,true);
  assert.equal(accepted.status,"accepted");
  assert.equal(accepted.comparedLanguages,30);
- assert.equal(accepted.meanNllImprovement,0.020000000000000018);
+ assert.ok(Math.abs(accepted.meanNllImprovement-0.02)<1e-12,"floating-point representation must not affect the 0.01 threshold comparison");
  assert.deepEqual(accepted.regressedLanguageTags,[]);
  const tooSmall=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.995,nextCodePointTop1Accuracy:0.2}));
  assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).accepted,false,

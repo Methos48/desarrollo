@@ -2965,6 +2965,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingExecuted:report.trainingExecuted,
   allEngineCheckpointsReused:report.allEngineCheckpointsReused,
   engineTrainingExecuted:report.engineTrainingExecuted,
+  neuralSelectedLearningRate:report.neuralSelectedLearningRate,
   trainingKind:report.trainingKind,
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
   specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
