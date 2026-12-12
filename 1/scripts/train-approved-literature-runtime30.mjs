@@ -1683,16 +1683,19 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   epochs:0,
   initializationOnly:true
  });
+ // Match the selected default-rate epoch count exactly. The previous trial used
+ // requestedNeuralEpochs even when the default-rate internal holdout selected an
+ // earlier epoch, confounding learning-rate effects with extra optimizer updates.
  const alternativeCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
   ...neuralTrainingOptions,
   learningRate:alternativeLearningRate,
-  epochs:requestedNeuralEpochs,
+  epochs:selectedEpoch,
   initialCheckpoint:alternativeInitialization,
   allowAuthorizedReplayForFullParameterTraining:true
  });
  const alternativeUpdates=alternativeCheckpoint.training.parameterUpdateSummary;
  if(alternativeCheckpoint.training.initializedOnly===true||
-    alternativeCheckpoint.epochs!==requestedNeuralEpochs||
+    alternativeCheckpoint.epochs!==selectedEpoch||
     !Number.isSafeInteger(alternativeUpdates?.changedParameterCount)||alternativeUpdates.changedParameterCount<1){
   fail("Alternative learning-rate trial did not produce verifiable parameter updates.","NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
  }
@@ -1708,7 +1711,9 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   baselineLearningRate:selectedLearningRate,
   alternativeLearningRate,
   selectedLearningRate:learningRateTrial.accepted?alternativeLearningRate:selectedLearningRate,
-  epochs:requestedNeuralEpochs,
+  baselineEpochs:selectedEpoch,
+  candidateEpochs:alternativeCheckpoint.epochs,
+  epochs:selectedEpoch,
   baselineMeanNll:learningRateTrial.baselineMeanNll,
   alternativeMeanNll:learningRateTrial.candidateMeanNll,
   meanNllImprovement:learningRateTrial.meanNllImprovement,

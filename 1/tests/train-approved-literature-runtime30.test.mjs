@@ -535,6 +535,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
  assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
  assert.ok(epochSelection.epochsEvaluated>=1);
+ assert.equal(learningRateTrial.baselineEpochs,epochSelection.selectedEpoch,
+  "learning-rate baseline must report the selected default-rate epoch count");
+ assert.equal(learningRateTrial.candidateEpochs,epochSelection.selectedEpoch,
+  "alternative learning-rate candidate must use exactly the same epoch count as its baseline");
+ assert.equal(learningRateTrial.epochs,epochSelection.selectedEpoch,
+  "learning-rate comparisons must not confound rate with extra training epochs");
  const trainingCompletionForEpochSelection=progress.find(event=>event.event==="neural-training-completed");
  assert.equal(epochSelection.selectedEpoch,trainingCompletionForEpochSelection?.epochs);
  assert.equal(epochSelection.validationHoldoutScope,"same-source-internal");

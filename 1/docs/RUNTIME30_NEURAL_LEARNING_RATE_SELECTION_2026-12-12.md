@@ -1,30 +1,39 @@
-# RUNTIME-30 — selección conservadora de tasa neuronal
+# RUNTIME-30 — selección comparable de tasa neuronal
 
 Fecha: 2026-12-12  
 Ámbito: `Methos48/desarrollo`, rama `main`, carpeta `1/`
 
-## Motivo
+## Motivo y defecto detectado
 
-La tasa de aprendizaje histórica 0,0025 mejoró Top-1 en una prueba anterior, pero empeoró NLL macro y regresó en 20/30 idiomas. La tasa actual del rebuild es 0,00125. No se debe sustituir la configuración aceptada por una tasa mayor basándose en Top-1 agregado.
+La tasa de reconstrucción conservadora es 0,00125. Un ensayo previo con 0,001875 mostró una NLL interna agregada inferior, pero fue rechazado porque Top-1 retrocedió en griego.
 
-## Cambio implementado
+La inspección posterior detectó una comparación no equivalente: el modelo base había seleccionado su mejor checkpoint tras **1 época**, mientras que el candidato alternativo se entrenó con las **3 épocas solicitadas**. Por tanto, la diferencia observada mezclaba dos variables (tasa y número de actualizaciones). El candidato ya había sido rechazado; no se promovió su checkpoint ni se contabilizó como aprendizaje aceptado.
 
-Cada rebuild completo mantiene la ruta por defecto de 0,00125 y sus tres épocas, seleccionadas en el holdout interno separado por bloques de las mismas obras de entrenamiento. Se añade un único candidato experimental a 1,5 veces esa tasa: 0,001875, inicializado desde cero con la misma semilla, vocabulario y partición de entrenamiento.
+## Corrección implementada
 
-El candidato solo puede sustituir al modelo por defecto cuando se cumplen todas estas condiciones:
+El candidato de tasa 1,5× (0,001875) se entrena ahora durante exactamente `selectedEpoch`, el número de épocas elegido por el modelo de tasa base en el holdout interno. El informe de selección registra explícitamente:
 
-- Los 30 idiomas tienen métricas completas.
-- Ningún idioma empeora en NLL.
-- Ningún idioma empeora en Top-1.
-- El NLL macro mejora al menos 0,01.
-- Hay cambios de parámetros verificables en el checkpoint candidato.
+- `baselineEpochs`: épocas del checkpoint de tasa base seleccionado.
+- `candidateEpochs`: épocas reales del candidato alternativo.
+- `epochs`: valor de compatibilidad, que debe coincidir con ambos.
 
-El holdout independiente de obras completas no participa en la selección. Sigue reservado para la comparación final antes/después, ahora con hasta 24.000 puntos de código. Si el candidato no supera la puerta interna, se conserva la tasa de 0,00125.
+El ciclo aborta si el candidato no alcanza exactamente ese número de épocas o no registra cambios numéricos de parámetros.
 
-## Coste y límites
+La selección conserva todos los controles existentes:
 
-El ciclo añade una inicialización y un entrenamiento candidato de tres épocas. No incorpora fuentes nuevas ni garantiza que el candidato sea seleccionado. La comparación por siguiente punto de código no demuestra comprensión semántica ni pragmática.
+- Métricas completas para los 30 idiomas.
+- Ninguna regresión por idioma en NLL ni Top-1.
+- Mejora macro NLL mínima de 0,01.
+- Checkpoint candidato con cambios de parámetros verificables.
+- Igual semilla, vocabulario, fuentes autorizadas y partición de entrenamiento.
+- El holdout independiente de obras completas no participa en la selección de tasa ni de época.
 
-## Estado de verificación
+Si el ensayo no supera todas las condiciones, se conserva la tasa 0,00125. La evaluación de obra completa sigue siendo la puerta final de aceptación.
 
-Código y regresiones enviados a CI; entrenamiento completo activado con el mismo corpus autorizado para comprobar la puerta de selección. Los resultados de parámetros y métricas se actualizarán únicamente tras finalizar la ejecución y superar las puertas de no regresión.
+## Pruebas
+
+La regresión de `train-approved-literature-runtime30.test.mjs` exige que `baselineEpochs`, `candidateEpochs` y `epochs` sean exactamente iguales al `selectedEpoch` emitido por la selección interna. Esto impide volver a comparar modelos con distinto número de actualizaciones.
+
+## Límites
+
+La comparación mide predicción del siguiente punto de código sobre texto de validación interno. Incluso si un candidato se selecciona y mejora el holdout independiente, esto no demuestra comprensión semántica, pragmática ni cultural. La tasa alternativa no se acepta por mejorar solo la media: cualquier regresión por idioma la descarta.
