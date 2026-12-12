@@ -24,7 +24,9 @@ Esta modificación mejora la amplitud de la evaluación independiente de predicc
 
 ## Pruebas
 
-Se actualizan las regresiones para exigir 24.000 puntos cuando estén disponibles, respetar presupuestos menores y conservar el rechazo de presupuestos inválidos. La integración exige que la comparación real no exceda el nuevo máximo. ## Verificación CI — 2026-12-12
+Se actualizan las regresiones para exigir 24.000 puntos cuando estén disponibles, respetar presupuestos menores y conservar el rechazo de presupuestos inválidos. La integración exige que la comparación real no exceda el nuevo máximo.
+
+## Verificación CI — 2026-12-12
 
 Commit de código: `f1875ed39484a2bc90c1775d9443a9513aee04fd`. Workflow de verificación [#48981202529](https://github.com/Methos48/desarrollo/actions/runs/48981202529): **success**, 4/4 jobs completados; build aprobado en los cuatro jobs. Las pruebas del grupo de motores y checkpoints terminaron 254/254 PASS, 0 fallos; corpus/ledger 243/243 PASS, 0 fallos; cobertura del registro 10/10 PASS, 0 fallos. El job de integración morfológica/sintáctica/semántica/pragmática también terminó correctamente, con todas sus suites ejecutadas sin fallos.
 
