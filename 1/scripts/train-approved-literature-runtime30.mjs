@@ -1630,23 +1630,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  });
 }
 let neuralBaselineEvaluationKind=baselineNeuralCheckpoint?"previous-compatible-checkpoint":null;
-if(!baselineNeuralCheckpoint&&neuralInCycleBaselineCheckpoint){
- baselineNeuralCheckpoint=neuralInCycleBaselineCheckpoint;
- neuralBaselineEvaluationKind="same-cycle-untrained-initialization";
- dependencies.onProgress?.(Object.freeze({
-  event:"neural-bootstrap-baseline-ready",
-  baselineKind:neuralBaselineEvaluationKind,
-  epoch:0,
-  examples:0,
-  initializedOnly:true,
-  languages:baselineNeuralCheckpoint.languageTags.length,
-  sourceCount:baselineNeuralCheckpoint.sourceIds.length,
-  trainingOnly:true,
-  completeWorkHoldoutsUsed:false,
-  initializationWeightsReusedForCandidate:false
- }));
-}
-const neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
+let neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
 let neuralAdapterCalibrationSummary=Object.freeze({
  status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
  reason:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"
@@ -1802,29 +1786,68 @@ const neuralTrainingExamplesByLanguage=new Map();
   const comparableHoldout=capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,comparableHoldoutBudget);
   let neuralBaseline=null,neuralBaselineUnavailableReason=null;
   let sharedComparisonVocabulary=null;
-  if(!baselineNeuralCheckpoint)neuralBaselineUnavailableReason="no-previous-compatible-neural-checkpoint";
-  else{
-   const baselineSources=new Set(baselineNeuralCheckpoint.sourceIds);
-   const overlap=[...new Set(comparableHoldout.documents.map(document=>document.sourceId))].filter(sourceId=>baselineSources.has(sourceId));
-   const missingTags=[...new Set(comparableHoldout.documents.map(document=>document.languageTag))].filter(tag=>!baselineNeuralCheckpoint.languageTags.includes(tag));
-   if(overlap.length>0)neuralBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
-   else if(missingTags.length>0)neuralBaselineUnavailableReason="previous-checkpoint-missing-holdout-language";
-   else{
-    const candidateVocabulary=new Set(neuralCheckpoint.vocabulary);
-    const common=baselineNeuralCheckpoint.vocabulary
-     .filter(token=>token!=="<unk>"&&candidateVocabulary.has(token))
-     .sort((left,right)=>left<right?-1:left>right?1:0);
-    if(common.length<64)neuralBaselineUnavailableReason="insufficient-shared-output-vocabulary";
-    else{
-     common.push("<unk>");
-     sharedComparisonVocabulary=Object.freeze(common);
-     neuralBaseline=evaluateRuntime30NeuralModel(baselineNeuralCheckpoint,comparableHoldout.documents,{
-      authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
-      requireDisjointSources:true,comparisonVocabulary:sharedComparisonVocabulary
-     });
-    }
-   }
+  const baselineCandidates=[];
+  if(baselineNeuralCheckpoint)baselineCandidates.push({
+   checkpoint:baselineNeuralCheckpoint,
+   kind:neuralBaselineEvaluationKind??"previous-compatible-checkpoint"
+  });
+  if(neuralInCycleBaselineCheckpoint&&baselineNeuralCheckpoint!==neuralInCycleBaselineCheckpoint){
+   baselineCandidates.push({
+    checkpoint:neuralInCycleBaselineCheckpoint,
+    kind:"same-cycle-untrained-initialization"
+   });
   }
+  for(const baselineCandidate of baselineCandidates){
+   const candidateBaseline=baselineCandidate.checkpoint;
+   const baselineSources=new Set(candidateBaseline.sourceIds);
+   const overlap=[...new Set(comparableHoldout.documents.map(document=>document.sourceId))]
+    .filter(sourceId=>baselineSources.has(sourceId));
+   const missingTags=[...new Set(comparableHoldout.documents.map(document=>document.languageTag))]
+    .filter(tag=>!candidateBaseline.languageTags.includes(tag));
+   if(overlap.length>0){
+    neuralBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
+    continue;
+   }
+   if(missingTags.length>0){
+    neuralBaselineUnavailableReason="previous-checkpoint-missing-holdout-language";
+    continue;
+   }
+   const candidateVocabulary=new Set(neuralCheckpoint.vocabulary);
+   const common=candidateBaseline.vocabulary
+    .filter(token=>token!=="<unk>"&&candidateVocabulary.has(token))
+    .sort((left,right)=>left<right?-1:left>right?1:0);
+   if(common.length<64){
+    neuralBaselineUnavailableReason="insufficient-shared-output-vocabulary";
+    continue;
+   }
+   common.push("<unk>");
+   sharedComparisonVocabulary=Object.freeze(common);
+   baselineNeuralCheckpoint=candidateBaseline;
+   neuralParameterDeltaBaselineCheckpoint=candidateBaseline;
+   neuralBaselineEvaluationKind=baselineCandidate.kind;
+   neuralBaseline=evaluateRuntime30NeuralModel(candidateBaseline,comparableHoldout.documents,{
+    authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
+    requireDisjointSources:true,
+    comparisonVocabulary:sharedComparisonVocabulary
+   });
+   if(baselineCandidate.kind==="same-cycle-untrained-initialization"){
+    dependencies.onProgress?.(Object.freeze({
+     event:"neural-bootstrap-baseline-ready",
+     baselineKind:neuralBaselineEvaluationKind,
+     epoch:0,
+     examples:0,
+     initializedOnly:true,
+     languages:candidateBaseline.languageTags.length,
+     sourceCount:candidateBaseline.sourceIds.length,
+     trainingOnly:true,
+     completeWorkHoldoutsUsed:false,
+     initializationWeightsReusedForCandidate:false
+    }));
+   }
+   break;
+  }
+  if(!neuralBaseline&&neuralBaselineUnavailableReason===null)
+   neuralBaselineUnavailableReason="no-eligible-neural-baseline";
   let neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{
    authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
    requireDisjointSources:true,
