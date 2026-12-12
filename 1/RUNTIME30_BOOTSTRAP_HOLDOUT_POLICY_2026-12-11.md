@@ -49,3 +49,11 @@ Una comparación intra-ciclo que no supere la puerta se rechaza igual que cualqu
 - `1/tests/train-encrypted-approved-literature-runtime30.test.mjs`: verifica que el tipo de baseline no se pierde en el wrapper cifrado.
 
 La próxima comparación debe publicar en el informe el campo `baselineKind` como `same-cycle-half-training-text` y `same-cycle-first-epoch` cuando se utilice este bootstrap. Solo después de una aceptación se dispone de un checkpoint candidato que pueda servir de baseline histórico compatible para ciclos posteriores.
+
+## Enmienda posterior — 2026-12-12: baseline neuronal de cero épocas
+
+La implementación de `same-cycle-first-epoch` descrita arriba quedó **obsoleta**: cuando el selector retenía la primera época, el baseline y el candidato podían ser el mismo checkpoint y producir deltas cero aunque se hubiese ejecutado SGD. El job del 2026-12-12 mostró exactamente ese caso en 30/30 idiomas; el gate lo rechazó y no promovió el candidato.
+
+La política vigente para una reconstrucción sin checkpoint histórico compatible es `same-cycle-untrained-initialization`: un checkpoint efímero de cero épocas y cero ejemplos aprendidos, inicializado de forma determinista solo con el vocabulario y la partición train-only. El candidato ejecuta SGD desde ese estado. Ambos se comparan después sobre las mismas obras completas independientes y el mismo inventario de salida compartido. El baseline se conserva solo para evaluación, nunca como checkpoint entrenado o promocionable.
+
+La corrección y sus pruebas están descritas en `docs/RUNTIME30_ZERO_STEP_NEURAL_BASELINE_FIX_2026-12-12.md`. Las puertas de calidad, el holdout independiente y las exigencias de no regresión no se reducen.
