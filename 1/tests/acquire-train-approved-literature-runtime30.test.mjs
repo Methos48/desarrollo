@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -1521,9 +1521,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const expected=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-11");
- assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-162");
+ assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-164");
  assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
- assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 164 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
  assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
  assert.equal(registry.neuralTrainingAllowed,true);
  assert.equal(registry.neuralCheckpointCreationAllowed,true);
@@ -1540,11 +1540,11 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,162);
+ assert.equal(registry.sources.length,164);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":2,"macocu-parallel-sentence-tsv":3});
+ assert.deepEqual(types,{"cc0-repository-file":104,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":2,"macocu-parallel-sentence-tsv":3});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,24);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,2);
  const newIndonesianScan=registry.sources.find(source=>source.sourceId==="commons-id-azab-dan-sengsara-1936");
@@ -2328,4 +2328,33 @@ test("shared source cancellation does not propagate a sibling SOURCE_* failure a
   {code:"SOURCE_ACQUISITION_ABORTED"},
  );
  assert.equal(calls,1);
+});
+
+
+test("MCM Turkish story extractor returns one exact H2 body and excludes sibling stories",()=>{
+ const markdown=[
+  "---","title: Seçme Hikâyeler","---",
+  "## Kaşağı","K".repeat(700),
+  "## Pembe İncili Kaftan","P".repeat(800),
+  "## Falaka","F".repeat(700)
+ ].join("\\n");
+ const selected=extractRuntime30McmStorySegment(markdown,"Pembe İncili Kaftan");
+ assert.equal(selected,"P".repeat(800));
+ assert.equal(selected.includes("Kaşağı"),false);
+ assert.equal(selected.includes("Falaka"),false);
+ assert.throws(()=>extractRuntime30McmStorySegment(markdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
+ assert.throws(()=>extractRuntime30McmStorySegment(markdown+"\\n## Pembe İncili Kaftan\\n"+"Q".repeat(700),"Pembe İncili Kaftan"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
+});
+
+test("MCM Turkish story source versions bind the exact segment title, while non-segment source versions remain stable",()=>{
+ const base={
+  sourceCommit:"9b46e42725b2a7409d057eed93498682a3801099",
+  path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md"
+ };
+ const pembe=resolveRuntime30SourceVersion({...base,segmentTitle:"Pembe İncili Kaftan"});
+ const kasagi=resolveRuntime30SourceVersion({...base,segmentTitle:"Kaşağı"});
+ const noSegment=resolveRuntime30SourceVersion(base);
+ assert.equal(pembe,"git:"+base.sourceCommit+":"+base.path+"#story:Pembe%20%C4%B0ncili%20Kaftan");
+ assert.notEqual(pembe,kasagi);
+ assert.equal(noSegment,"git:"+base.sourceCommit+":"+base.path);
 });
