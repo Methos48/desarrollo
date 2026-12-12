@@ -77,9 +77,19 @@ test("unmasked Turkish identity number, IBAN, email, and mobile phone are reject
   for (const [reason, unsafeText] of cases) {
     const text = ("Anayasa Mahkemesi bu kanun hakkında karar verdi. ").repeat(7) + unsafeText;
     const rows = [makeRow(1,{text,text_len:Array.from(text).length}),makeRow(2),makeRow(3)];
-    const result = auditRuntime30TurkishCourtRows(rows,smallThresholds);
-    assert.equal(result.rejectedByReason["residual-personal-identifier"],1,reason);
-    assert.equal(result.acceptedRecords,2,reason);
+    let privacySummary;
+    assert.throws(()=>auditRuntime30TurkishCourtRows(rows,smallThresholds),error=>{
+      if(error.code!=="CANDIDATE_QUALITY_OR_PRIVACY_GATE_FAILED") return false;
+      const marker="Aggregate=";
+      const offset=error.message.indexOf(marker);
+      if(offset<0) return false;
+      privacySummary=JSON.parse(error.message.slice(offset+marker.length));
+      return true;
+    },reason);
+    assert.equal(privacySummary.acceptedRecords,2,reason);
+    assert.equal(privacySummary.rejectedByReason["residual-personal-identifier"],1,reason);
+    assert.equal(privacySummary.privacyScreen[reason==="national-id"?"residualNationalId":
+      reason==="iban"?"residualIban":reason==="email"?"residualEmail":"residualPhone"],1,reason);
   }
 });
 
