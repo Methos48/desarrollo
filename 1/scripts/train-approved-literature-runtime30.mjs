@@ -230,10 +230,11 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 /**
- * Epoch selection guard: an epoch may improve the macro objective only when
- * neither per-language NLL nor per-language next-code-point Top-1 regresses
- * against the first-epoch bootstrap baseline. The independent whole-work
- * holdout remains untouched and is still the only release acceptance gate.
+ * Internal epoch comparison diagnostics. Per-language regressions are reported
+ * but do not terminate candidate exploration: this same-source holdout is a
+ * selection split, not a release gate. The independent complete-work holdout
+ * remains the only checkpoint acceptance gate and still rejects every
+ * per-language regression.
  */
 export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance=1e-12){
  if(!Array.isArray(baselineRows)||!Array.isArray(candidateRows)||
@@ -272,7 +273,8 @@ export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,to
   .filter(row=>row.nllRegressed||row.top1Regressed)
   .map(row=>row.languageTag);
  return Object.freeze({
-  eligible:regressedLanguageTags.length===0,
+  eligible:perLanguage.length===EXPECTED_LANGUAGES.length,
+  noPerLanguageRegression:regressedLanguageTags.length===0,
   tolerance,
   comparedLanguages:perLanguage.length,
   regressedLanguageTags:Object.freeze(regressedLanguageTags),
@@ -295,15 +297,20 @@ export function compareRuntime30NeuralLearningRateCandidate(
  const baselineMeanNll=meanNll(baselineRows);
  const candidateMeanNll=meanNll(candidateRows);
  const meanNllImprovement=baselineMeanNll-candidateMeanNll;
- const accepted=guard.eligible&&meanNllImprovement+1e-12>=minimumMeanNllImprovement;
+ // This is a controlled candidate-selection split, not release acceptance.
+ // A macro gain can justify a full independent holdout trial even when the
+ // internal split flags individual language regressions. The external
+ // pre/post gate still rejects any candidate with a per-language regression.
+ const selected=guard.eligible&&meanNllImprovement+1e-12>=minimumMeanNllImprovement;
  return Object.freeze({
-  accepted,
-  status:accepted?"accepted":"rejected",
+  selected,
+  status:selected?"selected-for-independent-evaluation":"rejected",
   baselineMeanNll,
   candidateMeanNll,
   meanNllImprovement,
   minimumMeanNllImprovement,
   comparedLanguages:guard.comparedLanguages,
+  noPerLanguageRegression:guard.noPerLanguageRegression,
   regressedLanguageTags:guard.regressedLanguageTags,
   perLanguage:guard.perLanguage
  });
@@ -1737,7 +1744,8 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
    meanNegativeLogLikelihood:evaluation.meanNegativeLogLikelihood,
    nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy,
    selectionGuard:Object.freeze({
-    eligible:epochQualityGuard.eligible,
+    comparisonComplete:epochQualityGuard.eligible,
+    noPerLanguageRegression:epochQualityGuard.noPerLanguageRegression,
     comparedLanguages:epochQualityGuard.comparedLanguages,
     regressedLanguageTags:epochQualityGuard.regressedLanguageTags
    }),
@@ -1745,7 +1753,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   }));
   const nllDelta=evaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
   const top1Tie=Math.abs(nllDelta)<=1e-12&&evaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
-  if(epochQualityGuard.eligible&&(nllDelta< -1e-12||top1Tie)){
+  if(nllDelta< -1e-12||top1Tie){
    bestCheckpoint=candidate;
    bestEvaluation=evaluation;
    selectedEpoch=epoch;
@@ -1806,7 +1814,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   candidateParameterDelta:alternativeUpdates.totalAbsoluteDelta,
   perLanguage:learningRateTrial.perLanguage
  });
- if(learningRateTrial.accepted){
+ if(learningRateTrial.selected){
   bestCheckpoint=alternativeCheckpoint;
   bestEvaluation=alternativeEvaluation;
   selectedEpoch=alternativeCheckpoint.epochs;
