@@ -2,13 +2,51 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 
 
+
+test("pinned MCM story acquisition returns full immutable source provenance",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="mcm-tr-story-pembe-incili-kaftan-1917");
+ assert.ok(source);
+ const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
+ const markdown=[
+  "---","title: Seçme Hikâyeler","author: Ömer Seyfettin","language: tr",
+  "license: Public domain in the United States","---",
+  "## Kaşağı","K".repeat(900),
+  "## Pembe İncili Kaftan","P".repeat(1200),
+  "## Başını Vermeyen Şehit","S".repeat(900)
+ ].join("\n");
+ const bytes=new TextEncoder().encode(markdown);
+ const proof={manifest:{books:[{
+  path:source.path,title:"Seçme Hikâyeler",author:"Ömer Seyfettin",
+  locale:"tr",license:"Public domain in the United States",sacred_text:false
+ }]}};
+ const result=await acquireRuntime30McmWork(source,proof,{
+  fetchImpl:async url=>{
+   assert.equal(url,rawUrl);
+   return {ok:true,status:200,url,headers:{get:()=>String(bytes.length)},
+    arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+  },maxAttempts:1
+ });
+ const rawSha256=createHash("sha256").update(bytes).digest("hex");
+ assert.equal(result.rawSha256,rawSha256);
+ assert.equal(result.textSha256,createHash("sha256").update(result.text,"utf8").digest("hex"));
+ assert.equal(result.rawBytes,bytes.length);
+ assert.equal(result.sourceVersion,resolveRuntime30SourceVersion(source,rawSha256));
+ assert.equal(result.sourceCommit,source.sourceCommit);
+ assert.equal(result.sourcePath,source.path);
+ assert.equal(result.sourceEbookId,null);
+ assert.equal(result.sourceBlobSha1,null);
+ assert.equal(result.sourceBlobSha256,null);
+ assert.ok(Number.isFinite(Date.parse(result.acquiredAtUtc)));
+ assert.equal(result.segmentTitle,source.segmentTitle);
+ assert.equal(result.text,"P".repeat(1200));
+});
 
 test("pinned MCM CC0 file uses GitHub Contents only after raw transport failure and verifies the exact Git blob",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="mcm-add-ar-fc3ab7b7");
@@ -2403,6 +2441,9 @@ test("MCM Turkish story source versions bind the exact segment title, while non-
  const kasagi=resolveRuntime30SourceVersion({...base,segmentTitle:"Kaşağı"});
  const noSegment=resolveRuntime30SourceVersion(base);
  assert.equal(pembe,"git:"+base.sourceCommit+":"+base.path+"#story:Pembe%20%C4%B0ncili%20Kaftan");
+ const registryPembe=registry.sources.find(source=>source.sourceId==="mcm-tr-story-pembe-incili-kaftan-1917");
+ const rawSha256="a".repeat(64);
+ assert.equal(resolveRuntime30SourceVersion(registryPembe,rawSha256),"git:"+registryPembe.sourceCommit+":"+registryPembe.path+"#story:"+encodeURIComponent(registryPembe.segmentTitle));
  assert.notEqual(pembe,kasagi);
  assert.equal(noSegment,"git:"+base.sourceCommit+":"+base.path);
 });
