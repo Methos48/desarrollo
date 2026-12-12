@@ -212,7 +212,10 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   "project-gutenberg-cs-cviceni-malickych-16843",
   "project-gutenberg-cs-sto-jisker-ethickych-68828",
   "mcm-tr-story-diyet-1918",
-  "mcm-tr-story-falaka-1917"
+  "mcm-tr-story-falaka-1917",
+  "project-gutenberg-zh-zhao-hua-xi-shi-25271",
+  "project-gutenberg-zh-yu-li-hun-25521",
+  "project-gutenberg-zh-xia-pian-qi-wen-27768"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
