@@ -91,3 +91,32 @@ La auditoría posterior identificó que la entrada `librivox-indonesia-metadata-
 A partir de esta corrección el registro activo contiene **161 fuentes**, mantiene cobertura de los **30 idiomas** y deja indonesio con dos fuentes activas: Common Voice CC0 y el escaneo de dominio público `Si Djamin dan si Djohan`. La fuente LibriVox sigue en el registro de candidatos como `candidate-quarantined-pending-row-provenance-and-privacy-audit` y la política la rechaza explícitamente con `SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING`.
 
 El cambio de snapshot invalida los checkpoints agregados con la lista de 162 fuentes; el workflow de recuperación debe reconstruir los tres motores desde el conjunto limpio de 161. No se considera aceptado ningún aprendizaje del ciclo #562: fue rechazado por la puerta de no regresión y no promovió checkpoint. Para reautorizar LibriVox se requieren identificación por obra para cada fila, evidencia pública de derechos por obra, auditoría de contenido de privacidad y separación de entrenamiento/holdout por obra, con parser y pruebas nuevas.
+
+
+## Nueva obra pública indonesia y snapshot 162 — 2026-12-12
+
+Se incorpora `commons-id-azab-dan-sengsara-1936` para ampliar la diversidad del indonesio, que era uno de los idiomas con menor número de fuentes autorizadas. Es una obra de Merari Siregar; la página de archivo de Wikimedia Commons identifica la edición de 1936, declara el escaneo como dominio público en Indonesia bajo el artículo 58 de la Ley indonesia 28/2014, y publica su tamaño y checksum SHA-1. La ficha de autor de Wikisource identifica a Merari Siregar y registra su fallecimiento en 1941.
+
+| Campo | Valor fijado |
+|---|---|
+| Source ID | `commons-id-azab-dan-sengsara-1936` |
+| Obra / autor | *Azab dan Sengsara* — Merari Siregar |
+| Publicación declarada | 1936 |
+| Fallecimiento del autor | 1941 |
+| Jurisdicción / estado | Dominio público en Indonesia; artículo 58 |
+| Archivo | `Azab_dan_Sengsara_(2011).pdf` |
+| Tamaño esperado | 31.276.632 bytes |
+| SHA-1 esperado | `ec856c82176d4ee2e51b4c761e67fa5fc8f942cb` |
+| OCR permitido | páginas 15–22, idioma `ind` |
+| Límite de descarga | 35 MiB |
+
+La política de fuente acepta solo el ID exacto, URL de archivo, obra, autor, fechas, evidencia de derechos, rango de OCR, tamaño y SHA-1 fijados. El adquiridor debe volver a obtener la evidencia del archivo, la ficha de autor y la ley; validar bytes y checksum antes de OCR; y rechazar cualquier diferencia. No se guarda el PDF ni el texto OCR en el repositorio. La marca de dominio público se aplica al escaneo/obra descritos, no a todo el contenido de Wikimedia ni a otras obras del mismo autor.
+
+El registro pasa de 161 a **162 fuentes autorizadas** y el indonesio de dos a **tres**; turco permanece en tres. La incorporación al snapshot autoriza intentar la adquisición, pero no acredita todavía que la descarga, OCR, validación de texto o entrenamiento hayan tenido éxito. El holdout de idioma y obra se vuelve a determinar mediante la partición disjunta; la obra nueva no se usa como evaluación por defecto ni se permite su solapamiento con entrenamiento.
+
+Evidencia consultada:
+- Archivo, fecha, autoría, Public Domain Mark, estado de dominio público en Indonesia, tamaño y SHA-1: https://commons.wikimedia.org/wiki/File:Azab_dan_Sengsara_(2011).pdf
+- Registro del autor Merari Siregar y año de fallecimiento: https://id.wikisource.org/wiki/Pengarang:Merari_Siregar
+- Texto legal y artículo 58: https://www.wipo.int/wipolex/en/legislation/details/15600
+
+**Estado a la fecha de esta actualización:** autorización y pins añadidos a `main`; adquisición, OCR, validación de integridad y contribución efectiva al entrenamiento quedan pendientes de la siguiente ejecución de Actions. No se declara aprendizaje nuevo aceptado por la sola inclusión de este registro.
