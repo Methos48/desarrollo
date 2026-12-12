@@ -132,6 +132,74 @@ test("trains on approved documents and evaluates a disjoint holdout across all 3
   assert.equal(holdoutDocuments.some(document => checkpoint.sourceIds.includes(document.sourceId)), false);
 });
 
+test("builds a verifiable zero-step baseline before full-corpus SGD and compares it on disjoint whole-work holdouts",()=>{
+ const trainingDocuments=LANGUAGE_CATALOG.map((language,index)=>({
+  sourceId:"zero-step-training-"+language.tag,
+  languageTag:language.tag,
+  text:"Training-only language sample "+index+" with repeated sequence abcdefghijklmnop. "+language.tag+" context."
+ }));
+ const holdoutDocuments=LANGUAGE_CATALOG.map((language,index)=>({
+  sourceId:"zero-step-holdout-"+language.tag,
+  languageTag:language.tag,
+  text:"Independent whole-work holdout "+index+" checks a separate sequence qrstuvwxyz. "+language.tag+" evaluation."
+ }));
+ const trainingOptions={
+  authorizedSourceIds:new Set(trainingDocuments.map(document=>document.sourceId)),
+  manifestSha256:"d".repeat(64),
+  seed:30120626,
+  embeddingSize:8,
+  maxVocabulary:128
+ };
+ const baseline=trainRuntime30NeuralModel(trainingDocuments,{
+  ...trainingOptions,epochs:0,initializationOnly:true
+ });
+ assert.equal(baseline.epochs,0);
+ assert.equal(baseline.training.examples,0);
+ assert.equal(baseline.training.initializedOnly,true);
+ assert.deepEqual(baseline.training.lossByEpoch,[]);
+ assert.equal(baseline.training.parameterUpdateSummary.changedParameterCount,0);
+ assert.equal(baseline.sourceIds.length,30);
+ assert.equal(holdoutDocuments.some(document=>baseline.sourceIds.includes(document.sourceId)),false);
+ const candidate=trainRuntime30NeuralModel(trainingDocuments,{
+  ...trainingOptions,
+  epochs:1,
+  initialCheckpoint:baseline,
+  incrementalUpdateScope:"all-parameters",
+  allowAuthorizedReplayForFullParameterTraining:true
+ });
+ assert.equal(candidate.training.initializedOnly,undefined,
+  "the trained checkpoint must not retain the initialization-only marker");
+ assert.equal(candidate.epochs,1);
+ assert.ok(candidate.training.examples>0,
+  "the first SGD pass must count replayed initialization-baseline sources exactly once");
+ assert.ok(candidate.training.parameterUpdateSummary.changedParameterCount>0);
+ assert.deepEqual(candidate.sourceIds,baseline.sourceIds);
+ const evaluationOptions={
+  authorizedEvaluationSourceIds:new Set(holdoutDocuments.map(document=>document.sourceId)),
+  requireDisjointSources:true
+ };
+ const before=evaluateRuntime30NeuralModel(baseline,holdoutDocuments,evaluationOptions);
+ const after=evaluateRuntime30NeuralModel(candidate,holdoutDocuments,evaluationOptions);
+ assert.equal(before.holdoutScope,"independent-sources");
+ assert.equal(after.holdoutScope,"independent-sources");
+ assert.equal(before.trainingSourceOverlapCount,0);
+ assert.equal(after.trainingSourceOverlapCount,0);
+ assert.equal(before.languagesEvaluated,30);
+ assert.equal(after.languagesEvaluated,30);
+ assert.equal(before.completeLanguageCoverage,true);
+ assert.equal(after.completeLanguageCoverage,true);
+ assert.equal(before.perLanguage.length,30);
+ assert.equal(after.perLanguage.length,30);
+ assert.ok(before.perLanguage.every(row=>Number.isFinite(row.meanNegativeLogLikelihood)));
+ assert.ok(after.perLanguage.every(row=>Number.isFinite(row.meanNegativeLogLikelihood)));
+ assert.throws(()=>trainRuntime30NeuralModel(trainingDocuments,{
+  ...trainingOptions,epochs:1,initializationOnly:true
+ }),/exactly zero epochs/);
+ assert.throws(()=>trainRuntime30NeuralModel(trainingDocuments,{
+  ...trainingOptions,epochs:0
+ }),/epochs must be between 1 and 20/);
+});
+
 test("permits explicit exact-source replay only for frozen-shared-tensor language-adapter calibration",()=>{
  const baseline=trainRuntime30NeuralModel(docs,options);
  assert.throws(()=>trainRuntime30NeuralModel(docs,{
