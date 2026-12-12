@@ -274,7 +274,7 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 162 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 164 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
     "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 164-item CC0/public-domain source allowlist."
