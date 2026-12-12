@@ -128,7 +128,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
   assert.match(markdown,/Progreso verificable por idiomas con ganancia independiente \| 100\.0% \(30\/30\)/u);
   assert.match(markdown,/Baseline neuronal usado \| same-cycle-untrained-initialization/u);
   assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| ganancia independiente \|/u);
-  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| (?:40|60|2\.000|20)\.0?%/gmu)||[]).length,30);
+  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
 });
 
 test("rejects an omitted language instead of hiding a zero-coverage language",()=>{
