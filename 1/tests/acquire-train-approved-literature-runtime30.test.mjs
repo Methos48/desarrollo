@@ -2337,13 +2337,13 @@ test("MCM Turkish story extractor returns one exact H2 body and excludes sibling
   "## Kaşağı","K".repeat(700),
   "## Pembe İncili Kaftan","P".repeat(800),
   "## Falaka","F".repeat(700)
- ].join("\\n");
+ ].join("\n");
  const selected=extractRuntime30McmStorySegment(markdown,"Pembe İncili Kaftan");
  assert.equal(selected,"P".repeat(800));
  assert.equal(selected.includes("Kaşağı"),false);
  assert.equal(selected.includes("Falaka"),false);
  assert.throws(()=>extractRuntime30McmStorySegment(markdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
- assert.throws(()=>extractRuntime30McmStorySegment(markdown+"\\n## Pembe İncili Kaftan\\n"+"Q".repeat(700),"Pembe İncili Kaftan"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
+ assert.throws(()=>extractRuntime30McmStorySegment(markdown+"\n## Pembe İncili Kaftan\n"+"Q".repeat(700),"Pembe İncili Kaftan"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
 });
 
 test("MCM Turkish story source versions bind the exact segment title, while non-segment source versions remain stable",()=>{
