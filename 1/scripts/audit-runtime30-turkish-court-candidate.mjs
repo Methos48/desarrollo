@@ -4,6 +4,7 @@ import { mkdtemp, chmod, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { asyncBufferFromFile, parquetReadObjects } from "hyparquet";
+import { compressors } from "hyparquet-compressors";
 
 export const RUNTIME30_TURKISH_COURT_CANDIDATE = Object.freeze({
   repository: "mrfg/turkish-court-decisions",
@@ -263,7 +264,7 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
 
 async function readParquetRows(filePath) {
   const file = await asyncBufferFromFile(filePath);
-  return parquetReadObjects({file, columns:REQUIRED_COLUMNS});
+  return parquetReadObjects({file, columns:REQUIRED_COLUMNS, compressors});
 }
 async function runAudit({fetchImpl = globalThis.fetch} = {}) {
   const readmeFile = await fetchPinnedHttpsFile({
