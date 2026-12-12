@@ -97,7 +97,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
         errors.push(label + " has an invalid manifest word count.");
       }
-    } else if (source?.sourceType === "project-gutenberg") {    } else if (source?.sourceType === "project-gutenberg") {
+    } else if (source?.sourceType === "project-gutenberg") {
       if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
           !present(source.sourceUrl) || !Number.isInteger(source.authorDeathYear)) {
         errors.push(label + " public-domain work lacks item-specific rights, source or author evidence.");

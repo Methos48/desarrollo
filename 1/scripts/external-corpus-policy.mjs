@@ -305,7 +305,7 @@ export function assertApprovedTestValidationSource(source) {
     }
     return true;
   }
-  if (source.sourceType === "project-gutenberg") {  if (source.sourceType === "project-gutenberg") {
+  if (source.sourceType === "project-gutenberg") {
     const approved = GUTENBERG.get(id);
     const expectedUrl = approved?.sourceUrl ?? (approved ? "https://www.gutenberg.org/cache/epub/" + approved.ebookId +
       "/pg" + approved.ebookId + ".txt" : null);
