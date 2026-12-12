@@ -1433,6 +1433,7 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
   ocr:null
  };
 }
+// RUNTIME30-FULL-RETRAIN-120K: corrected raw MCM story segmentation has a dedicated regression; rebuild all engines from the validated source partition at the maximum per-language budget.
 export function extractRuntime30McmStorySegment(markdown,heading){
  if(typeof markdown!=="string"||typeof heading!=="string"||!heading.trim()){
   fail("MCM story extraction requires Markdown and one exact level-two heading.","SOURCE_SEGMENT_ARGUMENT_INVALID");
