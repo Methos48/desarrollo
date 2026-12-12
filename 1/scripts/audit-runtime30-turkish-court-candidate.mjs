@@ -169,8 +169,10 @@ function isValidIsoDate(value, year, month) {
 }
 
 export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
-  const limits = {...DEFAULT_THRESHOLDS, ...thresholds};
+  const {expectedRows = Array.isArray(rows) ? rows.length : 0, ...limitOverrides} = thresholds;
+  const limits = {...DEFAULT_THRESHOLDS, ...limitOverrides};
   if (!Array.isArray(rows) || rows.length === 0 ||
+      !Number.isSafeInteger(expectedRows) || expectedRows < 1 ||
       !Number.isSafeInteger(limits.minimumRows) || limits.minimumRows < 1 ||
       !Number.isSafeInteger(limits.minimumCodePoints) || limits.minimumCodePoints < 1 ||
       !Number.isFinite(limits.minimumRetentionRate) || limits.minimumRetentionRate <= 0 ||
@@ -246,7 +248,7 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
     privacyScreen:{residualNationalId,residualIban,residualEmail,residualPhone},
     rejectedByReason:Object.freeze({...rejectedByReason})
   });
-  if (rows.length !== RUNTIME30_TURKISH_COURT_CANDIDATE.expectedRows) {
+  if (rows.length !== expectedRows) {
     fail("Pinned AYM Norm Parquet row count differs from the reviewed dataset card.", "CANDIDATE_ROW_COUNT_MISMATCH");
   }
   if (acceptedRecords < limits.minimumRows ||
@@ -284,7 +286,7 @@ async function runAudit({fetchImpl = globalThis.fetch} = {}) {
     const filePath = path.join(directory,"candidate.parquet");
     await writeFile(filePath,parquetFile.bytes,{flag:"wx",mode:0o600});
     const rows = await readParquetRows(filePath);
-    const audit = auditRuntime30TurkishCourtRows(rows);
+    const audit = auditRuntime30TurkishCourtRows(rows,{expectedRows:RUNTIME30_TURKISH_COURT_CANDIDATE.expectedRows});
     return Object.freeze({
       ...audit,
       parquetBytes:parquetFile.byteLength,

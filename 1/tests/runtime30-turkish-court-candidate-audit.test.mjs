@@ -35,7 +35,7 @@ const smallThresholds = {
 };
 
 test("pinned dataset card must declare CC0 and the limited AYM Norm masking schema", () => {
-  const card = "---\nlicense: cc0-1.0\n---\n# Türk İçtihat Korpusu\nAYM Norm Denetimi: 5.563 karar. CC0-1.0. FSEK m.31.\nmasked_count [TCKN] [IBAN] [TELEFON] [EPOSTA]";
+  const card = "---\nlicense: cc0-1.0\n---\n# Türk İçtihat Korpusu\nSubset aym_norm. AYM Norm Denetimi: 5.563 karar. CC0-1.0. FSEK m.31.\nmasked_count [TCKN] [IBAN] [TELEFON] [EPOSTA]";
   const result = verifyTurkishCourtDatasetCard(card);
   assert.equal(result.license,"CC0-1.0");
   assert.equal(result.sourceSubset,"aym_norm");
