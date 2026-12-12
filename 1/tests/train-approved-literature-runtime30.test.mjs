@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -250,7 +251,7 @@ test("splits source text into interleaved holdout spans without a code-point arr
  assert.equal(split.holdoutCodePoints,Array.from(split.holdoutSegments.join("")).length);
  assert.throws(()=>splitRuntime30TrainingHoldoutText("abc",4,16),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
 });
-test("builds deterministic bootstrap prefixes on Unicode code-point boundaries",()=>{
+test("builds deterministic bootstrap prefixes on Unicode grapheme boundaries",()=>{
  const value="A😀B🧠CéD世界E";
  assert.equal(takeRuntime30UnicodePrefix(value,0.5),"A😀B🧠C");
  assert.equal(Array.from(takeRuntime30UnicodePrefix(value,0.5)).length,5);
@@ -343,6 +344,57 @@ test("caps neural samples by Unicode code points without splitting surrogate pai
  assert.equal(Array.from(capped.documents[0].text).length,5);
  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u.test(capped.documents[0].text));
  assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(capped.documents[0].text));
+});
+
+test("keeps sampled neural windows on pinned extended-grapheme boundaries for combining, Indic, Thai and emoji text",()=>{
+ const examples=[
+  {languageTag:"en",sourceId:"grapheme-combining",special:"A\\u0308"},
+  {languageTag:"hi",sourceId:"grapheme-indic",special:"\\u0915\\u094D\\u0937"},
+  {languageTag:"th",sourceId:"grapheme-thai",special:"\\u0E01\\u0E33"},
+  {languageTag:"zh",sourceId:"grapheme-emoji",special:"👩‍👩‍👧‍👦"}
+ ];
+ const documents=examples.map(item=>({...item,text:"abcdefghij"+item.special+"klmnopqrst"}));
+ const capped=capRuntime30NeuralTrainingDocuments(documents,48);
+ assert.equal(capped.codePointsUsed,48);
+ assert.ok(capped.graphemesUsed>0);
+ assert.equal(capped.documents.length,4);
+ for(const item of capped.documents){
+  const original=documents.find(document=>document.sourceId===item.sourceId);
+  assert.ok(original);
+  const originalSegmentation=segmentExtendedGraphemes(original.text,Array.from(original.text).length);
+  const selectedSegmentation=segmentExtendedGraphemes(item.text,Array.from(item.text).length);
+  assert.ok(originalSegmentation);
+  assert.ok(selectedSegmentation);
+  const start=original.text.indexOf(item.text);
+  assert.ok(originalSegmentation.boundariesUtf16.includes(start),item.sourceId+" start must align to a grapheme");
+  assert.ok(originalSegmentation.boundariesUtf16.includes(start+item.text.length),item.sourceId+" end must align to a grapheme");
+  assert.ok(item.text.includes(original.special),item.sourceId+" central grapheme must remain intact");
+  assert.equal(Array.from(item.text).length,12,item.sourceId+" must use its full safe code-point budget");
+ }
+});
+
+test("interleaved text holdouts never cut a combining, Indic, Thai or emoji grapheme",()=>{
+ const clusters=["A\\u0308","B","ก\\u0E33","C","\\u0915\\u094D\\u0937","D","👩‍👩‍👧‍👦","E"];
+ const ordered=clusters.concat(clusters);
+ const source=ordered.join("");
+ const split=splitRuntime30TrainingHoldoutText(source,4,16);
+ const expectedTraining=ordered.filter((_,index)=>index%4!==3);
+ const expectedHoldout=ordered.filter((_,index)=>index%4===3);
+ assert.deepEqual(split.trainingSegments,expectedTraining);
+ assert.deepEqual(split.holdoutSegments,expectedHoldout);
+ assert.equal(split.graphemeCount,16);
+ assert.equal(split.trainingSegments.length,12);
+ assert.equal(split.holdoutSegments.length,4);
+ assert.equal(split.trainingCodePoints+split.holdoutCodePoints,Array.from(source).length);
+ for(const segment of [...split.trainingSegments,...split.holdoutSegments]){
+  const segmented=segmentExtendedGraphemes(segment,Array.from(segment).length);
+  assert.ok(segmented);
+  assert.equal(segmented.graphemeCount,1,"every block must consist of complete graphemes");
+ }
+});
+
+test("bootstrap prefixes include whole first graphemes instead of cutting combining sequences",()=>{
+ assert.equal(takeRuntime30UnicodePrefix("A\\u0308BC",0.25),"A\\u0308");
 });
 
 test("training options are bounded and require private output outside the repository",()=>{
@@ -1243,8 +1295,8 @@ test("cleanup removes temporary files generated by this test suite",async()=>{
 test("interleaved holdout samples all regions without losing or duplicating code points",()=>{
  const points=Array.from({length:4000},(_,index)=>String.fromCodePoint(0x1000+index));
  const split=splitRuntime30TrainingHoldout(points);
- assert.equal(split.trainingCodePoints,3000);
- assert.equal(split.holdoutCodePoints,1000);
+ assert.equal(split.trainingCodePoints+split.holdoutCodePoints,points.length);
+ assert.equal(split.graphemeCount,segmentExtendedGraphemes(points.join(""),points.length).graphemeCount);
  assert.equal(split.blockCount,16);
  assert.equal(split.holdoutEvery,4);
  assert.equal(split.trainingSegments.length,12);
@@ -1258,9 +1310,9 @@ test("interleaved holdout samples all regions without losing or duplicating code
  }
  assert.equal(split.training.length+split.holdout.length,points.length);
  assert.equal(new Set([...split.training,...split.holdout]).size,points.length);
- assert.notEqual(split.holdout[0],points[3000],"holdout must include earlier regions, not only the tail");
- assert.ok(split.holdout.some(point=>points.indexOf(point)<1000));
- assert.ok(split.holdout.some(point=>points.indexOf(point)>=3000));
+ const holdoutStarts=split.holdoutSegments.map(segment=>points.indexOf(segment[0]));
+ assert.ok(holdoutStarts[0]<1000,"holdout must include an early source region");
+ assert.ok(holdoutStarts.at(-1)>=3000,"holdout must include a late source region");
 });
 
 test("interleaved holdout rejects malformed configuration and tiny inputs",()=>{

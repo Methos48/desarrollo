@@ -5,6 +5,7 @@ import path from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,RUNTIME30_NEURAL_SCHEMA,RUNTIME30_SPECIALIST_CORPUS_SCHEMA,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
+import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import {
   createCharacterNgramAccumulator,
   addCharacterNgramRecord,
@@ -387,89 +388,121 @@ export function parseApprovedTrainingOptions(args){
  return Object.freeze({outputPath:output,reportPath:output.replace(/\.json$/iu,".report.json"),resumeNeuralCheckpointPath,resumeCheckpointBundlePath,maxCodePoints,overwrite,help});
 }
 /**
- * Deterministic interleaved holdout: reserve every fourth contiguous block.
+ * Deterministic interleaved holdout: reserve every fourth contiguous grapheme-aligned block.
  * This samples the beginning, middle and end of each work instead of testing
- * only the final quarter. The held-out code points never enter either trainer.
+ * only the final quarter. The held-out clusters never enter either trainer.
  */
 export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockCount=16){
- if(!Array.isArray(codePoints)||codePoints.length<4)fail("A split requires at least four code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
- if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ if(!Array.isArray(codePoints)||codePoints.length<4||
+    codePoints.some(point=>typeof point!=="string"||countUnicodeCodePoints(point)!==1)){
+  fail("A split requires at least four individual Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ }
+ if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)
+  fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const sourceText=codePoints.join("");
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(sourceText);
+ if(segmentation.graphemeCount<blockCount)
+  fail("Training/holdout split requires at least one complete grapheme per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  const training=[],holdout=[],trainingSegments=[],holdoutSegments=[];
- let partitionedCodePoints=0;
  for(let block=0;block<blockCount;block++){
-  const start=Math.floor(block*codePoints.length/blockCount);
-  const end=Math.floor((block+1)*codePoints.length/blockCount);
-  const segment=Object.freeze(codePoints.slice(start,end));
+  const startCluster=Math.floor(block*segmentation.graphemeCount/blockCount);
+  const endCluster=Math.floor((block+1)*segmentation.graphemeCount/blockCount);
+  const startCodePoint=codePointPrefix[startCluster]??0;
+  const endCodePoint=codePointPrefix[endCluster]??startCodePoint;
+  const segment=Object.freeze(codePoints.slice(startCodePoint,endCodePoint));
   const isHoldout=block%holdoutEvery===holdoutEvery-1;
   const target=isHoldout?holdout:training;
   const targetSegments=isHoldout?holdoutSegments:trainingSegments;
-  // Append iteratively: avoid argument spreading and temporary flattened/joined
-  // copies when processing the largest approved per-source training samples.
   for(let index=0;index<segment.length;index++)target.push(segment[index]);
-  partitionedCodePoints+=end-start;
   targetSegments.push(segment);
  }
  const trainingSegmentCodePoints=trainingSegments.reduce((total,segment)=>total+segment.length,0);
  const holdoutSegmentCodePoints=holdoutSegments.reduce((total,segment)=>total+segment.length,0);
  if(training.length===0||holdout.length===0||training.length+holdout.length!==codePoints.length||
-    partitionedCodePoints!==codePoints.length||trainingSegmentCodePoints!==training.length||
-    holdoutSegmentCodePoints!==holdout.length)fail("Training/holdout split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+    trainingSegmentCodePoints!==training.length||holdoutSegmentCodePoints!==holdout.length)
+  fail("Training/holdout split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  return Object.freeze({
   training:Object.freeze(training),holdout:Object.freeze(holdout),
   trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),
-  trainingCodePoints:training.length,holdoutCodePoints:holdout.length,blockCount,holdoutEvery
+  trainingCodePoints:training.length,holdoutCodePoints:holdout.length,
+  graphemeCount:segmentation.graphemeCount,blockCount,holdoutEvery
  });
 }
 /**
- * Partition source text into interleaved training/holdout spans without
- * materializing a full code-point array. Segment strings preserve exact Unicode.
+ * Partition source text into interleaved training/holdout spans at pinned
+ * Unicode 18.0 extended-grapheme boundaries; the source remains unmodified.
  */
 export function splitRuntime30TrainingHoldoutText(value,holdoutEvery=4,blockCount=16){
  if(typeof value!=="string")fail("A text split requires a string.","RUNTIME_HOLDOUT_SPLIT_INVALID");
- const totalCodePoints=countUnicodeCodePoints(value);
- if(totalCodePoints<Math.max(4,blockCount))fail("A text split requires at least one code point per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
- if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)
+  fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.codePointCount<4||segmentation.graphemeCount<blockCount)
+  fail("A text split requires at least one complete grapheme per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
  const trainingSegments=[],holdoutSegments=[];
- let trainingCodePoints=0,holdoutCodePoints=0,block=0,blockStart=0;
- let blockEnd=Math.floor(totalCodePoints/blockCount),segment="",segmentCodePoints=0,observed=0;
- for(const point of value){
-  segment+=point;segmentCodePoints++;observed++;
-  if(observed===blockEnd){
-   if(segmentCodePoints!==blockEnd-blockStart)fail("Training/holdout text split lost Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
-   if(block%holdoutEvery===holdoutEvery-1){holdoutSegments.push(segment);holdoutCodePoints+=segmentCodePoints;}
-   else{trainingSegments.push(segment);trainingCodePoints+=segmentCodePoints;}
-   segment="";segmentCodePoints=0;block++;blockStart=blockEnd;
-   blockEnd=Math.floor((block+1)*totalCodePoints/blockCount);
+ let trainingCodePoints=0,holdoutCodePoints=0;
+ for(let block=0;block<blockCount;block++){
+  const startCluster=Math.floor(block*segmentation.graphemeCount/blockCount);
+  const endCluster=Math.floor((block+1)*segmentation.graphemeCount/blockCount);
+  const startUtf16=segmentation.boundariesUtf16[startCluster]??0;
+  const endUtf16=segmentation.boundariesUtf16[endCluster]??startUtf16;
+  const segment=value.slice(startUtf16,endUtf16);
+  const segmentCodePoints=(codePointPrefix[endCluster]??0)-(codePointPrefix[startCluster]??0);
+  if(countUnicodeCodePoints(segment)!==segmentCodePoints)
+   fail("Training/holdout text split lost Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+  if(block%holdoutEvery===holdoutEvery-1){
+   holdoutSegments.push(segment);holdoutCodePoints+=segmentCodePoints;
+  }else{
+   trainingSegments.push(segment);trainingCodePoints+=segmentCodePoints;
   }
  }
- if(block!==blockCount||segment.length!==0||observed!==totalCodePoints||
-    trainingCodePoints+holdoutCodePoints!==totalCodePoints||
+ if(trainingCodePoints+holdoutCodePoints!==segmentation.codePointCount||
     trainingSegments.length!==blockCount-blockCount/holdoutEvery||
-    holdoutSegments.length!==blockCount/holdoutEvery){
+    holdoutSegments.length!==blockCount/holdoutEvery)
   fail("Training/holdout text split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
- }
- return Object.freeze({trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),trainingCodePoints,holdoutCodePoints,blockCount,holdoutEvery});
+ return Object.freeze({
+  trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),
+  trainingCodePoints,holdoutCodePoints,graphemeCount:segmentation.graphemeCount,blockCount,holdoutEvery
+ });
 }
 function countUnicodeCodePoints(value){
  let count=0;
  for(const _point of value)count++;
  return count;
 }
+function createRuntime30GraphemeIndex(value){
+ const codePointCount=countUnicodeCodePoints(value);
+ const segmentation=segmentExtendedGraphemes(value,codePointCount);
+ if(!segmentation||segmentation.codePointCount!==codePointCount)
+  fail("Text is not valid UTF-16 for pinned Unicode 18.0 grapheme segmentation.","RUNTIME30_GRAPHEME_BOUNDARY_INVALID");
+ const codePointPrefix=new Uint32Array(segmentation.graphemeCount+1);
+ let graphemeIndex=1,utf16Offset=0,observedCodePoints=0;
+ for(const point of value){
+  utf16Offset+=point.length;
+  observedCodePoints++;
+  if(utf16Offset===segmentation.boundariesUtf16[graphemeIndex]){
+   codePointPrefix[graphemeIndex]=observedCodePoints;
+   graphemeIndex++;
+  }
+ }
+ if(graphemeIndex!==segmentation.graphemeCount+1||observedCodePoints!==codePointCount)
+  fail("Pinned grapheme boundaries do not reconstruct the source text.","RUNTIME30_GRAPHEME_BOUNDARY_INVALID");
+ return Object.freeze({segmentation,codePointPrefix});
+}
 export function takeRuntime30UnicodePrefix(value,fraction=0.5){
  if(typeof value!=="string"||!Number.isFinite(fraction)||fraction<=0||fraction>1){
   fail("A Unicode bootstrap prefix requires text and a fraction in (0, 1].","RUNTIME30_BOOTSTRAP_PREFIX_INVALID");
  }
- const total=countUnicodeCodePoints(value);
- if(total===0)return "";
- const target=Math.max(1,Math.ceil(total*fraction));
- const points=[];
- let seen=0;
- for(const point of value){
-  if(seen>=target)break;
-  points.push(point);
-  seen++;
- }
- return points.join("");
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.graphemeCount===0)return "";
+ const target=Math.max(1,Math.ceil(segmentation.codePointCount*fraction));
+ let endCluster=0;
+ while(endCluster<segmentation.graphemeCount&&(codePointPrefix[endCluster+1]??0)<=target)endCluster++;
+ // Never return an empty baseline just because its first grapheme is larger
+ // than the requested fraction; include that entire grapheme instead.
+ if(endCluster===0)endCluster=1;
+ const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
+ return value.slice(0,endUtf16);
 }
 const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
  ["Latin",/\p{Script=Latin}/u],["Cyrillic",/\p{Script=Cyrillic}/u],
@@ -751,9 +784,9 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
  if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
   fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
  }
- // First balance the global budget across languages, then across source works
- // and their interleaved document blocks. Balancing only by source lets a
- // language with 15 works receive 7.5x the budget of one with 2 works.
+ // Balance by language and work, but choose only whole grapheme clusters.
+ // The budget remains measured in code points; a slightly smaller window is
+ // preferable to cutting combining, Indic, Thai or emoji grapheme sequences.
  const byLanguage=new Map();
  const sourceLanguage=new Map();
  for(const document of documents){
@@ -781,7 +814,7 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
  }
  const perLanguageBudget=Math.floor(maxCodePointBudget/languageTags.length);
  const selected=[];
- let codePointsUsed=0;
+ let codePointsUsed=0,graphemesUsed=0;
  for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
   const languageTag=languageTags[languageIndex];
   const sources=byLanguage.get(languageTag);
@@ -799,23 +832,39 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
    const documentRemainder=sourceBudget%sourceDocuments.length;
    for(let documentIndex=0;documentIndex<sourceDocuments.length;documentIndex++){
     const document=sourceDocuments[documentIndex];
-    const pointCount=countUnicodeCodePoints(document.text);
+    const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(document.text);
+    const pointCount=segmentation.codePointCount;
     const documentBudget=perDocumentBase+(documentIndex<documentRemainder?1:0);
-    const take=Math.min(pointCount,documentBudget);
-    if(take<2)continue;
-    const start=Math.floor((pointCount-take)/2);
-    const end=start+take;
-    let pointIndex=0,utf16Offset=0,utf16Start=0,utf16End=document.text.length;
-    for(const point of document.text){
-     if(pointIndex===start)utf16Start=utf16Offset;
-     if(pointIndex===end){utf16End=utf16Offset;break;}
-     utf16Offset+=point.length;
-     pointIndex++;
+    const targetBudget=Math.min(pointCount,documentBudget);
+    if(targetBudget<2||segmentation.graphemeCount===0)continue;
+    let bestStart=0,bestEnd=0,bestUsed=0,bestCenterDistance=Number.POSITIVE_INFINITY;
+    let movingEnd=0;
+    for(let startCluster=0;startCluster<segmentation.graphemeCount;startCluster++){
+     if(movingEnd<startCluster)movingEnd=startCluster;
+     while(movingEnd<segmentation.graphemeCount&&
+           (codePointPrefix[movingEnd+1]??0)-(codePointPrefix[startCluster]??0)<=targetBudget){
+      movingEnd++;
+     }
+     const used=(codePointPrefix[movingEnd]??0)-(codePointPrefix[startCluster]??0);
+     const centerDistance=Math.abs(
+      ((codePointPrefix[startCluster]??0)+(codePointPrefix[movingEnd]??0))/2-pointCount/2
+     );
+     if(used>bestUsed||(used===bestUsed&&used>0&&centerDistance<bestCenterDistance)){
+      bestStart=startCluster;bestEnd=movingEnd;bestUsed=used;bestCenterDistance=centerDistance;
+     }
     }
+    if(bestUsed<2)continue;
+    const utf16Start=segmentation.boundariesUtf16[bestStart]??0;
+    const utf16End=segmentation.boundariesUtf16[bestEnd]??utf16Start;
     const text=document.text.slice(utf16Start,utf16End);
-    if(countUnicodeCodePoints(text)!==take)fail("Neural sampling split a Unicode code point or selected an inconsistent window.","NEURAL_SAMPLING_UNICODE_BOUNDARY");
+    const selectedSegmentation=segmentExtendedGraphemes(text,bestEnd-bestStart);
+    if(countUnicodeCodePoints(text)!==bestUsed||!selectedSegmentation||
+       selectedSegmentation.graphemeCount!==bestEnd-bestStart){
+     fail("Neural sampling split an extended grapheme or selected an inconsistent Unicode window.","NEURAL_SAMPLING_GRAPHEME_BOUNDARY");
+    }
     selected.push({...document,text});
-    codePointsUsed+=take;
+    codePointsUsed+=bestUsed;
+    graphemesUsed+=selectedSegmentation.graphemeCount;
    }
    if(selected.length===sourceStart){
     fail("Neural sampling omitted a new source version.","NEURAL_SAMPLING_SOURCE_DROPPED");
@@ -828,10 +877,10 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
   sourceCount:sourceLanguage.size,
   languageCount:languageTags.length,
   codePointsUsed,
+  graphemesUsed,
   perLanguageBudget
  });
 }
-
 export async function writePrivateFilesTransaction(entries,overwrite=false,dependencies={}){
  if(!Array.isArray(entries)||entries.length===0||entries.some(item=>!item||typeof item.target!=="string"||!item.target||typeof item.content!=="string"))
   fail("Private output transaction requires non-empty target/content entries.","OUTPUT_TRANSACTION_INVALID");
