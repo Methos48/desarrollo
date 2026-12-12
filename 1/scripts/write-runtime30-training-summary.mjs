@@ -131,6 +131,50 @@ export function renderRuntime30TrainingSummary(result) {
       fmt(neuralDelta.improvedLanguages) + " mejoran, " + fmt(neuralDelta.degradedLanguages) + " empeoran)"
     : "No comparable: " + String(prePost?.neural?.baselineUnavailableReason ?? "línea base ausente");
 
+  const metricRows = value => new Map((Array.isArray(value?.perLanguage) ? value.perLanguage : [])
+    .filter(row => isRecord(row) && typeof (row.languageTag ?? row.languageBase) === "string")
+    .map(row => [row.languageTag ?? row.languageBase, row]));
+  const statTop1ByLanguage = metricRows(prePost?.statistical?.comparisons?.correctTop1);
+  const statTop3ByLanguage = metricRows(prePost?.statistical?.comparisons?.correctTop3);
+  const neuralNllByLanguage = metricRows(prePost?.neural?.comparisons?.meanNegativeLogLikelihood);
+  const neuralTop1ByLanguage = metricRows(prePost?.neural?.comparisons?.nextCodePointTop1Accuracy);
+  const statisticalParameters = metricRows(result.statisticalParameterDelta);
+  const neuralParameters = metricRows(result.neuralParameterDelta);
+  const specialistParameters = metricRows(result.specialistParameterDelta);
+  const acceptedLanguages = new Set(Array.isArray(result.learningAcceptanceSummary?.acceptedLanguageTags)
+    ? result.learningAcceptanceSummary.acceptedLanguageTags : []);
+  const ratioCell = row => row && ratio(row.before) && ratio(row.after) && Number.isFinite(row.delta)
+    ? percent(row.before) + " → " + percent(row.after) + " (" +
+      (row.delta > 0 ? "+" : "") + (row.delta * 100).toFixed(1) + " pp)"
+    : "—";
+  const nllCell = row => row && Number.isFinite(row.before) && Number.isFinite(row.after) &&
+      Number.isFinite(row.delta)
+    ? row.before.toFixed(3) + " → " + row.after.toFixed(3) + " (" +
+      (row.delta > 0 ? "+" : "") + row.delta.toFixed(3) + ")"
+    : "—";
+  const parameterCell = row => row && nonNegativeInteger(row.changedParameterCount)
+    ? fmt(row.changedParameterCount) : "—";
+  const perLanguageQualityRows = RUNTIME30_SUMMARY_LANGUAGES.map(language => {
+    const accepted = acceptedLanguages.has(language) ? "ganancia independiente" : "sin aceptación";
+    return "| " + language +
+      " | " + ratioCell(statTop1ByLanguage.get(language)) +
+      " | " + ratioCell(statTop3ByLanguage.get(language)) +
+      " | " + nllCell(neuralNllByLanguage.get(language)) +
+      " | " + ratioCell(neuralTop1ByLanguage.get(language)) +
+      " | " + parameterCell(statisticalParameters.get(language)) +
+      " | " + parameterCell(neuralParameters.get(language)) +
+      " | " + parameterCell(specialistParameters.get(language)) +
+      " | " + accepted + " |";
+  }).join("\\n");
+  const acceptedCount = nonNegativeInteger(result.learningAcceptanceSummary?.acceptedLanguageCount)
+    ? Math.min(30, result.learningAcceptanceSummary.acceptedLanguageCount) : 0;
+  const acceptedCoverage = ratio((result.learningAcceptanceSummary?.acceptedCoveragePercent ?? 0) / 100)
+    ? ((result.learningAcceptanceSummary?.acceptedCoveragePercent ?? 0) / 100) : acceptedCount / 30;
+  const verifiableProgress = checkpoint.persisted === true && checkpoint.roundTripVerified === true
+    ? percent(acceptedCoverage) : "0.0% (ciclo no aceptado)";
+  const neuralBaselineKind = modes(result.neuralBaselineEvaluationKind);
+  
+
   return [
     "## RUNTIME-30 — resultado agregado del ciclo de entrenamiento",
     "",
@@ -139,6 +183,9 @@ export function renderRuntime30TrainingSummary(result) {
     "| Indicador | Resultado |",
     "|---|---:|",
     "| Idiomas del bundle | "+fmt(result.languagesTrained)+"/30 |",
+    "| Progreso verificable por idiomas con ganancia independiente | "+verifiableProgress+" ("+fmt(acceptedCount)+"/30) |",
+    "| Idiomas con mejora independiente y delta real | "+fmt(acceptedCount)+"/30 |",
+    "| Baseline neuronal usado | "+neuralBaselineKind+" |",
     "| Fuentes autorizadas | "+fmt(result.authorizedSourceCount)+" |",
     "| Fuentes adquiridas y validadas | "+fmt(result.worksAcquiredAndValidated)+" |",
     "| Holdouts compatibles con baseline previo | "+fmt(result.independentHoldoutBaselineCompatibleLanguages ?? 0)+"/30 |",
@@ -185,6 +232,14 @@ export function renderRuntime30TrainingSummary(result) {
     "- Comparación estadística antes/después sobre las mismas obras reservadas: "+statPrePostText+".",
     "- Comparación neuronal antes/después sobre la misma submuestra reservada: "+neuralPrePostText+".",
     "- Motor especialista: "+String(prePost?.specialist?.status ?? "sin evaluación pre/post")+"; no se equipara preentrenamiento distribucional con comprensión.",
+    "",
+    "### Evidencia por idioma — antes/después y deltas de parámetros",
+    "",
+    "Top-1/Top-3 estadísticos y Top-1 neuronal se muestran como porcentajes; NLL neuronal es pérdida de predicción del siguiente punto de código. Los deltas de parámetros son contadores exactos, no medidas de comprensión semántica.",
+    "",
+    "| Idioma | Estadístico Top-1 | Estadístico Top-3 | Neuronal NLL | Neuronal Top-1 | Parámetros estadísticos cambiados | Parámetros neuronales cambiados | Parámetros especialistas cambiados | Estado de ganancia |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    perLanguageQualityRows,
     "- Validación Gold independiente: **no acreditada**.",
     "- Comprensión humana independiente: **no acreditada por este ciclo**.",
     "",
