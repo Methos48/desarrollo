@@ -227,7 +227,7 @@ test("the three Turkish MCM literary stories have independent pinned publication
   assert.equal(source.author,"Ömer Seyfettin");
   assert.equal(source.authorDeathYear,1920);
   assert.ok(source.firstPublicationDate < "1920-01-01");
-  assert.match(source.publicationProofUrl,/^https:\\/\\//u);
+  assert.match(source.publicationProofUrl,/^https:\/\//u);
   assert.equal(assertApprovedTestValidationSource(source),true,source.sourceId);
  }
  const retired=registry.sources.find(source=>source.sourceId==="mcm-tr-se-me-hik-yeler");
