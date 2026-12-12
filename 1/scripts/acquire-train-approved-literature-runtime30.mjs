@@ -1548,6 +1548,30 @@ export function verifyRuntime30IndonesianRightsEvidence(source,rightsText,author
    firstPublicationYear:source.publicationYear
   });
 }
+/**
+ * Validate only file pins that are actually supplied by the canonical source
+ * record. null/undefined mean that Commons metadata has not been pinned yet;
+ * every non-null size or SHA-1 remains a strict integrity requirement.
+ * The caller must authorize the source against the owner registry first.
+ */
+export function verifyRuntime30IndonesianPdfPins(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length===0){
+  fail("Indonesian PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
+ }
+ const expectedBytes=source.expectedFileBytes;
+ if(expectedBytes!==undefined&&expectedBytes!==null&&
+    (!Number.isSafeInteger(expectedBytes)||expectedBytes<1||bytes.length!==expectedBytes)){
+  fail("Indonesian PDF differs from its pinned Commons file size/SHA-1.","SOURCE_FILE_HASH_MISMATCH");
+ }
+ const expectedSha1=source.expectedFileSha1;
+ if(expectedSha1!==undefined&&expectedSha1!==null){
+  if(typeof expectedSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(expectedSha1)||
+     createHash("sha1").update(bytes).digest("hex")!==expectedSha1.toLowerCase()){
+   fail("Indonesian PDF differs from its pinned Commons file size/SHA-1.","SOURCE_FILE_HASH_MISMATCH");
+  }
+ }
+ return true;
+}
 async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
  const [rightsPage,authorPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps)]);
@@ -1557,10 +1581,7 @@ async function acquireIndonesian(source,deps){
  });
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes??15*1024*1024,deps);
  if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Indonesian source is not a PDF.","SOURCE_SCAN_INVALID");
- if((source.expectedFileBytes!==undefined&&pdf.length!==source.expectedFileBytes)||
-    (source.expectedFileSha1&&createHash("sha1").update(pdf).digest("hex")!==source.expectedFileSha1)) {
-  fail("Indonesian PDF differs from its pinned Commons file size/SHA-1.","SOURCE_FILE_HASH_MISMATCH");
- }
+ verifyRuntime30IndonesianPdfPins(source,pdf);
  return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
   const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-id-"));
   try{
