@@ -1503,20 +1503,43 @@ async function acquireGutenbergInSequence(source,deps){
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
+export function verifyRuntime30IndonesianRightsEvidence(source,rightsText,authorText,lawText,options={}){
+  assertApprovedTestValidationSource(source);
+  if(source?.sourceType!=="commons-public-domain-scan"||source?.rightsJurisdiction!=="Indonesia"||
+     typeof rightsText!=="string"||typeof authorText!=="string"||typeof lawText!=="string"){
+   fail("Indonesian rights verification requires one pinned Indonesian scan and its three proof texts.","SOURCE_LICENSE_UNVERIFIED");
+  }
+  const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
+  const explicitTerritorialProof=/Public domain in Indonesia/iu.test(rights)&&/Article 58/iu.test(rights);
+  const commonsOriginProof=source.publicDomainProofBasis==="commons-pd-mark-origin-country-life-70-plus-indonesia-article-58"&&
+   /public domain in its country of origin/iu.test(rights)&&
+   /author['’]s life plus 70 years or fewer/iu.test(rights);
+  const publishedDuringAuthorLife=Number.isSafeInteger(source.publicationYear)&&Number.isSafeInteger(source.authorDeathYear)&&source.publicationYear<=source.authorDeathYear;
+  const publicDomainFromYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+71:NaN;
+  const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+  const termExpired=Number.isSafeInteger(publicDomainFromYear)&&publicDomainFromYear<=currentYear;
+  const rightsFileSizeVerified=source.expectedFileBytes==null||rights.replace(/,/gu,"").includes(String(source.expectedFileBytes));
+  const fileHashEvidenceValid=!source.expectedFileSha1||rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase());
+  if(!(explicitTerritorialProof||commonsOriginProof)||!rights.includes(source.title)||!rights.includes(source.author)||
+     !rightsFileSizeVerified||!fileHashEvidenceValid||!author.includes(source.author)||
+     !author.includes(String(source.authorDeathYear))||!publishedDuringAuthorLife||!termExpired||
+     !verifyRuntime30IndonesianCopyrightLawText(law,{officialIndonesianPdf:options.officialIndonesianPdf===true})){
+   fail("Indonesian work identity, origin-country public-domain declaration, author term or Article 58 evidence is insufficient.","SOURCE_LICENSE_UNVERIFIED");
+  }
+  return Object.freeze({
+   jurisdiction:"Indonesia",
+   rightsBasis:commonsOriginProof?"commons-origin-country-life-plus-70-and-article-58":"explicit-indonesian-public-domain-and-article-58",
+   authorDeathYear:source.authorDeathYear,publicDomainFrom:publicDomainFromYear+"-01-01",
+   firstPublicationYear:source.publicationYear
+  });
+}
 async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
  const [rightsPage,authorPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps)]);
  const lawPage=await fetchRuntime30IndonesianLawProof(source,deps);
- const rights=htmlText(rightsPage.text),author=htmlText(authorPage.text),law=htmlText(lawPage.text);
- const rightsFileSizeVerified=source.expectedFileBytes===undefined||
-  rights.replace(/,/gu,"").includes(String(source.expectedFileBytes));
- if(!/Public domain in Indonesia/iu.test(rights)||!/Article 58/iu.test(rights)||
-    !rights.includes(source.title)||!rights.includes(source.author)||!rightsFileSizeVerified||
-    (source.expectedFileSha1&&!rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase()))||
-    !author.includes(source.author)||!author.includes(String(source.authorDeathYear))||
-    !verifyRuntime30IndonesianCopyrightLawText(law,{officialIndonesianPdf:lawPage.proofProvider==="indonesia-bpk-official-pdf"})) {
-  fail("Indonesian work rights, exact file identity or author term not verified.","SOURCE_LICENSE_UNVERIFIED");
- }
+ verifyRuntime30IndonesianRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text,{
+  officialIndonesianPdf:lawPage.proofProvider==="indonesia-bpk-official-pdf"
+ });
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes??15*1024*1024,deps);
  if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Indonesian source is not a PDF.","SOURCE_SCAN_INVALID");
  if((source.expectedFileBytes!==undefined&&pdf.length!==source.expectedFileBytes)||
@@ -1735,7 +1758,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-164"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 164 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==164)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-165"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 165 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==165)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);
