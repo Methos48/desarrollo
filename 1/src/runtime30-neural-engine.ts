@@ -40,6 +40,8 @@ export interface Runtime30NeuralTrainingOptions {
   readonly seed?: number;
   readonly embeddingSize?: number;
   readonly epochs?: number;
+  /** Build a zero-step, weights-initialized checkpoint for honest same-cycle pre/post evaluation. */
+  readonly initializationOnly?: boolean;
   readonly learningRate?: number;
   readonly maxVocabulary?: number;
   /** Uniform, deterministic negative code points per target for large-vocabulary training. */
@@ -108,6 +110,8 @@ export interface Runtime30NeuralCheckpoint {
   readonly outputWeights: readonly number[];
   readonly outputBias: readonly number[];
   readonly training: {
+    /** True only for an ephemeral zero-step initialization baseline; never an accepted trained checkpoint. */
+    readonly initializedOnly?: boolean;
     readonly examples: number;
     readonly finalLoss: number;
     readonly lossByEpoch: readonly number[];
@@ -202,13 +206,20 @@ export function trainRuntime30NeuralModel(
   })) {
     throw new Error("Training documents require non-empty source IDs/text and exact canonical RUNTIME-30 language tags.");
   }
-  const seed=options.seed??30_120_626, epochs=options.epochs??3, learningRate=options.learningRate??0.025;
+  const seed=options.seed??30_120_626;
+  const initializationOnly=options.initializationOnly===true;
+  if(options.initializationOnly!==undefined&&typeof options.initializationOnly!=="boolean")
+    throw new Error("initializationOnly must be a boolean.");
+  const epochs=options.epochs??(initializationOnly?0:3), learningRate=options.learningRate??0.025;
+  if(initializationOnly&&options.initialCheckpoint)
+    throw new Error("An initialization-only baseline must be created from deterministic fresh weights, not a previous checkpoint.");
   if (!Number.isSafeInteger(seed)) throw new Error("seed must be a safe integer for reproducible neural training.");
   const embeddingSize=options.embeddingSize??24, maxVocabulary=options.maxVocabulary??DEFAULT_MAX_VOCABULARY;
   const negativeSamples=options.negativeSamples??DEFAULT_NEGATIVE_SAMPLES;
   if(!Number.isInteger(negativeSamples)||negativeSamples<1||negativeSamples>MAX_NEGATIVE_SAMPLES)
     throw new Error("negativeSamples must be an integer between 1 and 4096.");
-  if(!Number.isInteger(epochs)||epochs<1||epochs>MAX_EPOCHS)throw new Error("epochs must be between 1 and 20.");
+  if(!Number.isInteger(epochs)||(initializationOnly?epochs!==0:epochs<1)||epochs>MAX_EPOCHS)
+    throw new Error(initializationOnly?"An initialization-only baseline must use exactly zero epochs.":"epochs must be between 1 and 20.");
   if(!Number.isFinite(learningRate)||learningRate<=0||learningRate>1)throw new Error("learningRate must be in (0, 1].");
   if(!Number.isInteger(embeddingSize)||embeddingSize<2||embeddingSize>MAX_EMBEDDING_SIZE)throw new Error("embeddingSize must be between 2 and 128.");
   if(!Number.isInteger(maxVocabulary)||maxVocabulary<8||maxVocabulary>8192)throw new Error("maxVocabulary must be between 8 and 8192.");
@@ -295,7 +306,12 @@ export function trainRuntime30NeuralModel(
   // again, but replay does not create new unique source examples.
   const newSourceExampleCount=sequences.reduce((sum,sequence)=>sum+
     (previousSourceIds.has(sequence.sourceId)?0:Math.max(0,sequence.points.length-1)),0);
-  const cumulativeExampleCount=(previous?.training.examples??0)+newSourceExampleCount;
+  // The zero-step initialization baseline records source provenance but no learned examples.
+  // Its first SGD update counts the selected source examples exactly once even though
+  // the deterministic initialization already carries the same source IDs.
+  const cumulativeExampleCount=initializationOnly?0:
+    previous?.training.initializedOnly===true?exampleCount:
+    (previous?.training.examples??0)+newSourceExampleCount;
   if(exampleCount<1||cumulativeExampleCount>MAX_TRAINING_EXAMPLES)throw new Error("Cumulative training examples must be between 1 and "+MAX_TRAINING_EXAMPLES+".");
   const vocabSize=vocabulary.length;
   if(previous){
@@ -591,6 +607,7 @@ export function trainRuntime30NeuralModel(
     contextWindowSize:RUNTIME30_NEURAL_CONTEXT_WINDOW,embeddingSize,embeddings:Array.from(embeddings),
     languageEmbeddings:Array.from(languageEmbeddings),positionEmbeddings:Array.from(positionEmbeddings),outputWeights:Array.from(outputWeights),outputBias:Array.from(outputBias),
     training:{
+      ...(initializationOnly?{initializedOnly:true}:{}),
       examples:cumulativeExampleCount,
       finalLoss:lossByEpoch[lossByEpoch.length-1]??0,
       lossByEpoch,
@@ -894,7 +911,20 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
       Number.isFinite(row.totalAbsoluteDelta) && row.totalAbsoluteDelta>=0 &&
       Number.isFinite(row.l2Delta) && row.l2Delta>=0)
   );
-  const validTraining = typeof checkpoint.training === "object" && checkpoint.training !== null &&
+  const initializedOnly = checkpoint.training?.initializedOnly === true;
+  const initializationBaselineValid = initializedOnly &&
+    checkpoint.epochs === 0 &&
+    checkpoint.training.examples === 0 &&
+    checkpoint.training.finalLoss === 0 &&
+    Array.isArray(checkpoint.training.lossByEpoch) &&
+    checkpoint.training.lossByEpoch.length === 0 &&
+    validObjectiveHistory && validNegativeSampleCount && validCandidateCount &&
+    validParameterUpdateSummary &&
+    parameterUpdateSummary?.changedParameterCount === 0 &&
+    parameterUpdateSummary.perTensor.every(row => row.changedParameterCount === 0) &&
+    parameterUpdateSummary.perLanguage.every(row => row.changedParameterCount === 0);
+  const trainedCheckpointValid = !initializedOnly &&
+    (checkpoint.training.initializedOnly === undefined || checkpoint.training.initializedOnly === false) &&
     Number.isSafeInteger(checkpoint.training.examples) && checkpoint.training.examples > 0 &&
     Number.isInteger(checkpoint.epochs) && checkpoint.epochs > 0 &&
     Array.isArray(checkpoint.training.lossByEpoch) &&
@@ -904,6 +934,9 @@ function validateCheckpoint(checkpoint: Runtime30NeuralCheckpoint): void {
     validObjectiveHistory && validNegativeSampleCount && validCandidateCount && validParameterUpdateSummary &&
     Number.isFinite(checkpoint.training.finalLoss) && checkpoint.training.finalLoss >= 0 &&
     checkpoint.training.finalLoss === checkpoint.training.lossByEpoch[checkpoint.epochs - 1];
+  const validTraining = typeof checkpoint.training === "object" && checkpoint.training !== null &&
+    (checkpoint.training.initializedOnly === undefined || typeof checkpoint.training.initializedOnly === "boolean") &&
+    (initializationBaselineValid || trainedCheckpointValid);
   if (typeof checkpoint.modelId !== "string" || checkpoint.modelId.length === 0 ||
       typeof checkpoint.modelVersion !== "string" || checkpoint.modelVersion.length === 0 ||
       !Number.isInteger(embeddingSize) || embeddingSize < 2 || embeddingSize > MAX_EMBEDDING_SIZE ||
