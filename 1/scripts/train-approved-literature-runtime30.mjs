@@ -1543,6 +1543,22 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   initialCheckpoint:neuralInCycleBaselineCheckpoint,
   allowAuthorizedReplayForFullParameterTraining:true
  });
+ const bootstrapParameterUpdates=latestCheckpoint.training.parameterUpdateSummary;
+ if(latestCheckpoint.training.initializedOnly===true||
+    latestCheckpoint.epochs!==RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS||
+    latestCheckpoint.training.examples<=0||
+    !Number.isSafeInteger(bootstrapParameterUpdates?.changedParameterCount)||
+    bootstrapParameterUpdates.changedParameterCount<1){
+  fail("The first neural SGD epoch did not produce a trained checkpoint with verifiable parameter updates from the zero-step baseline.","NEURAL_BOOTSTRAP_EPOCH_NO_VERIFIED_UPDATE");
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-bootstrap-update-verified",
+  baselineKind:"same-cycle-untrained-initialization",
+  epochsCompleted:latestCheckpoint.epochs,
+  trainingExamples:latestCheckpoint.training.examples,
+  changedParameterCount:bootstrapParameterUpdates.changedParameterCount,
+  parameterDelta:bootstrapParameterUpdates.totalAbsoluteDelta
+ }));
  let bestCheckpoint=latestCheckpoint;
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
