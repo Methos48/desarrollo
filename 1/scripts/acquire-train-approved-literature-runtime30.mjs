@@ -439,10 +439,13 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
  return {results,failures};
 }
 function hash(value){return createHash("sha256").update(value).digest("hex");}
-function resolveRuntime30SourceVersion(source,rawSha256){
+export function resolveRuntime30SourceVersion(source,rawSha256){
  if(typeof source?.sourceCommit==="string"&&source.sourceCommit.length>0&&
     typeof source?.path==="string"&&source.path.length>0){
-  return "git:"+source.sourceCommit+":"+source.path;
+  const base="git:"+source.sourceCommit+":"+source.path;
+  return typeof source.segmentTitle==="string"&&source.segmentTitle.trim()
+   ?base+"#story:"+encodeURIComponent(source.segmentTitle.normalize("NFC").trim())
+   :base;
  }
  if(Number.isSafeInteger(source?.ebookId)&&source.ebookId>0){
   return "project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown");
@@ -1430,19 +1433,45 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
   ocr:null
  };
 }
+export function extractRuntime30McmStorySegment(markdown,heading){
+ if(typeof markdown!=="string"||typeof heading!=="string"||!heading.trim()){
+  fail("MCM story extraction requires Markdown and one exact level-two heading.","SOURCE_SEGMENT_ARGUMENT_INVALID");
+ }
+ const target=heading.normalize("NFC").trim();
+ const headings=[...markdown.matchAll(/^##[ \t]+(.+?)[ \t]*$/gmu)];
+ const matches=headings.filter(match=>match[1].normalize("NFC").trim()===target);
+ if(matches.length!==1){
+  fail("MCM story section must have exactly one matching heading: "+target,"SOURCE_SEGMENT_HEADING_INVALID");
+ }
+ const selected=matches[0];
+ const start=selected.index+selected[0].length;
+ const next=headings.find(match=>match.index>selected.index);
+ const end=next?next.index:markdown.length;
+ const text=markdown.slice(start,end).trim();
+ if(text.length<500||/^##[ \t]+/mu.test(text)){
+  fail("MCM story section is empty, too short or includes a sibling heading.","SOURCE_SEGMENT_CONTENT_INVALID");
+ }
+ return text;
+}
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
- if(!item||item.title!==source.title||item.author!==source.author||item.locale!==source.locale||item.license!=="Public domain in the United States"||item.sacred_text===true)fail("Book does not match the pinned per-work manifest: "+source.sourceId,"SOURCE_MANIFEST_MISMATCH");
+ const manifestTitle=source.repositoryBookTitle??source.title;
+ if(!item||item.title!==manifestTitle||item.author!==source.author||item.locale!==source.locale||item.license!=="Public domain in the United States"||item.sacred_text===true)fail("Book does not match the pinned per-work manifest: "+source.sourceId,"SOURCE_MANIFEST_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(String(item.source_note??"")))fail("Editorial rights exception in book source note.","SOURCE_LICENSE_DENIED");
  const file=await fetchRuntime30PinnedMcmFile(source,deps);
  let fileText;
  try{fileText=new TextDecoder("utf-8",{fatal:true}).decode(file.bytes);}catch{fail("Downloaded CC0 work is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
  const metadata=fm(fileText);
- if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==source.title||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
+ if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==manifestTitle||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
- const text=stripMarkdownFrontmatter(fileText);
- return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,ocr:null};
+ const fullText=stripMarkdownFrontmatter(fileText);
+ const text=source.segmentTitle
+  ?extractRuntime30McmStorySegment(fullText,source.segmentTitle)
+  :fullText;
+ return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
+  license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,
+  segmentTitle:source.segmentTitle??null,ocr:null};
 }
 async function acquireGutenberg(source,deps){
  return acquireGutenbergInSequence(source,deps);
@@ -1699,7 +1728,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-162"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==162)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-164"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 164 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==164)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);
