@@ -60,3 +60,7 @@ El cambio crea unidades de obra separadas de forma verificable, pero no acredita
 ## Próxima aceptación obligatoria
 
 El siguiente ciclo debe completar: auditoría CC0/dominio público e integridad SHA, extracción de las secciones exactas, adquisición real, split completo por relato sin fuga, cambios de parámetros/adaptadores cuantificados, métricas before/after por idioma, cero regresiones de los gates y checkpoint cifrado con round-trip verificado. Los resultados de #595 no se transfieren a esta nueva versión del conjunto de fuentes. No se declara aprendizaje nuevo ni porcentaje de comprensión por la incorporación del registro.
+
+## Promoción a main y siguiente ciclo — 2026-12-12
+
+Esta revisión cambia la identidad exacta del corpus autorizado y, por ello, no reutiliza ni promueve checkpoints anteriores de 162 fuentes. El push de promoción solicita una reconstrucción desde cero de los tres motores con el presupuesto configurado de 120.000 puntos de código por idioma, conservando la auditoría exacta del registro, el holdout por obra, la diversidad mínima de dos obras de entrenamiento, la evaluación pre/post por idioma, los controles de no regresión y la persistencia cifrada. La promoción de código y la activación del workflow no se cuentan como aprendizaje; el estado de aceptación depende del resultado del entrenamiento y del holdout.
