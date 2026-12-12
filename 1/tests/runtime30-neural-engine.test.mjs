@@ -3,6 +3,7 @@ import test from "node:test";
 import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
 import {
   Runtime30NeuralEngine,
+  resolveRuntime30NeuralOutputTokenIndices,
   allocateRuntime30VocabularyQuotas,
   evaluateRuntime30NeuralModel,
   evaluateRuntime30NeuralVocabularyCoverage,
@@ -13,6 +14,56 @@ import {
 } from "../dist/runtime30-neural-engine.js";
 
 const allowlist = new Set(["source-en", "source-es"]);
+
+test("constrains neural output letters by the exact language's catalogued scripts",()=>{
+  const vocabulary=[...new Set([..."abc العربية中文かなカナ한", "!", "7", "�"]), "<unk>"];
+  const arabic=resolveRuntime30NeuralOutputTokenIndices(vocabulary,"ar").map(index=>vocabulary[index]);
+  const japanese=resolveRuntime30NeuralOutputTokenIndices(vocabulary,"ja").map(index=>vocabulary[index]);
+  const korean=resolveRuntime30NeuralOutputTokenIndices(vocabulary,"ko").map(index=>vocabulary[index]);
+  assert.ok(arabic.includes("ع"));
+  assert.ok(!arabic.includes("a"));
+  assert.ok(arabic.includes("!"));
+  assert.ok(arabic.includes(" "));
+  assert.ok(arabic.includes("7"));
+  assert.ok(arabic.includes("<unk>"));
+  assert.ok(japanese.includes("中"));
+  assert.ok(japanese.includes("か"));
+  assert.ok(japanese.includes("カ"));
+  assert.ok(!japanese.includes("a"));
+  assert.ok(korean.includes("한"));
+  assert.ok(korean.includes("中"));
+  assert.ok(!korean.includes("a"));
+  assert.throws(()=>resolveRuntime30NeuralOutputTokenIndices(vocabulary,"xx"),/exact catalogued language tag/);
+});
+
+test("training does not treat out-of-script letters as valid output classes",()=>{
+  const document={sourceId:"source-ar-script-mask",languageTag:"ar",text:"العربية basic"};
+  const trainingOptions={
+    authorizedSourceIds:new Set([document.sourceId]),
+    manifestSha256:"f".repeat(64),
+    seed:30121226,
+    embeddingSize:8,
+    maxVocabulary:64
+  };
+  const baseline=trainRuntime30NeuralModel([document],{
+    ...trainingOptions,epochs:0,initializationOnly:true
+  });
+  const latinToken=baseline.vocabulary.indexOf("a");
+  assert.ok(latinToken>=0,"fixture must include a Latin character in the global input vocabulary");
+  const trained=trainRuntime30NeuralModel([document],{
+    ...trainingOptions,epochs:1,initialCheckpoint:baseline,
+    incrementalUpdateScope:"all-parameters",
+    allowAuthorizedReplayForFullParameterTraining:true
+  });
+  const offset=latinToken*baseline.embeddingSize;
+  assert.deepEqual(
+    trained.outputWeights.slice(offset,offset+baseline.embeddingSize),
+    baseline.outputWeights.slice(offset,offset+baseline.embeddingSize),
+    "a Latin output row must not receive an Arabic negative-class update"
+  );
+  assert.equal(trained.outputBias[latinToken],baseline.outputBias[latinToken]);
+  assert.ok(trained.training.parameterUpdateSummary.changedParameterCount>0);
+});
 const docs = [
   { sourceId: "source-en", languageTag: "en", text: "the cat sat on the mat. the cat ran." },
   { sourceId: "source-es", languageTag: "es", text: "el gato duerme. el gato corre." },
@@ -127,6 +178,7 @@ test("trains on approved documents and evaluates a disjoint holdout across all 3
   assert.equal(report.languagesEvaluated, 30);
   assert.deepEqual(report.missingLanguages, []);
   assert.equal(report.completeLanguageCoverage, true);
+  assert.equal(report.outputConstraint,"catalogued-language-script-letters-plus-shared-nonletters");
   assert.equal(report.perLanguage.length, 30);
   assert.ok(report.perLanguage.every(row => row.examples > 0));
   assert.equal(holdoutDocuments.some(document => checkpoint.sourceIds.includes(document.sourceId)), false);

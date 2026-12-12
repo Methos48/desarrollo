@@ -1,12 +1,13 @@
 /**
  * RUNTIME-30 — baseline neuronal propio de predicción de siguiente grafema.
  * Arquitectura: embedding -> proyección tanh -> salida de siguiente carácter.
- * El entrenamiento usa softmax exacta o sampled softmax con corrección de inclusión;
- * la inferencia conserva la distribución exacta sobre todo el vocabulario.
+ * El entrenamiento usa softmax exacta o sampled softmax con corrección de inclusión,
+ * condicionado por las escrituras catalogadas de cada idioma y símbolos compartidos.
  * No es un LLM ni un parser. No escribe archivos ni conserva textos fuente.
  */
 import { normalizeUnicodeCanonical } from "./unicode-canonical-normalization.js";
 import { LANGUAGE_CATALOG, resolveLanguageTag } from "./language-catalog.js";
+import { getUnicodeScriptForCodePoint, isUnicodeLetterCodePoint } from "./unicode-script-properties.js";
 import type {
   Runtime30EngineRequest,
   Runtime30EngineResponse,
@@ -21,7 +22,7 @@ import type {
  */
 export const RUNTIME30_NEURAL_LEGACY_SCHEMA_V4 = "runtime30-position-aware-char-context-v4";
 export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-gated-char-context-v5";
-export const RUNTIME30_NEURAL_VERSION = "0.6.0";
+export const RUNTIME30_NEURAL_VERSION = "0.7.0";
 export const RUNTIME30_NEURAL_CONTEXT_WINDOW = 8;
 export type Runtime30NeuralCheckpointSchema =
   | typeof RUNTIME30_NEURAL_LEGACY_SCHEMA_V4
@@ -117,9 +118,9 @@ export interface Runtime30NeuralCheckpoint {
     readonly lossByEpoch: readonly number[];
     /** Objective used for each epoch; absent only in legacy v4 checkpoints. */
     readonly objectiveByEpoch?: readonly Runtime30NeuralTrainingObjective[];
-    /** Number of negative classes sampled per target in the latest training call. */
+    /** Maximum negative classes sampled per target; small language inventories use exact softmax. */
     readonly negativeSamplesPerExample?: number;
-    /** Total output classes scored per target in the latest training call, including the target. */
+    /** Maximum output classes scored per target; smaller language-script inventories use fewer. */
     readonly outputCandidatesPerExample?: number;
     /** Exact scalar parameter changes measured around the latest SGD call. */
     readonly parameterUpdateSummary?: Runtime30NeuralParameterUpdateSummary;
@@ -151,6 +152,51 @@ function combineRuntime30TokenAndPositionEmbedding(
   return schema===RUNTIME30_NEURAL_LEGACY_SCHEMA_V4
     ? tokenEmbedding+positionEmbedding
     : tokenEmbedding*(1+positionEmbedding);
+}
+
+/**
+ * Resolve output classes for a known language without pretending to identify it.
+ * Letter code points must match one of the language's catalogued scripts;
+ * punctuation, whitespace, digits and other non-letters remain shared. This is
+ * an output constraint, not semantic understanding or language detection.
+ */
+export function resolveRuntime30NeuralOutputTokenIndices(
+  vocabulary: readonly string[],
+  languageTag: string,
+): readonly number[] {
+  if (!Array.isArray(vocabulary) || vocabulary.length < 2 ||
+      vocabulary[vocabulary.length - 1] !== "<unk>" ||
+      typeof languageTag !== "string") {
+    throw new Error("Script-constrained neural output requires a checkpoint vocabulary and exact language tag.");
+  }
+  const language = resolveLanguageTag(languageTag);
+  if (language.status !== "catalogued" || language.canonicalTag !== languageTag) {
+    throw new Error("Script-constrained neural output requires an exact catalogued language tag.");
+  }
+  const allowedScripts = new Set(language.profile.scripts);
+  const indices: number[] = [];
+  for (let index = 0; index < vocabulary.length; index++) {
+    const point = vocabulary[index];
+    if (point === "<unk>") {
+      indices.push(index);
+      continue;
+    }
+    if (typeof point !== "string" || Array.from(point).length !== 1) {
+      throw new Error("Script-constrained neural output vocabulary entries must be individual Unicode code points.");
+    }
+    const codePoint = point.codePointAt(0);
+    if (codePoint === undefined) continue;
+    if (!isUnicodeLetterCodePoint(codePoint)) {
+      indices.push(index);
+      continue;
+    }
+    const script = getUnicodeScriptForCodePoint(codePoint);
+    if (script !== null && allowedScripts.has(script)) indices.push(index);
+  }
+  if (indices.length === 0 || indices[indices.length - 1] !== vocabulary.length - 1) {
+    throw new Error("Script-constrained neural output must retain the unknown-token class.");
+  }
+  return Object.freeze(indices);
 }
 
 export function trainRuntime30NeuralModel(
@@ -296,10 +342,30 @@ export function trainRuntime30NeuralModel(
     })();
   const index=new Map(vocabulary.map((point,i)=>[point,i]));
   const languageIndex=new Map(languageTags.map((tag,i)=>[tag,i]));
+  const outputTokenIdsByLanguage=languageTags.map(tag=>resolveRuntime30NeuralOutputTokenIndices(vocabulary,tag));
+  const outputTokenSetsByLanguage=outputTokenIdsByLanguage.map(ids=>new Set(ids));
+  const outputTokenPositionsByLanguage=outputTokenIdsByLanguage.map(ids=>{
+    const positions=new Int32Array(vocabulary.length);
+    positions.fill(-1);
+    ids.forEach((tokenIndex,position)=>{positions[tokenIndex]=position;});
+    return positions;
+  });
   // Store token IDs in 16-bit typed arrays: the vocabulary is capped at 8192, so every
   // token fits safely while avoiding the much larger boxed-number arrays created by
   // Array.from for every training document. Each document remains a separate sequence.
-  const sequences=documents.map(document=>({sourceId:document.sourceId,language:languageIndex.get(document.languageTag)??0,points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>index.get(point)??vocabulary.length-1)}));
+  // An out-of-script letter is retained as context but mapped to <unk> as a target.
+  const sequences=documents.map(document=>{
+    const language=languageIndex.get(document.languageTag)??0;
+    const allowedTokens=outputTokenSetsByLanguage[language]??new Set([vocabulary.length-1]);
+    return {
+      sourceId:document.sourceId,
+      language,
+      points:Uint16Array.from(normalizeUnicodeCanonical(document.text),point=>{
+        const token=index.get(point);
+        return token!==undefined&&allowedTokens.has(token)?token:vocabulary.length-1;
+      })
+    };
+  });
   const exampleCount=sequences.reduce((sum,sequence)=>sum+Math.max(0,sequence.points.length-1),0);
   // Count only examples from source IDs not already recorded in the baseline.
   // Full-parameter and adapter-calibration replays may process approved text
@@ -367,8 +433,10 @@ export function trainRuntime30NeuralModel(
       {length:previous?.epochs??0},()=> "exact-softmax" as const
     ))
   ];
+  // candidateCount is the maximum candidate budget. Smaller language-specific
+  // script inventories use their exact complete softmax without padding classes.
   const candidateCount=Math.min(vocabSize,negativeSamples+1);
-  const trainingObjective:Runtime30NeuralTrainingObjective=candidateCount===vocabSize
+  const trainingObjective:Runtime30NeuralTrainingObjective=outputTokenIdsByLanguage.every(ids=>ids.length<=candidateCount)
     ? "exact-softmax" : "importance-corrected-sampled-softmax";
   // Independent seeded RNG keeps negative candidates reproducible without coupling
   // them to parameter initialization or the sequence shuffle.
@@ -391,23 +459,20 @@ export function trainRuntime30NeuralModel(
     shuffleState^=shuffleState<<5;
     return(shuffleState>>>0)/0x1_0000_0000;
   };
-  // Reuse typed scratch buffers. Large vocabularies score only target + bounded
-  // negatives; small vocabularies retain the exact full-softmax implementation.
-  // Inference and held-out evaluations always use the entire vocabulary.
+  // Reuse typed scratch buffers. Large language-specific inventories score only
+  // the target plus bounded negatives; smaller inventories use exact softmax.
   const hidden=new Float64Array(embeddingSize);
   const logits=new Float64Array(candidateCount);
   const candidateTokens=new Int32Array(candidateCount);
-  const selectedCandidates=candidateCount===vocabSize?null:new Uint8Array(vocabSize);
+  const selectedCandidates=new Uint8Array(vocabSize);
   const hiddenGradient=new Float64Array(embeddingSize);
   const activationGradient=new Float64Array(embeddingSize);
   // Repeated characters share one token-embedding row. Accumulate every
   // position's contribution and apply one mathematically consistent update.
   const tokenEmbeddingGradient=new Float64Array(vocabSize*embeddingSize);
   const contextTokenIds=new Int32Array(RUNTIME30_NEURAL_CONTEXT_WINDOW);
-  // With uniform sampling without replacement, each negative class has the same
-  // inclusion probability (K-1)/(V-1). Correct its logit by -log(inclusion).
-  const negativeLogitCorrection=candidateCount===vocabSize
-    ? 0 : Math.log((candidateCount-1)/(vocabSize-1));
+  // Negative sampling is uniform without replacement inside the selected
+  // language's permitted output inventory, never across unrelated scripts.
   for(let epoch=0;epoch<epochs;epoch++){
     throwIfAborted();
     let loss=0,seen=0;
@@ -425,23 +490,39 @@ export function trainRuntime30NeuralModel(
       for(let position=1;position<sequence.points.length;position++){
         if ((seen & 255) === 0) throwIfAborted();
         const target=sequence.points[position]??vocabSize-1;
+        const languageOutputTokens=outputTokenIdsByLanguage[sequence.language]??outputTokenIdsByLanguage[0];
+        const languageOutputPositions=outputTokenPositionsByLanguage[sequence.language]??outputTokenPositionsByLanguage[0];
+        if(!languageOutputTokens||!languageOutputPositions)throw new Error("Neural training has no language-specific output inventory.");
+        const languageCandidateCount=Math.min(candidateCount,languageOutputTokens.length);
+        const targetPosition=languageOutputPositions[target]??-1;
+        if(targetPosition<0)throw new Error("A training target is outside its language-specific output inventory.");
         let targetCandidateIndex=0;
-        if(!selectedCandidates){
-          for(let candidate=0;candidate<vocabSize;candidate++)candidateTokens[candidate]=candidate;
-          targetCandidateIndex=target;
+        const sampledLanguageOutput=languageCandidateCount<languageOutputTokens.length;
+        if(!sampledLanguageOutput){
+          for(let candidate=0;candidate<languageCandidateCount;candidate++){
+            candidateTokens[candidate]=languageOutputTokens[candidate]??vocabSize-1;
+          }
+          targetCandidateIndex=targetPosition;
         }else{
-          // Positive target first, then deterministic uniform negatives without replacement.
+          // Positive target first; draw deterministic negatives only from this
+          // language's allowed inventory, without replacement.
           candidateTokens[0]=target;
           selectedCandidates[target]=1;
           let candidateIndex=1;
-          while(candidateIndex<candidateCount){
+          while(candidateIndex<languageCandidateCount){
             if((candidateIndex&63)===0)throwIfAborted();
-            const sampled=Math.floor(negativeRandom()*vocabSize);
+            const sampledIndex=Math.floor(negativeRandom()*languageOutputTokens.length);
+            const sampled=languageOutputTokens[sampledIndex]??vocabSize-1;
             if(selectedCandidates[sampled]===1)continue;
             selectedCandidates[sampled]=1;
             candidateTokens[candidateIndex++]=sampled;
           }
         }
+        // Uniform sampling without replacement gives inclusion probability
+        // (K-1)/(V_language-1) for each negative output class.
+        const negativeLogitCorrection=sampledLanguageOutput
+          ?Math.log((languageCandidateCount-1)/(languageOutputTokens.length-1))
+          :0;
         const contextStart=Math.max(0,position-RUNTIME30_NEURAL_CONTEXT_WINDOW);
         const contextLength=position-contextStart;
         const contextScale=1/contextLength,languageOffset=sequence.language*embeddingSize;
@@ -459,7 +540,7 @@ export function trainRuntime30NeuralModel(
           }
           hidden[d]=Math.tanh(activation);
         }
-        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+        for(let candidateIndex=0;candidateIndex<languageCandidateCount;candidateIndex++){
           const token=candidateTokens[candidateIndex]??vocabSize-1;
           let value=outputBias[token]??0;
           for(let d=0;d<embeddingSize;d++)value+=(outputWeights[token*embeddingSize+d]??0)*(hidden[d]??0);
@@ -468,14 +549,14 @@ export function trainRuntime30NeuralModel(
           if(value>maxLogit)maxLogit=value;
         }
         let denominator=0;
-        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+        for(let candidateIndex=0;candidateIndex<languageCandidateCount;candidateIndex++){
           const value=Math.exp((logits[candidateIndex]??0)-maxLogit);
           logits[candidateIndex]=value;
           denominator+=value;
         }
         loss-=Math.log(Math.max(Number.EPSILON,(logits[targetCandidateIndex]??0)/denominator));
         hiddenGradient.fill(0);
-        for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+        for(let candidateIndex=0;candidateIndex<languageCandidateCount;candidateIndex++){
           const token=candidateTokens[candidateIndex]??vocabSize-1;
           const probability=(logits[candidateIndex]??0)/denominator;
           const gradient=probability-(candidateIndex===targetCandidateIndex?1:0);
@@ -486,8 +567,8 @@ export function trainRuntime30NeuralModel(
             if(!languageAdapterOnly)outputWeights[wi]=oldWeight-effectiveLearningRate*gradient*(hidden[d]??0);
           }
         }
-        if(selectedCandidates){
-          for(let candidateIndex=0;candidateIndex<candidateCount;candidateIndex++){
+        if(sampledLanguageOutput){
+          for(let candidateIndex=0;candidateIndex<languageCandidateCount;candidateIndex++){
             selectedCandidates[candidateTokens[candidateIndex]??vocabSize-1]=0;
           }
         }
@@ -667,29 +748,31 @@ function predictRuntime30NextCodePointValidated(
     }
     hidden[d] = Math.tanh(activation);
   }
-  const logits: number[] = [];
-  for (let token = 0; token < vocabulary.length; token++) {
-    if ((token & 63) === 0) throwIfAborted();
-    let value = checkpoint.outputBias[token] ?? 0;
-    for (let d = 0; d < embeddingSize; d++) {
-      value += (checkpoint.outputWeights[token * embeddingSize + d] ?? 0) * (hidden[d] ?? 0);
+  const outputTokenIndices=resolveRuntime30NeuralOutputTokenIndices(vocabulary,selectedLanguage??checkpoint.languageTags[0]??"");
+  const logits=new Float64Array(outputTokenIndices.length);
+  let maxLogit=Number.NEGATIVE_INFINITY;
+  for(let candidate=0;candidate<outputTokenIndices.length;candidate++){
+    if((candidate&63)===0)throwIfAborted();
+    const token=outputTokenIndices[candidate]??vocabulary.length-1;
+    let value=checkpoint.outputBias[token]??0;
+    for(let d=0;d<embeddingSize;d++){
+      value+=(checkpoint.outputWeights[token*embeddingSize+d]??0)*(hidden[d]??0);
     }
-    logits.push(value);
+    logits[candidate]=value;
+    if(value>maxLogit)maxLogit=value;
   }
   throwIfAborted();
-  const maxLogit = Math.max(...logits);
-  const exp: number[] = [];
-  let denominator = 0;
-  for (let index = 0; index < logits.length; index++) {
-    if ((index & 63) === 0) throwIfAborted();
-    const value = Math.exp((logits[index] ?? 0) - maxLogit);
-    exp.push(value);
-    denominator += value;
+  let denominator=0;
+  for(let candidate=0;candidate<logits.length;candidate++){
+    if((candidate&63)===0)throwIfAborted();
+    const value=Math.exp((logits[candidate]??0)-maxLogit);
+    logits[candidate]=value;
+    denominator+=value;
   }
-  const predictions = exp.map((value, index) => ({
-    codePoint: vocabulary[index] === "<unk>" ? "�" : vocabulary[index] ?? "�",
-    score: value / denominator,
-  })).sort((a, b) => b.score - a.score || compareOrdinal(a.codePoint, b.codePoint)).slice(0, topK);
+  const predictions=outputTokenIndices.map((token,index)=>({
+    codePoint:vocabulary[token]==="<unk>"?"�":vocabulary[token]??"�",
+    score:(logits[index]??0)/denominator
+  })).sort((a,b)=>b.score-a.score||compareOrdinal(a.codePoint,b.codePoint)).slice(0,topK);
   throwIfAborted();
   return predictions;
 }
@@ -836,18 +919,19 @@ export class Runtime30NeuralEngine implements Runtime30NeuralEngineContract {
         status: "candidate",
         payload: {
           task: "next-codepoint", predictions,
+          outputConstraint: "catalogued-language-script-letters-plus-shared-nonletters",
           contextWindowSize: this.#checkpoint.contextWindowSize,
           precedingContextUsed: request.contextBefore !== undefined,
           requestedLanguageTag: requestedTag,
           modelLanguageTag,
           languageResolution,
         },
-        scoreMeaning: "softmax distribution over next Unicode code points; not a calibrated linguistic confidence",
+        scoreMeaning: "softmax distribution over the requested language's catalogued script letters plus shared non-letters; not a calibrated linguistic confidence",
         sourceKind: "runtime-observation",
         provenance: [this.modelId, this.#checkpoint.manifestSha256],
       }],
       diagnostics: [
-        "Eight-code-point multilingual model with token-position gates and learned language embeddings; next-codepoint predictor, not yet a semantic or syntactic parser.",
+        "Eight-code-point multilingual model with token-position gates, learned language embeddings and a catalogued-language script-constrained output inventory; next-codepoint predictor, not yet a semantic or syntactic parser.",
         ...(exactTrainingTag ? [] : ["Requested locale " + requestedTag + " is not an exact training tag; predictions use the explicitly reported base-language fallback " + modelLanguageTag + "."]),
       ],
     };
@@ -1061,6 +1145,7 @@ export interface Runtime30NeuralEvaluationReport {
   readonly completeLanguageCoverage: boolean;
   readonly evaluationVocabularySize: number;
   readonly evaluationTask: "checkpoint-vocabulary" | "shared-vocabulary-intersection";
+  readonly outputConstraint: "catalogued-language-script-letters-plus-shared-nonletters";
   readonly excludedTargetExamples: number;
   readonly perLanguage: readonly {
     readonly languageTag: string;
@@ -1244,6 +1329,15 @@ export function evaluateRuntime30NeuralModel(
   const evaluationVocabulary=comparisonVocabulary??checkpoint.vocabulary;
   const evaluationVocabularyIndex=new Map(evaluationVocabulary.map((point,index)=>[point,index]));
   const evaluationCheckpointTokenIndices=evaluationVocabulary.map(point=>vocabulary.get(point)??unknownIndex);
+  const outputTokenIndicesByLanguage=new Map(checkpoint.languageTags.map(tag=>[
+    tag,resolveRuntime30NeuralOutputTokenIndices(evaluationVocabulary,tag)
+  ]));
+  const outputTokenPositionsByLanguage=new Map([...outputTokenIndicesByLanguage].map(([tag,indices])=>{
+    const positions=new Int32Array(evaluationVocabulary.length);
+    positions.fill(-1);
+    indices.forEach((tokenIndex,position)=>{positions[tokenIndex]=position;});
+    return [tag,positions] as const;
+  }));
   const embeddingSize=checkpoint.embeddingSize;
   const vocabularySize=evaluationVocabulary.length;
   const sharedVocabulary=comparisonVocabulary!==undefined;
@@ -1262,6 +1356,9 @@ export function evaluateRuntime30NeuralModel(
     if(!approved.has(document.sourceId))throw new Error("Evaluation blocked: source is not in the checkpoint provenance.");
     const languageIndex=languageIndexByTag.get(document.languageTag);
     if(languageIndex===undefined)throw new Error("Evaluation language is not represented by the checkpoint.");
+    const outputTokenIndices=outputTokenIndicesByLanguage.get(document.languageTag);
+    const outputTokenPositions=outputTokenPositionsByLanguage.get(document.languageTag);
+    if(!outputTokenIndices||!outputTokenPositions)throw new Error("Evaluation has no language-specific script output inventory.");
     evaluationSources.add(document.sourceId);
     const points=Array.from(normalizeUnicodeCanonical(document.text));
     if(points.length<2)continue;
@@ -1288,30 +1385,34 @@ export function evaluateRuntime30NeuralModel(
         hidden[dimension]=Math.tanh(activation);
       }
       const targetPoint=points[position]??"";
-      const targetIndex=sharedVocabulary
+      const mappedTargetIndex=sharedVocabulary
         ?evaluationVocabularyIndex.get(targetPoint)
-        :(evaluationVocabularyIndex.get(targetPoint)??unknownIndex);
-      if(targetIndex===undefined){
+        :(evaluationVocabularyIndex.get(targetPoint)??vocabularySize-1);
+      if(mappedTargetIndex===undefined){
         metrics.excludedTargetExamples++;
         continue;
       }
-      let maximum=Number.NEGATIVE_INFINITY,bestIndex=0;
-      for(let token=0;token<vocabularySize;token++){
-        const checkpointToken=evaluationCheckpointTokenIndices[token]??unknownIndex;
+      let targetCandidateIndex=outputTokenPositions[mappedTargetIndex]??-1;
+      if(targetCandidateIndex<0)targetCandidateIndex=outputTokenPositions[vocabularySize-1]??-1;
+      if(targetCandidateIndex<0)throw new Error("Holdout target cannot be mapped to the language-specific unknown-token class.");
+      let maximum=Number.NEGATIVE_INFINITY,bestCandidateIndex=0;
+      for(let candidate=0;candidate<outputTokenIndices.length;candidate++){
+        const tokenIndex=outputTokenIndices[candidate]??vocabularySize-1;
+        const checkpointToken=evaluationCheckpointTokenIndices[tokenIndex]??unknownIndex;
         let value=checkpoint.outputBias[checkpointToken]??0;
         for(let dimension=0;dimension<embeddingSize;dimension++)
           value+=(checkpoint.outputWeights[checkpointToken*embeddingSize+dimension]??0)*(hidden[dimension]??0);
-        logits[token]=value;
-        if(value>maximum){maximum=value;bestIndex=token;}
+        logits[candidate]=value;
+        if(value>maximum){maximum=value;bestCandidateIndex=candidate;}
       }
       let denominator=0;
-      for(let token=0;token<vocabularySize;token++){
-        const probability=Math.exp((logits[token]??0)-maximum);
-        logits[token]=probability;
+      for(let candidate=0;candidate<outputTokenIndices.length;candidate++){
+        const probability=Math.exp((logits[candidate]??0)-maximum);
+        logits[candidate]=probability;
         denominator+=probability;
       }
-      metrics.loss-=Math.log(Math.max(Number.EPSILON,(logits[targetIndex]??0)/denominator));
-      if(bestIndex===targetIndex)metrics.correct++;
+      metrics.loss-=Math.log(Math.max(Number.EPSILON,(logits[targetCandidateIndex]??0)/denominator));
+      if(bestCandidateIndex===targetCandidateIndex)metrics.correct++;
       metrics.examples++;
     }
     perLanguage.set(document.languageTag,metrics);
@@ -1340,6 +1441,7 @@ export function evaluateRuntime30NeuralModel(
     completeLanguageCoverage:missingLanguages.length===0,
     evaluationVocabularySize:vocabularySize,
     evaluationTask:sharedVocabulary?"shared-vocabulary-intersection":"checkpoint-vocabulary",
+    outputConstraint:"catalogued-language-script-letters-plus-shared-nonletters",
     excludedTargetExamples,
     perLanguage:Object.freeze(rows),
   });
