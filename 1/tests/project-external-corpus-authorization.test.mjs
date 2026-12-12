@@ -36,7 +36,7 @@ test("all three MaCoCu sources match the canonical per-paragraph quality allowli
   const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
   const sources=registry.sources.filter(source=>source.sourceType==="macocu-parallel-sentence-tsv");
   assert.deepEqual(sources.map(source=>source.sourceId),[
-    "macocu-tr-en-20","macocu-el-en-10","macocu-uk-en-10"
+    "macocu-el-en-10","macocu-tr-en-20","macocu-uk-en-10"
   ]);
   assert.equal(sources.length,3);
   for(const source of sources){
