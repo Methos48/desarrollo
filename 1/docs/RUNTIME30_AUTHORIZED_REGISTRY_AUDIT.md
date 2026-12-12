@@ -151,3 +151,12 @@ Las tres entradas conservan al autor Ömer Seyfettin (fallecido en 1920), el mis
 - Obras turcas adquiridas: **0 nuevas acreditadas por esta modificación**. La autorización no acredita aún descarga, extracción, calidad, entrenamiento ni evaluación.
 
 La regla de diversidad no cambia: un checkpoint nuevo necesita al menos dos obras completas no-holdout por cada idioma, además de una obra distinta reservada para evaluación independiente. MaCoCu turco sigue rechazado por cero filas elegibles; no se han reducido los filtros. La modificación solo resuelve la falta estructural de unidades turcas independientes en el registro. Su contribución al aprendizaje solo se contará después de la adquisición real, hashes verificados, partición sin fugas, cambios demostrables de parámetros y métricas pre/post por idioma sin regresiones.
+
+## 2026-12-12 — Indonesian historical-literature source expansion
+
+- Current authorization snapshot: `RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-165`.
+- Registry: `RUNTIME-30-LITERATURE-TRAINING-2026-12-12-165`; 165 individually pinned sources across 30 languages.
+- Indonesian corpus: 4 source IDs, including three public-domain scanned works and the CC0 Common Voice sentence collector.
+- Added `commons-id-sair-rempah-rempah-1918`, *Sair rempah-rempah* by Marco Kartodikromo. The pinned Commons revision records the 1918 publication and the origin-country life-plus-70 public-domain declaration. The author authority record gives 18 March 1932 as the death date; Indonesian Copyright Act No. 28/2014 Article 58 applies life plus 70 years to books and written works, beginning 1 January of the next year. The resulting public-domain start is 1 January 2003.
+- The scanned work is tagged as historical Low Malay / early Indonesian-Malay continuum, with pre-standard orthography. It is not labeled contemporary standard Indonesian; text is retained as-is and OCR remains unreviewed.
+- PDF source URL and Commons proof pages are pinned; no SHA-1 or exact file byte count is claimed because neither was exposed by the verified file record. Acquired-byte and OCR text hashes must be recorded by the acquisition job.
