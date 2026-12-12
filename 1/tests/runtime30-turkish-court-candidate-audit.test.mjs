@@ -13,7 +13,8 @@ function digest(value) {
 }
 function makeRow(index, overrides = {}) {
   const text = ("Anayasa Mahkemesi bu kanun hakkında karar verdi. " +
-    "Kararın gerekçesi ve ilgili madde hükümleri değerlendirilmiştir. ").repeat(5);
+    "Kararın gerekçesi ve ilgili madde hükümleri değerlendirilmiştir. ").repeat(5) +
+    " Belge numarası " + index + " ilgili karar dizininde kayıtlıdır.";
   return {
     id:"aym_norm:" + index,
     source:"aym_norm",
@@ -107,7 +108,7 @@ test("dataset subset, date, text length, encoding, and mask metadata are enforce
 test("duplicate source hashes and duplicate normalized text are rejected", () => {
   const first = makeRow(1);
   const duplicateHash = makeRow(2,{raw_sha256:first.raw_sha256});
-  const duplicateText = makeRow(3);
+  const duplicateText = makeRow(3,{text:first.text,text_len:first.text_len});
   const result = auditRuntime30TurkishCourtRows([first,duplicateHash,duplicateText],{
     ...smallThresholds,minimumRows:1,minimumRetentionRate:0.2
   });
@@ -146,6 +147,6 @@ test("pinned downloader verifies HTTPS hosts, redirects, size, and SHA-256", asy
 
 test("insufficient clean Turkish text cannot be accepted", () => {
   assert.throws(()=>auditRuntime30TurkishCourtRows([makeRow(1)],smallThresholds),{
-    code:"TURKISH_COURT_CANDIDATE_AUDIT_FAILED"
+    code:"CANDIDATE_QUALITY_OR_PRIVACY_GATE_FAILED"
   });
 });
