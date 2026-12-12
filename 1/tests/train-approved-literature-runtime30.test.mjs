@@ -196,7 +196,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,151);
+ assert.equal(priorRegistry.length,150);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
@@ -670,10 +670,10 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.sourceLocaleCoverage["en-US"]>0);
  assert.ok(report.sourceLocaleTags.includes("zh-Hant"));
  assert.ok(report.variantSourceLocaleTags.includes("en-AU"));
- assert.match(report.variantTrainingStatus,/regional neural training covers 19 exact catalogued locales.*19 neural locale tags.*exact-locale held-out probes/u);
- assert.equal(report.variantNeuralTrainingSummary.languagesTrained,19);
- assert.equal(report.variantNeuralTrainingSummary.languageTags.length,19);
- assert.equal(report.variantNeuralTrainingSummary.holdoutLanguageTags.length,19);
+ assert.match(report.variantTrainingStatus,/regional neural training covers 18 exact catalogued locales.*18 neural locale tags.*exact-locale held-out probes/u);
+ assert.equal(report.variantNeuralTrainingSummary.languagesTrained,18);
+ assert.equal(report.variantNeuralTrainingSummary.languageTags.length,18);
+ assert.equal(report.variantNeuralTrainingSummary.holdoutLanguageTags.length,18);
  assert.deepEqual(report.variantNeuralTrainingSummary.holdoutLanguageTags,report.variantNeuralTrainingSummary.languageTags);
  assert.ok(report.variantNeuralTrainingSummary.trainingExamples>0);
  assert.ok(report.variantNeuralTrainingSummary.holdoutExamples>0);
@@ -1245,7 +1245,6 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "cc0-repository-file",
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
-  "librivox-indonesia-metadata",
   "macocu-parallel-sentence-tsv",
   "project-gutenberg"
  ].sort());
