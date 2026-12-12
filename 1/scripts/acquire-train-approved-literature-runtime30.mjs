@@ -1440,9 +1440,9 @@ export function extractRuntime30McmStorySegment(markdown,heading){
  // Segment the original Markdown before generic normalization: stripMarkdownFrontmatter
  // removes heading markers globally, which would erase the H2 boundaries and reject
  // every pinned story. Remove only the leading YAML metadata block here.
- const markdownBody=markdown.replace(/^\\uFEFF/u,"").replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---(?:\\r?\\n)?/u,"");
+ const markdownBody=markdown.replace(/^\uFEFF/u,"").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n)?/u,"");
  const target=heading.normalize("NFC").trim();
- const headings=[...markdownBody.matchAll(/^##[ \\t]+(.+?)[ \\t]*$/gmu)];
+ const headings=[...markdownBody.matchAll(/^##[ \t]+(.+?)[ \t]*$/gmu)];
  const matches=headings.filter(match=>match[1].normalize("NFC").trim()===target);
  if(matches.length!==1){
   fail("MCM story section must have exactly one matching heading: "+target,"SOURCE_SEGMENT_HEADING_INVALID");
@@ -1452,7 +1452,7 @@ export function extractRuntime30McmStorySegment(markdown,heading){
  const next=headings.find(match=>match.index>selected.index);
  const end=next?next.index:markdownBody.length;
  const section=markdownBody.slice(start,end).trim();
- if(section.length<500||/^##[ \\t]+/mu.test(section)){
+ if(section.length<500||/^##[ \t]+/mu.test(section)){
   fail("MCM story section is empty, too short or includes a sibling heading.","SOURCE_SEGMENT_CONTENT_INVALID");
  }
  return stripMarkdownFrontmatter(section);
