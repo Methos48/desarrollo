@@ -165,7 +165,7 @@ export function renderRuntime30TrainingSummary(result) {
       " | " + parameterCell(neuralParameters.get(language)) +
       " | " + parameterCell(specialistParameters.get(language)) +
       " | " + accepted + " |";
-  }).join("\\n");
+  }).join("\n");
   const acceptedCount = nonNegativeInteger(result.learningAcceptanceSummary?.acceptedLanguageCount)
     ? Math.min(30, result.learningAcceptanceSummary.acceptedLanguageCount) : 0;
   const acceptedCoverage = ratio((result.learningAcceptanceSummary?.acceptedCoveragePercent ?? 0) / 100)
