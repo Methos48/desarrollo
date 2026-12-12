@@ -100,9 +100,25 @@ async function fakeValidation(options,dependencies){
  for(const source of registry.sources)sourceCounts.set(source.languageBase,(sourceCounts.get(source.languageBase)??0)+1);
  const fixtureFailureLanguage=[...sourceCounts.entries()]
   .sort((left,right)=>right[1]-left[1]||left[0].localeCompare(right[0]))[0]?.[0];
- const failedSources=registry.sources.filter(source=>source.languageBase===fixtureFailureLanguage).slice(0,2);
- if(failedSources.length!==2||sourceCounts.get(fixtureFailureLanguage)<4)
-  throw new Error("The training test fixture needs two transient failures in a language with at least four approved works.");
+ const sourcesByLocale=new Map();
+ for(const source of registry.sources){
+  const locale=typeof source.locale==="string"&&source.locale.length>0?source.locale:source.languageBase;
+  const key=source.languageBase+"\\0"+locale;
+  const group=sourcesByLocale.get(key)??{languageBase:source.languageBase,locale,sources:[],languageSourceCount:sourceCounts.get(source.languageBase)??0};
+  group.sources.push(source);
+  sourcesByLocale.set(key,group);
+ }
+ // Keep the failed works inside one locale that still has an acquired survivor,
+ // so the failure fixture tests retry/quarantine logic without deleting a region.
+ const fixtureFailureGroup=[...sourcesByLocale.values()]
+  .filter(group=>group.languageSourceCount>=5&&group.sources.length>=3)
+  .sort((left,right)=>right.sources.length-left.sources.length||
+   right.languageSourceCount-left.languageSourceCount||
+   left.languageBase.localeCompare(right.languageBase)||
+   left.locale.localeCompare(right.locale))[0];
+ const failedSources=fixtureFailureGroup?.sources.slice(0,2)??[];
+ if(failedSources.length!==2||fixtureFailureGroup.languageSourceCount<5)
+  throw new Error("The training test fixture needs two transient failures in one locale with a surviving work and at least five approved works in its base language.");
  const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
