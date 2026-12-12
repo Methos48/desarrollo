@@ -348,9 +348,9 @@ test("caps neural samples by Unicode code points without splitting surrogate pai
 
 test("keeps sampled neural windows on pinned extended-grapheme boundaries for combining, Indic, Thai and emoji text",()=>{
  const examples=[
-  {languageTag:"en",sourceId:"grapheme-combining",special:"A\\u0308"},
-  {languageTag:"hi",sourceId:"grapheme-indic",special:"\\u0915\\u094D\\u0937"},
-  {languageTag:"th",sourceId:"grapheme-thai",special:"\\u0E01\\u0E33"},
+  {languageTag:"en",sourceId:"grapheme-combining",special:"A\u0308"},
+  {languageTag:"hi",sourceId:"grapheme-indic",special:"\u0915\u094D\u0937"},
+  {languageTag:"th",sourceId:"grapheme-thai",special:"\u0E01\u0E33"},
   {languageTag:"zh",sourceId:"grapheme-emoji",special:"👩‍👩‍👧‍👦"}
  ];
  const documents=examples.map(item=>({...item,text:"abcdefghij"+item.special+"klmnopqrst"}));
@@ -374,7 +374,7 @@ test("keeps sampled neural windows on pinned extended-grapheme boundaries for co
 });
 
 test("interleaved text holdouts never cut a combining, Indic, Thai or emoji grapheme",()=>{
- const clusters=["A\\u0308","B","ก\\u0E33","C","\\u0915\\u094D\\u0937","D","👩‍👩‍👧‍👦","E"];
+ const clusters=["A\u0308","B","ก\u0E33","C","\u0915\u094D\u0937","D","👩‍👩‍👧‍👦","E"];
  const ordered=clusters.concat(clusters);
  const source=ordered.join("");
  const split=splitRuntime30TrainingHoldoutText(source,4,16);
@@ -394,7 +394,7 @@ test("interleaved text holdouts never cut a combining, Indic, Thai or emoji grap
 });
 
 test("bootstrap prefixes include whole first graphemes instead of cutting combining sequences",()=>{
- assert.equal(takeRuntime30UnicodePrefix("A\\u0308BC",0.25),"A\\u0308");
+ assert.equal(takeRuntime30UnicodePrefix("A\u0308BC",0.25),"A\u0308");
 });
 
 test("training options are bounded and require private output outside the repository",()=>{
