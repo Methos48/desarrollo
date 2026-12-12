@@ -1437,8 +1437,12 @@ export function extractRuntime30McmStorySegment(markdown,heading){
  if(typeof markdown!=="string"||typeof heading!=="string"||!heading.trim()){
   fail("MCM story extraction requires Markdown and one exact level-two heading.","SOURCE_SEGMENT_ARGUMENT_INVALID");
  }
+ // Segment the original Markdown before generic normalization: stripMarkdownFrontmatter
+ // removes heading markers globally, which would erase the H2 boundaries and reject
+ // every pinned story. Remove only the leading YAML metadata block here.
+ const markdownBody=markdown.replace(/^\\uFEFF/u,"").replace(/^---\\r?\\n[\\s\\S]*?\\r?\\n---(?:\\r?\\n)?/u,"");
  const target=heading.normalize("NFC").trim();
- const headings=[...markdown.matchAll(/^##[ \t]+(.+?)[ \t]*$/gmu)];
+ const headings=[...markdownBody.matchAll(/^##[ \\t]+(.+?)[ \\t]*$/gmu)];
  const matches=headings.filter(match=>match[1].normalize("NFC").trim()===target);
  if(matches.length!==1){
   fail("MCM story section must have exactly one matching heading: "+target,"SOURCE_SEGMENT_HEADING_INVALID");
@@ -1446,12 +1450,12 @@ export function extractRuntime30McmStorySegment(markdown,heading){
  const selected=matches[0];
  const start=selected.index+selected[0].length;
  const next=headings.find(match=>match.index>selected.index);
- const end=next?next.index:markdown.length;
- const text=markdown.slice(start,end).trim();
- if(text.length<500||/^##[ \t]+/mu.test(text)){
+ const end=next?next.index:markdownBody.length;
+ const section=markdownBody.slice(start,end).trim();
+ if(section.length<500||/^##[ \\t]+/mu.test(section)){
   fail("MCM story section is empty, too short or includes a sibling heading.","SOURCE_SEGMENT_CONTENT_INVALID");
  }
- return text;
+ return stripMarkdownFrontmatter(section);
 }
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
@@ -1465,10 +1469,9 @@ async function acquireCc0(source,proof,deps){
  const metadata=fm(fileText);
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==manifestTitle||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
- const fullText=stripMarkdownFrontmatter(fileText);
  const text=source.segmentTitle
-  ?extractRuntime30McmStorySegment(fullText,source.segmentTitle)
-  :fullText;
+  ?extractRuntime30McmStorySegment(fileText,source.segmentTitle)
+  :stripMarkdownFrontmatter(fileText);
  return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,
   segmentTitle:source.segmentTitle??null,ocr:null};
