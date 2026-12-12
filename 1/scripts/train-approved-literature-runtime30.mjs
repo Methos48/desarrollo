@@ -1487,7 +1487,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(unseenNeuralDocuments.length>0){
   dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
  }
- const neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
  let neuralInCycleBaselineCheckpoint=null;
  let neuralCheckpoint;
 let neuralEpochSelectionSummary=Object.freeze({
@@ -1530,11 +1529,20 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  const selectionHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
  const selectionHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,selectionHoldoutBudget);
  if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
+ // Create a zero-step initialization baseline before any optimizer update. It uses
+ // only the training partition to establish the exact vocabulary and seeded
+ // weights; the independent whole-work holdout remains untouched.
+ neuralInCycleBaselineCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:0,
+  initializationOnly:true
+ });
  let latestCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
   ...neuralTrainingOptions,
-  epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS
+  epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+  initialCheckpoint:neuralInCycleBaselineCheckpoint,
+  allowAuthorizedReplayForFullParameterTraining:true
  });
- neuralInCycleBaselineCheckpoint=latestCheckpoint;
  let bestCheckpoint=latestCheckpoint;
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
@@ -1608,11 +1616,13 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
 let neuralBaselineEvaluationKind=baselineNeuralCheckpoint?"previous-compatible-checkpoint":null;
 if(!baselineNeuralCheckpoint&&neuralInCycleBaselineCheckpoint){
  baselineNeuralCheckpoint=neuralInCycleBaselineCheckpoint;
- neuralBaselineEvaluationKind="same-cycle-first-epoch";
+ neuralBaselineEvaluationKind="same-cycle-untrained-initialization";
  dependencies.onProgress?.(Object.freeze({
   event:"neural-bootstrap-baseline-ready",
   baselineKind:neuralBaselineEvaluationKind,
-  epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+  epoch:0,
+  examples:0,
+  initializedOnly:true,
   languages:baselineNeuralCheckpoint.languageTags.length,
   sourceCount:baselineNeuralCheckpoint.sourceIds.length,
   trainingOnly:true,
@@ -1620,6 +1630,7 @@ if(!baselineNeuralCheckpoint&&neuralInCycleBaselineCheckpoint){
   initializationWeightsReusedForCandidate:false
  }));
 }
+const neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
 let neuralAdapterCalibrationSummary=Object.freeze({
  status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
  reason:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"
