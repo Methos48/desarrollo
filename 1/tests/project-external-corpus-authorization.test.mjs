@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 162-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 164-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -134,7 +134,7 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
  assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
-test("the closed training registry contains only the exact 162 owner-authorized sources", async () => {
+test("the closed training registry contains only the exact 164 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -149,10 +149,10 @@ test("the closed training registry contains only the exact 162 owner-authorized 
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))].sort(), [...expected].sort());
-  assert.equal(registry.sources.length, 162);
+  assert.equal(registry.sources.length, 164);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
-  assert.equal(types["cc0-repository-file"], 102);
+  assert.equal(types["cc0-repository-file"], 104);
   assert.equal(types["project-gutenberg"], 24);
   assert.equal(types["commons-public-domain-scan"], 2);
   assert.equal(types["common-voice-sentence-collector"], 31);
@@ -210,4 +210,30 @@ test("acquisition and training provenance never invent a default rights jurisdic
   for (const source of registry.sources) {
     assert.ok(typeof source.rightsJurisdiction === "string" && source.rightsJurisdiction.length > 0, source.sourceId);
   }
+});
+
+
+test("the three Turkish MCM literary stories have independent pinned publication records and exact allowlist identities",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const stories=registry.sources.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
+ assert.deepEqual(stories.map(source=>source.segmentTitle).sort(),[
+  "Başını Vermeyen Şehit","Kaşağı","Pembe İncili Kaftan"
+ ].sort());
+ assert.equal(stories.length,3);
+ for(const source of stories){
+  assert.equal(source.languageBase,"tr");
+  assert.equal(source.locale,"tr");
+  assert.equal(source.repositoryBookTitle,"Seçme Hikâyeler");
+  assert.equal(source.author,"Ömer Seyfettin");
+  assert.equal(source.authorDeathYear,1920);
+  assert.ok(source.firstPublicationDate < "1920-01-01");
+  assert.match(source.publicationProofUrl,/^https:\\/\\//u);
+  assert.equal(assertApprovedTestValidationSource(source),true,source.sourceId);
+ }
+ const retired=registry.sources.find(source=>source.sourceId==="mcm-tr-se-me-hik-yeler");
+ assert.equal(retired,undefined);
+ const source=stories[0];
+ assert.throws(()=>assertApprovedTestValidationSource({...source,firstPublicationDate:"1925-01-01"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,publicationProofUrl:"https://example.invalid/proof"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,segmentTitle:"a different story"}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
