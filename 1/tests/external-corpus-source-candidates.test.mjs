@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 20);
+  assert.equal(registry.candidates.length, 21);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -172,6 +172,20 @@ test("registra alternativas adicionales Tamil/Urdu sin aprobarlas por la licenci
 
 
 
+test("Manoesia is recorded as an Indonesian public-domain candidate but remains blocked until its binary/OCR review passes", async () => {
+  const { candidates } = await loadCandidates();
+  const candidate = candidates.find(item => item.candidateId === "leiden-manoesia-id-1930");
+  assert.ok(candidate);
+  assert.equal(candidate.projectLanguageBase, "id");
+  assert.equal(candidate.title, "Manoesia");
+  assert.equal(candidate.publicationYear, 1930);
+  assert.equal(candidate.binaryIntegrity.expectedBytes, null);
+  assert.equal(candidate.binaryIntegrity.exactBytesVerified, false);
+  assert.equal(candidate.binaryIntegrity.sha1, null);
+  assert.match(candidate.status, /^candidate-quarantined-/u);
+  assert.match(candidate.ocrAssessment, /not verified/iu);
+  assert.match(candidate.underlyingTextRights, /do not authorize/iu);
+});
 test("LibriVox-Indonesia is recorded as a CC0 Indonesian transcript candidate but is not yet training-approved", async () => {
   const { candidates } = await loadCandidates();
   const candidate = candidates.find(item => item.candidateId === "librivox-indonesia-cc0-transcripts");

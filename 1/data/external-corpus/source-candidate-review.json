@@ -555,11 +555,12 @@
       },
       "rightsAssessment": "candidate-only; public-domain status is plausible in both Indonesia and Brazil based on the reported dates, but not finally approved",
       "binaryIntegrity": {
-        "expectedBytes": 14200000,
+        "expectedBytes": null,
         "exactBytesVerified": false,
         "sha1": null,
         "sha256": null,
-        "downloadAttempt": "2026-12-12; exact Wikimedia PDF URL returned an inaccessible/failed response in this environment"
+        "downloadAttempt": "2026-12-12; exact Wikimedia PDF URL returned an inaccessible/failed response in this environment",
+        "reportedFileSize": "13.54 MB"
       },
       "ocrAssessment": "not verified; PDF metadata reports an existing Paper Capture OCR layer, but no page image, text extraction, or Indonesian script/quality audit could be completed",
       "status": "candidate-quarantined-pending-binary-integrity-rights-and-ocr-review",
