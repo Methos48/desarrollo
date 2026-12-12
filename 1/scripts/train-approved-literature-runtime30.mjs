@@ -57,6 +57,10 @@ export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
 // The 0.0025 full rebuild improved next-codepoint Top-1 but regressed macro NLL and 20/30 languages.
 // Run a controlled half-rate trial; the independent per-language acceptance gate remains unchanged.
 export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.00125;
+// A bounded higher-rate candidate is selected only on same-source internal holdout.
+// The full-work independent holdout remains untouched and is the final acceptance gate.
+export const RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER=1.5;
+export const RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT=0.01;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=16;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
 // Recovery/full-retrain runs rebuild the base model at 16 dimensions and regional models at 8;
@@ -268,6 +272,35 @@ export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,to
   comparedLanguages:perLanguage.length,
   regressedLanguageTags:Object.freeze(regressedLanguageTags),
   perLanguage:Object.freeze(perLanguage)
+ });
+}
+
+export function compareRuntime30NeuralLearningRateCandidate(
+ baselineRows,
+ candidateRows,
+ minimumMeanNllImprovement=RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,
+ tolerance=1e-12
+){
+ if(!Number.isFinite(minimumMeanNllImprovement)||minimumMeanNllImprovement<0||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Learning-rate candidate comparison requires non-negative finite improvement and tolerance thresholds.","NEURAL_LR_SELECTION_INVALID");
+ }
+ const guard=compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance);
+ const meanNll=rows=>rows.reduce((sum,row)=>sum+row.meanNegativeLogLikelihood,0)/rows.length;
+ const baselineMeanNll=meanNll(baselineRows);
+ const candidateMeanNll=meanNll(candidateRows);
+ const meanNllImprovement=baselineMeanNll-candidateMeanNll;
+ const accepted=guard.eligible&&meanNllImprovement+1e-12>=minimumMeanNllImprovement;
+ return Object.freeze({
+  accepted,
+  status:accepted?"accepted":"rejected",
+  baselineMeanNll,
+  candidateMeanNll,
+  meanNllImprovement,
+  minimumMeanNllImprovement,
+  comparedLanguages:guard.comparedLanguages,
+  regressedLanguageTags:guard.regressedLanguageTags,
+  perLanguage:guard.perLanguage
  });
 }
 
@@ -1554,7 +1587,8 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  });
 }else if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
  // Full rebuilds train one epoch at a time. Same-source internal blocks select
- // the best epoch; the complete-work holdout remains untouched for release.
+ // both the best epoch and a narrowly bounded learning-rate trial. The complete-work
+ // independent holdout remains untouched for final release acceptance.
  const selectionHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
  const selectionHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,selectionHoldoutBudget);
  if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
@@ -1592,6 +1626,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
  let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
+ let selectedLearningRate=neuralBaseLearningRate;
  const epochSelectionBaselineRows=bestEvaluation.perLanguage.map(row=>({
   languageTag:row.languageTag,
   meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
@@ -1599,6 +1634,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  }));
  const epochEvaluations=[Object.freeze({
   epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+  learningRate:neuralBaseLearningRate,
   meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
   nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
   selectionGuard:Object.freeze({eligible:true,comparedLanguages:epochSelectionBaselineRows.length,regressedLanguageTags:Object.freeze([])}),
@@ -1616,6 +1652,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   const epochQualityGuard=compareRuntime30NeuralEpochQuality(epochSelectionBaselineRows,evaluation.perLanguage);
   epochEvaluations.push(Object.freeze({
    epoch,
+   learningRate:neuralBaseLearningRate,
    meanNegativeLogLikelihood:evaluation.meanNegativeLogLikelihood,
    nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy,
    selectionGuard:Object.freeze({
@@ -1631,21 +1668,82 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
    bestCheckpoint=candidate;
    bestEvaluation=evaluation;
    selectedEpoch=epoch;
+   selectedLearningRate=neuralBaseLearningRate;
   }
   latestCheckpoint=candidate;
  }
+ // Evaluate one 1.5x learning-rate candidate from an independently initialized
+ // zero-step checkpoint on the exact same internal selection split. It can replace
+ // the default-rate candidate only when macro NLL improves by >=0.01 and neither
+ // NLL nor Top-1 regresses in any of the 30 languages.
+ const alternativeLearningRate=Number((neuralBaseLearningRate*RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER).toPrecision(8));
+ const alternativeInitialization=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  learningRate:alternativeLearningRate,
+  epochs:0,
+  initializationOnly:true
+ });
+ const alternativeCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  learningRate:alternativeLearningRate,
+  epochs:requestedNeuralEpochs,
+  initialCheckpoint:alternativeInitialization,
+  allowAuthorizedReplayForFullParameterTraining:true
+ });
+ const alternativeUpdates=alternativeCheckpoint.training.parameterUpdateSummary;
+ if(alternativeCheckpoint.training.initializedOnly===true||
+    alternativeCheckpoint.epochs!==requestedNeuralEpochs||
+    !Number.isSafeInteger(alternativeUpdates?.changedParameterCount)||alternativeUpdates.changedParameterCount<1){
+  fail("Alternative learning-rate trial did not produce verifiable parameter updates.","NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
+ }
+ const alternativeEvaluation=evaluateRuntime30NeuralModel(alternativeCheckpoint,selectionHoldout.documents);
+ if(!Number.isFinite(alternativeEvaluation.meanNegativeLogLikelihood))fail("Alternative learning-rate trial produced non-finite internal holdout NLL.","NEURAL_LR_TRIAL_METRIC_INVALID");
+ const learningRateTrial=compareRuntime30NeuralLearningRateCandidate(
+  bestEvaluation.perLanguage,
+  alternativeEvaluation.perLanguage,
+  RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT
+ );
+ const learningRateTrialSummary=Object.freeze({
+  status:learningRateTrial.status,
+  baselineLearningRate:selectedLearningRate,
+  alternativeLearningRate,
+  selectedLearningRate:learningRateTrial.accepted?alternativeLearningRate:selectedLearningRate,
+  epochs:requestedNeuralEpochs,
+  baselineMeanNll:learningRateTrial.baselineMeanNll,
+  alternativeMeanNll:learningRateTrial.candidateMeanNll,
+  meanNllImprovement:learningRateTrial.meanNllImprovement,
+  minimumMeanNllImprovement:learningRateTrial.minimumMeanNllImprovement,
+  comparedLanguages:learningRateTrial.comparedLanguages,
+  regressedLanguageTags:learningRateTrial.regressedLanguageTags,
+  independentHoldoutUsedForSelection:false,
+  candidateChangedParameterCount:alternativeUpdates.changedParameterCount,
+  candidateParameterDelta:alternativeUpdates.totalAbsoluteDelta,
+  perLanguage:learningRateTrial.perLanguage
+ });
+ if(learningRateTrial.accepted){
+  bestCheckpoint=alternativeCheckpoint;
+  bestEvaluation=alternativeEvaluation;
+  selectedEpoch=alternativeCheckpoint.epochs;
+  selectedLearningRate=alternativeLearningRate;
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-learning-rate-trial-completed",
+  ...learningRateTrialSummary
+ }));
  neuralCheckpoint=bestCheckpoint;
  neuralEpochSelectionSummary=Object.freeze({
   status:"selected-best-internal-holdout-epoch",
   epochsRequested:requestedNeuralEpochs,
   epochsEvaluated:epochEvaluations.length,
   selectedEpoch,
+  selectedLearningRate,
   selectedMeanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
   selectedNextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
   validationHoldoutScope:"same-source-internal",
   validationHoldoutSourceOverlapExpected:true,
   independentHoldoutUsedForSelection:false,
-  selectionMetric:"macro-mean-negative-log-likelihood; top-1 used only as exact-NLL tie-breaker",
+  selectionMetric:"macro-mean-negative-log-likelihood; top-1 used only as exact-NLL tie-breaker; alternative learning rate requires >=0.01 macro-NLL improvement and zero per-language regression",
+  learningRateTrial:learningRateTrialSummary,
   evaluations:Object.freeze(epochEvaluations)
  });
  dependencies.onProgress?.(Object.freeze({
@@ -2642,7 +2740,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  });
  const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(parameterDeltas,prePostHoldoutEvaluation);
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.23.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.24.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
@@ -2662,6 +2760,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralIncrementalUpdateScope,
   neuralAdapterLearningRateScale,
   neuralEffectiveLearningRate,
+  neuralSelectedLearningRate:neuralCheckpoint.learningRate,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,

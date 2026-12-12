@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
@@ -409,6 +409,27 @@ test("full-rebuild epoch selection rejects any per-language NLL or Top-1 regress
  assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
  assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
+test("alternative neural learning rate requires a meaningful macro-NLL gain and zero regressions in all 30 languages",()=>{
+ assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
+ assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,0.01);
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
+ const improved=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.98,nextCodePointTop1Accuracy:0.21}));
+ const accepted=compareRuntime30NeuralLearningRateCandidate(baseline,improved);
+ assert.equal(accepted.accepted,true);
+ assert.equal(accepted.status,"accepted");
+ assert.equal(accepted.comparedLanguages,30);
+ assert.equal(accepted.meanNllImprovement,0.020000000000000018);
+ assert.deepEqual(accepted.regressedLanguageTags,[]);
+ const tooSmall=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.995,nextCodePointTop1Accuracy:0.2}));
+ assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).accepted,false,
+  "sub-threshold aggregate gains must retain the default learning rate");
+ const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,meanNegativeLogLikelihood:4.001}:row);
+ const rejected=compareRuntime30NeuralLearningRateCandidate(baseline,thaiRegression);
+ assert.equal(rejected.accepted,false);
+ assert.deepEqual(rejected.regressedLanguageTags,["th"]);
+ assert.throws(()=>compareRuntime30NeuralLearningRateCandidate(baseline,improved,-1),{code:"NEURAL_LR_SELECTION_INVALID"});
+});
 test("balances a larger 900k neural budget and evaluates pre/post quality over the full independent holdout",()=>{
  assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,900_000);
  assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),24_000);
@@ -504,6 +525,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.meanNegativeLogLikelihood?.perLanguage.length,30);
  assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.nextCodePointTop1Accuracy?.perLanguage.length,30);
  assert.equal(result.prePostHoldoutEvaluation?.neural?.before?.trainingSourceOverlapCount,undefined);
+ const learningRateTrial=progress.find(event=>event.event==="neural-learning-rate-trial-completed");
+ assert.ok(learningRateTrial,"full rebuild must evaluate a bounded alternative learning-rate candidate");
+ assert.equal(learningRateTrial.comparedLanguages,30);
+ assert.equal(learningRateTrial.independentHoldoutUsedForSelection,false);
+ assert.equal(learningRateTrial.alternativeLearningRate,0.001875);
+ assert.ok(["accepted","rejected"].includes(learningRateTrial.status));
  const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
  assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
@@ -515,6 +542,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(epochSelection.evaluations.length,epochSelection.epochsEvaluated);
  assert.equal(result.neuralEpochSelectionSummary?.selectedEpoch,epochSelection.selectedEpoch);
  assert.equal(result.neuralEpochSelectionSummary?.independentHoldoutUsedForSelection,false);
+ assert.equal(result.neuralEpochSelectionSummary?.learningRateTrial?.status,learningRateTrial.status);
+ assert.equal(result.neuralEpochSelectionSummary?.selectedLearningRate,learningRateTrial.selectedLearningRate);
+ assert.equal(result.neuralSelectedLearningRate,learningRateTrial.selectedLearningRate);
  assert.equal(progress.some(event=>event.event==="neural-language-adapter-calibration-completed"),false,
   "a redundant adapter-only replay pass must not follow full-parameter epoch selection");
  assert.equal(result.neuralAdapterCalibrationSummary?.status,"superseded-by-epoch-selection");
