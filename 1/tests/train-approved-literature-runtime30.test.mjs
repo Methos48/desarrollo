@@ -93,7 +93,16 @@ async function temporaryDirectory(){
  return directory;
 }
 async function fakeValidation(options,dependencies){
- const failedSources=registry.sources.slice(0,2);
+ // Two transient test failures are assigned to a language with ample independent
+ // works so every other language, including Turkish (3 authorized works), still
+ // retains >=2 distinct training works after reserving one complete-work holdout.
+ const sourceCounts=new Map();
+ for(const source of registry.sources)sourceCounts.set(source.languageBase,(sourceCounts.get(source.languageBase)??0)+1);
+ const fixtureFailureLanguage=[...sourceCounts.entries()]
+  .sort((left,right)=>right[1]-left[1]||left[0].localeCompare(right[0]))[0]?.[0];
+ const failedSources=registry.sources.filter(source=>source.languageBase===fixtureFailureLanguage).slice(0,2);
+ if(failedSources.length!==2||sourceCounts.get(fixtureFailureLanguage)<4)
+  throw new Error("The training test fixture needs two transient failures in a language with at least four approved works.");
  const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
@@ -131,7 +140,10 @@ async function fakeValidation(options,dependencies){
   languagesRuntimeValidated:30,
   languagesWithTemporaryText:30,
   worksAcquired:registry.sources.length-failedSourceIds.size,
-  sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_429"},{sourceId:registry.sources[1].sourceId,languageBase:registry.sources[1].languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}],
+  sourceFailures:failedSources.map((source,index)=>({
+   sourceId:source.sourceId,languageBase:source.languageBase,
+   errorCode:index===0?"SOURCE_HTTP_429":"SOURCE_NETWORK_RETRIES_EXHAUSTED"
+  })),
   trainingPerformed:false,
   layerCoverage:{morphosyntax:{executedLanguages:0}}
  };
