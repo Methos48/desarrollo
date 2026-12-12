@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-164",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-165",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 164 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 165 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -1699,6 +1699,35 @@
       "maxBytes": 36700160,
       "expectedFileSha1": "ec856c82176d4ee2e51b4c761e67fa5fc8f942cb",
       "expectedFileBytes": 31276632
+    },
+    {
+      "languageBase": "id",
+      "languageName": "Indonesian",
+      "iso6393": "ind",
+      "sourceId": "commons-id-sair-rempah-rempah-1918",
+      "sourceType": "commons-public-domain-scan",
+      "title": "Sair rempah-rempah",
+      "author": "Marco Kartodikromo",
+      "publicationYear": 1918,
+      "authorDeathYear": 1932,
+      "firstPublicationDate": "1918-12-23",
+      "firstPublicationEvidence": "Final printed text page notes publication in Sinar Hindia on 23 December 1918.",
+      "workLicense": "Public domain in Indonesia",
+      "rightsJurisdiction": "Indonesia",
+      "publicDomainProofBasis": "commons-pd-mark-origin-country-life-70-plus-indonesia-article-58",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/6/63/Sair_rempah_rempah.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Sair_rempah_rempah.pdf?oldid=1122844807",
+      "authorProofUrl": "https://commons.wikimedia.org/wiki/Category:Marco_Kartodikromo?oldid=595777987",
+      "lawProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
+      "pdfPageRange": {
+        "from": 10,
+        "to": 54
+      },
+      "ocrLanguage": "ind",
+      "maxBytes": 5242880,
+      "expectedFileSha1": null,
+      "expectedFileBytes": null,
+      "sourceVariety": "Historical Low Malay / early Indonesian-Malay continuum (1918); pre-standard orthography. Preserve original spelling; do not treat as contemporary standard Indonesian."
     },
     {
       "languageBase": "id",
