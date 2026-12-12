@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-hi-linguistic-data",
+  "packageVersion": "0.0.4",
+  "baseLanguage": "hi",
+  "displayName": "Hindi — paquete de datos propios",
+  "targetVariantTags": [
+    "hi",
+    "hi-IN"
+  ],
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-hi-lexicon-core-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 6203,
+      "sha256": "8afdc27ebe0a327d6b94e08d226255aeb39814e65c5a70c09d4218a4606da0a2",
+      "languageTag": "hi",
+      "variantTags": [
+        "hi"
+      ],
+      "observedScripts": [
+        "Deva"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:core-concept-lexicon:0.1.0",
+      "createdAt": "2026-11-30T23:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-hi-lexicon-expanded-0.2.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 12953,
+      "sha256": "a85dcad8039f16d083959144d803f36dc49470373d5417c96835d0edecacc7b9",
+      "languageTag": "hi",
+      "variantTags": [
+        "hi"
+      ],
+      "observedScripts": [
+        "Deva"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:lexicon-expansion-32-concepts:0.2.0",
+      "createdAt": "2026-11-30T23:30:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-hi-orthography-unicode-0.1.0",
+      "family": "orthography-unicode",
+      "relativePath": "resources/own-orthography-unicode-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 3260,
+      "sha256": "f4fa7501cd2290c3ee14e13b1ee06fdce8079bfedafc3f2d8bb339e1435f1482",
+      "languageTag": "hi",
+      "variantTags": [
+        "hi"
+      ],
+      "observedScripts": [
+        "Deva"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:orthography-unicode-samples:0.1.0",
+      "createdAt": "2026-11-30T23:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-hi-punctuation-typography-0.1.0",
+      "family": "punctuation-typography",
+      "relativePath": "resources/own-hi-punctuation-typography-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 6054,
+      "sha256": "d88acf6f056e773d7d7303eb63d3729eab547253f8913a55604fb477cab800b8",
+      "languageTag": "hi",
+      "variantTags": [
+        "hi"
+      ],
+      "observedScripts": [
+        "Deva"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-12-01",
+      "sourceReference": "project-original:punctuation-typography-samples:0.1.0",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-and-rights-review"
+      }
+    }
+  ]
+}

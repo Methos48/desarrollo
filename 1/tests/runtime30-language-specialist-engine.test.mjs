@@ -1,0 +1,583 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Runtime30LanguageDocumentSpecialistEngine } from "../dist/runtime30-language-specialist-engine.js";
+import { trainRuntime30SpecialistCorpusProfiles } from "../dist/runtime30-specialist-corpus-training.js";
+import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
+import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "../dist/language-pragmatics.js";
+
+test("runs the project-owned linguistic runtime and abstains without reviewed resources",async()=>{
+ const engine=new Runtime30LanguageDocumentSpecialistEngine();
+ const result=await engine.analyze({
+  text:"The old key opened the door.",
+  languageTag:"en",
+  requestedLayers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","ambiguity","idioms","cultural-pragmatics"],
+ });
+ assert.equal(result.engine,"linguistic-specialist");
+ assert.equal(result.evidence.length,9);
+ assert.ok(result.evidence.every(item=>item.status==="unavailable"));
+ assert.deepEqual(result.evidence.map(item=>item.layer),["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","ambiguity","idioms","cultural-pragmatics"]);
+ assert.ok(result.diagnostics.some(item=>item.includes("explicit abstentions are preserved")));
+ assert.ok(result.diagnostics.length>0);
+});
+
+test("safely abstains for all 30 base languages when no reviewed linguistic resources exist", async () => {
+ const engine = new Runtime30LanguageDocumentSpecialistEngine();
+ for (const language of LANGUAGE_CATALOG) {
+  const result = await engine.analyze({
+   text: "A short neutral sentence for coverage.",
+   languageTag: language.tag,
+   requestedLayers: ["morphology", "syntax", "semantics", "pragmatics"],
+  });
+  assert.equal(result.engine, "linguistic-specialist", language.tag);
+  assert.ok(result.evidence.every(item => item.status === "unavailable"), language.tag);
+  assert.ok(result.evidence.length > 0, language.tag);
+ }
+});
+
+test("pretrains and routes provisional Unicode corpus profiles across all 30 base languages", async () => {
+ const samples = {
+  en:"the quiet garden",zh:"汉字中文语言",es:"ñandú canción",fr:"éèçœ",de:"äöüß",
+  ru:"Жизнь язык",ja:"日本語かな漢字",pt:"ação coração",it:"perché città",ar:"العربية لغة",
+  ko:"한국어 문자",nl:"ijsselmeerë",hi:"हिन्दी भाषा",bn:"বাংলা ভাষা",ur:"اردو زبان",
+  tr:"İğdır ş ç",pl:"Łódź żółć",sv:"åäö",fa:"فارسی زبان",id:"bahasa indonesia",
+  vi:"tiếng việt đ",el:"ελληνικά γλώσσα",he:"עברית שפה",uk:"українська мова",
+  ro:"șțăîâ",cs:"příliš žluťoučký",th:"ภาษาไทย",da:"rødgrød æøå",no:"norsk språk æøå",ta:"தமிழ் மொழி",
+ };
+ assert.deepEqual(Object.keys(samples).sort(),LANGUAGE_CATALOG.map(item=>item.tag).sort());
+ const documents=LANGUAGE_CATALOG.flatMap(language=>[
+  {sourceId:"specialist-unicode-"+language.tag+"-a",languageTag:language.tag,text:samples[language.tag]+" narrative"},
+  {sourceId:"specialist-unicode-"+language.tag+"-b",languageTag:language.tag,text:samples[language.tag]+" literature"},
+ ]);
+ const checkpoint=trainRuntime30SpecialistCorpusProfiles(documents);
+ assert.equal(checkpoint.languagesTrained,30);
+ assert.equal(checkpoint.documentsTrained,60);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:checkpoint,corpusPretrainingSha256:"e".repeat(64),
+ });
+ for(const language of LANGUAGE_CATALOG){
+  const result=await engine.analyze({
+   text:samples[language.tag],languageTag:language.tag,requestedLayers:["morphology","syntax"],
+  });
+  const evidence=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+  assert.equal(evidence.length,2,"missing specialist pretraining evidence for "+language.tag);
+  assert.ok(evidence.every(item=>item.payload.profileLanguageTag===language.tag));
+  assert.ok(evidence.every(item=>item.payload.evidenceKind==="self-supervised-distributional-observation"));
+ }
+});
+
+test("uses exact specialist locale profiles or the canonical base only, never a sibling locale", async () => {
+ const build = (languageTag) => trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"locale-a-"+languageTag,languageTag,text:"una frase distinta para comprobar perfiles"},
+  {sourceId:"locale-b-"+languageTag,languageTag,text:"otra frase narrativa para el perfil"},
+ ]);
+ const siblingCheckpoint = build("pt-PT");
+ const siblingEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:siblingCheckpoint,corpusPretrainingSha256:"a".repeat(64),
+ });
+ const siblingResult = await siblingEngine.analyze({
+  text:"uma frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ assert.equal(siblingResult.evidence.some(item=>item.sourceKind==="authorized-statistical-profile"),false);
+
+ const baseCheckpoint = build("pt");
+ const baseEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:baseCheckpoint,corpusPretrainingSha256:"b".repeat(64),
+ });
+ const baseResult = await baseEngine.analyze({
+  text:"una frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ const baseEvidence = baseResult.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(baseEvidence?.payload.profileLanguageTag,"pt");
+ assert.equal(baseEvidence?.payload.profileResolution,"base-language-fallback");
+
+ const exactCheckpoint = build("pt-BR");
+ const exactEngine = new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining:exactCheckpoint,corpusPretrainingSha256:"c".repeat(64),
+ });
+ const exactResult = await exactEngine.analyze({
+  text:"uma frase narrativa",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ const exactEvidence = exactResult.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(exactEvidence?.payload.profileLanguageTag,"pt-BR");
+ assert.equal(exactEvidence?.payload.profileResolution,"exact-locale");
+});
+
+test("maps only requested layers from the actual runtime result to candidate evidence",async()=>{
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>({
+   status:"complete",engineVersion:"test-runtime",
+   warnings:[],limitations:[],
+   morphologyProfiles:[{nodeId:"m1",startUtf16:0,endUtf16:3,analysis:{status:"complete",lemma:"run"}}],
+   syntaxProfiles:[{nodeId:"s1",startUtf16:0,endUtf16:9,analysis:{status:"partial",pattern:"SVO"}}],
+   grammaticalRelationProfiles:[],semanticContextProfiles:[],semanticRelationProfiles:[],
+   pragmaticsProfiles:[],interpretationProfiles:[],
+  }),
+ });
+ const result=await engine.analyze({text:"ran quickly",languageTag:"en",requestedLayers:["morphology"]});
+ assert.equal(result.evidence.length,1);
+ assert.equal(result.evidence[0].layer,"morphology");
+ assert.equal(result.evidence[0].status,"candidate");
+ assert.deepEqual(result.evidence[0].span,{start:0,end:3});
+ assert.equal(result.evidence[0].payload.lemma,"run");
+ assert.equal(result.evidence[0].sourceKind,"project-owned");
+});
+
+test("preserves runtime rejection as a diagnostic rather than inventing evidence",async()=>{
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>({status:"rejected",engineVersion:"test-runtime",error:{code:"bad-input",message:"Rejected",stage:"input"}}),
+ });
+ const result=await engine.analyze({text:"x",languageTag:"en",requestedLayers:["syntax"]});
+ assert.equal(result.evidence.length,0);
+ assert.match(result.diagnostics[0]??"",/bad-input/);
+});
+
+
+test("passes caller-supplied adjacent context into the runtime and clips evidence spans to the requested text",async()=>{
+ let observedText="";
+ let observedDocumentId="";
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:input=>{
+   observedText=new TextDecoder().decode(input.bytes);
+   observedDocumentId=input.documentId;
+   return {
+    status:"complete",engineVersion:"context-runtime",warnings:[],limitations:[],
+    morphologyProfiles:[{nodeId:"m-context",startUtf16:6,endUtf16:10,analysis:{status:"complete",lemma:"word"}}],
+    syntaxProfiles:[],grammaticalRelationProfiles:[],semanticContextProfiles:[],
+    semanticRelationProfiles:[],pragmaticsProfiles:[],interpretationProfiles:[]
+   };
+  }
+ });
+ const result=await engine.analyze({
+  text:"word",contextBefore:"prior!",contextAfter:"after",
+  languageTag:"en",requestedLayers:["morphology"]
+ });
+ assert.equal(observedText,"prior!wordafter");
+ assert.ok(observedDocumentId.includes("1"));
+ assert.deepEqual(result.evidence[0].span,{start:0,end:4});
+ assert.ok(result.diagnostics.some(item=>item.includes("Caller-supplied context")));
+});
+
+test("separates idiom evidence from explicit cultural notes without universalizing culture",async()=>{
+ const provenance={
+  resourceId:"own-pragmatics-en-v1",resourceSha256:"a".repeat(64),
+  sourceReference:"project-owned:en:idiom-pack",reviewEvidenceReference:"ai-review:en:idiom-pack",
+  reviewerReferences:[],reviewMode:"ai-internal",
+  aiReviewReferences:["ai-primary:en:idiom-pack","ai-adversarial:en:idiom-pack"],
+  reviewedAt:"2026-12-06T00:00:00.000Z"
+ };
+ const candidate={
+  entryId:"en-spill-beans",expression:"spill the beans",patternType:"idiom",
+  interpretation:"reveal a secret",literalInterpretation:"spill beans",
+  culturalNote:"A figurative expression recorded for this exact locale and register.",
+  register:"colloquial",score:3,positiveCueHits:2,counterCueHits:0,
+  positiveEvidence:[],counterEvidence:[],minimumEvidenceHits:2,minimumScoreMargin:1,provenance
+ };
+ const analysis={
+  schemaVersion:"1.1.0",engineVersion:"0.5.1",operation:"analyze-language-pragmatics",
+  status:"complete",language:{tag:"en",baseLanguage:"en",resolution:"exact-variant"},
+  source:{startUtf16:0,endUtf16:15,textLengthUtf16:15},
+  contextWindow:{startUtf16:0,endUtf16:15,textLengthUtf16:15,scope:"target-sentence"},
+  method:"reviewed-expression-match-with-context-evidence-abstention-and-score-margin",
+  coverage:{occurrenceCount:1,recognizedCount:1,ambiguousCount:0,candidateCount:0,complete:true},
+  occurrences:[{expression:"spill the beans",startUtf16:0,endUtf16:15,decision:"recognized",
+    interpretationStatus:"figurative",selectedEntryId:"en-spill-beans",candidates:[candidate],
+    reason:"context-evidence-supports-one-reviewed-pattern"}],
+  warnings:[],limitations:[]
+ };
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>({
+   status:"complete",engineVersion:"idiom-runtime",warnings:[],limitations:[],
+   morphologyProfiles:[],syntaxProfiles:[],grammaticalRelationProfiles:[],
+   semanticContextProfiles:[],semanticRelationProfiles:[],
+   pragmaticsProfiles:[{nodeId:"p-idiom",sentenceIndex:0,startUtf16:0,endUtf16:15,analysis}],
+   interpretationProfiles:[]
+  })
+ });
+ const result=await engine.analyze({text:"spill the beans",languageTag:"en",requestedLayers:["idioms","cultural-pragmatics"]});
+ const idioms=result.evidence.find(item=>item.layer==="idioms");
+ const culture=result.evidence.find(item=>item.layer==="cultural-pragmatics");
+ assert.equal(idioms?.status,"candidate");
+ assert.equal(idioms?.payload.matchCount,1);
+ assert.equal(culture?.status,"candidate");
+ assert.equal(culture?.payload.matchCount,1);
+ assert.match(culture?.payload.culturalNotes[0]??"",/exact locale/u);
+ assert.ok(culture?.provenance.includes("own-pragmatics-en-v1"));
+ assert.ok(idioms?.provenance.includes("ai-internal"));
+ assert.ok(idioms?.provenance.includes("ai-primary:en:idiom-pack"));
+ assert.ok(idioms?.provenance.includes("ai-adversarial:en:idiom-pack"));
+});
+
+test("redacts rejected runtime messages that may contain manuscript text",async()=>{
+ const secret="PRIVATE-SENTENCE-MUST-NOT-LEAK";
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>({status:"rejected",engineVersion:"test-runtime",error:{code:"unsafe-input",message:"Rejected near "+secret,stage:"input"}})
+ });
+ const result=await engine.analyze({text:"x",languageTag:"en",requestedLayers:["syntax"]});
+ assert.doesNotMatch(JSON.stringify(result),new RegExp(secret));
+ assert.match(result.diagnostics[0]??"",/details withheld to protect source text/);
+});
+
+
+test("skips specialist runtime execution when no specialist layer is requested",async()=>{
+ let calls=0;
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{calls++;throw new Error("must not run");}
+ });
+ const result=await engine.analyze({
+  text:"only orthography",languageTag:"en",requestedLayers:["orthography"]
+ });
+ assert.equal(calls,0);
+ assert.equal(result.evidence.length,0);
+ assert.match(result.diagnostics.join(" "),/parsing was skipped/);
+});
+
+test("uses distinct evidence IDs for repeated unavailable specialist analyses",async()=>{
+ const engine=new Runtime30LanguageDocumentSpecialistEngine();
+ const request={
+  text:"The old key opened the door.",languageTag:"en",
+  requestedLayers:["morphology","idioms"]
+ };
+ const first=await engine.analyze(request);
+ const second=await engine.analyze(request);
+ assert.equal(first.evidence.length,2);
+ assert.equal(second.evidence.length,2);
+ assert.notEqual(first.evidence[0]?.evidenceId,second.evidence[0]?.evidenceId);
+ assert.notEqual(first.evidence[1]?.evidenceId,second.evidence[1]?.evidenceId);
+});
+
+
+test("abstains before specialist runtime for unsupported and non-canonical language tags",async()=>{
+ let calls=0;
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{calls++;throw new Error("runtime must not be called");}
+ });
+ for(const languageTag of ["xx","EN-us","es-CO","pt-AO"]){
+  const result=await engine.analyze({
+   text:"The manuscript fragment",languageTag,requestedLayers:["morphology","idioms"]
+  });
+  assert.equal(result.evidence.length,0);
+  assert.match(result.diagnostics.join(" "),/not an exact canonical RUNTIME-30 catalogue entry/);
+ }
+ assert.equal(calls,0);
+});
+
+test("allows exact catalogue variants to reach the specialist runtime",async()=>{
+ let calls=0;
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:input=>{
+   calls++;
+   assert.equal(input.languageTag,"pt-BR");
+   return {status:"complete",engineVersion:"variant-runtime",warnings:[],limitations:[],
+    morphologyProfiles:[],syntaxProfiles:[],grammaticalRelationProfiles:[],
+    semanticContextProfiles:[],semanticRelationProfiles:[],pragmaticsProfiles:[],interpretationProfiles:[]};
+  }
+ });
+ const result=await engine.analyze({text:"A menina chegou.",languageTag:"pt-BR",requestedLayers:["morphology"]});
+ assert.equal(calls,1);
+ assert.equal(result.evidence.length,1);
+ assert.equal(result.evidence[0]?.status,"unavailable");
+});
+
+
+test("keeps specialist evidence non-assertive across every catalogued language variant and all nine layers",async()=>{
+ const engine=new Runtime30LanguageDocumentSpecialistEngine();
+ const layers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","idioms","cultural-pragmatics","ambiguity"];
+ let checked=0;
+ for(const language of LANGUAGE_CATALOG){
+  for(const languageTag of [language.tag,...language.variants]){
+   const result=await engine.analyze({
+    text:"A neutral sentence used only to verify safe runtime coverage.",
+    languageTag,
+    requestedLayers:layers,
+   });
+   assert.equal(result.engine,"linguistic-specialist",languageTag);
+   for(const layer of layers){
+    const items=result.evidence.filter(item=>item.layer===layer);
+    assert.ok(items.length>0,languageTag+":"+layer);
+    assert.ok(items.every(item=>["candidate","unavailable","abstained"].includes(item.status)),languageTag+":"+layer);
+   }
+   checked++;
+  }
+ }
+ assert.equal(checked,97);
+});
+
+test("computes only the requested specialist distributional layers during inference", async () => {
+ const text = "The quiet garden opened at dawn.";
+ const checkpoint = trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"selective-layer-a",languageTag:"en",text},
+  {sourceId:"selective-layer-b",languageTag:"en",text:"The quiet river opened at dawn."},
+ ]);
+ const engine = new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:checkpoint});
+ const result = await engine.analyze({text,languageTag:"en",requestedLayers:["morphology"]});
+ const distributional = result.evidence.filter(item => item.sourceKind === "authorized-statistical-profile");
+ assert.deepEqual(distributional.map(item => item.layer),["morphology"]);
+ assert.ok(distributional[0].payload.inputFeatureCount > 0);
+ assert.ok(distributional[0].provenance.includes("checkpoint-sha256:not-supplied"));
+ assert.ok(result.diagnostics.some(item => item.includes("artifact integrity is not independently verified")));
+});
+
+test("uses accepted surrounding context for separate distributional signals without attributing them to the target span",async()=>{
+  const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"context-family-work-a",languageTag:"en",text:"The quiet cat follows the old road."},
+   {sourceId:"context-family-work-b",languageTag:"en",text:"The quiet cat follows the old road again."}
+  ]);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({
+   corpusPretraining,corpusPretrainingSha256:"d".repeat(64)
+  });
+  const target="unseenmarker";
+  const withoutContext=await engine.analyze({
+   text:target,languageTag:"en",requestedLayers:["semantics"]
+  });
+  const withContext=await engine.analyze({
+   text:target,contextBefore:"The quiet cat follows the old road. ",
+   contextAfter:"The quiet cat follows the old road again.",
+   languageTag:"en",requestedLayers:["semantics"]
+  });
+  const plain=withoutContext.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+  const contextual=withContext.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+  assert.ok(plain);
+  assert.ok(contextual);
+  assert.equal(plain.payload.inputFeatureCount,contextual.payload.inputFeatureCount,
+   "target-only observations must not be replaced with the wider context");
+  assert.equal(contextual.payload.contextualEvidence.used,true);
+  assert.equal(contextual.payload.contextualEvidence.accepted,true);
+  assert.ok(contextual.payload.contextualEvidence.matchedFeatureCount>0,
+   "features that occur only in caller-supplied context must be measured");
+  assert.equal(contextual.payload.contextualEvidence.statusPromotionAllowed,false);
+  assert.deepEqual(contextual.span,{start:0,end:target.length},
+   "contextual matches must not expand the evidence span beyond the target fragment");
+  assert.equal(contextual.status,plain.status,
+   "context-only matches cannot promote an unsupported target fragment into a candidate");
+  assert.ok(contextual.payload.contextualEvidence.matchedFeatureHashes.every(hash=>/^[a-f0-9]{64}$/u.test(hash)));
+});
+
+test("does not use over-limit or empty surrounding context in distributional evidence",async()=>{
+  const textValue="The quiet cat follows the old road.";
+  const checkpoint=trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"bounded-context-a",languageTag:"en",text:textValue},
+   {sourceId:"bounded-context-b",languageTag:"en",text:textValue+" again."}
+  ]);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:checkpoint});
+  const empty=await engine.analyze({text:textValue,languageTag:"en",requestedLayers:["semantics"]});
+  const oversized=await engine.analyze({
+   text:textValue,contextBefore:"x".repeat(MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS),
+   languageTag:"en",requestedLayers:["semantics"]
+  });
+  const emptyPayload=empty.evidence.find(item=>item.sourceKind==="authorized-statistical-profile")?.payload;
+  const oversizedPayload=oversized.evidence.find(item=>item.sourceKind==="authorized-statistical-profile")?.payload;
+  assert.equal(emptyPayload?.contextualEvidence.used,false);
+  assert.equal(oversizedPayload?.contextualEvidence.used,false);
+  assert.equal(oversizedPayload?.contextualEvidence.accepted,false);
+  assert.equal(oversizedPayload?.contextualEvidence.matchedFeatureCount,0);
+});
+
+test("consumes private corpus pretraining as provisional distributional evidence only",async()=>{
+ const text="The quiet cat follows the old road.";
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-en",languageTag:"en",text},
+  {sourceId:"authorized-fixture-en-2",languageTag:"en",text:"The old road follows the quiet river."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining,
+  corpusPretrainingSha256:"a".repeat(64),
+ });
+ const result=await engine.analyze({
+  text,languageTag:"en",
+  requestedLayers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],
+ });
+ const distributional=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(distributional.length,9);
+ assert.ok(distributional.every(item=>item.status==="candidate"||item.status==="abstained"));
+ assert.ok(distributional.every(item=>item.payload.evidenceKind==="self-supervised-distributional-observation"));
+ assert.ok(distributional.every(item=>item.payload.interpretation.includes("not a validated")));
+  assert.ok(distributional.every(item=>item.payload.contextualEvidence.used===false));
+ assert.ok(distributional.every(item=>item.payload.matchedFeatureCoverage>=0&&item.payload.matchedFeatureCoverage<=1));
+ assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedObservedOccurrences)&&item.payload.matchedObservedOccurrences>=0));
+ assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileOccurrenceSupport)&&item.payload.matchedProfileOccurrenceSupport>=0));
+ assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileDocumentSupport)&&item.payload.matchedProfileDocumentSupport>=0));
+ assert.ok(distributional.every(item=>Number.isSafeInteger(item.payload.matchedProfileIndependentSourceSupport)&&item.payload.matchedProfileIndependentSourceSupport>=0));
+ assert.ok(distributional.every(item=>item.payload.metricDefinitions&&typeof item.payload.metricDefinitions.matchedFeatureCoverage==="string"));
+ assert.ok(distributional.every(item=>item.provenance.some(value=>value==="checkpoint-sha256:"+"a".repeat(64))));
+ assert.ok(distributional.every(item=>item.score===undefined));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===(item.status==="candidate")));
+ assert.ok(distributional.every(item=>item.payload.profileSourceCount===2));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportThresholds.minimumProfileSources===2));
+});
+
+test("requires the same matched feature to recur across two independent source works before emitting a candidate",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"semantic-work-a",languageTag:"en",text:"Blue bird sings outside."},
+  {sourceId:"semantic-work-b",languageTag:"en",text:"Blue bird flies above trees."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  corpusPretraining,corpusPretrainingSha256:"f".repeat(64),
+ });
+ const result=await engine.analyze({
+  text:"Blue bird sings outside.",languageTag:"en",requestedLayers:["semantics"],
+ });
+ const evidence=result.evidence.find(item=>item.sourceKind==="authorized-statistical-profile"&&item.layer==="semantics");
+ assert.ok(evidence);
+ assert.equal(evidence.status,"candidate");
+ assert.ok(evidence.payload.matchedProfileIndependentSourceSupport>=2);
+ assert.equal(evidence.payload.candidateSupportThresholds.minimumMatchedIndependentSourceSupport,2);
+ assert.ok(evidence.payload.metricDefinitions.matchedProfileIndependentSourceSupport.includes("distinct authorized source works"));
+});
+
+test("does not mistake repeated fragments from one work for independent semantic evidence",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"only-matching-work",languageTag:"en",text:"The quiet cat follows the old road."},
+  {sourceId:"unrelated-second-work",languageTag:"en",text:"A mountain rises above distant clouds."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text:"The quiet cat follows the old road.",languageTag:"en",requestedLayers:["semantics"],
+ });
+ const evidence=result.evidence.find(item=>item.sourceKind==="authorized-statistical-profile"&&item.layer==="semantics");
+ assert.ok(evidence);
+ assert.equal(evidence.payload.profileSourceCount,2);
+ assert.equal(evidence.status,"abstained");
+ assert.equal(evidence.payload.matchedProfileIndependentSourceSupport,1);
+ assert.match(evidence.abstentionReason??"",/two independent authorized source works/u);
+});
+
+test("abstains from corpus-derived candidates when the exact language profile has only one source work",async()=>{
+ const text="The quiet cat follows the old road.";
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"single-authorized-source-en",languageTag:"en",text},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text,languageTag:"en",
+  requestedLayers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],
+ });
+ const distributional=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(distributional.length,9);
+ assert.ok(distributional.every(item=>item.status==="abstained"));
+ assert.ok(distributional.every(item=>item.payload.profileSourceCount===1));
+ assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===false));
+ assert.ok(distributional.every(item=>/at least two authorized source works/u.test(item.abstentionReason??"")));
+});
+
+test("regional variants use an exact base-language profile, never a sibling regional profile",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-pt-base-a",languageTag:"pt",text:"A menina chegou cedo."},
+  {sourceId:"authorized-fixture-pt-base-b",languageTag:"pt",text:"A menina chegou cedo hoje."},
+  {sourceId:"authorized-fixture-pt-pt",languageTag:"pt-PT",text:"A rapariga chegou cedo."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text:"A menina chegou cedo.",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ const signal=result.evidence.find(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(signal?.payload.profileResolution,"base-language-fallback");
+ assert.equal(signal?.payload.profileLanguageTag,"pt");
+ assert.equal(signal?.status,"candidate");
+ assert.equal(signal?.payload.profileSourceCount,2);
+ assert.equal(signal?.payload.candidateSupportRequirementsMet,true);
+});
+
+test("resolves Norwegian Bokmål and Nynorsk aliases to the catalogued Norwegian base profile",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-no-base",languageTag:"no",text:"Jeg leser en bok hver dag."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ for(const languageTag of ["nb","nb-NO","nn","nn-NO"]){
+  const result=await engine.analyze({
+   text:"Jeg leser en bok hver dag.",languageTag,requestedLayers:["morphology","syntax"],
+  });
+  const signals=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+  assert.equal(signals.length,2,languageTag);
+  assert.ok(signals.every(item=>item.payload.profileLanguageTag==="no"),languageTag);
+  assert.ok(signals.every(item=>item.payload.profileResolution==="base-language-fallback"),languageTag);
+ }
+});
+
+test("abstains when only a sibling regional profile exists for a requested variant",async()=>{
+ const corpusPretraining=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-pt-pt-only",languageTag:"pt-PT",text:"A rapariga chegou cedo."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining});
+ const result=await engine.analyze({
+  text:"A menina chegou cedo.",languageTag:"pt-BR",requestedLayers:["morphology"],
+ });
+ assert.equal(result.evidence.some(item=>item.sourceKind==="authorized-statistical-profile"),false);
+ assert.ok(result.evidence.some(item=>item.layer==="morphology"&&item.status==="unavailable"));
+});
+
+test("uses an exact regional specialist checkpoint before considering the base-language fallback",async()=>{
+ const regional=trainRuntime30SpecialistCorpusProfiles([
+  {sourceId:"authorized-fixture-pt-pt-a",languageTag:"pt-PT",text:"A rapariga chegou cedo à escola."},
+  {sourceId:"authorized-fixture-pt-pt-b",languageTag:"pt-PT",text:"O comboio parte da estação antiga."},
+ ]);
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({corpusPretraining:regional,corpusPretrainingSha256:"b".repeat(64)});
+ const result=await engine.analyze({
+  text:"A rapariga chegou cedo à escola.",languageTag:"pt-PT",
+  requestedLayers:["morphology","syntax","semantics"],
+ });
+ const evidence=result.evidence.filter(item=>item.sourceKind==="authorized-statistical-profile");
+ assert.equal(evidence.length,3);
+ assert.ok(evidence.every(item=>item.payload.profileLanguageTag==="pt-PT"));
+ assert.ok(evidence.every(item=>item.payload.profileResolution==="exact-locale"));
+ assert.ok(evidence.every(item=>item.provenance.includes("checkpoint-sha256:"+"b".repeat(64))));
+});
+
+test("rejects malformed private specialist checkpoint digests before analysis",()=>{
+ assert.throws(
+  ()=>new Runtime30LanguageDocumentSpecialistEngine({
+   corpusPretraining:trainRuntime30SpecialistCorpusProfiles([
+    {sourceId:"authorized-fixture-en",languageTag:"en",text:"A small approved fixture."},
+   ]),
+   corpusPretrainingSha256:"not-a-sha256",
+  }),
+  /64-character hexadecimal digest/,
+ );
+});
+
+test("rejects non-canonical and unknown language tags without invoking the linguistic runtime",async()=>{
+ let runtimeCalls=0;
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{runtimeCalls++;throw new Error("runtime must not be invoked");},
+ });
+ for(const languageTag of ["EN-us","en-XX","xx","pt_br"]){
+  const result=await engine.analyze({
+   text:"A short test sentence.",
+   languageTag,
+   requestedLayers:["morphology","syntax","semantics"],
+  });
+  assert.equal(result.engineVersion,"language-document-runtime@not-invoked",languageTag);
+  assert.equal(result.evidence.length,0,languageTag);
+  assert.ok(result.diagnostics.some(item=>item.includes("not an exact canonical")),languageTag);
+ }
+ assert.equal(runtimeCalls,0);
+});
+
+test("honors cancellation raised while the injected document runtime is executing",async()=>{
+ const controller=new AbortController();
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>{
+   controller.abort();
+   return {status:"unavailable"};
+  },
+ });
+ await assert.rejects(
+  ()=>engine.analyze({
+   text:"A short sentence.",
+   languageTag:"en",
+   requestedLayers:["syntax"],
+  },controller.signal),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
+
+test("specialist corpus pretraining rejects an already-aborted signal",()=>{
+ const controller=new AbortController();
+ controller.abort();
+ assert.throws(
+  ()=>trainRuntime30SpecialistCorpusProfiles([
+   {sourceId:"approved-test-source",languageTag:"en",text:"A small training sentence."},
+  ],controller.signal),
+  error=>error?.code==="ENGINE_ABORTED",
+ );
+});
+

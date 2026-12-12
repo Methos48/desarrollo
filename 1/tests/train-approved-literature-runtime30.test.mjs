@@ -98,12 +98,10 @@ async function fakeValidation(options,dependencies){
  // retains >=2 distinct training works after reserving one complete-work holdout.
  const sourceCounts=new Map();
  for(const source of registry.sources)sourceCounts.set(source.languageBase,(sourceCounts.get(source.languageBase)??0)+1);
- const fixtureFailureLanguage=[...sourceCounts.entries()]
-  .sort((left,right)=>right[1]-left[1]||left[0].localeCompare(right[0]))[0]?.[0];
  const sourcesByLocale=new Map();
  for(const source of registry.sources){
   const locale=typeof source.locale==="string"&&source.locale.length>0?source.locale:source.languageBase;
-  const key=source.languageBase+"\\0"+locale;
+  const key=source.languageBase+"|"+locale;
   const group=sourcesByLocale.get(key)??{languageBase:source.languageBase,locale,sources:[],languageSourceCount:sourceCounts.get(source.languageBase)??0};
   group.sources.push(source);
   sourcesByLocale.set(key,group);

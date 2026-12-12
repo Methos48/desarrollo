@@ -1,0 +1,2331 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
+import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+
+const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+
+
+
+test("pinned MCM CC0 file uses GitHub Contents only after raw transport failure and verifies the exact Git blob",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="mcm-add-ar-fc3ab7b7");
+ assert.ok(source);
+ const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
+ const bytes=new TextEncoder().encode("---\ntitle: fixture\n---\nArabic fixture prose.");
+ const blobHeader=new TextEncoder().encode("blob "+bytes.length+"\0");
+ const blob=new Uint8Array(blobHeader.length+bytes.length);blob.set(blobHeader);blob.set(bytes,blobHeader.length);
+ const gitSha=createHash("sha1").update(blob).digest("hex");
+ const calls=[],events=[];
+ const wrappedBase64=Buffer.from(bytes).toString("base64").replace(/(.{8})/gu,"$1"+String.fromCharCode(10));
+ assert.ok(wrappedBase64.includes(String.fromCharCode(10)),"fallback fixture must contain real line breaks");
+ const payload=JSON.stringify({type:"file",path:source.path,sha:gitSha,size:bytes.length,encoding:"base64",content:wrappedBase64,download_url:rawUrl});
+ const fetchImpl=async(url)=>{
+  calls.push(url);
+  if(url===rawUrl)throw new Error("temporary raw host transport reset");
+  assert.match(url,/^https:\/\/api\.github\.com\/repos\/tideswellgroup\/multilingual-classics-markdown\/contents\//u);
+  const body=new TextEncoder().encode(payload);
+  return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};
+ };
+ const result=await fetchRuntime30PinnedMcmFile(source,{fetchImpl,sleepImpl:async()=>{},maxAttempts:2,onProgress:event=>events.push(event)});
+ assert.deepEqual(result.bytes,bytes);
+ assert.equal(result.acquisitionRoute,"mcm-pinned-github-contents-api");
+ assert.equal(result.sourceUrl,rawUrl);
+ assert.equal(calls.filter(url=>url===rawUrl).length,2);
+ assert.equal(calls.length,3);
+ assert.ok(events.some(event=>event.event==="mcm-pinned-contents-api-fallback-started"));
+ assert.ok(events.some(event=>event.event==="mcm-pinned-contents-api-fallback-completed"&&event.gitBlobSha1===gitSha));
+});
+
+test("pinned MCM Contents fallback rejects a different Git blob even when the path and commit match",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
+ const rawUrl="https://raw.githubusercontent.com/tideswellgroup/multilingual-classics-markdown/9b46e42725b2a7409d057eed93498682a3801099/"+source.path.split("/").map(encodeURIComponent).join("/");
+ const bytes=new TextEncoder().encode("pinned file bytes"),badSha="0".repeat(40);
+ const payload=JSON.stringify({type:"file",path:source.path,sha:badSha,size:bytes.length,encoding:"base64",content:Buffer.from(bytes).toString("base64"),download_url:rawUrl});
+ const fetchImpl=async(url)=>{
+  if(url===rawUrl)throw new Error("temporary raw host transport reset");
+  const body=new TextEncoder().encode(payload);
+  return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength)};
+ };
+ await assert.rejects(()=>fetchRuntime30PinnedMcmFile(source,{fetchImpl,sleepImpl:async()=>{},maxAttempts:1}),{code:"SOURCE_HASH_MISMATCH"});
+});
+
+
+test("official Indonesian BPK PDF legally verifies the Indonesian public-domain fallback after WIPO Lex HTTP 403",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ assert.ok(source);
+ const calls=[],events=[];
+ const pdf=new TextEncoder().encode("%PDF-1.7\nlicensed statute fixture");
+ const statute=[
+  "UNDANG-UNDANG REPUBLIK INDONESIA NOMOR 28 TAHUN 2014 TENTANG HAK CIPTA",
+  "PASAL 58 (1) buku, pamflet, dan semua hasil karya tulis lainnya",
+  "berlaku selama hidup Pencipta dan terus berlangsung selama 70 (tujuh puluh) tahun setelah Pencipta meninggal dunia, terhitung mulai tanggal 1 Januari tahun berikutnya."
+ ].join(" ");
+ const result=await fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(url===source.lawProofUrl)return {ok:false,status:403,url,headers:{get:()=>null}};
+   assert.equal(url,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf");
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
+  },
+  pdfToTextImpl:async filePath=>{
+   assert.match(filePath,/copyright-law\.pdf$/u);
+   return {stdout:statute};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[source.lawProofUrl,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf"]);
+ assert.equal(result.proofProvider,"indonesia-bpk-official-pdf");
+ assert.equal(result.proofFallbackReason,"SOURCE_HTTP_403");
+ assert.equal(result.sourceUrl,calls[1]);
+ assert.deepEqual(result.bytes,pdf);
+ assert.ok(events.some(event=>event.event==="indonesian-copyright-proof-fallback-verified"&&event.article===58));
+});
+
+test("Indonesian BPK fallback rejects a PDF that does not prove the exact Article 58 term",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const pdf=new TextEncoder().encode("%PDF-1.7\nnot the approved law");
+ await assert.rejects(()=>fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   if(url===source.lawProofUrl)return {ok:false,status:403,url,headers:{get:()=>null}};
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
+  },
+  pdfToTextImpl:async()=>({stdout:"Undang-Undang Republik Indonesia Nomor 28 Tahun 2014. Pasal 57. Hak moral berlaku tanpa batas waktu."})
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+
+test("Indonesian WIPO Lex success requires the correct book and written-work class",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const law="Law No. 28 of 2014 Article 58: performances are protected for 70 years after the author's death.";
+ let calls=0;
+ await assert.rejects(()=>fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(calls,1,"a successful but insufficient primary response must not be hidden by the fallback");
+});
+
+test("Indonesian WIPO Lex success still requires Article 58 and the author-death term",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="commons-public-domain-scan");
+ const law="Law No. 28 of 2014 Article 58: books and written works are protected for 70 years after the author's death.";
+ const result=await fetchRuntime30IndonesianLawProof(source,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer})
+ });
+ assert.equal(result.proofProvider,"wipo-lex");
+ assert.equal(result.proofFallbackReason,null);
+ assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
+});
+
+test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
+ let calls=0;
+ const fetchImpl=async(url)=>{
+  calls++;
+  return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+ };
+ await assert.rejects(()=>fetchRuntime30PinnedMcmFile(source,{fetchImpl,maxAttempts:1}),{code:"SOURCE_HTTP_404"});
+ assert.equal(calls,1);
+});
+
+test("Brazilian rights proof verifies the owner-pinned Planalto source directly",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ const calls=[];
+ const law="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
+ const result=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ });
+ assert.deepEqual(calls,["https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"]);
+ assert.equal(result.proofProvider,"planalto");
+ assert.equal(result.proofFallbackReason,null);
+ assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+});
+test("Brazilian territorial proof selects Article 42 only for the exact indivisible co-authored source",()=>{
+ const coauthored=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const individual=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");
+ assert.equal(coauthored.authorshipType,"coauthored-indivisible");
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(coauthored,"LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),
+  {article:42,latestAuthorDeathYear:1913,publicDomainFrom:"1984-01-01"});
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(individual,"LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),
+  {article:41,latestAuthorDeathYear:1891,publicDomainFrom:"1962-01-01"});
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights(coauthored,
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 43. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("full Gutenberg acquisition retains the exact owner-pinned territorial rights evidence",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ assert.ok(source);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\n");
+ const book=[
+  "Title: "+source.title,
+  "Author: "+source.author,
+  "Language: "+source.expectedLanguage,
+  "[eBook #"+source.ebookId+"]",
+  "",
+  "The Project Gutenberg eBook of "+source.title,
+  "This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost.",
+  "Project Gutenberg License",
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***",
+  "Texto de prueba adquirido desde el espejo oficial y limitado a esta obra autorizada.",
+  "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***"
+ ].join("\n");
+ const lawBytes=new TextEncoder().encode(law);
+ const bookBytes=new TextEncoder().encode(book);
+ const calls=[];
+ const fetchImpl=async url=>{
+  calls.push(url);
+  const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
+  return {ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ };
+ const acquired=await acquireRuntime30GutenbergWork(source,{fetchImpl,enableOfficialRsyncFallback:false});
+ assert.equal(acquired.text,"Texto de prueba adquirido desde el espejo oficial y limitado a esta obra autorizada.");
+ assert.equal(acquired.license,"Public domain in the USA");
+ assert.equal(acquired.proofUrl,source.rightsProofUrl);
+ assert.deepEqual(calls,[source.additionalRightsEvidence.proofUrl,resolveRuntime30GutenbergMirrorUrl(source)]);
+ assert.deepEqual(
+  Object.fromEntries(["jurisdiction","law","article","termYears","publicDomainFrom","proofUrl"].map(key=>[key,acquired.additionalRightsEvidence[key]])),
+  source.additionalRightsEvidence
+ );
+ assert.match(acquired.additionalRightsEvidence.proofSha256,/^[0-9a-f]{64}$/u);
+ assert.equal(acquired.additionalRightsEvidence.retrievedProofSourceUrl,source.additionalRightsEvidence.proofUrl);
+ assert.equal(acquired.additionalRightsEvidence.proofProvider,"planalto");
+ assert.equal(acquired.additionalRightsEvidence.proofFallbackReason,null);
+ assert.equal(acquired.additionalRightsEvidence.latestAuthorDeathYear,1913,
+  "the returned rights record must preserve the result derived by the legal validator");
+ assert.equal(acquired.additionalRightsEvidence.article,42);
+ assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"1984-01-01");
+});
+test("Brazilian rights-proof event records the exact Article 42 selected for co-authorship",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const events=[];
+ await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.").buffer}),
+  onProgress:event=>events.push(event)
+ });
+ assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-verified"&&event.verifiedArticle===42&&
+  JSON.stringify(event.verifiedArticles)==="[41,42]"));
+});
+
+test("Brazilian rights proof falls back to official Câmara only after transient Planalto failure",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source?.additionalRightsEvidence);
+ const calls=[],events=[];
+ const law=[
+  "<html><body>",
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.",
+  "</body></html>"
+ ].join("\n");
+ const result=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="www.planalto.gov.br")
+    return {ok:false,status:503,url,headers:{get:()=>null}};
+   assert.equal(new URL(url).hostname,"www2.camara.leg.br");
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  },
+  sleepImpl:async()=>{},
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(calls.filter(url=>new URL(url).hostname==="www.planalto.gov.br").length,2);
+ assert.equal(calls.at(-1),"https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html");
+ assert.equal(result.proofProvider,"camara");
+ assert.equal(result.proofFallbackReason,"SOURCE_HTTP_503");
+ assert.equal(result.sourceUrl,calls.at(-1));
+ assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+ assert.ok(events.some(event=>event.event==="brazilian-copyright-proof-fallback-used"&&event.verifiedArticle===source.additionalRightsEvidence.article));
+});
+test("Brazilian rights proof does not mask invalid Planalto content behind another publisher",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ let calls=0;
+ await assert.rejects(()=>fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("<html>Different law, no Article "+source.additionalRightsEvidence.article+".</html>").buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(calls,1);
+});
+test("official Gutenberg rsync recovery falls through to PGLAF and verifies the exact text",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const attempts=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   attempts.push(request);
+   if(request.mirror==="ibiblio"||request.mirror==="mirrorservice"){
+    throw Object.assign(new Error("temporary official rsync outage"),{code:"ETIMEDOUT"});
+   }
+   assert.equal(request.mirror,"pglaf");
+   assert.equal(request.remoteDirectory,resolveRuntime30GutenbergRsyncDirectory(source,"pglaf"));
+   assert.equal(request.maxBytes,12*1024*1024);
+   return {filename:source.ebookId+"-8.txt",bytes:new TextEncoder().encode(header)};
+  },
+  fetchImpl:async()=>{throw new Error("HTTPS fallback must not run after a verified rsync acquisition");}
+ });
+ assert.deepEqual(attempts.map(item=>item.mirror),["ibiblio","mirrorservice","pglaf"]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-official-rsync-pglaf");
+ assert.equal(payload.sourceUrl,"rsync://gutenberg.pglaf.org/gutenberg/4/1/9/5/41956/"+source.ebookId+"-8.txt");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Gutenberg rsync listing accepts only text filenames for the pinned ebook ID and prefers UTF-8 variants",()=>{
+ const listing=[
+  "-rw-r--r-- 100 2026/12/09 00:00:00 1234-0.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956-0.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956-8.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 41956.zip",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 419560-8.txt",
+  "-rw-r--r-- 100 2026/12/09 00:00:00 README.txt"
+ ].join("\n");
+ assert.deepEqual(parseRuntime30GutenbergRsyncTextFiles(listing,41956),["41956-0.txt","41956-8.txt"]);
+ const source=registry.sources.find(item=>item.ebookId===41956);
+ assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("all twenty-four individually authorized Project Gutenberg works use only the two official HTTPS mirrors",()=>{
+ const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
+ assert.equal(gutenberg.length,24);
+ for(const source of gutenberg){
+  assert.equal(
+   resolveRuntime30GutenbergMirrorUrl(source),
+   "https://mirror.cs.odu.edu/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt",
+  );
+  assert.equal(
+   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+   "https://mirror.csclub.uwaterloo.ca/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt"
+  );
+  assert.equal(
+   resolveRuntime30GutenbergFallbackMirrorUrl(source),
+   "https://gutenberg.pglaf.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt",
+  );
+  assert.equal(source.rightsProofUrl,"https://www.gutenberg.org/ebooks/"+source.ebookId);
+  const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
+  assert.equal(
+   resolveRuntime30GutenbergRsyncDirectory(source,"ibiblio"),
+   "rsync.ibiblio.org::gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"
+  );
+  assert.equal(
+   resolveRuntime30GutenbergRsyncDirectory(source,"pglaf"),
+   "gutenberg.pglaf.org::gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"
+  );
+ }
+ const source=gutenberg.find(item=>item.ebookId===34169);
+ assert.throws(()=>resolveRuntime30GutenbergMirrorUrl({...source,sourceUrl:"https://www.gutenberg.org/cache/epub/1/pg1.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30GutenbergFallbackMirrorUrl({...source,sourceUrl:"http://www.gutenberg.org/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30GutenbergFallbackMirrorUrl({...source,sourceUrl:"https://example.invalid/cache/epub/34169/pg34169.txt"}),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("Project Gutenberg rejects non-UTF-8 rsync bytes and falls back to the pinned ODU HTTPS work",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-samlede-vaerker-24486");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 2, 2008 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK SAMLEDE VÆRKER ***",
+  "",
+  "Authorized Danish fixture."
+ ].join("\n");
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28,0x80]);
+ const events=[],calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   assert.equal(request.mirror,"ibiblio");
+   return {filename:String(source.ebookId)+"-8.txt",bytes:invalidUtf8};
+  },
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(header).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-odu-official-mirror");
+ assert.equal(calls.length,1);
+ assert.ok(events.some(event=>event.event==="gutenberg-rsync-content-rejected"&&
+  event.errorCode==="SOURCE_FORMAT_INVALID"&&event.transportErrorCode==="SOURCE_ENCODING_INVALID"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects a non-UTF-8 HTTPS mirror and tries the next official mirror",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28]);
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   const bytes=new URL(url).hostname==="mirror.cs.odu.edu"?invalidUtf8:new TextEncoder().encode(header);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"&&
+  event.mirror==="odu"&&event.errorCode==="SOURCE_FORMAT_INVALID"&&event.transportErrorCode==="SOURCE_ENCODING_INVALID"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects all non-UTF-8 official mirrors as malformed without accepting any bytes",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const invalidUtf8=new Uint8Array([0xff,0xfe,0xc3,0x28]);
+ const calls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>invalidUtf8.buffer.slice(invalidUtf8.byteOffset,invalidUtf8.byteOffset+invalidUtf8.byteLength)};
+  }
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+});
+
+test("Project Gutenberg rejects stale rsync metadata and falls back to the pinned HTTPS source",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-hans-raaskov-41956");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 31, 2013 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK HANS RÅSKOV ***",
+  "",
+  "Authorized exact-work fixture."
+ ].join("\n");
+ const staleHeader=header.replace("Title: "+source.title,"Title: Stale unauthorized title");
+ const events=[],calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   assert.equal(request.mirror,"ibiblio");
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(staleHeader)};
+  },
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(header).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-odu-official-mirror");
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergMirrorUrl(source));
+ assert.equal(calls.length,1);
+ assert.ok(events.some(event=>event.event==="gutenberg-rsync-content-rejected"&&event.errorCode==="SOURCE_METADATA_MISMATCH"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects an rsync copy without the rights notice and accepts only a verified canonical text fallback",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-poezii-35323");
+ assert.ok(source);
+ const withoutRights=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***",
+  "",
+  "This mirror copy intentionally omits the redistribution notice."
+ ].join("\n");
+ const canonical=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org. If you are not located in the United States,",
+  "you will have to check the laws of the country where you are located",
+  "before using this eBook.",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***",
+  "",
+  "Verified canonical work text."
+ ].join("\n");
+ const rsyncMirrors=[],httpsCalls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   rsyncMirrors.push(request.mirror);
+   if(request.mirror!=="pglaf"){
+    throw Object.assign(new Error("temporary rsync outage"),{code:"ETIMEDOUT"});
+   }
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(withoutRights)};
+  },
+  fetchImpl:async url=>{
+   httpsCalls.push(url);
+   if(url===source.sourceUrl){
+    const bytes=new TextEncoder().encode(canonical);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(rsyncMirrors,["ibiblio","mirrorservice","pglaf"]);
+ assert.deepEqual(httpsCalls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.ok(events.some(event=>event.event==="gutenberg-rsync-content-rejected"&&
+  event.errorCode==="SOURCE_LICENSE_UNVERIFIED"&&event.mirror==="pglaf"));
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg remains blocked when every pinned copy omits the redistribution notice",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-poezii-35323");
+ assert.ok(source);
+ const withoutRights=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: February 18, 2011 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POEZII ***"
+ ].join("\n");
+ const calls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   if(request.mirror!=="pglaf")throw Object.assign(new Error("temporary rsync outage"),{code:"ETIMEDOUT"});
+   return {filename:String(source.ebookId)+"-8.txt",bytes:new TextEncoder().encode(withoutRights)};
+  },
+  fetchImpl:async url=>{
+   calls.push(url);
+   const bytes=new TextEncoder().encode(withoutRights);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+});
+
+test("Project Gutenberg uses the exact allowlisted canonical Don Quijote text after all mirrors fail",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-es-don-quijote-2000");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: December 1, 1999 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK DON QUIJOTE ***",
+  "",
+  "Authorized canonical-text fixture."
+ ].join("\n");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(url===source.sourceUrl){
+    const bytes=new TextEncoder().encode(header);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.ok(events.some(event=>event.event==="gutenberg-canonical-source-started"&&event.mirror==="owner-pinned-source"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg follows only the allowlisted redirect of the pinned direct-text URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-fr-voyage-centre-terre-4791");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: December 1, 2003 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK VOYAGE AU CENTRE DE LA TERRE ***",
+  "",
+  "Authorized canonical-text fixture."
+ ].join("\n");
+ const calls=[];
+ const canonical="https://www.gutenberg.org/cache/epub/"+source.ebookId+"/pg"+source.ebookId+".txt";
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async(url,options)=>{
+   calls.push({url,redirect:options.redirect});
+   if(url===source.sourceUrl)return {ok:false,status:302,url,headers:{get:()=>canonical}};
+   if(url===canonical){
+    const bytes=new TextEncoder().encode(header);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  }
+ });
+ assert.deepEqual(calls,[
+  {url:resolveRuntime30GutenbergMirrorUrl(source),redirect:"manual"},
+  {url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),redirect:"manual"},
+  {url:resolveRuntime30GutenbergFallbackMirrorUrl(source),redirect:"manual"},
+  {url:source.sourceUrl,redirect:"manual"},
+  {url:canonical,redirect:"manual"}
+ ]);
+ assert.equal(payload.sourceUrl,source.sourceUrl);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-owner-pinned-source-text");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg falls back from ODU to the official Waterloo mirror and revalidates the exact work",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="mirror.cs.odu.edu")throw new TypeError("temporary ODU mirror network failure");
+   return {
+    ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode(header).buffer
+   };
+  },
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>{throw new TypeError("simulated ODU curl fallback failure");},
+  runtime30GutenbergCurlImpl:async()=>{throw new TypeError("simulated ODU curl fallback failure");}
+ });
+ assert.equal(calls.filter(url=>new URL(url).hostname==="mirror.cs.odu.edu").length,2);
+ assert.equal(calls.at(-1),resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(calls.length,3);
+ assert.equal(payload.acquisitionFallbackReason,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg rejects mismatched HTTPS mirror metadata and tries the next pinned mirror",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-det-graa-hus-12987");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized exact-work fixture."
+ ].join("\n");
+ const stale=header.replace("Title: "+source.title,"Title: A different book");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   const body=new URL(url).hostname==="mirror.cs.odu.edu"?stale:header;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(body).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg records a missing ODU mirror object and uses its pinned official Waterloo mirror",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-da-stuk-12698");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2020 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Authorized source fixture."
+ ].join("\n");
+ const calls=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(new URL(url).hostname==="mirror.cs.odu.edu"){
+    return {ok:false,status:404,url,headers:{get:()=>null}};
+   }
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(header).buffer};
+  }
+ });
+ assert.equal(calls.length,2);
+ assert.equal(calls[0],resolveRuntime30GutenbergMirrorUrl(source));
+ assert.equal(calls[1],resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+});
+
+test("Project Gutenberg uses only pinned mirrors and the exact allowlisted direct-text URL, never a catalog page",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source);
+ const calls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   throw new TypeError("temporary mirror connection failure");
+  },
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>{
+   throw new TypeError("temporary pinned-mirror curl failure");
+  }
+ }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergWaterlooMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergFallbackMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===source.sourceUrl).length,2);
+ const allowed=new Set([
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+ assert.ok(calls.every(url=>allowed.has(url)),"no unpinned or catalog URL may be requested");
+ assert.ok(calls.every(url=>new URL(url).pathname!=="/ebooks/"+source.ebookId),
+  "the human-facing catalog page must never be requested");
+});
+
+test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes rights or identity checks",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-el-erga-poiimata-pez-34169");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of "+source.title,"",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online","",
+  "Title: "+source.title,"","Author: "+source.author,"",
+  "Release date: October 30, 2010 [eBook #"+source.ebookId+"]","",
+  "Language: "+source.expectedLanguage,"",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***","",
+  "Authorized exact-work fixture."
+ ].join("\n");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   const body=new URL(url).hostname==="mirror.cs.odu.edu"
+    ?"Truncated mirror response without the Gutenberg start marker.":header;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(body).buffer};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.deepEqual(calls,[resolveRuntime30GutenbergMirrorUrl(source),resolveRuntime30GutenbergWaterlooMirrorUrl(source)]);
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-waterloo-official-mirror");
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergWaterlooMirrorUrl(source));
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-content-rejected"&&
+  event.sourceId===source.sourceId&&event.mirror==="odu"&&event.errorCode==="SOURCE_FORMAT_INVALID"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
+
+ const malformedCalls=[];
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   malformedCalls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode("Malformed body without authorized metadata.").buffer};
+  }
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ assert.deepEqual(malformedCalls,[
+  resolveRuntime30GutenbergMirrorUrl(source),
+  resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergFallbackMirrorUrl(source),
+  source.sourceUrl
+ ]);
+
+ let rightsCalls=0;
+ const invalidRightsHeader=header.replace("Project Gutenberg License","unverified redistribution notice");
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   rightsCalls++;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidRightsHeader).buffer};
+  }
+ }),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(rightsCalls,4,"the validator must inspect every pinned copy, then keep SOURCE_LICENSE_UNVERIFIED fatal if none proves redistribution rights");
+
+ let accessCalls=0;
+ await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   accessCalls++;
+   return {ok:false,status:403,url,headers:{get:()=>null}};
+  }
+ }),{code:"SOURCE_HTTP_403"});
+ assert.equal(accessCalls,1,"non-retryable access failures must not trigger fallback");
+});
+
+test("mirrored Project Gutenberg text must prove pinned title, author, language, eBook ID and redistribution notice",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-povesti-62916");
+ assert.ok(source);
+ const header=[
+  "The Project Gutenberg eBook of Povești",
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org. If you are not located in the United States,",
+  "you will have to check the laws of the country where you are located",
+  "before using this eBook.",
+  "",
+  "Title: Povești",
+  "",
+  "Author: Ioan Slavici",
+  "",
+  "Release date: August 12, 2020 [eBook #62916]",
+  "",
+  "Language: Romanian",
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK POVEȘTI ***",
+  "",
+  "POVEȘTI"
+ ].join("\n");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,header),{
+  title:"Povești",author:"Ioan Slavici",language:"Romanian",ebookId:62916
+ });
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader({...source,author:"Another Author"},header),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader({...source,expectedLanguage:"Greek"},header),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,header.replace("eBook #62916","eBook #1")),{code:"SOURCE_METADATA_MISMATCH"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,header.replace("Project Gutenberg License","unverified license")),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Gutenberg metadata validation reads all indented authors from real Czech headers",()=>{
+ const coauthored=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
+ const singleA=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");
+ const singleB=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-sto-jisker-ethickych-68828");
+ const common=[
+  "The Project Gutenberg eBook of",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org."
+ ];
+ const header=(title,authorLines,date,id,startTitle)=>[
+  common[0]+" "+title,"",...common.slice(1),"",
+  "Title: "+title,"","Author: "+authorLines[0],...authorLines.slice(1).map(name=>"        "+name),"",
+  "Release date: "+date+" [eBook #"+id+"]","","Language: Czech","",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+startTitle+" ***"
+ ].join("\n");
+ const coauthoredHeader=header("Cítanka pro skoly obecné. Díl I",
+  ["Jan Stastný","Jan Lepar","Josef Sokol"],"June 16, 2019",59765,"CÍTANKA PRO SKOLY OBECNÉ. DÍL I");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(coauthored,coauthoredHeader),{
+  title:coauthored.title,author:"Jan Stastný Jan Lepar Josef Sokol",language:"Czech",ebookId:59765
+ });
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(coauthored,
+  coauthoredHeader.replace("        Jan Lepar\n","")),{code:"SOURCE_METADATA_MISMATCH"});
+ const singleHeaderA=header(singleA.title,["Peregrin Obdržálek"],"October 9, 2005",16843,
+  "CVIČENÍ MALIČKÝCH VE SVATÉM NÁBOŽENSTVÍ KŘESŤANSKO-KATOLICKÉM");
+ assert.equal(verifyRuntime30GutenbergTextHeader(singleA,singleHeaderA).ebookId,16843);
+ const singleHeaderB=header(singleB.title,["Alexandr Batěk"],"August 24, 2022",68828,"STO JISKER ETHICKÝCH");
+ assert.equal(verifyRuntime30GutenbergTextHeader(singleB,singleHeaderB).ebookId,68828);
+});
+
+test("official Project Gutenberg mirror host passes the HTTPS source gate",async()=>{
+ const url="https://gutenberg.pglaf.org/cache/epub/34169/pg34169.txt";
+ const bytes=await getBytes(url,"mirror allowlist test",1024,{
+  fetchImpl:async requestUrl=>({
+   ok:true,status:200,url:requestUrl,
+   headers:{get:()=>null},
+   arrayBuffer:async()=>new TextEncoder().encode("mirror-ok").buffer,
+  }),
+ });
+ assert.equal(new TextDecoder().decode(bytes),"mirror-ok");
+});
+
+test("public corpus host requests can be serialized without overlapping downloads",async()=>{
+ const queue=createRuntime30SerialQueue();
+ let active=0,maximum=0;
+ const results=await Promise.all(Array.from({length:6},(_,index)=>queue(async()=>{
+  active++;
+  maximum=Math.max(maximum,active);
+  await new Promise(resolve=>setTimeout(resolve,2));
+  active--;
+  return index;
+ })));
+ assert.equal(maximum,1);
+ assert.deepEqual(results,[0,1,2,3,4,5]);
+});
+
+test("keyed mirror queues serialize each host but allow independent mirrors to progress together",async()=>{
+ const queue=createRuntime30KeyedSerialQueue();
+ const activeByHost=new Map();
+ const maxByHost=new Map();
+ let differentHostsOverlapped=false;
+ let totalActive=0;
+ const task=(host,delay)=>queue(host,async()=>{
+  const active=(activeByHost.get(host)??0)+1;
+  activeByHost.set(host,active);
+  maxByHost.set(host,Math.max(maxByHost.get(host)??0,active));
+  totalActive++;
+  if(totalActive>1&&new Set([...activeByHost].filter(([,count])=>count>0).map(([key])=>key)).size>1){
+   differentHostsOverlapped=true;
+  }
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  activeByHost.set(host,activeByHost.get(host)-1);
+  totalActive--;
+  return host;
+ });
+ const results=await Promise.all([
+  task("rsync:ibiblio",12),
+  task("rsync:ibiblio",2),
+  task("rsync:mirrorservice",8),
+  task("https:mirror.cs.odu.edu",4),
+ ]);
+ assert.deepEqual(results,["rsync:ibiblio","rsync:ibiblio","rsync:mirrorservice","https:mirror.cs.odu.edu"]);
+ assert.equal(maxByHost.get("rsync:ibiblio"),1,"a mirror must never receive overlapping acquisitions");
+ assert.equal(maxByHost.get("rsync:mirrorservice"),1);
+ assert.equal(maxByHost.get("https:mirror.cs.odu.edu"),1);
+ assert.equal(differentHostsOverlapped,true,"independent hosts should not wait behind one global queue");
+});
+
+test("Gutenberg rsync acquisitions share one active request per mirror across books",async()=>{
+ const sources=[
+  registry.sources.find(source=>source.sourceId==="project-gutenberg-da-hans-raaskov-41956"),
+  registry.sources.find(source=>source.sourceId==="project-gutenberg-da-det-graa-hus-12987"),
+ ];
+ assert.ok(sources.every(Boolean));
+ let active=0,maximum=0;
+ const results=await Promise.all(sources.map(source=>fetchRuntime30GutenbergRsyncSource(source,{
+  runtime30GutenbergRsyncImpl:async request=>{
+   assert.equal(request.mirror,"ibiblio");
+   active++;
+   maximum=Math.max(maximum,active);
+   await new Promise(resolve=>setTimeout(resolve,8));
+   active--;
+   return {
+    bytes:new TextEncoder().encode("pinned fixture bytes"),
+    filename:"pg"+source.ebookId+".txt",
+   };
+  },
+ })));
+ assert.equal(results.length,2);
+ assert.equal(maximum,1,"parallel books must be serialized only while using the same rsync host");
+ assert.ok(results.every(result=>result.mirror==="ibiblio"));
+});
+
+test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async()=>{
+ let captured;
+ const result=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8"},async(command,args,options)=>{
+  captured={command,args,options};
+  return {stdout:"tesseract 5.3.0",stderr:""};
+ });
+ assert.equal(result.stdout,"tesseract 5.3.0");
+ assert.equal(captured.command,"tesseract");
+ assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,900_000,"large scanned books receive a bounded fifteen-minute OCR window");
+ assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
+ assert.equal(captured.options.killSignal,"SIGKILL");
+ await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
+  throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
+ }),{code:"SOURCE_OCR_TIMEOUT"});
+});
+
+test("cancels a queued Indonesian OCR document immediately without blocking later FIFO work",async()=>{
+ const firstController=new AbortController();
+ let releaseFirst,releaseSecond,releaseFourth,fourthStarted;
+ const fourthHasStarted=new Promise(resolve=>{fourthStarted=resolve;});
+ const first=withRuntime30IndonesianOcrSlot(undefined,()=>new Promise(resolve=>{releaseFirst=resolve;}));
+ const second=withRuntime30IndonesianOcrSlot(undefined,()=>new Promise(resolve=>{releaseSecond=resolve;}));
+ const cancelled=withRuntime30IndonesianOcrSlot(firstController.signal,async()=>assert.fail("cancelled queued OCR must not start"));
+ const fourth=withRuntime30IndonesianOcrSlot(undefined,()=>{fourthStarted();return new Promise(resolve=>{releaseFourth=resolve;});});
+ await new Promise(resolve=>setImmediate(resolve));
+ firstController.abort();
+ await assert.rejects(()=>cancelled,{code:"SOURCE_ACQUISITION_ABORTED"});
+ releaseFirst();
+ await fourthHasStarted;
+ releaseSecond();
+ releaseFourth();
+ await Promise.all([first,second,fourth]);
+});
+
+test("runs two Indonesian OCR documents concurrently with one page worker per document",async()=>{
+ let active=0,maximum=0,releaseFirst,releaseSecond,releaseThird,thirdStarted;
+ const order=[];
+ const thirdHasStarted=new Promise(resolve=>{thirdStarted=resolve;});
+ const first=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("first-start");
+  await new Promise(resolve=>{releaseFirst=resolve;});
+  order.push("first-end");active--;
+ });
+ const second=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("second-start");
+  await new Promise(resolve=>{releaseSecond=resolve;});
+  order.push("second-end");active--;
+ });
+ const third=withRuntime30IndonesianOcrSlot(undefined,async()=>{
+  active++;maximum=Math.max(maximum,active);order.push("third-start");thirdStarted();
+  await new Promise(resolve=>{releaseThird=resolve;});
+  order.push("third-end");active--;
+ });
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(maximum,2,"two OCR documents may run at once; each uses one Tesseract worker to limit memory pressure");
+ assert.deepEqual(order,["first-start","second-start"]);
+ releaseFirst();
+ await thirdHasStarted;
+ assert.equal(maximum,2,"the queued document receives the released slot without exceeding the cap");
+ releaseSecond();releaseThird();
+ await Promise.all([first,second,third]);
+ assert.deepEqual(order,["first-start","second-start","first-end","third-start","second-end","third-end"]);
+ await assert.rejects(()=>withRuntime30IndonesianOcrSlot({aborted:true},async()=>assert.fail("cancelled OCR worker must not start")),{code:"SOURCE_ACQUISITION_ABORTED"});
+});
+
+test("approved corpus downloads retry transient server errors with bounded backoff",async()=>{
+ let calls=0;const delays=[];
+ const bytes=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
+  fetchImpl:async()=>{calls++;return calls<3?{ok:false,status:503}:{ok:true,status:200,url:"https://raw.githubusercontent.com/owner/repo/file.txt",arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};},
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ });
+ assert.equal(new TextDecoder().decode(bytes),"approved text");
+ assert.equal(calls,3);
+ assert.deepEqual(delays,[250,500]);
+});
+
+test("aborts a pending transient-retry wait immediately when the acquisition is cancelled",async()=>{
+ const controller=new AbortController();
+ let notifySleepStarted;
+ const sleepStarted=new Promise(resolve=>{notifySleepStarted=resolve;});
+ const pending=getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled retry fixture",100,{
+  signal:controller.signal,
+  fetchImpl:async()=>({ok:false,status:503}),
+  sleepImpl:async(milliseconds,signal)=>{
+   notifySleepStarted({milliseconds,signal});
+   await new Promise((resolve,reject)=>{
+    if(signal?.aborted){
+     reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+     return;
+    }
+    signal?.addEventListener("abort",()=>reject(
+     Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"})
+    ),{once:true});
+   });
+  }
+ });
+ const waiting=await sleepStarted;
+ assert.equal(waiting.milliseconds,250);
+ assert.equal(waiting.signal,controller.signal);
+ controller.abort();
+ await assert.rejects(pending,error=>error?.code==="SOURCE_ACQUISITION_ABORTED");
+});
+
+test("bounds and parses Retry-After delta-seconds and HTTP-date values",()=>{
+ const now=Date.parse("2026-12-08T00:00:00.000Z");
+ assert.equal(resolveRetryAfterMilliseconds("2",now),2000);
+ assert.equal(resolveRetryAfterMilliseconds("Tue, 08 Dec 2026 00:00:05 GMT",now),5000);
+ assert.equal(resolveRetryAfterMilliseconds("120",now),60000);
+ assert.equal(resolveRetryAfterMilliseconds("-1",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("+1",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("-0.5",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("not-a-date",now),null);
+ assert.equal(resolveRetryAfterMilliseconds("0",now),0);
+});
+
+test("invalid signed Retry-After values use the bounded exponential fallback",async()=>{
+ let calls=0;const delays=[];
+ await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","invalid retry-after fixture",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return calls===1
+    ?{ok:false,status:429,headers:{get:name=>name==="retry-after"?"-1":null}}
+    :{ok:true,status:200,url:"https://raw.githubusercontent.com/owner/repo/file.txt",arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ });
+ assert.equal(calls,2);
+ assert.deepEqual(delays,[250]);
+});
+
+test("transient HTTP retries honor Retry-After but retain bounded fallback backoff",async()=>{
+ let calls=0;const delays=[];
+ const bytes=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","retry-after fixture",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return calls===1
+    ?{ok:false,status:429,headers:{get:name=>name==="retry-after"?"3":null}}
+    :{ok:true,status:200,url:"https://raw.githubusercontent.com/owner/repo/file.txt",arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ });
+ assert.equal(new TextDecoder().decode(bytes),"approved text");
+ assert.equal(calls,2);
+ assert.deepEqual(delays,[3000]);
+});
+
+test("approved corpus downloads do not retry permanent HTTP failures",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
+  fetchImpl:async()=>{calls++;return {ok:false,status:404};},
+  sleepImpl:async()=>{throw new Error("must not sleep for a permanent 404");}
+ }),{code:"SOURCE_HTTP_404"});
+ assert.equal(calls,1);
+});
+
+test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTTPS, host or byte limits",()=>{
+ const args=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","/tmp/runtime30-source.pdf",12*1024*1024);
+ assert.ok(args.includes("--retry"));
+ assert.equal(args[args.indexOf("--retry")+1],"6");
+ assert.equal(args[args.indexOf("--retry-delay")+1],"2");
+ assert.equal(args[args.indexOf("--retry-max-time")+1],"180");
+ assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+ assert.equal(args[args.indexOf("--proto")+1],"=https");
+ assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+ assert.equal(args.at(-1),"https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf");
+ const largeArgs=createWikimediaCurlArguments("https://upload.wikimedia.org/wikipedia/commons/d/d0/Hidoep.pdf","/tmp/runtime30-large.pdf",60*1024*1024);
+ assert.equal(largeArgs[largeArgs.indexOf("--max-time")+1],"120");
+ assert.equal(largeArgs[largeArgs.indexOf("--retry-max-time")+1],"600");
+ assert.throws(()=>createWikimediaCurlArguments("https://example.org/scan.pdf","/tmp/source.pdf",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("Project Gutenberg curl fallback is pinned to ODU, Waterloo and PGLAF HTTPS paths",()=>{
+  const odu="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
+  const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
+  assert.equal(args[args.indexOf("--max-time")+1],"30");
+  assert.equal(args[args.indexOf("--retry")+1],"3");
+  assert.ok(args.includes("--retry-connrefused"));
+  assert.ok(!args.includes("--retry-all-errors"));
+  assert.equal(args[args.indexOf("--retry-delay")+1],"1");
+  assert.equal(args[args.indexOf("--retry-max-time")+1],"90");
+  assert.equal(args[args.indexOf("--max-filesize")+1],String(12*1024*1024));
+  assert.equal(args[args.indexOf("--proto")+1],"=https");
+  assert.equal(args[args.indexOf("--proto-redir")+1],"=https");
+  assert.equal(args.at(-1),odu);
+  const waterloo="https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/34169-0.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(waterloo,"/tmp/runtime30-pg.txt",1024).at(-1),waterloo);
+  const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/1-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments(odu,"","100"),{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
+test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch network failure",async()=>{
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
+ let fetchCalls=0,curlCalls=0;
+ const bytes=await getBytes(url,"Gutenberg mirror fixture",1024,{
+  fetchImpl:async()=>{fetchCalls++;throw new TypeError("temporary TLS failure");},
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async(requestUrl,maxBytes)=>{
+   curlCalls++;
+   assert.equal(requestUrl,url);
+   assert.equal(maxBytes,1024);
+   return {bytes:new TextEncoder().encode("gutenberg text"),finalUrl:url};
+  }
+ });
+ assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
+ assert.equal(curlCalls,1);
+ assert.equal(new TextDecoder().decode(bytes),"gutenberg text");
+});
+
+test("Project Gutenberg curl fallback rejects mirror redirects that change the ebook ID or host",async()=>{
+ const url="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
+ await assert.rejects(()=>getBytes(url,"Gutenberg mirror fixture",1024,{
+  fetchImpl:async()=>{throw new TypeError("temporary network failure");},
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async()=>({
+   bytes:new TextEncoder().encode("not accepted"),
+   finalUrl:"https://gutenberg.pglaf.org/cache/epub/1/pg1.txt"
+  })
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+});
+
+test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network errors",async()=>{
+ let calls=0,curlCalls=0;
+ const bytes=await getBytes("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","Indonesian scan",100,{
+  fetchImpl:async()=>{calls++;throw new TypeError("fetch failed");},
+  sleepImpl:async()=>{},
+  wikimediaCurlImpl:async(url,max)=>{curlCalls++;assert.equal(max,100);return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
+ });
+ assert.equal(calls,8,"Wikimedia network fallback uses all eight bounded fetch attempts before curl");
+ assert.equal(curlCalls,1);
+ assert.equal(new TextDecoder().decode(bytes),"%PDF-1.4");
+});
+
+test("Wikimedia fallback rejects redirects outside the pinned upload host",async()=>{
+ await assert.rejects(()=>getBytes("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","Indonesian scan",100,{
+  fetchImpl:async()=>{throw new TypeError("fetch failed");},
+  sleepImpl:async()=>{},
+  wikimediaCurlImpl:async()=>({bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:"https://example.org/scan.pdf"})
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("approved corpus downloads stop after eight bounded network failures",async()=>{
+ let calls=0;const delays=[];
+ const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{
+  fetchImpl:async()=>{calls++;throw new Error("temporary network outage");},
+  sleepImpl:async milliseconds=>delays.push(milliseconds)
+ }).then(()=>null,caught=>caught);
+ assert.ok(error instanceof Error);
+ assert.equal(error.code,"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ assert.match(error.message,/after 8 bounded attempts/u);
+ assert.doesNotMatch(error.message,/after 6 bounded attempts/u);
+ assert.equal(calls,8);
+ assert.deepEqual(delays,[500,1000,2000,4000,8000,10000,10000]);
+});
+
+test("extractors strip only metadata and transport markers",()=>{
+ assert.equal(stripMarkdownFrontmatter("---\ntitle: x\n---\n# Chapter\nText."),"Chapter\nText.");
+ assert.equal(stripProjectGutenberg("*** START OF THE PROJECT GUTENBERG EBOOK X ***\nStory.\n*** END OF THE PROJECT GUTENBERG EBOOK X ***"),"Story.");
+ assert.throws(()=>stripProjectGutenberg("no markers"),{code:"SOURCE_FORMAT_INVALID"});
+});
+test("divides each language's corpus budget across its authorized sources",()=>{
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,2),2000);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,4),1000);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,15),267);
+ assert.equal(resolveRuntime30BalancedSourceSampleBudget(20000,5),4000);
+  assert.equal(resolveRuntime30BalancedSourceSampleBudget(24000,4),6000);
+ assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(3999,4),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(4000,0),{code:"INVALID_ARGUMENT"});
+ const source="A😀漢字—".repeat(1000);
+ const sample=sampleTextEvenly(source,267,16);
+ assert.equal(Array.from(sample).length,267);
+ assert.ok(sample.length>0);
+});
+
+test("36k default acquisition budget keeps training minimum after the observed Gutenberg source outage",async()=>{
+ const languageCounts=new Map();
+ for(const source of registry.sources)languageCounts.set(source.languageBase,(languageCounts.get(source.languageBase)??0)+1);
+ const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:6,perSource:6000,training:4500},ro:{sources:4,perSource:9000,training:6750}};
+ for(const [language,values] of Object.entries(expected)){
+  assert.equal(languageCounts.get(language),values.sources,language+" source registry count changed");
+  const perSource=resolveRuntime30BalancedSourceSampleBudget(36000,languageCounts.get(language));
+  assert.equal(perSource,values.perSource,language+" source budget changed");
+  // The runtime holdout reserves every fourth block from each surviving training
+  // work; 12 of 16 blocks (75%) remain available to the model trainer.
+  assert.equal(Math.floor(perSource*12/16),values.training);
+  assert.ok(Math.floor(perSource*12/16)>=4000,language+" must stay above MIN_CODE_POINTS even when only one approved source is trainable");
+ }
+});
+
+test("Common Voice record sanitizer removes exact duplicates, contact details, URLs, IPs and control characters",()=>{
+ const source=[
+  "Duplicate phrase.",
+  "Duplicate phrase.",
+  "Call +1 (555) 123-4567 for help.",
+  "Visit https://example.org/private",
+  "The event begins on 2024-12-11.",
+  "Contact person@example.org",
+  "Server 192.0.2.10 is unavailable.",
+  "Broken"+String.fromCodePoint(2)+"control character.",
+  "مَرحبًا بالعالم — नमस्ते दुनिया."
+ ].join("\r\n");
+ const result=sanitizeRuntime30CommonVoiceSentenceCollector(source);
+ assert.equal(result.text,"Duplicate phrase.\nThe event begins on 2024-12-11.\nمَرحبًا بالعالم — नमस्ते दुनिया.");
+ assert.deepEqual(result.audit,{
+  rawRecordCount:9,
+  retainedRecords:3,
+  emptyRecords:0,
+  duplicateRecordsRemoved:1,
+  sensitiveRecordsRemoved:4,
+  controlRecordsRemoved:1
+ });
+});
+
+test("Common Voice record sanitizer is stable for CRLF, NFC duplicates and blank lines",()=>{
+ const composed="café — 世界.";
+ const decomposed="cafe\u0301 — 世界.";
+ const result=sanitizeRuntime30CommonVoiceSentenceCollector([composed,"",decomposed,"", "नमस्ते."].join("\r\n"));
+ assert.equal(result.text,"café — 世界.\nनमस्ते.");
+ assert.equal(result.audit.rawRecordCount,3);
+ assert.equal(result.audit.retainedRecords,2);
+ assert.equal(result.audit.duplicateRecordsRemoved,1);
+ assert.equal(result.audit.emptyRecords,2);
+});
+
+test("Common Voice sentence sampling keeps whole line records and spreads selection across the full source",()=>{
+ const sentences=Array.from({length:200},(_,index)=>"Record "+String(index).padStart(3,"0")+" — complete sentence with Unicode café 漢字.");
+ const source=sentences.join("\r\n");
+ const sample=sampleRuntime30SentenceLinesEvenly(source,1200,200);
+ const chosen=sample.split("\n");
+ assert.ok(chosen.length>1);
+ assert.ok(Array.from(sample).length<=1200);
+ assert.ok(Array.from(sample).length>=200);
+ assert.ok(chosen.every(line=>sentences.includes(line)),"every selected record must be an unchanged source line");
+ const indices=chosen.map(line=>sentences.indexOf(line));
+ assert.deepEqual(indices,[...indices].sort((a,b)=>a-b),"source order must be preserved");
+ assert.ok(indices[0]<25&&indices.at(-1)>175,"selection must cover the beginning and end of the lexically ordered source");
+ const gaps=indices.slice(1).map((value,index)=>value-indices[index]);
+ assert.ok(Math.max(...gaps)-Math.min(...gaps)<=2,"selection gaps must be close to uniform");
+});
+
+test("Common Voice sentence sampling fills uneven-length buckets without cutting sentence records",()=>{
+ const sentences=Array.from({length:200},(_,index)=>index%10===0
+  ?"Long record "+index+" "+("x".repeat(430))+"."
+  :"Short record "+String(index).padStart(3,"0")+" remains a complete sentence.");
+ const source=sentences.join("\n");
+ const sample=sampleRuntime30SentenceLinesEvenly(source,1000,200);
+ const selected=sample.split("\n");
+ assert.ok(Array.from(sample).length>=200);
+ assert.ok(Array.from(sample).length<=1000);
+ assert.ok(selected.every(line=>sentences.includes(line)));
+ const indices=selected.map(line=>sentences.indexOf(line));
+ assert.ok(indices[0]<25&&indices.at(-1)>175);
+ assert.deepEqual(indices,[...indices].sort((a,b)=>a-b));
+});
+
+test("Common Voice sentence sampling handles short files and rejects invalid budgets",()=>{
+ const source=[" प्रथम वाक्य.","","第二句。","третє речення."].join("\n");
+ assert.equal(sampleRuntime30SentenceLinesEvenly(source,100,10)," प्रथम वाक्य.\n第二句。\nтретє речення.");
+ assert.throws(()=>sampleRuntime30SentenceLinesEvenly("sentence",100,101),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>sampleRuntime30SentenceLinesEvenly("\n \n",100,10),{code:"SOURCE_TEXT_TOO_SHORT"});
+});
+
+test("sampling is bounded by Unicode code points and preserves real text only in memory",()=>{
+ const value="あ🙂".repeat(5000),sample=sampleTextEvenly(value,4000);
+ assert.equal(Array.from(sample).length,4000);
+ assert.equal(Array.from(sampleTextEvenly(value,6000)).length,6000);
+ assert.equal(sample.includes("あ"),true);
+ assert.equal(sample.includes("🙂"),true);
+});
+test("runtime chunks preserve locale-aware sentence boundaries and exact source reconstruction",()=>{
+ const first="A".repeat(7000)+". ";
+ const second="B".repeat(7000)+"!";
+ const english=first+second;
+ const englishChunks=splitRuntimeChunks(english,"en-GB");
+ assert.deepEqual(englishChunks,[first,second]);
+ assert.equal(englishChunks.join(""),english);
+ assert.ok(englishChunks.every(chunk=>Array.from(chunk).length<=12000));
+
+ const cjkFirst="字".repeat(7000)+"。";
+ const cjkSecond="語".repeat(7000)+"！";
+ const cjk=cjkFirst+cjkSecond;
+ const cjkChunks=splitRuntimeChunks(cjk,"zh-Hans");
+ assert.deepEqual(cjkChunks,[cjkFirst,cjkSecond]);
+ assert.equal(cjkChunks.join(""),cjk);
+});
+
+test("oversized sentences fall back to grapheme-safe Unicode chunks",()=>{
+ const emoji="👩‍💻";
+ const source=emoji.repeat(5000);
+ const chunks=splitRuntimeChunks(source,"en");
+ assert.equal(chunks.length,2);
+ assert.equal(chunks.join(""),source);
+ assert.ok(chunks.every(chunk=>Array.from(chunk).length<=12000));
+ assert.ok(chunks.every(chunk=>Array.from(chunk).length%3===0));
+
+ const combining="e\u0301".repeat(6500);
+ const combiningChunks=splitRuntimeChunks(combining,"fr-FR");
+ assert.equal(combiningChunks.join(""),combining);
+ assert.ok(combiningChunks.every(chunk=>Array.from(chunk).length<=12000));
+ assert.ok(combiningChunks.every(chunk=>Array.from(chunk).length%2===0));
+});
+
+test("CLI accepts only a bounded sample size and refuses model/output paths",()=>{
+ assert.deepEqual(parseOptions([]),{maxCodePoints:120000});
+ assert.equal(parseOptions(["--max-code-points=4000"]).maxCodePoints,4000);
+ assert.throws(()=>parseOptions(["--output-dir=/tmp/out"]),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>parseOptions(["--max-code-points=2000"]),{code:"INVALID_ARGUMENT"});
+ assert.throws(()=>parseOptions(["--train=true"]),{code:"INVALID_ARGUMENT"});
+});
+test("registry has the exact 30 base languages and only allowlisted source families",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const expected=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-11");
+ assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-162");
+ assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
+ assert.equal(registry.neuralTrainingAllowed,true);
+ assert.equal(registry.neuralCheckpointCreationAllowed,true);
+ assert.equal(registry.neuralCheckpointPublicArtifactsAllowed,false);
+ assert.equal(registry.neuralCheckpointRepositoryCommitAllowed,false);
+ assert.equal(registry.trainingAllowed,true);
+ assert.equal(registry.modelCreationAllowed,true);
+ assert.equal(registry.derivedProfileCreationAllowed,true);
+ assert.equal(registry.derivedProfileUseInRuntimeAllowed,true);
+ assert.equal(registry.rawTextPersistenceAllowed,false);
+ assert.equal(registry.rawTextPrintedAllowed,false);
+ assert.equal(registry.rawTextUploadedAllowed,false);
+ assert.equal(registry.rawTextCommittedAllowed,false);
+ assert.equal(registry.productIncorporationAllowed,false);
+ assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
+ assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
+ assert.equal(registry.sources.length,162);
+ assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
+ assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
+ const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
+ assert.deepEqual(types,{"cc0-repository-file":102,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":2,"macocu-parallel-sentence-tsv":3});
+ assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,24);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,2);
+ const newIndonesianScan=registry.sources.find(source=>source.sourceId==="commons-id-azab-dan-sengsara-1936");
+ assert.ok(newIndonesianScan);
+ assert.equal(assertApprovedTestValidationSource(newIndonesianScan),true);
+ assert.equal(newIndonesianScan.expectedFileSha1,"ec856c82176d4ee2e51b4c761e67fa5fc8f942cb");
+ assert.equal(newIndonesianScan.expectedFileBytes,31276632);
+ assert.equal(newIndonesianScan.maxBytes,35*1024*1024);
+ assert.throws(()=>assertApprovedTestValidationSource({...newIndonesianScan,expectedFileBytes:31276631}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ const macocu=registry.sources.filter(source=>source.sourceType==="macocu-parallel-sentence-tsv");
+ assert.equal(macocu.length,3);
+ assert.deepEqual(macocu.map(source=>source.languageBase).sort(),["el","tr","uk"]);
+ for(const source of macocu){
+  assert.equal(source.workLicense,"CC0-1.0");
+  assert.equal(source.collectionLicense,"CC0-1.0");
+  assert.equal(source.cc0Verified,true);
+  assert.equal(source.rightsJurisdiction,"Worldwide");
+  assert.match(source.expectedMd5,/^[a-f0-9]{32}$/u);
+  assert.ok(source.expectedEntries>100000);
+  assert.equal(source.minimumBicleanerAiScore,0.85);
+  assert.equal(source.bifixerRankingPolicy,"positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability");
+  assert.equal(source.minimumBleualignScore,0.70);
+  assert.equal(source.maximumRecordsPerDomain,20);
+ }
+ for(const source of registry.sources)assert.equal(assertApprovedTestValidationSource(source),true,source.languageBase);
+});
+test("unlisted, CC-BY, unpinned and generic external-training operations are rejected",()=>{
+ assert.throws(()=>assertApprovedTestValidationSource({sourceId:"tatoeba",languageBase:"en",sourceType:"tatoeba"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ const base={sourceId:"x",languageBase:"en",sourceType:"cc0-repository-file",collectionLicense:"CC0-1.0",workLicense:"Public domain in the United States",publicDomainVerified:true,sourceRepo:"tideswellgroup/multilingual-classics-markdown",sourceCommit:"9b46e42725b2a7409d057eed93498682a3801099",path:"books/en/x.md",licenseProofUrl:"https://example.invalid/9b46e42725b2a7409d057eed93498682a3801099/LICENSE-CONTENT.md"};
+ assert.throws(()=>assertApprovedTestValidationSource({...base,collectionLicense:"CC-BY-SA"}),{code:"SOURCE_LICENSE_DENIED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...base,sourceCommit:"main"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertExternalTrainingDisabled("train character n-gram profiles"),{code:"EXTERNAL_TRAINING_DISABLED"});
+});
+test("Project Gutenberg author evidence accepts bibliography order but rejects false initial matches",()=>{
+ assert.equal(authorIdentityMatches("Caragiale, I. L. (Ion Luca), 1852-1912","Ion Luca Caragiale"),true);
+ assert.equal(authorIdentityMatches("I. L. Caragiale","Ion Luca Caragiale"),true,
+  "the official Gutenberg plain-text author field abbreviates the forenames");
+ assert.equal(authorIdentityMatches("I. M. Caragiale","Ion Luca Caragiale"),false,
+  "an incorrect initial must not satisfy the expanded allowlist identity");
+ assert.equal(authorIdentityMatches("Hjortø, Knud, 1869-1931","Knud Hjortø"),true);
+ assert.equal(authorIdentityMatches("Verne, Jules, 1828-1905","Jules Verne"),true);
+ assert.equal(authorIdentityMatches("Cervantes Saavedra, Miguel de, 1547-1616","Miguel de Cervantes Saavedra"),true);
+ assert.equal(authorIdentityMatches("Assis, Machado de, 1839-1908","Machado de Assis"),true);
+ assert.equal(authorIdentityMatches("Dante Alighieri, 1265-1321","Dante Alighieri"),true);
+ assert.equal(authorIdentityMatches("Multatuli, 1820-1887","Multatuli"),true);
+ assert.equal(authorIdentityMatches("Montgomery, Lucy Maud, 1874-1942","L. M. Montgomery"),true);
+ assert.equal(authorIdentityMatches("Knud Hansen, 1869-1931","Knud Hjortø"),false);
+ assert.equal(authorIdentityMatches("Adam","A. A."),false);
+ assert.equal(authorIdentityMatches("","Ion Luca Caragiale"),false);
+});
+
+test("real-text layer report distinguishes absent reviewed resources from executed coverage",()=>{
+ const evidence=summarizeRuntime30LayerEvidence(null);
+ assert.equal(evidence.morphosyntax.status,"not-executed-no-reviewed-resource");
+ assert.equal(evidence.contextualMeaning.status,"not-executed-no-reviewed-resource");
+ assert.equal(evidence.grammaticalSemanticRelations.status,"not-executed-no-reviewed-resource");
+ assert.equal(evidence.ambiguityIdiomsPragmaticsCulturalNuance.status,"not-executed-no-reviewed-resource");
+ assert.equal(evidence.ambiguityIdiomsPragmaticsCulturalNuance.culturalNotes.status,"not-executed-no-reviewed-resource");
+ assert.equal(evidence.independentHumanValidation.status,"not-performed-in-this-runtime-test");
+});
+
+test("layer report preserves partial states and counts cultural notes without exposing text",()=>{
+ const evidence=summarizeRuntime30LayerEvidence({
+  morphologyProfiles:[{analysis:{status:"complete"}}],
+  syntaxProfiles:[{analysis:{status:"partial"}}],
+  grammaticalRelationProfiles:[],
+  semanticContextProfiles:[{analysis:{status:"unavailable"}}],
+  semanticRelationProfiles:[{analysis:{status:"complete"}}],
+  interpretationProfiles:[{analysis:{status:"partial"}}],
+  pragmaticsProfiles:[{analysis:{status:"complete",occurrences:[{candidates:[{culturalNote:"Regional note."},{interpretation:"no note"}]}]}}]
+ });
+ assert.equal(evidence.morphosyntax.status,"partial");
+ assert.equal(evidence.contextualMeaning.status,"unavailable");
+ assert.equal(evidence.grammaticalSemanticRelations.status,"partial");
+ assert.equal(evidence.ambiguityIdiomsPragmaticsCulturalNuance.status,"partial");
+ assert.equal(evidence.ambiguityIdiomsPragmaticsCulturalNuance.culturalNotes.status,"cultural-note-present-in-reviewed-resource");
+ assert.equal(evidence.ambiguityIdiomsPragmaticsCulturalNuance.culturalNotes.candidateCount,1);
+ assert.equal(JSON.stringify(evidence).includes("Regional note."),false);
+});
+
+test("component coverage separates all RUNTIME-30 linguistic fronts by status",()=>{
+ const notExecuted="not-executed-no-reviewed-resource";
+ const coverage=summarizeRuntimeLayerCoverage([
+  {languageBase:"en",layersByChunk:[{
+   morphosyntax:{status:"partial",components:{morphology:"complete",syntax:"partial",grammaticalRelations:"complete"}},
+   contextualMeaning:{status:"complete"},
+   grammaticalSemanticRelations:{status:"partial",components:{grammaticalRelations:"complete",semanticRelations:"partial"}},
+   ambiguityIdiomsPragmaticsCulturalNuance:{status:"partial",components:{ambiguityReconciliation:"complete",idiomsAndPragmatics:"partial"},culturalNotes:{status:"no-note-in-observed-candidates"}}
+  }]},
+  {languageBase:"es",layersByChunk:[{
+   morphosyntax:{status:notExecuted,components:{morphology:notExecuted,syntax:notExecuted,grammaticalRelations:notExecuted}},
+   contextualMeaning:{status:notExecuted},
+   grammaticalSemanticRelations:{status:notExecuted,components:{grammaticalRelations:notExecuted,semanticRelations:notExecuted}},
+   ambiguityIdiomsPragmaticsCulturalNuance:{status:notExecuted,components:{ambiguityReconciliation:notExecuted,idiomsAndPragmatics:notExecuted},culturalNotes:{status:notExecuted}}
+  }]}
+ ]);
+ assert.equal(coverage.componentCoverage.morphology.executedLanguages,1);
+ assert.equal(coverage.componentCoverage.morphology.notExecutedLanguages,1);
+ assert.deepEqual(coverage.componentCoverage.morphology.statusCounts,{complete:1,[notExecuted]:1});
+ assert.equal(coverage.componentCoverage.syntax.statusCounts.partial,1);
+ assert.equal(coverage.componentCoverage.contextualMeaning.statusCounts.complete,1);
+ assert.equal(coverage.componentCoverage.semanticRelations.statusCounts.partial,1);
+ assert.equal(coverage.componentCoverage.ambiguityReconciliation.statusCounts.complete,1);
+ assert.equal(coverage.componentCoverage.idiomsAndPragmatics.statusCounts.partial,1);
+ assert.equal(coverage.componentCoverage.culturalNotes.statusCounts["no-note-in-observed-candidates"],1);
+ assert.equal(coverage.componentCoverage.culturalNotes.executedLanguages,1);
+});
+
+
+test("cultural-note inspection is counted as executed even when no note is found",()=>{
+ const coverage=summarizeRuntimeLayerCoverage([
+  {languageBase:"en",layersByChunk:[{
+   morphosyntax:{status:"not-executed-no-reviewed-resource",components:{morphology:"not-executed-no-reviewed-resource",syntax:"not-executed-no-reviewed-resource",grammaticalRelations:"not-executed-no-reviewed-resource"}},
+   contextualMeaning:{status:"not-executed-no-reviewed-resource"},
+   grammaticalSemanticRelations:{status:"not-executed-no-reviewed-resource",components:{grammaticalRelations:"not-executed-no-reviewed-resource",semanticRelations:"not-executed-no-reviewed-resource"}},
+   ambiguityIdiomsPragmaticsCulturalNuance:{status:"partial",components:{ambiguityReconciliation:"not-executed-no-reviewed-resource",idiomsAndPragmatics:"partial"},culturalNotes:{status:"cultural-note-present-in-reviewed-resource"}}
+  }]}
+ ]);
+ assert.equal(coverage.componentCoverage.culturalNotes.executedLanguages,1);
+ assert.equal(coverage.componentCoverage.culturalNotes.statusCounts["cultural-note-present-in-reviewed-resource"],1);
+});
+
+test("unknown or malformed layer states never inflate executed coverage",()=>{
+ const unknown=summarizeRuntimeLayerCoverage([
+  {languageBase:"en",layersByChunk:[{
+   morphosyntax:{status:"partial",components:{morphology:"missing-status",syntax:"not-executed-no-reviewed-resource",grammaticalRelations:"not-executed-no-reviewed-resource"}},
+   contextualMeaning:{status:"not-executed-no-reviewed-resource"},
+   grammaticalSemanticRelations:{status:"not-executed-no-reviewed-resource"},
+   ambiguityIdiomsPragmaticsCulturalNuance:{status:"not-executed-no-reviewed-resource",culturalNotes:{status:"not-executed-no-reviewed-resource"}}
+  }]}
+ ]);
+ const morphology=unknown.componentCoverage.morphology;
+ assert.equal(morphology.executedLanguages,0);
+ assert.equal(morphology.unknownLanguages,1);
+ assert.equal(morphology.notExecutedLanguages,0);
+ assert.equal(morphology.statusCounts["missing-status"],1);
+ const syntax=unknown.componentCoverage.syntax;
+ assert.equal(syntax.executedLanguages,0);
+ assert.equal(syntax.notExecutedLanguages,1);
+ assert.equal(syntax.unknownLanguages,0);
+});
+
+test("missing and transiently unavailable sources are quarantined without dropping 30-language coverage",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const skipped404=registry.sources.find(source=>source.languageBase==="en");
+ const skipped504=registry.sources.find(source=>source.languageBase==="es");
+ const progress=[];
+ const report=await validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
+  registry,cc0Proof:{manifest:{books:[]}},onProgress:event=>progress.push(event),
+  acquireImpl:async source=>{
+   if(source.sourceId===skipped404.sourceId)throw Object.assign(new Error("pinned source no longer exists"),{code:"SOURCE_HTTP_404"});
+   if(source.sourceId===skipped504.sourceId)throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_504"});
+   const sentence="Approved sample "+source.languageBase+" — 真实文本🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:1200},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(1200);
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
+  },
+  runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
+ });
+ assert.equal(report.languagesRuntimeValidated,30);
+ assert.equal(report.worksAcquired,registry.sources.length-2);
+ assert.equal(report.sources.length,registry.sources.length-2);
+ assert.deepEqual(report.sourceFailures,[
+  {sourceId:skipped404.sourceId,languageBase:"en",errorCode:"SOURCE_HTTP_404"},
+  {sourceId:skipped504.sourceId,languageBase:"es",errorCode:"SOURCE_HTTP_504"}
+ ]);
+ assert.equal(report.runtime.length,30);
+ assert.ok(report.runtime.find(row=>row.languageBase==="en").sourceCount>0);
+ assert.ok(report.runtime.find(row=>row.languageBase==="es").sourceCount>0);
+  const acquisitionFailures=progress.filter(event=>event.event==="source-acquisition-or-validation-failed");
+  assert.equal(acquisitionFailures.length,3,"the 504 source is logged for both the initial and final retry failures");
+  const sourceRetries=progress.filter(event=>event.event==="source-acquisition-retrying");
+  assert.equal(sourceRetries.length,1);
+  assert.deepEqual(sourceRetries.map(event=>({sourceId:event.sourceId,retryAttempt:event.retryAttempt,errorCode:event.errorCode})),[
+   {sourceId:skipped504.sourceId,retryAttempt:1,errorCode:"SOURCE_HTTP_504"}
+  ]);
+});
+
+test("propagates caller cancellation through the bounded source-acquisition pool",async()=>{
+  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  const controller=new AbortController();
+  const acquisitionSignals=[];
+  let acquisitionCalls=0;
+  await assert.rejects(
+   ()=>validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
+    registry,cc0Proof:{manifest:{books:[]}},signal:controller.signal,
+    acquireImpl:async(_source,_proof,dependencies)=>{
+     acquisitionCalls++;
+     acquisitionSignals.push(dependencies.signal);
+     if(acquisitionCalls===1)controller.abort();
+     await new Promise((resolve,reject)=>{
+      const abort=()=>reject(Object.assign(new Error("caller cancelled acquisition"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+      if(dependencies.signal.aborted){abort();return;}
+      dependencies.signal.addEventListener("abort",abort,{once:true});
+     });
+     return {text:"unused",rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1,license:"CC0-1.0",sourceUrl:"https://example.invalid/source",proofUrl:"https://example.invalid/rights",ocr:null};
+    },
+    runtimeImpl:()=>{throw new Error("cancelled acquisition must not reach runtime validation");}
+   }),
+   {code:"SOURCE_ACQUISITION_ABORTED"}
+  );
+  assert.equal(acquisitionCalls,1,"no new source worker should start after caller cancellation");
+  assert.equal(acquisitionSignals.length,1);
+  assert.equal(acquisitionSignals[0]?.aborted,true,"the caller signal must abort the pool-owned adapter signal");
+});
+
+test("real-text validation exercises every allowlisted language without training or persistence",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const sourceTextByLanguage=new Map();
+ let activeAcquisitions=0,maxObservedAcquisitions=0;
+ const progressEvents=[];
+ const acquisitionSignals=new Set();
+ const report=await validateApprovedLiteratureRuntime30({maxCodePoints:16000},{
+  registry,cc0Proof:{manifest:{books:[]}},
+  onProgress:event=>progressEvents.push(event),
+  acquireImpl:async(source,_proof,acquisitionDeps)=>{
+   assert.ok(acquisitionDeps.signal instanceof AbortSignal);
+   acquisitionSignals.add(acquisitionDeps.signal);
+   activeAcquisitions++;
+   maxObservedAcquisitions=Math.max(maxObservedAcquisitions,activeAcquisitions);
+   await new Promise(resolve=>setTimeout(resolve,2));
+   const sentence="Runtime check for "+source.languageBase+" — 真实文本🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:1500},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(1500);
+   sourceTextByLanguage.set(source.languageBase,text);
+   activeAcquisitions--;
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
+  },
+  runtimeImpl:(languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
+ });
+ assert.equal(maxObservedAcquisitions,4,"source acquisition must use the bounded four-worker default");
+ assert.equal(report.maxConcurrentSources,4);
+ assert.equal(acquisitionSignals.size,1,"all source adapters must share the pool cancellation signal");
+ assert.equal([...acquisitionSignals][0].aborted,false);
+ assert.equal(report.languagesWithTemporaryText,30);
+ assert.equal(report.languagesRuntimeValidated,30);
+ assert.equal(report.trainingPerformed,false);
+ assert.equal(report.externalModelCreated,false);
+ assert.equal(report.derivedProfileCreated,false);
+ assert.equal(report.productIncorporation,false);
+ assert.equal(report.independentGoldValidation,false);
+ assert.equal(report.independentHumanReview,false);
+ assert.equal(report.rawTextPersisted,false);
+ assert.equal(report.rawTextPrinted,false);
+ assert.equal(report.rawTextUploaded,false);
+ assert.equal(report.sources.length,registry.sources.length);
+ assert.equal(report.authorizedSourceCount,registry.sources.length);
+ assert.equal(report.worksAcquired,registry.sources.length);
+ assert.equal(progressEvents.filter(event=>event.event==="source-acquisition-started").length,registry.sources.length);
+ assert.equal(progressEvents.filter(event=>event.event==="source-acquisition-completed").length,registry.sources.length);
+ assert.equal(progressEvents.filter(event=>event.event==="source-runtime-validation-completed").length,registry.sources.length);
+ assert.equal(progressEvents.every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")),true);
+ assert.equal(report.runtime.length,30);
+ assert.ok(report.totalRuntimeSegmentsTested>=30);
+ assert.equal(report.schemaVersion,"runtime30-real-text-validation-report/1.3.0");
+ assert.ok(report.sources.every(source=>typeof source.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(source.acquiredAtUtc))));
+ assert.ok(report.sources.every(source=>typeof source.sourceVersion==="string"&&source.sourceVersion.length>0));
+ assert.ok(report.sources.every(source=>/^[0-9a-f]{64}$/u.test(source.rawSourceSha256)));
+ const versionedGitSource=report.sources.find(source=>source.sourceCommit!==null);
+ assert.ok(versionedGitSource?.sourceVersion.startsWith("git:"));
+ const versionedGutenbergSource=report.sources.find(source=>source.sourceType==="project-gutenberg");
+ assert.ok(versionedGutenbergSource?.sourceVersion.startsWith("project-gutenberg:"));
+ const contentPinnedSource=report.sources.find(source=>source.sourceCommit===null&&source.sourceEbookId===null);
+ assert.ok(contentPinnedSource?.sourceVersion.startsWith("sha256:"));
+ assert.ok(report.runtime.every(row=>row.layersByChunk.every(chunk=>chunk.morphosyntax.status==="not-executed-no-reviewed-resource")));
+ assert.equal(report.layerCoverage.morphosyntax.executedLanguages,0);
+ assert.equal(report.layerCoverage.contextualMeaning.executedLanguages,0);
+ assert.equal(report.layerCoverage.grammaticalSemanticRelations.executedLanguages,0);
+ assert.equal(report.layerCoverage.ambiguityIdiomsPragmaticsCulturalNuance.executedLanguages,0);
+ for(const component of ["morphology","syntax","grammaticalRelations","contextualMeaning","semanticRelations","ambiguityReconciliation","idiomsAndPragmatics","culturalNotes"]){
+  assert.equal(report.layerCoverage.componentCoverage[component].executedLanguages,0,component);
+  assert.equal(report.layerCoverage.componentCoverage[component].notExecutedLanguages,30,component);
+ }
+ assert.equal(Object.hasOwn(report,"model"),false);
+ assert.equal(Object.hasOwn(report,"profile"),false);
+ assert.equal(JSON.stringify(report).includes("Runtime check for"),false);
+});
+
+test("runtime validation aggregates multiple individually allowlisted works under one language",async()=>{
+ const base=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const first=base.sources.find(source=>source.sourceType==="cc0-repository-file"&&source.languageBase==="en");
+ const second={...first,sourceId:"mcm-test-second-en-work",title:"Second approved test work",path:"books/en-test/second-work.md"};
+ const registry={...base,sources:[...base.sources,second]};
+ const report=await validateApprovedLiteratureRuntime30({maxCodePoints:8000},{
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
+  acquireImpl:async source=>{
+   const sentence="Distinct work "+source.sourceId+" — real text 🙂.";
+   const text=source.sourceType==="common-voice-sentence-collector"
+    ?Array.from({length:500},(_,index)=>sentence+" "+index+".").join("\n")
+    :(sentence+" ").repeat(500);
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense,sourceUrl:"https://example.invalid/"+source.sourceId,proofUrl:"https://example.invalid/rights",ocr:null};
+  },
+  runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
+ });
+ assert.equal(report.authorizedSourceCount,registry.sources.length);
+ assert.equal(report.worksAcquired,registry.sources.length);
+ assert.equal(report.languagesWithTemporaryText,30);
+ assert.equal(report.languagesRuntimeValidated,30);
+ assert.equal(report.sources.length,registry.sources.length);
+ assert.equal(report.runtime.length,30);
+ assert.equal(report.runtime.find(row=>row.languageBase==="en").sourceCount,base.sources.filter(source=>source.languageBase==="en").length+1);
+ assert.equal(report.runtime.find(row=>row.languageBase==="en").sourceIds.length,base.sources.filter(source=>source.languageBase==="en").length+1);
+});
+
+test("evenly distributed sampling never duplicates overlapping source windows",()=>{
+ const value=Array.from({length:5000},(_,index)=>String.fromCodePoint(0x1000+index)).join("");
+ const sample=sampleTextEvenly(value,4000);
+ const selected=sample.replace(/\n/gu,"");
+ assert.equal(Array.from(selected).length,3993);
+ assert.equal(new Set(Array.from(selected)).size,3993);
+ assert.equal(selected.startsWith(value.slice(0,500)),true);
+ assert.equal(selected.endsWith(value.slice(-499)),true);
+});
+
+test("short works are accepted when their combined language sample reaches the minimum",async()=>{
+ const base=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const english=base.sources.find(source=>source.sourceType==="cc0-repository-file"&&source.languageBase==="en");
+ assert.ok(english,"fixture must clone a source from the pinned CC0 literary family");
+ const secondEnglish={...english,sourceId:"mcm-test-second-short-en-work",title:"Second short approved English work",path:"books/en-test/second-short-work.md"};
+ const registry={...base,sources:[...base.sources.filter(source=>source.languageBase!=="en"),english,secondEnglish]};
+ const acquiredLengths=new Map();
+ const report=await validateApprovedLiteratureRuntime30({maxCodePoints:120000},{
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
+  acquireImpl:async source=>{
+   const points=source.languageBase==="en"?3000:4000;
+   const text=Array.from(("Text "+source.languageBase+" — 真实🙂. ").repeat(points)).slice(0,points).join("");
+   acquiredLengths.set(source.sourceId,Array.from(text).length);
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
+  },
+  runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
+ });
+ assert.equal(acquiredLengths.get(english.sourceId),3000);
+ assert.equal(acquiredLengths.get(secondEnglish.sourceId),3000);
+ assert.equal(report.languagesRuntimeValidated,30);
+ assert.equal(report.runtime.find(row=>row.languageBase==="en").codePointsTested>=4000,true);
+});
+
+test("combined text below the language minimum is rejected after all short works are acquired",async()=>{
+ const base=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const english=base.sources.find(source=>source.sourceType==="cc0-repository-file"&&source.languageBase==="en");
+ assert.ok(english,"fixture must clone a source from the pinned CC0 literary family");
+ const secondEnglish={...english,sourceId:"mcm-test-second-insufficient-en-work",title:"Second insufficient English work",path:"books/en-test/second-insufficient-work.md"};
+ const registry={...base,sources:[...base.sources.filter(source=>source.languageBase!=="en"),english,secondEnglish]};
+ await assert.rejects(()=>validateApprovedLiteratureRuntime30({maxCodePoints:120000},{
+  registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
+  acquireImpl:async source=>{
+   const points=source.languageBase==="en"?1000:4000;
+   const text=Array.from(("Short "+source.languageBase+" 🙂. ").repeat(points)).slice(0,points).join("");
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
+  },
+  runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
+ }),{code:"LANGUAGE_TEXT_TOO_SHORT"});
+});
+
+test("bounds concurrent approved-source acquisition and preserves registry order",async()=>{
+ const sources=Array.from({length:12},(_,index)=>({sourceId:"source-"+index,languageBase:"en"}));
+ let active=0,maximum=0;
+ const result=await mapSourcesWithConcurrency(sources,4,async(source,index)=>{
+  active++;
+  maximum=Math.max(maximum,active);
+  await Promise.resolve();
+  active--;
+  return source.sourceId+":"+index;
+ });
+ assert.ok(maximum<=4);
+ assert.deepEqual(result.results,sources.map((source,index)=>source.sourceId+":"+index));
+ assert.deepEqual(result.failures,[]);
+});
+
+test("quarantines only transient upstream 5xx source failures while retaining successful acquisitions",async()=>{
+ const sources=[
+  {sourceId:"source-a",languageBase:"en"},
+  {sourceId:"source-b",languageBase:"es"},
+  {sourceId:"source-c",languageBase:"fr"},
+ ];
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   if(source.sourceId==="source-b")throw Object.assign(new Error("upstream unavailable"),{code:"SOURCE_HTTP_503"});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-b"),2);
+  assert.deepEqual(result.results,["source-a",undefined,"source-c"]);
+ assert.deepEqual(result.failures,[{sourceId:"source-b",languageBase:"es",errorCode:"SOURCE_HTTP_503"}]);
+});
+
+test("quarantines only Indonesian public-domain scan OCR timeouts and keeps other sources running",async()=>{
+ const sources=[
+  {sourceId:"id-scan-slow",languageBase:"id",sourceType:"commons-public-domain-scan"},
+  {sourceId:"en-text",languageBase:"en",sourceType:"cc0-repository-file"},
+  {sourceId:"id-text",languageBase:"id",sourceType:"common-voice-sentence-collector"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId==="id-scan-slow")throw Object.assign(new Error("Tesseract timeout"),{code:"SOURCE_OCR_TIMEOUT"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"en-text","id-text"]);
+ assert.deepEqual(result.failures,[{sourceId:"id-scan-slow",languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+});
+
+test("quarantines malformed Gutenberg works after mirror failover without aborting other sources",async()=>{
+ const sources=[
+  {sourceId:"bad-gutenberg",languageBase:"el",sourceType:"project-gutenberg"},
+  {sourceId:"good-gutenberg",languageBase:"el",sourceType:"project-gutenberg"},
+  {sourceId:"good-cc0",languageBase:"fr",sourceType:"cc0-repository-file"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+  if(source.sourceId==="bad-gutenberg")
+   throw Object.assign(new Error("all official mirrors returned malformed headers"),{code:"SOURCE_FORMAT_INVALID"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"good-gutenberg","good-cc0"]);
+ assert.deepEqual(result.failures,[{sourceId:"bad-gutenberg",languageBase:"el",errorCode:"SOURCE_FORMAT_INVALID"}]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"bad-cc0",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{throw Object.assign(new Error("malformed authorized source"),{code:"SOURCE_FORMAT_INVALID"});}),
+ {code:"SOURCE_FORMAT_INVALID"});
+});
+
+test("quarantines only a MaCoCu source that exceeds its malformed-row ceiling after checksum validation",async()=>{
+ const sources=[
+  {sourceId:"macocu-uk-over-quarantine",languageBase:"uk",sourceType:"macocu-parallel-sentence-tsv"},
+  {sourceId:"uk-common-voice",languageBase:"uk",sourceType:"common-voice-sentence-collector"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,2,async source=>{
+  if(source.sourceId==="macocu-uk-over-quarantine")
+   throw Object.assign(new Error("pinned MaCoCu file exceeded its wrong-width row ceiling"),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"uk-common-voice"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"macocu-uk-over-quarantine",languageBase:"uk",errorCode:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"
+ }]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"macocu-invalid-header",languageBase:"uk",sourceType:"macocu-parallel-sentence-tsv"}
+ ],1,async()=>{
+  throw Object.assign(new Error("invalid header/schema"),{code:"SOURCE_FORMAT_INVALID"});
+ }),{code:"SOURCE_FORMAT_INVALID"});
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"cc0-invalid",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{
+  throw Object.assign(new Error("not a MaCoCu quarantine event"),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+ }),{code:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"});
+});
+
+test("quarantines a MaCoCu source with an insufficient filtered sample without cancelling other approved works",async()=>{
+ const sources=[
+  {sourceId:"macocu-tr-low-sample",languageBase:"tr",sourceType:"macocu-parallel-sentence-tsv"},
+  {sourceId:"tr-public-domain-work",languageBase:"tr",sourceType:"cc0-repository-file"},
+  {sourceId:"macocu-el-valid",languageBase:"el",sourceType:"macocu-parallel-sentence-tsv"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId==="macocu-tr-low-sample")
+   throw Object.assign(new Error("strict filters leave fewer than 6000 code points"),{code:"SOURCE_TEXT_TOO_SHORT"});
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"tr-public-domain-work","macocu-el-valid"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"macocu-tr-low-sample",languageBase:"tr",errorCode:"SOURCE_TEXT_TOO_SHORT"
+ }]);
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"short-cc0-work",languageBase:"en",sourceType:"cc0-repository-file"}
+ ],1,async()=>{
+  throw Object.assign(new Error("approved work is unexpectedly too short"),{code:"SOURCE_TEXT_TOO_SHORT"});
+ }),{code:"SOURCE_TEXT_TOO_SHORT"});
+});
+
+test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
+ const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
+ let attempts=0;
+ const result=await mapSourcesWithConcurrency(sources,1,async()=>{
+  attempts++;
+  throw Object.assign(new Error("all registered Gutenberg mirrors exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ });
+ assert.equal(attempts,1,"the Gutenberg adapter has already tried its bounded rsync/HTTPS/curl routes");
+ assert.deepEqual(result.results,[undefined]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"project-gutenberg-fr-fixture-1",
+  languageBase:"fr",
+  errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"
+ }]);
+});
+
+test("retries one transient source failure and accepts it only after a full successful acquisition",async()=>{
+  const sources=[{sourceId:"source-recovered",languageBase:"da"}];
+  let attempts=0;
+  const events=[];
+  const result=await mapSourcesWithConcurrency(sources,1,async()=>{
+    attempts++;
+    if(attempts===1)throw Object.assign(new Error("temporary TLS outage"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+    return "verified-after-retry";
+  },undefined,{retryDelayMs:0,onRetry:(source,attempt,code)=>events.push({sourceId:source.sourceId,attempt,code})});
+  assert.equal(attempts,2);
+  assert.deepEqual(result.results,["verified-after-retry"]);
+  assert.deepEqual(result.failures,[]);
+  assert.deepEqual(events,[{sourceId:"source-recovered",attempt:1,code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}]);
+});
+
+test("preserves a fatal integrity error while another source is waiting for a retry",async()=>{
+  const sources=[
+    {sourceId:"fatal-integrity",languageBase:"en"},
+    {sourceId:"transient-network",languageBase:"es"},
+  ];
+  const result=mapSourcesWithConcurrency(sources,2,async source=>{
+    if(source.sourceId==="fatal-integrity"){
+      await Promise.resolve();
+      throw Object.assign(new Error("approved source hash mismatch"),{code:"SOURCE_HASH_MISMATCH"});
+    }
+    throw Object.assign(new Error("temporary network outage"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+  },undefined,{retryDelayMs:10000});
+  await assert.rejects(()=>result,{code:"SOURCE_HASH_MISMATCH"});
+});
+test("does not retry permanent 404 responses at the source level",async()=>{
+  let attempts=0;
+  const result=await mapSourcesWithConcurrency([{sourceId:"missing",languageBase:"el"}],1,async()=>{
+    attempts++;
+    throw Object.assign(new Error("not found"),{code:"SOURCE_HTTP_404"});
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts,1);
+  assert.deepEqual(result.failures,[{sourceId:"missing",languageBase:"el",errorCode:"SOURCE_HTTP_404"}]);
+});
+
+test("quarantines exhausted transient 408, 425 and 429 responses per source",async()=>{
+ const sources=[
+  {sourceId:"source-timeout",languageBase:"en"},
+  {sourceId:"source-early-data",languageBase:"es"},
+  {sourceId:"source-rate-limit",languageBase:"fr"},
+  {sourceId:"source-ok",languageBase:"de"},
+ ];
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
+   if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-timeout"),2);
+  assert.equal(attempts.get("source-early-data"),1);
+  assert.equal(attempts.get("source-rate-limit"),1);
+  assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
+ assert.deepEqual(result.failures.map(item=>item.errorCode),["SOURCE_HTTP_408","SOURCE_HTTP_425","SOURCE_HTTP_429"]);
+ assert.deepEqual(result.failures.map(item=>item.sourceId),["source-timeout","source-early-data","source-rate-limit"]);
+});
+
+test("quarantines exhausted network and TLS retry failures without discarding successful sources",async()=>{
+ const sources=[
+  {sourceId:"source-network",languageBase:"en"},
+  {sourceId:"source-tls",languageBase:"es"},
+  {sourceId:"source-success",languageBase:"fr"},
+ ];
+  const attempts=new Map();
+  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+   if(source.sourceId!=="source-success")throw Object.assign(new Error("network retries exhausted"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+   return source.sourceId;
+  },undefined,{retryDelayMs:0});
+  assert.equal(attempts.get("source-network"),2);
+  assert.equal(attempts.get("source-tls"),2);
+  assert.deepEqual(result.results,[undefined,undefined,"source-success"]);
+ assert.deepEqual(result.failures,[
+  {sourceId:"source-network",languageBase:"en",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+  {sourceId:"source-tls",languageBase:"es",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+ ]);
+});
+test("aborts already-running source downloads after a permanent acquisition failure",async()=>{
+ const sources=[
+  {sourceId:"source-fatal",languageBase:"en"},
+  {sourceId:"source-in-flight",languageBase:"es"},
+  {sourceId:"source-not-started",languageBase:"fr"},
+ ];
+ const started=[];
+ let inFlightSignal;
+ const result=mapSourcesWithConcurrency(sources,2,async(source,_index,signal)=>{
+  started.push(source.sourceId);
+  if(source.sourceId==="source-fatal"){
+   await Promise.resolve();
+   throw Object.assign(new Error("source integrity failure"),{code:"SOURCE_HASH_MISMATCH"});
+  }
+  if(source.sourceId==="source-in-flight"){
+   inFlightSignal=signal;
+   return await new Promise((resolve,reject)=>{
+    if(signal.aborted)return reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"}));
+    signal.addEventListener("abort",()=>reject(Object.assign(new Error("cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"})),{once:true});
+   });
+  }
+  return source.sourceId;
+ });
+ await assert.rejects(()=>result,{code:"SOURCE_HASH_MISMATCH"});
+ assert.deepEqual(started,["source-fatal","source-in-flight"]);
+ assert.ok(inFlightSignal,"the in-flight source worker must receive the internal cancellation signal");
+});
+
+test("does not quarantine permanent or non-HTTP source acquisition failures",async()=>{
+ const sources=[
+  {sourceId:"source-a",languageBase:"en"},
+  {sourceId:"source-b",languageBase:"es"},
+ ];
+ await assert.rejects(
+  ()=>mapSourcesWithConcurrency(sources,2,async source=>{
+   if(source.sourceId==="source-b")throw Object.assign(new Error("rights or resource validation failure"),{code:"SOURCE_HTTP_400"});
+   return source.sourceId;
+  }),
+  {code:"SOURCE_HTTP_400"},
+ );
+});
+
+test("rejects unsafe source acquisition concurrency settings",async()=>{
+ for(const concurrency of [0,-1,5,1.5,NaN]){
+  await assert.rejects(
+   ()=>mapSourcesWithConcurrency([{sourceId:"source-a",languageBase:"en"}],concurrency,async()=>true),
+   {code:"INVALID_ARGUMENT"},
+  );
+ }
+});
+
+test("preserves the per-work public-domain license instead of relabeling it CC0",async()=>{
+ const script=await readFile(new URL("../scripts/acquire-train-approved-literature-runtime30.mjs",import.meta.url),"utf8");
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const works=registry.sources.filter(source=>source.sourceType==="cc0-repository-file");
+ assert.ok(works.length>0);
+ assert.ok(works.every(source=>source.workLicense==="Public domain in the United States"&&source.collectionLicense==="CC0-1.0"));
+ assert.match(script,/license:item\.license/u);
+ assert.doesNotMatch(script,/license:"CC0-1\.0",sourceUrl:mcmUrl\(source\)/u);
+});
+
+test("blocks a disallowed redirect before requesting its destination",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect fixture",100,{
+  fetchImpl:async(url,options)=>{
+   calls++;
+   assert.equal(options.redirect,"manual");
+   return {ok:false,status:302,headers:{get:()=> "https://example.invalid/collect"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,1);
+});
+test("follows only explicitly validated HTTPS redirects within the source host allowlist",async()=>{
+ const requested=[];
+ const bytes=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect fixture",100,{
+  fetchImpl:async(url,options)=>{
+   requested.push({url,redirect:options.redirect});
+   if(requested.length===1)return {ok:false,status:302,headers:{get:()=>"/owner/repo/pinned.txt"}};
+   return {ok:true,status:200,url,arrayBuffer:async()=>new TextEncoder().encode("approved text").buffer};
+  },
+  sleepImpl:async()=>{}
+ });
+ assert.equal(new TextDecoder().decode(bytes),"approved text");
+ assert.deepEqual(requested,[
+  {url:"https://raw.githubusercontent.com/owner/repo/file.txt",redirect:"manual"},
+  {url:"https://raw.githubusercontent.com/owner/repo/pinned.txt",redirect:"manual"}
+ ]);
+});
+test("allows only the exact documented Hugging Face AWS CDN redirect host",async()=>{
+ const requested=[];
+ const bytes=await getBytes("https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz","Hugging Face fixture",100,{
+  fetchImpl:async(url,options)=>{
+   requested.push({url,redirect:options.redirect});
+   if(requested.length===1)return {ok:false,status:302,headers:{get:()=>"https://us.aws.cdn.hf.co/xet-bridge-us/fixture/data.csv.gz"}};
+   return {ok:true,status:200,url,arrayBuffer:async()=>new TextEncoder().encode("pinned bytes").buffer};
+  },
+  sleepImpl:async()=>{}
+ });
+ assert.equal(new TextDecoder().decode(bytes),"pinned bytes");
+ assert.deepEqual(requested,[
+  {url:"https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz",redirect:"manual"},
+  {url:"https://us.aws.cdn.hf.co/xet-bridge-us/fixture/data.csv.gz",redirect:"manual"}
+ ]);
+});
+
+test("does not wildcard-allow unlisted Hugging Face CDN subdomains",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://huggingface.co/datasets/fixture/resolve/0123456789abcdef/data.csv.gz","invalid Hugging Face redirect",100,{
+  fetchImpl:async()=>{
+   calls++;
+   return {ok:false,status:302,headers:{get:()=>"https://evil.us.aws.cdn.hf.co/data.csv.gz"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,1);
+});
+
+test("rejects credential-bearing source URLs",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://user:pass@raw.githubusercontent.com/owner/repo/file.txt","credential fixture",100,{
+  fetchImpl:async()=>{calls++;throw new Error("must not request");}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,0);
+});
+
+test("rejects redirect chains beyond five hops before requesting a sixth destination",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect limit fixture",100,{
+  fetchImpl:async(url,options)=>{
+   calls++;
+   assert.equal(options.redirect,"manual");
+   return {ok:false,status:302,headers:{get:()=>"next-"+calls+".txt"}};
+  },
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+ assert.equal(calls,6);
+});
+test("rejects redirects without a Location header without retrying or following them",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","missing location fixture",100,{
+  fetchImpl:async()=>{calls++;return {ok:false,status:301,headers:{get:()=>null}};},
+  sleepImpl:async()=>{}
+ }),{code:"SOURCE_REDIRECT_INVALID"});
+ assert.equal(calls,1);
+});
+
+test("aborts corpus acquisition before any network request when the caller signal is cancelled",async()=>{
+ const controller=new AbortController();
+ controller.abort();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async()=>{calls++;throw new Error("must not request");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,0);
+});
+
+test("propagates caller cancellation during an in-flight corpus request without retrying",async()=>{
+ const controller=new AbortController();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","in-flight cancellation fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async(_url,options)=>{
+    calls++;
+    assert.equal(options.signal.aborted,false);
+    controller.abort();
+    throw Object.assign(new Error("request aborted"),{name:"AbortError"});
+   },
+   sleepImpl:async()=>{throw new Error("cancelled requests must not back off");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});
+
+test("stops scheduling new source downloads when the acquisition pool is cancelled",async()=>{
+ const controller=new AbortController();
+ const sources=[
+  {sourceId:"source-one",languageBase:"en"},
+  {sourceId:"source-two",languageBase:"es"},
+  {sourceId:"source-three",languageBase:"fr"},
+ ];
+ let calls=0;
+ await assert.rejects(
+  ()=>mapSourcesWithConcurrency(sources,1,async source=>{
+   calls++;
+   assert.equal(source.sourceId,"source-one");
+   controller.abort();
+   return source.sourceId;
+  },controller.signal),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});
+
+test("shared source cancellation does not propagate a sibling SOURCE_* failure as this source's own failure",async()=>{
+ const controller=new AbortController();
+ let calls=0;
+ await assert.rejects(
+  ()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","cancelled sibling fixture",100,{
+   signal:controller.signal,
+   fetchImpl:async()=>{
+    calls++;
+    const siblingFailure=Object.assign(new Error("another source had a permanent format failure"),{code:"SOURCE_FORMAT_INVALID"});
+    controller.abort(siblingFailure);
+    throw controller.signal.reason;
+   },
+   sleepImpl:async()=>{throw new Error("cancelled requests must not back off");},
+  }),
+  {code:"SOURCE_ACQUISITION_ABORTED"},
+ );
+ assert.equal(calls,1);
+});

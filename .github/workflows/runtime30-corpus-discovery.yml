@@ -1,0 +1,104 @@
+name: RUNTIME-30 live CC0 corpus discovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "1/scripts/discover-common-voice-cc0-candidates.mjs"
+      - "1/scripts/discover-common-voice-spontaneous-cc0-candidates.mjs"
+      - "1/src/language-catalog.ts"
+      - ".github/workflows/runtime30-corpus-discovery.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime30-live-corpus-discovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Common Voice Scripted Speech 27.0
+            pipeline: scripted
+            script: discover-common-voice-cc0-candidates.mjs
+            output: runtime30-scripted-cc0-candidates.json
+          - label: Common Voice Spontaneous Speech 5.0
+            pipeline: spontaneous
+            script: discover-common-voice-spontaneous-cc0-candidates.mjs
+            output: runtime30-spontaneous-cc0-candidates.json
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Install project dependencies
+        working-directory: 1
+        run: npm install --no-audit --no-fund
+      - name: Build RUNTIME-30
+        working-directory: 1
+        run: npm run build
+      - name: Discover exact-locale CC0 datasets and preserve full public metadata
+        working-directory: 1
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/${{ matrix.output }}
+          SUMMARY_FILE: ${{ runner.temp }}/${{ matrix.pipeline }}-summary.json
+        run: |
+          set -euo pipefail
+          node "scripts/${{ matrix.script }}" --check --output="$CANDIDATE_FILE" > "$SUMMARY_FILE"
+          node --input-type=module - "$CANDIDATE_FILE" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const report = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (report.registryType !== "discovery-candidates-not-training-allowlist") {
+            throw new Error("Discovery output must remain a candidate registry, never the training allowlist.");
+          }
+          if (report.licenseRequired !== "CC0-1.0" || !Array.isArray(report.candidates)) {
+            throw new Error("Discovery output is missing its CC0 policy or candidate array.");
+          }
+          for (const candidate of report.candidates) {
+            if (candidate.licenseAbbreviation !== "CC0-1.0" ||
+                candidate.task !== "ASR" ||
+                typeof candidate.locale !== "string" ||
+                typeof candidate.languageBase !== "string" ||
+                typeof candidate.metadataUrl !== "string" ||
+                typeof candidate.rightsEvidenceUrl !== "string") {
+              throw new Error("Candidate metadata failed the exact-locale/CC0 provenance gate.");
+            }
+          }
+          const locales = new Set(report.candidates.map(item => item.locale));
+          const variants = report.candidates.filter(item => item.locale !== item.languageBase);
+          process.stdout.write(JSON.stringify({
+            release: report.release,
+            candidates: report.candidates.length,
+            exactLocales: locales.size,
+            targetLocales: report.targetLocaleCount,
+            exactVariantLocales: new Set(variants.map(item => item.locale)).size,
+            targetVariantLocales: report.targetVariantLocaleCount,
+            languagesWithMetadata: report.languagesWithVerifiedCatalogMetadata,
+            languagesMissing: report.languagesMissing,
+            acquisitionStatus: report.acquisitionStatus,
+            trainingStatus: report.trainingStatus,
+            note: "Public metadata candidates only; no audio/text download, no allowlist mutation, no model training."
+          }, null, 2) + "\\n");
+          NODE
+          cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload candidate metadata artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-${{ matrix.pipeline }}-cc0-discovery-${{ github.run_id }}
+          path: ${{ runner.temp }}/${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 14

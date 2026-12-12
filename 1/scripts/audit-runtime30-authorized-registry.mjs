@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/**
+ * RUNTIME-30 allowlist integrity gate.
+ * Validates provenance metadata and rejects unverified/unsupported sources before
+ * any acquisition or training command is allowed to consume the registry.
+ * This checks registry metadata; it does not fetch sources or prove rights itself.
+ */
+import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID } from "./external-corpus-policy.mjs";
+
+export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
+  "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
+  "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
+]);
+const AUTHORIZATION_SNAPSHOT = JSON.parse(readFileSync(new URL("../data/external-corpus/runtime30-training-source-authorization-v1.json", import.meta.url), "utf8"));
+const AUTHORIZED_SOURCE_IDS = new Set(AUTHORIZATION_SNAPSHOT.sourceIds);
+const SHA1 = /^[a-f0-9]{40}$/iu;
+const REQUIRED_SOURCE_TEXT = ["sourceId","languageBase","languageName","iso6393","title","author","workLicense","rightsJurisdiction"];
+
+function present(value) { return typeof value === "string" && value.trim().length > 0; }
+
+export function auditRuntime30AuthorizedRegistry(registry) {
+  const errors = [];
+  const warnings = [];
+  if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
+    return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
+  }
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-162" ||
+      registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
+      registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-162" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "e87f58ed8065da598c22908437e72211b952e77a" ||
+      AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
+      AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 162 ||
+      !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 162 ||
+      AUTHORIZED_SOURCE_IDS.size !== 162 ||
+      registry.requiredLanguageCount !== 30 ||
+      registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
+      registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
+      registry.neuralCheckpointCreationAllowed !== true ||
+      registry.neuralCheckpointPublicArtifactsAllowed !== false ||
+      registry.neuralCheckpointRepositoryCommitAllowed !== false ||
+      registry.rawTextPersistenceAllowed !== false || registry.rawTextPrintedAllowed !== false ||
+      registry.rawTextUploadedAllowed !== false || registry.rawTextCommittedAllowed !== false ||
+      registry.productIncorporationAllowed !== false) {
+    errors.push("Registry identity or policy flags do not match the exact private RUNTIME-30 training authorization.");
+  }
+  const ids = new Set();
+  const perLanguage = Object.fromEntries(RUNTIME30_BASE_LANGUAGES.map(code => [code,0]));
+  const locales = new Set();
+  for (const [index, source] of registry.sources.entries()) {
+    const label = "sources[" + index + "]";
+    for (const key of REQUIRED_SOURCE_TEXT) if (!present(source?.[key])) errors.push(label + " missing " + key + ".");
+    if (present(source?.sourceId)) {
+      if (ids.has(source.sourceId)) errors.push(label + " duplicates sourceId " + source.sourceId + ".");
+      ids.add(source.sourceId);
+    }
+    if (!RUNTIME30_BASE_LANGUAGES.includes(source?.languageBase)) errors.push(label + " uses an unregistered base language.");
+    else perLanguage[source.languageBase]++;
+    if (present(source?.locale)) {
+      if (locales.has(source.locale + "|" + source.sourceId)) errors.push(label + " duplicates locale/source identity.");
+      locales.add(source.locale + "|" + source.sourceId);
+      if (!(source.locale === source.languageBase || source.locale.startsWith(source.languageBase + "-") || (source.languageBase === "no" && /^(nb|nn)-/u.test(source.locale)))) {
+        errors.push(label + " locale does not belong to languageBase.");
+      }
+    }
+    if (!present(source?.sourceType)) errors.push(label + " missing sourceType.");
+    try {
+      assertApprovedTestValidationSource(source);
+    } catch (error) {
+      errors.push(label + " failed the canonical source allowlist policy: " + String(error?.code ?? error?.message ?? "SOURCE_NOT_ALLOWLISTED") + ".");
+    }
+    if (source?.sourceType === "common-voice-sentence-collector") {
+      if (source.workLicense !== "CC0-1.0" || source.cc0Verified !== true || source.collectionLicense !== "CC0-1.0") {
+        errors.push(label + " CC0 source lacks individual work/collection verification.");
+      }
+      for (const key of ["sourceRepo","sourceCommit","path","blobSha","licenseProofUrl","sourceProofUrl","sentencePolicyUrl"]) {
+        if (!present(source[key])) errors.push(label + " missing CC0 provenance field " + key + ".");
+      }
+      if (!SHA1.test(source.blobSha ?? "")) errors.push(label + " has an invalid Git blob SHA-1.");
+      if (!Number.isSafeInteger(source.blobSize) || source.blobSize <= 0) errors.push(label + " has an invalid source blob size.");
+    } else if (source?.sourceType === "cc0-repository-file") {
+      // CC0 applies to the collection/packaging, not automatically to the text.
+      if (source.publicDomainVerified !== true || !/^Public domain in /u.test(source.workLicense ?? "") ||
+          source.collectionLicense !== "CC0-1.0" || !present(source.licenseProofUrl)) {
+        errors.push(label + " repository work lacks individual public-domain evidence.");
+      }
+      for (const key of ["sourceRepo","sourceCommit","path","rightsJurisdiction"]) {
+        if (!present(source[key])) errors.push(label + " missing repository provenance field " + key + ".");
+      }
+      if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
+        errors.push(label + " has an invalid manifest word count.");
+      }
+    } else if (source?.sourceType === "project-gutenberg") {
+      if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
+          !present(source.sourceUrl) || !Number.isInteger(source.authorDeathYear)) {
+        errors.push(label + " public-domain work lacks item-specific rights, source or author evidence.");
+      }
+    } else if (source?.sourceType === "commons-public-domain-scan") {
+      if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
+          !present(source.sourceUrl) || !present(source.authorProofUrl) || !present(source.lawProofUrl) ||
+          !Number.isInteger(source.authorDeathYear)) {
+        errors.push(label + " public-domain scan lacks item-specific rights/provenance evidence.");
+      }
+    } else if (source?.sourceType === "macocu-parallel-sentence-tsv") {
+      if (source.workLicense !== "CC0-1.0" || source.collectionLicense !== "CC0-1.0" ||
+          source.cc0Verified !== true || source.rightsJurisdiction !== "Worldwide" ||
+          !present(source.sourceRepo) || !present(source.sourceCommit) || !present(source.path) ||
+          !present(source.sourceUrl) || !present(source.licenseProofUrl) ||
+          source.licenseProofUrl !== source.sourceProofUrl || source.licenseProofUrl !== source.rightsProofUrl ||
+          !/^[a-f0-9]{32}$/u.test(source.expectedMd5 ?? "") ||
+          !Number.isSafeInteger(source.expectedEntries) || source.expectedEntries < 100_000 ||
+          !Number.isSafeInteger(source.maxCompressedBytes) || source.maxCompressedBytes < 100_000_000 ||
+          !Number.isSafeInteger(source.maxUncompressedBytes) || source.maxUncompressedBytes < source.maxCompressedBytes ||
+          source.minimumBicleanerAiScore !== 0.85 ||
+          source.bifixerRankingPolicy !== "positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability" ||
+          source.minimumBleualignScore !== 0.70 || source.maximumRecordsPerDomain !== 20 ||
+          !/sentence-level TSV/iu.test(source.sourceScope ?? "")) {
+        errors.push(label + " MaCoCu source lacks pinned CC0 provenance, checksum, bounded stream limits or strict privacy/quality scope.");
+      }
+    } else {
+      errors.push(label + " uses an unsupported sourceType.");
+    }
+    for (const [key,value] of Object.entries(source ?? {})) {
+      if (/^(text|rawText|content|corpusText|excerpt)$/iu.test(key) && typeof value === "string" && value.length > 0) {
+        errors.push(label + " contains raw corpus text in the public registry.");
+      }
+    }
+  }
+  const unexpectedSourceIds = [...ids].filter(id => !AUTHORIZED_SOURCE_IDS.has(id));
+  const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
+  if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
+      unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
+    errors.push("Registry source IDs do not exactly match the 162-item owner authorization snapshot (unexpected=" +
+      unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
+  }
+  const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
+  if (missingLanguages.length) errors.push("No authorized source registered for: " + missingLanguages.join(", ") + ".");
+  if (registry.sources.length === 0) errors.push("Allowlist is empty.");
+  const languagesBelowFourSources = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] > 0 && perLanguage[code] < 4);
+  if (languagesBelowFourSources.length) warnings.push("Low registered-source count (<4; not a quality score) for: " + languagesBelowFourSources.map(code => code + "=" + perLanguage[code]).join(", ") + ". Prioritize independently licensed corpus acquisition for these languages.");
+  const sourceCount = registry.sources.length;
+  const languageCount = RUNTIME30_BASE_LANGUAGES.length - missingLanguages.length;
+  return Object.freeze({
+    valid:errors.length === 0,
+    errors:Object.freeze(errors),
+    warnings:Object.freeze(warnings),
+    sourceCount,
+    languageCount,
+    missingLanguages:Object.freeze(missingLanguages),
+    languagesBelowFourSources:Object.freeze(languagesBelowFourSources),
+    perLanguage:Object.freeze(perLanguage),
+  });
+}
+
+async function main() {
+  const registryPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data/external-corpus/authorized-literature-sources-v1.json");
+  const registry = JSON.parse(await readFile(registryPath, "utf8"));
+  const report = auditRuntime30AuthorizedRegistry(registry);
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+  if (!report.valid) process.exitCode = 1;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(error => { process.stderr.write(String(error?.stack ?? error) + "\n"); process.exitCode = 1; });
+}
