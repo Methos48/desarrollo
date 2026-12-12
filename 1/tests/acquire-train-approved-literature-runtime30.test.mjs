@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -2344,6 +2344,23 @@ test("MCM Turkish story extractor returns one exact H2 body and excludes sibling
  assert.equal(selected.includes("Falaka"),false);
  assert.throws(()=>extractRuntime30McmStorySegment(markdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
  assert.throws(()=>extractRuntime30McmStorySegment(markdown+"\n## Pembe İncili Kaftan\n"+"Q".repeat(700),"Pembe İncili Kaftan"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
+});
+
+test("MCM acquisition segments the original Markdown before generic heading normalization",()=>{
+ const rawMarkdown=[
+  "---","title: Seçme Hikâyeler","language: tr","---",
+  "## Kaşağı","K".repeat(700),
+  "## Pembe İncili Kaftan","P".repeat(800),
+  "## Falaka","F".repeat(700),
+  "## Başını Vermeyen Şehit","S".repeat(700)
+ ].join("\n");
+ const selected=normalizeRuntime30McmSourceText(rawMarkdown,"Pembe İncili Kaftan");
+ assert.equal(selected,"P".repeat(800));
+ assert.equal(selected.includes("Kaşağı"),false);
+ assert.equal(selected.includes("Falaka"),false);
+ assert.equal(selected.includes("Başını Vermeyen Şehit"),false);
+ assert.throws(()=>normalizeRuntime30McmSourceText(rawMarkdown,"Missing story"),{code:"SOURCE_SEGMENT_HEADING_INVALID"});
+ assert.equal(normalizeRuntime30McmSourceText(rawMarkdown,undefined).includes("## Pembe İncili Kaftan"),false);
 });
 
 test("MCM Turkish story source versions bind the exact segment title, while non-segment source versions remain stable",()=>{
