@@ -2862,6 +2862,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralFullCorpusRebuild:report.neuralFullCorpusRebuild,
   neuralTrainingCheckpointResumed:report.neuralTrainingCheckpointResumed,
   neuralBaselinePreservedForEvaluation:report.neuralBaselinePreservedForEvaluation,
+  neuralBaselineEvaluationKind:report.neuralBaselineEvaluationKind,
   neuralBaselineSourceCount:report.neuralBaselineSourceCount,
   neuralIncrementalUpdateScope:report.neuralIncrementalUpdateScope,
   neuralReplayedSourceCount:report.neuralReplayedSourceCount,
