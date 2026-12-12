@@ -564,7 +564,7 @@ test("v5 position gates learn token-position interactions and order-sensitive pr
   const positionRows=Array.from({length:checkpoint.contextWindowSize},(_,index)=>
     checkpoint.positionEmbeddings.slice(index*checkpoint.embeddingSize,(index+1)*checkpoint.embeddingSize));
   assert.equal(checkpoint.schema,"runtime30-position-gated-char-context-v5");
-  assert.equal(checkpoint.modelVersion,"0.7.0");
+  assert.equal(checkpoint.modelVersion,"0.7.1");
   assert.equal(positionRows.length,8);
   assert.ok(positionRows.every(row=>row.length===checkpoint.embeddingSize));
   assert.ok(positionRows.every(row=>row.every(Number.isFinite)));

@@ -22,7 +22,7 @@ import type {
  */
 export const RUNTIME30_NEURAL_LEGACY_SCHEMA_V4 = "runtime30-position-aware-char-context-v4";
 export const RUNTIME30_NEURAL_SCHEMA = "runtime30-position-gated-char-context-v5";
-export const RUNTIME30_NEURAL_VERSION = "0.7.0";
+export const RUNTIME30_NEURAL_VERSION = "0.7.1";
 export const RUNTIME30_NEURAL_CONTEXT_WINDOW = 8;
 export type Runtime30NeuralCheckpointSchema =
   | typeof RUNTIME30_NEURAL_LEGACY_SCHEMA_V4
