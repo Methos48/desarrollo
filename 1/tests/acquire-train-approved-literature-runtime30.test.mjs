@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,fetchRuntime30PinnedMcmFile,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -119,6 +119,28 @@ test("Indonesian WIPO Lex success still requires Article 58 and the author-death
  assert.equal(result.proofProvider,"wipo-lex");
  assert.equal(result.proofFallbackReason,null);
  assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
+});
+
+test("Sair rempah-rempah requires pinned origin-country PD status, the author death year and Article 58",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-id-sair-rempah-rempah-1918");
+ assert.ok(source);
+ const rights=[
+  "File:Sair rempah rempah.pdf",
+  "Description Sair rempah rempah.pdf",
+  "Short title Sair rempah-rempah",
+  "Date 1918",
+  "Author Marco Kartodikromo",
+  "Public domain",
+  "This work is in the public domain in its country of origin and other countries and areas where the copyright term is the author's life plus 70 years or fewer."
+ ].join(" ");
+ const author="Marco Kartodikromo Date of birth 1890 Date of death 18 March 1932 Country of citizenship Indonesia";
+ const law="Law No. 28 of 2014 Article 58: books and all other written works are protected during the author's life and for 70 years after death, commencing on 1 January of the following year.";
+ const proof=verifyRuntime30IndonesianRightsEvidence(source,rights,author,law,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"2003-01-01");
+ assert.equal(proof.rightsBasis,"commons-origin-country-life-plus-70-and-article-58");
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author,law,{currentYear:2002}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence({...source,publicDomainProofBasis:null},rights,author,law,{currentYear:2026}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author.replace("1932","1933"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
 test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
@@ -1540,13 +1562,22 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,164);
+ assert.equal(registry.sources.length,165);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":104,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":2,"macocu-parallel-sentence-tsv":3});
+ assert.deepEqual(types,{"cc0-repository-file":104,"common-voice-sentence-collector":31,"project-gutenberg":24,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,24);
- assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,2);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
+ const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
+ assert.ok(historicIndonesianPoetryScan);
+ assert.equal(assertApprovedTestValidationSource(historicIndonesianPoetryScan),true);
+ assert.deepEqual(historicIndonesianPoetryScan.pdfPageRange,{from:10,to:54});
+ assert.equal(historicIndonesianPoetryScan.ocrLanguage,"ind");
+ assert.equal(historicIndonesianPoetryScan.expectedFileSha1,null);
+ assert.equal(historicIndonesianPoetryScan.expectedFileBytes,null);
+ assert.equal(historicIndonesianPoetryScan.publicDomainProofBasis,"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58");
+ assert.match(historicIndonesianPoetryScan.sourceVariety,/Historical Low Malay/iu);
  const newIndonesianScan=registry.sources.find(source=>source.sourceId==="commons-id-azab-dan-sengsara-1936");
  assert.ok(newIndonesianScan);
  assert.equal(assertApprovedTestValidationSource(newIndonesianScan),true);
