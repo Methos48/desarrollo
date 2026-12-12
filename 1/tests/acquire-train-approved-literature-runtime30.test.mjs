@@ -2133,6 +2133,39 @@ test("does not repeat the complete Project Gutenberg mirror chain after transpor
  }]);
 });
 
+test("allows one additional transient retry only for pinned MaCoCu archives",async()=>{
+ const source={sourceId:"macocu-retry-fixture",languageBase:"zh",sourceType:"macocu-parallel-sentence-tsv"};
+ let attempts=0;
+ const retryEvents=[];
+ const result=await mapSourcesWithConcurrency([source],1,async()=>{
+  attempts++;
+  if(attempts<3)throw Object.assign(new Error("temporary archive transport failure"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+  return "checksum-verified-after-retry";
+ },undefined,{
+  maxSourceRetries:1,
+  maxMacocuSourceRetries:2,
+  retryDelayMs:0,
+  onRetry:(item,retryAttempt,errorCode)=>retryEvents.push({sourceId:item.sourceId,retryAttempt,errorCode})
+ });
+ assert.equal(attempts,3);
+ assert.deepEqual(result.results,["checksum-verified-after-retry"]);
+ assert.deepEqual(result.failures,[]);
+ assert.deepEqual(retryEvents,[
+  {sourceId:source.sourceId,retryAttempt:1,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
+  {sourceId:source.sourceId,retryAttempt:2,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}
+ ]);
+ const nonMacocu={sourceId:"ordinary-source",languageBase:"zh",sourceType:"cc0-repository-file"};
+ let ordinaryAttempts=0;
+ const ordinary=await mapSourcesWithConcurrency([nonMacocu],1,async()=>{
+  ordinaryAttempts++;
+  throw Object.assign(new Error("temporary transport failure"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+ },undefined,{maxSourceRetries:1,maxMacocuSourceRetries:2,retryDelayMs:0});
+ assert.equal(ordinaryAttempts,2,"non-MaCoCu sources retain one source-level retry");
+ assert.equal(ordinary.failures.length,1);
+ assert.throws(()=>mapSourcesWithConcurrency([source],1,async()=>source,undefined,{maxMacocuSourceRetries:3}),
+  {code:"INVALID_ARGUMENT"});
+});
+
 test("retries one transient source failure and accepts it only after a full successful acquisition",async()=>{
   const sources=[{sourceId:"source-recovered",languageBase:"da"}];
   let attempts=0;

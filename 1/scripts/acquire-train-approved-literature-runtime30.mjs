@@ -337,17 +337,20 @@ function waitForRuntime30SourceRetry(milliseconds,signal){
 }
 
 /** Run independent source acquisitions with a bounded worker pool.
- * Exhausted transient network/408/5xx and Indonesian OCR timeouts get one
- * source-level retry after their transport-level retries. Permanent rights,
- * hash, language, format, 404/410 and other integrity errors are never retried.
- * All sources retain the same bounded concurrency and shared cancellation signal. */
+ * Exhausted transient network/408/5xx and Indonesian OCR timeouts get a bounded
+ * source-level retry after their transport-level retries. MaCoCu may use one
+ * additional retry because its large pinned archives have previously exhausted
+ * transport retries; permanent rights, hash, language, format and 404/410 errors
+ * are never retried. All sources retain the same concurrency and abort signal. */
 export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal,retryOptions={}){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
   fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
  }
  const maxSourceRetries=retryOptions.maxSourceRetries??1;
+ const maxMacocuSourceRetries=retryOptions.maxMacocuSourceRetries??maxSourceRetries;
  const retryDelayMs=retryOptions.retryDelayMs??1500;
  if(!Number.isInteger(maxSourceRetries)||maxSourceRetries<0||maxSourceRetries>2||
+    !Number.isInteger(maxMacocuSourceRetries)||maxMacocuSourceRetries<0||maxMacocuSourceRetries>2||
     !Number.isInteger(retryDelayMs)||retryDelayMs<0||retryDelayMs>30000||
     (retryOptions.onRetry!==undefined&&typeof retryOptions.onRetry!=="function")){
   fail("Source-level retry options are outside the bounded acquisition policy.","INVALID_ARGUMENT");
@@ -395,7 +398,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      // per unavailable title in the observed runner logs without recovering a title.
      // Keep the bounded internal failover, then quarantine this title and continue.
      const sourceLevelRetryAllowed=source.sourceType!=="project-gutenberg";
-     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceLevelRetryAllowed&&sourceRetries<maxSourceRetries){
+     const sourceRetryLimit=source.sourceType==="macocu-parallel-sentence-tsv"
+      ?maxMacocuSourceRetries:maxSourceRetries;
+     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceLevelRetryAllowed&&sourceRetries<sourceRetryLimit){
       sourceRetries++;
       try{retryOptions.onRetry?.(source,sourceRetries,code);}catch{/* Observers cannot change acquisition outcome. */}
       const retryWaitCompleted=await waitForRuntime30SourceRetry(retryDelayMs,controller.signal);
@@ -1919,7 +1924,8 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
   }
   },deps.signal,{
    maxSourceRetries:1,
-  retryDelayMs:1500,
+  maxMacocuSourceRetries:2,
+  retryDelayMs:2000,
   onRetry:(source,retryAttempt,errorCode)=>deps.onProgress?.(Object.freeze({
    event:"source-acquisition-retrying",sourceId:source.sourceId,languageBase:source.languageBase,
    retryAttempt,errorCode
