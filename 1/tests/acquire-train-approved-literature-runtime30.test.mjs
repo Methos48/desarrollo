@@ -2133,13 +2133,13 @@ test("does not repeat the complete Project Gutenberg mirror chain after transpor
  }]);
 });
 
-test("allows one additional transient retry only for pinned MaCoCu archives",async()=>{
+test("allows two additional HTTP 429 retries only for pinned MaCoCu archives",async()=>{
  const source={sourceId:"macocu-retry-fixture",languageBase:"zh",sourceType:"macocu-parallel-sentence-tsv"};
  let attempts=0;
  const retryEvents=[];
  const result=await mapSourcesWithConcurrency([source],1,async()=>{
   attempts++;
-  if(attempts<3)throw Object.assign(new Error("temporary archive transport failure"),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
+  if(attempts<3)throw Object.assign(new Error("temporary archive rate limit"),{code:"SOURCE_HTTP_429"});
   return "checksum-verified-after-retry";
  },undefined,{
   maxSourceRetries:1,
@@ -2151,8 +2151,8 @@ test("allows one additional transient retry only for pinned MaCoCu archives",asy
  assert.deepEqual(result.results,["checksum-verified-after-retry"]);
  assert.deepEqual(result.failures,[]);
  assert.deepEqual(retryEvents,[
-  {sourceId:source.sourceId,retryAttempt:1,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
-  {sourceId:source.sourceId,retryAttempt:2,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"}
+  {sourceId:source.sourceId,retryAttempt:1,errorCode:"SOURCE_HTTP_429"},
+  {sourceId:source.sourceId,retryAttempt:2,errorCode:"SOURCE_HTTP_429"}
  ]);
  const nonMacocu={sourceId:"ordinary-source",languageBase:"zh",sourceType:"cc0-repository-file"};
  let ordinaryAttempts=0;
@@ -2205,26 +2205,35 @@ test("does not retry permanent 404 responses at the source level",async()=>{
   assert.deepEqual(result.failures,[{sourceId:"missing",languageBase:"el",errorCode:"SOURCE_HTTP_404"}]);
 });
 
-test("quarantines exhausted transient 408, 425 and 429 responses per source",async()=>{
+test("retries exhausted transient 408, 425 and 429 responses once before quarantining",async()=>{
  const sources=[
   {sourceId:"source-timeout",languageBase:"en"},
   {sourceId:"source-early-data",languageBase:"es"},
   {sourceId:"source-rate-limit",languageBase:"fr"},
   {sourceId:"source-ok",languageBase:"de"},
  ];
-  const attempts=new Map();
-  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-   attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
-   const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
-   if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
-   return source.sourceId;
-  },undefined,{retryDelayMs:0});
-  assert.equal(attempts.get("source-timeout"),2);
-  assert.equal(attempts.get("source-early-data"),1);
-  assert.equal(attempts.get("source-rate-limit"),1);
-  assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
+ const attempts=new Map();
+ const retryEvents=[];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  attempts.set(source.sourceId,(attempts.get(source.sourceId)??0)+1);
+  const status={"source-timeout":408,"source-early-data":425,"source-rate-limit":429}[source.sourceId];
+  if(status)throw Object.assign(new Error("transient upstream response"),{code:"SOURCE_HTTP_"+status});
+  return source.sourceId;
+ },undefined,{
+  retryDelayMs:0,
+  onRetry:(source,retryAttempt,errorCode)=>retryEvents.push({sourceId:source.sourceId,retryAttempt,errorCode})
+ });
+ assert.equal(attempts.get("source-timeout"),2);
+ assert.equal(attempts.get("source-early-data"),2);
+ assert.equal(attempts.get("source-rate-limit"),2);
+ assert.deepEqual(result.results,[undefined,undefined,undefined,"source-ok"]);
  assert.deepEqual(result.failures.map(item=>item.errorCode),["SOURCE_HTTP_408","SOURCE_HTTP_425","SOURCE_HTTP_429"]);
  assert.deepEqual(result.failures.map(item=>item.sourceId),["source-timeout","source-early-data","source-rate-limit"]);
+ assert.deepEqual(retryEvents,[
+  {sourceId:"source-timeout",retryAttempt:1,errorCode:"SOURCE_HTTP_408"},
+  {sourceId:"source-early-data",retryAttempt:1,errorCode:"SOURCE_HTTP_425"},
+  {sourceId:"source-rate-limit",retryAttempt:1,errorCode:"SOURCE_HTTP_429"}
+ ]);
 });
 
 test("quarantines exhausted network and TLS retry failures without discarding successful sources",async()=>{

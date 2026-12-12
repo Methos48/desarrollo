@@ -391,7 +391,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&
       source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
-      /^SOURCE_HTTP_(?:408|5[0-9]{2})$/u.test(code);
+      /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
      // official HTTPS mirrors and the bounded curl fallback inside its adapter.
      // Replaying that entire transport chain at source level duplicated 2-4 minutes
