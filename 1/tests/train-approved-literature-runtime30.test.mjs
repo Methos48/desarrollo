@@ -222,7 +222,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,154);
+ assert.equal(priorRegistry.length,156);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));

@@ -1463,6 +1463,17 @@ export function normalizeRuntime30McmSourceText(markdown,segmentTitle){
   ?extractRuntime30McmStorySegment(markdown,segmentTitle)
   :stripMarkdownFrontmatter(markdown);
 }
+export function assertRuntime30McmSegmentCodePoints(source,normalizedText){
+ const expected=source?.expectedSegmentCodePoints;
+ if(!Number.isSafeInteger(expected)||expected<1||typeof normalizedText!=="string"){
+  fail("MCM segment validation requires a positive pinned code-point count and normalized text.","SOURCE_SEGMENT_LENGTH_INVALID");
+ }
+ const actual=[...normalizedText].length;
+ if(actual!==expected){
+  fail("MCM story segment code-point count differs from the exact authorized section.","SOURCE_SEGMENT_LENGTH_MISMATCH");
+ }
+ return actual;
+}
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
@@ -1476,6 +1487,8 @@ async function acquireCc0(source,proof,deps){
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==manifestTitle||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
  const text=normalizeRuntime30McmSourceText(fileText,source.segmentTitle);
+ const segmentCodePoints=source.expectedSegmentCodePoints===undefined
+  ?null:assertRuntime30McmSegmentCodePoints(source,text);
  const rawSha256=hash(file.bytes);
  return {
   text,rawSha256,textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
@@ -1487,7 +1500,7 @@ async function acquireCc0(source,proof,deps){
   sourceEbookId:source.ebookId??null,
   sourceBlobSha1:source.blobSha??null,
   sourceBlobSha256:source.blobSha256??null,
-  segmentTitle:source.segmentTitle??null,ocr:null
+  segmentTitle:source.segmentTitle??null,segmentCodePoints,ocr:null
  };
 }
 // Expose the pinned MCM acquisition boundary so source provenance is tested end-to-end.

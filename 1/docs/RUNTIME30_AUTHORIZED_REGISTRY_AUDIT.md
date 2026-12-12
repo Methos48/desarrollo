@@ -174,3 +174,8 @@ Se incorporan *Falaka* y *Diyet* como secciones H2 independientes del archivo MC
 Evidencias: [Marmara Üniversitesi, bibliografía de *Falaka*](https://openaccess.marmara.edu.tr/server/api/core/bitstreams/5df837f6-2f35-448f-a086-db415c31b2f5/content#page=27) y [Türk Dil Kurumu, referencia de *Diyet*](https://www.tdk.gov.tr/wp-content/uploads/2018/08/11_%C3%82dem-CEYHAN-_-De%C4%9Ferler-E%C4%9Fitimi-Y%C3%B6n%C3%BCnden-%C3%96mer-Seyfeddin%E2%80%99in-Birka%C3%A7-Hik%C3%A2yesi-1.pdf#page=10). Ambas obras son de Ömer Seyfettin (fallecido en 1920).
 
 El registro y snapshot pasan de 165 a **167 source IDs**; los archivos MCM de 104 a **106**; el inventario turco de 5 a **7**. La autorización no acredita adquisición ni aprendizaje. MaCoCu turco conserva todos los filtros y no se cuenta cuando no produce filas elegibles.
+
+
+## Longitud normalizada estricta de los nuevos relatos — 2026-12-12
+
+Las secciones H2 nuevas quedan fijadas a longitudes Unicode después de aplicar exactamente `stripMarkdownFrontmatter` al texto extraído: `Falaka` = **11.546 puntos de código**; `Diyet` = **17.609 puntos de código**. El adquiridor compara la longitud calculada de la sección ya normalizada con el valor autorizado antes de escribir el ledger. Un desajuste detiene la fuente con `SOURCE_SEGMENT_LENGTH_MISMATCH`; un conteo ausente o inválido se rechaza. La longitud se registra como `segmentCodePoints` para poder auditar el segmento realmente utilizado. Esto detecta truncamientos o mezclas, pero no equivale a una métrica de aprendizaje.

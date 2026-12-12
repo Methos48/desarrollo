@@ -21,13 +21,13 @@ const MCM_TURKISH_STORY_SEGMENTS = new Map([
     title:"Diyet",repositoryBookTitle:"Seçme Hikâyeler",author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
     path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
     firstPublication:"Yeni Mecmua, volume 2, issue 27, 10 January 1918, pages 16–19",firstPublicationDate:"1918-01-10",
-    publicationProofUrl:"https://www.tdk.gov.tr/wp-content/uploads/2018/08/11_%C3%82dem-CEYHAN-_-De%C4%9Ferler-E%C4%9Fitimi-Y%C3%B6n%C3%BCnden-%C3%96mer-Seyfeddin%E2%80%99in-Birka%C3%A7-Hik%C3%A2yesi-1.pdf#page=10",authorDeathYear:1920
+    publicationProofUrl:"https://www.tdk.gov.tr/wp-content/uploads/2018/08/11_%C3%82dem-CEYHAN-_-De%C4%9Ferler-E%C4%9Fitimi-Y%C3%B6n%C3%BCnden-%C3%96mer-Seyfeddin%E2%80%99in-Birka%C3%A7-Hik%C3%A2yesi-1.pdf#page=10",authorDeathYear:1920,expectedSegmentCodePoints:17609
   })],
   ["mcm-tr-story-falaka-1917",Object.freeze({
     title:"Falaka",repositoryBookTitle:"Seçme Hikâyeler",author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
     path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
     firstPublication:"Yeni Mecmua, volume 1, issue 2, 19 July 1917, page 38",firstPublicationDate:"1917-07-19",
-    publicationProofUrl:"https://openaccess.marmara.edu.tr/server/api/core/bitstreams/5df837f6-2f35-448f-a086-db415c31b2f5/content#page=27",authorDeathYear:1920
+    publicationProofUrl:"https://openaccess.marmara.edu.tr/server/api/core/bitstreams/5df837f6-2f35-448f-a086-db415c31b2f5/content#page=27",authorDeathYear:1920,expectedSegmentCodePoints:11546
   })],
   ["mcm-tr-story-pembe-incili-kaftan-1917",Object.freeze({
     title:"Pembe İncili Kaftan",repositoryBookTitle:"Seçme Hikâyeler",
@@ -357,7 +357,8 @@ export function assertApprovedTestValidationSource(source) {
           source.firstPublication !== story.firstPublication ||
           source.firstPublicationDate !== story.firstPublicationDate ||
           source.publicationProofUrl !== story.publicationProofUrl ||
-          source.authorDeathYear !== story.authorDeathYear) {
+          source.authorDeathYear !== story.authorDeathYear ||
+          source.expectedSegmentCodePoints !== story.expectedSegmentCodePoints) {
         rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Turkish MCM story segment lacks its exact section, independent first-publication record or author-term metadata.");
       }
     }
