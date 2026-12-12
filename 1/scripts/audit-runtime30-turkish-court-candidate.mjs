@@ -333,11 +333,19 @@ async function main() {
 }
 if (process.argv[1] && import.meta.url === "file://" + path.resolve(process.argv[1])) {
   main().catch(error => {
+    const message = String(error?.message ?? "Candidate audit failed.");
+    let aggregate = null;
+    const marker = "Aggregate=";
+    const offset = message.indexOf(marker);
+    if (offset >= 0) {
+      try { aggregate = JSON.parse(message.slice(offset + marker.length)); } catch {}
+    }
     process.stderr.write(JSON.stringify({
       candidateStatus:"audit-failed",
       code:String(error?.code ?? "UNKNOWN"),
-      message:String(error?.message ?? "Candidate audit failed.").slice(0,500)
-    }) + "\n");
+      message:message.slice(0,240),
+      aggregate
+    }) + "\\n");
     process.exitCode = 1;
   });
 }
