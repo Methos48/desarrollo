@@ -63,6 +63,26 @@ test("training does not treat out-of-script letters as valid output classes",()=
   );
   assert.equal(trained.outputBias[latinToken],baseline.outputBias[latinToken]);
   assert.ok(trained.training.parameterUpdateSummary.changedParameterCount>0);
+
+  const allowedPredictionTokens=new Set(resolveRuntime30NeuralOutputTokenIndices(trained.vocabulary,"ar")
+    .map(index=>trained.vocabulary[index]==="<unk>"?"�":trained.vocabulary[index]??"�"));
+  const knownForeignContext=predictRuntime30NextCodePoint(trained,"العربية basic",32,"ar");
+  const unseenForeignContext=predictRuntime30NextCodePoint(trained,"العربية qqqqq",32,"ar");
+  assert.ok(knownForeignContext.every(item=>allowedPredictionTokens.has(item.codePoint)));
+  assert.deepEqual(knownForeignContext,unseenForeignContext,
+    "out-of-script context letters must use the same unknown-token path as training");
+
+  const holdoutA=[{sourceId:"holdout-ar-known-foreign",languageTag:"ar",text:"العربية basic"}];
+  const holdoutB=[{sourceId:"holdout-ar-unseen-foreign",languageTag:"ar",text:"العربية qqqqq"}];
+  const beforeA=evaluateRuntime30NeuralModel(trained,holdoutA,{
+    authorizedEvaluationSourceIds:new Set(holdoutA.map(item=>item.sourceId)),requireDisjointSources:true
+  });
+  const beforeB=evaluateRuntime30NeuralModel(trained,holdoutB,{
+    authorizedEvaluationSourceIds:new Set(holdoutB.map(item=>item.sourceId)),requireDisjointSources:true
+  });
+  assert.equal(beforeA.meanNegativeLogLikelihood,beforeB.meanNegativeLogLikelihood,
+    "holdout context must apply the same script mask as training and live inference");
+  assert.equal(beforeA.nextCodePointTop1Accuracy,beforeB.nextCodePointTop1Accuracy);
 });
 const docs = [
   { sourceId: "source-en", languageTag: "en", text: "the cat sat on the mat. the cat ran." },

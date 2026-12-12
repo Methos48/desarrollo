@@ -728,10 +728,18 @@ function predictRuntime30NextCodePointValidated(
     languageIndex = checkpoint.languageTags.findIndex(tag => tag.split("-")[0]?.toLowerCase() === requestedBase);
   }
   if (languageIndex < 0) throw new Error("Neural checkpoint has no parameters for language " + selectedLanguage + ".");
-  const inputs = points.slice(-checkpoint.contextWindowSize)
-    .map(point => vocabularyIndex.get(point) ?? checkpoint.vocabulary.length - 1);
-  const contextScale = 1 / inputs.length;
   const { vocabulary, embeddingSize } = checkpoint;
+  const outputTokenIndices=resolveRuntime30NeuralOutputTokenIndices(
+    vocabulary,selectedLanguage??checkpoint.languageTags[0]??""
+  );
+  const outputTokenSet=new Set(outputTokenIndices);
+  // Match training: known-language letters from another script remain usable
+  // as text context only through the explicit unknown-token representation.
+  const inputs=points.slice(-checkpoint.contextWindowSize).map(point=>{
+    const token=vocabularyIndex.get(point);
+    return token!==undefined&&outputTokenSet.has(token)?token:checkpoint.vocabulary.length-1;
+  });
+  const contextScale = 1 / inputs.length;
   const hidden = new Float64Array(embeddingSize);
   const languageOffset = languageIndex * embeddingSize;
   for (let d = 0; d < embeddingSize; d++) {
@@ -748,7 +756,6 @@ function predictRuntime30NextCodePointValidated(
     }
     hidden[d] = Math.tanh(activation);
   }
-  const outputTokenIndices=resolveRuntime30NeuralOutputTokenIndices(vocabulary,selectedLanguage??checkpoint.languageTags[0]??"");
   const logits=new Float64Array(outputTokenIndices.length);
   let maxLogit=Number.NEGATIVE_INFINITY;
   for(let candidate=0;candidate<outputTokenIndices.length;candidate++){
@@ -1372,9 +1379,11 @@ export function evaluateRuntime30NeuralModel(
         let activation=checkpoint.languageEmbeddings[languageOffset+dimension]??0;
         for(let contextIndex=0;contextIndex<contextLength;contextIndex++){
           const point=points[contextStart+contextIndex]??"";
-          const input=sharedVocabulary
-            ?(evaluationVocabularyIndex.has(point)?(vocabulary.get(point)??unknownIndex):unknownIndex)
-            :(vocabulary.get(point)??unknownIndex);
+          const evaluationInputIndex=evaluationVocabularyIndex.get(point);
+          const input=evaluationInputIndex!==undefined&&
+            (outputTokenPositions[evaluationInputIndex]??-1)>=0
+              ?(vocabulary.get(point)??unknownIndex)
+              :unknownIndex;
           const distance=contextLength-1-contextIndex;
           activation+=combineRuntime30TokenAndPositionEmbedding(
             checkpoint.schema,
