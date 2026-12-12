@@ -1108,6 +1108,46 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(resumed.recordsUsedForTraining,result.recordsUsedForTraining);
  assert.equal(resumed.neuralLanguagesTrained,30);
 
+ // A forced neural-only retrain must initialize fresh neural weights while
+ // retaining the previous checkpoint solely for independent pre/post scoring.
+ const neuralOnlyOutput=path.join(root,"runtime30-forced-neural-only-retrain.json");
+ const neuralOnlyProgress=[];
+ const neuralOnly=await trainApprovedLiteratureRuntime30({
+  outputPath:neuralOnlyOutput,
+  reportPath:neuralOnlyOutput.slice(0,-5)+".report.json",
+  resumeCheckpointBundlePath:resumedBundlePath,
+  maxCodePoints:12000,
+  overwrite:false,
+  forceNeuralRetrain:true
+ },{
+  validateImpl:fakeValidation,
+  onProgress:event=>neuralOnlyProgress.push(event)
+ });
+ assert.equal(neuralOnly.status,"trained-and-runtime-verified");
+ assert.deepEqual(neuralOnly.engineTrainingExecuted,{statistical:false,neural:true,specialist:false});
+ assert.equal(neuralOnly.neuralFullCorpusRebuild,true);
+ assert.equal(neuralOnly.neuralReplayCompatibleBaseline,false);
+ assert.equal(neuralOnly.neuralTrainingCheckpointResumed,false);
+ assert.equal(neuralOnly.neuralBaselinePreservedForEvaluation,true);
+ assert.equal(neuralOnly.neuralTrainingMode,"full-neural-rebuild-from-approved-sources");
+ assert.equal(neuralOnly.neuralTrainingExamplesReplayedThisCycle,0);
+ assert.ok(neuralOnly.neuralTrainingExamplesAddedThisCycle>0);
+ const neuralInvalidated=neuralOnlyProgress.find(event=>event.event==="neural-checkpoint-invalidated-for-neural-retrain");
+ assert.ok(neuralInvalidated,"neural-only retrain must separate training weights from the evaluation baseline");
+ assert.equal(neuralInvalidated.scope,"neural-only");
+ assert.equal(neuralInvalidated.baselinePreservedForEvaluation,true);
+ assert.equal(neuralInvalidated.trainingWeightsResumed,false);
+ const neuralOnlyStarted=neuralOnlyProgress.find(event=>event.event==="neural-training-started");
+ assert.equal(neuralOnlyStarted?.trainingMode,"full-approved-corpus-neural-rebuild");
+ assert.equal(neuralOnlyStarted?.incrementalUpdateScope,"all-parameters");
+ assert.equal(neuralOnlyStarted?.trainingCheckpointResumed,false);
+ assert.equal(neuralOnlyStarted?.evaluationBaselinePreserved,true);
+ assert.equal(neuralOnlyStarted?.sharedTensorsFrozen,false);
+ const neuralOnlyCompleted=neuralOnlyProgress.find(event=>event.event==="neural-training-completed");
+ assert.equal(neuralOnlyCompleted?.trainingMode,"full-neural-rebuild-from-approved-sources");
+ assert.equal(neuralOnlyCompleted?.incrementalUpdateScope,"all-parameters");
+ assert.equal(neuralOnlyProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false);
+
  // Force an all-engine recovery using the compatible neural checkpoint.
  // This exercises the persisted base learning-rate contract that previously
  // caused the private worker to abort before updating neural parameters.

@@ -1341,12 +1341,21 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage,EXPECTED_LANGUAGES);
  }
  if(forceNeuralRetrain&&previousNeuralCheckpoint){
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint.sourceIds.length;
+  // Forced neural retraining rebuilds all trainable neural parameters from the
+  // current authorized training partition. Keep the prior checkpoint only in
+  // baselineNeuralCheckpoint for independent pre/post evaluation; never seed
+  // the new model with old weights or count a replay as new learning.
+  // Statistical and specialist checkpoints keep their normal delta/reuse paths.
+  previousNeuralCheckpoint=null;
   dependencies.onProgress?.(Object.freeze({
-   event:"neural-baseline-preserved-for-adapter-update",
-   reason:"the previous compatible neural checkpoint is retained; only unseen approved source versions update language adapters, while shared tensors and the accepted baseline remain intact",
-   baselineLanguageCount:previousNeuralCheckpoint.languageTags.length,
-   baselineSourceCount:previousNeuralCheckpoint.sourceIds.length,
-   sharedTensorsFrozen:true
+   event:"neural-checkpoint-invalidated-for-neural-retrain",
+   scope:"neural-only",
+   invalidatedSourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   sharedTensorsFrozen:false,
+   reason:"RUNTIME30_FORCE_NEURAL_RETRAIN rebuilds all trainable neural tensors from approved training sources; the prior checkpoint is evaluation-only"
   }));
  }
  const previousStatisticalSourceIds=new Set((previousStatisticalProfile?.languages??[]).flatMap(language=>language.sources??[]));
@@ -1493,10 +1502,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralTrainingExecutedThisCycle=unseenNeuralDocuments.length>0;
  const neuralTrainingModeThisCycle=forceFullRetrain
   ?"full-corpus-rebuild-from-approved-sources"
-  :previousNeuralCheckpoint
-   ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
-   :"initial-training";
- const neuralEmbeddingSize=resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousNeuralCheckpoint?.embeddingSize);
+  :forceNeuralRetrain
+   ?"full-neural-rebuild-from-approved-sources"
+   :previousNeuralCheckpoint
+    ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
+    :"initial-training";
+ const neuralEmbeddingSize=resolveRuntime30NeuralEmbeddingSize(forceFullRetrain||forceNeuralRetrain,previousNeuralCheckpoint?.embeddingSize);
  const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
   ?"reused-unchanged-checkpoint"
   :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
@@ -1523,9 +1534,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    effectiveLearningRate:neuralEffectiveLearningRate,
    trainingMode:forceFullRetrain
     ?"full-approved-corpus-rebuild"
-    :previousNeuralCheckpoint
-     ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
-     :"initial-approved-corpus-training",
+    :forceNeuralRetrain
+     ?"full-approved-corpus-neural-rebuild"
+     :previousNeuralCheckpoint
+      ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
+      :"initial-approved-corpus-training",
    trainingCheckpointResumed:previousNeuralCheckpoint!==null,
    evaluationBaselinePreserved:baselineNeuralCheckpoint!==null,
    sharedTensorsFrozen:neuralIncrementalUpdateScope==="language-adapters-only"
@@ -2884,9 +2897,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 900000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   sourceIdentityMigrationSummary,
   neuralReplayCompatibleBaseline:replayCompatibleBaseline,
-  neuralFullCorpusRebuild:forceFullRetrain,
+  neuralFullCorpusRebuild:forceNeuralRetrain&&neuralIncrementalUpdateScope==="all-parameters",
   neuralTrainingCheckpointResumed:previousNeuralCheckpoint!==null,
-  neuralBaselinePreservedForEvaluation:forceFullRetrain&&neuralBaselineEvaluationKind==="previous-compatible-checkpoint",
+  neuralBaselinePreservedForEvaluation:forceNeuralRetrain&&neuralBaselineEvaluationKind==="previous-compatible-checkpoint",
   neuralBaselineEvaluationKind:neuralBaselineEvaluationKind??"unavailable",
   statisticalBaselineEvaluationKind:statisticalBaselineEvaluationKind??"unavailable",
   neuralBaselineSourceCount:baselineNeuralCheckpoint?.sourceIds.length??0,
