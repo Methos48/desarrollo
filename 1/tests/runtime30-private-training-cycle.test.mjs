@@ -194,8 +194,10 @@ test("new training requires measurable independent improvement for every one of 
       perLanguage:rows
     };
   };
-  const makeTraining=({allUnchanged=false,regressLanguage=null,duplicateTag=false}={})=>{
+  const makeTraining=({allUnchanged=false,regressLanguage=null,duplicateTag=false,trainingSourceOverrides={}}={})=>{
     const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
+    const trainingSourcesPerLanguage=Object.fromEntries(tags.map(languageTag=>[languageTag,2]));
+    Object.assign(trainingSourcesPerLanguage,trainingSourceOverrides);
     const statTop1=tags.map((languageTag,index)=>{
       const delta=allUnchanged?0:(index%2===0?0.01:0);
       return {languageTag,before:0.5,after:0.5+delta,delta,trend:delta>0?"improved":"unchanged"};
@@ -219,7 +221,7 @@ test("new training requires measurable independent improvement for every one of 
       meanNegativeLogLikelihood:makeMetric(neuralNll,"lower"),
       nextCodePointTop1Accuracy:makeMetric(neuralTop1,"higher")
     };
-    return {trainingExecuted:true,prePostHoldoutEvaluation:{
+    return {trainingExecuted:true,trainingSourcesPerLanguage,prePostHoldoutEvaluation:{
       statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:metrics},
       neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics}
     }};
@@ -228,6 +230,14 @@ test("new training requires measurable independent improvement for every one of 
   assert.equal(assertRuntime30PrePostNonRegression(makeTraining(),true),true);
   assert.equal(assertRuntime30PrePostNonRegression({...makeTraining(),trainingExecuted:false},true),true,
    "unchanged checkpoint reuse is not fresh learning");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(
+   makeTraining({trainingSourceOverrides:{tr:1}}),true
+  ),{code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"},
+  "one training work plus a separate holdout is not sufficient source diversity");
+  const missingSourceCount=makeTraining();
+  delete missingSourceCount.trainingSourcesPerLanguage.tr;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(missingSourceCount,true),
+   {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({allUnchanged:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
