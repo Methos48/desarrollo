@@ -584,7 +584,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(learningRateTrial.comparedLanguages,30);
  assert.equal(learningRateTrial.independentHoldoutUsedForSelection,false);
  assert.equal(learningRateTrial.alternativeLearningRate,0.001875);
- assert.ok(["accepted","rejected"].includes(learningRateTrial.status));
+ assert.ok(["selected-for-independent-evaluation","rejected"].includes(learningRateTrial.status));
  const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
  assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
