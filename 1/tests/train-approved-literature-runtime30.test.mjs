@@ -224,7 +224,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,151);
+ assert.equal(priorRegistry.length,153);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
@@ -954,6 +954,29 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const bundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
  assert.equal(bundle.schema,"runtime30-private-checkpoint-bundle/1");
  assert.equal(bundle.sourceLedger.length,registry.sources.length-32);
+
+ const authorizedTurkishStories=registry.sources.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
+ const reportStoryRows=report.sources.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
+ assert.equal(reportStoryRows.length,3);
+ for(const source of authorizedTurkishStories){
+  const row=reportStoryRows.find(item=>item.sourceId===source.sourceId);
+  assert.ok(row,source.sourceId);
+  assert.equal(row.segmentTitle,source.segmentTitle);
+  assert.equal(row.firstPublicationDate,source.firstPublicationDate);
+  assert.equal(row.publicationProofUrl,source.publicationProofUrl);
+  assert.equal(row.authorDeathYear,source.authorDeathYear);
+ }
+ for(const row of bundle.sourceLedger.filter(item=>item.sourceId.startsWith("mcm-tr-story-"))){
+  const source=authorizedTurkishStories.find(item=>item.sourceId===row.sourceId);
+  assert.ok(source,row.sourceId);
+  assert.equal(row.repositoryBookTitle,source.repositoryBookTitle);
+  assert.equal(row.segmentTitle,source.segmentTitle);
+  assert.equal(row.firstPublication,source.firstPublication);
+  assert.equal(row.firstPublicationDate,source.firstPublicationDate);
+  assert.equal(row.publicationProofUrl,source.publicationProofUrl);
+  assert.equal(row.authorDeathYear,source.authorDeathYear);
+  assert.equal(row.sourceVariety,source.sourceVariety);
+ }
  const sourceVersionIds=bundle.sourceLedger.map(item=>item.sourceVersionId);
  assert.deepEqual(sourceVersionIds,[...sourceVersionIds].sort((a,b)=>a<b?-1:a>b?1:0));
  assert.equal(bundle.statisticalProfile.languageCount,30);
