@@ -5,18 +5,18 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 162 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 164 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 162);
-  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["id","tr"]);
+  assert.equal(report.sourceCount, 164);
+  assert.deepEqual([...report.languagesBelowFourSources].sort(), ["id"]);
   assert.equal(report.perLanguage.id, 3);
   assert.equal(report.perLanguage.cs, 6);
   assert.equal(report.perLanguage.ro, 4);
-  assert.equal(report.perLanguage.tr, 3);
+  assert.equal(report.perLanguage.tr, 5);
   assert.equal(report.perLanguage.el, 6);
   assert.equal(report.perLanguage.uk, 5);
   assert.equal(report.perLanguage.da, 6);
@@ -25,7 +25,7 @@ test("the closed owner allowlist has exactly 162 item-level authorized sources a
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
   assert.deepEqual(types, {
-    "cc0-repository-file": 102,
+    "cc0-repository-file": 104,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 24,
     "commons-public-domain-scan": 2,
@@ -110,7 +110,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("162-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("164-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
@@ -157,4 +157,18 @@ test("rejects registry identity drift and modified source identities", async () 
   const report = auditRuntime30AuthorizedRegistry(changedSource);
   assert.equal(report.valid, false);
   assert.ok(report.errors.some(error => error.includes("canonical source allowlist policy")));
+});
+
+
+test("Turkish story segments increase the independent work inventory without aliasing the retired anthology ID",async()=>{
+ const registry=JSON.parse(await readFile(registryUrl,"utf8"));
+ const tr=registry.sources.filter(source=>source.languageBase==="tr");
+ assert.equal(tr.length,5);
+ const stories=tr.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
+ assert.equal(stories.length,3);
+ assert.equal(new Set(stories.map(source=>source.segmentTitle)).size,3);
+ assert.equal(registry.sources.some(source=>source.sourceId==="mcm-tr-se-me-hik-yeler"),false);
+ const report=auditRuntime30AuthorizedRegistry(registry);
+ assert.equal(report.valid,true,report.errors.join("\\n"));
+ assert.equal(report.perLanguage.tr,5);
 });
