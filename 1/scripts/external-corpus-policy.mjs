@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 162-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 164-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -15,6 +15,37 @@ const DENIED_LICENSES = new Set([
 ]);
 const CC0_REPOSITORY = "tideswellgroup/multilingual-classics-markdown";
 const CC0_COMMIT = "9b46e42725b2a7409d057eed93498682a3801099";
+
+const MCM_TURKISH_STORY_SEGMENTS = new Map([
+  ["mcm-tr-story-pembe-incili-kaftan-1917",Object.freeze({
+    title:"Pembe İncili Kaftan",repositoryBookTitle:"Seçme Hikâyeler",
+    author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
+    path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
+    firstPublication:"Yeni Mecmua, volume 1, issue 17, 1 November 1917, pages 333–337",
+    firstPublicationDate:"1917-11-01",
+    publicationProofUrl:"https://katalog.marmara.edu.tr/veriler/yordambt/cokluortam/8D/64ca2604e08d7.pdf#page=129",
+    authorDeathYear:1920
+  })],
+  ["mcm-tr-story-basini-vermeyen-sehit-1917",Object.freeze({
+    title:"Başını Vermeyen Şehit",repositoryBookTitle:"Seçme Hikâyeler",
+    author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
+    path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
+    firstPublication:"Yeni Mecmua, volume 1, issue 20, 22 November 1917, pages 395–398",
+    firstPublicationDate:"1917-11-22",
+    publicationProofUrl:"https://dergipark.org.tr/tr/download/issue-full-file/62728#page=106",
+    authorDeathYear:1920
+  })],
+  ["mcm-tr-story-kasagi-1919",Object.freeze({
+    title:"Kaşağı",repositoryBookTitle:"Seçme Hikâyeler",
+    author:"Ömer Seyfettin",languageBase:"tr",locale:"tr",
+    path:"books/tr/Ömer Seyfettin/Seçme Hikâyeler.md",
+    firstPublication:"İfham (Haftalık Edebî İlave), 22 September 1919",
+    firstPublicationDate:"1919-09-22",
+    publicationProofUrl:"https://acikerisim.erdogan.edu.tr/server/api/core/bitstreams/9c3acdc2-2b2f-4bfe-afe3-529661d1dc3d/content#page=86",
+    authorDeathYear:1920
+  })]
+]);
+
 const COMMON_VOICE_REPOSITORY = "common-voice/common-voice";
 const COMMON_VOICE_COMMIT = "f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MACOCU_PARALLEL_SOURCES = new Map([
@@ -246,7 +277,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 162 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 162-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 164-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -256,7 +287,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 162 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 164 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -289,6 +320,26 @@ export function assertApprovedTestValidationSource(source) {
         typeof source.path !== "string" || !source.path.startsWith("books/") ||
         !source.licenseProofUrl?.includes("/" + CC0_COMMIT + "/LICENSE-CONTENT.md")) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","CC0 source is not pinned or lacks per-work rights evidence.");
+    }
+    const story = MCM_TURKISH_STORY_SEGMENTS.get(id);
+    const segmentIdentityPresent = source.segmentTitle !== undefined ||
+      source.repositoryBookTitle !== undefined || source.firstPublicationDate !== undefined ||
+      source.publicationProofUrl !== undefined;
+    if (story || segmentIdentityPresent) {
+      if (!story || source.languageBase !== story.languageBase ||
+          source.locale !== story.locale || source.path !== story.path ||
+          source.title !== story.title || source.segmentTitle !== story.title ||
+          source.repositoryBookTitle !== story.repositoryBookTitle ||
+          source.author !== story.author ||
+          source.firstPublication !== story.firstPublication ||
+          source.firstPublicationDate !== story.firstPublicationDate ||
+          source.publicationProofUrl !== story.publicationProofUrl ||
+          source.authorDeathYear !== story.authorDeathYear) {
+        rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Turkish MCM story segment lacks its exact section, independent first-publication record or author-term metadata.");
+      }
+    }
+    if (id === "mcm-tr-se-me-hik-yeler") {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","The undivided Turkish anthology is retired; use only the exact individually verified story sections.");
     }
     return true;
   }
