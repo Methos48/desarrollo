@@ -17,7 +17,8 @@ import {
   EXTERNAL_CORPUS_POLICY_ID
 } from "./external-corpus-policy.mjs";
 import {
-  validateApprovedLiteratureRuntime30
+  validateApprovedLiteratureRuntime30,
+  resolveRuntime30SourceVersion
 } from "./acquire-train-approved-literature-runtime30.mjs";
 import {
   countRuntime30TrainingSourcesPerLanguage,
@@ -969,12 +970,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const sampleHash=sha256(new TextEncoder().encode(sample));
    const languageSampleHashes=sampleHashesByLanguage.get(source.languageBase)??new Set();
    if(languageSampleHashes.has(sampleHash))fail("An identical normalized sample was supplied by more than one allowlisted source for "+source.languageBase+"; duplicate text must not inflate training or leak into holdout evaluation.","SOURCE_DUPLICATE_SAMPLE");
-   const expectedSourceVersion=typeof source.sourceCommit==="string"&&source.sourceCommit.length>0&&
-    typeof source.path==="string"&&source.path.length>0
-     ?"git:"+source.sourceCommit+":"+source.path
-     :Number.isSafeInteger(source.ebookId)&&source.ebookId>0
-      ?"project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown")
-      :"sha256:"+String(acquired.rawSha256??"").toLowerCase();
+   const expectedSourceVersion=resolveRuntime30SourceVersion(source,acquired.rawSha256);
    const validTimestamp=typeof acquired.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(acquired.acquiredAtUtc));
    const validSourceHashes=typeof acquired.rawSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.rawSha256)&&
     typeof acquired.textSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.textSha256);
