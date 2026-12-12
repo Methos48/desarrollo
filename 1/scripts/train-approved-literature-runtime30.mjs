@@ -213,6 +213,57 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  });
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+/**
+ * Epoch selection guard: an epoch may improve the macro objective only when
+ * neither per-language NLL nor per-language next-code-point Top-1 regresses
+ * against the first-epoch bootstrap baseline. The independent whole-work
+ * holdout remains untouched and is still the only release acceptance gate.
+ */
+export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance=1e-12){
+ if(!Array.isArray(baselineRows)||!Array.isArray(candidateRows)||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Neural epoch quality comparison requires two metric arrays and a non-negative finite tolerance.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+ }
+ const toMap=(rows,name)=>{
+  const map=new Map();
+  for(const row of rows){
+   if(!row||typeof row.languageTag!=="string"||!EXPECTED_LANGUAGES.includes(row.languageTag)||
+      map.has(row.languageTag)||!Number.isFinite(row.meanNegativeLogLikelihood)||
+      !Number.isFinite(row.nextCodePointTop1Accuracy)||
+      row.nextCodePointTop1Accuracy<0||row.nextCodePointTop1Accuracy>1){
+    fail(name+" contains missing, duplicate or invalid per-language NLL/Top-1 metrics.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+   }
+   map.set(row.languageTag,row);
+  }
+  if(map.size!==EXPECTED_LANGUAGES.length||EXPECTED_LANGUAGES.some(tag=>!map.has(tag))){
+   fail(name+" must contain exactly one metric row for every canonical RUNTIME-30 language.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+  }
+  return map;
+ };
+ const baseline=toMap(baselineRows,"Bootstrap baseline");
+ const candidate=toMap(candidateRows,"Candidate epoch");
+ const perLanguage=EXPECTED_LANGUAGES.map(languageTag=>{
+  const before=baseline.get(languageTag),after=candidate.get(languageTag);
+  const nllDelta=after.meanNegativeLogLikelihood-before.meanNegativeLogLikelihood;
+  const top1Delta=after.nextCodePointTop1Accuracy-before.nextCodePointTop1Accuracy;
+  return Object.freeze({
+   languageTag,nllBefore:before.meanNegativeLogLikelihood,nllAfter:after.meanNegativeLogLikelihood,nllDelta,
+   top1Before:before.nextCodePointTop1Accuracy,top1After:after.nextCodePointTop1Accuracy,top1Delta,
+   nllRegressed:nllDelta>tolerance,top1Regressed:top1Delta< -tolerance
+  });
+ });
+ const regressedLanguageTags=perLanguage
+  .filter(row=>row.nllRegressed||row.top1Regressed)
+  .map(row=>row.languageTag);
+ return Object.freeze({
+  eligible:regressedLanguageTags.length===0,
+  tolerance,
+  comparedLanguages:perLanguage.length,
+  regressedLanguageTags:Object.freeze(regressedLanguageTags),
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
+
 export function compareRuntime30PerLanguageMetrics(beforeRows,afterRows,metricKey,direction="higher"){
  if(!Array.isArray(beforeRows)||!Array.isArray(afterRows)||typeof metricKey!=="string"||!metricKey||(direction!=="higher"&&direction!=="lower"))fail("Pre/post comparison requires metric rows, a metric key and a valid direction.","PREPOST_COMPARISON_INVALID");
  const toMap=rows=>{const map=new Map();for(const row of rows){const languageTag=row?.languageTag??row?.languageBase;const raw=row?.[metricKey];const value=typeof raw==="boolean"?Number(raw):raw;if(typeof languageTag!=="string"||!languageTag||!Number.isFinite(value)||map.has(languageTag))fail("Pre/post comparison contains a missing, duplicate or non-numeric language metric.","PREPOST_COMPARISON_INVALID");map.set(languageTag,value);}return map;};
@@ -1488,10 +1539,17 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
  let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
+ const epochSelectionBaselineRows=bestEvaluation.perLanguage.map(row=>({
+  languageTag:row.languageTag,
+  meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
+  nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy
+ }));
  const epochEvaluations=[Object.freeze({
   epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
   meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
-  nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy
+  nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
+  selectionGuard:Object.freeze({eligible:true,comparedLanguages:epochSelectionBaselineRows.length,regressedLanguageTags:Object.freeze([])}),
+  perLanguage:Object.freeze(epochSelectionBaselineRows.map(row=>Object.freeze({...row})))
  })];
  for(let epoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS+1;epoch<=requestedNeuralEpochs;epoch++){
   const candidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
@@ -1502,14 +1560,21 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   });
   const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
   if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))fail("Neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+  const epochQualityGuard=compareRuntime30NeuralEpochQuality(epochSelectionBaselineRows,evaluation.perLanguage);
   epochEvaluations.push(Object.freeze({
    epoch,
    meanNegativeLogLikelihood:evaluation.meanNegativeLogLikelihood,
-   nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy
+   nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy,
+   selectionGuard:Object.freeze({
+    eligible:epochQualityGuard.eligible,
+    comparedLanguages:epochQualityGuard.comparedLanguages,
+    regressedLanguageTags:epochQualityGuard.regressedLanguageTags
+   }),
+   perLanguage:Object.freeze(epochQualityGuard.perLanguage)
   }));
   const nllDelta=evaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
   const top1Tie=Math.abs(nllDelta)<=1e-12&&evaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
-  if(nllDelta< -1e-12||top1Tie){
+  if(epochQualityGuard.eligible&&(nllDelta< -1e-12||top1Tie)){
    bestCheckpoint=candidate;
    bestEvaluation=evaluation;
    selectedEpoch=epoch;
