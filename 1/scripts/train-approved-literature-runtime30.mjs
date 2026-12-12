@@ -53,6 +53,10 @@ const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 const DEFAULT_NEURAL_EPOCHS=3;
 export const RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION=0.5;
 export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
+// RUNTIME30-FULL-RETRAIN-120K: run a complete-parameter rebuild for the controlled
+// learning-rate experiment. Adapter-only replay freezes shared tensors and cannot
+// test full-model rate selection; if every candidate adapter is rolled back, no
+// numerical parameter change is accepted as learning.
 // A complete parameter rebuild starts conservatively; accepted legacy checkpoints
 // keep their stored base rate so exact-resume compatibility is never weakened.
 // The 0.0025 full rebuild improved next-codepoint Top-1 but regressed macro NLL and 20/30 languages.
