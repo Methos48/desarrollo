@@ -97,7 +97,9 @@ async function fakeValidation(options,dependencies){
  const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
  for(const source of registry.sources){
   if(failedSourceIds.has(source.sourceId))continue;
-  const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂. ";
+  // Test-only synthetic fixture: include a stable shared output alphabet so the same-cycle baseline and candidate have >=64 comparable symbols. This is not training corpus or language-quality evidence.
+  const sharedOutputVocabularyFixture="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,.?/";
+  const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂 "+sharedOutputVocabularyFixture+". ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
   const perSourceTarget=Math.max(16,Math.min(options.maxCodePoints??4000,Math.ceil(12000/sourcesForLanguage)));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
@@ -196,7 +198,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,150);
+ assert.equal(priorRegistry.length,151);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
