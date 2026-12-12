@@ -1490,6 +1490,10 @@ async function acquireCc0(source,proof,deps){
   segmentTitle:source.segmentTitle??null,ocr:null
  };
 }
+// Expose the pinned MCM acquisition boundary so source provenance is tested end-to-end.
+export async function acquireRuntime30McmWork(source,proof,deps={}){
+ return acquireCc0(source,proof,deps);
+}
 async function acquireGutenberg(source,deps){
  return acquireGutenbergInSequence(source,deps);
 }
