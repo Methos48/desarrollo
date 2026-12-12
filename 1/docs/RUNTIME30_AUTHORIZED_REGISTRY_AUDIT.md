@@ -120,3 +120,34 @@ Evidencia consultada:
 - Texto legal y artículo 58: https://www.wipo.int/wipolex/en/legislation/details/15600
 
 **Estado a la fecha de esta actualización:** autorización y pins añadidos a `main`; adquisición, OCR, validación de integridad y contribución efectiva al entrenamiento quedan pendientes de la siguiente ejecución de Actions. No se declara aprendizaje nuevo aceptado por la sola inclusión de este registro.
+
+## Tres relatos turcos con primera publicación individual — 2026-12-12
+
+Se sustituye la entrada agregada `mcm-tr-se-me-hik-yeler` por tres entradas que representan relatos identificados en la misma transcripción Markdown. No se vuelve a contar el libro completo tres veces: cada entrada adquiere **solo el cuerpo de una sección H2 exacta**, y cada sección se trata como una obra completa distinta en la partición de train/holdout.
+
+| Source ID | Relato | Primera publicación individual registrada |
+|---|---|---|
+| `mcm-tr-story-pembe-incili-kaftan-1917` | *Pembe İncili Kaftan* | *Yeni Mecmua*, vol. 1, núm. 17, 1-11-1917, pp. 333–337 |
+| `mcm-tr-story-basini-vermeyen-sehit-1917` | *Başını Vermeyen Şehit* | *Yeni Mecmua*, vol. 1, núm. 20, 22-11-1917, pp. 395–398 |
+| `mcm-tr-story-kasagi-1919` | *Kaşağı* | *İfham (Haftalık Edebî İlave)*, 22-09-1919 |
+
+Las tres entradas conservan al autor Ömer Seyfettin (fallecido en 1920), el mismo repositorio y commit MCM fijados, la ruta exacta del libro, la declaración de dominio público por obra y la CC0 de la colección. La procedencia histórica se conserva por relato en `firstPublication`, `firstPublicationDate` y `publicationProofUrl`. La transcripción de MCM describe que el texto deriva de originales otomanos anteriores a 1929 y que la capa latina es conversión ortográfica, no una edición moderna.
+
+### Integridad de segmentación y holdout
+
+- El adquiridor valida primero el archivo MCM exacto, su commit, el manifiesto por obra, el título/autor/locale del frontmatter y las restricciones de derechos del `source_note`.
+- Tras quitar el frontmatter, selecciona un único encabezado de nivel 2 normalizado NFC. La ausencia o repetición del encabezado produce error; nunca se sustituye por el libro completo.
+- El segmento termina inmediatamente antes del siguiente encabezado H2. El texto de relatos hermanos no se incorpora a la muestra.
+- La identidad inmutable de versión añade `#story:<heading>` a la versión Git común. Dos relatos del mismo Markdown, por tanto, no comparten `sourceVersion` ni se confunden en el ledger de entrenamiento.
+- El ID anterior del libro completo queda retirado del snapshot autorizado. No se cuenta además de sus tres segmentos.
+
+### Nuevo snapshot
+
+- Registro: `RUNTIME-30-LITERATURE-TRAINING-2026-12-12-164`.
+- Snapshot: `RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-164`.
+- Fuentes autorizadas registradas: **164** en 30 idiomas.
+- Entradas `cc0-repository-file`: **104**.
+- Entradas registradas para turco: **5** (Common Voice, MaCoCu y tres relatos).
+- Obras turcas adquiridas: **0 nuevas acreditadas por esta modificación**. La autorización no acredita aún descarga, extracción, calidad, entrenamiento ni evaluación.
+
+La regla de diversidad no cambia: un checkpoint nuevo necesita al menos dos obras completas no-holdout por cada idioma, además de una obra distinta reservada para evaluación independiente. MaCoCu turco sigue rechazado por cero filas elegibles; no se han reducido los filtros. La modificación solo resuelve la falta estructural de unidades turcas independientes en el registro. Su contribución al aprendizaje solo se contará después de la adquisición real, hashes verificados, partición sin fugas, cambios demostrables de parámetros y métricas pre/post por idioma sin regresiones.
