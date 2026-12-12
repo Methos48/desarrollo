@@ -66,6 +66,7 @@ test("pinned MCM story acquisition returns full immutable source provenance",asy
  assert.equal(result.sourceBlobSha256,null);
  assert.ok(Number.isFinite(Date.parse(result.acquiredAtUtc)));
  assert.equal(result.segmentTitle,source.segmentTitle);
+ assert.equal(result.segmentCodePoints,null);
  assert.equal(result.text,"P".repeat(1200));
 });
 
