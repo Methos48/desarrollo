@@ -180,7 +180,7 @@ test("the closed training registry contains only the exact 162 owner-authorized 
   assert.equal(addedIndonesianScan.workLicense, "Public domain in Indonesia");
   assert.equal(addedIndonesianScan.expectedFileSha1, "ec856c82176d4ee2e51b4c761e67fa5fc8f942cb");
   assert.equal(addedIndonesianScan.expectedFileBytes, 31276632);
-  assert.equal(assertApprovedTestValidationSource({...addedIndonesianScan, expectedFileSha1:"0".repeat(40)}), false);
+  assert.throws(() => assertApprovedTestValidationSource({...addedIndonesianScan, expectedFileSha1:"0".repeat(40)}), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.equal(registry.sources.some(item => item.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
 
