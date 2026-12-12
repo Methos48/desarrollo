@@ -97,7 +97,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           statisticalParameterDelta: parameterDeltas.statistical,
           neuralParameterDelta: parameterDeltas.neural,
           specialistParameterDelta: parameterDeltas.specialist,
-          neuralBaselineEvaluationKind: "same-cycle-first-epoch",
+          neuralBaselineEvaluationKind: "same-cycle-untrained-initialization",
           statisticalBaselineEvaluationKind: "same-cycle-half-training-text",
           trainingKind: "fixture",
           languagesTrained: 30,
@@ -179,7 +179,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.deepEqual(result.statisticalParameterDelta, parameterDeltas.statistical);
   assert.deepEqual(result.neuralParameterDelta, parameterDeltas.neural);
   assert.deepEqual(result.specialistParameterDelta, parameterDeltas.specialist);
-  assert.equal(result.neuralBaselineEvaluationKind, "same-cycle-first-epoch");
+  assert.equal(result.neuralBaselineEvaluationKind, "same-cycle-untrained-initialization");
   assert.equal(result.statisticalBaselineEvaluationKind, "same-cycle-half-training-text");
   assert.equal(result.authorizedSourceCount, 151);
   assert.equal(result.worksAcquiredAndValidated, 151);
