@@ -58,7 +58,7 @@ test("valid Turkish norm-review records pass as candidate-only aggregate", () =>
 });
 
 test("properly masked identifiers must match the declared masked_count", () => {
-  const text = ("Anayasa Mahkemesi ilgili kanun hükmünü değerlendirdi. ").repeat(5) + "[TCKN] [EPOSTA]";
+  const text = ("Anayasa Mahkemesi ilgili kanun hükmünü değerlendirdi. ").repeat(7) + "[TCKN] [EPOSTA]";
   const result = auditRuntime30TurkishCourtRows([
     makeRow(1,{text,text_len:Array.from(text).length,masked_count:2}),
     makeRow(2),makeRow(3)
@@ -75,7 +75,7 @@ test("unmasked Turkish identity number, IBAN, email, and mobile phone are reject
     ["phone","+90 532 123 45 67 numarasını değerlendirdi."]
   ];
   for (const [reason, unsafeText] of cases) {
-    const text = ("Anayasa Mahkemesi bu kanun hakkında karar verdi. ").repeat(5) + unsafeText;
+    const text = ("Anayasa Mahkemesi bu kanun hakkında karar verdi. ").repeat(7) + unsafeText;
     const rows = [makeRow(1,{text,text_len:Array.from(text).length}),makeRow(2),makeRow(3)];
     const result = auditRuntime30TurkishCourtRows(rows,smallThresholds);
     assert.equal(result.rejectedByReason["residual-personal-identifier"],1,reason);
