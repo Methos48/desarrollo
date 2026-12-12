@@ -97,6 +97,7 @@ test("runs the full training artifact handoff and persists every engine checkpoi
           statisticalParameterDelta: parameterDeltas.statistical,
           neuralParameterDelta: parameterDeltas.neural,
           specialistParameterDelta: parameterDeltas.specialist,
+          learningAcceptanceSummary: { acceptedLanguageCount: 30, targetLanguageCount: 30, acceptedCoveragePercent: 100, acceptedLanguageTags: ["en"] },
           neuralBaselineEvaluationKind: "same-cycle-untrained-initialization",
           statisticalBaselineEvaluationKind: "same-cycle-half-training-text",
           trainingKind: "fixture",
@@ -179,6 +180,8 @@ test("runs the full training artifact handoff and persists every engine checkpoi
   assert.deepEqual(result.statisticalParameterDelta, parameterDeltas.statistical);
   assert.deepEqual(result.neuralParameterDelta, parameterDeltas.neural);
   assert.deepEqual(result.specialistParameterDelta, parameterDeltas.specialist);
+  assert.equal(result.learningAcceptanceSummary?.acceptedLanguageCount, 30,
+    "the encrypted wrapper must pass the per-language acceptance ledger to the private-cycle report");
   assert.equal(result.neuralBaselineEvaluationKind, "same-cycle-untrained-initialization");
   assert.equal(result.statisticalBaselineEvaluationKind, "same-cycle-half-training-text");
   assert.equal(result.authorizedSourceCount, 151);
