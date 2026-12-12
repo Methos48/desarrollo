@@ -42,6 +42,7 @@ export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20"
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 // RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
 const DEFAULT_MAX_CODE_POINTS=24000;
+// RUNTIME30-FULL-RETRAIN-120K: queue a serialized maximum-budget rebuild after the active source-segmentation cycle; do not cancel the running acquisition.
 const MAX_TRAINING_CODE_POINTS=120000;
 const RECORD_CHUNK_CODE_POINTS=1000;
 const MIN_CODE_POINTS=4000;
