@@ -1799,7 +1799,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   status:learningRateTrial.status,
   baselineLearningRate:selectedLearningRate,
   alternativeLearningRate,
-  selectedLearningRate:learningRateTrial.accepted?alternativeLearningRate:selectedLearningRate,
+  selectedLearningRate:learningRateTrial.selected?alternativeLearningRate:selectedLearningRate,
   baselineEpochs:selectedEpoch,
   candidateEpochs:alternativeCheckpoint.epochs,
   epochs:selectedEpoch,
