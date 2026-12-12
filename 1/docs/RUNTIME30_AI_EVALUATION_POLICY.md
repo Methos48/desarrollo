@@ -147,3 +147,17 @@ Se corrigió una segunda desconexión del contrato de procedencia: los cargadore
 Se añadieron regresiones de carga válida, preservación de metadatos y rechazo de atestaciones ligadas a otro hash. El test de integración del especialista ahora usa referencias IA explícitas y una lista de revisores humanos vacía, en lugar de etiquetar una referencia IA como identidad de revisor humano.
 
 Las versiones de motor afectadas suben a semántica contextual `0.4.1`, pragmática `0.5.1` y relaciones semánticas `0.3.1`. Este cambio solo habilita la trazabilidad de recursos que ya tengan revisión interna válida. No aprueba automáticamente paquetes pendientes, no valida la corrección lingüística de sus contenidos y no convierte `accepted-internal` en Gold humano ni en comprensión independiente.
+
+
+## Correspondencia obligatoria entre dimensión y capas ejecutadas — 2026-12-12
+
+El evaluador en vivo valida ahora que la dimensión declarada esté realmente representada por las capas solicitadas al runtime. Evita que una ejecución ortográfica, por ejemplo, rellene por error una celda de semántica o pragmática.
+
+- `morphology` requiere `morphology`.
+- `syntax` admite `syntax` o `grammatical-relations`.
+- `semantics` admite `semantics` o `semantic-relations`.
+- `pragmatics` admite `pragmatics`, `idioms` o `cultural-pragmatics`.
+- `integration` exige al menos dos capas de análisis distintas para que exista una reconciliación entre evidencias.
+- `robustness` es transversal; el escenario registrado proporciona la condición de estrés y la prueba debe solicitar al menos una capa.
+
+Las combinaciones incompatibles se rechazan antes de invocar los motores. Las pruebas cubren rechazos deliberados y las familias válidas. Esta corrección protege la integridad de la matriz de evaluación; no aumenta por sí misma la cobertura lingüística ni aprueba ningún idioma.

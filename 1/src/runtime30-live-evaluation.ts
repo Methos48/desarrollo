@@ -191,6 +191,31 @@ function matchesEvidence(item: Runtime30Evidence, matcher: Runtime30EvidenceMatc
     (matcher.payloadContains === undefined || matchesPartial(item.payload, matcher.payloadContains));
 }
 
+function matchesEvaluationDimensionLayers(
+  dimension: Runtime30AIEvaluationDimension,
+  requestedLayers: readonly Runtime30Layer[],
+): boolean {
+  const layers = new Set(requestedLayers);
+  switch (dimension) {
+    case "morphology":
+      return layers.has("morphology");
+    case "syntax":
+      return layers.has("syntax") || layers.has("grammatical-relations");
+    case "semantics":
+      return layers.has("semantics") || layers.has("semantic-relations");
+    case "pragmatics":
+      return layers.has("pragmatics") || layers.has("idioms") || layers.has("cultural-pragmatics");
+    case "integration":
+      // Cross-layer reconciliation cannot be evaluated from a single analysis layer.
+      return layers.size >= 2;
+    case "robustness":
+      // Robustness is cross-cutting; the scenario supplies the stress condition.
+      return layers.size >= 1;
+    default:
+      return false;
+  }
+}
+
 function validateCase(item: Runtime30LiveEvaluationCase, ids: Set<string>, trainingSources: ReadonlySet<string>): void {
   if (!item || typeof item !== "object" || typeof item.caseId !== "string" ||
       item.caseId.trim().length === 0 || ids.has(item.caseId)) {
@@ -214,6 +239,11 @@ function validateCase(item: Runtime30LiveEvaluationCase, ids: Set<string>, train
   if (typeof item.text !== "string" || item.text.trim().length === 0 ||
       !Array.isArray(item.requestedLayers) || item.requestedLayers.length === 0) {
     throw new Error("Live evaluation requires non-empty text and at least one requested layer.");
+  }
+  if (!matchesEvaluationDimensionLayers(item.dimension, item.requestedLayers)) {
+    throw new Error(
+      "Live evaluation requested layers must exercise the declared dimension; integration requires at least two distinct analysis layers.",
+    );
   }
   if (!item.expected || !["resolved", "ambiguous", "insufficient-evidence"].includes(item.expected.interpretationStatus)) {
     throw new Error("Live evaluation requires an explicit expected interpretation status.");

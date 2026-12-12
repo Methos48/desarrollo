@@ -211,6 +211,35 @@ test("any case tied to a source requires the exact training source ID set", asyn
   );
 });
 
+test("rejects evaluation dimensions that are not exercised by the requested engine layers", async () => {
+  const mismatchedCases = [
+    evaluationCase({caseId:"mismatch-morphology", dimension:"morphology", requestedLayers:["syntax"]}),
+    evaluationCase({caseId:"mismatch-syntax", dimension:"syntax", requestedLayers:["semantics"]}),
+    evaluationCase({caseId:"mismatch-semantics", dimension:"semantics", requestedLayers:["orthography"]}),
+    evaluationCase({caseId:"mismatch-pragmatics", dimension:"pragmatics", requestedLayers:["syntax"]}),
+    evaluationCase({caseId:"integration-single-layer", dimension:"integration", requestedLayers:["syntax"]}),
+  ];
+  for (const item of mismatchedCases) {
+    await assert.rejects(
+      () => runRuntime30LiveEvaluation(bundle(), [item]),
+      /requested layers must exercise the declared dimension/u,
+    );
+  }
+});
+
+test("accepts the registered layer families and genuine cross-layer integration cases", async () => {
+  const validCases = [
+    evaluationCase({caseId:"valid-morphology", dimension:"morphology", requestedLayers:["morphology"]}),
+    evaluationCase({caseId:"valid-syntax", dimension:"syntax", requestedLayers:["grammatical-relations"]}),
+    evaluationCase({caseId:"valid-semantics", dimension:"semantics", requestedLayers:["semantic-relations"]}),
+    evaluationCase({caseId:"valid-pragmatics", dimension:"pragmatics", requestedLayers:["idioms"]}),
+    evaluationCase({caseId:"valid-integration", dimension:"integration", requestedLayers:["syntax","semantics"]}),
+    evaluationCase({caseId:"valid-robustness", dimension:"robustness", requestedLayers:["orthography"]}),
+  ];
+  const report = await runRuntime30LiveEvaluation(bundle(), validCases);
+  assert.equal(report.summary.cases, validCases.length);
+});
+
 test("rejects duplicate case IDs and malformed evidence expectations", async () => {
   await assert.rejects(
     () => runRuntime30LiveEvaluation(bundle(), [evaluationCase(), evaluationCase()]),
