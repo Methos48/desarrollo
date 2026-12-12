@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-161",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-162",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-161",
-  "sourceRegistryBaselineCommit": "472e125438946243033b68d5e33662f88b031920",
-  "authorizedSourceCount": 161,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-162",
+  "sourceRegistryBaselineCommit": "e87f58ed8065da598c22908437e72211b952e77a",
+  "authorizedSourceCount": 162,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -37,6 +37,7 @@
     "common-voice-sentence-collector-ur",
     "common-voice-sentence-collector-vi",
     "common-voice-sentence-collector-zh-cn",
+    "commons-id-azab-dan-sengsara-1936",
     "commons-id-si-djamin-dan-si-djohan-1918",
     "macocu-el-en-10",
     "macocu-tr-en-20",
