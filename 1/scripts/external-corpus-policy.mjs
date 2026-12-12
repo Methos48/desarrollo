@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 161-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 162-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -226,6 +226,15 @@ const INDONESIAN_SCANS = new Map([
     pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:15*1024*1024,
     expectedFileSha1:null,expectedFileBytes:null,sourceVariety:null
   }],
+  ["commons-id-azab-dan-sengsara-1936", {
+    title:"Azab dan Sengsara",author:"Merari Siregar",publicationYear:1936,authorDeathYear:1941,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/b/b9/Azab_dan_Sengsara_%282011%29.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Azab_dan_Sengsara_%282011%29.pdf",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Merari_Siregar",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:15,to:22},ocrLanguage:"ind",maxBytes:35*1024*1024,
+    expectedFileSha1:"ec856c82176d4ee2e51b4c761e67fa5fc8f942cb",expectedFileBytes:31276632,sourceVariety:null
+  }],
 ]);
 
 function rejectSource(sourceId, code, message) {
@@ -234,10 +243,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 161 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 162 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 161-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 162-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -247,7 +256,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 161 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 162 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; only the explicitly pinned Common Voice CC0 sentence-collector and three individually pinned MaCoCu CC0 sentence-corpus adapters are admitted; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
