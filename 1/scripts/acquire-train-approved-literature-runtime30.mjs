@@ -1476,9 +1476,19 @@ async function acquireCc0(source,proof,deps){
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==manifestTitle||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
  const text=normalizeRuntime30McmSourceText(fileText,source.segmentTitle);
- return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
+ const rawSha256=hash(file.bytes);
+ return {
+  text,rawSha256,textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,
-  segmentTitle:source.segmentTitle??null,ocr:null};
+  acquiredAtUtc:new Date().toISOString(),
+  sourceVersion:resolveRuntime30SourceVersion(source,rawSha256),
+  sourceCommit:source.sourceCommit??null,
+  sourcePath:source.path??null,
+  sourceEbookId:source.ebookId??null,
+  sourceBlobSha1:source.blobSha??null,
+  sourceBlobSha256:source.blobSha256??null,
+  segmentTitle:source.segmentTitle??null,ocr:null
+ };
 }
 async function acquireGutenberg(source,deps){
  return acquireGutenbergInSequence(source,deps);
