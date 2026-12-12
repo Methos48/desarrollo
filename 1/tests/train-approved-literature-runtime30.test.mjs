@@ -444,7 +444,7 @@ test("full neural rebuild upgrades latent capacity while incremental resume pres
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize("yes",8),{code:"INVALID_FORCE_FULL_RETRAIN"});
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize(true,1),{code:"INVALID_NEURAL_EMBEDDING_SIZE"});
 });
-test("full-rebuild epoch selection rejects any per-language NLL or Top-1 regression",()=>{
+test("full-rebuild epoch comparison reports per-language regressions without blocking candidate exploration",()=>{
  const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
  const improved=baseline.map(row=>({...row,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood-0.1,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy+0.01}));
@@ -454,31 +454,33 @@ test("full-rebuild epoch selection rejects any per-language NLL or Top-1 regress
  assert.deepEqual(accepted.regressedLanguageTags,[]);
  const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,nextCodePointTop1Accuracy:0.199}:row);
  const rejected=compareRuntime30NeuralEpochQuality(baseline,thaiRegression);
- assert.equal(rejected.eligible,false);
+ assert.equal(rejected.eligible,true,"complete per-language rows remain valid for candidate exploration");
+ assert.equal(rejected.noPerLanguageRegression,false);
  assert.deepEqual(rejected.regressedLanguageTags,["th"]);
  const koreanNllRegression=improved.map(row=>row.languageTag==="ko"?{...row,meanNegativeLogLikelihood:4.001}:row);
  assert.deepEqual(compareRuntime30NeuralEpochQuality(baseline,koreanNllRegression).regressedLanguageTags,["ko"]);
  assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
  assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
-test("alternative neural learning rate requires a meaningful macro-NLL gain and zero regressions in all 30 languages",()=>{
+test("alternative neural learning rate advances macro-NLL candidates to independent evaluation while reporting regressions",()=>{
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,0.01);
  const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
  const improved=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.98,nextCodePointTop1Accuracy:0.21}));
  const accepted=compareRuntime30NeuralLearningRateCandidate(baseline,improved);
- assert.equal(accepted.accepted,true);
- assert.equal(accepted.status,"accepted");
+ assert.equal(accepted.selected,true);
+ assert.equal(accepted.status,"selected-for-independent-evaluation");
  assert.equal(accepted.comparedLanguages,30);
  assert.ok(Math.abs(accepted.meanNllImprovement-0.02)<1e-12,"floating-point representation must not affect the 0.01 threshold comparison");
  assert.deepEqual(accepted.regressedLanguageTags,[]);
  const tooSmall=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.995,nextCodePointTop1Accuracy:0.2}));
- assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).accepted,false,
+ assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).selected,false,
   "sub-threshold aggregate gains must retain the default learning rate");
  const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,meanNegativeLogLikelihood:4.001}:row);
  const rejected=compareRuntime30NeuralLearningRateCandidate(baseline,thaiRegression);
- assert.equal(rejected.accepted,false);
+ assert.equal(rejected.selected,true,"a macro gain is a candidate for independent evaluation, not a release acceptance");
+ assert.equal(rejected.noPerLanguageRegression,false);
  assert.deepEqual(rejected.regressedLanguageTags,["th"]);
  assert.throws(()=>compareRuntime30NeuralLearningRateCandidate(baseline,improved,-1),{code:"NEURAL_LR_SELECTION_INVALID"});
 });
