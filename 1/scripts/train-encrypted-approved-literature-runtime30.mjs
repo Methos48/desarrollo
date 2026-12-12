@@ -173,6 +173,7 @@ export async function runEncryptedApprovedTraining(args, env = process.env, depe
       statisticalParameterDelta: result.statisticalParameterDelta,
       neuralParameterDelta: result.neuralParameterDelta,
       specialistParameterDelta: result.specialistParameterDelta,
+      learningAcceptanceSummary: result.learningAcceptanceSummary ?? null,
       neuralBaselineEvaluationKind: result.neuralBaselineEvaluationKind ?? "unavailable",
       statisticalBaselineEvaluationKind: result.statisticalBaselineEvaluationKind ?? "unavailable",
       trainingKind: result.trainingKind,
