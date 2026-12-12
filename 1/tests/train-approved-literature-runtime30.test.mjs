@@ -447,6 +447,27 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&
   item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
  assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
+ const neuralInitializationBaseline=progress.find(event=>event.event==="neural-bootstrap-baseline-ready");
+ assert.ok(neuralInitializationBaseline,"a clean full rebuild must capture the pre-SGD initialization state");
+ assert.equal(neuralInitializationBaseline.baselineKind,"same-cycle-untrained-initialization");
+ assert.equal(neuralInitializationBaseline.epoch,0);
+ assert.equal(neuralInitializationBaseline.examples,0);
+ assert.equal(neuralInitializationBaseline.initializedOnly,true);
+ assert.equal(result.neuralBaselineEvaluationKind,"same-cycle-untrained-initialization");
+ assert.equal(result.neuralParameterDelta?.baselineComparable,true,
+  "the neural parameter ledger must compare the initialized tensors against the trained checkpoint");
+ assert.equal(result.neuralParameterDelta?.status,"changed");
+ assert.ok(result.neuralParameterDelta.changedParameterCount>0);
+ assert.equal(result.neuralParameterDelta.perLanguage.length,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.status,"comparable");
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.completeLanguageCoverage,true);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.languagesCompared,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.before?.languagesEvaluated,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.after?.languagesEvaluated,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.baselineKind,"same-cycle-untrained-initialization");
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.meanNegativeLogLikelihood?.perLanguage.length,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.nextCodePointTop1Accuracy?.perLanguage.length,30);
+ assert.equal(result.prePostHoldoutEvaluation?.neural?.before?.trainingSourceOverlapCount,undefined);
  const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
  assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
