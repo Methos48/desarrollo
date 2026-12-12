@@ -5,7 +5,7 @@ import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality} from "../scripts/train-approved-literature-runtime30.mjs";
-import {sampleTextEvenly} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -127,11 +127,7 @@ async function fakeValidation(options,dependencies){
   const perSourceTarget=Math.max(16,Math.min(options.maxCodePoints??4000,Math.ceil(12000/sourcesForLanguage)));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
   const rawSha256=hash("raw:"+source.sourceId);
-  const sourceVersion=typeof source.sourceCommit==="string"&&typeof source.path==="string"
-   ?"git:"+source.sourceCommit+":"+source.path
-   :Number.isSafeInteger(source.ebookId)
-    ?"project-gutenberg:"+source.ebookId+":"+(source.lastUpdateDate??source.releaseDate??"release-date-unknown")
-    :"sha256:"+rawSha256;
+  const sourceVersion=resolveRuntime30SourceVersion(source,rawSha256);
   await dependencies.onAcquiredSample(source,sample,{
    rawSha256,
    textSha256:hash(sample),
@@ -224,7 +220,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,153);
+ assert.equal(priorRegistry.length,154);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
