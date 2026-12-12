@@ -50,16 +50,32 @@ test("pinned dataset card must declare CC0 and the limited AYM Norm masking sche
   assert.throws(()=>verifyTurkishCourtDatasetCard(card.replace("[TCKN]","[MISSING]")),{code:"CANDIDATE_LICENSE_OR_PROVENANCE_UNVERIFIED"});
 });
 
-test("valid Turkish norm-review records pass as candidate-only aggregate", () => {
-  const rows = [makeRow(1),makeRow(2),makeRow(3)];
+test("valid Turkish norm-review records pass as candidate-only aggregate when court column is absent", () => {
+  const rows = [makeRow(1,{court:null}),makeRow(2,{court:null}),makeRow(3,{court:null})];
   const result = auditRuntime30TurkishCourtRows(rows,smallThresholds);
   assert.equal(result.candidateStatus,"candidate-audit-passed-not-authorized-not-trained");
   assert.equal(result.acceptedRecords,3);
   assert.equal(result.rejectedRecords,0);
+  assert.equal(result.courtMetadata.missing,3);
+  assert.equal(result.courtMetadata.institutionFromPinnedSubset,"Anayasa Mahkemesi (AYM Norm)");
   assert.equal(result.privacyScreen.residualNationalId,0);
   assert.equal(result.repository,RUNTIME30_TURKISH_COURT_CANDIDATE.repository);
   assert.equal(Object.hasOwn(result,"text"),false);
   assert.equal(Object.hasOwn(result,"documentIds"),false);
+});
+
+test("provided court metadata must identify the Constitutional Court", () => {
+  const rows = [
+    makeRow(1),
+    makeRow(2,{court:"Danıştay"}),
+    makeRow(3,{court:"Anayasa Mahkemesi Genel Kurulu"})
+  ];
+  const result = auditRuntime30TurkishCourtRows(rows,{
+    ...smallThresholds,minimumRows:2,minimumRetentionRate:0.5
+  });
+  assert.equal(result.acceptedRecords,2);
+  assert.equal(result.rejectedByReason["unexpected-court-metadata"],1);
+  assert.equal(result.courtMetadata.present,2);
 });
 
 test("properly masked identifiers must match the declared masked_count", () => {

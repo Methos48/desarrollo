@@ -14,7 +14,7 @@ Estado: **candidato; auditoría automatizada pendiente; no autorizado para entre
 
 ## Auditoría ejecutada por CI
 
-El workflow separado descarga únicamente el README y el archivo Parquet fijados por revisión, restringe todas las redirecciones a HTTPS y hosts autorizados, verifica SHA-256 y procesa las columnas necesarias. La auditoría comprueba identidad del subconjunto, unicidad de registros y hashes, fechas, longitudes Unicode, codificación, duplicados exactos, consistencia de las marcas de anonimización y presencia residual de identificadores nacionales turcos, IBAN, correos y teléfonos.
+El workflow separado descarga únicamente el README y el archivo Parquet fijados por revisión, restringe todas las redirecciones a HTTPS y hosts autorizados, verifica SHA-256 y procesa las columnas necesarias. La auditoría comprueba identidad del subconjunto, unicidad de registros y hashes, fechas, longitudes Unicode, codificación, duplicados exactos, consistencia de las marcas de anonimización y presencia residual de identificadores nacionales turcos, IBAN, correos y teléfonos. En esta partición el campo por fila `court` puede venir ausente; en ese caso la institución se identifica por la configuración AYM Norm fijada. Cuando `court` sí existe, se exige que corresponda al Tribunal Constitucional turco y se contabiliza su disponibilidad de forma agregada.
 
 La salida de CI contiene únicamente métricas agregadas. No imprime fragmentos del texto, nombres de partes, identificadores de documentos ni datos personales. El archivo se guarda de forma temporal con permisos restrictivos y se elimina al finalizar. No se publica ningún artefacto con texto fuente.
 

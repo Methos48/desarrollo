@@ -185,6 +185,7 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
   const rejectedByReason = Object.create(null);
   const years = new Set();
   let acceptedRecords = 0, acceptedCodePoints = 0, maskedRecords = 0, legalTermHits = 0;
+  let courtMetadataPresent = 0, courtMetadataMissing = 0;
   let residualNationalId = 0, residualIban = 0, residualEmail = 0, residualPhone = 0;
   const reject = (reason) => { rejectedByReason[reason] = (rejectedByReason[reason] ?? 0) + 1; };
   for (const row of rows) {
@@ -194,7 +195,17 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
     if (seenIds.has(row.id)) { reject("duplicate-document-id"); continue; }
     seenIds.add(row.id);
     if (row.source !== "aym_norm") { reject("outside-approved-subset"); continue; }
-    if (typeof row.court !== "string" || row.court.trim().length === 0) { reject("missing-court-metadata"); continue; }
+    if (row.court === null || row.court === undefined) {
+      courtMetadataMissing++;
+    } else if (typeof row.court !== "string" || row.court.trim().length === 0) {
+      reject("invalid-court-metadata");
+      continue;
+    } else if (!row.court.toLocaleLowerCase("tr-TR").includes("anayasa mahkemesi")) {
+      reject("unexpected-court-metadata");
+      continue;
+    } else {
+      courtMetadataPresent++;
+    }
     const year = Number(row.year), month = Number(row.month);
     if (!Number.isInteger(year) || year < 1962 || year > 2026 ||
         !Number.isInteger(month) || month < 1 || month > 12 ||
@@ -242,6 +253,8 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
     rejectedRecords:rows.length-acceptedRecords,
     retentionRate:Number(retentionRate.toFixed(6)),
     acceptedCodePoints,
+    courtMetadata:{present:courtMetadataPresent,missing:courtMetadataMissing,
+      institutionFromPinnedSubset:"Anayasa Mahkemesi (AYM Norm)"},
     maskedRecords,
     distinctDecisionYears:yearValues.length,
     decisionYearRange:yearValues.length?[yearValues[0],yearValues.at(-1)]:[],
