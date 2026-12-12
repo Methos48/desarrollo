@@ -453,6 +453,13 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neuralInitializationBaseline.epoch,0);
  assert.equal(neuralInitializationBaseline.examples,0);
  assert.equal(neuralInitializationBaseline.initializedOnly,true);
+ const verifiedBootstrapUpdate=progress.find(event=>event.event==="neural-bootstrap-update-verified");
+ assert.ok(verifiedBootstrapUpdate,"the first SGD epoch must prove a real update before epoch selection");
+ assert.equal(verifiedBootstrapUpdate.baselineKind,"same-cycle-untrained-initialization");
+ assert.equal(verifiedBootstrapUpdate.epochsCompleted,1);
+ assert.ok(verifiedBootstrapUpdate.trainingExamples>0);
+ assert.ok(verifiedBootstrapUpdate.changedParameterCount>0);
+ assert.ok(verifiedBootstrapUpdate.parameterDelta>0);
  assert.equal(result.neuralBaselineEvaluationKind,"same-cycle-untrained-initialization");
  assert.equal(result.neuralParameterDelta?.baselineComparable,true,
   "the neural parameter ledger must compare the initialized tensors against the trained checkpoint");
