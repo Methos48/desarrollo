@@ -409,10 +409,10 @@ test("full-rebuild epoch selection rejects any per-language NLL or Top-1 regress
  assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
  assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
-test("balances a larger 900k neural budget and evaluates pre/post quality on a larger independent slice",()=>{
+test("balances a larger 900k neural budget and evaluates pre/post quality over the full independent holdout",()=>{
  assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,900_000);
- assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),6_000);
- assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(12_000),3_000);
+ assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),24_000);
+ assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(12_000),12_000);
  assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(800),800);
  assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(0),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
  assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(1.5),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
@@ -635,7 +635,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(result.neuralTrainingExamples<=RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
  assert.equal(result.neuralTrainingCodePointBudget,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
  assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared>0);
- assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared<=6_000);
+ assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared<=24_000);
  assert.equal(result.neuralHoldoutCodePointBudget,24_000);
  assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
  assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);

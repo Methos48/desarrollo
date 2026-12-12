@@ -88,14 +88,14 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
 export const RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET=900_000;
-export const RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS=6_000;
+export const RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS=24_000;
 export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBudget){
  if(!Number.isSafeInteger(independentHoldoutBudget)||independentHoldoutBudget<1){
   fail("Independent neural holdout budget must be a positive safe integer.","NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID");
  }
- // Keep the per-language comparison useful while bounding the second exact-softmax pass.
- return Math.min(independentHoldoutBudget,RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS,
-  Math.max(1_000,Math.floor(independentHoldoutBudget/4)));
+ // Compare the full available independent holdout, up to the same 24k budget used by its evaluator.
+ // Do not silently reduce it to one quarter: equal per-language sampling is enforced downstream.
+ return Math.min(independentHoldoutBudget,RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS);
 }
 // Increase real corpus exposure to up to 900k Unicode code points, balanced
 // equally across the 30 base languages (30k each when all are represented), with
@@ -1810,7 +1810,7 @@ const neuralTrainingExamplesByLanguage=new Map();
  if(sampledNeuralIndependentHoldout.documents.length>0){
   const independentEvaluationSourceIds=new Set(sampledNeuralIndependentHoldout.documents.map(document=>document.sourceId));
   const independentEvaluationOptions={authorizedEvaluationSourceIds:independentEvaluationSourceIds,requireDisjointSources:true};
-  // Compare both checkpoints on the same bounded slice of the current complete-work holdout.
+  // Compare both checkpoints over the full bounded current complete-work holdout.
   const comparableHoldoutBudget=resolveRuntime30NeuralPrePostHoldoutBudget(neuralIndependentHoldoutBudget);
   const comparableHoldout=capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,comparableHoldoutBudget);
   let neuralBaseline=null,neuralBaselineUnavailableReason=null;
