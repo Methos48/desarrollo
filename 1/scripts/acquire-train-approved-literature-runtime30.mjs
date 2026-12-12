@@ -1517,6 +1517,7 @@ async function acquireGutenbergInSequence(source,deps){
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
+// RUNTIME30-FULL-RETRAIN-120K: rebuild the full 30-language model against the audited 165-source allowlist after MCM per-story provenance is validated.
 export function verifyRuntime30IndonesianRightsEvidence(source,rightsText,authorText,lawText,options={}){
   assertApprovedTestValidationSource(source);
   if(source?.sourceType!=="commons-public-domain-scan"||source?.rightsJurisdiction!=="Indonesia"||
