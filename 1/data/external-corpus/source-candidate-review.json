@@ -1,6 +1,6 @@
 {
   "schemaVersion": "external-corpus-candidate-review/1.0.0",
-  "reviewedAt": "2026-12-08",
+  "reviewedAt": "2026-12-12",
   "purpose": "training-only",
   "status": "candidate-metadata-only-no-acquisition",
   "rules": [
@@ -527,6 +527,48 @@
         "The provider page publishes a package SHA-256; independently verify downloaded archive and extracted manifest checksums before acquisition.",
         "Do not count this source as acquired or trained until a pinned manifest parser, row-level work mapping, language filter, privacy scan, source hashes and regression tests pass.",
         "The upstream dataset card does not provide a completed personal/sensitive-information assessment. Treat this as a privacy blocker even though the audio is excluded; transcript-only ingestion still requires content-level screening."
+      ]
+    },
+    {
+      "candidateId": "leiden-manoesia-id-1930",
+      "source": "Leiden University Digital Collections / Wikimedia Commons",
+      "sourceVersion": "Leiden item 163078; Commons upload 2023-11-02; exact binary SHA-1/SHA-256 not yet verified",
+      "projectLanguageBase": "id",
+      "sourceLocale": "id",
+      "language": "Indonesian; Commons records the description as Bahasa Indonesia / Cerita Roman; verify actual language/register against the binary before training",
+      "title": "Manoesia",
+      "author": "Liem Khing Hoo (pen name Romano)",
+      "publicationYear": 1930,
+      "publisher": "Hahn & Co., Sourabaya",
+      "format": "70-page PDF scan, reported 13.54 MB; PDF metadata indicates an Adobe Acrobat Paper Capture OCR layer",
+      "sourceUrl": "https://digitalcollections.universiteitleiden.nl/view/item/163078",
+      "filePageUrl": "https://commons.wikimedia.org/wiki/File:Manoesia.pdf",
+      "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
+      "authorProofUrl": "https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+      "indonesiaRightsProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
+      "brazilRightsProofUrl": "https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-normaatualizada-pl.html",
+      "packageLicense": "Public domain claim for the underlying 1930 work in Indonesia; not CC0",
+      "underlyingTextRights": "Wikimedia Commons states the 1930 written work is public domain in Indonesia under Article 58. Wikisource identifies the author as Liem Khing Hoo and gives death date 4 April 1945, while Leiden's embedded bibliographic description reports circa 1900-1942. Both reported death years are more than 70 years ago; Brazil Law 9.610/1998 Article 41 uses life plus 70 years counted from 1 January after death. Do not authorize until the identity/date discrepancy is reconciled, the original 1930 edition is confirmed without later protected additions, and territorial rights are individually signed off.",
+      "authorDateEvidenceConflict": {
+        "wikisource": "1905-04-25 to 1945-04-04",
+        "leidenEmbeddedMetadata": "circa 1900-1942"
+      },
+      "rightsAssessment": "candidate-only; public-domain status is plausible in both Indonesia and Brazil based on the reported dates, but not finally approved",
+      "binaryIntegrity": {
+        "expectedBytes": 14200000,
+        "exactBytesVerified": false,
+        "sha1": null,
+        "sha256": null,
+        "downloadAttempt": "2026-12-12; exact Wikimedia PDF URL returned an inaccessible/failed response in this environment"
+      },
+      "ocrAssessment": "not verified; PDF metadata reports an existing Paper Capture OCR layer, but no page image, text extraction, or Indonesian script/quality audit could be completed",
+      "status": "candidate-quarantined-pending-binary-integrity-rights-and-ocr-review",
+      "notes": [
+        "Potentially valuable: one independently identified Indonesian literary work from 1930, from Leiden Digital Collections, which could give the two-source Indonesian language a second training work after reserving a separate whole-work holdout.",
+        "Commons reports a 70-page PDF scan at 13.54 MB and marks the file public domain in Indonesia under Article 58; its structured summary cites the Leiden item as the original source.",
+        "The author death year differs across public metadata (Wikisource 1945; Leiden embedded metadata circa 1942). Both dates would yield expired life-plus-70 terms by 2026, but the discrepancy must be resolved and documented before source authorization.",
+        "A browser/container retrieval of the exact binary was unavailable during this review. No SHA-1, SHA-256, byte count, page screenshot, OCR quality, PII scan, or source-text coverage has been verified.",
+        "Do not add this work to the active registry, do not count it as acquired/trained, and do not use it as an evaluation holdout until the exact bytes are pinned, all 70 pages or a justified page range are inspected, OCR is audited for Indonesian language/script and privacy, and the work is assigned wholly to either training or holdout."
       ]
     }
   ]
