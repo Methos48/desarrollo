@@ -1457,6 +1457,11 @@ export function extractRuntime30McmStorySegment(markdown,heading){
  }
  return stripMarkdownFrontmatter(section);
 }
+export function normalizeRuntime30McmSourceText(markdown,segmentTitle){
+ return typeof segmentTitle==="string"&&segmentTitle.trim()
+  ?extractRuntime30McmStorySegment(markdown,segmentTitle)
+  :stripMarkdownFrontmatter(markdown);
+}
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
@@ -1469,9 +1474,7 @@ async function acquireCc0(source,proof,deps){
  const metadata=fm(fileText);
  if(yaml(metadata,"license")!=="Public domain in the United States"||yaml(metadata,"language")?.split("-")[0]!==source.languageBase||yaml(metadata,"title")!==manifestTitle||yaml(metadata,"author")!==source.author)fail("Downloaded work frontmatter differs from the allowlist.","SOURCE_METADATA_MISMATCH");
  if(/CC\s*BY|CC-BY|editorial layer.*subsist|transcription layer.*subsist/iu.test(yaml(metadata,"source_note")??""))fail("Work frontmatter records excluded editorial rights.","SOURCE_LICENSE_DENIED");
- const text=source.segmentTitle
-  ?extractRuntime30McmStorySegment(fileText,source.segmentTitle)
-  :stripMarkdownFrontmatter(fileText);
+ const text=normalizeRuntime30McmSourceText(fileText,source.segmentTitle);
  return {text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:item.license,sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,proofUrl:source.licenseProofUrl,
   segmentTitle:source.segmentTitle??null,ocr:null};
