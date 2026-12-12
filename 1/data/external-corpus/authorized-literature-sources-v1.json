@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-11-162",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-161",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 161 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -1589,30 +1589,6 @@
         "to": 22
       },
       "ocrLanguage": "ind"
-    },
-    {
-      "languageBase": "id",
-      "languageName": "Indonesian",
-      "iso6393": "ind",
-      "sourceId": "librivox-indonesia-metadata-train-id",
-      "sourceType": "librivox-indonesia-metadata",
-      "locale": "id-ID",
-      "title": "LibriVox Indonesia 1.0 — Indonesian metadata training split",
-      "author": "Cahya / Indonesian NLP contributors",
-      "sourceRepo": "cahya/librivox-indonesia",
-      "sourceCommit": "a030062f4487b349481bf9c7cf8e107a910ebb68",
-      "path": "data/metadata_train.csv.gz",
-      "sourceUrl": "https://huggingface.co/datasets/cahya/librivox-indonesia/resolve/a030062f4487b349481bf9c7cf8e107a910ebb68/data/metadata_train.csv.gz",
-      "blobSha256": "f8269deca88ca1a90efc485e70f160a83151c988dff6ab30b5be14614f04d077",
-      "workLicense": "CC0-1.0",
-      "collectionLicense": "CC0-1.0",
-      "cc0Verified": true,
-      "rightsJurisdiction": "Worldwide",
-      "licenseProofUrl": "https://huggingface.co/datasets/cahya/librivox-indonesia/blob/a030062f4487b349481bf9c7cf8e107a910ebb68/README.md",
-      "sourceProofUrl": "https://huggingface.co/datasets/cahya/librivox-indonesia/tree/a030062f4487b349481bf9c7cf8e107a910ebb68/data",
-      "rightsProofUrl": "https://librivox.org/pages/public-domain/",
-      "termsProofUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "sourceScope": "metadata_train.csv.gz; language=id (Indonesian; ISO 639-3 ind) only; transcripts only; no audio; exclude ace, bal, bug, min, jav and sun"
     },
     {
       "languageBase": "tr",

@@ -82,3 +82,12 @@ Fichas de derechos y metadatos:
 - https://www.gutenberg.org/ebooks/16843
 - https://www.gutenberg.org/ebooks/68828
 - Ley brasileña: https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+
+
+## Corrección de autorización — 2026-12-12
+
+La auditoría posterior identificó que la entrada `librivox-indonesia-metadata-train-id` había sido incorporada accidentalmente al registro activo pese a que `RUNTIME30_INDONESIAN_CORPUS_SOURCE_REVIEW_2026-12-08.md` la mantenía en cuarentena. Los logs del ciclo #562 confirman que se adquirió y entrenó con esa fuente. El parser filtraba el idioma y comprobaba rutas/duplicados/campos vacíos, pero no verificaba PII ni vinculaba cada transcripción con una obra de dominio público; el adquisidor concatenaba todas las transcripciones y perdía los límites por obra.
+
+A partir de esta corrección el registro activo contiene **161 fuentes**, mantiene cobertura de los **30 idiomas** y deja indonesio con dos fuentes activas: Common Voice CC0 y el escaneo de dominio público `Si Djamin dan si Djohan`. La fuente LibriVox sigue en el registro de candidatos como `candidate-quarantined-pending-row-provenance-and-privacy-audit` y la política la rechaza explícitamente con `SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING`.
+
+El cambio de snapshot invalida los checkpoints agregados con la lista de 162 fuentes; el workflow de recuperación debe reconstruir los tres motores desde el conjunto limpio de 161. No se considera aceptado ningún aprendizaje del ciclo #562: fue rechazado por la puerta de no regresión y no promovió checkpoint. Para reautorizar LibriVox se requieren identificación por obra para cada fila, evidencia pública de derechos por obra, auditoría de contenido de privacidad y separación de entrenamiento/holdout por obra, con parser y pruebas nuevas.

@@ -60,3 +60,14 @@ No contar este candidato como fuente activa, adquirida, entrenada ni como eviden
 - Mozilla Data Collective, ficha del conjunto y SHA-256 del paquete: https://mozilladatacollective.com/datasets/cmwcnachv003007o1frm0lclz
 - Hugging Face, ficha upstream y apartado incompleto de información personal/sensible: https://huggingface.co/datasets/indonesian-nlp/librivox-indonesia
 - Mozilla Data Collective, condiciones de acceso, API, licencias y redistribución: https://community.mozilladatacollective.com/faq-what-are-the-main-points-of-the-mdc-terms-of-use/
+
+
+## Corrección de estado y cuarentena — 2026-12-12
+
+Se detectó una inconsistencia con el registro: pese a que esta revisión lo declaraba no incorporado, la versión de la allowlist de 162 fuentes publicada el 2026-12-11 había añadido `librivox-indonesia-metadata-train-id`. Los logs de GitHub Actions del ciclo #562 muestran que la fuente sí fue descargada, validada por su parser limitado y usada en entrenamiento. Por tanto, la afirmación histórica de que nunca se entrenó con esa fuente ya no es correcta.
+
+La revisión de código confirmó que el parser de `metadata_train.csv.gz` solo seleccionaba `language=id` y rutas de directorio indonesio, y rechazaba rutas inseguras, duplicados, campos vacíos y transcripciones excesivamente largas. **No** comprobaba contenido personal/sensible ni mapeaba cada fila a una obra con derechos verificados. Además, el adquisidor concatenaba todas las filas indonesias en un único texto, descartando el identificador/ruta del libro antes de crear las particiones. No había garantía de separación entrenamiento/holdout por obra.
+
+**Decisión vigente:** la fuente se retiró de la allowlist y del snapshot de autorización (registro actualizado a 161 fuentes) y el guard ahora la rechaza con `SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING`. La ficha sigue en `source-candidate-review.json` como candidata en cuarentena. El ciclo #562 no produjo aprendizaje aceptado ni checkpoint promovido; aun así, las métricas de ese ciclo no deben reutilizarse como baseline limpio para indonesio. El cambio de snapshot obliga a reconstruir los tres motores sin esa fuente.
+
+Para reconsiderarla se exige: (1) vincular cada transcripción a una obra identificada; (2) verificar su dominio público por obra y conservar la procedencia; (3) auditar el texto por PII/datos sensibles; (4) conservar límites por libro; (5) asignar libros completos y disjuntos a entrenamiento y holdout; (6) probar parser, filtros y prevención de fugas. Hasta entonces no cuenta como fuente activa, adquirida ni entrenada.

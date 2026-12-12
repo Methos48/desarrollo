@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 import {createHash} from "node:crypto";
-import {gunzipSync} from "node:zlib";
-import {parseRuntime30LibriVoxIndonesiaMetadata} from "./parse-librivox-indonesia-metadata.mjs";
 import {execFile as execCb} from "node:child_process";
 import {chmod,mkdtemp,readFile,readdir,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
@@ -1432,24 +1430,6 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
   ocr:null
  };
 }
-async function acquireLibriVoxIndonesiaMetadata(source,deps){
- assertApprovedTestValidationSource(source);
- const file=await getBytes(source.sourceUrl,source.sourceId,2*1024*1024,deps);
- if(hash(file)!==source.blobSha256)fail("LibriVox Indonesia metadata checksum differs from its pinned SHA-256.","SOURCE_HASH_MISMATCH");
- let decompressed;
- try{decompressed=gunzipSync(file,{maxOutputLength:8*1024*1024});}
- catch{fail("LibriVox Indonesia metadata gzip is invalid or exceeds its output limit.","SOURCE_ARCHIVE_INVALID");}
- let csv;
- try{csv=new TextDecoder("utf-8",{fatal:true}).decode(decompressed);}
- catch{fail("LibriVox Indonesia metadata is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
- const parsed=parseRuntime30LibriVoxIndonesiaMetadata(csv);
- const text=parsed.rows.map(row=>row.sentence).join("\n");
- if(codePointLength(text)<MIN_SOURCE_SAMPLE)fail("LibriVox Indonesian transcript subset is too small.","SOURCE_TEXT_TOO_SHORT");
- return {text,rawSha256:hash(file),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.length,
-  recordCount:parsed.selectedRowCount,license:"CC0-1.0",sourceUrl:source.sourceUrl,
-  proofUrl:source.licenseProofUrl,sourceProofUrl:source.sourceProofUrl,ocr:null,
-  sourceLanguageRowCounts:parsed.languageRowCounts};
-}
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
@@ -1532,7 +1512,6 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="common-voice-sentence-collector")return acquireCommonVoiceSentenceCollector(source,proof.commonVoice,deps);
  if(source.sourceType==="project-gutenberg")return acquireGutenberg(source,deps);
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
- if(source.sourceType==="librivox-indonesia-metadata")return acquireLibriVoxIndonesiaMetadata(source,deps);
  if(source.sourceType==="macocu-parallel-sentence-tsv"){
   const proof=await getText(source.licenseProofUrl,"CLARIN MaCoCu CC0 rights proof",2*1024*1024,deps);
   verifyRuntime30MaCoCuRightsProof(source,proof.text);
@@ -1720,7 +1699,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-11-162"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 162 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==162)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-161"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 161 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==161)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);

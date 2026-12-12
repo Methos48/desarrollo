@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 162-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 161-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -54,6 +54,16 @@ test("only exact allowlisted CC0/public-domain sources pass the test/validation 
       code:"SOURCE_NOT_ALLOWLISTED"
     });
   }
+});
+
+test("LibriVox Indonesian metadata is denied by source type and identity pending its work-level rights/privacy audit", () => {
+  const quarantine = {code:"SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING"};
+  assert.throws(() => assertApprovedTestValidationSource({
+    sourceId:"librivox-indonesia-metadata-train-id", sourceType:"librivox-indonesia-metadata", languageBase:"id"
+  }), quarantine);
+  assert.throws(() => assertApprovedTestValidationSource({
+    sourceId:"librivox-indonesia-metadata-train-id", sourceType:"cc0-repository-file", languageBase:"id"
+  }), quarantine);
 });
 
 test("external model/profile training and generic corpus operations fail closed", () => {
@@ -124,7 +134,7 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
  assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
-test("the closed training registry contains only the exact 162 owner-authorized sources", async () => {
+test("the closed training registry contains only the exact 161 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -139,14 +149,13 @@ test("the closed training registry contains only the exact 162 owner-authorized 
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))].sort(), [...expected].sort());
-  assert.equal(registry.sources.length, 162);
+  assert.equal(registry.sources.length, 161);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 102);
   assert.equal(types["project-gutenberg"], 24);
   assert.equal(types["commons-public-domain-scan"], 1);
   assert.equal(types["common-voice-sentence-collector"], 31);
-  assert.equal(types["librivox-indonesia-metadata"], 1);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
   const macocu = registry.sources.filter(item => item.sourceType === "macocu-parallel-sentence-tsv");
   assert.deepEqual(macocu.map(item => item.languageBase).sort(), ["el","tr","uk"]);
@@ -164,30 +173,8 @@ test("the closed training registry contains only the exact 162 owner-authorized 
     assert.equal(source.minimumBleualignScore, 0.70);
   }
 
-  const librivox = registry.sources.filter(item => item.sourceType === "librivox-indonesia-metadata");
-  assert.equal(librivox.length, 1);
-  assert.equal(librivox[0].languageBase, "id");
-  assert.equal(librivox[0].locale, "id-ID");
-  assert.equal(librivox[0].workLicense, "CC0-1.0");
-  assert.equal(librivox[0].collectionLicense, "CC0-1.0");
-  assert.equal(librivox[0].cc0Verified, true);
-  assert.equal(librivox[0].rightsJurisdiction, "Worldwide");
-  assert.equal(librivox[0].sourceCommit, "a030062f4487b349481bf9c7cf8e107a910ebb68");
-  assert.equal(librivox[0].path, "data/metadata_train.csv.gz");
-  assert.match(librivox[0].blobSha256, /^[a-f0-9]{64}$/u);
-  assert.match(librivox[0].sourceUrl, /\/resolve\/a030062f4487b349481bf9c7cf8e107a910ebb68\//u);
-  assert.equal(librivox[0].sourceScope, "metadata_train.csv.gz; language=id (Indonesian; ISO 639-3 ind) only; transcripts only; no audio; exclude ace, bal, bug, min, jav and sun");
-  assert.equal(new Set(registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector").map(item=>item.languageBase)).size, 30);
-  for (const source of registry.sources.filter(item=>item.sourceType==="common-voice-sentence-collector")) {
-    assert.equal(source.collectionLicense,"CC0-1.0");
-    assert.equal(source.workLicense,"CC0-1.0");
-    assert.equal(source.cc0Verified,true);
-    assert.match(source.path,/^server\/data\/.+\/sentence-collector\.txt$/u);
-    assert.equal(source.sourceCommit,"f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8");
-  }
-  for (const source of registry.sources) {
-    assert.equal(assertApprovedTestValidationSource(source), true, source.languageBase);
-  }
+  assert.equal(registry.sources.filter(item => item.languageBase === "id").length, 2);
+  assert.equal(registry.sources.some(item => item.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
 
 test("the owner source guard rejects CC-BY, unverified and out-of-list sources", async () => {

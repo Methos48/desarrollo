@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-11-162",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-12-161",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-11-162",
-  "sourceRegistryBaselineCommit": "4cac5989e6551f592a3b34ddfa5412b65bd53b2f",
-  "authorizedSourceCount": 162,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-12-161",
+  "sourceRegistryBaselineCommit": "472e125438946243033b68d5e33662f88b031920",
+  "authorizedSourceCount": 161,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -38,7 +38,6 @@
     "common-voice-sentence-collector-vi",
     "common-voice-sentence-collector-zh-cn",
     "commons-id-si-djamin-dan-si-djohan-1918",
-    "librivox-indonesia-metadata-train-id",
     "macocu-el-en-10",
     "macocu-tr-en-20",
     "macocu-uk-en-10",
