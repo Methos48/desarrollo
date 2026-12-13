@@ -486,6 +486,21 @@ test("a regressing epoch can never replace the best neural checkpoint",()=>{
  assert.throws(()=>shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,top1Tie,-1),
   {code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
+test("later epochs are compared against the current best, not only the first epoch",()=>{
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const first=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
+ const selectedBest=first.map(row=>({...row,meanNegativeLogLikelihood:3.8,nextCodePointTop1Accuracy:0.22}));
+ const laterCandidate=selectedBest.map(row=>row.languageTag==="ar"
+  ?{...row,meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21}
+  :{...row,meanNegativeLogLikelihood:3.7,nextCodePointTop1Accuracy:0.23});
+ const comparedToFirst=compareRuntime30NeuralEpochQuality(first,laterCandidate);
+ const comparedToCurrentBest=compareRuntime30NeuralEpochQuality(selectedBest,laterCandidate);
+ assert.equal(comparedToFirst.noPerLanguageRegression,true,
+  "the candidate is still better than the first epoch in every language");
+ assert.equal(comparedToCurrentBest.noPerLanguageRegression,false,
+  "the candidate regresses Arabic relative to the currently selected best checkpoint");
+ assert.deepEqual(comparedToCurrentBest.regressedLanguageTags,["ar"]);
+});
 test("alternative neural learning rate rejects any per-language NLL or Top-1 regression",()=>{
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,0.01);
