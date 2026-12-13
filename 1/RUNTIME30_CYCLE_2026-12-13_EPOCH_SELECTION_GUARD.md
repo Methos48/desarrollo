@@ -77,3 +77,22 @@ No se asigna un porcentaje global de comprensión de los 30 idiomas: la evaluaci
 La inspección del log completo confirma que #658 no fue un entrenamiento neuronal completo. El ciclo detectó 138 fuentes de entrenamiento existentes y una fuente incremental para griego. El motor neuronal ejecutó una actualización de adaptador para ese único origen, pero la selección interna la revirtió por diversidad insuficiente y regresión Top-1. La evaluación independiente posterior comparó el mismo checkpoint antes/después: NLL macro por idioma 4,645537→4,645537 y Top-1 macro 15,126307 %→15,126307 %, sin cambio en ninguna de las 30 lenguas.
 
 Por tanto, los parámetros entrenados provisionalmente no quedaron retenidos. El contador de documentos procesados y la actualización temporal del adaptador no se contabilizan como aprendizaje. El entrenamiento #660 fuerza el reentrenamiento completo para salir del ciclo incremental sin fuentes nuevas, pero su aceptación dependerá de la evaluación independiente final.
+
+## Segunda corrección: selección relativa al mejor checkpoint
+
+Una revisión adicional encontró que la comparación de épocas se realizaba contra la primera época, no contra el mejor checkpoint seleccionado hasta ese momento. Esto podía permitir que una época posterior empeorase un idioma respecto al mejor candidato, aunque siguiese siendo mejor que la primera época.
+
+Corrección aplicada:
+- Commit [62722d5830f48ac369e149f3f0b81f07f2168a17](https://github.com/Methos48/desarrollo/commit/62722d5830f48ac369e149f3f0b81f07f2168a17): antes de comparar cada nueva época, el motor construye las 30 filas de métricas del mejor checkpoint vigente y las usa como referencia de no-regresión.
+- Commit [edb22fe937233056c491239857136a5374a40550](https://github.com/Methos48/desarrollo/commit/edb22fe937233056c491239857136a5374a40550): prueba de regresión que reproduce una época posterior que sigue superando a la primera, pero pierde Top-1 y NLL en árabe respecto al mejor checkpoint. La nueva comparación la rechaza.
+
+El reentrenamiento #660 se inició antes de esta corrección adicional y, por tanto, no incorpora este último guard. El siguiente ciclo neuronal debe ejecutarse sobre el HEAD actual para validar la nueva selección. La verificación #1157 y el entrenamiento #662 fueron creados para el commit de prueba; el workflow de entrenamiento omite commits cuyo mensaje empieza por `test(runtime30):` si no contienen un marcador explícito de reentrenamiento, por lo que #662 no debe contarse como un ciclo de entrenamiento ejecutado.
+
+## Estado de la última revisión
+
+- HEAD de `main`: `edb22fe937233056c491239857136a5374a40550`.
+- Verificación #1152: aprobada para el código previo a la segunda corrección.
+- Verificación #1155: dos matrices aprobadas; dos matrices seguían ejecutándose en la última consulta.
+- Verificación #1157: pendiente al momento de esta actualización.
+- Entrenamiento #660: sigue activo en adquisición/reentrenamiento; su resultado aún no es observable.
+- Aprendizaje aceptado: continúa en 0/30 hasta que un holdout independiente demuestre mejora sin regresiones.
