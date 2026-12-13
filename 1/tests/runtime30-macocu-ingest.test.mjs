@@ -152,8 +152,10 @@ test("MaCoCu parser rejects a wrong-width header but quarantines malformed data 
   const malformed=columns.join("\t")+"\nonly\tthree\tcolumns\n"+row("tr").map(encodeField).join("\t")+"\n";
   const records=[];
   const quarantines=[];
+  let statistics=null;
   for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(malformed)]),{
-    onMalformedRow:detail=>quarantines.push(detail)
+    onMalformedRow:detail=>quarantines.push(detail),
+    onParserStatistics:value=>{statistics=value;}
   })) records.push(record);
 
   assert.equal(records.length,1);
@@ -162,6 +164,8 @@ test("MaCoCu parser rejects a wrong-width header but quarantines malformed data 
   assert.deepEqual(quarantines,[
     {rowNumber:1,observedColumns:3,expectedColumns:28,quarantinedRows:1}
   ]);
+  assert.deepEqual(statistics.malformedRowColumnCounts,{"3":1});
+  assert.equal(Object.hasOwn(statistics,"text"),false);
 });
 
 test("MaCoCu parser emits bounded text-free progress at configured row intervals", async()=>{
@@ -322,6 +326,7 @@ test("MaCoCu parser reports physical CRLF/LF/CR delimiters and blank rows withou
     dataRowsSeen:3,
     parsedRows:3,
     malformedRowsQuarantined:0,
+    malformedRowColumnCounts:{},
     blankPhysicalRowsSkipped:1,
     recordSeparators:{crlf:3,lf:1,crOnly:1,total:5},
     quotedNewlineCharacters:2,
