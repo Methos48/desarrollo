@@ -153,7 +153,7 @@ test("specialist pre/post comparison rejects leakage, changed cases, and incompl
     baseline, changed, ["train-en"]), /identical, complete, scored/);
   const noAdversarial = specialistMatrixReport(new Set(), "ta-adversarial");
   assert.throws(() => compareRuntime30SpecialistHoldoutReports(
-    noAdversarial, noAdversarial, ["train-en"]), /all three scenarios/);
+    noAdversarial, noAdversarial, ["train-en"]), /exactly one case for every language and scenario/);
 });
 
 test("executes all configured engines and scores actual evidence against explicit expectations", async () => {
