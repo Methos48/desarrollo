@@ -276,6 +276,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   let totalRecords = 0;
   let dataRowsSeen = 0;
   let malformedRowsQuarantined = 0;
+  const malformedRowColumnCounts = Object.create(null);
   let blankPhysicalRowsSkipped = 0;
   let recordSeparatorsCRLF = 0;
   let recordSeparatorsLF = 0;
@@ -327,6 +328,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
         // ceiling and the downstream minimum-sample/quality filters remain
         // mandatory. Only intact 28-column rows reach the positional selector.
         malformedRowsQuarantined++;
+        const observedWidth=String(row.length);
+        malformedRowColumnCounts[observedWidth]=(malformedRowColumnCounts[observedWidth]??0)+1;
         try {
           onMalformedRow?.(Object.freeze({
             rowNumber: dataRowsSeen,
@@ -516,6 +519,7 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       dataRowsSeen,
       parsedRows:Math.max(0, dataRowsSeen - malformedRowsQuarantined),
       malformedRowsQuarantined,
+      malformedRowColumnCounts:Object.freeze(Object.fromEntries(Object.entries(malformedRowColumnCounts).sort((a,b)=>Number(a[0])-Number(b[0])))),
       blankPhysicalRowsSkipped,
       recordSeparators:Object.freeze({
         crlf:recordSeparatorsCRLF,
