@@ -4,7 +4,7 @@
  */
 import { LANGUAGE_CATALOG } from "./language-catalog.js";
 
-export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.4.0" as const;
+export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.5.0" as const;
 export const RUNTIME30_AI_EVALUATION_DIMENSIONS = [
   "morphology", "syntax", "semantics", "pragmatics", "integration", "robustness",
 ] as const;
@@ -19,7 +19,7 @@ export type Runtime30AIImplementationStatus = "implemented" | "partial" | "not-i
 export type Runtime30AIRuntimeStatus = "executed" | "partial" | "unavailable" | "rejected";
 export type Runtime30AITechnicalCIStatus = "passed" | "failed" | "pending";
 export type Runtime30AIEvaluationStatus = "pending" | "partial" | "accepted-internal" | "failed";
-export type Runtime30AIHumanValidationStatus = "not-validated" | "partial" | "human-adjudicated";
+export type Runtime30AIHumanValidationStatus = "not-validated" | "review-recorded";
 export type Runtime30AIEvaluationSourceClass =
   | "project-original" | "ai-original" | "authorized-external"
   | "synthetic-contract" | "real-unannotated";
@@ -53,7 +53,7 @@ export interface Runtime30AIEvaluationCase {
   readonly sourceClass: Runtime30AIEvaluationSourceClass;
   /** Required structured rights provenance fields when sourceClass is authorized-external. */
   readonly sourceAuthorization?: Runtime30AIExternalSourceAuthorization;
-  /** Optional double-reviewed human annotation; useful evidence, never a mandatory acceptance gate. */
+  /** Unauthenticated human-review metadata. It is recorded but never treated as validation. */
   readonly humanAnnotation?: {
     readonly reviewerIds: readonly [string, string];
     readonly guidelineVersion: string;
@@ -78,10 +78,14 @@ export interface Runtime30AIEvaluationUnit {
   readonly passedCases: number;
   /** Passing cases eligible after source provenance, independent double-review, runtime execution and CI gates. */
   readonly eligiblePassingCases: number;
-  /** Passing cases with a structurally valid, independent double-human adjudication. */
+  /** Always zero until external identity, competence and reference authentication is implemented. */
   readonly humanValidatedPassingCases: number;
-  /** Cells backed by at least one passing, double-human-adjudicated case. */
+  /** Always zero until external identity, competence and reference authentication is implemented. */
   readonly humanValidatedCells: number;
+  /** Count of passing cases carrying review metadata; this is not validation. */
+  readonly humanReviewRecordedPassingCases: number;
+  /** Cells with at least one passing case carrying review metadata; not validation. */
+  readonly humanReviewRecordedCells: number;
   readonly humanValidationStatus: Runtime30AIHumanValidationStatus;
   readonly failedCases: number;
   readonly inconclusiveCases: number;
@@ -108,8 +112,10 @@ export interface Runtime30AIEvaluationReport {
   readonly cataloguedTags: number;
   readonly evaluatedTags: number;
   readonly acceptedInternalTags: number;
-  /** Tags with human-adjudicated passing evidence in every required dimension/scenario cell. */
+  /** Always zero until external authentication can be verified, not merely asserted. */
   readonly humanValidatedTags: number;
+  /** Tags with review metadata in every required cell; not certified. */
+  readonly humanReviewRecordedTags: number;
   readonly partialTags: number;
   readonly failedTags: number;
   readonly pendingTags: number;
@@ -155,7 +161,7 @@ function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
     item.technicalCiStatus === "passed";
 }
 
-function isHumanValidatedPassingCase(item: Runtime30AIEvaluationCase): boolean {
+function isHumanReviewRecordedPassingCase(item: Runtime30AIEvaluationCase): boolean {
   return isEligiblePassingCase(item) && hasVerifiedHumanAnnotation(item);
 }
 
@@ -231,19 +237,23 @@ export function createRuntime30AIEvaluationReport(
     const selected = casesByTag.get(tag.languageTag) ?? [];
     const passedCases = selected.filter(item => item.outcome === "pass").length;
     const eligiblePassingCases = selected.filter(isEligiblePassingCase).length;
-    const humanValidatedPassingCases = selected.filter(isHumanValidatedPassingCase).length;
-    const humanValidatedCellsSet = new Set(selected.filter(isHumanValidatedPassingCase)
-      .map(item => item.dimension + ":" + item.scenario));
-    const humanValidatedCells = humanValidatedCellsSet.size;
-    const humanValidationStatus: Runtime30AIHumanValidationStatus = humanValidatedCells === REQUIRED_CELLS.length
-      ? "human-adjudicated" : humanValidatedCells > 0 ? "partial" : "not-validated";
+    const humanReviewRecordedPassingCases = selected.filter(isHumanReviewRecordedPassingCase).length;
+    const humanReviewRecordedCells = new Set(selected.filter(isHumanReviewRecordedPassingCase)
+      .map(item => item.dimension + ":" + item.scenario)).size;
+    // The separate intake pipeline deliberately stops at consensus-awaiting-external-authentication.
+    // A pair of reviewer IDs and an adjudication reference are self-asserted metadata, not proof.
+    const humanValidatedPassingCases = 0;
+    const humanValidatedCells = 0;
+    const humanValidationStatus: Runtime30AIHumanValidationStatus = humanReviewRecordedPassingCases > 0
+      ? "review-recorded" : "not-validated";
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
     // Synthetic contract fixtures and unannotated real text are diagnostic-only.
     // AI-original and project-original cases may contribute to owner-approved
     // internal evaluation, but accepted-internal is not independent gold or
-    // external certification. Human annotations are optional and validated
-    // when supplied; authorized external cases require verified rights provenance.
+    // external certification. Reviewer IDs and adjudication references are
+    // recorded as metadata only; external identity/competence authentication
+    // is not available in this ledger and therefore never yields validation.
     const passingCells = new Set(selected.filter(isEligiblePassingCase)
       .map(item => item.dimension + ":" + item.scenario));
     const missingCells = REQUIRED_CELLS.filter(cell => !passingCells.has(cell));
@@ -272,7 +282,8 @@ export function createRuntime30AIEvaluationReport(
     return Object.freeze({
       languageTag: tag.languageTag, baseLanguage: tag.baseLanguage, isVariant: tag.isVariant,
       cases: selected.length, passedCases, eligiblePassingCases, humanValidatedPassingCases,
-      humanValidatedCells, humanValidationStatus, failedCases, inconclusiveCases,
+      humanValidatedCells, humanReviewRecordedPassingCases, humanReviewRecordedCells,
+      humanValidationStatus, failedCases, inconclusiveCases,
       coveredCells: passingCells.size, requiredCells: REQUIRED_CELLS.length,
       implementationStatus, runtimeExecutionStatus, technicalCiStatus,
       aiEvaluationStatus, missingCells: Object.freeze(missingCells),
@@ -323,7 +334,8 @@ export function createRuntime30AIEvaluationReport(
     cataloguedTags: TAGS.length,
     evaluatedTags,
     acceptedInternalTags: units.filter(unit => unit.aiEvaluationStatus === "accepted-internal").length,
-    humanValidatedTags: units.filter(unit => unit.humanValidationStatus === "human-adjudicated").length,
+    humanValidatedTags: 0,
+    humanReviewRecordedTags: units.filter(unit => unit.humanReviewRecordedCells === REQUIRED_CELLS.length).length,
     partialTags: units.filter(unit => unit.aiEvaluationStatus === "partial").length,
     failedTags: units.filter(unit => unit.aiEvaluationStatus === "failed").length,
     pendingTags: units.filter(unit => unit.aiEvaluationStatus === "pending").length,
