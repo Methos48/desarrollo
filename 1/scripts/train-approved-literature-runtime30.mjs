@@ -189,10 +189,15 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
    return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;
   };
   const baselineUntrainedCandidates=baselineAvailable
-   ?candidates.filter(source=>
-     !previouslyTrainedSourceIds.has(source.sourceId)&&
-     !(typeof source.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(source.normalizedTextSha256.toLowerCase()))
-    )
+   ?candidates.filter(source=>{
+     if(previouslyTrainedSourceIds.has(source.sourceId))return false;
+     // When the baseline carries content hashes, a candidate without a valid
+     // normalized-text hash cannot be proven disjoint from trained content.
+     // Fail closed: never promote an unverifiable work into the independent holdout.
+     if(previouslyTrainedContentSha256.size>0&&
+        (typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)))return false;
+     return !(typeof source.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(source.normalizedTextSha256.toLowerCase()));
+    })
    :candidates;
   // A baseline-backed evaluation must never fall back to a work already used
   // for training. If every candidate is contaminated, report the language as
