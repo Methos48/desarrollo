@@ -458,6 +458,144 @@ export async function runRuntime30LiveEvaluation(
 }
 
 /** Convert live execution records to ledger cases; CI remains pending unless explicitly attested. */
+
+export interface Runtime30SpecialistPrePostComparison {
+  readonly status: "comparable";
+  readonly languagesCompared: 30;
+  readonly completeLanguageCoverage: true;
+  readonly independentSourceCount: 30;
+  readonly trainingSourceOverlapCount: 0;
+  readonly scenarioCoverage: readonly ["ordinary", "ambiguous", "adversarial"];
+  readonly independentSourcesPerLanguage: readonly {
+    readonly languageTag: string;
+    readonly sourceId: string;
+    readonly sourceClass: Runtime30AIEvaluationSourceClass;
+    readonly scenarioCoverage: readonly ["ordinary", "ambiguous", "adversarial"];
+    readonly caseCount: number;
+  }[];
+  readonly comparisons: {
+    readonly correctInterpretationAccuracy: {
+      readonly meanDelta: number;
+      readonly improvedLanguages: number;
+      readonly degradedLanguages: number;
+      readonly unchangedLanguages: number;
+      readonly perLanguage: readonly {
+        readonly languageTag: string;
+        readonly before: number;
+        readonly after: number;
+        readonly delta: number;
+        readonly trend: "improved" | "degraded" | "unchanged";
+      }[];
+    };
+  };
+}
+
+/**
+ * Compare two executions on the exact same fixed specialist holdout matrix.
+ * This is an AI-oracle case score, not human Gold certification. It rejects
+ * missing/changed cases, source leakage, non-complete executions and abstention
+ * so that changed coverage or selective failures cannot inflate accuracy.
+ */
+export function compareRuntime30SpecialistHoldoutReports(
+  before: Runtime30LiveEvaluationReport,
+  after: Runtime30LiveEvaluationReport,
+  trainingSourceIds: readonly string[],
+): Runtime30SpecialistPrePostComparison {
+  const languages = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
+    "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"] as const;
+  const scenarios = ["ordinary", "ambiguous", "adversarial"] as const;
+  if (!Array.isArray(trainingSourceIds) ||
+      trainingSourceIds.some(id => typeof id !== "string" || id.trim().length === 0)) {
+    throw new Error("Specialist comparison requires the exact non-empty training source ID set.");
+  }
+  const training = new Set(trainingSourceIds);
+  const beforeRows = new Map(before.perCase.map(row => [row.caseId, row]));
+  const afterRows = new Map(after.perCase.map(row => [row.caseId, row]));
+  if (beforeRows.size !== before.perCase.length || afterRows.size !== after.perCase.length ||
+      beforeRows.size === 0 || beforeRows.size !== afterRows.size) {
+    throw new Error("Specialist pre/post reports must contain the same non-empty unique case set.");
+  }
+  const sourceByLanguage = new Map<string, {sourceId: string; sourceClass: Runtime30AIEvaluationSourceClass; count: number; scenarios: Set<string>}>();
+  const usedSourceIds = new Set<string>();
+  const totals = new Map(languages.map(language => [language, {beforePass: 0, afterPass: 0, count: 0}]));
+  for (const [caseId, prior] of beforeRows) {
+    const next = afterRows.get(caseId);
+    if (!next || prior.languageTag !== next.languageTag || prior.scenario !== next.scenario ||
+        prior.sourceId !== next.sourceId || prior.sourceClass !== next.sourceClass ||
+        prior.inputSha256 !== next.inputSha256 ||
+        prior.executionStatus !== "complete" || next.executionStatus !== "complete" ||
+        !["pass", "fail"].includes(prior.outcome) || !["pass", "fail"].includes(next.outcome) ||
+        !prior.executedEngines.includes("linguistic-specialist") ||
+        !next.executedEngines.includes("linguistic-specialist") ||
+        !languages.includes(prior.languageTag as typeof languages[number]) ||
+        !scenarios.includes(prior.scenario as typeof scenarios[number]) ||
+        typeof prior.sourceId !== "string" || prior.sourceId.trim().length === 0 ||
+        prior.sourceClass === "synthetic-contract" || prior.sourceClass === "real-unannotated") {
+      throw new Error("Specialist pre/post cases must be identical, complete, scored, source-backed specialist executions.");
+    }
+    if (training.has(prior.sourceId)) throw new Error("Specialist holdout source overlaps the training source set.");
+    const current = sourceByLanguage.get(prior.languageTag);
+    if (current && (current.sourceId !== prior.sourceId || current.sourceClass !== prior.sourceClass)) {
+      throw new Error("Each specialist language must use one stable independent source across its holdout matrix.");
+    }
+    if (!current) {
+      if (usedSourceIds.has(prior.sourceId)) throw new Error("Specialist holdout sources must be unique across languages.");
+      usedSourceIds.add(prior.sourceId);
+      sourceByLanguage.set(prior.languageTag, {
+        sourceId: prior.sourceId, sourceClass: prior.sourceClass, count: 0, scenarios: new Set(),
+      });
+    }
+    const source = sourceByLanguage.get(prior.languageTag)!;
+    source.count++;
+    source.scenarios.add(prior.scenario);
+    const totalsForLanguage = totals.get(prior.languageTag)!;
+    totalsForLanguage.count++;
+    if (prior.outcome === "pass") totalsForLanguage.beforePass++;
+    if (next.outcome === "pass") totalsForLanguage.afterPass++;
+  }
+  if (languages.some(language => {
+    const source = sourceByLanguage.get(language);
+    return !source || scenarios.some(scenario => !source.scenarios.has(scenario));
+  })) {
+    throw new Error("Specialist holdout requires all three scenarios for each of the 30 languages.");
+  }
+  const perLanguage = languages.map(language => {
+    const item = totals.get(language)!;
+    const beforeAccuracy = item.beforePass / item.count;
+    const afterAccuracy = item.afterPass / item.count;
+    const delta = afterAccuracy - beforeAccuracy;
+    return Object.freeze({
+      languageTag: language, before: beforeAccuracy, after: afterAccuracy, delta,
+      trend: delta > 1e-12 ? "improved" as const : delta < -1e-12 ? "degraded" as const : "unchanged" as const,
+    });
+  });
+  const meanDelta = perLanguage.reduce((sum, row) => sum + row.delta, 0) / languages.length;
+  return Object.freeze({
+    status: "comparable",
+    languagesCompared: 30,
+    completeLanguageCoverage: true,
+    independentSourceCount: sourceByLanguage.size,
+    trainingSourceOverlapCount: 0,
+    scenarioCoverage: scenarios,
+    independentSourcesPerLanguage: Object.freeze(languages.map(language => {
+      const source = sourceByLanguage.get(language)!;
+      return Object.freeze({
+        languageTag: language, sourceId: source.sourceId, sourceClass: source.sourceClass,
+        scenarioCoverage: scenarios, caseCount: source.count,
+      });
+    })),
+    comparisons: Object.freeze({
+      correctInterpretationAccuracy: Object.freeze({
+        meanDelta,
+        improvedLanguages: perLanguage.filter(row => row.trend === "improved").length,
+        degradedLanguages: perLanguage.filter(row => row.trend === "degraded").length,
+        unchangedLanguages: perLanguage.filter(row => row.trend === "unchanged").length,
+        perLanguage: Object.freeze(perLanguage),
+      }),
+    }),
+  });
+}
+
 export function toRuntime30AIEvaluationCases(
   report: Runtime30LiveEvaluationReport,
   options: {
