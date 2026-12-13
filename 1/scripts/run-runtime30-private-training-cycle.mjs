@@ -107,7 +107,16 @@ export function assertRuntime30NewLearningApplied(training, required) {
   }
   const executed = Object.entries(engines).filter(([, value]) => value === true);
   if (training?.trainingExecuted !== true || executed.length === 0) {
-    fail("The cycle did not execute a model engine; acquisition and validation alone are not new learning.", "NO_NEW_LEARNING_APPLIED");
+    const reusedAllEngines = ["statistical", "neural", "specialist"].every(engine =>
+      training?.engineTrainingExecuted?.[engine] === false &&
+      training?.[engine + "TrainingMode"] === "reused-unchanged-checkpoint"
+    );
+    fail(
+      reusedAllEngines
+        ? "All three engines reused unchanged checkpoints because no new approved source versions entered their training partitions; acquisition, probes and checkpoint serialization are not learning."
+        : "The cycle did not execute a model engine; acquisition and validation alone are not new learning.",
+      "NO_NEW_LEARNING_APPLIED"
+    );
   }
 
   // Engines may legitimately finish with different deltas: rebuilding a
