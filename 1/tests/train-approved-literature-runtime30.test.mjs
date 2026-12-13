@@ -1243,7 +1243,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neuralOnlyCompleted?.incrementalUpdateScope,"all-parameters");
  assert.equal(neuralOnlyProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false);
 
- // Force an all-engine recovery using the compatible neural checkpoint.
+ // Force a full three-engine recovery. The old bundle is retained only for pre/post comparison.
  // This exercises the persisted base learning-rate contract that previously
  // caused the private worker to abort before updating neural parameters.
  const forcedOutput=path.join(root,"runtime30-forced-full-retrain.json");
@@ -1271,11 +1271,17 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(forced.neuralTrainingMode,"full-corpus-rebuild-from-approved-sources");
  assert.equal(forced.engineTrainingExecuted.neural,true);
  assert.equal(forced.engineTrainingExecuted.statistical,true);
- assert.equal(forced.engineTrainingExecuted.specialist,false,
-  "the unmeasured specialist engine must be explicitly reused during a forced statistical/neural rebuild");
- assert.equal(forced.specialistTrainingMode,"reused-unchanged-checkpoint");
- assert.equal(forced.specialistCorpusPretrainingTrained,false);
- assert.equal(forced.specialistCorpusCheckpointReused,true);
+ assert.equal(forced.engineTrainingExecuted.specialist,true,
+  "a forced full rebuild must execute the specialist engine as well as statistical and neural engines");
+ assert.equal(forced.specialistTrainingMode,"initial-full-corpus-rebuild");
+ assert.equal(forced.specialistCorpusPretrainingTrained,true);
+ assert.equal(forced.specialistCorpusCheckpointReused,false);
+ assert.ok(forced.specialistTrainingDocumentsUsedThisCycle>0,
+  "the specialist engine must consume the authorized training partition during a full rebuild");
+ assert.ok(forcedProgress.some(event=>event.event==="specialist-corpus-training-started"),
+  "a full rebuild must start specialist corpus training");
+ assert.ok(forcedProgress.some(event=>event.event==="specialist-corpus-training-completed"),
+  "a full rebuild must complete specialist corpus training");
  assert.ok(forced.neuralNewSourceCount>0,
   "the rebuilt checkpoint must establish its own authorized training-source ledger");
  assert.equal(forced.neuralTrainingExamplesReplayedThisCycle,0,
