@@ -137,11 +137,18 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   const evaluation = training?.prePostHoldoutEvaluation;
   const statistical = evaluation?.statistical;
   const neural = evaluation?.neural;
+  const specialist = evaluation?.specialist;
   const complete = section => section?.status === "comparable" &&
     section.completeLanguageCoverage === true &&
     section.languagesCompared === RUNTIME30_BASE_LANGUAGE_TAGS.length;
-  if (!complete(statistical) || !complete(neural)) {
-    fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in both statistical and neural engines.", "PREPOST_QUALITY_GATE_FAILED");
+  if (!complete(statistical) || !complete(neural) || !complete(specialist)) {
+    fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in the statistical, neural and specialist engines.", "PREPOST_QUALITY_GATE_FAILED");
+  }
+  if (specialist.independentSourceCount < RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+      specialist.trainingSourceOverlapCount !== 0 ||
+      !Array.isArray(specialist.scenarioCoverage) ||
+      !["ordinary", "ambiguous", "adversarial"].every(scenario => specialist.scenarioCoverage.includes(scenario))) {
+    fail("Specialist evaluation requires 30 independent language sources, zero training overlap, and ordinary, ambiguous and adversarial scenarios.", "PREPOST_QUALITY_GATE_FAILED");
   }
 
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
@@ -151,7 +158,8 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     [statistical.comparisons?.correctTop1, "higher"],
     [statistical.comparisons?.correctTop3, "higher"],
     [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
-    [neural.comparisons?.nextCodePointTop1Accuracy, "higher"]
+    [neural.comparisons?.nextCodePointTop1Accuracy, "higher"],
+    [specialist.comparisons?.correctInterpretationAccuracy, "higher"]
   ];
   const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
   const improvementsByLanguage = new Map(RUNTIME30_BASE_LANGUAGE_TAGS.map(tag => [tag, false]));
