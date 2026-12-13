@@ -1338,27 +1338,29 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
  const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
- // A v4 checkpoint remains readable for the exact pre-training baseline, but it
- // cannot seed the v5 token-position-gated model. Never reuse its source ledger
- // to skip v5 training: automatically rebuild every engine and preserve v4 only
- // for independent legacy scoring. The explicit workflow marker still controls
- // capacity/budget and forces a full rebuild even when the stored schema is v5.
+ // A legacy neural schema requires a fresh neural checkpoint, not a forced
+ // rebuild of unrelated statistical and specialist engines. Keep the prior
+ // bundle available so unchanged engines can be reused with exact provenance;
+ // the legacy neural weights remain evaluation-only.
  const neuralSchemaRequiresFullRebuild=Boolean(
   previousNeuralCheckpoint&&previousNeuralCheckpoint.schema!==RUNTIME30_NEURAL_SCHEMA
  );
- const forceFullRetrain=explicitForceFullRetrain||neuralSchemaRequiresFullRebuild;
+ const forceFullRetrain=explicitForceFullRetrain;
+ const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||
+  resolveRuntime30ForceNeuralRetrain()||neuralSchemaRequiresFullRebuild;
  if(neuralSchemaRequiresFullRebuild&&!explicitForceFullRetrain){
   dependencies.onProgress?.(Object.freeze({
-   event:"neural-legacy-schema-forced-full-retrain",
+   event:"neural-legacy-schema-forced-neural-rebuild",
    previousSchema:previousNeuralCheckpoint.schema,
    requiredSchema:RUNTIME30_NEURAL_SCHEMA,
    trainingWeightsResumed:false,
-   legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null
+   legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   statisticalCheckpointPreserved:previousStatisticalProfile!==null,
+   specialistCheckpointPreserved:previousCheckpointBundle?.specialistCheckpoint!==undefined
   }));
  }
- // A full three-engine rebuild must invalidate specialist reuse as well as
- // statistical and neural state. The previous bundle remains available only
- // as the independent pre-training comparison baseline.
+ // Only an explicit full-retrain request invalidates all three engines.
+ // Neural-only rebuilds preserve unchanged statistical/specialist checkpoints.
  const specialistReuseCheckpointBundle=forceFullRetrain?null:previousCheckpointBundle;
  if(forceFullRetrain){
   dependencies.onProgress?.(Object.freeze({
@@ -1366,7 +1368,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    checkpointReused:false,
    previousSchema:specialistReuseCheckpointBundle?.specialistCheckpoint?.schema??null,
    previousDocumentCount:specialistReuseCheckpointBundle?.specialistCheckpoint?.documentsTrained??0,
-   reason:"full three-engine rebuild requires specialist corpus training from the current authorized training partition"
+   reason:"explicit full three-engine rebuild requires specialist corpus training from the current authorized training partition"
   }));
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
@@ -1379,14 +1381,28 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    sourceCount:invalidatedNeuralSourceCount,
    baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
    trainingWeightsResumed:false,
-   reason:"forceFullRetrain rebuilds statistical, neural and specialist engines from the current authorized training partition; the prior compatible bundle is retained only for independent pre/post evaluation"
+   reason:"explicit full retrain rebuilds statistical, neural and specialist engines from the current authorized training partition; the prior compatible bundle is retained only for independent pre/post evaluation"
   }));
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-checkpoint-invalidated-for-full-retrain",
-   reason:"statistical, neural and specialist engines rebuild from the complete authorized training partition; the prior checkpoint bundle remains evaluation-only"
+   reason:"explicit full retrain rebuilds statistical, neural and specialist engines from the complete authorized training partition; the prior checkpoint bundle remains evaluation-only"
+  }));
+ }else if(forceNeuralRetrain&&previousNeuralCheckpoint){
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint.sourceIds.length;
+  // Preserve the legacy/previous snapshot in baselineNeuralCheckpoint only.
+  // Clearing this training reference forces all neural tensors to initialize
+  // from scratch while leaving statistical and specialist weights untouched.
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-checkpoint-invalidated-for-neural-retrain",
+   scope:"neural-only",
+   sourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   statisticalCheckpointPreserved:previousStatisticalProfile!==null,
+   specialistCheckpointPreserved:specialistReuseCheckpointBundle?.specialistCheckpoint!==undefined
   }));
  }
- const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
  if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
  const priorSourceLedgerVersionsForPreflight=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"));
  const priorSourceLedgerMatchesForPreflight=Boolean(previousCheckpointBundle)&&

@@ -1223,12 +1223,18 @@ test("multi-source allowlisted training aggregates works across 30 languages and
 
  // A forced neural-only retrain must initialize fresh neural weights while
  // retaining the previous checkpoint solely for independent pre/post scoring.
+ // Also downgrade only the neural schema to the supported v4 predecessor: this
+ // must not invalidate the compatible statistical or specialist checkpoints.
+ const neuralOnlyResumeBundlePath=path.join(root,"runtime30-neural-v4-resume-bundle.json");
+ const neuralOnlyResumeBundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
+ neuralOnlyResumeBundle.neuralCheckpoint.schema="runtime30-position-aware-char-context-v4";
+ await writeFile(neuralOnlyResumeBundlePath,JSON.stringify(neuralOnlyResumeBundle));
  const neuralOnlyOutput=path.join(root,"runtime30-forced-neural-only-retrain.json");
  const neuralOnlyProgress=[];
  const neuralOnly=await trainApprovedLiteratureRuntime30({
   outputPath:neuralOnlyOutput,
   reportPath:neuralOnlyOutput.slice(0,-5)+".report.json",
-  resumeCheckpointBundlePath:resumedBundlePath,
+  resumeCheckpointBundlePath:neuralOnlyResumeBundlePath,
   maxCodePoints:12000,
   overwrite:false,
   forceNeuralRetrain:true
@@ -1237,7 +1243,16 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   onProgress:event=>neuralOnlyProgress.push(event)
  });
  assert.equal(neuralOnly.status,"trained-and-runtime-verified");
- assert.deepEqual(neuralOnly.engineTrainingExecuted,{statistical:false,neural:true,specialist:false});
+ assert.deepEqual(neuralOnly.engineTrainingExecuted,{statistical:false,neural:true,specialist:false},
+  "a legacy neural schema must rebuild only neural weights, not invalidate unchanged engines");
+ assert.equal(neuralOnly.statisticalTrainingMode,"reused-unchanged-checkpoint");
+ assert.equal(neuralOnly.specialistTrainingMode,"reused-unchanged-checkpoint");
+ const schemaRebuild=neuralOnlyProgress.find(event=>event.event==="neural-legacy-schema-forced-neural-rebuild");
+ assert.ok(schemaRebuild,"legacy neural schema migration must be reported explicitly");
+ assert.equal(schemaRebuild?.statisticalCheckpointPreserved,true);
+ assert.equal(schemaRebuild?.specialistCheckpointPreserved,true);
+ assert.equal(neuralOnlyProgress.some(event=>event.event==="specialist-checkpoint-invalidated-for-full-retrain"),false,
+  "neural-only schema migration must not invalidate the specialist checkpoint");
  assert.equal(neuralOnly.neuralFullCorpusRebuild,true);
  assert.equal(neuralOnly.neuralReplayCompatibleBaseline,false);
  assert.equal(neuralOnly.neuralTrainingCheckpointResumed,false);
