@@ -176,6 +176,10 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
      !EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId)){
    fail("Independent holdout selection received duplicate, missing or unsupported source metadata.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
   }
+  if(source.normalizedTextSha256!==undefined&&
+     (typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256))){
+   fail("Independent holdout source content hashes must be valid SHA-256 digests when provided.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  }
   seen.add(source.sourceId);
   grouped.get(source.languageBase).push(source);
  }
