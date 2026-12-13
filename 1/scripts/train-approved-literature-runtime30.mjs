@@ -1343,8 +1343,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    reason:"forceFullRetrain rebuilds every trainable neural tensor from the current authorized training partition; the prior compatible checkpoint is retained only for identical pre/post evaluation"
   }));
   dependencies.onProgress?.(Object.freeze({
-   event:"statistical-and-specialist-checkpoints-invalidated-for-full-retrain",
-   reason:"statistical, nine-layer specialist and neural engines rebuild from the complete authorized training partition; the prior neural checkpoint remains only as an evaluation baseline"
+   event:"statistical-checkpoint-invalidated-for-full-retrain",
+   reason:"statistical and neural engines rebuild from the complete authorized training partition; the specialist checkpoint remains available for exact-schema and exact-source-ledger reuse, while the prior neural checkpoint remains evaluation-only"
   }));
  }
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
