@@ -144,12 +144,34 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   if (!complete(statistical) || !complete(neural) || !complete(specialist)) {
     fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in the statistical, neural and specialist engines.", "PREPOST_QUALITY_GATE_FAILED");
   }
+  const requiredScenarios = ["ordinary", "ambiguous", "adversarial"];
+  const specialistSources = specialist.independentSourcesPerLanguage;
   if (!Number.isSafeInteger(specialist.independentSourceCount) ||
-      specialist.independentSourceCount < RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+      specialist.independentSourceCount !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
       specialist.trainingSourceOverlapCount !== 0 ||
       !Array.isArray(specialist.scenarioCoverage) ||
-      !["ordinary", "ambiguous", "adversarial"].every(scenario => specialist.scenarioCoverage.includes(scenario))) {
-    fail("Specialist evaluation requires 30 independent language sources, zero training overlap, and ordinary, ambiguous and adversarial scenarios.", "PREPOST_QUALITY_GATE_FAILED");
+      !requiredScenarios.every(scenario => specialist.scenarioCoverage.includes(scenario)) ||
+      !Array.isArray(specialistSources) ||
+      specialistSources.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
+    fail("Specialist evaluation requires exactly one disjoint independent source per language and all three scenario classes.", "PREPOST_QUALITY_GATE_FAILED");
+  }
+  const specialistSourceTags = new Set();
+  const specialistSourceIds = new Set();
+  for (const row of specialistSources) {
+    if (!row || typeof row.languageTag !== "string" ||
+        !RUNTIME30_BASE_LANGUAGE_TAGS.includes(row.languageTag) ||
+        specialistSourceTags.has(row.languageTag) ||
+        typeof row.sourceId !== "string" || row.sourceId.trim().length === 0 ||
+        specialistSourceIds.has(row.sourceId) ||
+        !Array.isArray(row.scenarioCoverage) ||
+        !requiredScenarios.every(scenario => row.scenarioCoverage.includes(scenario))) {
+      fail("Specialist holdout must identify a unique independent source and ordinary, ambiguous and adversarial cases for each of the 30 languages.", "PREPOST_QUALITY_GATE_FAILED");
+    }
+    specialistSourceTags.add(row.languageTag);
+    specialistSourceIds.add(row.sourceId);
+  }
+  if (RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !specialistSourceTags.has(tag))) {
+    fail("Specialist holdout source coverage must include every canonical base language exactly once.", "PREPOST_QUALITY_GATE_FAILED");
   }
 
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
