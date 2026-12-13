@@ -1361,6 +1361,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // as the independent pre-training comparison baseline.
  const specialistReuseCheckpointBundle=forceFullRetrain?null:previousCheckpointBundle;
  if(forceFullRetrain){
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-checkpoint-invalidated-for-full-retrain",
+   checkpointReused:false,
+   previousSchema:specialistReuseCheckpointBundle?.specialistCheckpoint?.schema??null,
+   previousDocumentCount:specialistReuseCheckpointBundle?.specialistCheckpoint?.documentsTrained??0,
+   reason:"full three-engine rebuild requires specialist corpus training from the current authorized training partition"
+  }));
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
   const invalidatedNeuralSourceCount=previousNeuralCheckpoint?.sourceIds.length??0;
