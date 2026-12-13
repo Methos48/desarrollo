@@ -208,6 +208,15 @@ test("excludes new source IDs whose normalized content duplicates a previously t
  assert.equal(selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourcePreviouslyTrained,false);
 });
 
+test("rejects malformed normalized content hashes even when no baseline checkpoint exists",()=>{
+ const candidates=registry.sources.map((source,index)=>index===0
+  ?{...source,normalizedTextSha256:"not-a-sha256-digest"}
+  :source
+ );
+ assert.throws(()=>selectRuntime30IndependentHoldoutSources(candidates),
+  {code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
+});
+
 test("rejects content-hash-unverifiable candidates when the baseline contains trained-content hashes",()=>{
  const candidates=registry.sources.map(source=>{
   if(source.languageBase!=="es")return {
