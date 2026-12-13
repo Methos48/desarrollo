@@ -321,6 +321,7 @@ test("new training requires measurable independent improvement for every one of 
    {code:"PREPOST_QUALITY_GATE_FAILED"},"a changed specialist checkpoint cannot be promoted without independent case evaluation");
   const specialistReusedWithoutGold=makeTraining();
   specialistReusedWithoutGold.engineTrainingExecuted.specialist=false;
+  specialistReusedWithoutGold.specialistTrainingMode="reused-unchanged-checkpoint";
   specialistReusedWithoutGold.specialistParameterDelta=parameterDelta(0);
   specialistReusedWithoutGold.prePostHoldoutEvaluation.specialist={
    status:"not-measured",
@@ -330,6 +331,7 @@ test("new training requires measurable independent improvement for every one of 
    "neural/statistical gains may be accepted without a specialist Gold matrix only when the specialist checkpoint is explicitly unchanged and reused");
   const specialistChangedWithoutGold=makeTraining();
   specialistChangedWithoutGold.engineTrainingExecuted.specialist=false;
+  specialistChangedWithoutGold.specialistTrainingMode="reused-unchanged-checkpoint";
   specialistChangedWithoutGold.specialistParameterDelta=parameterDelta(1);
   specialistChangedWithoutGold.prePostHoldoutEvaluation.specialist={status:"not-measured"};
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistChangedWithoutGold,true),

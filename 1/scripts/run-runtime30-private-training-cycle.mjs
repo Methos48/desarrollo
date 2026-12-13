@@ -148,10 +148,27 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   // 30-language ordinary/ambiguous/adversarial evaluation and cannot piggyback
   // on neural or statistical gains.
   const specialistDelta = training?.specialistParameterDelta;
+  const specialistDeltaRows = specialistDelta?.perLanguage;
+  const specialistDeltaTags = Array.isArray(specialistDeltaRows)
+    ? specialistDeltaRows.map(row => row?.languageTag)
+    : [];
   const specialistUnchangedAndReused =
-    training?.engineTrainingExecuted?.specialist !== true &&
+    training?.engineTrainingExecuted?.specialist === false &&
+    training?.specialistTrainingMode === "reused-unchanged-checkpoint" &&
     specialistDelta?.status === "unchanged" &&
-    specialistDelta?.changedParameterCount === 0;
+    specialistDelta?.changedParameterCount === 0 &&
+    Number.isSafeInteger(specialistDelta?.parameterCount) &&
+    specialistDelta.parameterCount > 0 &&
+    Array.isArray(specialistDeltaRows) &&
+    specialistDeltaRows.length === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
+    new Set(specialistDeltaTags).size === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
+    RUNTIME30_BASE_LANGUAGE_TAGS.every(tag =>
+      specialistDeltaRows.some(row =>
+        row?.languageTag === tag &&
+        Number.isSafeInteger(row.changedParameterCount) &&
+        row.changedParameterCount === 0
+      )
+    );
   if (!complete(statistical) || !complete(neural) ||
       (!specialistUnchangedAndReused && !complete(specialist))) {
     fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in every changed engine; an unmeasured specialist is allowed only when its checkpoint is explicitly unchanged and reused.", "PREPOST_QUALITY_GATE_FAILED");
