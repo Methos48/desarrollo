@@ -50,7 +50,8 @@ const RECORD_CHUNK_CODE_POINTS=1000;
 const MIN_CODE_POINTS=4000;
 const MIN_SOURCE_CODE_POINTS=16;
 const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
-const DEFAULT_NEURAL_EPOCHS=3;
+// Six guarded epochs let the same-source selector test further convergence; independent per-language acceptance remains mandatory.
+const DEFAULT_NEURAL_EPOCHS=6;
 export const RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION=0.5;
 export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
 // RUNTIME30-FULL-RETRAIN-120K: run a complete-parameter rebuild for the controlled
