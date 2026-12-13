@@ -1194,17 +1194,22 @@ test("Gutenberg rsync acquisitions share one active request per mirror across bo
  assert.ok(results.every(result=>result.mirror==="ibiblio"));
 });
 
-test("Indonesian OCR subprocesses have a hard timeout and kill hung tools",async()=>{
+test("Indonesian OCR subprocesses preserve AbortSignal, enforce a hard timeout and kill hung tools",async()=>{
  let captured;
- const result=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8"},async(command,args,options)=>{
+ const controller=new AbortController();
+ const result=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",signal:controller.signal},async(command,args,options)=>{
   captured={command,args,options};
   return {stdout:"tesseract 5.3.0",stderr:""};
  });
  assert.equal(result.stdout,"tesseract 5.3.0");
  assert.equal(captured.command,"tesseract");
+ assert.equal(captured.options.signal,controller.signal,"every OCR subprocess must remain cancellable by the acquisition signal");
  assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,900_000,"large scanned books receive a bounded fifteen-minute OCR window");
  assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
  assert.equal(captured.options.killSignal,"SIGKILL");
+ await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["cancelled"],{signal:controller.signal},async()=>{
+  throw Object.assign(new Error("process aborted"),{name:"AbortError",code:"ABORT_ERR"});
+ }),{code:"SOURCE_ACQUISITION_ABORTED"});
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
   throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
  }),{code:"SOURCE_OCR_TIMEOUT"});

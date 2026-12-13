@@ -298,6 +298,9 @@ export async function runRuntime30OcrCommand(command,args,options={},execute=exe
  try{
   return await execute(command,args,{...options,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
  }catch(error){
+  if(options?.signal?.aborted||error?.name==="AbortError"||error?.code==="ABORT_ERR"){
+   throw Object.assign(new Error(command+" was cancelled during RUNTIME-30 OCR acquisition."),{code:"SOURCE_ACQUISITION_ABORTED"});
+  }
   if(error?.code==="ETIMEDOUT"||error?.killed===true){
    throw Object.assign(new Error(command+" exceeded the bounded RUNTIME-30 OCR command timeout."),{code:"SOURCE_OCR_TIMEOUT"});
   }
@@ -1592,12 +1595,19 @@ export function verifyRuntime30IndonesianPdfPins(source,bytes){
 }
 async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
+ const reportProgress=detail=>{
+  try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}
+  catch{/* progress observers cannot change acquisition acceptance */}
+ };
  const [rightsPage,authorPage]=await Promise.all([getText(source.rightsProofUrl,"Indonesian Commons rights",2000000,deps),getText(source.authorProofUrl,"Indonesian author",1500000,deps)]);
  const lawPage=await fetchRuntime30IndonesianLawProof(source,deps);
  verifyRuntime30IndonesianRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text,{
   officialIndonesianPdf:lawPage.proofProvider==="indonesia-bpk-official-pdf"
  });
- const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes??15*1024*1024,deps);
+ const maximumBytes=source.maxBytes??15*1024*1024;
+ reportProgress({event:"indonesian-scan-download-started",maximumBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,maximumBytes,deps);
+ reportProgress({event:"indonesian-scan-download-completed",downloadedBytes:pdf.length});
  if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Indonesian source is not a PDF.","SOURCE_SCAN_INVALID");
  verifyRuntime30IndonesianPdfPins(source,pdf);
  return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
@@ -1606,16 +1616,30 @@ async function acquireIndonesian(source,deps){
    await chmod(directory,0o700);
    const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
    await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
-   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000,signal:deps.signal}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
-   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","80","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000});
+   reportProgress({event:"indonesian-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   reportProgress({event:"indonesian-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","80","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000,signal:deps.signal});
    const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
    if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
-   const textPages=new Array(images.length);let cursor=0;
-   await Promise.all(Array.from({length:1},async()=>{while(cursor<images.length){const index=cursor++;const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000});textPages[index]=page.stdout;}}));
+   reportProgress({event:"indonesian-ocr-render-completed",renderedPages:images.length});
+   const textPages=new Array(images.length);
+   reportProgress({event:"indonesian-ocr-pages-started",totalPages:images.length,pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to});
+   // Preserve one Tesseract worker per document; two documents may run concurrently under the OCR slot semaphore.
+   for(let index=0;index<images.length;index++){
+    if(deps.signal?.aborted)throw runtime30OcrAbortError();
+    const pageNumber=source.pdfPageRange.from+index;
+    reportProgress({event:"indonesian-ocr-page-started",pageNumber,completedPages:index,totalPages:images.length});
+    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000,signal:deps.signal});
+    textPages[index]=page.stdout;
+    reportProgress({event:"indonesian-ocr-page-completed",pageNumber,completedPages:index+1,totalPages:images.length});
+   }
    const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
-   if(Array.from(text).length<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
-   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000});
+   const ocrCodePoints=Array.from(text).length;
+   if(ocrCodePoints<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
+   reportProgress({event:"indonesian-ocr-text-validated",codePoints:ocrCodePoints,minimumCodePoints:MIN});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000,signal:deps.signal});
    return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,lawProofUrl:lawPage.sourceUrl,lawProofSha256:hash(lawPage.bytes),lawProofProvider:lawPage.proofProvider,lawProofFallbackReason:lawPage.proofFallbackReason??null,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
   }finally{await rm(directory,{recursive:true,force:true});}
  });
