@@ -522,13 +522,18 @@ export function compareRuntime30SpecialistHoldoutReports(
       beforeRows.size === 0 || beforeRows.size !== afterRows.size) {
     throw new Error("Specialist pre/post reports must contain the same non-empty unique case set.");
   }
+  if (before.perCase.length !== languages.length * scenarios.length ||
+      after.perCase.length !== languages.length * scenarios.length) {
+    throw new Error("Specialist holdout matrix must contain exactly one case for every language and scenario.");
+  }
   const sourceByLanguage = new Map<string, {sourceId: string; sourceClass: Runtime30AIEvaluationSourceClass; count: number; scenarios: Set<string>}>();
+  const seenLanguageScenarios = new Set<string>();
   const usedSourceIds = new Set<string>();
   const totals = new Map(languages.map(language => [language, {beforePass: 0, afterPass: 0, count: 0}]));
   for (const [caseId, prior] of beforeRows) {
     const next = afterRows.get(caseId);
     if (!next || prior.languageTag !== next.languageTag || prior.scenario !== next.scenario ||
-        prior.sourceId !== next.sourceId || prior.sourceClass !== next.sourceClass ||
+        prior.dimension !== next.dimension || prior.sourceId !== next.sourceId || prior.sourceClass !== next.sourceClass ||
         prior.inputSha256 !== next.inputSha256 ||
         prior.executionStatus !== "complete" || next.executionStatus !== "complete" ||
         !["pass", "fail"].includes(prior.outcome) || !["pass", "fail"].includes(next.outcome) ||
@@ -541,6 +546,11 @@ export function compareRuntime30SpecialistHoldoutReports(
       throw new Error("Specialist pre/post cases must be identical, complete, scored, source-backed specialist executions.");
     }
     if (training.has(prior.sourceId)) throw new Error("Specialist holdout source overlaps the training source set.");
+    const languageScenarioKey = prior.languageTag + "\\u0000" + prior.scenario;
+    if (seenLanguageScenarios.has(languageScenarioKey)) {
+      throw new Error("Specialist holdout matrix must contain exactly one case per language and scenario.");
+    }
+    seenLanguageScenarios.add(languageScenarioKey);
     const current = sourceByLanguage.get(prior.languageTag);
     if (current && (current.sourceId !== prior.sourceId || current.sourceClass !== prior.sourceClass)) {
       throw new Error("Each specialist language must use one stable independent source across its holdout matrix.");
@@ -581,7 +591,7 @@ export function compareRuntime30SpecialistHoldoutReports(
     status: "comparable",
     languagesCompared: 30,
     completeLanguageCoverage: true,
-    independentSourceCount: sourceByLanguage.size as 30,
+    independentSourceCount: 30,
     trainingSourceOverlapCount: 0,
     scenarioCoverage: scenarios,
     independentSourcesPerLanguage: Object.freeze(languages.map(language => {

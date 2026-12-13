@@ -110,6 +110,27 @@ test("specialist pre/post comparison uses a fixed 30-language, three-scenario di
   assert.deepEqual(result.scenarioCoverage, ["ordinary","ambiguous","adversarial"]);
 });
 
+test("specialist pre/post comparison requires exactly one case per language and scenario", () => {
+  const before = specialistMatrixReport();
+  const after = specialistMatrixReport();
+  before.perCase.push({...before.perCase[0], caseId:"en-ordinary-duplicate"});
+  after.perCase.push({...after.perCase[0], caseId:"en-ordinary-duplicate"});
+  assert.throws(
+    () => compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]),
+    /exactly one case for every language and scenario/,
+  );
+});
+
+test("specialist pre/post comparison rejects a changed dimension for an unchanged case", () => {
+  const before = specialistMatrixReport();
+  const after = specialistMatrixReport();
+  after.perCase[0].dimension = "morphology";
+  assert.throws(
+    () => compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]),
+    /identical, complete, scored/,
+  );
+});
+
 test("specialist pre/post comparison rejects leakage, changed cases, and incomplete scenario coverage", () => {
   const baseline = specialistMatrixReport();
   assert.throws(() => compareRuntime30SpecialistHoldoutReports(
