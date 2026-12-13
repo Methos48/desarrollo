@@ -192,6 +192,20 @@ test("prefers a newly acquired Romanian work for the independent holdout when Co
  assert.ok(romanian.holdoutSourceId.startsWith("project-gutenberg-ro-"));
  assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
 });
+test("excludes new source IDs whose normalized content duplicates a previously trained work",()=>{
+ const candidateSources=registry.sources.filter(source=>source.languageBase==="es"||source.languageBase!=="es");
+ const spanish=candidateSources.filter(source=>source.languageBase==="es");
+ assert.ok(spanish.length>=2);
+ const previouslyTrainedHash=spanish[0].normalizedTextSha256??"a".repeat(64);
+ const duplicate={...spanish[1],sourceId:spanish[1].sourceId+"-duplicate-content",normalizedTextSha256:previouslyTrainedHash};
+ const withDuplicate=candidateSources.map(source=>source.sourceId===spanish[1].sourceId?duplicate:source);
+ const priorVersions=[spanish[0].sourceId+"@previous-content-sha@previous-license-sha"];
+ const selection=selectRuntime30IndependentHoldoutSources(withDuplicate,new Set(priorVersions),new Set([previouslyTrainedHash]));
+ const selectedSpanish=withDuplicate.find(source=>source.sourceId===selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourceId);
+ assert.notEqual(selectedSpanish.normalizedTextSha256,previouslyTrainedHash);
+ assert.equal(selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourcePreviouslyTrained,false);
+});
+
 test("reports when every eligible independent holdout source is already in the prior baseline",()=>{
  const previousSources=new Set(registry.sources.map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
  const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previousSources);

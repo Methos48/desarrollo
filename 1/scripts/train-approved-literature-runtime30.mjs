@@ -154,16 +154,21 @@ const sha256=value=>createHash("sha256").update(value).digest("hex");
  * only one acquired source remain trainable but are marked as lacking an
  * independent-work holdout; they are never silently counted as evaluated.
  */
-export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrainedSourceVersions=new Set()){
+export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrainedSourceVersions=new Set(),previouslyTrainedContentHashes=new Set()){
  if(!Array.isArray(sources)||sources.length===0||
-    (!(previouslyTrainedSourceVersions instanceof Set)&&!Array.isArray(previouslyTrainedSourceVersions))){
+    (!(previouslyTrainedSourceVersions instanceof Set)&&!Array.isArray(previouslyTrainedSourceVersions))||
+    (!(previouslyTrainedContentHashes instanceof Set)&&!Array.isArray(previouslyTrainedContentHashes))){
   fail("Independent holdout selection requires acquired source metadata and an optional set of previous source versions.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  }
  const previousValues=[...previouslyTrainedSourceVersions];
  if(previousValues.some(value=>typeof value!=="string"||value.trim().length===0))
   fail("Previous training source versions must be non-empty strings.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const previouslyTrainedSourceIds=new Set(previousValues.map(value=>value.split("@",1)[0]));
- const baselineAvailable=previouslyTrainedSourceIds.size>0;
+ const previousContentValues=[...previouslyTrainedContentHashes];
+ if(previousContentValues.some(value=>typeof value!=="string"||!/^[a-f0-9]{64}$/iu.test(value)))
+  fail("Previous training content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const previouslyTrainedContentSha256=new Set(previousContentValues.map(value=>value.toLowerCase()));
+ const baselineAvailable=previouslyTrainedSourceIds.size>0||previouslyTrainedContentSha256.size>0;
  const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
  const seen=new Set();
  for(const source of sources){
@@ -184,7 +189,10 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
    return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;
   };
   const baselineUntrainedCandidates=baselineAvailable
-   ?candidates.filter(source=>!previouslyTrainedSourceIds.has(source.sourceId))
+   ?candidates.filter(source=>
+     !previouslyTrainedSourceIds.has(source.sourceId)&&
+     !(typeof source.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(source.normalizedTextSha256.toLowerCase()))
+    )
    :candidates;
   const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
   const fallbackBaseLocaleCandidates=candidates.filter(isBaseLocaleSource);
@@ -211,7 +219,11 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
    .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
   const holdoutSourceId=ranked[0]?.sourceId;
   if(!holdoutSourceId)fail("Independent holdout selection could not choose a source for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
-  const holdoutSourcePreviouslyTrained=baselineAvailable?previouslyTrainedSourceIds.has(holdoutSourceId):null;
+  const selectedSource=candidates.find(source=>source.sourceId===holdoutSourceId);
+  const holdoutSourcePreviouslyTrained=baselineAvailable
+   ?previouslyTrainedSourceIds.has(holdoutSourceId)||
+    (typeof selectedSource?.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(selectedSource.normalizedTextSha256.toLowerCase()))
+   :null;
   selected.push(holdoutSourceId);
   perLanguage.push(Object.freeze({
    languageBase,availableSourceCount:candidates.length,holdoutSourceId,
@@ -1074,6 +1086,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ...(baselineStatisticalProfile?.languages??[]).flatMap(language=>language?.sources??[])
  ].filter(value=>typeof value==="string"&&value.length>0));
  const baselineTrainedSourceIds=new Set([...baselineSourceVersions].map(value=>value.split("@",1)[0]));
+ const baselineTrainedContentHashes=new Set(
+  (baselineCheckpointBundle?.sourceLedger??[])
+   .map(item=>item?.normalizedTextSha256)
+   .filter(value=>typeof value==="string"&&/^[a-f0-9]{64}$/iu.test(value))
+   .map(value=>value.toLowerCase())
+ );
  if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-170"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==170)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
  const sourceIds=ownerRegistry.sources.map(source=>source.sourceId);
  const sourceLanguages=ownerRegistry.sources.map(source=>source.languageBase);
@@ -1212,7 +1230,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
  // Select one complete acquired work per base language, only after transient
  // acquisition failures are known. This prevents accidental source leakage.
- const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds);
+ const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds,baselineTrainedContentHashes);
  const independentHoldoutSourceIds=new Set(independentHoldoutSelection.sourceIds);
  const independentHoldoutSourceVersions=new Set();
  for(const row of sourceRows){
