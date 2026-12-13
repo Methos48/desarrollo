@@ -1495,8 +1495,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let specialistCorpusCheckpointPromise;
  if(sourceLedgerUnchanged){
   specialistTrainingMode="reused-unchanged-checkpoint";
-  specialistCorpusCheckpointPromise=Promise.resolve({checkpoint:previousCheckpointBundle.specialistCheckpoint});
-  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:previousCheckpointBundle.specialistCheckpoint.documentsTrained}));
+  specialistCorpusCheckpointPromise=Promise.resolve({checkpoint:specialistReuseCheckpointBundle.specialistCheckpoint});
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:specialistReuseCheckpointBundle.specialistCheckpoint.documentsTrained}));
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
   specialistTrainingDocumentsUsedThisCycle=deduplicated.documents.length;
