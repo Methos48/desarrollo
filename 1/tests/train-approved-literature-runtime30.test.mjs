@@ -193,7 +193,9 @@ test("prefers a newly acquired Romanian work for the independent holdout when Co
  assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
 });
 test("excludes new source IDs whose normalized content duplicates a previously trained work",()=>{
- const candidateSources=registry.sources.filter(source=>source.languageBase==="es"||source.languageBase!=="es");
+ const candidateSources=registry.sources.map(source=>({
+  ...source,normalizedTextSha256:source.normalizedTextSha256??hash(source.sourceId)
+ }));
  const spanish=candidateSources.filter(source=>source.languageBase==="es");
  assert.ok(spanish.length>=2);
  const previouslyTrainedHash=spanish[0].normalizedTextSha256??"a".repeat(64);
@@ -208,7 +210,9 @@ test("excludes new source IDs whose normalized content duplicates a previously t
 
 test("rejects content-hash-unverifiable candidates when the baseline contains trained-content hashes",()=>{
  const candidates=registry.sources.map(source=>{
-  if(source.languageBase!=="es")return source;
+  if(source.languageBase!=="es")return {
+   ...source,normalizedTextSha256:source.normalizedTextSha256??hash(source.sourceId)
+  };
   const {normalizedTextSha256,...withoutHash}=source;
   return withoutHash;
  });
