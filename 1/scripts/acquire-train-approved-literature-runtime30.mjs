@@ -1000,7 +1000,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // Project Gutenberg mirror hosts may reject Node's fetch/TLS stack in hosted runners.
  // Retry the exact pinned HTTPS text URL with curl; require the same approved host,
  // the same ebook ID, a bounded response size and private temporary-file cleanup.
- if(["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org"].includes(new URL(url).hostname)){
+ if(["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org","www.gutenberg.org"].includes(new URL(url).hostname)){
   let temporaryDirectory=null;
   try{
    let bytes,finalUrl;
