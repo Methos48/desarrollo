@@ -93,7 +93,16 @@ function specialistMatrixReport(passCaseIds = new Set(), omitCaseId = null, sour
       });
     }
   }
-  return {perCase:rows};
+  const emptySummary = {cases:rows.length,completed:rows.length,passed:0,failed:rows.length,inconclusive:0,coverage:1,accuracy:0,abstentionRate:0};
+  return {
+    schema:"runtime30-live-evaluation/1.1.0",
+    summary:emptySummary,
+    perLanguage:[],
+    perDimension:[],
+    perScenario:[],
+    perSourceClass:[],
+    perCase:rows,
+  };
 }
 
 test("specialist pre/post comparison uses a fixed 30-language, three-scenario disjoint matrix", () => {
