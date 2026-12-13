@@ -3002,7 +3002,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  });
  const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(parameterDeltas,prePostHoldoutEvaluation);
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.24.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.25.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
@@ -3025,6 +3025,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralSelectedLearningRate:neuralCheckpoint.learningRate,
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
+   neuralTrainingBudgetByLanguage:sampledNeural.perLanguageBudgetByTag??Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,0])),
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
   neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 1200000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   sourceIdentityMigrationSummary,
