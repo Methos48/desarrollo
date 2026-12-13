@@ -144,7 +144,7 @@ function validText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function hasVerifiedHumanAnnotation(item: Runtime30AIEvaluationCase): boolean {
+function hasStructuredHumanReviewMetadata(item: Runtime30AIEvaluationCase): boolean {
   const review = item.humanAnnotation;
   return review !== undefined && Array.isArray(review.reviewerIds) && review.reviewerIds.length === 2 &&
     validText(review.reviewerIds[0]) && validText(review.reviewerIds[1]) && review.reviewerIds[0] !== review.reviewerIds[1] &&
@@ -162,7 +162,7 @@ function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
 }
 
 function isHumanReviewRecordedPassingCase(item: Runtime30AIEvaluationCase): boolean {
-  return isEligiblePassingCase(item) && hasVerifiedHumanAnnotation(item);
+  return isEligiblePassingCase(item) && hasStructuredHumanReviewMetadata(item);
 }
 
 /**
@@ -211,7 +211,7 @@ export function createRuntime30AIEvaluationReport(
     } else if (item.sourceAuthorization !== undefined) {
       throw new Error("Source authorization metadata is only valid for authorized-external evaluation cases.");
     }
-    if (item.humanAnnotation !== undefined && !hasVerifiedHumanAnnotation(item)) {
+    if (item.humanAnnotation !== undefined && !hasStructuredHumanReviewMetadata(item)) {
       throw new Error("Human annotation requires two distinct pseudonymous reviewers, a guideline version, an adjudication reference, double annotation and resolved disagreements.");
     }
     if (!Array.isArray(item.evidenceRefs) || item.evidenceRefs.length === 0 ||
