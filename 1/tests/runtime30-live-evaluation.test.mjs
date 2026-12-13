@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   runRuntime30LiveEvaluation,
+  compareRuntime30SpecialistHoldoutReports,
   toRuntime30AIEvaluationCases,
 } from "../dist/runtime30-live-evaluation.js";
 import { createRuntime30AIEvaluationReport } from "../dist/runtime30-ai-evaluation-ledger.js";
@@ -72,6 +73,58 @@ function evaluationCase(overrides = {}) {
     ...overrides,
   };
 }
+
+
+function specialistMatrixReport(passCaseIds = new Set(), omitCaseId = null, sourceOverrides = {}) {
+  const rows = [];
+  const tags = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
+    "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+  for (const languageTag of tags) {
+    for (const scenario of ["ordinary","ambiguous","adversarial"]) {
+      const caseId = languageTag + "-" + scenario;
+      if (caseId === omitCaseId) continue;
+      rows.push({
+        caseId, languageTag, scenario, dimension:"semantics", sourceClass:"ai-original",
+        sourceId:sourceOverrides[languageTag] ?? ("holdout-" + languageTag),
+        inputSha256:(languageTag + scenario).padEnd(64,"0").slice(0,64),
+        outcome:passCaseIds.has(caseId) ? "pass" : "fail",
+        executionStatus:"complete",
+        executedEngines:["statistical","neural","linguistic-specialist"],
+      });
+    }
+  }
+  return {perCase:rows};
+}
+
+test("specialist pre/post comparison uses a fixed 30-language, three-scenario disjoint matrix", () => {
+  const before = specialistMatrixReport();
+  const improved = new Set(["en-ordinary","en-ambiguous","en-adversarial"]);
+  const after = specialistMatrixReport(improved);
+  const result = compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]);
+  assert.equal(result.independentSourceCount, 30);
+  assert.equal(result.languagesCompared, 30);
+  assert.equal(result.independentSourcesPerLanguage.length, 30);
+  assert.equal(result.comparisons.correctInterpretationAccuracy.perLanguage[0].delta, 1);
+  assert.equal(result.comparisons.correctInterpretationAccuracy.improvedLanguages, 1);
+  assert.equal(result.comparisons.correctInterpretationAccuracy.degradedLanguages, 0);
+  assert.deepEqual(result.scenarioCoverage, ["ordinary","ambiguous","adversarial"]);
+});
+
+test("specialist pre/post comparison rejects leakage, changed cases, and incomplete scenario coverage", () => {
+  const baseline = specialistMatrixReport();
+  assert.throws(() => compareRuntime30SpecialistHoldoutReports(
+    baseline, baseline, ["holdout-en"]), /overlaps the training source set/);
+  assert.throws(() => compareRuntime30SpecialistHoldoutReports(
+    baseline, specialistMatrixReport(new Set(), "en-ambiguous"), ["train-en"]),
+    /same non-empty unique case set/);
+  const changed = specialistMatrixReport();
+  changed.perCase[0].inputSha256 = "f".repeat(64);
+  assert.throws(() => compareRuntime30SpecialistHoldoutReports(
+    baseline, changed, ["train-en"]), /identical, complete, scored/);
+  const noAdversarial = specialistMatrixReport(new Set(), "ta-adversarial");
+  assert.throws(() => compareRuntime30SpecialistHoldoutReports(
+    noAdversarial, noAdversarial, ["train-en"]), /all three scenarios/);
+});
 
 test("executes all configured engines and scores actual evidence against explicit expectations", async () => {
   const report = await runRuntime30LiveEvaluation(bundle(), [evaluationCase()]);
