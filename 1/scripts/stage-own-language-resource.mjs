@@ -5,7 +5,7 @@
  * el contrato. No descarga corpus ni certifica derechos o calidad humana.
  */
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, realpath, rename, rm, rmdir, unlink } from "node:fs/promises";
 import { basename, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -211,6 +211,8 @@ export async function stageOwnLanguageResource(input) {
   const token=randomBytes(10).toString("hex");
   let tempAsset;
   let tempManifest;
+  let resourcesRoot;
+  let createdResourcesDirectory=false;
   try {
     await lock.writeFile(JSON.stringify({operation:"stage-own-language-resource",resourceId,processId:process.pid,createdAt:new Date().toISOString()}));
     const manifestBytes=await readFile(manifestPath);
@@ -373,7 +375,11 @@ export async function stageOwnLanguageResource(input) {
     };
     const extension=knownExtensions[format] ?? (/^\.[a-z0-9]{1,10}$/u.test(ext)?ext:".dat");
     const relativePath="resources/"+resourceId+extension;
-    const {path:resourcesRoot}=await ensureSafeDirectory(areaRoot,["data","own-language-packs","packages",language,"resources"]);
+    resourcesRoot=resolve(packageRoot,"resources");
+    try { await lstat(resourcesRoot); }
+    catch(error) { if(error?.code==="ENOENT") createdResourcesDirectory=true; else throw error; }
+    const ensuredResources=await ensureSafeDirectory(areaRoot,["data","own-language-packs","packages",language,"resources"]);
+    resourcesRoot=ensuredResources.path;
     const finalAsset=resolve(resourcesRoot,resourceId+extension);
     try { await lstat(finalAsset); fail("El destino ya existe; no se sobrescriben recursos."); }
     catch(error) { if(error?.code!=="ENOENT") throw error; }
@@ -434,6 +440,10 @@ export async function stageOwnLanguageResource(input) {
     try { await lock.close(); } catch {}
     for(const path of [tempAsset,tempManifest]) if(path) { try { await rm(path,{force:true}); } catch {} }
     try { await unlink(lockPath); } catch(error) { if(error?.code!=="ENOENT") throw error; }
+    if(createdResourcesDirectory&&resourcesRoot) {
+      try { await rmdir(resourcesRoot); }
+      catch(error) { if(error?.code!=="ENOTEMPTY"&&error?.code!=="EEXIST"&&error?.code!=="ENOENT") throw error; }
+    }
   }
 }
 
