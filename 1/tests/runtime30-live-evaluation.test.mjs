@@ -142,6 +142,20 @@ test("specialist pre/post comparison rejects changed scoring expectations for an
   );
 });
 
+test("specialist pre/post comparison rejects malformed input and output digests", () => {
+  for (const field of ["inputSha256", "outputSha256"]) {
+    const before = specialistMatrixReport();
+    const after = specialistMatrixReport();
+    before.perCase[0][field] = "not-a-sha256";
+    after.perCase[0][field] = "not-a-sha256";
+    assert.throws(
+      () => compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]),
+      /identical, complete, scored/,
+      field + " must be a valid SHA-256 digest in both reports",
+    );
+  }
+});
+
 test("specialist pre/post comparison rejects a changed dimension for an unchanged case", () => {
   const before = specialistMatrixReport();
   const after = specialistMatrixReport();

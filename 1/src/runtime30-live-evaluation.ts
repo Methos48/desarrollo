@@ -538,7 +538,10 @@ export function compareRuntime30SpecialistHoldoutReports(
     const next = afterRows.get(caseId);
     if (!next || prior.languageTag !== next.languageTag || prior.scenario !== next.scenario ||
         prior.dimension !== next.dimension || prior.sourceId !== next.sourceId || prior.sourceClass !== next.sourceClass ||
+        !/^[a-f0-9]{64}$/iu.test(prior.inputSha256 ?? "") ||
         prior.inputSha256 !== next.inputSha256 ||
+        !/^[a-f0-9]{64}$/iu.test(prior.outputSha256 ?? "") ||
+        !/^[a-f0-9]{64}$/iu.test(next.outputSha256 ?? "") ||
         !/^[a-f0-9]{64}$/iu.test(prior.expectationSha256 ?? "") ||
         prior.expectationSha256 !== next.expectationSha256 ||
         prior.executionStatus !== "complete" || next.executionStatus !== "complete" ||
