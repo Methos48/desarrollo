@@ -329,6 +329,13 @@ test("new training requires measurable independent improvement for every one of 
   };
   assert.equal(assertRuntime30PrePostNonRegression(specialistReusedWithoutGold,true),true,
    "neural/statistical gains may be accepted without a specialist Gold matrix only when the specialist checkpoint is explicitly unchanged and reused");
+  const reusedSpecialistWithInsufficientDiversity={
+   ...specialistReusedWithoutGold,
+   trainingSourcesPerLanguage:{...specialistReusedWithoutGold.trainingSourcesPerLanguage,tr:1}
+  };
+  assert.throws(()=>assertRuntime30PrePostNonRegression(reusedSpecialistWithInsufficientDiversity,true),
+   {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"},
+   "specialist reuse must not bypass the two-distinct-training-source minimum");
   const specialistChangedWithoutGold=makeTraining();
   specialistChangedWithoutGold.engineTrainingExecuted.specialist=false;
   specialistChangedWithoutGold.specialistTrainingMode="reused-unchanged-checkpoint";

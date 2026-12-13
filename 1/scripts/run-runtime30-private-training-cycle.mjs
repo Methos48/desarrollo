@@ -147,6 +147,8 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   // A changed/rebuilt specialist checkpoint still requires its own comparable
   // 30-language ordinary/ambiguous/adversarial evaluation and cannot piggyback
   // on neural or statistical gains.
+  // RUNTIME30-RETRAIN-NEURAL-120K: keep neural/statistical promotion independent
+  // while requiring exact unchanged-specialist evidence before omitting Gold.
   const specialistDelta = training?.specialistParameterDelta;
   const specialistDeltaRows = specialistDelta?.perLanguage;
   const specialistDeltaTags = Array.isArray(specialistDeltaRows)
