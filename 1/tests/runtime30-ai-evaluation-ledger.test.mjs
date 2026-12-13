@@ -27,7 +27,7 @@ const completeTagCases = (languageTag, prefix = languageTag) =>
   );
 
 test("uses the AI-internal evidence ledger schema and catalogs all 30 base languages", () => {
-  assert.equal(RUNTIME30_AI_EVALUATION_SCHEMA, "runtime30-ai-evaluation-ledger/1.4.0");
+  assert.equal(RUNTIME30_AI_EVALUATION_SCHEMA, "runtime30-ai-evaluation-ledger/1.5.0");
   const report = createRuntime30AIEvaluationReport([]);
   assert.equal(report.cataloguedLanguages, 30);
   assert.equal(report.cataloguedTags, 97);
@@ -112,9 +112,11 @@ test("human validation remains partial until every exact dimension/scenario cell
   const report = createRuntime30AIEvaluationReport([...reviewed, ...cases.slice(7)]);
   const unit = report.units.find(item => item.languageTag === "ja");
   assert.equal(unit?.aiEvaluationStatus, "accepted-internal");
-  assert.equal(unit?.humanValidatedPassingCases, 7);
-  assert.equal(unit?.humanValidatedCells, 7);
-  assert.equal(unit?.humanValidationStatus, "partial");
+  assert.equal(unit?.humanReviewRecordedPassingCases, 7);
+  assert.equal(unit?.humanReviewRecordedCells, 7);
+  assert.equal(unit?.humanValidatedPassingCases, 0);
+  assert.equal(unit?.humanValidatedCells, 0);
+  assert.equal(unit?.humanValidationStatus, "review-recorded");
   assert.equal(report.humanValidatedTags, 0);
 
   const failedReviewed = cases.map((item, index) => ({
@@ -129,9 +131,11 @@ test("human validation remains partial until every exact dimension/scenario cell
     },
   }));
   const failedUnit = createRuntime30AIEvaluationReport(failedReviewed).units.find(item => item.languageTag === "ja");
-  assert.equal(failedUnit?.humanValidatedPassingCases, 29);
-  assert.equal(failedUnit?.humanValidatedCells, 29);
-  assert.equal(failedUnit?.humanValidationStatus, "partial");
+  assert.equal(failedUnit?.humanReviewRecordedPassingCases, 29);
+  assert.equal(failedUnit?.humanReviewRecordedCells, 29);
+  assert.equal(failedUnit?.humanValidatedPassingCases, 0);
+  assert.equal(failedUnit?.humanValidatedCells, 0);
+  assert.equal(failedUnit?.humanValidationStatus, "review-recorded");
 });
 
 test("aggregate coverage excludes cells with failed outcomes or failed technical gates", () => {
@@ -296,10 +300,14 @@ test("AI and project-original cases can establish internal acceptance without ex
     }));
     const reviewedUnit = createRuntime30AIEvaluationReport(reviewed).units.find(item => item.languageTag === "en");
     assert.equal(reviewedUnit?.eligiblePassingCases, 30);
-    assert.equal(reviewedUnit?.humanValidatedPassingCases, 30);
-    assert.equal(reviewedUnit?.humanValidatedCells, 30);
-    assert.equal(reviewedUnit?.humanValidationStatus, "human-adjudicated");
-    assert.equal(createRuntime30AIEvaluationReport(reviewed).humanValidatedTags, 1);
+    assert.equal(reviewedUnit?.humanReviewRecordedPassingCases, 30);
+    assert.equal(reviewedUnit?.humanReviewRecordedCells, 30);
+    assert.equal(reviewedUnit?.humanValidatedPassingCases, 0);
+    assert.equal(reviewedUnit?.humanValidatedCells, 0);
+    assert.equal(reviewedUnit?.humanValidationStatus, "review-recorded");
+    const reviewedReport = createRuntime30AIEvaluationReport(reviewed);
+    assert.equal(reviewedReport.humanValidatedTags, 0);
+    assert.equal(reviewedReport.humanReviewRecordedTags, 1);
     assert.equal(reviewedUnit?.coveredCells, 30);
     assert.equal(reviewedUnit?.aiEvaluationStatus, "accepted-internal");
   }
