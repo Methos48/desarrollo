@@ -251,6 +251,9 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   if (!options || typeof options !== "object" || Array.isArray(options) ||
       (options.onMalformedRow !== undefined && typeof options.onMalformedRow !== "function") ||
       (options.onParserStatistics !== undefined && typeof options.onParserStatistics !== "function") ||
+      (options.onProgress !== undefined && typeof options.onProgress !== "function") ||
+      (options.progressEveryRows !== undefined &&
+        (!Number.isSafeInteger(options.progressEveryRows) || options.progressEveryRows < 1 || options.progressEveryRows > 1_000_000)) ||
       (options.maxQuarantinedRows !== undefined &&
         (!Number.isSafeInteger(options.maxQuarantinedRows) ||
          options.maxQuarantinedRows < 1 ||
@@ -259,6 +262,8 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
   }
   const onMalformedRow = options.onMalformedRow;
   const onParserStatistics = options.onParserStatistics;
+  const onProgress = options.onProgress;
+  const progressEveryRows = options.progressEveryRows ?? 50_000;
   const maxQuarantinedRows = options.maxQuarantinedRows ?? RUNTIME30_MACOCU_MAX_QUARANTINED_ROWS;
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let field = "";
@@ -341,6 +346,17 @@ export async function* parseRuntime30MaCoCuTsvRecords(readable, options = {}) {
       } else if (!discardRecords) {
         totalRecords++;
         output.push(row);
+      }
+    }
+    if (headerSeen && headerMatches && dataRowsSeen > 0 && dataRowsSeen % progressEveryRows === 0) {
+      try {
+        onProgress?.(Object.freeze({
+          dataRowsSeen,
+          parsedRows:Math.max(0, dataRowsSeen - malformedRowsQuarantined),
+          malformedRowsQuarantined
+        }));
+      } catch {
+        // Progress observers are diagnostic-only and cannot alter parser acceptance.
       }
     }
     row = [];
@@ -863,13 +879,13 @@ export async function acquireRuntime30MaCoCuParallelCorpus(source, deps = {}) {
           maxQuarantinedRows:maximumQuarantinedRows,
           onMalformedRow: detail => {
             malformedRowsQuarantined = detail.quarantinedRows;
+          },
+          onProgress: statistics => {
             deps.onProgress?.(Object.freeze({
-              event:"macocu-malformed-row-quarantined",
+              event:"macocu-parser-progress",
               sourceId:source.sourceId,
-              rowNumber:detail.rowNumber,
-              observedColumns:detail.observedColumns,
-              expectedColumns:detail.expectedColumns,
-              quarantinedRows:detail.quarantinedRows,
+              ...statistics,
+              expectedEntries:source.expectedEntries,
               maximumQuarantinedRows
             }));
           },

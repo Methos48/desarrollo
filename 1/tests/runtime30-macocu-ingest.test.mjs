@@ -164,6 +164,36 @@ test("MaCoCu parser rejects a wrong-width header but quarantines malformed data 
   ]);
 });
 
+test("MaCoCu parser emits bounded text-free progress at configured row intervals", async()=>{
+  const malformed=columns.join("\t")+"\n"+
+    row("tr").map(encodeField).join("\t")+"\n"+
+    "only\tthree\tcolumns\n"+
+    row("tr").map(encodeField).join("\t")+"\n"+
+    row("tr").map(encodeField).join("\t")+"\n";
+  const progress=[];
+  const records=[];
+  for await(const record of parseRuntime30MaCoCuTsvRecords(Readable.from([Buffer.from(malformed)]),{
+    progressEveryRows:2,
+    onProgress:detail=>progress.push(detail)
+  }))records.push(record);
+  assert.equal(records.length,3);
+  assert.deepEqual(progress,[
+    {dataRowsSeen:2,parsedRows:1,malformedRowsQuarantined:1},
+    {dataRowsSeen:4,parsedRows:3,malformedRowsQuarantined:1}
+  ]);
+  assert.ok(progress.every(detail=>!Object.hasOwn(detail,"text")&&!Object.hasOwn(detail,"row")));
+});
+
+test("MaCoCu parser rejects invalid progress observers and unbounded reporting intervals",async()=>{
+  const payload=Buffer.from(columns.join("\t")+"\n");
+  await assert.rejects(async()=>{
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{onProgress:true})){}
+  },{code:"SOURCE_ARGUMENT_INVALID"});
+  await assert.rejects(async()=>{
+    for await(const _row of parseRuntime30MaCoCuTsvRecords(Readable.from([payload]),{progressEveryRows:1_000_001})){}
+  },{code:"SOURCE_ARGUMENT_INVALID"});
+});
+
 test("MaCoCu TSV parser rejects invalid UTF-8 instead of silently replacing bytes", async()=>{
   const bytes=Buffer.concat([Buffer.from(columns.join("\t")+"\n"),Buffer.from([0xff,0xfe,0xfd])]);
   await assert.rejects(async()=>{
