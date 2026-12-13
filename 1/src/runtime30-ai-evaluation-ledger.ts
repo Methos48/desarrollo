@@ -4,7 +4,7 @@
  */
 import { LANGUAGE_CATALOG } from "./language-catalog.js";
 
-export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.3.0" as const;
+export const RUNTIME30_AI_EVALUATION_SCHEMA = "runtime30-ai-evaluation-ledger/1.4.0" as const;
 export const RUNTIME30_AI_EVALUATION_DIMENSIONS = [
   "morphology", "syntax", "semantics", "pragmatics", "integration", "robustness",
 ] as const;
@@ -19,6 +19,7 @@ export type Runtime30AIImplementationStatus = "implemented" | "partial" | "not-i
 export type Runtime30AIRuntimeStatus = "executed" | "partial" | "unavailable" | "rejected";
 export type Runtime30AITechnicalCIStatus = "passed" | "failed" | "pending";
 export type Runtime30AIEvaluationStatus = "pending" | "partial" | "accepted-internal" | "failed";
+export type Runtime30AIHumanValidationStatus = "not-validated" | "partial" | "human-adjudicated";
 export type Runtime30AIEvaluationSourceClass =
   | "project-original" | "ai-original" | "authorized-external"
   | "synthetic-contract" | "real-unannotated";
@@ -77,6 +78,11 @@ export interface Runtime30AIEvaluationUnit {
   readonly passedCases: number;
   /** Passing cases eligible after source provenance, independent double-review, runtime execution and CI gates. */
   readonly eligiblePassingCases: number;
+  /** Passing cases with a structurally valid, independent double-human adjudication. */
+  readonly humanValidatedPassingCases: number;
+  /** Cells backed by at least one passing, double-human-adjudicated case. */
+  readonly humanValidatedCells: number;
+  readonly humanValidationStatus: Runtime30AIHumanValidationStatus;
   readonly failedCases: number;
   readonly inconclusiveCases: number;
   readonly coveredCells: number;
@@ -102,6 +108,8 @@ export interface Runtime30AIEvaluationReport {
   readonly cataloguedTags: number;
   readonly evaluatedTags: number;
   readonly acceptedInternalTags: number;
+  /** Tags with human-adjudicated passing evidence in every required dimension/scenario cell. */
+  readonly humanValidatedTags: number;
   readonly partialTags: number;
   readonly failedTags: number;
   readonly pendingTags: number;
@@ -145,6 +153,10 @@ function isEligiblePassingCase(item: Runtime30AIEvaluationCase): boolean {
     item.sourceClass !== "real-unannotated" &&
     item.implementationStatus === "implemented" && item.runtimeExecutionStatus === "executed" &&
     item.technicalCiStatus === "passed";
+}
+
+function isHumanValidatedPassingCase(item: Runtime30AIEvaluationCase): boolean {
+  return isEligiblePassingCase(item) && hasVerifiedHumanAnnotation(item);
 }
 
 /**
@@ -219,6 +231,12 @@ export function createRuntime30AIEvaluationReport(
     const selected = casesByTag.get(tag.languageTag) ?? [];
     const passedCases = selected.filter(item => item.outcome === "pass").length;
     const eligiblePassingCases = selected.filter(isEligiblePassingCase).length;
+    const humanValidatedPassingCases = selected.filter(isHumanValidatedPassingCase).length;
+    const humanValidatedCellsSet = new Set(selected.filter(isHumanValidatedPassingCase)
+      .map(item => item.dimension + ":" + item.scenario));
+    const humanValidatedCells = humanValidatedCellsSet.size;
+    const humanValidationStatus: Runtime30AIHumanValidationStatus = humanValidatedCells === REQUIRED_CELLS.length
+      ? "human-adjudicated" : humanValidatedCells > 0 ? "partial" : "not-validated";
     const failedCases = selected.filter(item => item.outcome === "fail").length;
     const inconclusiveCases = selected.filter(item => item.outcome === "inconclusive").length;
     // Synthetic contract fixtures and unannotated real text are diagnostic-only.
@@ -253,7 +271,8 @@ export function createRuntime30AIEvaluationReport(
         ? "accepted-internal" : "partial";
     return Object.freeze({
       languageTag: tag.languageTag, baseLanguage: tag.baseLanguage, isVariant: tag.isVariant,
-      cases: selected.length, passedCases, eligiblePassingCases, failedCases, inconclusiveCases,
+      cases: selected.length, passedCases, eligiblePassingCases, humanValidatedPassingCases,
+      humanValidatedCells, humanValidationStatus, failedCases, inconclusiveCases,
       coveredCells: passingCells.size, requiredCells: REQUIRED_CELLS.length,
       implementationStatus, runtimeExecutionStatus, technicalCiStatus,
       aiEvaluationStatus, missingCells: Object.freeze(missingCells),
@@ -304,6 +323,7 @@ export function createRuntime30AIEvaluationReport(
     cataloguedTags: TAGS.length,
     evaluatedTags,
     acceptedInternalTags: units.filter(unit => unit.aiEvaluationStatus === "accepted-internal").length,
+    humanValidatedTags: units.filter(unit => unit.humanValidationStatus === "human-adjudicated").length,
     partialTags: units.filter(unit => unit.aiEvaluationStatus === "partial").length,
     failedTags: units.filter(unit => unit.aiEvaluationStatus === "failed").length,
     pendingTags: units.filter(unit => unit.aiEvaluationStatus === "pending").length,
