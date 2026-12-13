@@ -434,13 +434,15 @@ test("default source budget keeps the minimum training volume after reserving on
  assert.equal(resolveRuntime30ForceNeuralRetrain("1"),true);
  assert.throws(()=>resolveRuntime30ForceNeuralRetrain("yes"),{code:"INVALID_FORCE_NEURAL_RETRAIN"});
 });
-test("full neural rebuild upgrades latent capacity while incremental resume preserves compatible checkpoint dimensions",()=>{
- assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,16);
+test("full neural rebuild doubles latent capacity while incremental resume preserves compatible checkpoint dimensions",()=>{
+ assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,32);
  assert.equal(RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,8);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(true,8),16);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(true,8),32);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(true,16),32);
  assert.equal(resolveRuntime30NeuralEmbeddingSize(false,8),8);
  assert.equal(resolveRuntime30NeuralEmbeddingSize(false,16),16);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(false,undefined),16);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(false,32),32);
+ assert.equal(resolveRuntime30NeuralEmbeddingSize(false,undefined),32);
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize("yes",8),{code:"INVALID_FORCE_FULL_RETRAIN"});
  assert.throws(()=>resolveRuntime30NeuralEmbeddingSize(true,1),{code:"INVALID_NEURAL_EMBEDDING_SIZE"});
 });

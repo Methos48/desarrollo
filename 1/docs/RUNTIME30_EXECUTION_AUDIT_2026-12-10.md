@@ -356,9 +356,9 @@ El ciclo #417 sí produjo aprendizaje en memoria en los tres motores, pero no se
 
 ### Capacidad del modelo
 
-La reconstrucción completa actual adopta una dimensión latente de **16** para el motor neuronal multilingüe base. El motor neuronal regional independiente adopta **8**. La resolución de dimensión está centralizada en `resolveRuntime30NeuralEmbeddingSize`:
+El experimento de capacidad vigente eleva la dimensión latente del motor neuronal multilingüe base de **16 a 32**. El motor neuronal regional independiente conserva **8**. La resolución de dimensión está centralizada en `resolveRuntime30NeuralEmbeddingSize`:
 
-- Un full retrain reconstruye desde las fuentes autorizadas con dimensión 16, aunque el checkpoint anterior tuviera dimensión 8.
+- Un full retrain neuronal reconstruye desde las fuentes autorizadas con dimensión 32, aunque el checkpoint anterior tuviera dimensión 8 o 16.
 - Un ciclo incremental conserva la dimensión exacta del checkpoint compatible y evita mezclar matrices de tamaños diferentes.
 - La calibración de adapters usa la dimensión real del checkpoint recién entrenado; no mantiene el valor fijo anterior de 8.
 - Los modelos regionales se entrenan con dimensión 8 y la dimensión se emite en sus metadatos.
@@ -592,3 +592,10 @@ Referencias oficiales:
 - Registro CLARIN.SI turco: https://www.clarin.si/repository/xmlui/handle/11356/1816 (fija la URL, fichero sentence-level, CC0 y MD5).
 
 La ejecución fallida #497 no debe contarse como entrenamiento; la siguiente reconstrucción debe ejecutar esta corrección de parser antes de adquisición y usar v5 con el gradiente acumulado de tokens repetidos.
+
+
+## Experimento de capacidad neuronal 32D — 13-12-2026
+
+Se cambia únicamente la dimensión latente del modelo neuronal base de 16 a 32. El modelo regional continúa en 8 dimensiones. La reconstrucción neuronal forzada debe inicializar pesos nuevos; el checkpoint anterior se conserva exclusivamente como baseline pre/post. El cambio aumenta la capacidad representacional y el coste computacional, pero no se registra como aprendizaje aceptado ni como mejora de comprensión por anticipado.
+
+El commit activa el ciclo de entrenamiento con la allowlist CC0/dominio público ya auditada, 120.000 puntos de código por idioma, tres épocas y los mismos 30 holdouts completos disjuntos. La promoción sigue bloqueada si cualquier idioma empeora NLL, Top-1 neuronal o Top-1/Top-3 estadístico, si falta cobertura, si no se verifican cambios numéricos o si falla el round-trip cifrado. Si el candidato 32D no supera esos controles, se conserva el checkpoint anterior.
