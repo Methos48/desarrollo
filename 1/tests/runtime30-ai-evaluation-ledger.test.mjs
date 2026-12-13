@@ -97,6 +97,43 @@ test("keeps incomplete, failed and inconclusive evaluations distinct", () => {
   assert.equal(inconclusiveReport.units.find(item => item.languageTag === "fr")?.aiEvaluationStatus, "partial");
 });
 
+test("human validation remains partial until every exact dimension/scenario cell is independently adjudicated", () => {
+  const cases = completeTagCases("ja");
+  const reviewed = cases.slice(0, 7).map((item, index) => ({
+    ...item,
+    humanAnnotation: {
+      reviewerIds: ["reviewer-a", "reviewer-b"],
+      guidelineVersion: "runtime30-gold-guidelines/1.0",
+      adjudicationRef: "independent-adjudication:ja:" + index,
+      doubleAnnotated: true,
+      disagreementsResolved: true,
+    },
+  }));
+  const report = createRuntime30AIEvaluationReport([...reviewed, ...cases.slice(7)]);
+  const unit = report.units.find(item => item.languageTag === "ja");
+  assert.equal(unit?.aiEvaluationStatus, "accepted-internal");
+  assert.equal(unit?.humanValidatedPassingCases, 7);
+  assert.equal(unit?.humanValidatedCells, 7);
+  assert.equal(unit?.humanValidationStatus, "partial");
+  assert.equal(report.humanValidatedTags, 0);
+
+  const failedReviewed = cases.map((item, index) => ({
+    ...item,
+    outcome: index === 0 ? "fail" : item.outcome,
+    humanAnnotation: {
+      reviewerIds: ["reviewer-a", "reviewer-b"],
+      guidelineVersion: "runtime30-gold-guidelines/1.0",
+      adjudicationRef: "independent-adjudication:ja:failed:" + index,
+      doubleAnnotated: true,
+      disagreementsResolved: true,
+    },
+  }));
+  const failedUnit = createRuntime30AIEvaluationReport(failedReviewed).units.find(item => item.languageTag === "ja");
+  assert.equal(failedUnit?.humanValidatedPassingCases, 29);
+  assert.equal(failedUnit?.humanValidatedCells, 29);
+  assert.equal(failedUnit?.humanValidationStatus, "partial");
+});
+
 test("aggregate coverage excludes cells with failed outcomes or failed technical gates", () => {
   const cases = completeTagCases("es");
   const syntaxOrdinary = cases.findIndex(item => item.dimension === "syntax" && item.scenario === "ordinary");
