@@ -231,11 +231,11 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 /**
- * Internal epoch comparison diagnostics. Per-language regressions are reported
- * but do not terminate candidate exploration: this same-source holdout is a
- * selection split, not a release gate. The independent complete-work holdout
- * remains the only checkpoint acceptance gate and still rejects every
- * per-language regression.
+ * Internal epoch comparison diagnostics. Per-language regressions do not stop
+ * exploration of later epochs, but they disqualify that candidate from becoming
+ * the selected checkpoint. This same-source holdout is a selection split, not
+ * a release gate; the independent complete-work holdout remains the final
+ * checkpoint acceptance gate.
  */
 export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance=1e-12){
  if(!Array.isArray(baselineRows)||!Array.isArray(candidateRows)||
@@ -281,6 +281,26 @@ export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,to
   regressedLanguageTags:Object.freeze(regressedLanguageTags),
   perLanguage:Object.freeze(perLanguage)
  });
+}
+
+export function shouldSelectRuntime30NeuralEpochCandidate(selectionGuard,bestEvaluation,candidateEvaluation,tolerance=1e-12){
+ if(!selectionGuard||typeof selectionGuard.eligible!=="boolean"||
+    typeof selectionGuard.noPerLanguageRegression!=="boolean"||
+    !bestEvaluation||!candidateEvaluation||
+    !Number.isFinite(bestEvaluation.meanNegativeLogLikelihood)||
+    !Number.isFinite(candidateEvaluation.meanNegativeLogLikelihood)||
+    !Number.isFinite(bestEvaluation.nextCodePointTop1Accuracy)||
+    !Number.isFinite(candidateEvaluation.nextCodePointTop1Accuracy)||
+    bestEvaluation.nextCodePointTop1Accuracy<0||bestEvaluation.nextCodePointTop1Accuracy>1||
+    candidateEvaluation.nextCodePointTop1Accuracy<0||candidateEvaluation.nextCodePointTop1Accuracy>1||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Epoch candidate selection requires a complete quality guard and finite NLL/Top-1 evaluation metrics.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+ }
+ if(selectionGuard.eligible!==true||selectionGuard.noPerLanguageRegression!==true)return false;
+ const nllDelta=candidateEvaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
+ const top1Tie=Math.abs(nllDelta)<=tolerance&&
+  candidateEvaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
+ return nllDelta< -tolerance||top1Tie;
 }
 
 export function compareRuntime30NeuralLearningRateCandidate(
@@ -1767,9 +1787,10 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
    }),
    perLanguage:Object.freeze(epochQualityGuard.perLanguage)
   }));
-  const nllDelta=evaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
-  const top1Tie=Math.abs(nllDelta)<=1e-12&&evaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
-  if(nllDelta< -1e-12||top1Tie){
+  // A macro gain cannot promote an epoch that regresses NLL or Top-1
+  // for any language on the complete 30-language internal selection split.
+  const selectEpoch=shouldSelectRuntime30NeuralEpochCandidate(epochQualityGuard,bestEvaluation,evaluation);
+  if(selectEpoch){
    bestCheckpoint=candidate;
    bestEvaluation=evaluation;
    selectedEpoch=epoch;
