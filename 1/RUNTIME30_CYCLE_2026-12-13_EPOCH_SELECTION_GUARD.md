@@ -58,9 +58,9 @@ Common Voice Scripted Speech 27.0 figura en el inventario de oportunidades con 2
 - Verificación #1151 sobre el commit 005446: correcta.
 - Verificación #1152 sobre el commit 39bce: compilación correcta en los cuatro trabajos; dos matrices finalizaron correctamente y dos seguían ejecutando pruebas cuando se registró este informe.
 - Verificación #1153 sobre el commit 9348: pendiente de ejecución en la última consulta.
-- Entrenamiento #658, iniciado antes de esta corrección adicional: seguía en curso.
-- Entrenamiento #660 sobre el commit 9348: en cola; debe incorporar ambas correcciones al reentrenar.
-- Run #655: fallido por la puerta de no-regresión, no por error de compilación.
+- Entrenamiento #658 sobre el commit 005446: falló la puerta de aceptación porque el holdout permaneció idéntico en los 30 idiomas. La partición registró 168 fuentes adquiridas, 138 de entrenamiento y 30 de holdout, sin fuga de fuentes. El modo neuronal fue `baseline-preserving-new-source-adapter-update`: solo 12 documentos de una fuente nueva griega, 4.500 puntos de código y adaptadores por idioma. El selector revirtió los 4.488 ejemplos griegos porque la fuente no alcanzaba el mínimo de diversidad de dos y Top-1 interno cayó de 15,164 % a 13,934 %. Resultado final: 0 parámetros neuronales retenidos, 0 idiomas neuronales modificados y métricas independientes sin cambios en 30/30. Los motores estadístico y especialista sí cambiaron 2.947 parámetros en griego y 301.719 características en 30 idiomas respectivamente, pero ninguno obtuvo una mejora independiente aceptada.
+- Entrenamiento #660 sobre el commit 9348: en ejecución; el marcador `RUNTIME30-RETRAIN-NEURAL-120K` activa el reentrenamiento neuronal completo con presupuesto de 120.000 puntos de código. En la última consulta seguía ejecutando pruebas previas al paso de adquisición/entrenamiento.
+- Run #655: fallido por la puerta de no-regresión tras modificar parámetros neuronales y obtener una regresión independiente de Top-1 en árabe, no por error de compilación.
 
 ## Aceptación y progreso
 
@@ -71,3 +71,9 @@ Common Voice Scripted Speech 27.0 figura en el inventario de oportunidades con 2
 - Progreso lingüístico aceptado de este ciclo: **0 % (0/30 idiomas)**.
 
 No se asigna un porcentaje global de comprensión de los 30 idiomas: la evaluación actual es principalmente predicción del siguiente punto de código y el motor especialista aún carece de validación Gold independiente. No debe confundirse esa métrica con comprensión semántica, pragmática o contextual.
+
+## Actualización posterior: resultado de #658
+
+La inspección del log completo confirma que #658 no fue un entrenamiento neuronal completo. El ciclo detectó 138 fuentes de entrenamiento existentes y una fuente incremental para griego. El motor neuronal ejecutó una actualización de adaptador para ese único origen, pero la selección interna la revirtió por diversidad insuficiente y regresión Top-1. La evaluación independiente posterior comparó el mismo checkpoint antes/después: NLL macro por idioma 4,645537→4,645537 y Top-1 macro 15,126307 %→15,126307 %, sin cambio en ninguna de las 30 lenguas.
+
+Por tanto, los parámetros entrenados provisionalmente no quedaron retenidos. El contador de documentos procesados y la actualización temporal del adaptador no se contabilizan como aprendizaje. El entrenamiento #660 fuerza el reentrenamiento completo para salir del ciclo incremental sin fuentes nuevas, pero su aceptación dependerá de la evaluación independiente final.
