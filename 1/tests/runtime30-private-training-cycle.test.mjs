@@ -119,11 +119,9 @@ test("a requested full retrain must rebuild every neural parameter and execute a
     specialistCorpusCheckpointReused:true,
     specialistParameterDelta:parameterDelta(0)
   };
-  assert.equal(assertRuntime30FullRetrainCompleted(specialistReused,true),true);
-  assert.throws(()=>assertRuntime30FullRetrainCompleted({
-    ...specialistReused,
-    specialistCorpusCheckpointReused:false
-  },true),{code:"FULL_RETRAIN_INCOMPLETE"});
+  assert.throws(()=>assertRuntime30FullRetrainCompleted(specialistReused,true),
+    {code:"FULL_RETRAIN_INCOMPLETE"},
+    "a requested full rebuild must never accept a reused specialist checkpoint");
   assert.throws(()=>assertRuntime30FullRetrainCompleted({
     ...fullRebuild,
     neuralTrainingCheckpointResumed:true
