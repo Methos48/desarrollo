@@ -209,6 +209,50 @@ test("staging valida y preserva el JSONL léxico",async t=>{const s=await fixtur
 test("staging rechaza menos de 16 entradas léxicas",async t=>{const s=await fixture(t);await writeFile(s.inputPath,lexiconRows().slice(0,15).map(JSON.stringify).join("\n")+"\n");await assert.rejects(stageOwnLanguageResource(resourceInput(s,{resourceId:"es-lex-short",family:"lexicon",format:"jsonl"})),/variant-entry-count-below-minimum/);assert.deepEqual(await readdir(s.packageRoot),["manifest.json"]);});
 test("staging rechaza conceptos duplicados entre archivos lexicon",async t=>{const s=await fixture(t);await writeFile(s.inputPath,lexiconRows("first").map(JSON.stringify).join("\n")+"\n");await stageOwnLanguageResource(resourceInput(s,{resourceId:"es-lex-a",family:"lexicon",format:"jsonl"}));const old=await readFile(join(s.packageRoot,"manifest.json"));const rows=lexiconRows("second");rows[0].conceptId="STAGE_000";await writeFile(s.inputPath,rows.map(JSON.stringify).join("\n")+"\n");await assert.rejects(stageOwnLanguageResource(resourceInput(s,{resourceId:"es-lex-b",family:"lexicon",format:"jsonl"})),/lote duplica/);assert.deepEqual(await readFile(join(s.packageRoot,"manifest.json")),old);});
 
+test("staging admite aprobación interna IA de lexicon solo con atestación ligada a bytes y evidencia por fila",async t=>{
+ const state=await fixture(t);
+ const primary="ai-review:primary:es:batch-001",adversarial="ai-review:adversarial:es:batch-001";
+ const evidence="ai-evidence:es:batch-001",reviewedAt="2026-12-01T12:00:00.000Z";
+ const rows=lexiconRows("ai");
+ for(const row of rows){row.reviewStatus="approved-ai-internal-review";row.aiReviewReferences=[primary,adversarial];row.reviewEvidenceReference=evidence;row.reviewedAt=reviewedAt;}
+ const bytes=Buffer.from(rows.map(JSON.stringify).join("\n")+"\n","utf8");
+ await writeFile(state.inputPath,bytes);
+ const sha256=createHash("sha256").update(bytes).digest("hex");
+ const result=await stageOwnLanguageResource(resourceInput(state,{resourceId:"es-lex-ai-approved",family:"lexicon",format:"jsonl",reviewStatus:"approved",reviewMode:"ai-internal",reviewEvidenceReference:evidence,reviewedAt,primaryReviewReference:primary,adversarialReviewReference:adversarial,reviewedResourceSha256:sha256}));
+ assert.equal(result.reviewStatus,"approved");assert.equal(result.sha256,sha256);
+ const manifest=JSON.parse(await readFile(join(state.packageRoot,"manifest.json"),"utf8")),review=manifest.resources[0].review;
+ assert.equal(review.mode,"ai-internal");assert.equal(review.aiReview.reviewedResourceSha256,sha256);
+ assert.equal(review.aiReview.blockingFindingCount,0);assert.deepEqual(review.reviewerReferences,[]);
+ assert.deepEqual(await readFile(join(state.packageRoot,manifest.resources[0].relativePath)),bytes);
+});
+test("staging rechaza aprobación IA si el hash no coincide con los bytes revisados",async t=>{
+ const state=await fixture(t),rows=lexiconRows("ai-hash");
+ const primary="ai-review:primary:hash",adversarial="ai-review:adversarial:hash",evidence="ai-evidence:hash",reviewedAt="2026-12-01T12:00:00.000Z";
+ for(const row of rows){row.reviewStatus="approved-ai-internal-review";row.aiReviewReferences=[primary,adversarial];row.reviewEvidenceReference=evidence;row.reviewedAt=reviewedAt;}
+ await writeFile(state.inputPath,rows.map(JSON.stringify).join("\n")+"\n");
+ await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-lex-ai-hash",family:"lexicon",format:"jsonl",reviewStatus:"approved",reviewMode:"ai-internal",reviewEvidenceReference:evidence,reviewedAt,primaryReviewReference:primary,adversarialReviewReference:adversarial,reviewedResourceSha256:"0".repeat(64)})),/SHA-256 revisado|bytes incorporados/);
+ assert.deepEqual(await readdir(state.packageRoot),["manifest.json"]);
+});
+test("staging rechaza referencias IA duplicadas y evidencia de fila incongruente",async t=>{
+ const state=await fixture(t),rows=lexiconRows("ai-mismatch");
+ const primary="ai-review:primary:mismatch",adversarial="ai-review:adversarial:mismatch",evidence="ai-evidence:mismatch",reviewedAt="2026-12-01T12:00:00.000Z";
+ for(const row of rows){row.reviewStatus="approved-ai-internal-review";row.aiReviewReferences=[primary,adversarial];row.reviewEvidenceReference=evidence;row.reviewedAt=reviewedAt;}
+ await writeFile(state.inputPath,rows.map(JSON.stringify).join("\n")+"\n");
+ const sha256=createHash("sha256").update(await readFile(state.inputPath)).digest("hex");
+ await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-lex-ai-duplicate",family:"lexicon",format:"jsonl",reviewStatus:"approved",reviewMode:"ai-internal",reviewEvidenceReference:evidence,reviewedAt,primaryReviewReference:primary,adversarialReviewReference:primary,reviewedResourceSha256:sha256})),/deben ser distintas/);
+ rows[0].reviewEvidenceReference="ai-evidence:other";
+ await writeFile(state.inputPath,rows.map(JSON.stringify).join("\n")+"\n");
+ const mismatchHash=createHash("sha256").update(await readFile(state.inputPath)).digest("hex");
+ await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-lex-ai-row-mismatch",family:"lexicon",format:"jsonl",reviewStatus:"approved",reviewMode:"ai-internal",reviewEvidenceReference:evidence,reviewedAt,primaryReviewReference:primary,adversarialReviewReference:adversarial,reviewedResourceSha256:mismatchHash})),/Cada fila léxica/);
+ assert.deepEqual(await readdir(state.packageRoot),["manifest.json"]);
+});
+test("staging nunca permite ai-internal para Gold ni ortografía",async t=>{
+ const state=await fixture(t);
+ await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-gold-ai",family:"gold-evaluation",format:"jsonl",reviewMode:"ai-internal",reviewStatus:"approved"})),/solo se admite para recursos lexicon/);
+ await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-orth-ai",family:"orthography-unicode",reviewMode:"ai-internal",reviewStatus:"approved"})),/solo se admite para recursos lexicon/);
+ assert.deepEqual(await readdir(state.packageRoot),["manifest.json"]);
+});
+
 function orthographyRows(prefix="batch"){
  const types=["base-script","distinctive-letter-sequence","combining-or-composition-sample","punctuation-sample","digit-sample","mixed-script-sample"];
  const texts=["á","ñ ç","é / e\u0301","«texto?»","0123456789","Español ABC 123"];

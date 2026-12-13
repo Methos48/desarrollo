@@ -29,6 +29,13 @@ const LANGUAGE_COUNT = 30;
 const FORMATS = new Set(["txt","markdown","jsonl","csv","tsv","conllu","xml","yaml","pdf","epub","docx","image-set","other"]);
 const CORPUS_FAMILIES = new Set(["literary-corpus","dialogue-corpus","gold-evaluation"]);
 const RESOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
+const AI_REVIEW_SCHEMA = "runtime30-ai-resource-review/1.0.0";
+const AI_REVIEW_POLICY = "RUNTIME30_AI_EVALUATION_POLICY";
+function isCanonicalUtcTimestamp(value) {
+  if(typeof value!=="string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(value)) return false;
+  const parsed=Date.parse(value);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString()===value;
+}
 
 function fail(message) { throw new Error(message); }
 function withinOrEqual(root, candidate) {
@@ -140,17 +147,38 @@ export async function stageOwnLanguageResource(input) {
 
   const reviewStatus=input.reviewStatus??"pending";
   if(reviewStatus!=="pending" && reviewStatus!=="approved") fail("Solo se admiten revisiones pending o approved; no incorporar recursos rechazados.");
+  const reviewMode=input.reviewMode??"human-double";
+  if(reviewMode!=="human-double"&&reviewMode!=="ai-internal") fail("--review-mode debe ser human-double o ai-internal.");
   const reviewerReferences=input.reviewerReferences===undefined?[]:[...input.reviewerReferences];
   if(!reviewerReferences.every(x=>typeof x==="string")) fail("--reviewers contiene una referencia inválida.");
-  if(reviewStatus==="approved" && (reviewerReferences.length<2 || !input.reviewedAt || !input.reviewEvidenceReference)) {
-    fail("Una revisión approved requiere dos revisores, fecha y evidencia explícita.");
+  const reviewEvidenceReference=input.reviewEvidenceReference;
+  let aiReview;
+  if(reviewMode==="ai-internal") {
+    if(family!=="lexicon") fail("ai-internal solo se admite para recursos lexicon; Gold, ortografía y puntuación conservan sus revisiones obligatorias.");
+    if(reviewStatus!=="approved") fail("ai-internal requiere --review-status approved; las filas pendientes no se elevan automáticamente.");
+    const primaryReviewReference=requiredString(input.primaryReviewReference,"--primary-review-reference");
+    const adversarialReviewReference=requiredString(input.adversarialReviewReference,"--adversarial-review-reference");
+    if(primaryReviewReference===adversarialReviewReference) fail("Las referencias primaria y adversarial deben ser distintas.");
+    if(reviewerReferences.length!==0) fail("ai-internal no admite referencias de revisores humanos.");
+    if(input.adjudicationReference!==undefined) fail("ai-internal no admite adjudicación humana ni sustituye Gold.");
+    if(!isCanonicalUtcTimestamp(input.reviewedAt)||typeof reviewEvidenceReference!=="string"||!reviewEvidenceReference.trim()||reviewEvidenceReference.trim()!==reviewEvidenceReference) {
+      fail("ai-internal requiere evidencia y fecha UTC canónica.");
+    }
+    if(typeof input.reviewedResourceSha256!=="string"||!/^[a-f0-9]{64}$/u.test(input.reviewedResourceSha256)) {
+      fail("--reviewed-resource-sha256 debe identificar los bytes exactos revisados mediante SHA-256.");
+    }
+    aiReview={schemaVersion:AI_REVIEW_SCHEMA,policyId:AI_REVIEW_POLICY,primaryReviewReference,adversarialReviewReference,reviewedResourceSha256:input.reviewedResourceSha256,blockingFindingCount:0};
+  } else if(reviewStatus==="approved" && (reviewerReferences.length<2 || !isCanonicalUtcTimestamp(input.reviewedAt) || !reviewEvidenceReference)) {
+    fail("Una revisión approved human-double requiere dos revisores distintos, fecha UTC y evidencia explícita.");
   }
   const review={
     status:reviewStatus,
+    ...(reviewStatus==="approved"?{mode:reviewMode}:{}),
     reviewerReferences,
-    evidenceReference:input.reviewEvidenceReference??("pending:await-human-review:"+resourceId),
+    evidenceReference:reviewEvidenceReference??("pending:await-human-review:"+resourceId),
     ...(input.reviewedAt===undefined?{}:{reviewedAt:input.reviewedAt}),
-    ...(input.adjudicationReference===undefined?{}:{adjudicationReference:input.adjudicationReference})
+    ...(input.adjudicationReference===undefined?{}:{adjudicationReference:input.adjudicationReference}),
+    ...(aiReview===undefined?{}:{aiReview})
   };
   let corpusStats;
   let lexiconResult;
@@ -296,6 +324,17 @@ export async function stageOwnLanguageResource(input) {
       lexiconResult=validateLanguageLexiconJsonl({text,baseLanguage:language,targetVariantTags:variantTags});
       if(lexiconResult.status!=="valid")fail("JSONL lexicon inválido: "+lexiconResult.error.code+(lexiconResult.error.lineNumber?" línea "+lexiconResult.error.lineNumber:""));
       if(reviewStatus==="approved"&&lexiconResult.reviewStatus!=="approved")fail("No se aprueba recurso con filas léxicas pendientes.");
+      if(reviewMode==="ai-internal") {
+        const expectedReferences=[aiReview.primaryReviewReference,aiReview.adversarialReviewReference];
+        if(lexiconResult.entries.some(entry=>
+          entry.reviewStatus!=="approved-ai-internal-review" || entry.reviewerReferences!==undefined ||
+          !Array.isArray(entry.aiReviewReferences) || entry.aiReviewReferences.length!==2 ||
+          entry.aiReviewReferences[0]!==expectedReferences[0] || entry.aiReviewReferences[1]!==expectedReferences[1] ||
+          entry.reviewEvidenceReference!==reviewEvidenceReference || entry.reviewedAt!==input.reviewedAt
+        )) fail("Cada fila léxica debe conservar exactamente las dos referencias IA, evidencia y fecha declaradas en el manifiesto.");
+      } else if(reviewStatus==="approved"&&lexiconResult.entries.some(entry=>entry.reviewStatus!=="approved-native-speaker-review")) {
+        fail("No se mezclan filas aprobadas por IA con una aprobación human-double.");
+      }
       const collection=validateLanguageLexiconCollection([...existingLexiconGroups,{resourceId,entries:lexiconResult.entries}]);
       if(collection.status!=="valid")fail("El lote duplica IDs o conceptos léxicos del paquete.");
     } else if(family==="orthography-unicode"&&format==="jsonl"){
@@ -360,8 +399,12 @@ export async function stageOwnLanguageResource(input) {
       fail("El archivo fuente cambió durante la lectura; se descartó la copia.");
     }
 
+    const stagedSha256=hasher.digestHex();
+    if(aiReview!==undefined&&stagedSha256!==aiReview.reviewedResourceSha256) {
+      fail("Los bytes incorporados no coinciden con el SHA-256 revisado; se descarta la aprobación IA.");
+    }
     const resource={
-      resourceId,family,relativePath,format,byteLength,sha256:hasher.digestHex(),
+      resourceId,family,relativePath,format,byteLength,sha256:stagedSha256,
       languageTag,variantTags,observedScripts,direction,origin,
       rightsHolderReference:"project",rightsGrantReference,creatorReference,sourceReference,
       createdAt,privacyStatus,review,
@@ -415,7 +458,7 @@ function parseArguments(argv) {
     if(values.has(key) || i+1>=argv.length || argv[i+1].startsWith("--")) fail("Argumento repetido o sin valor: "+arg);
     values.set(key,argv[++i]);
   }
-  const allowed=new Set(["language","resource-id","family","input","format","language-tag","variant-tags","observed-scripts","direction","origin","rights-grant-reference","creator-reference","source-reference","created-at","privacy-status","review-status","reviewers","review-evidence-reference","reviewed-at","adjudication-reference","document-count","independent-source-count","genre-count","test-document-count"]);
+  const allowed=new Set(["language","resource-id","family","input","format","language-tag","variant-tags","observed-scripts","direction","origin","rights-grant-reference","creator-reference","source-reference","created-at","privacy-status","review-status","review-mode","reviewers","review-evidence-reference","reviewed-at","adjudication-reference","primary-review-reference","adversarial-review-reference","reviewed-resource-sha256","document-count","independent-source-count","genre-count","test-document-count"]);
   for(const key of values.keys()) if(!allowed.has(key)) fail("Opción no permitida: --"+key);
   const get=k=>values.get(k);
   const result={
@@ -426,9 +469,13 @@ function parseArguments(argv) {
     direction:get("direction"),origin:get("origin"),rightsGrantReference:get("rights-grant-reference"),
     creatorReference:get("creator-reference"),sourceReference:get("source-reference"),createdAt:get("created-at"),
     privacyStatus:get("privacy-status"),reviewStatus:get("review-status")??"pending",
+    reviewMode:get("review-mode")??"human-double",
     reviewerReferences:get("reviewers")===undefined?[]:splitArgument(get("reviewers"),"--reviewers"),
     reviewEvidenceReference:get("review-evidence-reference"),reviewedAt:get("reviewed-at"),
-    adjudicationReference:get("adjudication-reference")
+    adjudicationReference:get("adjudication-reference"),
+    primaryReviewReference:get("primary-review-reference"),
+    adversarialReviewReference:get("adversarial-review-reference"),
+    reviewedResourceSha256:get("reviewed-resource-sha256")
   };
   const statFields=[["document-count","documentCount"],["independent-source-count","independentSourceCount"],["genre-count","genreCount"],["test-document-count","testDocumentCount"]];
   const stats={}; let supplied=false;
@@ -448,7 +495,12 @@ const USAGE=[
   "  Cada JSONL declara con --variant-tags el subconjunto de variantes que cubre por completo.",
   "  Los demás tags objetivo permanecen pendientes y pueden recibirse en lotes posteriores.",
   "  Recurso no corpus: añadir --language-tag, --variant-tags, --observed-scripts y --direction.",
-  "  La revisión queda pending por defecto. Gold requiere dos revisores y adjudicación."
+  "  La revisión queda pending por defecto. Gold requiere dos revisores y adjudicación.",
+  "  Lexicon puede usar --review-mode ai-internal solo con dos pasadas distintas,",
+  "    --primary-review-reference, --adversarial-review-reference,",
+  "    --review-evidence-reference, --reviewed-at y --reviewed-resource-sha256.",
+  "  Las filas JSONL deben estar ya aprobadas por IA y enlazar las mismas referencias,",
+  "  evidencia y fecha. La herramienta no convierte borradores pendientes en aprobados."
 ].join("\n");
 async function main() {
   if(process.argv.includes("--help")) { process.stdout.write(USAGE+"\n"); return; }
