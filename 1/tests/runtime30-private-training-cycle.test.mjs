@@ -280,7 +280,12 @@ test("new training requires measurable independent improvement for every one of 
       neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics},
       specialist:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
         independentSourceCount:30,trainingSourceOverlapCount:0,
-        scenarioCoverage:["ordinary","ambiguous","adversarial"],comparisons:specialistMetrics}
+        scenarioCoverage:["ordinary","ambiguous","adversarial"],
+        independentSourcesPerLanguage:tags.map(languageTag=>({
+          languageTag,sourceId:"holdout-"+languageTag,
+          scenarioCoverage:["ordinary","ambiguous","adversarial"]
+        })),
+        comparisons:specialistMetrics}
     }};
   };
 
@@ -311,6 +316,18 @@ test("new training requires measurable independent improvement for every one of 
   specialistLeakage.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistLeakage,true),
    {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist evaluation must be source-disjoint from training");
+  const specialistMissingSourceRows=makeTraining();
+  delete specialistMissingSourceRows.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissingSourceRows,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"aggregate source counts cannot replace per-language source provenance");
+  const specialistDuplicateSource=makeTraining();
+  specialistDuplicateSource.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[1].sourceId="holdout-en";
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistDuplicateSource,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"one source cannot be counted as independent evidence for two languages");
+  const specialistMissingScenario=makeTraining();
+  specialistMissingScenario.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].scenarioCoverage=["ordinary","ambiguous"];
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissingScenario,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"each language must cover all scenario classes");
   const specialistRegression=makeTraining();
   const specialistRows=specialistRegression.prePostHoldoutEvaluation.specialist.comparisons.correctInterpretationAccuracy.perLanguage;
   specialistRows[0]={...specialistRows[0],after:specialistRows[0].before-0.01,delta:-0.01,trend:"degraded"};
