@@ -663,7 +663,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
  const neuralStarted=progress.find(event=>event.event==="neural-training-started");
  assert.equal(neuralStarted?.languageCount,30);
- assert.equal(neuralStarted?.embeddingSize,16);
+ assert.equal(neuralStarted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
  assert.equal(neuralStarted?.contextWindowSize,8);
  assert.equal(neuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
  assert.ok(neuralStarted?.effectiveLearningRate>0);
@@ -672,8 +672,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  const selectedNeural = progress.find(event=>event.event==="neural-training-sample-selected");
  assert.equal(selectedNeural?.maxVocabulary,8192);
  const neuralCompleted = progress.find(event=>event.event==="neural-training-completed");
- assert.equal(neuralCompleted?.embeddingSize,16);
- assert.equal(result.neuralEmbeddingSize,16);
+ assert.equal(neuralCompleted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
+ assert.equal(result.neuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
  assert.equal(neuralCompleted?.vocabularyLimit,8192);
  assert.ok(Number.isInteger(neuralCompleted?.vocabularySize)&&neuralCompleted.vocabularySize<=8192);
  assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);
@@ -1211,9 +1211,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "a full rebuild must not announce an adapter-only checkpoint resume");
 });
 
-test("controlled full neural rebuild uses 16 dimensions and an 8192-entry vocabulary",()=>{
+test("controlled full neural rebuild uses the configured 32 dimensions and an 8192-entry vocabulary",()=>{
  assert.equal(RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,0.00125);
- assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,16);
+ assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,32);
  assert.equal(RUNTIME30_NEURAL_MAX_VOCABULARY,8192);
 });
 

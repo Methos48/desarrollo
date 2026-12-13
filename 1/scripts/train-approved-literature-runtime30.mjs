@@ -119,7 +119,7 @@ export const RUNTIME30_NEURAL_MAX_VOCABULARY=8192;
 const NEURAL_NEGATIVE_SAMPLES=256;
 // Controlled capacity rebuild, triggered by RUNTIME30-FULL-RETRAIN-120K:
 // start fresh neural and statistical/specialist parameters from the current exact
-// 126-work training partition; use 16-dimensional embeddings and an 8,192-entry
+// 126-work training partition; use the configured 32-dimensional embeddings and an 8,192-entry
 // vocabulary. Keep the compatible prior neural checkpoint only for pre/post
 // comparison. The 30 complete-work holdouts and all per-language no-regression
 // gates remain unchanged; no candidate is persisted unless those gates pass.
