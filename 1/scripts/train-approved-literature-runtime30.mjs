@@ -1324,6 +1324,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null
   }));
  }
+ // A forced statistical/neural rebuild must not silently retrain the
+ // unmeasured specialist engine. Preserve its prior bundle so it can be reused
+ // only when the exact source-version ledger and schema still match.
+ const specialistReuseCheckpointBundle=previousCheckpointBundle;
  if(forceFullRetrain){
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
@@ -1478,12 +1482,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  dependencies.onProgress?.(Object.freeze({event:"statistical-profile-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
  // Launch specialist pretraining before neural training. Both workers consume
  // already-acquired, provenance-checked documents and progress independently.
- const previousSpecialistLedger=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
- const specialistSchemaUnchanged=previousCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
- const specialistSourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&
+ const previousSpecialistLedger=new Set((specialistReuseCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
+ const specialistSchemaUnchanged=specialistReuseCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
+ const specialistSourceLedgerUnchanged=Boolean(specialistReuseCheckpointBundle)&&
   previousSpecialistLedger.size===currentSourceVersionIds.size&&
   [...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
- const sourceLedgerUnchanged=Boolean(previousCheckpointBundle)&&specialistSchemaUnchanged&&specialistSourceLedgerUnchanged;
+ const sourceLedgerUnchanged=Boolean(specialistReuseCheckpointBundle)&&specialistSchemaUnchanged&&specialistSourceLedgerUnchanged;
  let specialistTrainingMode;
  let specialistTrainingDocumentsUsedThisCycle=0;
  let specialistTrainingSourceIdsThisCycle=new Set();
