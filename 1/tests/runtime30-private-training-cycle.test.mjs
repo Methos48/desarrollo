@@ -138,6 +138,19 @@ test("a requested full retrain must rebuild every neural parameter and execute a
   assert.equal(assertRuntime30FullRetrainCompleted({engineTrainingExecuted:{}},false),true);
 });
 
+test("a no-op cycle identifies when all engines reused unchanged checkpoints",()=>{
+  assert.throws(()=>assertRuntime30NewLearningApplied({
+    trainingExecuted:false,
+    engineTrainingExecuted:{statistical:false,neural:false,specialist:false},
+    statisticalTrainingMode:"reused-unchanged-checkpoint",
+    neuralTrainingMode:"reused-unchanged-checkpoint",
+    specialistTrainingMode:"reused-unchanged-checkpoint"
+  },true),error=>{
+    assert.equal(error.code,"NO_NEW_LEARNING_APPLIED");
+    assert.match(error.message,/no new approved source versions entered their training partitions/);
+    return true;
+  });
+});
 test("a required training cycle accepts only exact parameter deltas, never processed examples",()=>{
   const valid={
     trainingExecuted:true,
