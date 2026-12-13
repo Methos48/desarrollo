@@ -1424,6 +1424,7 @@ export {
 export {
   RUNTIME30_LIVE_EVALUATION_SCHEMA,
   runRuntime30LiveEvaluation,
+  compareRuntime30SpecialistHoldoutReports,
   toRuntime30AIEvaluationCases,
 } from "./runtime30-live-evaluation.js";
 export type {
@@ -1434,4 +1435,5 @@ export type {
   Runtime30LiveEvaluationCaseResult,
   Runtime30LiveEvaluationSummary,
   Runtime30LiveEvaluationReport,
+  Runtime30SpecialistPrePostComparison,
 } from "./runtime30-live-evaluation.js";
