@@ -120,7 +120,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-runtime30-private-checkpoint-v3-
       - name: Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint
-        timeout-minutes: 110
+        timeout-minutes: 140
         working-directory: 1
         env:
           RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
