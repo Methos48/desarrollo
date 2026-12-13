@@ -1776,6 +1776,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   // Compare with the best checkpoint selected so far, not merely the first
   // epoch: a later candidate must never regress any language relative to the
   // currently selected model, even if it remains above the initial baseline.
+  // RUNTIME30-RETRAIN-NEURAL-120K: validate this exact selector in the next full neural rebuild.
   const currentBestPerLanguageRows=bestEvaluation.perLanguage.map(row=>({
    languageTag:row.languageTag,
    meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
