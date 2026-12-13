@@ -270,9 +270,17 @@ test("new training requires measurable independent improvement for every one of 
       meanNegativeLogLikelihood:makeMetric(neuralNll,"lower"),
       nextCodePointTop1Accuracy:makeMetric(neuralTop1,"higher")
     };
+    const specialistAccuracy=tags.map((languageTag,index)=>{
+      const delta=allUnchanged?0:(index%2===0?0.01:0);
+      return {languageTag,before:0.6,after:0.6+delta,delta,trend:delta>0?"improved":"unchanged"};
+    });
+    const specialistMetrics={correctInterpretationAccuracy:makeMetric(specialistAccuracy,"higher")};
     return {trainingExecuted:true,trainingSourcesPerLanguage,prePostHoldoutEvaluation:{
       statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:metrics},
-      neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics}
+      neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics},
+      specialist:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+        independentSourceCount:30,trainingSourceOverlapCount:0,
+        scenarioCoverage:["ordinary","ambiguous","adversarial"],comparisons:specialistMetrics}
     }};
   };
 
@@ -295,6 +303,20 @@ test("new training requires measurable independent improvement for every one of 
    ...incomplete.prePostHoldoutEvaluation,
    statistical:{...incomplete.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
   }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  const specialistMissing=makeTraining();
+  delete specialistMissing.prePostHoldoutEvaluation.specialist;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissing,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"a specialist checkpoint cannot be promoted without independent case evaluation");
+  const specialistLeakage=makeTraining();
+  specialistLeakage.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistLeakage,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist evaluation must be source-disjoint from training");
+  const specialistRegression=makeTraining();
+  const specialistRows=specialistRegression.prePostHoldoutEvaluation.specialist.comparisons.correctInterpretationAccuracy.perLanguage;
+  specialistRows[0]={...specialistRows[0],after:specialistRows[0].before-0.01,delta:-0.01,trend:"degraded"};
+  specialistRegression.prePostHoldoutEvaluation.specialist.comparisons.correctInterpretationAccuracy=makeMetric(specialistRows,"higher");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistRegression,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist regressions must block checkpoint promotion");
 });
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{
