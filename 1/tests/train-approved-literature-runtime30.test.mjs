@@ -206,11 +206,14 @@ test("excludes new source IDs whose normalized content duplicates a previously t
  assert.equal(selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourcePreviouslyTrained,false);
 });
 
-test("reports when every eligible independent holdout source is already in the prior baseline",()=>{
+test("refuses baseline holdouts when every candidate work was already used for training",()=>{
  const previousSources=new Set(registry.sources.map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
  const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previousSources);
- assert.equal(selection.sourceCount,30);
+ assert.equal(selection.sourceCount,0);
+ assert.equal(selection.completeLanguageCoverage,false);
+ assert.equal(selection.missingLanguages.length,30);
  assert.ok(selection.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===false));
+ assert.ok(selection.perLanguage.every(item=>item.independentHoldoutAvailable===false));
  assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
 });
 test("new Gutenberg works can supply independent holdouts without reusing prior training sources",()=>{
