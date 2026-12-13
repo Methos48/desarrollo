@@ -1773,7 +1773,15 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   });
   const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
   if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))fail("Neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
-  const epochQualityGuard=compareRuntime30NeuralEpochQuality(epochSelectionBaselineRows,evaluation.perLanguage);
+  // Compare with the best checkpoint selected so far, not merely the first
+  // epoch: a later candidate must never regress any language relative to the
+  // currently selected model, even if it remains above the initial baseline.
+  const currentBestPerLanguageRows=bestEvaluation.perLanguage.map(row=>({
+   languageTag:row.languageTag,
+   meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
+   nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy
+  }));
+  const epochQualityGuard=compareRuntime30NeuralEpochQuality(currentBestPerLanguageRows,evaluation.perLanguage);
   epochEvaluations.push(Object.freeze({
    epoch,
    learningRate:neuralBaseLearningRate,
