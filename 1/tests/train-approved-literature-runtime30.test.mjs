@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
@@ -463,6 +463,28 @@ test("full-rebuild epoch comparison reports per-language regressions without blo
  assert.deepEqual(compareRuntime30NeuralEpochQuality(baseline,koreanNllRegression).regressedLanguageTags,["ko"]);
  assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
  assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
+});
+test("a regressing epoch can never replace the best neural checkpoint",()=>{
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
+ const best={meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21};
+ const globallyBetterButRegressing={meanNegativeLogLikelihood:3.7,nextCodePointTop1Accuracy:0.23};
+ const safeCandidate=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21}));
+ const safeGuard=compareRuntime30NeuralEpochQuality(baseline,safeCandidate);
+ assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,{meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2},best),true);
+ const regressingRows=safeCandidate.map(row=>row.languageTag==="ar"
+  ?{...row,nextCodePointTop1Accuracy:0.1}:row);
+ const regressingGuard=compareRuntime30NeuralEpochQuality(baseline,regressingRows);
+ assert.equal(regressingGuard.noPerLanguageRegression,false);
+ assert.equal(shouldSelectRuntime30NeuralEpochCandidate(regressingGuard,best,globallyBetterButRegressing),false,
+  "a macro gain must not promote a candidate with any language-level regression");
+ assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,best),false,
+  "an unchanged candidate must not replace the current best checkpoint");
+ const top1Tie={meanNegativeLogLikelihood:best.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:best.nextCodePointTop1Accuracy+0.001};
+ assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,top1Tie),true,
+  "Top-1 may break an exact NLL tie when the all-language guard passes");
+ assert.throws(()=>shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,top1Tie,-1),
+  {code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
 test("alternative neural learning rate rejects any per-language NLL or Top-1 regression",()=>{
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
