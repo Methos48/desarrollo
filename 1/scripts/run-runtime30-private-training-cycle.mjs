@@ -56,27 +56,11 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
   if (!engines || engines.statistical !== true || engines.neural !== true) {
     fail("A requested full retrain did not rebuild the statistical and neural engines.", "FULL_RETRAIN_INCOMPLETE");
   }
-  if (engines.specialist !== true) {
-    const delta = training?.specialistParameterDelta;
-    const rows = delta?.perLanguage;
-    const tags = Array.isArray(rows) ? rows.map(row => row?.languageTag) : [];
-    const unchangedSpecialistReused =
-      training?.specialistTrainingMode === "reused-unchanged-checkpoint" &&
-      training?.specialistCorpusPretrainingTrained === false &&
-      training?.specialistCorpusCheckpointReused === true &&
-      delta?.status === "unchanged" &&
-      delta?.changedParameterCount === 0 &&
-      Number.isSafeInteger(delta?.parameterCount) &&
-      delta.parameterCount > 0 &&
-      Array.isArray(rows) &&
-      rows.length === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
-      new Set(tags).size === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
-      RUNTIME30_BASE_LANGUAGE_TAGS.every(tag => rows.some(row =>
-        row?.languageTag === tag && row.changedParameterCount === 0
-      ));
-    if (!unchangedSpecialistReused) {
-      fail("A full retrain may skip the specialist only with exact unchanged-checkpoint reuse evidence for all 30 languages.", "FULL_RETRAIN_INCOMPLETE");
-    }
+  if (engines.specialist !== true ||
+      training?.specialistTrainingMode === "reused-unchanged-checkpoint" ||
+      training?.specialistCorpusPretrainingTrained !== true ||
+      training?.specialistCorpusCheckpointReused !== false) {
+    fail("A requested full retrain must rebuild the specialist corpus engine; unchanged checkpoint reuse is not a full three-engine rebuild.", "FULL_RETRAIN_INCOMPLETE");
   }
   const neuralRebuiltFromScratch =
     training?.neuralFullCorpusRebuild === true &&
