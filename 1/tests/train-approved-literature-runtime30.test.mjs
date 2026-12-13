@@ -1222,7 +1222,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(forced.neuralTrainingMode,"full-corpus-rebuild-from-approved-sources");
  assert.equal(forced.engineTrainingExecuted.neural,true);
  assert.equal(forced.engineTrainingExecuted.statistical,true);
- assert.equal(forced.engineTrainingExecuted.specialist,true);
+ assert.equal(forced.engineTrainingExecuted.specialist,false,
+  "the unmeasured specialist engine must be explicitly reused during a forced statistical/neural rebuild");
+ assert.equal(forced.specialistTrainingMode,"reused-unchanged-checkpoint");
+ assert.equal(forced.specialistCorpusPretrainingTrained,false);
+ assert.equal(forced.specialistCorpusCheckpointReused,true);
  assert.ok(forced.neuralNewSourceCount>0,
   "the rebuilt checkpoint must establish its own authorized training-source ledger");
  assert.equal(forced.neuralTrainingExamplesReplayedThisCycle,0,
