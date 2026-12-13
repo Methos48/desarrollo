@@ -599,3 +599,15 @@ La ejecución fallida #497 no debe contarse como entrenamiento; la siguiente rec
 Se cambia únicamente la dimensión latente del modelo neuronal base de 16 a 32. El modelo regional continúa en 8 dimensiones. La reconstrucción neuronal forzada debe inicializar pesos nuevos; el checkpoint anterior se conserva exclusivamente como baseline pre/post. El cambio aumenta la capacidad representacional y el coste computacional, pero no se registra como aprendizaje aceptado ni como mejora de comprensión por anticipado.
 
 El commit activa el ciclo de entrenamiento con la allowlist CC0/dominio público ya auditada, 120.000 puntos de código por idioma, tres épocas y los mismos 30 holdouts completos disjuntos. La promoción sigue bloqueada si cualquier idioma empeora NLL, Top-1 neuronal o Top-1/Top-3 estadístico, si falta cobertura, si no se verifican cambios numéricos o si falla el round-trip cifrado. Si el candidato 32D no supera esos controles, se conserva el checkpoint anterior.
+
+
+## Recuperación de regresiones de dimensión y reactivación de entrenamiento — 13-12-2026
+
+La primera ejecución del experimento 32D quedó bloqueada antes de entrenar porque dos expectativas de regresión todavía fijaban 16 dimensiones: una comprobación del entrenamiento multi-fuente y la prueba del contrato de reconstrucción completa. No se rebajó ninguna condición de evaluación. Se alinearon las aserciones para que comparen contra `RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE` y se fijó el contrato explícito de 32D.
+
+- `cc7a63b4f528baac402009ffebe772631bc1cd6e`: corrige las expectativas obsoletas de pruebas y el comentario del tamaño latente.
+- `5cafb259899661c49651d3faf7e85af21cf3a4ae`: activa el marcador de reconstrucción neuronal, sin cambios funcionales adicionales.
+- Verificación del commit de pruebas: compilación y suites de motores, cobertura de registro y morfología/sintaxis/semántica/pragmática/integración completadas con éxito; la suite de corpus/evaluación seguía ejecutándose al registrar esta nota.
+- La ejecución de entrenamiento asociada al commit de pruebas fue omitida por la condición de CI para commits cuyo mensaje empieza con `test(runtime30):`. Por tanto, no inició adquisición ni entrenamiento. La siguiente ejecución debe activarse desde un commit funcional/documental que contenga `RUNTIME30-RETRAIN-NEURAL-120K`.
+
+No se declara aprendizaje nuevo, ni se promueve checkpoint. Estado de aceptación lingüística derivado de esta secuencia: **0/30 idiomas** hasta que una reconstrucción completa termine y supere las evaluaciones independientes pre/post, los controles de regresión y la persistencia cifrada.
