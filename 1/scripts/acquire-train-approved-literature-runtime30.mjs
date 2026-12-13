@@ -846,7 +846,7 @@ function validateRuntime30GutenbergMirrorUrl(sourceUrl){
       const observedDigits=mainCollection.slice(1,5).join("");
       if(id===fileId&&observedDigits===expectedDigits)ebookId=Number(id);
     }
-  }else if(url.hostname==="gutenberg.pglaf.org"){
+  }else if(url.hostname==="gutenberg.pglaf.org"||url.hostname==="www.gutenberg.org"||url.hostname==="gutenberg.org"){
     const generatedCollection=url.pathname.match(/^\/cache\/epub\/(\d+)\/pg(\d+)\.txt$/u);
     if(generatedCollection&&generatedCollection[1]===generatedCollection[2])ebookId=Number(generatedCollection[1]);
   }
