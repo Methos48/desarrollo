@@ -69,6 +69,7 @@ export const RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT=0.01;
 export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=32;
 export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
 // Recovery/full-retrain runs rebuild the base model at 32 dimensions and regional models at 8;
+// RUNTIME30-RETRAIN-NEURAL-120K: owner-authorized full rebuilds must start from fresh base weights.
 // incremental runs preserve the accepted checkpoint's exact dimension until a full rebuild passes holdout.
 export function resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousEmbeddingSize){
  if(typeof forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean when resolving neural capacity.","INVALID_FORCE_FULL_RETRAIN");
