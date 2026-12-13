@@ -141,11 +141,24 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   const complete = section => section?.status === "comparable" &&
     section.completeLanguageCoverage === true &&
     section.languagesCompared === RUNTIME30_BASE_LANGUAGE_TAGS.length;
-  if (!complete(statistical) || !complete(neural) || !complete(specialist)) {
-    fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in the statistical, neural and specialist engines.", "PREPOST_QUALITY_GATE_FAILED");
+  // The specialist currently exposes source-disjoint runtime diagnostics, not
+  // adjudicated Gold accuracy. It may be omitted from promotion only when its
+  // checkpoint is provably unchanged and the specialist engine did not execute.
+  // A changed/rebuilt specialist checkpoint still requires its own comparable
+  // 30-language ordinary/ambiguous/adversarial evaluation and cannot piggyback
+  // on neural or statistical gains.
+  const specialistDelta = training?.specialistParameterDelta;
+  const specialistUnchangedAndReused =
+    training?.engineTrainingExecuted?.specialist !== true &&
+    specialistDelta?.status === "unchanged" &&
+    specialistDelta?.changedParameterCount === 0;
+  if (!complete(statistical) || !complete(neural) ||
+      (!specialistUnchangedAndReused && !complete(specialist))) {
+    fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in every changed engine; an unmeasured specialist is allowed only when its checkpoint is explicitly unchanged and reused.", "PREPOST_QUALITY_GATE_FAILED");
   }
   const requiredScenarios = ["ordinary", "ambiguous", "adversarial"];
-  const specialistSources = specialist.independentSourcesPerLanguage;
+  if (!specialistUnchangedAndReused) {
+  const specialistSources = specialist?.independentSourcesPerLanguage;
   if (!Number.isSafeInteger(specialist.independentSourceCount) ||
       specialist.independentSourceCount !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
       specialist.trainingSourceOverlapCount !== 0 ||
@@ -177,12 +190,15 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
   assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage, RUNTIME30_BASE_LANGUAGE_TAGS);
 
+  }
   const metrics = [
     [statistical.comparisons?.correctTop1, "higher"],
     [statistical.comparisons?.correctTop3, "higher"],
     [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
     [neural.comparisons?.nextCodePointTop1Accuracy, "higher"],
-    [specialist.comparisons?.correctInterpretationAccuracy, "higher"]
+    ...(!specialistUnchangedAndReused
+      ? [[specialist.comparisons?.correctInterpretationAccuracy, "higher"]]
+      : [])
   ];
   const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
   const improvementsByLanguage = new Map(RUNTIME30_BASE_LANGUAGE_TAGS.map(tag => [tag, false]));

@@ -275,7 +275,14 @@ test("new training requires measurable independent improvement for every one of 
       return {languageTag,before:0.6,after:0.6+delta,delta,trend:delta>0?"improved":"unchanged"};
     });
     const specialistMetrics={correctInterpretationAccuracy:makeMetric(specialistAccuracy,"higher")};
-    return {trainingExecuted:true,trainingSourcesPerLanguage,prePostHoldoutEvaluation:{
+    return {
+      trainingExecuted:true,
+      engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+      statisticalParameterDelta:parameterDelta(1),
+      neuralParameterDelta:parameterDelta(1),
+      specialistParameterDelta:parameterDelta(1),
+      trainingSourcesPerLanguage,
+      prePostHoldoutEvaluation:{
       statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:metrics},
       neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics},
       specialist:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
@@ -311,7 +318,23 @@ test("new training requires measurable independent improvement for every one of 
   const specialistMissing=makeTraining();
   delete specialistMissing.prePostHoldoutEvaluation.specialist;
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissing,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"a specialist checkpoint cannot be promoted without independent case evaluation");
+   {code:"PREPOST_QUALITY_GATE_FAILED"},"a changed specialist checkpoint cannot be promoted without independent case evaluation");
+  const specialistReusedWithoutGold=makeTraining();
+  specialistReusedWithoutGold.engineTrainingExecuted.specialist=false;
+  specialistReusedWithoutGold.specialistParameterDelta=parameterDelta(0);
+  specialistReusedWithoutGold.prePostHoldoutEvaluation.specialist={
+   status:"not-measured",
+   reason:"The existing specialist checkpoint is unchanged and reused; no specialist learning is claimed."
+  };
+  assert.equal(assertRuntime30PrePostNonRegression(specialistReusedWithoutGold,true),true,
+   "neural/statistical gains may be accepted without a specialist Gold matrix only when the specialist checkpoint is explicitly unchanged and reused");
+  const specialistChangedWithoutGold=makeTraining();
+  specialistChangedWithoutGold.engineTrainingExecuted.specialist=false;
+  specialistChangedWithoutGold.specialistParameterDelta=parameterDelta(1);
+  specialistChangedWithoutGold.prePostHoldoutEvaluation.specialist={status:"not-measured"};
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistChangedWithoutGold,true),
+   {code:"PREPOST_QUALITY_GATE_FAILED"},
+   "a changed specialist checkpoint cannot bypass its independent Gold evaluation by claiming it was reused");
   const specialistLeakage=makeTraining();
   specialistLeakage.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistLeakage,true),
