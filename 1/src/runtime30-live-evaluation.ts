@@ -581,7 +581,7 @@ export function compareRuntime30SpecialistHoldoutReports(
     status: "comparable",
     languagesCompared: 30,
     completeLanguageCoverage: true,
-    independentSourceCount: sourceByLanguage.size,
+    independentSourceCount: sourceByLanguage.size as 30,
     trainingSourceOverlapCount: 0,
     scenarioCoverage: scenarios,
     independentSourcesPerLanguage: Object.freeze(languages.map(language => {
