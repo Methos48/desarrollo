@@ -109,8 +109,7 @@ test("no incorpora gold sin aprobación doble y adjudicación de la revisión de
   await assert.rejects(stageOwnLanguageResource(resourceInput(state,{
     resourceId:"es-gold-001",family:"gold-evaluation",format:"jsonl"
   })),/requiere dos revisores|Gold exige/);
-  assert.deepEqual(await readdir(state.packageRoot),["manifest.json","resources"]);
-  assert.deepEqual(await readdir(join(state.packageRoot,"resources")),[]);
+  assert.deepEqual(await readdir(state.packageRoot),["manifest.json"]);
 });
 
 
@@ -231,8 +230,7 @@ test("staging rechaza aprobación IA si el hash no coincide con los bytes revisa
  for(const row of rows){row.reviewStatus="approved-ai-internal-review";row.aiReviewReferences=[primary,adversarial];row.reviewEvidenceReference=evidence;row.reviewedAt=reviewedAt;}
  await writeFile(state.inputPath,rows.map(JSON.stringify).join("\n")+"\n");
  await assert.rejects(stageOwnLanguageResource(resourceInput(state,{resourceId:"es-lex-ai-hash",family:"lexicon",format:"jsonl",reviewStatus:"approved",reviewMode:"ai-internal",reviewEvidenceReference:evidence,reviewedAt,primaryReviewReference:primary,adversarialReviewReference:adversarial,reviewedResourceSha256:"0".repeat(64)})),/SHA-256 revisado|bytes incorporados/);
- assert.deepEqual(await readdir(state.packageRoot),["manifest.json","resources"]);
- assert.deepEqual(await readdir(join(state.packageRoot,"resources")),[]);
+ assert.deepEqual(await readdir(state.packageRoot),["manifest.json"]);
 });
 test("staging rechaza referencias IA duplicadas y evidencia de fila incongruente",async t=>{
  const state=await fixture(t),rows=lexiconRows("ai-mismatch");
