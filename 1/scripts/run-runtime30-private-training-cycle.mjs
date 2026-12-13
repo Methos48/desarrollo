@@ -45,16 +45,38 @@ function fail(message, code = "RUNTIME30_PRIVATE_TRAINING_CYCLE_FAILED") {
   throw Object.assign(new Error(message), { code });
 }
 /**
- * A full retrain must rebuild all three engines. In particular, a neural
- * adapter-only replay is not a full rebuild even if its execution flag is true.
- * The prior neural checkpoint may be preserved only as an independent
- * pre-training evaluation baseline, never as initialization weights.
+ * A full retrain rebuilds statistical and neural engines from approved data.
+ * The specialist may be skipped only when its exact previous checkpoint is
+ * reused unchanged; this is not counted as specialist training or promotion.
+ * Neural adapter-only replay is never a full rebuild.
  */
 export function assertRuntime30FullRetrainCompleted(training, requested) {
   if (requested !== true) return true;
   const engines = training?.engineTrainingExecuted;
-  if (!engines || engines.statistical !== true || engines.neural !== true || engines.specialist !== true) {
-    fail("A requested full retrain did not execute all three engines (statistical, neural and specialist).", "FULL_RETRAIN_INCOMPLETE");
+  if (!engines || engines.statistical !== true || engines.neural !== true) {
+    fail("A requested full retrain did not rebuild the statistical and neural engines.", "FULL_RETRAIN_INCOMPLETE");
+  }
+  if (engines.specialist !== true) {
+    const delta = training?.specialistParameterDelta;
+    const rows = delta?.perLanguage;
+    const tags = Array.isArray(rows) ? rows.map(row => row?.languageTag) : [];
+    const unchangedSpecialistReused =
+      training?.specialistTrainingMode === "reused-unchanged-checkpoint" &&
+      training?.specialistCorpusPretrainingTrained === false &&
+      training?.specialistCorpusCheckpointReused === true &&
+      delta?.status === "unchanged" &&
+      delta?.changedParameterCount === 0 &&
+      Number.isSafeInteger(delta?.parameterCount) &&
+      delta.parameterCount > 0 &&
+      Array.isArray(rows) &&
+      rows.length === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
+      new Set(tags).size === RUNTIME30_BASE_LANGUAGE_TAGS.length &&
+      RUNTIME30_BASE_LANGUAGE_TAGS.every(tag => rows.some(row =>
+        row?.languageTag === tag && row.changedParameterCount === 0
+      ));
+    if (!unchangedSpecialistReused) {
+      fail("A full retrain may skip the specialist only with exact unchanged-checkpoint reuse evidence for all 30 languages.", "FULL_RETRAIN_INCOMPLETE");
+    }
   }
   const neuralRebuiltFromScratch =
     training?.neuralFullCorpusRebuild === true &&
