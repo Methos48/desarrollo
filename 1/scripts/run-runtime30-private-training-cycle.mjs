@@ -187,10 +187,10 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     fail("Specialist holdout source coverage must include every canonical base language exactly once.", "PREPOST_QUALITY_GATE_FAILED");
   }
 
+  }
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
   assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage, RUNTIME30_BASE_LANGUAGE_TAGS);
 
-  }
   const metrics = [
     [statistical.comparisons?.correctTop1, "higher"],
     [statistical.comparisons?.correctTop3, "higher"],
