@@ -96,3 +96,14 @@ El reentrenamiento #660 se inició antes de esta corrección adicional y, por ta
 - Verificación #1157: pendiente al momento de esta actualización.
 - Entrenamiento #660: sigue activo en adquisición/reentrenamiento; su resultado aún no es observable.
 - Aprendizaje aceptado: continúa en 0/30 hasta que un holdout independiente demuestre mejora sin regresiones.
+
+## Disparo del reentrenamiento sobre el selector corregido
+
+- Commit [52fb6e8c5816a7ad9ba0e232c38118bdb9361373](https://github.com/Methos48/desarrollo/commit/52fb6e8c5816a7ad9ba0e232c38118bdb9361373): registra en el código el marcador operativo `RUNTIME30-RETRAIN-NEURAL-120K` para que el workflow de entrenamiento reconozca el ciclo sobre el selector relativo al mejor checkpoint.
+- Entrenamiento #663: creado para HEAD `52fb6e8c5816a7ad9ba0e232c38118bdb9361373`, en cola detrás del entrenamiento #660. Está configurado para reconstruir la red neuronal a partir de fuentes aprobadas y evaluar el resultado antes/después; todavía no ha ejecutado el entrenamiento.
+- Entrenamiento #660: continúa activo en el paso de adquisición, entrenamiento y persistencia. Su código precede a la corrección de comparación contra el mejor checkpoint, por lo que no sustituye la validación de #663.
+- Verificación #1155: terminó correctamente con las cuatro matrices aprobadas para HEAD `163b8a794773249de16f63ca6e98f05a22f62c03`.
+- Verificación #1157: sigue ejecutando matrices sobre el cambio de selección de épocas; no se declara aprobada hasta que finalicen.
+- HEAD actual de `main` al actualizar esta sección: `52fb6e8c5816a7ad9ba0e232c38118bdb9361373`.
+
+El cambio de selección se considera una corrección del procedimiento de entrenamiento, no una mejora de la capacidad lingüística. El conteo de aprendizaje aceptado permanece en 0/30 hasta disponer de resultados independientes del nuevo checkpoint.
