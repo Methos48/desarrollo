@@ -605,9 +605,11 @@ test("MaCoCu parser drains the stream, quarantines wrong-width rows and emits on
   let consumed=0;
   const quarantines=[];
   const accepted=[];
+  let statistics=null;
   const stream=(async function*(){for(const chunk of chunks){consumed++;yield chunk;}})();
   for await(const record of parseRuntime30MaCoCuTsvRecords(stream,{
-    onMalformedRow:detail=>quarantines.push(detail)
+    onMalformedRow:detail=>quarantines.push(detail),
+    onParserStatistics:value=>{statistics=value;}
   }))accepted.push(record);
   assert.equal(consumed,chunks.length);
   assert.equal(accepted.length,1);
@@ -616,4 +618,8 @@ test("MaCoCu parser drains the stream, quarantines wrong-width rows and emits on
   assert.deepEqual(quarantines,[
     {rowNumber:1,observedColumns:3,expectedColumns:28,quarantinedRows:1}
   ]);
+  assert.deepEqual(statistics.malformedRowColumnCounts,{"3":1});
+  assert.equal(statistics.dataRowsSeen,2);
+  assert.equal(statistics.parsedRows,1);
+  assert.equal(statistics.malformedRowsQuarantined,1);
 });
