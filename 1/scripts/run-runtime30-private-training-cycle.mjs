@@ -144,7 +144,8 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   if (!complete(statistical) || !complete(neural) || !complete(specialist)) {
     fail("A newly trained checkpoint requires comparable independent-source holdouts for all 30 languages in the statistical, neural and specialist engines.", "PREPOST_QUALITY_GATE_FAILED");
   }
-  if (specialist.independentSourceCount < RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+  if (!Number.isSafeInteger(specialist.independentSourceCount) ||
+      specialist.independentSourceCount < RUNTIME30_BASE_LANGUAGE_TAGS.length ||
       specialist.trainingSourceOverlapCount !== 0 ||
       !Array.isArray(specialist.scenarioCoverage) ||
       !["ordinary", "ambiguous", "adversarial"].every(scenario => specialist.scenarioCoverage.includes(scenario))) {
