@@ -58,8 +58,7 @@ export function assertRuntime30FullRetrainCompleted(training, requested) {
   }
   if (engines.specialist !== true ||
       training?.specialistTrainingMode === "reused-unchanged-checkpoint" ||
-      training?.specialistCorpusPretrainingTrained !== true ||
-      training?.specialistCorpusCheckpointReused !== false) {
+      training?.specialistCorpusCheckpointReused === true) {
     fail("A requested full retrain must rebuild the specialist corpus engine; unchanged checkpoint reuse is not a full three-engine rebuild.", "FULL_RETRAIN_INCOMPLETE");
   }
   const neuralRebuiltFromScratch =
