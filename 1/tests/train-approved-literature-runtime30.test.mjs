@@ -1282,6 +1282,9 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "a full rebuild must start specialist corpus training");
  assert.ok(forcedProgress.some(event=>event.event==="specialist-corpus-training-completed"),
   "a full rebuild must complete specialist corpus training");
+ const specialistInvalidated=forcedProgress.find(event=>event.event==="specialist-checkpoint-invalidated-for-full-retrain");
+ assert.ok(specialistInvalidated,"a full rebuild must explicitly invalidate the previous specialist checkpoint");
+ assert.equal(specialistInvalidated?.checkpointReused,false);
  assert.ok(forced.neuralNewSourceCount>0,
   "the rebuilt checkpoint must establish its own authorized training-source ledger");
  assert.equal(forced.neuralTrainingExamplesReplayedThisCycle,0,
