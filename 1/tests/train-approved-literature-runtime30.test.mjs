@@ -464,7 +464,7 @@ test("full-rebuild epoch comparison reports per-language regressions without blo
  assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
  assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
 });
-test("alternative neural learning rate advances macro-NLL candidates to independent evaluation while reporting regressions",()=>{
+test("alternative neural learning rate rejects any per-language NLL or Top-1 regression",()=>{
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
  assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,0.01);
  const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
@@ -480,10 +480,17 @@ test("alternative neural learning rate advances macro-NLL candidates to independ
  assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).selected,false,
   "sub-threshold aggregate gains must retain the default learning rate");
  const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,meanNegativeLogLikelihood:4.001}:row);
- const rejected=compareRuntime30NeuralLearningRateCandidate(baseline,thaiRegression);
- assert.equal(rejected.selected,true,"a macro gain is a candidate for independent evaluation, not a release acceptance");
- assert.equal(rejected.noPerLanguageRegression,false);
- assert.deepEqual(rejected.regressedLanguageTags,["th"]);
+ const rejectedNll=compareRuntime30NeuralLearningRateCandidate(baseline,thaiRegression);
+ assert.equal(rejectedNll.selected,false,"macro NLL gain must not override a per-language NLL regression");
+ assert.equal(rejectedNll.status,"rejected");
+ assert.equal(rejectedNll.noPerLanguageRegression,false);
+ assert.deepEqual(rejectedNll.regressedLanguageTags,["th"]);
+ const arabicTop1Regression=improved.map(row=>row.languageTag==="ar"
+  ?{...row,nextCodePointTop1Accuracy:0.1}:row);
+ const rejectedTop1=compareRuntime30NeuralLearningRateCandidate(baseline,arabicTop1Regression);
+ assert.equal(rejectedTop1.selected,false,"macro NLL gain must not override a per-language Top-1 regression");
+ assert.equal(rejectedTop1.noPerLanguageRegression,false);
+ assert.deepEqual(rejectedTop1.regressedLanguageTags,["ar"]);
  assert.throws(()=>compareRuntime30NeuralLearningRateCandidate(baseline,improved,-1),{code:"NEURAL_LR_SELECTION_INVALID"});
 });
 test("balances a larger 900k neural budget and evaluates pre/post quality over the full independent holdout",()=>{

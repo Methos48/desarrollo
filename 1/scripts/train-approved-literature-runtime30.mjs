@@ -298,11 +298,13 @@ export function compareRuntime30NeuralLearningRateCandidate(
  const baselineMeanNll=meanNll(baselineRows);
  const candidateMeanNll=meanNll(candidateRows);
  const meanNllImprovement=baselineMeanNll-candidateMeanNll;
- // This is a controlled candidate-selection split, not release acceptance.
- // A macro gain can justify a full independent holdout trial even when the
- // internal split flags individual language regressions. The external
- // pre/post gate still rejects any candidate with a per-language regression.
- const selected=guard.eligible&&meanNllImprovement+1e-12>=minimumMeanNllImprovement;
+ // The candidate must improve macro NLL without regressing either NLL or
+ // Top-1 in any language on the controlled internal selection split.
+ // A model that already regresses a language internally is not worth an
+ // expensive independent holdout trial. The complete-work holdout remains
+ // the final release gate and is never used for candidate selection.
+ const selected=guard.eligible&&guard.noPerLanguageRegression&&
+  meanNllImprovement+1e-12>=minimumMeanNllImprovement;
  return Object.freeze({
   selected,
   status:selected?"selected-for-independent-evaluation":"rejected",
