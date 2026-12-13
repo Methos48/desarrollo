@@ -585,7 +585,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       newLearningApplied: training.trainingExecuted === true &&
         Object.entries(training.engineTrainingExecuted ?? {}).filter(([, executed]) => executed === true).length > 0 &&
         Object.entries(training.engineTrainingExecuted ?? {}).filter(([, executed]) => executed === true)
-          .every(([engine]) => training[engine + "ParameterDelta"]?.status === "changed" &&
+          .some(([engine]) => training[engine + "ParameterDelta"]?.status === "changed" &&
             Number.isSafeInteger(training[engine + "ParameterDelta"]?.changedParameterCount) &&
             training[engine + "ParameterDelta"].changedParameterCount > 0 &&
             Array.isArray(training[engine + "ParameterDelta"]?.perLanguage) &&

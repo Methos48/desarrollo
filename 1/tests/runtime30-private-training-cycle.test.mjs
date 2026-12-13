@@ -431,7 +431,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   let pushCount = 0;
   let trainingArgs = [];
   const progressEvents = [];
-  const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], env, {
+  const result = await runRuntime30PrivateTrainingCycle(["--max-code-points=4000"], { ...env, RUNTIME30_REQUIRE_NEW_LEARNING: "true" }, {
     onProgress: event => progressEvents.push(event),
     pullImpl: async ({ outputPath }) => {
       pullCount++;
@@ -453,6 +453,11 @@ test("private training performs an encrypted checkpoint push and verifies the pu
       await writeFile(output.replace(/\.json$/u, ".checkpoint-bundle.enc.json"), JSON.stringify(envelope), { flag: "wx", mode: 0o600 });
       return {
         status: "trained-and-runtime-verified",
+        trainingExecuted: true,
+        engineTrainingExecuted: { statistical: true, neural: true, specialist: true },
+        statisticalParameterDelta: parameterDelta(0),
+        neuralParameterDelta: parameterDelta(12),
+        specialistParameterDelta: parameterDelta(0),
         trainingKind: "fixture",
         languagesTrained: 30,
         authorizedSourceCount: 151,
@@ -514,6 +519,7 @@ test("private training performs an encrypted checkpoint push and verifies the pu
   assert.equal(Object.hasOwn(result, "encryptedArtifacts"), false);
   const trainingEvent = progressEvents.find(event => event.event === "training-summary-ready");
   assert.equal(trainingEvent?.authorizedSourceCount, 151);
+  assert.equal(trainingEvent?.newLearningApplied, true, "the progress summary must match the acceptance gate when at least one executed engine changed parameters");
   assert.equal(trainingEvent?.worksTrained, 149);
   assert.equal(trainingEvent?.trainingSourceCount,149);
   assert.deepEqual(trainingEvent?.sourcesPerLanguage, { en: 12, es: 10, tr: 2 });
