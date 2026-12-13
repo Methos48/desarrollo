@@ -111,9 +111,18 @@ test("a requested full retrain must rebuild every neural parameter and execute a
     ...fullRebuild,
     engineTrainingExecuted:{statistical:true,neural:false,specialist:true}
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
-  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+  const specialistReused={
     ...fullRebuild,
-    engineTrainingExecuted:{statistical:true,neural:true,specialist:false}
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:false},
+    specialistTrainingMode:"reused-unchanged-checkpoint",
+    specialistCorpusPretrainingTrained:false,
+    specialistCorpusCheckpointReused:true,
+    specialistParameterDelta:parameterDelta(0)
+  };
+  assert.equal(assertRuntime30FullRetrainCompleted(specialistReused,true),true);
+  assert.throws(()=>assertRuntime30FullRetrainCompleted({
+    ...specialistReused,
+    specialistCorpusCheckpointReused:false
   },true),{code:"FULL_RETRAIN_INCOMPLETE"});
   assert.throws(()=>assertRuntime30FullRetrainCompleted({
     ...fullRebuild,
