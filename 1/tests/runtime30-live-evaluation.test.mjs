@@ -199,6 +199,22 @@ test("executes all configured engines and scores actual evidence against explici
   assert.equal(JSON.stringify(report).includes("The old key opened the hidden door."), false);
 });
 
+test("a status-only oracle cannot count a completed case as a linguistic pass", async () => {
+  const report = await runRuntime30LiveEvaluation(bundle(), [
+    evaluationCase({
+      caseId: "en-semantic-status-only",
+      expected: {interpretationStatus: "resolved"},
+    }),
+  ]);
+  assert.equal(report.perCase[0]?.executionStatus, "complete");
+  assert.equal(report.perCase[0]?.outcome, "inconclusive");
+  assert.equal(report.perCase[0]?.failureCodes.includes("EVALUATION_ORACLE_HAS_NO_EVIDENCE_REQUIREMENT"), true);
+  assert.equal(report.summary.passed, 0);
+  assert.equal(report.summary.failed, 0);
+  assert.equal(report.summary.inconclusive, 1);
+  assert.equal(report.summary.accuracy, 0);
+});
+
 test("a complete runtime run fails when interpretation or evidence differs from the expected result", async () => {
   const report = await runRuntime30LiveEvaluation(bundle(), [
     evaluationCase({

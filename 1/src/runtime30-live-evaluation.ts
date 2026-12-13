@@ -402,7 +402,14 @@ export async function runRuntime30LiveEvaluation(
       (maximum === undefined || result.evidence.length <= maximum);
     const expectationsMatch = result.interpretationStatus === item.expected.interpretationStatus &&
       matchedRequiredEvidence === required.length && forbiddenEvidenceMatches === 0 && countMatches;
-    const outcome = item.sourceClass === "real-unannotated" || result.status !== "complete"
+    // A status-only oracle can otherwise turn an empty expectation into a
+    // passing semantic case. Require explicit evidence constraints before a
+    // completed execution is allowed into the pass/fail accuracy denominator.
+    // "Insufficient evidence" is scorable only when the oracle explicitly
+    // requires an empty evidence set.
+    const hasEvidenceOracle = required.length > 0 || minimum > 0 ||
+      (item.expected.interpretationStatus === "insufficient-evidence" && maximum === 0);
+    const outcome = item.sourceClass === "real-unannotated" || result.status !== "complete" || !hasEvidenceOracle
       ? "inconclusive"
       : expectationsMatch ? "pass" : "fail";
     rows.push(Object.freeze({
@@ -424,7 +431,10 @@ export async function runRuntime30LiveEvaluation(
       matchedRequiredEvidence,
       requiredEvidenceCount: required.length,
       forbiddenEvidenceMatches,
-      failureCodes: Object.freeze(result.failures.map(failure => failure.code)),
+      failureCodes: Object.freeze([
+        ...result.failures.map(failure => failure.code),
+        ...(!hasEvidenceOracle ? ["EVALUATION_ORACLE_HAS_NO_EVIDENCE_REQUIREMENT"] : []),
+      ]),
       executedEngines: Object.freeze([...result.executedEngines]),
       ...(item.humanAnnotation === undefined ? {} : {humanAnnotation: item.humanAnnotation}),
     }));
