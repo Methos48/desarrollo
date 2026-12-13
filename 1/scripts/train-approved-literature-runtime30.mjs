@@ -194,17 +194,22 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
      !(typeof source.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(source.normalizedTextSha256.toLowerCase()))
     )
    :candidates;
+  // A baseline-backed evaluation must never fall back to a work already used
+  // for training. If every candidate is contaminated, report the language as
+  // unavailable instead of silently turning a training example into a holdout.
+  if(baselineAvailable&&baselineUntrainedCandidates.length===0){
+   missingLanguages.push(languageBase);
+   perLanguage.push(Object.freeze({
+    languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,
+    trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
+    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true
+   }));
+   continue;
+  }
   const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
-  const fallbackBaseLocaleCandidates=candidates.filter(isBaseLocaleSource);
-  // Exclude old sources across the full language before preferring a base-locale unseen source.
-  // When new works arrive, the reserved holdout may rotate to a new unseen work; both
-  // baseline and candidate are evaluated on that same selected work, never on training text.
-  const pool=baselineUntrainedBaseLocale.length>0
-   ?baselineUntrainedBaseLocale
-   :(baselineUntrainedCandidates.length>0
-    ?baselineUntrainedCandidates
-    :(fallbackBaseLocaleCandidates.length>0?fallbackBaseLocaleCandidates:candidates));
-  if(candidates.length<2){
+  // Prefer unseen base-locale works; otherwise use any unseen work for this language.
+  const pool=baselineUntrainedBaseLocale.length>0?baselineUntrainedBaseLocale:baselineUntrainedCandidates;
+  if(candidates.length<2||pool.length===0){
    missingLanguages.push(languageBase);
    perLanguage.push(Object.freeze({
     languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,
