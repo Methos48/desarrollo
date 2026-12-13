@@ -109,7 +109,7 @@ export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBud
  return Math.min(independentHoldoutBudget,RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS);
 }
 // Increase real corpus exposure to up to 1.2m Unicode code points, balanced
-// equally across the 30 base languages (30k each when all are represented), with
+// equally across the 30 base languages (40k each when all are represented), with
 // the project-owned 8,192-entry vocabulary and three SGD epochs by default.
 // Every acquired, validated, non-holdout source is eligible; the sampler reserves
 // equal language budgets and then distributes each language's share across its
