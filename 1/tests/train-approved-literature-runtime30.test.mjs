@@ -383,6 +383,35 @@ test("uses the expanded 1.2m neural budget evenly across all 30 base languages",
  for(const languageTag of languages)assert.equal(totals.get(languageTag),40_000,languageTag);
 });
 
+test("prioritizes previously weakest neural languages without reducing coverage of the other 26",()=>{
+ const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const documents=[];
+ for(const languageTag of languages){
+  documents.push({sourceId:languageTag+"-a",languageTag,text:"a".repeat(50_000)});
+  documents.push({sourceId:languageTag+"-b",languageTag,text:"b".repeat(50_000)});
+ }
+ const weak=["ja","th","zh","ko"];
+ const capped=capRuntime30NeuralTrainingDocuments(documents,1_200_000,{
+  languageWeights:{ja:2,th:2,zh:2,ko:2}
+ });
+ assert.equal(capped.codePointsUsed,1_200_000);
+ assert.equal(capped.languageCount,30);
+ const totals=new Map(languages.map(language=>[language,0]));
+ for(const document of capped.documents){
+  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
+ }
+ for(const languageTag of languages){
+  const actual=totals.get(languageTag);
+  assert.ok(actual>=35_294,languageTag+" lost its minimum equal-share baseline");
+  assert.equal(actual,capped.perLanguageBudgetByTag[languageTag],languageTag);
+ }
+ for(const languageTag of weak){
+  assert.ok(totals.get(languageTag)>totals.get("en"),languageTag+" must receive extra training exposure");
+ }
+ assert.equal(weak.reduce((sum,tag)=>sum+totals.get(tag),0)+
+  languages.filter(tag=>!weak.includes(tag)).reduce((sum,tag)=>sum+totals.get(tag),0),1_200_000);
+});
+
 test("keeps all 30 languages at equal neural code-point budgets despite unequal source counts",()=>{
  const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  const documents=[];

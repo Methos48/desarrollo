@@ -841,7 +841,7 @@ export function summarizeRuntime30VariantNeuralDocuments(documents){
    codePointsUsed:entry.codePointsUsed
   })));
 }
-export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget){
+export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget,options={}){
  if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
   fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
  }
@@ -874,13 +874,46 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
   fail("Neural training budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
  }
  const perLanguageBudget=Math.floor(maxCodePointBudget/languageTags.length);
+ const configuredWeights=options?.languageWeights??{};
+ if(!configuredWeights||typeof configuredWeights!=="object"||Array.isArray(configuredWeights)){
+  fail("Neural language weights must be a plain language-to-number map.","NEURAL_SAMPLING_INVALID_WEIGHTS");
+ }
+ const weights=new Map(languageTags.map(tag=>{
+  const weight=Object.hasOwn(configuredWeights,tag)?configuredWeights[tag]:1;
+  if(typeof weight!=="number"||!Number.isFinite(weight)||weight<=0){
+   fail("Neural language weights must be finite positive numbers.","NEURAL_SAMPLING_INVALID_WEIGHTS");
+  }
+  return [tag,weight];
+ }));
+ const totalWeight=[...weights.values()].reduce((sum,value)=>sum+value,0);
+ const allocations=new Map();
+ const fractional=[];
+ let allocated=0;
+ for(const tag of languageTags){
+  const exact=maxCodePointBudget*weights.get(tag)/totalWeight;
+  const base=Math.floor(exact);
+  allocations.set(tag,base);
+  allocated+=base;
+  fractional.push({tag,remainder:exact-base});
+ }
+ fractional.sort((a,b)=>b.remainder-a.remainder||compare(a.tag,b.tag));
+ for(let index=0;index<maxCodePointBudget-allocated;index++){
+  const item=fractional[index];
+  if(item)allocations.set(item.tag,allocations.get(item.tag)+1);
+ }
+ for(const tag of languageTags){
+  if(allocations.get(tag)<byLanguage.get(tag).size*2){
+   fail("Weighted neural budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+  }
+ }
+ const perLanguageBudgetByTag=Object.freeze(Object.fromEntries(languageTags.map(tag=>[tag,allocations.get(tag)])));
  const selected=[];
  let codePointsUsed=0,graphemesUsed=0;
  for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
   const languageTag=languageTags[languageIndex];
   const sources=byLanguage.get(languageTag);
   const sourceIds=[...sources.keys()].sort(compare);
-  const languageBudget=perLanguageBudget+(languageIndex<maxCodePointBudget%languageTags.length?1:0);
+  const languageBudget=allocations.get(languageTag);
   const perSourceBase=Math.floor(languageBudget/sourceIds.length);
   const sourceRemainder=languageBudget%sourceIds.length;
   if(perSourceBase<2)fail("Language-balanced neural budget cannot represent every source version.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
@@ -939,7 +972,8 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
   languageCount:languageTags.length,
   codePointsUsed,
   graphemesUsed,
-  perLanguageBudget
+  perLanguageBudget,
+  perLanguageBudgetByTag
  });
 }
 export async function writePrivateFilesTransaction(entries,overwrite=false,dependencies={}){
@@ -1645,7 +1679,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   ?Math.min(NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples,neuralInitialBudget)
   :neuralInitialBudget;
  const sampledNeural=unseenNeuralDocuments.length>0
-  ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget)
+  ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget,{
+   // Previous independent holdout scores identify these as the weakest
+   // next-codepoint predictors. Weighting affects training exposure only;
+   // holdout sampling remains separately balanced and source-disjoint.
+   languageWeights:{ja:2,th:2,zh:2,ko:2}
+  })
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const selectedNeuralDocuments=sampledNeural.documents;
  const neuralTrainingLanguageCoverage=(()=>{
