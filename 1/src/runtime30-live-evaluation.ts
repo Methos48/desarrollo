@@ -504,6 +504,13 @@ export function compareRuntime30SpecialistHoldoutReports(
   const languages = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
     "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"] as const;
   const scenarios = ["ordinary", "ambiguous", "adversarial"] as const;
+  const eligibleSourceClasses: readonly Runtime30AIEvaluationSourceClass[] =
+    ["project-original", "ai-original", "authorized-external"];
+  if (before?.schema !== RUNTIME30_LIVE_EVALUATION_SCHEMA ||
+      after?.schema !== RUNTIME30_LIVE_EVALUATION_SCHEMA ||
+      !Array.isArray(before.perCase) || !Array.isArray(after.perCase)) {
+    throw new Error("Specialist comparison requires valid live-evaluation reports.");
+  }
   if (!Array.isArray(trainingSourceIds) ||
       trainingSourceIds.some(id => typeof id !== "string" || id.trim().length === 0)) {
     throw new Error("Specialist comparison requires the exact non-empty training source ID set.");
@@ -530,7 +537,7 @@ export function compareRuntime30SpecialistHoldoutReports(
         !languages.includes(prior.languageTag as typeof languages[number]) ||
         !scenarios.includes(prior.scenario as typeof scenarios[number]) ||
         typeof prior.sourceId !== "string" || prior.sourceId.trim().length === 0 ||
-        prior.sourceClass === "synthetic-contract" || prior.sourceClass === "real-unannotated") {
+        !eligibleSourceClasses.includes(prior.sourceClass)) {
       throw new Error("Specialist pre/post cases must be identical, complete, scored, source-backed specialist executions.");
     }
     if (training.has(prior.sourceId)) throw new Error("Specialist holdout source overlaps the training source set.");
