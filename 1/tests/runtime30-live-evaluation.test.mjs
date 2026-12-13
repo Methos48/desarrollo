@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {
   runRuntime30LiveEvaluation,
   compareRuntime30SpecialistHoldoutReports,
@@ -87,6 +88,7 @@ function specialistMatrixReport(passCaseIds = new Set(), omitCaseId = null, sour
         caseId, languageTag, scenario, dimension:"semantics", sourceClass:"ai-original",
         sourceId:sourceOverrides[languageTag] ?? ("holdout-" + languageTag),
         inputSha256:(languageTag + scenario).padEnd(64,"0").slice(0,64),
+        expectationSha256:createHash("sha256").update("oracle:" + languageTag + ":" + scenario).digest("hex"),
         outcome:passCaseIds.has(caseId) ? "pass" : "fail",
         executionStatus:"complete",
         executedEngines:["statistical","neural","linguistic-specialist"],
@@ -127,6 +129,16 @@ test("specialist pre/post comparison requires exactly one case per language and 
   assert.throws(
     () => compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]),
     /exactly one case for every language and scenario/,
+  );
+});
+
+test("specialist pre/post comparison rejects changed scoring expectations for an unchanged input", () => {
+  const before = specialistMatrixReport();
+  const after = specialistMatrixReport();
+  after.perCase[0].expectationSha256 = createHash("sha256").update("different-oracle").digest("hex");
+  assert.throws(
+    () => compareRuntime30SpecialistHoldoutReports(before, after, ["train-en"]),
+    /identical, complete, scored/,
   );
 });
 

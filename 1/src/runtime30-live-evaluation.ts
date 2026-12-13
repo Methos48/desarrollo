@@ -89,6 +89,8 @@ export interface Runtime30LiveEvaluationCaseResult {
   readonly interpretationStatus: "resolved" | "ambiguous" | "insufficient-evidence";
   readonly expectedInterpretationStatus: "resolved" | "ambiguous" | "insufficient-evidence";
   readonly inputSha256: string;
+  /** Digest of the fixed scoring oracle; must match across pre/post runs. */
+  readonly expectationSha256: string;
   readonly outputSha256: string;
   readonly evidenceCount: number;
   readonly matchedRequiredEvidence: number;
@@ -367,6 +369,7 @@ export async function runRuntime30LiveEvaluation(
         interpretationStatus: "insufficient-evidence",
         expectedInterpretationStatus: item.expected.interpretationStatus,
         inputSha256: requestDigest,
+        expectationSha256: sha256(item.expected),
         outputSha256: sha256({error: message}),
         evidenceCount: 0,
         matchedRequiredEvidence: 0,
@@ -415,6 +418,7 @@ export async function runRuntime30LiveEvaluation(
       interpretationStatus: result.interpretationStatus,
       expectedInterpretationStatus: item.expected.interpretationStatus,
       inputSha256: requestDigest,
+      expectationSha256: sha256(item.expected),
       outputSha256: sha256(result),
       evidenceCount: result.evidence.length,
       matchedRequiredEvidence,
@@ -535,6 +539,8 @@ export function compareRuntime30SpecialistHoldoutReports(
     if (!next || prior.languageTag !== next.languageTag || prior.scenario !== next.scenario ||
         prior.dimension !== next.dimension || prior.sourceId !== next.sourceId || prior.sourceClass !== next.sourceClass ||
         prior.inputSha256 !== next.inputSha256 ||
+        !/^[a-f0-9]{64}$/iu.test(prior.expectationSha256 ?? "") ||
+        prior.expectationSha256 !== next.expectationSha256 ||
         prior.executionStatus !== "complete" || next.executionStatus !== "complete" ||
         !["pass", "fail"].includes(prior.outcome) || !["pass", "fail"].includes(next.outcome) ||
         !prior.executedEngines.includes("linguistic-specialist") ||
