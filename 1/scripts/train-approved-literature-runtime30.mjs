@@ -1356,10 +1356,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null
   }));
  }
- // A forced statistical/neural rebuild must not silently retrain the
- // unmeasured specialist engine. Preserve its prior bundle so it can be reused
- // only when the exact source-version ledger and schema still match.
- const specialistReuseCheckpointBundle=previousCheckpointBundle;
+ // A full three-engine rebuild must invalidate specialist reuse as well as
+ // statistical and neural state. The previous bundle remains available only
+ // as the independent pre-training comparison baseline.
+ const specialistReuseCheckpointBundle=forceFullRetrain?null:previousCheckpointBundle;
  if(forceFullRetrain){
   previousStatisticalProfile=null;
   previousCheckpointBundle=null;
@@ -1372,11 +1372,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    sourceCount:invalidatedNeuralSourceCount,
    baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
    trainingWeightsResumed:false,
-   reason:"forceFullRetrain rebuilds every trainable neural tensor from the current authorized training partition; the prior compatible checkpoint is retained only for identical pre/post evaluation"
+   reason:"forceFullRetrain rebuilds statistical, neural and specialist engines from the current authorized training partition; the prior compatible bundle is retained only for independent pre/post evaluation"
   }));
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-checkpoint-invalidated-for-full-retrain",
-   reason:"statistical and neural engines rebuild from the complete authorized training partition; the specialist checkpoint remains available for exact-schema and exact-source-ledger reuse, while the prior neural checkpoint remains evaluation-only"
+   reason:"statistical, neural and specialist engines rebuild from the complete authorized training partition; the prior checkpoint bundle remains evaluation-only"
   }));
  }
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain();
