@@ -365,6 +365,24 @@ test("balances neural samples by language before source while preserving contigu
 });
 
 
+test("uses the expanded 1.2m neural budget evenly across all 30 base languages",()=>{
+ const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const documents=[];
+ for(const languageTag of languages){
+  documents.push({sourceId:languageTag+"-a",languageTag,text:"a".repeat(50_000)});
+  documents.push({sourceId:languageTag+"-b",languageTag,text:"b".repeat(50_000)});
+ }
+ const capped=capRuntime30NeuralTrainingDocuments(documents,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
+ assert.equal(capped.languageCount,30);
+ assert.equal(capped.perLanguageBudget,40_000);
+ assert.equal(capped.codePointsUsed,1_200_000);
+ const totals=new Map(languages.map(language=>[language,0]));
+ for(const document of capped.documents){
+  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
+ }
+ for(const languageTag of languages)assert.equal(totals.get(languageTag),40_000,languageTag);
+});
+
 test("keeps all 30 languages at equal neural code-point budgets despite unequal source counts",()=>{
  const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  const documents=[];
@@ -579,8 +597,8 @@ test("alternative neural learning rate rejects any per-language NLL or Top-1 reg
  assert.deepEqual(rejectedTop1.regressedLanguageTags,["ar"]);
  assert.throws(()=>compareRuntime30NeuralLearningRateCandidate(baseline,improved,-1),{code:"NEURAL_LR_SELECTION_INVALID"});
 });
-test("balances a larger 900k neural budget and evaluates pre/post quality over the full independent holdout",()=>{
- assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,900_000);
+test("balances a larger 1.2m neural budget and evaluates pre/post quality over the full independent holdout",()=>{
+ assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,1_200_000);
  assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),24_000);
  assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(12_000),12_000);
  assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(800),800);

@@ -98,7 +98,7 @@ export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_
  if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
  fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
 }
-export const RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET=900_000;
+export const RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET=1_200_000;
 export const RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS=24_000;
 export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBudget){
  if(!Number.isSafeInteger(independentHoldoutBudget)||independentHoldoutBudget<1){
@@ -108,7 +108,7 @@ export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBud
  // Do not silently reduce it to one quarter: equal per-language sampling is enforced downstream.
  return Math.min(independentHoldoutBudget,RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS);
 }
-// Increase real corpus exposure to up to 900k Unicode code points, balanced
+// Increase real corpus exposure to up to 1.2m Unicode code points, balanced
 // equally across the 30 base languages (30k each when all are represented), with
 // the project-owned 8,192-entry vocabulary and three SGD epochs by default.
 // Every acquired, validated, non-holdout source is eligible; the sampler reserves
@@ -2971,7 +2971,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
   neuralTrainingCodePointBudget:neuralCodePointBudget,
   neuralHoldoutCodePointBudget:neuralHoldoutBudget,
-  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 900000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 1200000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
   sourceIdentityMigrationSummary,
   neuralReplayCompatibleBaseline:replayCompatibleBaseline,
   neuralFullCorpusRebuild:forceNeuralRetrain&&neuralIncrementalUpdateScope==="all-parameters",
