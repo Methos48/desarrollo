@@ -206,6 +206,25 @@ test("excludes new source IDs whose normalized content duplicates a previously t
  assert.equal(selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourcePreviouslyTrained,false);
 });
 
+test("rejects content-hash-unverifiable candidates when the baseline contains trained-content hashes",()=>{
+ const candidates=registry.sources.map(source=>{
+  if(source.languageBase!=="es")return source;
+  const {normalizedTextSha256,...withoutHash}=source;
+  return withoutHash;
+ });
+ const selection=selectRuntime30IndependentHoldoutSources(
+  candidates,
+  new Set(["previous-spanish-work@previous-content-sha@previous-license-sha"]),
+  new Set(["a".repeat(64)])
+ );
+ assert.equal(selection.sourceCount,29);
+ assert.equal(selection.completeLanguageCoverage,false);
+ assert.deepEqual(selection.missingLanguages,["es"]);
+ const spanish=selection.perLanguage.find(item=>item.languageBase==="es");
+ assert.equal(spanish.independentHoldoutAvailable,false);
+ assert.equal(spanish.baselineIndependentHoldoutAvailable,false);
+});
+ 
 test("refuses baseline holdouts when every candidate work was already used for training",()=>{
  const previousSources=new Set(registry.sources.map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
  const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previousSources);
