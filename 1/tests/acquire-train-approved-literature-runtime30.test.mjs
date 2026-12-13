@@ -1371,7 +1371,7 @@ test("Wikimedia curl fallback retries transient HTTP errors without relaxing HTT
  assert.throws(()=>createWikimediaCurlArguments("https://upload.wikimedia.org/scan.pdf","",100),{code:"SOURCE_ARGUMENT_INVALID"});
 });
 
-test("Project Gutenberg curl fallback is pinned to ODU, Waterloo and PGLAF HTTPS paths",()=>{
+test("Project Gutenberg curl fallback is pinned to ODU, Waterloo, PGLAF and canonical Gutenberg HTTPS paths",()=>{
   const odu="https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/34169-0.txt";
   const args=createRuntime30GutenbergMirrorCurlArguments(odu,"/tmp/runtime30-pg.txt",12*1024*1024);
   assert.equal(args[args.indexOf("--max-time")+1],"30");
@@ -1388,6 +1388,9 @@ test("Project Gutenberg curl fallback is pinned to ODU, Waterloo and PGLAF HTTPS
   assert.equal(createRuntime30GutenbergMirrorCurlArguments(waterloo,"/tmp/runtime30-pg.txt",1024).at(-1),waterloo);
   const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
   assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
+  const canonical="https://www.gutenberg.org/cache/epub/12987/pg12987.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(canonical,"/tmp/runtime30-pg.txt",1024).at(-1),canonical);
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://www.gutenberg.org/cache/epub/12987/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://example.org/cache/epub/34169/pg34169.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/cache/epub/34169/pg1.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
@@ -1413,6 +1416,24 @@ test("Project Gutenberg mirrors use HTTPS-only curl after bounded Node fetch net
  assert.equal(fetchCalls,8,"the shared byte fetcher uses its default eight-attempt network bound");
  assert.equal(curlCalls,1);
  assert.equal(new TextDecoder().decode(bytes),"gutenberg text");
+});
+
+test("canonical Project Gutenberg text uses bounded HTTPS-only curl after Node fetch network failure",async()=>{
+ const url="https://www.gutenberg.org/cache/epub/12987/pg12987.txt";
+ let fetchCalls=0,curlCalls=0;
+ const bytes=await getBytes(url,"canonical Gutenberg fixture",1024,{
+  fetchImpl:async()=>{fetchCalls++;throw new TypeError("temporary TLS failure");},
+  sleepImpl:async()=>{},
+  runtime30GutenbergCurlImpl:async(requestUrl,maxBytes)=>{
+   curlCalls++;
+   assert.equal(requestUrl,url);
+   assert.equal(maxBytes,1024);
+   return {bytes:new TextEncoder().encode("canonical Gutenberg text"),finalUrl:url};
+  }
+ });
+ assert.equal(fetchCalls,8);
+ assert.equal(curlCalls,1);
+ assert.equal(new TextDecoder().decode(bytes),"canonical Gutenberg text");
 });
 
 test("Project Gutenberg curl fallback rejects mirror redirects that change the ebook ID or host",async()=>{
