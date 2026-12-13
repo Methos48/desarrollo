@@ -87,7 +87,8 @@ function specialistMatrixReport(passCaseIds = new Set(), omitCaseId = null, sour
       rows.push({
         caseId, languageTag, scenario, dimension:"semantics", sourceClass:"ai-original",
         sourceId:sourceOverrides[languageTag] ?? ("holdout-" + languageTag),
-        inputSha256:(languageTag + scenario).padEnd(64,"0").slice(0,64),
+        inputSha256:createHash("sha256").update("input:" + languageTag + ":" + scenario).digest("hex"),
+        outputSha256:createHash("sha256").update("output:" + languageTag + ":" + scenario + ":" + (passCaseIds.has(caseId) ? "pass" : "fail")).digest("hex"),
         expectationSha256:createHash("sha256").update("oracle:" + languageTag + ":" + scenario).digest("hex"),
         outcome:passCaseIds.has(caseId) ? "pass" : "fail",
         executionStatus:"complete",
