@@ -141,6 +141,9 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
   pricing:{isPaid:false}
  };
  assert.equal(source.verifyRegionalV26Detail(detail,good),true);
+ assert.equal(source.verifyRegionalV26Detail({...detail,format:"MP3"},good),true);
+ assert.equal(source.verifyRegionalV26Detail({...detail,format:"TSV"},good),false);
+ assert.equal(source.verifyRegionalV26Detail(detail,{...good,format:"MP3"}),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:true}},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,isPaid:true},good),false);

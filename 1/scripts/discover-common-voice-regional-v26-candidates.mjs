@@ -129,8 +129,10 @@ export function verifyRegionalV26Detail(detail, summary) {
     detail?.license === REQUIRED_LICENSE_NAME &&
     !explicitlyPaid &&
     !positivePrice &&
+    typeof summary?.format === "string" &&
+    /\bTSV\b/iu.test(summary.format) &&
     typeof detail?.format === "string" &&
-    /\bTSV\b/iu.test(detail.format) &&
+    /\bMP3\b/iu.test(detail.format) &&
     Number.isSafeInteger(detail?.sizeBytes) &&
     detail.sizeBytes === summary.sizeBytes &&
     forbidsSpeakerIdentification;
