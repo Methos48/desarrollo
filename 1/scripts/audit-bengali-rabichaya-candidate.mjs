@@ -188,7 +188,7 @@ export function verifyRabiChayaDatasetCard(readmeText, options = {}) {
       !readmeText.includes("in.ernet.dli.2015.300327") ||
       !readmeText.includes("conf_mean") || !readmeText.includes("char_start") ||
       !readmeText.includes("char_end") || !readmeText.includes(">= 70.0") ||
-      !readmeText.includes("sixty years") ||
+      !readmeText.includes("life + 60") ||
       !readmeText.includes("Jogajog (1929)") ||
       !readmeText.includes("Shesher Kabita (1929)") ||
       !readmeText.includes("Dui Bon (1932)") ||

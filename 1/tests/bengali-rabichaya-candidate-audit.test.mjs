@@ -64,7 +64,7 @@ const card = [
   "Galpoguchchha.pdf in.ernet.dli.2015.300327",
   "conf_mean char_start char_end",
   "page confidence >= 70.0",
-  "sixty years",
+  "life + 60",
   "Jogajog (1929) Shesher Kabita (1929) Dui Bon (1932) Malancha (1934) Char Adhyay (1934)",
   "mid-century printed editions Editorial matter"
 ].join("\n");
