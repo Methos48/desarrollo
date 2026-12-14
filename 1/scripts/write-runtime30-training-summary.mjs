@@ -2,6 +2,7 @@
 import { appendFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE } from "./runtime30-training-source-diversity.mjs";
 
 export const RUNTIME30_SUMMARY_LANGUAGES = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
@@ -162,13 +163,24 @@ export function renderRuntime30TrainingSummary(result) {
   // and paired independent pre/post metrics; specialist distributional feature
   // changes are deliberately excluded until an independent correctness oracle exists.
   const acceptedLanguages = new Set();
-  const neuralEvaluationComparable = prePost?.neural?.status === "comparable";
-  const statisticalEvaluationComparable = prePost?.statistical?.status === "comparable";
+  const neuralEvaluationComparable = prePost?.neural?.status === "comparable" &&
+    prePost.neural.completeLanguageCoverage === true &&
+    prePost.neural.languagesCompared === 30 &&
+    prePost.neural.scope === "same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only" &&
+    neuralNllByLanguage.size === 30 && neuralTop1ByLanguage.size === 30;
+  const statisticalEvaluationComparable = prePost?.statistical?.status === "comparable" &&
+    prePost.statistical.completeLanguageCoverage === true &&
+    prePost.statistical.languagesCompared === 30 &&
+    prePost.statistical.scope === "same current complete-work holdout; orthographic ranking of 30 language profiles only" &&
+    statTop1ByLanguage.size === 30 && statTop3ByLanguage.size === 30;
   for (const language of RUNTIME30_SUMMARY_LANGUAGES) {
     const neuralParameterRow = neuralParameters.get(language);
     const neuralNllRow = neuralNllByLanguage.get(language);
     const neuralTop1Row = neuralTop1ByLanguage.get(language);
-    const neuralChanged = neuralEvaluationComparable &&
+    const hasIndependentTrainingDiversity =
+      nonNegativeInteger(trainingSources[language]) &&
+      trainingSources[language] >= RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE;
+    const neuralChanged = neuralEvaluationComparable && hasIndependentTrainingDiversity &&
       nonNegativeInteger(neuralParameterRow?.changedParameterCount) &&
       neuralParameterRow.changedParameterCount > 0;
     const neuralComparable = neuralNllRow && neuralTop1Row &&
@@ -180,7 +192,7 @@ export function renderRuntime30TrainingSummary(result) {
     const statisticalParameterRow = statisticalParameters.get(language);
     const statisticalTop1Row = statTop1ByLanguage.get(language);
     const statisticalTop3Row = statTop3ByLanguage.get(language);
-    const statisticalChanged = statisticalEvaluationComparable &&
+    const statisticalChanged = statisticalEvaluationComparable && hasIndependentTrainingDiversity &&
       nonNegativeInteger(statisticalParameterRow?.changedParameterCount) &&
       statisticalParameterRow.changedParameterCount > 0;
     const statisticalComparable = statisticalTop1Row && statisticalTop3Row &&
