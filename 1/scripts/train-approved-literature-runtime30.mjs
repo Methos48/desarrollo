@@ -637,8 +637,13 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
   if(ranked.length!==30)fail("Independent statistical holdout did not score all 30 profiles for "+languageBase,"INDEPENDENT_HOLDOUT_SCORING_INCOMPLETE");
   const top=ranked[0],runnerUp=ranked[1];
   const rankOfExpectedLanguage=ranked.findIndex(item=>item.languageBase===languageBase)+1;
+  const expectedLanguage=ranked.find(item=>item.languageBase===languageBase);
+  const strongestAlternative=ranked.find(item=>item.languageBase!==languageBase);
+  if(!expectedLanguage||!strongestAlternative)fail("Independent statistical holdout omitted its expected language profile for "+languageBase,"INDEPENDENT_HOLDOUT_SCORING_INCOMPLETE");
   const top1=top.languageBase===languageBase,top3=rankOfExpectedLanguage>0&&rankOfExpectedLanguage<=3;
   const top1ScoreMargin=top.score-runnerUp.score;
+  const expectedLanguageScore=expectedLanguage.score;
+  const expectedLanguageScoreGap=expectedLanguage.score-strongestAlternative.score;
   if(top1)correctTop1++;
   if(top3)correctTop3++;
   marginTotal+=top1ScoreMargin;
@@ -649,7 +654,9 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
    predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
    rankOfExpectedLanguage,top1Score:Number(top.score.toFixed(8)),
    runnerUpScore:Number(runnerUp.score.toFixed(8)),
-   top1ScoreMargin:Number(top1ScoreMargin.toFixed(8))
+   top1ScoreMargin:Number(top1ScoreMargin.toFixed(8)),
+   expectedLanguageScore:Number(expectedLanguageScore.toFixed(8)),
+   expectedLanguageScoreGap:Number(expectedLanguageScoreGap.toFixed(8))
   }));
  }
  const evaluated=perLanguage.length;
@@ -2792,7 +2799,14 @@ const neuralTrainingExamplesByLanguage=new Map();
    perLanguage:specialistDistributionalHoldoutEvaluation.independentSourcesPerLanguage
   }));
  }
- const statisticalMetricRows=evaluation=>evaluation?.perLanguage.map(row=>({languageBase:row.languageBase,correctTop1:row.correctTop1,correctTop3:row.correctTop3,top1ScoreMargin:row.top1ScoreMargin}))??[];
+ const statisticalMetricRows=evaluation=>evaluation?.perLanguage.map(row=>({
+  languageBase:row.languageBase,
+  correctTop1:row.correctTop1,
+  correctTop3:row.correctTop3,
+  top1ScoreMargin:row.top1ScoreMargin,
+  expectedLanguageScore:row.expectedLanguageScore,
+  expectedLanguageScoreGap:row.expectedLanguageScoreGap
+ }))??[];
  const neuralPrePost=neuralIndependentHoldoutPrePostEvaluation??Object.freeze({status:"unavailable",scope:"same deterministic complete-work holdout; next-codepoint prediction only",codePointsCompared:0,baselineUnavailableReason:"no-independent-neural-holdout",before:null,after:null,comparisons:null});
  const prePostHoldoutEvaluation=Object.freeze({
   schema:"runtime30-prepost-holdout-evaluation/1.0.0",
@@ -2808,7 +2822,9 @@ const neuralTrainingExamplesByLanguage=new Map();
    comparisons:statisticalIndependentHoldoutBaselineEvaluation?Object.freeze({
     correctTop1:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"correctTop1","higher"),
     correctTop3:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"correctTop3","higher"),
-    top1ScoreMargin:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"top1ScoreMargin","higher")
+    top1ScoreMargin:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"top1ScoreMargin","higher"),
+    expectedLanguageScore:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"expectedLanguageScore","higher"),
+    expectedLanguageScoreGap:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"expectedLanguageScoreGap","higher")
    }):null
   }),
   neural:neuralPrePost,
