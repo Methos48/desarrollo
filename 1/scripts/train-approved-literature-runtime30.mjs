@@ -696,8 +696,8 @@ function sourceMetadata(source,acquired){
   sourceCommit:acquired.sourceCommit??source.sourceCommit??null,
   sourcePath:acquired.sourcePath??source.path??null,
   sourceEbookId:acquired.sourceEbookId??source.ebookId??null,
-  sourceBlobSha1:acquired.sourceBlobSha1??source.blobSha??null,
-  sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,
+  sourceBlobSha1:acquired?.sourceBlobSha1??source.blobSha??null,
+  sourceBlobSha256:acquired?.sourceBlobSha256??source.blobSha256??null,
   additionalRightsEvidence:acquired.additionalRightsEvidence??null,
   sourceReleaseDate:source.releaseDate??null,
   sourceLastUpdateDate:source.lastUpdateDate??null,
@@ -1210,8 +1210,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
       (acquired.sourceCommit??null)!==(source.sourceCommit??null)||
       (acquired.sourcePath??null)!==(source.path??null)||
       (acquired.sourceEbookId??null)!==(source.ebookId??null)||
-      (acquired.sourceBlobSha1??null)!==(source.blobSha??null)||
-      (acquired.sourceBlobSha256??null)!==(source.blobSha256??null)){
+      (acquired?.sourceBlobSha1??null)!==(source.blobSha??null)||
+      (acquired?.sourceBlobSha256??null)!==(source.blobSha256??null)){
     fail("Acquired source is missing its timestamp, immutable version or matching SHA-256 provenance: "+source.sourceId,"SOURCE_PROVENANCE_INVALID");
    }
    languageSampleHashes.add(sampleHash);
