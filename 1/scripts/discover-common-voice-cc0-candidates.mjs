@@ -34,6 +34,59 @@ async function getJson(url, fetchImpl=fetch) {
   return response.json();
 }
 
+async function getOfficialDatasetPageHtml(datasetId, fetchImpl) {
+  if (typeof datasetId !== "string" || !/^[a-z0-9]{25}$/u.test(datasetId)) {
+    fail("MDC public page requires an exact dataset ID.", "MDC_DATASET_PAGE_ID_INVALID");
+  }
+  const url = new URL("/datasets/" + encodeURIComponent(datasetId), "https://mozilladatacollective.com");
+  const response = await fetchImpl(url, {
+    headers: {
+      accept: "text/html",
+      "user-agent": "RUNTIME30-CC0-catalog-audit/1.0"
+    },
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!response.ok) fail("MDC public dataset page HTTP " + response.status + ".", "MDC_DATASET_PAGE_HTTP_ERROR");
+  const finalUrl = new URL(response.url || url);
+  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "mozilladatacollective.com" ||
+      finalUrl.pathname !== url.pathname || finalUrl.username || finalUrl.password) {
+    fail("MDC public dataset page redirected outside its exact official dataset URL.", "MDC_DATASET_PAGE_REDIRECT_REJECTED");
+  }
+  const html = await response.text();
+  if (typeof html !== "string" || html.length === 0 || Buffer.byteLength(html, "utf8") > 2 * 1024 * 1024) {
+    fail("MDC public dataset page is empty or exceeds the bounded HTML budget.", "MDC_DATASET_PAGE_SIZE_INVALID");
+  }
+  return html;
+}
+
+function visibleHtmlText(html) {
+  return String(html)
+    .replace(/<script\b[\s\S]*?<\/script>/giu, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/giu, " ")
+    .replace(/<!--[\s\S]*?-->/gu, " ")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#39;|&apos;/giu, "'")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+export function verifyCommonVoicePrivacyPage(html, summary) {
+  if (!summary || typeof summary.id !== "string" || typeof summary.name !== "string" ||
+      typeof html !== "string" || html.length === 0) return false;
+  const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
+  const hasExactDatasetIdentity = visible.includes(summary.id) && visible.includes(summary.name);
+  const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
+  const prohibitsSpeakerIdentification =
+    /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
+  const prohibitsDatasetRedistribution =
+    /it is forbidden to re-host or re-share this dataset/iu.test(visible);
+  return hasExactDatasetIdentity && hasRestrictionSection &&
+    prohibitsSpeakerIdentification && prohibitsDatasetRedistribution;
+}
+
 async function mapWithConcurrency(items, concurrency, worker) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) {
     fail("maxConcurrentMetadataAudits must be an integer between 1 and 4.", "MDC_CONCURRENCY_INVALID");
@@ -118,9 +171,16 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
     }
   }
   const audited = await mapWithConcurrency(matched, maxConcurrentMetadataAudits, async ({target, locale, summary}) => {
-    const detail = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)),fetchImpl);
+    const pageUrl = "https://mozilladatacollective.com/datasets/" + encodeURIComponent(summary.id);
+    const [detail, privacyPageHtml] = await Promise.all([
+      getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)),fetchImpl),
+      getOfficialDatasetPageHtml(summary.id,fetchImpl)
+    ]);
     if (!verifyDetail(detail,summary)) {
       return {detailRejected:{id:summary.id,summaryName:summary.name,summaryLocale:summary.locale,summaryLicense:summary.licenseAbbreviation,detailName:detail?.name,detailLocale:detail?.locale,detailLicense:detail?.licenseAbbreviation,detailTask:detail?.task}};
+    }
+    if (!verifyCommonVoicePrivacyPage(privacyPageHtml,detail)) {
+      return {privacyRejected:{id:summary.id,name:summary.name,locale:summary.locale,reason:"speaker-identification-or-redistribution-restriction-not-verifiable"}};
     }
     const metadata = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)+"/metadata"),fetchImpl);
     if (!verifyCroissant(metadata,detail)) {
@@ -144,8 +204,28 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
       createdAt:detail.createdAt ?? null,
       datasetUrl:detail.datasetUrl ?? metadata.url ?? null,
       restrictions:detail.restrictions ?? null,
-      forbiddenUsage:detail.forbiddenUsage ?? null,
+      forbiddenUsage:[
+        "It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.",
+        "It is forbidden to re-host or re-share this dataset."
+      ],
       additionalConditions:detail.additionalConditions ?? null,
+      privacyEvidenceUrl:pageUrl,
+      privacyRestriction:"speaker-identification-prohibited",
+      rehostingProhibited:true,
+      privacyRestrictionVerified:true,
+      additionalConditionsReviewRequired:true,
+      requiresOwnerTermsAcceptance:true,
+      termsAcceptedByThisDiscovery:false,
+      downloadPerformed:false,
+      requiredReviewBeforeTraining:[
+        "review the current dataset-specific terms and all additional conditions before access",
+        "accept dataset terms only through the owner-controlled Mozilla Data Collective account",
+        "verify archive SHA-256 and exact train/dev/test inventory",
+        "extract only the train partition sentence column; exclude dev/test and all audio",
+        "discard speaker identifiers, clip paths, age, gender, accent and other speaker metadata",
+        "audit text-level personal/contact information and duplicates",
+        "check overlap against every existing Common Voice source and by-work holdout"
+      ],
       metadataUrl:API+"/datasets/"+encodeURIComponent(detail.id)+"/metadata",
       rightsEvidenceUrl:"https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/"
     }};
@@ -153,6 +233,7 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
   const detailed = audited.flatMap(item => item.candidate ? [item.candidate] : []);
   const detailRejected = audited.flatMap(item => item.detailRejected ? [item.detailRejected] : []).slice(0,5);
   const metadataRejected = audited.flatMap(item => item.metadataRejected ? [item.metadataRejected] : []).slice(0,5);
+  const privacyRejected = audited.flatMap(item => item.privacyRejected ? [item.privacyRejected] : []).slice(0,20);
   const coverage = new Set(detailed.map(item=>item.languageBase));
   const exactLocales = new Set(detailed.map(item=>item.locale));
   const targetLocales = new Set(TARGETS.flatMap(target=>target.locales));
@@ -172,6 +253,10 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
     summaryLocaleCounts,
     detailRejected,
     metadataRejected,
+    privacyRejected,
+    privacyRejectedCount:audited.filter(item=>item.privacyRejected).length,
+    downloadPerformed:false,
+    termsAccepted:false,
     languagesWithVerifiedCatalogMetadata:coverage.size,
     languagesMissing:TARGETS.filter(target=>!coverage.has(target.language)).map(target=>target.language),
     targetLocaleCount:targetLocales.size,
@@ -201,6 +286,10 @@ async function main() {
     summaryLocaleCounts:result.summaryLocaleCounts,
     detailRejected:result.detailRejected,
     metadataRejected:result.metadataRejected,
+    privacyRejected:result.privacyRejected,
+    privacyRejectedCount:result.privacyRejectedCount,
+    downloadPerformed:result.downloadPerformed,
+    termsAccepted:result.termsAccepted,
     languagesWithVerifiedCatalogMetadata:result.languagesWithVerifiedCatalogMetadata,
     targetLanguageCount:result.targetLanguageCount,
     languagesMissing:result.languagesMissing,

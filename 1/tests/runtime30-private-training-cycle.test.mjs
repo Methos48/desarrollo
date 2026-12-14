@@ -940,7 +940,9 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
         scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
         comparisons:{
           correctTop1:summarise(makeMetricRows(0.01,"higher"),"higher"),
-          correctTop3:summarise(makeMetricRows(0,"higher"),"higher")
+          correctTop3:summarise(makeMetricRows(0,"higher"),"higher"),
+          expectedLanguageScore:summarise(makeMetricRows(0,"higher",-4),"higher"),
+          expectedLanguageScoreGap:summarise(makeMetricRows(0,"higher",0.5),"higher")
         }
       },
       neural:{

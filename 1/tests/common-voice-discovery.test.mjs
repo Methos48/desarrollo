@@ -53,11 +53,24 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
 
 
 
+test("Common Voice v27 public page requires exact identity and both Forbidden Usage restrictions",async()=>{
+  const {verifyCommonVoicePrivacyPage}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+  const summary={id:"0000000000000000000000001",name:"Common Voice Scripted Speech 27.0 - English"};
+  const valid="<html><h1>"+summary.name+"</h1><p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
+    "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
+    "<p>It is forbidden to re-host or re-share this dataset.</p></html>";
+  assert.equal(verifyCommonVoicePrivacyPage(valid,summary),true);
+  assert.equal(verifyCommonVoicePrivacyPage(valid.replace("re-host or re-share","share"),summary),false);
+  assert.equal(verifyCommonVoicePrivacyPage(valid.replace("identity of speakers","identity of people"),summary),false);
+  assert.equal(verifyCommonVoicePrivacyPage(valid.replace(summary.id,"0000000000000000000000002"),summary),false);
+  assert.equal(verifyCommonVoicePrivacyPage("<html><script>"+valid+"</script></html>",summary),false);
+});
+
 test("audits exact-locale dataset metadata concurrently with a strict cap and deterministic order",async()=>{
   const {discoverCommonVoiceCandidates}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   const localeSet=["en-US","en-GB","fr-CA"];
   const rows=localeSet.map((locale,index)=>({
-    id:"dataset-"+index,
+    id:String(index+1).padStart(25,"0"),
     name:"Common Voice Scripted Speech 27.0 - "+locale,
     locale,
     licenseAbbreviation:"CC0-1.0",
@@ -74,7 +87,9 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
     if(parts.length===2&&parts[0]==="datasets"){
     const summary=rows.find(row=>row.id===parts[1]);
     if(!summary)throw new Error("Unknown public dataset page URL");
-    return new Response("<html><h1>"+summary.name+"</h1><p>Dataset ID:"+summary.id+"</p><h2>Forbidden Usage</h2><p>You agree not to attempt to determine the identity of speakers in this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
+    return new Response("<html><h1>"+summary.name+"</h1><p>Dataset ID:"+summary.id+"</p><h2>Forbidden Usage</h2>"+
+      "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
+      "<p>It is forbidden to re-host or re-share this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
    }
    if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
       active++; maxActive=Math.max(maxActive,active);
@@ -102,6 +117,17 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
   assert.equal(result.metadataAuditConcurrency,2);
   assert.equal(result.auditedCandidateCount,rows.length);
   assert.deepEqual(result.candidates.map(item=>item.datasetId),rows.map(item=>item.id));
+  assert.ok(result.candidates.every(item=>
+    item.privacyRestrictionVerified===true &&
+    item.rehostingProhibited===true &&
+    item.termsAcceptedByThisDiscovery===false &&
+    item.downloadPerformed===false &&
+    item.privacyEvidenceUrl.includes(item.datasetId) &&
+    item.requiredReviewBeforeTraining.some(step=>step.includes("overlap"))
+  ));
+  assert.equal(result.privacyRejectedCount,0);
+  assert.equal(result.downloadPerformed,false);
+  assert.equal(result.termsAccepted,false);
   assert.equal(result.acquisitionStatus,"not-acquired");
   assert.equal(result.trainingStatus,"not-trained");
 });
