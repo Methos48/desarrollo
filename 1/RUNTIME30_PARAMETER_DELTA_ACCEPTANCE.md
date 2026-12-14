@@ -159,3 +159,13 @@ La adquisición puede conservar obras con menos de 1.000 puntos de código para 
 - `trainingSourceDiversityCount`: número de obras que aportaron al menos 1.000 puntos de código y cuentan para el mínimo de diversidad.
 
 El total por idioma de `trainingSourcesPerLanguage` debe coincidir exactamente con `trainingSourceDiversityCount`, y nunca puede superar `trainingSourceCount`. La diferencia queda visible en el resumen para conservar información de los datos pequeños sin usarlos como prueba de diversidad.
+
+## Reconstrucción con la puerta de diversidad sustancial — 2026-12-14
+
+La reconstrucción anterior se inició antes de que el criterio de 1.000 puntos por obra y la separación de los dos contadores estuvieran presentes. No se reutilizará como resultado aceptado. El siguiente ciclo debe arrancar desde el HEAD actual, reconstruir los tres motores y reportar por separado:
+- obras que aportaron cualquier texto a la partición de entrenamiento;
+- obras que alcanzaron el mínimo de 1.000 puntos y cuentan para diversidad;
+- obras completas reservadas para holdout, sin solapamiento.
+
+El workflow se dispara con `RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K` para cancelar la ejecución obsoleta y reconstruir los tres motores desde las fuentes autorizadas. Las puertas de derechos, diversidad, deltas de parámetros, evaluación pre/post y persistencia cifrada permanecen obligatorias.
+
