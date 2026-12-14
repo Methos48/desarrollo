@@ -90,6 +90,8 @@ test("renders the independent before-after metrics and parameter deltas for all 
   const result=base();
   const statTop1=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.4,after:0.45,delta:0.05,trend:"improved"}));
   const statTop3=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.6,after:0.7,delta:0.1,trend:"improved"}));
+  const statExpectedScore=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:-4,after:-3.9,delta:0.1,trend:"improved"}));
+  const statExpectedGap=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:-0.5,after:-0.4,delta:0.1,trend:"improved"}));
   const neuralNll=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:2,after:1.8,delta:-0.2,trend:"improved"}));
   const neuralTop1=RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.2,after:0.25,delta:0.05,trend:"improved"}));
   const parameterRows=RUNTIME30_SUMMARY_LANGUAGES.map((language,index)=>({
@@ -105,7 +107,9 @@ test("renders the independent before-after metrics and parameter deltas for all 
       scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
       comparisons:{
         correctTop1:comparisons(statTop1,0.4,0.45),
-        correctTop3:comparisons(statTop3,0.6,0.7)
+        correctTop3:comparisons(statTop3,0.6,0.7),
+        expectedLanguageScore:comparisons(statExpectedScore,-4,-3.9),
+        expectedLanguageScoreGap:comparisons(statExpectedGap,-0.5,-0.4)
       }
     },
     neural:{
@@ -145,7 +149,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
   const markdown=renderRuntime30TrainingSummary(result);
   assert.match(markdown,/Progreso verificable por idiomas con ganancia independiente \| 100\.0% \(30\/30\)/u);
   assert.match(markdown,/Baseline neuronal usado \| same-cycle-untrained-initialization/u);
-  assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| 10\.0% → 15\.0% \(\+5\.0 pp\) \| 2\.0% → 6\.0% \(\+4\.0 pp\) \| ganancia independiente \|/u);
+  assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| -4\.000 → -3\.900 \(\+0\.100\) \| -0\.500 → -0\.400 \(\+0\.100\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| 10\.0% → 15\.0% \(\+5\.0 pp\) \| 2\.0% → 6\.0% \(\+4\.0 pp\) \| ganancia independiente \|/u);
   assert.match(markdown,/cobertura de rasgos independientes 10\.0% → 15\.0%; cobertura de rasgos entre fuentes 2\.0% → 6\.0%/u);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
