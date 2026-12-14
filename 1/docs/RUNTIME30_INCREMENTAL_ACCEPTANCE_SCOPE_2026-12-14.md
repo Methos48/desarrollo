@@ -21,3 +21,15 @@ La puerta `assertRuntime30PrePostNonRegression` exigía que cada uno de los 30 i
 La suite cubre: actualización de un único idioma con otros 29 inalterados; mejora irrelevante en otro idioma que no puede ocultar la falta de ganancia del idioma modificado; actualización neuronal sin mejora independiente; métricas incompletas; regresiones; falta de diversidad; reutilización legítima del especialista y detección de falsos cambios.
 
 Esta modificación permite aceptación incremental honesta sin relajar la evaluación global ni atribuir comprensión a contadores distribucionales.
+
+
+## Métrica estadística de ajuste por idioma — 2026-12-14
+
+La evaluación ortográfica estadística conserva la clasificación Top-1/Top-3, pero ya no depende exclusivamente de ellas para detectar progreso cuando están saturadas. Para cada obra completa retenida se comparan, antes y después, dos valores adicionales del mismo perfil estadístico:
+
+- **expectedLanguageScore**: log-verosimilitud media de la obra bajo el perfil de su idioma esperado.
+- **expectedLanguageScoreGap**: diferencia entre la log-verosimilitud del perfil esperado y la del perfil alternativo más fuerte.
+
+Ambos valores son puntuaciones no calibradas, no probabilidades ni evidencia de comprensión semántica. Para cada idioma con parámetros estadísticos modificados, Top-1 y Top-3 no pueden empeorar, ninguna de las dos nuevas métricas puede retroceder y al menos una debe mejorar estrictamente. El orquestador también exige cero regresiones de esas dos métricas en las 30 lenguas, incluso cuando un idioma no recibió parámetros nuevos. Una mejora agregada no compensa un retroceso local.
+
+El informe conserva las puntuaciones y sus deltas por idioma. El siguiente ciclo debe validar esos campos sobre las mismas obras completas reservadas, sin solapamiento con entrenamiento, y demostrar además los deltas numéricos y la diversidad mínima de dos obras por lengua. Este criterio mide ajuste del perfil ortográfico; no acredita por sí mismo morfología, sintaxis, semántica, pragmática o comprensión humana.

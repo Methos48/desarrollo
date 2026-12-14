@@ -325,6 +325,8 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   const metrics = [
     [statistical.comparisons?.correctTop1, "higher"],
     [statistical.comparisons?.correctTop3, "higher"],
+    [statistical.comparisons?.expectedLanguageScore, "higher"],
+    [statistical.comparisons?.expectedLanguageScoreGap, "higher"],
     [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
     [neural.comparisons?.nextCodePointTop1Accuracy, "higher"],
     ...(!specialistUnchangedAndReused

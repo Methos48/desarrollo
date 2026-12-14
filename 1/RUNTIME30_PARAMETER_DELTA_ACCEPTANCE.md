@@ -169,3 +169,15 @@ La reconstrucción anterior se inició antes de que el criterio de 1.000 puntos 
 
 El workflow se dispara con `RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K` para cancelar la ejecución obsoleta y reconstruir los tres motores desde las fuentes autorizadas. Las puertas de derechos, diversidad, deltas de parámetros, evaluación pre/post y persistencia cifrada permanecen obligatorias.
 
+
+
+## Ajuste de perfil estadístico en el holdout completo — 2026-12-14
+
+Para evitar que un Top-1/Top-3 que ya está en techo oculte cambios de ajuste por idioma, la evaluación estadística independiente también registra:
+
+- expectedLanguageScore: log-verosimilitud de la obra retenida bajo el perfil de su idioma correcto.
+- expectedLanguageScoreGap: log-verosimilitud del perfil correcto menos la del mejor perfil competidor.
+
+La aceptación estadística por idioma requiere un delta real de parámetros, al menos dos obras sustanciales de entrenamiento distintas, cobertura comparable de las mismas 30 obras reservadas, cero regresión en Top-1/Top-3, cero regresión en ambos valores objetivo y mejora estricta en al menos uno de los dos valores objetivo. La puerta global vuelve a verificar la ausencia de retrocesos en los 30 idiomas, incluidos los que no recibieron parámetros nuevos. La mejora de un idioma no compensa la regresión de otro.
+
+Estas puntuaciones son log-verosimilitudes ortográficas no calibradas. Sirven para medir si una obra retenida se ajusta mejor al perfil lingüístico esperado frente a perfiles alternativos; no son probabilidades, etiquetas de comprensión ni validación Gold semántica. El informe muestra los valores antes/después y sus deltas por idioma.

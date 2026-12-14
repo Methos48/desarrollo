@@ -398,6 +398,16 @@ test("incremental acceptance requires independent gains for every changed langua
     {code:"PREPOST_QUALITY_GATE_FAILED"});
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),
     {code:"PREPOST_QUALITY_GATE_FAILED"});
+  const targetProfileRegression=makeTraining();
+  const targetGapRows=targetProfileRegression.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScoreGap.perLanguage;
+  const untouchedLanguageGap=targetGapRows.find(row=>row.languageTag==="zh");
+  untouchedLanguageGap.after-=0.01;
+  untouchedLanguageGap.delta=untouchedLanguageGap.after-untouchedLanguageGap.before;
+  untouchedLanguageGap.trend="degraded";
+  targetProfileRegression.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScoreGap=makeMetric(targetGapRows,"higher");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(targetProfileRegression,true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "even an unchanged language may not regress in expected-profile fit on its independent work");
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),
     {code:"PREPOST_QUALITY_GATE_FAILED"});
   const incomplete=makeTraining();
