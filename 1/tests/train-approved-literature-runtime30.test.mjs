@@ -125,7 +125,9 @@ async function fakeValidation(options,dependencies){
   const sharedOutputVocabularyFixture="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,.?/";
   const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂 "+sharedOutputVocabularyFixture+". ";
   const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
-  const perSourceTarget=Math.max(16,Math.min(options.maxCodePoints??4000,Math.ceil(12000/sourcesForLanguage)));
+  // Each synthetic test work must retain at least 1,000 code points after
+  // the 25% within-source holdout split; this is test setup, not corpus evidence.
+  const perSourceTarget=Math.min(options.maxCodePoints??4000,Math.max(2000,Math.ceil(12000/sourcesForLanguage)));
   const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
   const rawSha256=hash("raw:"+source.sourceId);
   const sourceVersion=resolveRuntime30SourceVersion(source,rawSha256);
