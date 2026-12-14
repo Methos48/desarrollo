@@ -34,6 +34,41 @@ Los offsets del dataset se interpretan como índices de caracteres Python; el ad
 
 Esta entrega es una auditoría de candidato, no una incorporación al registro autorizado. No cambia la allowlist de 187 IDs, no ejecuta entrenamiento, no modifica parámetros y no crea checkpoints. Solo una revisión posterior de derechos de las ediciones y una ejecución que demuestre fuentes separadas por obra, cambios reales y mejoras independientes antes/después podría autorizar el uso futuro.
 
+
+## Resultado de la auditoría real — Actions #49214890829
+
+La auditoría del Parquet fijado terminó con éxito (tests 6/6 y auditoría de datos completada). El resultado de máquina fue `candidate-audit-passed-not-authorized-not-trained`.
+
+| Medida | Resultado |
+|---|---:|
+| Archivo real | 2.637.379 bytes |
+| Filas inspeccionadas | 348 |
+| Obras distintas | 46 |
+| Obras candidatas anteriores a 1929 | 41 |
+| Obras excluidas por riesgo US-restoration | 5 |
+| Tipo de las 41 candidatas | 8 novelas + 33 relatos |
+| Registros pertenecientes a las 41 candidatas | 275 |
+| Puntos Unicode de alta confianza de las 41 candidatas | 3.100.760 |
+| Páginas examinadas en los 46 trabajos | 1.904 |
+| Páginas de alta confianza en las 41 candidatas | 1.509 |
+| Páginas de baja confianza descartadas | 33 |
+
+La salida comunica `highConfidenceRetention=0.785467`, pero su numerador son los puntos de alta confianza del subconjunto de 41 obras y su denominador son los caracteres de los 46 trabajos, incluidos los cinco excluidos. **No se utiliza ese porcentaje como una tasa de retención comparable, una métrica de calidad del modelo ni aprendizaje.**
+
+### Procedencia y freno jurídico
+
+- Campo de derechos de las filas: `public-domain-in-india`.
+- Publisher registrado: `Visva-Bharati, Calcutta`.
+- Años de edición en el Parquet: **ninguno** (`editionYears=[]`).
+- PDFs de origen: `.rawdata/Tagore/Upanyas-Samagra.pdf` y `.rawdata/Tagore/Galpoguccha.pdf`.
+- Ítems Internet Archive: `in.ernet.dli.2015.455797` y `in.ernet.dli.2015.300327`.
+- SHA-256 del Parquet: `edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e`.
+- SHA-256 de la ficha fijada: `75166fd734e13a42214de00d914665622aff282148b97aece4e3c1aabac7d66d`.
+
+La auditoría verifica el texto de las obras bajo la declaración de dominio público de India y aplica el filtro conservador de las cinco publicaciones desde 1929; no consigue probar el año ni los derechos propios de las reimpresiones de mediados del siglo XX. Esa ausencia de metadatos es material y mantiene el freno. El archivo de resultados informa `trainingAuthorized=false`, `registryEntryCreated=false` y `parametersChanged=false`. Los bytes se leyeron temporalmente, y el proceso informa `rawTextPersisted=false`, `rawTextPrinted=false`, `rawTextUploaded=false` y `rawTextCommitted=false`.
+
+Por tanto, el resultado **no cambia** la allowlist de 187, no añade bengalí como idioma aprendido y no se considera corpus adquirido para entrenamiento. Hace falta verificar los derechos de la edición concreta o conseguir una fuente de primera edición/dominio público con procedencia y términos suficientes.
+
 ## Referencias
 
 - [Ficha y esquema RabiChaya](https://huggingface.co/datasets/protibimbo/RabiChaya/blob/b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad/README.md)
