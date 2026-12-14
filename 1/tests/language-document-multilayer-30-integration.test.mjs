@@ -164,7 +164,7 @@ test("the public document runtime executes all five reviewed analysis layers for
     ] = await Promise.all([
       load(tag, "morphology", morphologyRows, loadApprovedLanguageMorphologyFromPackage),
       load(tag, "syntax", syntaxRows, loadApprovedLanguageSyntaxFromPackage),
-      load(tag, "lexicon", semanticContextRows, loadApprovedLanguageSemanticContextFromPackage),
+      load(tag, "semantic-context", semanticContextRows, loadApprovedLanguageSemanticContextFromPackage),
       load(tag, "lexicon", semanticRelationRows, loadApprovedLanguageSemanticRelationsFromPackage),
       load(tag, "lexicon", pragmaticsRows, loadApprovedLanguagePragmaticsFromPackage)
     ]);

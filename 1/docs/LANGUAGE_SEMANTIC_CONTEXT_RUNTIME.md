@@ -44,3 +44,14 @@ La evidencia se limita al mismo bloque/oración; no se buscan referencias en ora
 ## 2026-12-08 — Empty semantic matches are not successful coverage
 
 The contextual sense resolver previously reported `complete` when no reviewed surface form occurred in the target text, because zero ambiguous and zero abstained occurrences satisfied its completion predicate. This was a false-positive coverage signal. Completion now requires at least one matched semantic occurrence; a zero-match analysis is `partial` and carries the warning `no-reviewed-semantic-sense-occurrence-matched-target-text`. A regression test covers this case. This improves reporting integrity; it does not add language knowledge or claim human-validated comprehension.
+
+
+## 2026-12-14 — benchmark propio de polisemia en los 30 idiomas
+
+Se añadió la familia opcional `semantic-context`, separada del léxico general. El cargador selecciona y verifica solo los recursos semánticos del locale exacto; un recurso léxico pendiente no bloquea la carga contextual y no existe herencia automática a variantes regionales.
+
+El benchmark `own-original-lexical-polysemy-open-60-v0.1.0` contiene dos sentidos contrastivos por idioma (apertura física de una puerta e inicio formal de una reunión). Se publican 30 paquetes independientes de dos entradas cada uno, con SHA-256 y atestación `ai-internal` ligada a los bytes. Las revisiones primaria y adversarial tienen referencias distintas; no se registran revisores humanos ni Gold.
+
+La suite ejecuta las 60 oraciones, añade la pista contraria y exige abstención cuando la contraevidencia cancela el soporte; también exige abstención ante la forma superficial sin contexto. Es una evaluación interna de IA de un fenómeno acotado, no certifica todos los sentidos, dialectos, pragmática ni comprensión semántica abierta.
+
+La puerta de decisión se endureció: una lectura solo es elegible si su puntuación neta sigue siendo positiva tras restar contraevidencia.

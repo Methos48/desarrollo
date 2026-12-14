@@ -19,7 +19,7 @@ import { segmentExtendedGraphemes } from "./unicode-grapheme-segmentation.js";
 import { isUnicodeLetterMarkNumberCodePoint } from "./unicode-text-properties.js";
 
 export const LANGUAGE_SEMANTIC_CONTEXT_SCHEMA_VERSION = "1.1.0" as const;
-export const LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION = "0.4.1" as const;
+export const LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION = "0.3.1" as const;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_ENTRIES = 100_000;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_TEXT_UNITS = 16_384;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_WINDOW_UNITS = 65_536;
@@ -434,13 +434,14 @@ export async function loadApprovedLanguageSemanticContextFromPackage(
       return blocked("rejected", locale.canonicalTag, "semantic-context-package-locale-mismatch",
         "Package does not declare the requested exact locale.", manifest.packageId);
     }
-    if (manifest.resources.length === 0 || manifest.resources.some(resource =>
-      resource.family !== "lexicon" || resource.format !== "jsonl" ||
-      resource.origin !== "project-authored")) {
-      return blocked("rejected", locale.canonicalTag, "semantic-context-package-family-or-origin-invalid",
-        "This loader accepts only project-authored lexicon JSONL resources.", manifest.packageId);
+    const semanticResources = manifest.resources.filter(resource => resource.family === "semantic-context");
+    if (semanticResources.length === 0 || semanticResources.some(resource =>
+      resource.format !== "jsonl" || resource.origin !== "project-authored")) {
+      return blocked(semanticResources.length === 0 ? "unavailable" : "rejected",
+        locale.canonicalTag, "semantic-context-package-family-or-origin-invalid",
+        "This loader accepts only declared project-authored semantic-context JSONL resources.", manifest.packageId);
     }
-    const resources = manifest.resources.filter(resource => resource.variantTags.includes(locale.canonicalTag));
+    const resources = semanticResources.filter(resource => resource.variantTags.includes(locale.canonicalTag));
     if (resources.length === 0) {
       return blocked("unavailable", locale.canonicalTag, "semantic-context-resource-not-declared-for-variant",
         "No semantic-context resource is declared for the exact locale.", manifest.packageId);
@@ -478,8 +479,11 @@ export async function loadApprovedLanguageSemanticContextFromPackage(
 
     const streams = [...bytesById].map(([resourceId, bytes]) =>
       Object.freeze({ resourceId, chunks: byteChunks(bytes) }));
+    // Verify only semantic resources selected for this exact locale.
+    // Unrelated pending resources must not block this analysis layer.
+    const semanticManifest = Object.freeze({...manifest,resources:Object.freeze(resources)});
     const integrity = await verifyLanguageDataPackageAssets({
-      manifest,
+      manifest:semanticManifest,
       assets: Object.freeze(streams),
       limits: {
         maxResourceBytes: MAX_LANGUAGE_SEMANTIC_CONTEXT_RESOURCE_BYTES,
@@ -864,7 +868,7 @@ function decideOccurrence(
   // that it met its minimum positive-evidence threshold. Keep it in margin
   // comparisons; exclude only readings that fail their own evidence minimum.
   const eligible = candidates.filter(candidate =>
-    candidate.positiveCueHits >= candidate.minimumEvidenceHits
+    candidate.positiveCueHits >= candidate.minimumEvidenceHits && candidate.score > 0
   );
   if (eligible.length === 0) {
     return Object.freeze({

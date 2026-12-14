@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "runtime30-semantic-context-id",
+  "packageVersion": "0.1.0",
+  "baseLanguage": "id",
+  "displayName": "RUNTIME-30 semantic-context resource — id",
+  "targetVariantTags": [
+    "id"
+  ],
+  "createdAt": "2026-12-14T02:45:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "runtime30-semantic-context-id",
+      "family": "semantic-context",
+      "relativePath": "resources/semantic-context-open-polysemy-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 729,
+      "sha256": "9906a75dab6f0b0c100fd54880edeac6a9c6bad9e4c770c7b51c4937551752df",
+      "languageTag": "id",
+      "variantTags": [
+        "id"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:runtime30-semantic-context-2026-12-14",
+      "sourceReference": "project-original:own-original-lexical-polysemy-open-60-v0.1.0",
+      "createdAt": "2026-12-14T02:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "ai-internal-review:runtime30-open-polysemy-60:9906a75dab6f0b0c",
+        "reviewedAt": "2026-12-14T02:45:00.000Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "runtime30-ai-primary-review:open-polysemy-60:2026-12-14",
+          "adversarialReviewReference": "runtime30-ai-adversarial-review:open-polysemy-60:2026-12-14",
+          "reviewedResourceSha256": "9906a75dab6f0b0c100fd54880edeac6a9c6bad9e4c770c7b51c4937551752df",
+          "blockingFindingCount": 0
+        }
+      }
+    }
+  ]
+}

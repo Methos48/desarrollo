@@ -16,7 +16,7 @@ export const LANGUAGE_DATA_PACKAGE_REQUIRED_FAMILIES = Object.freeze([
   "literary-corpus", "dialogue-corpus", "gold-evaluation", "ocr-reference"
 ] as const);
 export const LANGUAGE_DATA_PACKAGE_OPTIONAL_FAMILIES = Object.freeze([
-  "morphology-paradigms"
+  "morphology-paradigms", "semantic-context"
 ] as const);
 export const LANGUAGE_DATA_PACKAGE_SUPPORTED_FAMILIES = Object.freeze([
   ...LANGUAGE_DATA_PACKAGE_REQUIRED_FAMILIES,

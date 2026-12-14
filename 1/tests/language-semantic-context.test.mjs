@@ -29,7 +29,7 @@ function makePackage(baseLanguage, rows, reviewStatus = "approved", reviewMode =
       ownerReference: "project",
       resources: [{
         resourceId,
-        family: "lexicon",
+        family: "semantic-context",
         relativePath: "semantic-context/" + baseLanguage + ".jsonl",
         format: "jsonl",
         byteLength: bytes.byteLength,
@@ -792,4 +792,28 @@ test("semantic context reports partial coverage when no reviewed sense occurs in
   assert.equal(result.coverage.resolvedCount, 0);
   assert.equal(result.coverage.complete, false);
   assert.ok(result.warnings.includes("no-reviewed-semantic-sense-occurrence-matched-target-text"));
+});
+
+test("approved semantic-context package loads despite an unrelated pending lexicon resource",async()=>{
+ const resource=makePackage("en",BANK_ROWS,"approved","ai-internal");
+ resource.manifest.resources.push({
+  ...resource.manifest.resources[0],resourceId:"unrelated-pending-lexicon",family:"lexicon",
+  relativePath:"lexicon/pending.jsonl",byteLength:1,sha256:"b".repeat(64),
+  review:{status:"pending",mode:"ai-internal",reviewerReferences:[],evidenceReference:"pending:unrelated"}
+ });
+ const loaded=await loadApprovedLanguageSemanticContextFromPackage({
+  languageTag:"en",manifest:resource.manifest,assets:[{resourceId:resource.resourceId,bytes:resource.bytes}]
+ });
+ assert.equal(loaded.status,"loaded",loaded.error?.message);
+ assert.equal(loaded.entryCount,2);
+});
+
+test("zero net evidence after counter-cues forces abstention",async()=>{
+ const {loaded}=await loadEnglishBankEntries();
+ const text="Mara made a deposit beside the river bank.";
+ const result=analyzeLanguageSemanticContext({languageTag:"en",startUtf16:0,text,entries:loaded.entries});
+ assert.equal(result.occurrences.length,1);
+ assert.equal(result.occurrences[0].decision,"abstained");
+ assert.equal(result.occurrences[0].selectedSenseId,null);
+ assert.ok(result.occurrences[0].candidates.every(candidate=>candidate.score===0));
 });

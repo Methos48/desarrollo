@@ -95,7 +95,7 @@ test("un recurso auténtico propio aporta solo su familia y mantiene el resto de
 });
 
 test("morphology paradigm resources are optional and do not create false package completeness", () => {
-  assert.deepEqual(LANGUAGE_DATA_PACKAGE_OPTIONAL_FAMILIES, ["morphology-paradigms"]);
+  assert.deepEqual(LANGUAGE_DATA_PACKAGE_OPTIONAL_FAMILIES, ["morphology-paradigms","semantic-context"]);
   const result = validateLanguageDataPackageManifest(manifest([
     resource("morphology-paradigms")
   ]));
