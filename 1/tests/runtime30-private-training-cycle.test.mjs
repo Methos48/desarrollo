@@ -898,6 +898,7 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
     prePostHoldoutEvaluation:{
       statistical:{
         status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+        scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
         comparisons:{
           correctTop1:summarise(makeMetricRows(0.01,"higher"),"higher"),
           correctTop3:summarise(makeMetricRows(0,"higher"),"higher")
@@ -905,6 +906,7 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
       },
       neural:{
         status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+        scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
         comparisons:{
           meanNegativeLogLikelihood:summarise(makeMetricRows(-0.01,"lower"),"lower"),
           nextCodePointTop1Accuracy:summarise(makeMetricRows(0,"higher"),"higher")
@@ -932,6 +934,15 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
   inconsistentSummary.prePostHoldoutEvaluation.specialist.comparisons.independentFeatureCoverage.perLanguage[0].after=0.3;
   assert.throws(()=>assertRuntime30PrePostNonRegression(inconsistentSummary,true),{code:"PREPOST_QUALITY_GATE_FAILED"},
     "per-language aggregates must reconcile with the nine independently measured layers");
+  const specialistOnly=structuredClone(training);
+  specialistOnly.engineTrainingExecuted={statistical:false,neural:false,specialist:true};
+  specialistOnly.statisticalParameterDelta=parameterDelta(0);
+  specialistOnly.neuralParameterDelta=parameterDelta(0);
+  specialistOnly.specialistParameterDelta=parameterDelta(1);
+  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistOnly,true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "specialist distributional feature changes without Gold correctness cannot be accepted as linguistic learning");
+
   const regressed=structuredClone(training);
   regressed.prePostHoldoutEvaluation.specialist.comparisons.independentCrossSourceFeatureCoverage=
     summarise(makeMetricRows(-0.01,"higher",0.1),"higher");
