@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const workflow = await readFile(
+  new URL("../../.github/workflows/runtime30-authorized-training.yml", import.meta.url),
+  "utf8",
+);
+
+function inputSection(name, nextName) {
+  const start = workflow.indexOf(`      ${name}:\n`);
+  assert.notEqual(start, -1, `missing workflow_dispatch input: ${name}`);
+  const end = nextName
+    ? workflow.indexOf(`      ${nextName}:\n`, start + 1)
+    : workflow.indexOf("\n\npermissions:", start);
+  assert.notEqual(end, -1, `missing section boundary after input: ${name}`);
+  return workflow.slice(start, end);
+}
+
+test("manual training dispatch preserves checkpoints by default", () => {
+  const neural = inputSection("force_neural_retrain", "force_full_retrain");
+  const full = inputSection("force_full_retrain");
+
+  assert.match(neural, /default:\s*false/u);
+  assert.match(full, /default:\s*false/u);
+  assert.match(neural, /routine approved-source additions preserve the compatible checkpoint/u);
+  assert.match(full, /complete three-engine rebuild from fresh parameters/u);
+});
+
+test("retraining remains an explicit opt-in and strict acceptance gates stay enabled", () => {
+  assert.match(
+    workflow,
+    /RUNTIME30_FORCE_NEURAL_RETRAIN:\s*\$\{\{\s*inputs\.force_neural_retrain\s*\|\|/u,
+  );
+  assert.match(
+    workflow,
+    /RUNTIME30_FORCE_FULL_RETRAIN:\s*\$\{\{\s*inputs\.force_full_retrain\s*\|\|/u,
+  );
+  assert.match(workflow, /RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION:\s*"true"/u);
+  assert.match(workflow, /RUNTIME30_REQUIRE_NEW_LEARNING:\s*"true"/u);
+});
