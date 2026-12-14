@@ -135,6 +135,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
   result.specialistParameterDelta={perLanguage:parameterRows};
   result.neuralBaselineEvaluationKind="same-cycle-untrained-initialization";
   result.learningAcceptanceSummary={
+    evaluationScope:"independent-complete-source-pre-post-holdout",
     acceptedLanguageCount:30,targetLanguageCount:30,acceptedCoveragePercent:100,
     acceptedLanguageTags:[...RUNTIME30_SUMMARY_LANGUAGES]
   };
@@ -155,6 +156,7 @@ test("does not accept specialist-only distributional changes or forged aggregate
   result.neuralParameterDelta={perLanguage:rows};
   result.specialistParameterDelta={perLanguage:rows.map(row=>({...row,changedParameterCount:9}))};
   result.learningAcceptanceSummary={
+    evaluationScope:"independent-complete-source-pre-post-holdout",
     acceptedLanguageCount:30,targetLanguageCount:30,acceptedCoveragePercent:100,
     acceptedLanguageTags:[...RUNTIME30_SUMMARY_LANGUAGES]
   };
