@@ -663,6 +663,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       independentHoldoutHoldoutAlreadyInBaselineLanguages: training.independentHoldoutHoldoutAlreadyInBaselineLanguages ?? 0,
       independentHoldoutMissingLanguages: training.independentHoldoutMissingLanguages ?? [],
       trainingSourceCount: training.trainingSourceCount ?? 0,
+      trainingSourceDiversityCount: training.trainingSourceDiversityCount ?? 0,
       statisticalRecordsAddedThisCycle: training.statisticalRecordsAddedThisCycle ?? 0,
       statisticalParameterDelta: training.statisticalParameterDelta ?? null,
       neuralParameterDelta: training.neuralParameterDelta ?? null,
