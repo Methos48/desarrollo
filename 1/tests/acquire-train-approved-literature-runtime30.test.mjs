@@ -266,7 +266,7 @@ test("Brazilian territorial proof uses the pinned creator death year for an indi
  assert.deepEqual(validateRuntime30BrazilianGutenbergRights(compiler,law),{
   article:41,latestAuthorDeathYear:1905,publicDomainFrom:"1976-01-01"
  });
- assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...compiler,creatorDeathYear:1906},law),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...compiler,creatorDeathYear:1906},law),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
 test("full Gutenberg acquisition retains the exact owner-pinned territorial rights evidence",async()=>{
@@ -1786,7 +1786,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":32,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3});
+ assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":32,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":12});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,32);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -2708,7 +2708,7 @@ test("Soranoha acquisition admits only hash-pinned, single-author public-domain 
  assert.equal(result.acquisitionRoute,"soranoha-pinned-content-addressed-plaintext");
  assert.equal(result.sourceBlobSha256,blobSha256);
  assert.equal(result.textSha256,createHash("sha256").update(result.text,"utf8").digest("hex"));
- assert.equal(result.text,new TextDecoder().decode(bytes).normalize("NFC"));
+ assert.equal(result.text,new TextDecoder().decode(bytes).normalize("NFC").trim());
 });
 
 test("Soranoha acquisition rejects CC-BY text even when its release uses CC0 encoding",async()=>{
