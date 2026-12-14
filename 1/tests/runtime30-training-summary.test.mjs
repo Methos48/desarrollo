@@ -7,7 +7,7 @@ import {
 
 const base = () => {
   const sourcesPerLanguage = Object.fromEntries(RUNTIME30_SUMMARY_LANGUAGES.map(language=>[language,2]));
-  const trainingSourcesPerLanguage = Object.fromEntries(RUNTIME30_SUMMARY_LANGUAGES.map(language=>[language,1]));
+  const trainingSourcesPerLanguage = Object.fromEntries(RUNTIME30_SUMMARY_LANGUAGES.map(language=>[language,2]));
   const trainingCodePointsByLanguage = Object.fromEntries(RUNTIME30_SUMMARY_LANGUAGES.map(language=>[language,1000]));
   const neuralTrainingByLanguage = RUNTIME30_SUMMARY_LANGUAGES.map((language,index)=>({
     languageTag:language,
@@ -25,7 +25,7 @@ const base = () => {
     languagesTrained:30,
     authorizedSourceCount:60,
     worksAcquiredAndValidated:60,
-    trainingSourceCount:30,
+    trainingSourceCount:60,
     worksTrainedThisCycle:1,
     totalSampledCodePoints:60000,
     recordsUsedForTraining:300,
@@ -77,8 +77,8 @@ test("renders 30 language rows and distinguishes available training data from ne
   assert.match(markdown,/Reconstrucción neuronal de todos los parámetros \| no/u);
   assert.match(markdown,/Checkpoint neuronal anterior reutilizado para entrenar \| sí/u);
   assert.match(markdown,/Alcance de actualización neuronal \| language-adapters-only/u);
-  assert.match(markdown,/\| en \| 2 \| 1 \| 1,000 \| 120 \| 4 \| 100\.0% \|/u);
-  assert.match(markdown,/\| zh \| 2 \| 1 \| 1,000 \| 0 \| 0 \| — \|/u);
+  assert.match(markdown,/\| en \| 2 \| 2 \| 1,000 \| 120 \| 4 \| 100\.0% \|/u);
+  assert.match(markdown,/\| zh \| 2 \| 2 \| 1,000 \| 0 \| 0 \| — \|/u);
   assert.match(markdown,/Validación Gold independiente: \*\*no acreditada\*\*/u);
   assert.match(markdown,/NLL de siguiente carácter/u);
   assert.ok(markdown.includes("| Dimensión del modelo neuronal base | 16 |"));
@@ -101,6 +101,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
   result.prePostHoldoutEvaluation={
     statistical:{
       status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
       comparisons:{
         correctTop1:comparisons(statTop1,0.4,0.45),
         correctTop3:comparisons(statTop3,0.6,0.7)
@@ -108,6 +109,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
     },
     neural:{
       status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
       baselineKind:"same-cycle-untrained-initialization",
       comparisons:{
         meanNegativeLogLikelihood:comparisons(neuralNll,2,1.8),
