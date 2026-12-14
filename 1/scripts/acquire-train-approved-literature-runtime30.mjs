@@ -315,7 +315,7 @@ const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -527,6 +527,12 @@ export function resolveRuntime30GutenbergWaterlooMirrorUrl(source){
   const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
   return "https://mirror.csclub.uwaterloo.ca/gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt";
 }
+export function resolveRuntime30GutenbergXmissionMirrorUrl(source,variant="0"){
+  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg XMission main-collection mirror routing");
+  if(variant!=="0"&&variant!=="8")fail("XMission text variant must be -0 or -8.","SOURCE_HOST_NOT_ALLOWLISTED");
+  const digits=String(source.ebookId).padStart(4,"0").slice(0,4);
+  return "https://mirrors.xmission.com/gutenberg/"+[...digits].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-"+variant+".txt";
+}
 export function resolveRuntime30GutenbergFallbackMirrorUrl(source){
  validatePinnedRuntime30GutenbergSource(source,"Project Gutenberg fallback mirror routing");
  // Project Gutenberg's own high-speed PGLAF mirror exposes this collection
@@ -734,6 +740,8 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
  const candidates=[
   {mirror:"odu",url:resolveRuntime30GutenbergMirrorUrl(source),route:"project-gutenberg-odu-official-mirror"},
   {mirror:"waterloo",url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),route:"project-gutenberg-waterloo-official-mirror"},
+  {mirror:"xmission-main",url:resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),route:"project-gutenberg-xmission-official-mirror"},
+  {mirror:"xmission-legacy",url:resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),route:"project-gutenberg-xmission-legacy-text-mirror"},
   {mirror:"pglaf",url:resolveRuntime30GutenbergFallbackMirrorUrl(source),route:"project-gutenberg-pglaf-official-mirror-fallback"},
   // Last resort: the exact owner-pinned direct text file from this allowlist entry.
   // This is not the catalog page; all normal HTTPS, UTF-8, header and rights checks remain.
@@ -770,6 +778,13 @@ export async function fetchRuntime30GutenbergSource(source,deps={}){
    acquisitionRoute=candidate.route;
    break;
   }catch(error){
+   if(error?.code==="SOURCE_HTTP_404"&&candidate.mirror.startsWith("xmission-")){
+    deps.onProgress?.(Object.freeze({
+     event:progressPrefix+"-file-not-found",sourceId:source.sourceId,mirror:candidate.mirror,
+     errorCode:"SOURCE_HTTP_404"
+    }));
+    continue;
+   }
    if(error?.code==="SOURCE_ENCODING_INVALID"){
     // TextDecoder rejected this mirror's bytes. Treat them as an invalid
     // candidate and continue; if every official mirror is malformed the
@@ -838,7 +853,7 @@ function validateRuntime30GutenbergMirrorUrl(sourceUrl){
   safeUrl(sourceUrl);
   const url=new URL(sourceUrl);
   let ebookId=null;
-  if(url.hostname==="mirror.cs.odu.edu"||url.hostname==="mirror.csclub.uwaterloo.ca"){
+  if(url.hostname==="mirror.cs.odu.edu"||url.hostname==="mirror.csclub.uwaterloo.ca"||url.hostname==="mirrors.xmission.com"){
     const mainCollection=url.pathname.match(/^\/gutenberg\/(\d)\/(\d)\/(\d)\/(\d)\/(\d+)\/((?:pg)?(\d+)(?:-[0-9]+)?\.txt(?:\.utf-8)?)$/u);
     if(mainCollection){
       const id=mainCollection[5],fileId=mainCollection[7];
@@ -1000,7 +1015,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // Project Gutenberg mirror hosts may reject Node's fetch/TLS stack in hosted runners.
  // Retry the exact pinned HTTPS text URL with curl; require the same approved host,
  // the same ebook ID, a bounded response size and private temporary-file cleanup.
- if(["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","gutenberg.pglaf.org","www.gutenberg.org"].includes(new URL(url).hostname)){
+ if(["mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","gutenberg.pglaf.org","www.gutenberg.org"].includes(new URL(url).hostname)){
   let temporaryDirectory=null;
   try{
    let bytes,finalUrl;

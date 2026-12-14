@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -412,7 +412,7 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
  assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("all twenty-four individually authorized Project Gutenberg works use only the two official HTTPS mirrors",()=>{
+test("all twenty-four individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
  assert.equal(gutenberg.length,27);
  for(const source of gutenberg){
@@ -423,6 +423,14 @@ test("all twenty-four individually authorized Project Gutenberg works use only t
   assert.equal(
    resolveRuntime30GutenbergWaterlooMirrorUrl(source),
    "https://mirror.csclub.uwaterloo.ca/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt"
+  );
+  assert.equal(
+   resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+   "https://mirrors.xmission.com/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-0.txt"
+  );
+  assert.equal(
+   resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
+   "https://mirrors.xmission.com/gutenberg/"+[...String(source.ebookId).padStart(4,"0").slice(0,4)].join("/")+"/"+source.ebookId+"/"+source.ebookId+"-8.txt"
   );
   assert.equal(
    resolveRuntime30GutenbergFallbackMirrorUrl(source),
@@ -550,6 +558,8 @@ test("Project Gutenberg rejects all non-UTF-8 official mirrors as malformed with
  assert.deepEqual(calls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -664,6 +674,8 @@ test("Project Gutenberg rejects an rsync copy without the rights notice and acce
  assert.deepEqual(httpsCalls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -707,6 +719,8 @@ test("Project Gutenberg remains blocked when every pinned copy omits the redistr
  assert.deepEqual(calls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -751,6 +765,8 @@ test("Project Gutenberg uses the exact allowlisted canonical Don Quijote text af
  assert.deepEqual(calls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -802,6 +818,8 @@ test("Project Gutenberg follows only the allowlisted redirect of the pinned dire
  assert.deepEqual(calls,[
   {url:resolveRuntime30GutenbergMirrorUrl(source),redirect:"manual"},
   {url:resolveRuntime30GutenbergWaterlooMirrorUrl(source),redirect:"manual"},
+  {url:resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),redirect:"manual"},
+  {url:resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),redirect:"manual"},
   {url:resolveRuntime30GutenbergFallbackMirrorUrl(source),redirect:"manual"},
   {url:source.sourceUrl,redirect:"manual"},
   {url:canonical,redirect:"manual"}
@@ -962,11 +980,15 @@ test("Project Gutenberg uses only pinned mirrors and the exact allowlisted direc
  }),{code:"SOURCE_NETWORK_RETRIES_EXHAUSTED"});
  assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergMirrorUrl(source)).length,2);
  assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergWaterlooMirrorUrl(source)).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"0")).length,2);
+ assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")).length,2);
  assert.equal(calls.filter(url=>url===resolveRuntime30GutenbergFallbackMirrorUrl(source)).length,2);
  assert.equal(calls.filter(url=>url===source.sourceUrl).length,2);
  const allowed=new Set([
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -1020,6 +1042,8 @@ test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes
  assert.deepEqual(malformedCalls,[
   resolveRuntime30GutenbergMirrorUrl(source),
   resolveRuntime30GutenbergWaterlooMirrorUrl(source),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"),
+  resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"),
   resolveRuntime30GutenbergFallbackMirrorUrl(source),
   source.sourceUrl
  ]);
@@ -1121,6 +1145,54 @@ test("official Project Gutenberg mirror host passes the HTTPS source gate",async
   }),
  });
  assert.equal(new TextDecoder().decode(bytes),"mirror-ok");
+});
+
+test("XMission Project Gutenberg mirror can serve the pinned legacy -8 text variant",async()=>{
+ const source=registry.sources.find(item=>item.ebookId===12987);
+ assert.ok(source);
+ const body=[
+  "The Project Gutenberg eBook of "+source.title,
+  "",
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: January 1, 2000 [eBook #12987]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  "",
+  "Pinned XMission UTF-8 text fixture."
+ ].join("\\n");
+ const calls=[],events=[];
+ const payload=await fetchRuntime30GutenbergSource(source,{
+  enableOfficialRsyncFallback:false,
+  fetchImpl:async url=>{
+   calls.push(url);
+   if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"))
+    return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+   if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")){
+    const bytes=new TextEncoder().encode(body);
+    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+   }
+   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+  },
+  onProgress:event=>events.push(event)
+ });
+ assert.equal(payload.sourceUrl,resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"));
+ assert.equal(payload.acquisitionRoute,"project-gutenberg-xmission-legacy-text-mirror");
+ assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"0")));
+ assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")));
+ assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-file-not-found"&&event.mirror==="xmission-main"));
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
+ });
 });
 
 test("public corpus host requests can be serialized without overlapping downloads",async()=>{
@@ -1386,6 +1458,10 @@ test("Project Gutenberg curl fallback is pinned to ODU, Waterloo, PGLAF and cano
   assert.equal(args.at(-1),odu);
   const waterloo="https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/34169-0.txt";
   assert.equal(createRuntime30GutenbergMirrorCurlArguments(waterloo,"/tmp/runtime30-pg.txt",1024).at(-1),waterloo);
+  const xmission0="https://mirrors.xmission.com/gutenberg/1/2/9/8/12987/12987-0.txt";
+  const xmission8="https://mirrors.xmission.com/gutenberg/1/2/9/8/12987/12987-8.txt";
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(xmission0,"/tmp/runtime30-pg.txt",1024).at(-1),xmission0);
+  assert.equal(createRuntime30GutenbergMirrorCurlArguments(xmission8,"/tmp/runtime30-pg.txt",1024).at(-1),xmission8);
   const pglaf="https://gutenberg.pglaf.org/cache/epub/62916/pg62916.txt";
   assert.equal(createRuntime30GutenbergMirrorCurlArguments(pglaf,"/tmp/runtime30-pg.txt",1024).at(-1),pglaf);
   const canonical="https://www.gutenberg.org/cache/epub/12987/pg12987.txt";
@@ -1396,6 +1472,8 @@ test("Project Gutenberg curl fallback is pinned to ODU, Waterloo, PGLAF and cano
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.cs.odu.edu/gutenberg/3/4/1/6/34169/1-8.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/7/34169/34169-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirrors.xmission.com/gutenberg/1/2/9/7/12987/12987-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirrors.xmission.com/cache/epub/12987/pg12987.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments("https://mirror.csclub.uwaterloo.ca/gutenberg/3/4/1/6/34169/1-0.txt","/tmp/a",100),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
   assert.throws(()=>createRuntime30GutenbergMirrorCurlArguments(odu,"","100"),{code:"SOURCE_ARGUMENT_INVALID"});
 });

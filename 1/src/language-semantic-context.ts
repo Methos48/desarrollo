@@ -19,7 +19,7 @@ import { segmentExtendedGraphemes } from "./unicode-grapheme-segmentation.js";
 import { isUnicodeLetterMarkNumberCodePoint } from "./unicode-text-properties.js";
 
 export const LANGUAGE_SEMANTIC_CONTEXT_SCHEMA_VERSION = "1.1.0" as const;
-export const LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION = "0.3.1" as const;
+export const LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION = "0.3.2" as const;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_ENTRIES = 100_000;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_TEXT_UNITS = 16_384;
 export const MAX_LANGUAGE_SEMANTIC_CONTEXT_WINDOW_UNITS = 65_536;
@@ -868,9 +868,11 @@ function decideOccurrence(
   // that it met its minimum positive-evidence threshold. Keep it in margin
   // comparisons; exclude only readings that fail their own evidence minimum.
   const eligible = candidates.filter(candidate =>
-    candidate.positiveCueHits >= candidate.minimumEvidenceHits && candidate.score > 0
+    candidate.positiveCueHits >= candidate.minimumEvidenceHits
   );
-  if (eligible.length === 0) {
+  // Keep counter-supported readings in the margin comparison; a non-positive
+  // top score means the context does not support any reading.
+  if (eligible.length === 0 || eligible[0]!.score <= 0) {
     return Object.freeze({
       surfaceForm: occurrence.surfaceForm,
       startUtf16: occurrence.startUtf16,
