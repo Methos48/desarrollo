@@ -216,7 +216,8 @@
     "test:runtime30-variant-source-coverage": "npm run build && node --test tests/runtime30-variant-source-coverage.test.mjs",
     "preflight:runtime30-private-training": "node scripts/preflight-runtime30-private-training.mjs",
     "generate:runtime30:open-polysemy": "node scripts/generate-runtime30-open-polysemy-semantic-context.mjs",
-    "verify:runtime30:open-polysemy": "node scripts/generate-runtime30-open-polysemy-semantic-context.mjs --check && node --test tests/runtime30-open-polysemy-semantic-context.test.mjs"
+    "verify:runtime30:open-polysemy": "node scripts/generate-runtime30-open-polysemy-semantic-context.mjs --check && node --test tests/runtime30-open-polysemy-semantic-context.test.mjs",
+    "test:runtime30:corpus-ci": "npm run test:common-voice-discovery && npm run test:common-voice-spontaneous-discovery && node --test tests/parse-librivox-indonesia-manifest.test.mjs tests/parse-librivox-indonesia-metadata.test.mjs tests/acquire-train-approved-literature-runtime30.test.mjs tests/runtime30-macocu-ingest.test.mjs tests/train-encrypted-approved-literature-runtime30.test.mjs tests/external-corpus-policy-hard-stop.test.mjs tests/project-external-corpus-authorization.test.mjs tests/runtime-30-human-validation-intake.test.mjs tests/runtime30-variant-source-coverage.test.mjs tests/runtime30-ai-evaluation-ledger.test.mjs tests/stage-own-language-resource.test.mjs tests/runtime30-common-voice-text-extractor.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.19.3",
