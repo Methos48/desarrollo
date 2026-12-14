@@ -147,6 +147,20 @@ test("renders the independent before-after metrics and parameter deltas for all 
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
 });
 
+
+test("does not accept specialist-only distributional changes or forged aggregate acceptance",()=>{
+  const result=base();
+  const rows=RUNTIME30_SUMMARY_LANGUAGES.map(languageTag=>({languageTag,changedParameterCount:0}));
+  result.statisticalParameterDelta={perLanguage:rows};
+  result.neuralParameterDelta={perLanguage:rows};
+  result.specialistParameterDelta={perLanguage:rows.map(row=>({...row,changedParameterCount:9}))};
+  result.learningAcceptanceSummary={
+    acceptedLanguageCount:30,targetLanguageCount:30,acceptedCoveragePercent:100,
+    acceptedLanguageTags:[...RUNTIME30_SUMMARY_LANGUAGES]
+  };
+  assert.throws(()=>renderRuntime30TrainingSummary(result),/no coincide con los deltas numéricos y las métricas independientes/u);
+});
+
 test("rejects an omitted language instead of hiding a zero-coverage language",()=>{
   const result=base();
   result.neuralTrainingByLanguage.pop();
