@@ -15,8 +15,8 @@
       "family": "semantic-context",
       "relativePath": "resources/semantic-context-open-polysemy-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 741,
-      "sha256": "a9d5aa84a581771136530c2de6c9535134cbc7f0ded7b69364bbdcefa41e9e48",
+      "byteLength": 753,
+      "sha256": "50593caec632617a4b47a8a24370aa7d1465013818e22abf3d75543985d0001d",
       "languageTag": "ko",
       "variantTags": [
         "ko"
@@ -37,14 +37,14 @@
         "status": "approved",
         "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "ai-internal-review:runtime30-open-polysemy-60:a9d5aa84a5817711",
+        "evidenceReference": "ai-internal-review:runtime30-open-polysemy-60:50593caec632617a",
         "reviewedAt": "2026-12-14T02:45:00.000Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "runtime30-ai-primary-review:open-polysemy-60:2026-12-14",
           "adversarialReviewReference": "runtime30-ai-adversarial-review:open-polysemy-60:2026-12-14",
-          "reviewedResourceSha256": "a9d5aa84a581771136530c2de6c9535134cbc7f0ded7b69364bbdcefa41e9e48",
+          "reviewedResourceSha256": "50593caec632617a4b47a8a24370aa7d1465013818e22abf3d75543985d0001d",
           "blockingFindingCount": 0
         }
       }
