@@ -1069,6 +1069,23 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const overwrite=options.overwrite??parsed.overwrite??false;
  if(isWithin(REPOSITORY_ROOT,outputPath)||isWithin(REPOSITORY_ROOT,reportPath))fail("Profile and report must remain outside the repository.","OUTPUT_PATH_INSIDE_REPOSITORY");
  if(outputPath===reportPath)fail("Profile and provenance report must be separate files.","OUTPUT_PATH_COLLISION");
+ // Fail before acquisition or model work when any output from this run already exists.
+ // The final transaction repeats its exclusive-write checks to protect against races.
+ if(!overwrite){
+  const outputTargets=[
+   outputPath,
+   reportPath,
+   outputPath.replace(/\.json$/iu,".neural-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".specialist-corpus-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".checkpoint-bundle.json"),
+   outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".variant-specialist-checkpoint.json")
+  ];
+  for(const target of new Set(outputTargets)){
+   try{await access(target);fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");}
+   catch(error){if(error?.code==="OUTPUT_ALREADY_EXISTS"||error?.code!=="ENOENT")throw error;}
+  }
+ }
  const ownerRegistry=JSON.parse(await readFile(OWNER_ALLOWLIST,"utf8"));
  const registryAudit=auditRuntime30AuthorizedRegistry(ownerRegistry);
  if(!registryAudit.valid)fail("Authorized source registry failed the canonical audit: "+registryAudit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
