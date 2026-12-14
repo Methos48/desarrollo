@@ -128,7 +128,7 @@ test("metrics without an explicitly comparable independent full-coverage holdout
     neural:neuralDelta,statistical:measureRuntime30StatisticalParameterDelta(stat(),stat()),
     specialist:measureRuntime30SpecialistParameterDelta(specialist(),specialist())
   },metricsOnly,Object.fromEntries(languages.map(tag=>[tag,2])));
-  assert.deepEqual(result.acceptedLanguageTags[]);
+  assert.deepEqual(result.acceptedLanguageTags,[]);
   assert.equal(result.acceptedLanguageCount,0);
 });
 
