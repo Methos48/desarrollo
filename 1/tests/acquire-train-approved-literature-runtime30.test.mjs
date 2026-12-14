@@ -412,9 +412,9 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
  assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
-test("all twenty-four individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
+test("all thirty-two individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,27);
+ assert.equal(gutenberg.length,32);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),

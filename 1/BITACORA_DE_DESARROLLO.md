@@ -2912,3 +2912,14 @@ Fuentes primarias:
 - Se comprueban los encabezados exactos, idioma, título, creador, ID de eBook, ficha de derechos y plazo brasileño de vida más 70 años.
 - La obra hebrea de Chaim M. Horowitz declara `Compiler`, no `Author`. El validador acepta ese rol solo cuando la ficha y el registro fijan explícitamente `creatorMetadataField: Compiler` y `creatorDeathYear: 1905`; la sustitución por `Author` se rechaza.
 - La autorización no se contabiliza como adquisición ni aprendizaje. El siguiente workflow debe descargar, verificar integridad, separar train/holdout, entrenar y acreditar deltas y métricas antes/después.
+
+
+## 2026-12-14 — entrenamiento #772: primer aprendizaje neuronal aceptado (170 fuentes)
+
+- Workflow #772 terminó `success`: 168/170 obras adquiridas y validadas; 138 obras para entrenamiento y 30 obras completas de holdout independiente, con 0 solapamiento.
+- 30/30 idiomas recibieron entrenamiento estadístico, neuronal y especialista; 1.096.895 ejemplos neuronales posicionales y 1.656 documentos especialista.
+- El motor neuronal modificó 405.617 parámetros y mejoró NLL y Top-1 en el holdout independiente para 30/30 idiomas. NLL macro comparable: 6,1397 → 3,2466; Top-1: 0,11% → 21,10%. Aprendizaje aceptado para predicción del siguiente punto Unicode, no para comprensión lingüística profunda.
+- El motor estadístico modificó 275.487 parámetros, pero no cambió Top-1/Top-3 (0/30 aceptación por exactitud). El especialista modificó 205.833 parámetros y mejoró cobertura de rasgos entre fuentes 30/30; sin gold independiente, no se acepta como comprensión.
+- MaCoCu turco `macocu-tr-en-20` fue rechazado porque 0 registros superaron los filtros; MaCoCu ucraniano `macocu-uk-en-10` quedó en cuarentena por 6.407 filas malformadas sobre el límite. Los controles no se rebajaron.
+- Checkpoint cifrado 72.557.904 bytes, round-trip SHA-256 verificado; el almacén remoto privado devolvió 401 y se usó fallback cifrado de Actions cache. No se almacenó checkpoint en claro ni se publicaron textos.
+- El informe completo por idioma está en `RUNTIME30_CYCLE_2026-12-14_TRAINING_772_RESULTS.md`.
