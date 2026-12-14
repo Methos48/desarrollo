@@ -272,7 +272,19 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   "project-gutenberg-he-hazofe-lebeit-israel-45252",
   "project-gutenberg-no-vildanden-13041",
   "project-gutenberg-no-styggen-34183",
-  "project-gutenberg-no-markens-grode-43724"
+  "project-gutenberg-no-markens-grode-43724",
+  "soranoha-ja-000773_000148",
+  "soranoha-ja-000789_000148",
+  "soranoha-ja-056041_000064",
+  "soranoha-ja-056042_000064",
+  "soranoha-ja-000069_000879",
+  "soranoha-ja-000031_000879",
+  "soranoha-ja-045224_000129",
+  "soranoha-ja-043537_000305",
+  "soranoha-ja-004565_000050",
+  "soranoha-ja-051307_000885",
+  "soranoha-ja-001502_000158",
+  "soranoha-ja-001409_000038"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
@@ -1653,7 +1665,8 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
   "macocu-parallel-sentence-tsv",
-  "project-gutenberg"
+  "project-gutenberg",
+  "soranoha-public-domain-plaintext"
  ].sort());
  for(const family of families){
   const root=await temporaryDirectory();
