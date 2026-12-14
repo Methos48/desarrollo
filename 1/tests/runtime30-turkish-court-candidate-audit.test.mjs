@@ -4,6 +4,8 @@ import {createHash} from "node:crypto";
 import {
   RUNTIME30_TURKISH_COURT_CANDIDATE,
   auditRuntime30TurkishCourtRows,
+  partitionRuntime30TurkishCourtRows,
+  RUNTIME30_TURKISH_COURT_PARTITION_POLICY,
   fetchPinnedHttpsFile,
   verifyTurkishCourtDatasetCard
 } from "../scripts/audit-runtime30-turkish-court-candidate.mjs";
@@ -148,6 +150,21 @@ test("duplicate source hashes and duplicate normalized text are rejected", () =>
   assert.equal(result.rejectedByReason["duplicate-normalized-text"],1);
 });
 
+test("AYM Norm partitions by complete document ID deterministically without overlap", () => {
+  const rows = Array.from({length:250}, (_,index) => ({document_id:"fixture-document-" + index, text:"Turkish decision " + index}));
+  const first = partitionRuntime30TurkishCourtRows(rows);
+  const reversed = partitionRuntime30TurkishCourtRows([...rows].reverse());
+  assert.equal(first.totalRows,250);
+  assert.equal(first.trainingRowsCount + first.holdoutRowsCount,250);
+  assert.ok(first.trainingRowsCount > first.holdoutRowsCount);
+  assert.ok(first.holdoutRowsCount > 0);
+  assert.equal(first.partitionPolicy,RUNTIME30_TURKISH_COURT_PARTITION_POLICY);
+  assert.deepEqual(first.trainingRows.map(row=>row.document_id).sort(),reversed.trainingRows.map(row=>row.document_id).sort());
+  assert.deepEqual(first.holdoutRows.map(row=>row.document_id).sort(),reversed.holdoutRows.map(row=>row.document_id).sort());
+  const trainingIds = new Set(first.trainingRows.map(row=>row.document_id));
+  assert.equal(first.holdoutRows.some(row=>trainingIds.has(row.document_id)),false);
+  assert.throws(()=>partitionRuntime30TurkishCourtRows([rows[0],rows[0]]),{code:"CANDIDATE_DOCUMENT_ID_INVALID"});
+});
 test("pinned downloader verifies HTTPS hosts, redirects, size, and SHA-256", async () => {
   const bytes = Buffer.from("PAR1 candidate parquet PAR1","utf8");
   const expected = digest(bytes);

@@ -275,6 +275,45 @@ export function auditRuntime30TurkishCourtRows(rows, thresholds = {}) {
   return summary;
 }
 
+export const RUNTIME30_TURKISH_COURT_PARTITION_POLICY =
+  "sha256(document_id) first uint32 big-endian modulo 5; bucket 0 holdout-20pct; buckets 1-4 train-80pct; whole documents only.";
+
+export function partitionRuntime30TurkishCourtRows(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    fail("Document partitioning requires non-empty audited rows.", "CANDIDATE_PARTITION_INPUT_INVALID");
+  }
+  const seen = new Set();
+  const trainingRows = [];
+  const holdoutRows = [];
+  for (const row of rows) {
+    if (!row || typeof row.document_id !== "string" || row.document_id.length === 0 ||
+        seen.has(row.document_id)) {
+      fail("Document partitioning requires unique, non-empty document IDs.", "CANDIDATE_DOCUMENT_ID_INVALID");
+    }
+    seen.add(row.document_id);
+    const firstHashWord = Number.parseInt(
+      createHash("sha256").update(row.document_id, "utf8").digest("hex").slice(0, 8), 16
+    );
+    if (!Number.isSafeInteger(firstHashWord)) {
+      fail("Document ID hash could not be reduced to a stable partition.", "CANDIDATE_PARTITION_HASH_INVALID");
+    }
+    if (firstHashWord % 5 === 0) holdoutRows.push(row);
+    else trainingRows.push(row);
+  }
+  if (trainingRows.length === 0 || holdoutRows.length === 0 ||
+      trainingRows.length + holdoutRows.length !== rows.length) {
+    fail("Document partitions are empty or do not reconcile.", "CANDIDATE_PARTITION_RECONCILIATION_FAILED");
+  }
+  return Object.freeze({
+    trainingRows: Object.freeze(trainingRows),
+    holdoutRows: Object.freeze(holdoutRows),
+    totalRows: rows.length,
+    trainingRowsCount: trainingRows.length,
+    holdoutRowsCount: holdoutRows.length,
+    partitionPolicy: RUNTIME30_TURKISH_COURT_PARTITION_POLICY
+  });
+}
+
 async function readParquetRows(filePath) {
   const file = await asyncBufferFromFile(filePath);
   return parquetReadObjects({file, columns:REQUIRED_COLUMNS, compressors});
