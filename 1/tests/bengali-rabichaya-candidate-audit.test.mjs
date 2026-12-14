@@ -78,14 +78,14 @@ const smallAuditOverrides = {
 
 test("pinned card must identify CC0, Tagore, row/work counts, page confidence and legal exclusions",()=>{
   const full = card + "\n";
-  const result = verifyRabiChayaDatasetCard(full);
+  const result = verifyRabiChayaDatasetCard(full,{workCatalogue:safeWorks,excludedCatalogue:excludedWorks});
   assert.equal(result.license,"CC0-1.0");
   assert.equal(result.authorDeathYear,1941);
   assert.equal(result.pageConfidenceFloor,70);
   assert.equal(result.trainingAuthorized,false);
   assert.match(result.datasetCardSha256,/^[a-f0-9]{64}$/u);
-  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("cc0-1.0","cc-by-4.0")),{code:"RABICHAYA_CARD_UNVERIFIED"});
-  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Dui Bon (1932)","Dui Bon (1931)")),{code:"RABICHAYA_CARD_UNVERIFIED"});
+  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("cc0-1.0","cc-by-4.0"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
+  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Dui Bon (1932)","Dui Bon (1931)"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
 });
 
 test("candidate row audit keeps only page confidence >=70 and reports the text-free per-work summary",()=>{
@@ -120,7 +120,7 @@ test("rejects a post-1928 work accidentally marked training-eligible",()=>{
     workCatalogue:excludedWorks,
     excludedCatalogue:{},
     minimumWorkCodePoints:100
-  }),{code:"RABICHAYA_WORK_CATALOG_MISMATCH"});
+  }),{code:"RABICHAYA_US_RIGHTS_EXCLUSION_BREACHED"});
 });
 
 test("rejects title/year/author/rights/source inconsistencies",()=>{

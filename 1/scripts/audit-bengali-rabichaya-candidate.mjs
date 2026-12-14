@@ -177,7 +177,7 @@ export async function fetchPinnedRabiChayaFile({
   fail("Candidate redirect chain did not resolve.", "RABICHAYA_REDIRECT_INVALID");
 }
 
-export function verifyRabiChayaDatasetCard(readmeText) {
+export function verifyRabiChayaDatasetCard(readmeText, options = {}) {
   if (typeof readmeText !== "string" ||
       !/^license:\s*cc0-1\.0\s*$/imu.test(readmeText) ||
       !readmeText.includes("Rabindranath Tagore (1861-1941)") ||
@@ -201,7 +201,9 @@ export function verifyRabiChayaDatasetCard(readmeText) {
       "RABICHAYA_CARD_UNVERIFIED"
     );
   }
-  for (const [title, year] of Object.entries({ ...SAFE_WORKS, ...EXCLUDED_US_RESTORATION_RISK })) {
+  const safeCatalogue = options.workCatalogue ?? SAFE_WORKS;
+  const excludedCatalogue = options.excludedCatalogue ?? EXCLUDED_US_RESTORATION_RISK;
+  for (const [title, year] of Object.entries({ ...safeCatalogue, ...excludedCatalogue })) {
     if (!readmeText.includes(title + " | " + year) && !readmeText.includes(title + " (" + year + ")")) {
       fail("Pinned dataset card is missing an expected work/date row: " + title, "RABICHAYA_WORK_CATALOG_MISMATCH");
     }
