@@ -31,7 +31,8 @@ test("the closed owner allowlist has exactly 187 item-level authorized sources a
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 32,
     "commons-public-domain-scan": 3,
-    "macocu-parallel-sentence-tsv": 3
+    "macocu-parallel-sentence-tsv": 3,
+    "soranoha-public-domain-plaintext": 12
   });
   assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 4);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
