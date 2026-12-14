@@ -114,8 +114,11 @@ export function verifyRegionalV26Summary(item) {
 }
 
 export function verifyRegionalV26Detail(detail, summary) {
-  const paidFlag = detail?.pricing?.isPaid ?? detail?.isPaid;
-  const paidAmount = detail?.pricing?.basePriceCents ?? detail?.basePriceCents;
+  // Check both schema locations independently: an explicit free flag in one
+  // location must never mask a paid flag or positive amount in the other.
+  const explicitlyPaid = [detail?.pricing?.isPaid, detail?.isPaid].some(value => value === true);
+  const positivePrice = [detail?.pricing?.basePriceCents, detail?.basePriceCents]
+    .some(value => Number.isFinite(value) && value > 0);
   const forbidsSpeakerIdentification = typeof detail?.forbiddenUsage === "string" &&
     /\b(?:not\s+(?:to\s+)?attempt|must\s+not|prohibit|forbidden)[\s\S]{0,120}\b(?:identity|identify)[\s\S]{0,100}\bspeakers?\b/iu.test(detail.forbiddenUsage);
   return detail?.id === summary.id &&
@@ -124,8 +127,8 @@ export function verifyRegionalV26Detail(detail, summary) {
     detail?.task === "ASR" &&
     detail?.licenseAbbreviation === REQUIRED_LICENSE &&
     detail?.license === REQUIRED_LICENSE_NAME &&
-    paidFlag !== true &&
-    !(Number.isFinite(paidAmount) && paidAmount > 0) &&
+    !explicitlyPaid &&
+    !positivePrice &&
     typeof detail?.format === "string" &&
     /\bTSV\b/iu.test(detail.format) &&
     Number.isSafeInteger(detail?.sizeBytes) &&

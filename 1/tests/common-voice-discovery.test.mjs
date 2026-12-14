@@ -144,6 +144,8 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
  assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:true}},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,isPaid:true},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:false,basePriceCents:500}},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:false,basePriceCents:0},basePriceCents:500},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:undefined},good),true);
  assert.equal(source.verifyRegionalV26Croissant({
   "@type":"sc:Dataset",name:good.name,inLanguage:"fr-CA",
@@ -210,7 +212,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  assert.equal(nonGetRequests,0);
  assert.equal(report.status,"metadata-discovery-only");
  assert.equal(report.candidateCount,3);
- assert.deepEqual(report.exactVariantLocalesFound,locales);
+ assert.deepEqual(report.exactVariantLocalesFound,[...locales].sort());
  assert.equal(report.acquisitionStatus,"not-acquired");
  assert.equal(report.trainingStatus,"not-trained");
  assert.equal(report.downloadPerformed,false);
