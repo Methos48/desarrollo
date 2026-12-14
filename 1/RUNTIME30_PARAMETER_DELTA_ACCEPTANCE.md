@@ -110,3 +110,34 @@ Verificación al registrar esta nota:
 - Fuentes nuevas adquiridas en esta modificación: 0. El reentrenamiento utiliza únicamente las fuentes ya aprobadas; no se atribuye aprendizaje a la adquisición, al número de ejemplos ni a la escritura del informe.
 - Aprendizaje lingüístico aceptado por esta modificación: 0/30 hasta que finalice la evaluación independiente.
 
+## Endurecimiento de aceptación por evaluación independiente y diversidad de fuentes — 2026-12-14
+
+La aceptación por idioma ya no se infiere de la mera existencia de deltas y filas de métricas:
+
+- **Neuronal:** exige estado `comparable`, cobertura de 30/30, 30 filas por idioma y exactamente el mismo vocabulario de salida compartido para baseline y candidato. La evaluación con vocabularios específicos de cada checkpoint se clasifica como no comparable y no puede aceptar mejoras.
+- **Estadístico:** exige estado `comparable`, cobertura de 30/30, 30 filas por idioma y la misma reserva de obras completas antes/después.
+- **Diversidad:** el idioma solo puede aceptarse si cuenta con al menos dos obras de entrenamiento distintas, conforme a `RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE`. Versiones, fragmentos y muestras de una misma obra no incrementan ese número.
+- **Fuente única de verdad:** `summarizeRuntime30AcceptedLearning` deriva los idiomas aceptados con esos requisitos; el generador del informe reconstruye la decisión de nuevo y rechaza los totales/listas agregados si no coinciden. Cuando no existe ninguna comparación independiente elegible, el campo `evaluationScope` indica `no-comparable-independent-holdout` en lugar de afirmar falsamente que hubo una evaluación independiente comparable.
+- **Motor especialista:** los cambios de rasgos distribucionales continúan sin aceptación lingüística hasta disponer de evaluación independiente de corrección especialista.
+
+Pruebas de regresión añadidas:
+- métricas sin estado/evidencia de holdout independiente;
+- vocabulario neuronal distinto entre checkpoints;
+- cobertura de idiomas parcial;
+- diversidad de una sola obra;
+- informe que intenta contar cambios del especialista o porcentajes agregados sin evidencia.
+
+Commits de implementación y pruebas:
+- `5abac6fa38408b4259f938629a6514dfcd549c70`: puerta de evaluación independiente comparable.
+- `68bcee48dcc1c988db986e2639915910fe5518a3`: traslado de la diversidad de fuentes al cálculo de aceptación.
+- `c5ed6989098c164137eb155ee58ed9e6a211a089` y `ffdc7f6d9718b55c0aea17170573450837effb13`: pruebas para holdout no comparable, cobertura parcial y diversidad insuficiente.
+- `785411861ef16c58f83fc21c4c2b35558aa47106` y `ef9b19cf344f318ce35d541747562723d7c0f669`: validación duplicada en el generador del informe y pruebas contra agregados falsos.
+- `dac46f809c3ec8ec9c63c6d78eb85c70af9da8de`: sincronización con la regla común de diversidad, estado explícito cuando no hay comparación elegible y activación de reconstrucción completa después de retirar la ejecución obsoleta.
+
+Estado al registrar esta nota:
+- Auditoría de la allowlist: aprobada.
+- Compilación: completada en el ciclo anterior de verificación y de nuevo ejecutada en el ciclo actual.
+- Pruebas del ciclo actual: en ejecución; todavía no se declara CI final.
+- Reentrenamiento integral de los tres motores: iniciado en GitHub Actions; adquisición/entrenamiento aún no acreditados al guardar esta nota.
+- Aprendizaje lingüístico nuevo aceptado en este ciclo: **0/30** hasta que exista un checkpoint final y una comparación independiente válida.
+
