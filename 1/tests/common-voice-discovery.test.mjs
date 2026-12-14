@@ -6,6 +6,8 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   const source=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
   assert.equal(typeof source.discoverCommonVoiceSpontaneousCandidates,"function");
   assert.equal(typeof source.verifySummary,"function");
+  assert.equal(typeof source.verifyDetail,"function");
+  assert.equal(typeof source.classifyAccessPricing,"function");
   assert.equal(typeof source.verifyCroissant,"function");
   assert.equal(typeof source.verifyCommonVoiceSpontaneousPrivacyPage,"function");
 
@@ -21,10 +23,18 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   };
   assert.equal(source.verifySummary(summary),true);
   assert.equal(source.verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
-  assert.equal(source.verifySummary({...summary,isPaid:true}),false);
-  assert.equal(source.verifySummary({...summary,pricing:{isPaid:false,totalPriceCents:100}}),false);
+  assert.equal(source.verifySummary({...summary,isPaid:true}),true);
+  assert.deepEqual(source.classifyAccessPricing({pricing:{isPaid:true,basePriceCents:900}}),
+    {verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:[900]});
+  assert.deepEqual(source.classifyAccessPricing({pricing:{isPaid:false,totalPriceCents:100}}),
+    {verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:[100]});
+  assert.deepEqual(source.classifyAccessPricing({pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}}),
+    {verified:true,status:"free",paymentRequired:false,priceAmountsCents:[0,0]});
   assert.equal(source.verifySummary({...summary,shortDescription:"Common Voice English dataset version 4.0",slug:"mcv-en-v4.0"}),false);
-  const detail={...summary,format:"MP3"};
+  const detail={...summary,format:"MP3",pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(source.verifyDetail(detail,summary),true);
+  assert.equal(source.verifyDetail({...detail,pricing:{isPaid:true,basePriceCents:500}},
+    {...summary,pricing:{isPaid:false}}),false);
   const croissant={
     "@type":"sc:Dataset",
     "@id":"https://mozilladatacollective.com/datasets/"+summary.id,
@@ -54,7 +64,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     if(url.pathname==="/api/datasets"){
       assert.equal(url.searchParams.get("task"),"ASR");
       assert.equal(url.searchParams.get("license"),"CC0-1.0");
-      assert.equal(url.searchParams.get("pricing"),"free");
+      assert.equal(url.searchParams.has("pricing"),false);
       return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
     }
     const parts=url.pathname.split("/").filter(Boolean);
@@ -69,7 +79,9 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
       const row=rows.find(item=>item.id===parts[2]);
       if(!row)throw new Error("Unknown spontaneous dataset details URL.");
-      return new Response(JSON.stringify({...row,format:"MP3",pricing:{isPaid:false}}),{status:200,headers:{"content-type":"application/json"}});
+      const pricing=row.locale==="en" ? {isPaid:true,basePriceCents:900,totalPriceCents:900} :
+        {isPaid:false,basePriceCents:0,totalPriceCents:0};
+      return new Response(JSON.stringify({...row,format:"MP3",pricing}),{status:200,headers:{"content-type":"application/json"}});
     }
     if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
       const row=rows.find(item=>item.id===parts[2]);
@@ -87,6 +99,11 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   const report=await source.discoverCommonVoiceSpontaneousCandidates({fetchImpl,maxConcurrentMetadataAudits:2});
   assert.equal(report.candidates.length,2);
   assert.equal(report.privacyRejectedCount,0);
+  assert.equal(report.freeAccessCandidateCount,1);
+  assert.equal(report.paymentRequiredCandidateCount,1);
+  assert.equal(report.trainingAuthorizedCandidateCount,0);
+  assert.equal(report.candidates.find(item=>item.locale==="en").paymentRequired,true);
+  assert.ok(report.candidates.every(item=>item.trainingAuthorized===false));
   assert.equal(report.downloadPerformed,false);
   assert.equal(report.termsAccepted,false);
   assert.equal(report.acquisitionStatus,"not-acquired");
@@ -125,7 +142,7 @@ test("the discovery implementation derives all 30 target language bases from the
 });
 
 test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releases", async()=>{
-  const {verifyCroissant,verifySummary}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+  const {classifyAccessPricing,verifyCroissant,verifyDetail,verifySummary}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   const summary={
     id:"dataset-1",
     name:"CV 27 English",
@@ -138,14 +155,20 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
   };
   assert.equal(verifySummary(summary),true);
   assert.equal(verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
-  assert.equal(verifySummary({...summary,isPaid:true}),false);
-  assert.equal(verifySummary({...summary,pricing:{isPaid:false,basePriceCents:250}}),false);
+  assert.equal(verifySummary({...summary,isPaid:true}),true);
+  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:true,basePriceCents:250}}),
+    {verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:[250]});
+  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:false,basePriceCents:250}}),
+    {verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:[250]});
   assert.equal(verifySummary({
     ...summary,name:"CV 26 English",
     shortDescription:"Common Voice English dataset version 26.0",
     slug:"mcv-en-v26.0"
   }),false);
-  const detail={...summary};
+  const detail={...summary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(verifyDetail(detail,summary),true);
+  assert.equal(verifyDetail({...detail,pricing:{isPaid:true,basePriceCents:1000}},
+    {...summary,pricing:{isPaid:false,basePriceCents:0}}),false);
   const croissant={
     "@type":"sc:Dataset",
     "@id":"https://mozilladatacollective.com/datasets/dataset-1",
@@ -198,7 +221,7 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
     if(url.pathname==="/api/datasets"){
       assert.equal(url.searchParams.get("task"),"ASR");
       assert.equal(url.searchParams.get("license"),"CC0-1.0");
-      assert.equal(url.searchParams.get("pricing"),"free");
+      assert.equal(url.searchParams.has("pricing"),false);
       return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
     }
     const parts=url.pathname.split("/").filter(Boolean);
@@ -214,7 +237,9 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       await new Promise(resolve=>setTimeout(resolve,8));
       active--;
       const row=rows.find(item=>item.id===parts[2]);
-      return new Response(JSON.stringify(row),{status:200,headers:{"content-type":"application/json"}});
+      const pricing=row.locale==="fr-CA" ? {isPaid:true,basePriceCents:1500,totalPriceCents:1500} :
+        {isPaid:false,basePriceCents:0,totalPriceCents:0};
+      return new Response(JSON.stringify({...row,pricing}),{status:200,headers:{"content-type":"application/json"}});
     }
     if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
       active++; maxActive=Math.max(maxActive,active);
@@ -246,6 +271,11 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
     item.requiredReviewBeforeTraining.some(step=>step.includes("overlap"))
   ));
   assert.equal(result.privacyRejectedCount,0);
+  assert.equal(result.freeAccessCandidateCount,2);
+  assert.equal(result.paymentRequiredCandidateCount,1);
+  assert.equal(result.trainingAuthorizedCandidateCount,0);
+  assert.equal(result.candidates.find(item=>item.locale==="fr-CA").paymentRequired,true);
+  assert.ok(result.candidates.every(item=>item.trainingAuthorized===false));
   assert.equal(result.downloadPerformed,false);
   assert.equal(result.termsAccepted,false);
   assert.equal(result.acquisitionStatus,"not-acquired");

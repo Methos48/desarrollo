@@ -117,19 +117,18 @@ function datasetListUrl(page) {
   url.searchParams.set("page",String(page));
   url.searchParams.set("task","ASR");
   url.searchParams.set("license","CC0-1.0");
-  url.searchParams.set("pricing","free");
   return url;
 }
-function isFreePublicCatalogRecord(record) {
-  if (!record || typeof record !== "object") return false;
-  const paidFlags=[record.pricing?.isPaid,record.isPaid].filter(value=>typeof value==="boolean");
-  const priceAmounts=[
-    record.pricing?.basePriceCents,
-    record.basePriceCents,
-    record.pricing?.totalPriceCents,
-    record.totalPriceCents
-  ].filter(value=>typeof value==="number"&&Number.isFinite(value));
-  return !paidFlags.includes(true) && !priceAmounts.some(value=>value>0);
+export function classifyAccessPricing(record) {
+  if (!record || typeof record !== "object") return Object.freeze({verified:false,status:"unknown",paymentRequired:null,priceAmountsCents:[]});
+  const flags=[record.pricing?.isPaid,record.isPaid].filter(value=>typeof value==="boolean");
+  const amounts=[record.pricing?.basePriceCents,record.basePriceCents,record.pricing?.totalPriceCents,record.totalPriceCents]
+    .filter(value=>typeof value==="number"&&Number.isFinite(value)&&value>=0);
+  const paid=flags.includes(true),free=flags.includes(false),positive=amounts.some(value=>value>0);
+  if ((paid&&free)||(free&&positive)) return Object.freeze({verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:amounts});
+  if (paid||positive) return Object.freeze({verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:amounts});
+  if (free) return Object.freeze({verified:true,status:"free",paymentRequired:false,priceAmountsCents:amounts});
+  return Object.freeze({verified:false,status:"unknown",paymentRequired:null,priceAmountsCents:amounts});
 }
 export function isCommonVoiceRelease27(record) {
   if (!record || typeof record !== "object") return false;
@@ -150,20 +149,24 @@ export function isCommonVoiceRelease27(record) {
 }
 function verifySummary(item) {
   return item && typeof item.id === "string" &&
-    typeof item.name === "string" && isCommonVoiceRelease27(item) && isFreePublicCatalogRecord(item) &&
+    typeof item.name === "string" && isCommonVoiceRelease27(item) &&
     typeof item.locale === "string" &&
     item.licenseAbbreviation === "CC0-1.0" &&
     item.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
     item.task === "ASR";
 }
-function verifyDetail(detail, summary) {
+export function verifyDetail(detail, summary) {
+  const detailAccess=classifyAccessPricing(detail);
+  const summaryAccess=classifyAccessPricing(summary);
   return detail?.id === summary.id &&
     detail?.name === summary.name &&
     detail?.locale === summary.locale &&
     detail?.licenseAbbreviation === "CC0-1.0" &&
     detail?.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
     detail?.task === "ASR" &&
-    isCommonVoiceRelease27(detail) && isFreePublicCatalogRecord(detail);
+    isCommonVoiceRelease27(detail) &&
+    detailAccess.verified &&
+    (!summaryAccess.verified || summaryAccess.status===detailAccess.status);
 }
 export function verifyCroissant(metadata, detail) {
   const expectedUrl = "https://mozilladatacollective.com/datasets/" + encodeURIComponent(detail?.id ?? "");
@@ -171,7 +174,7 @@ export function verifyCroissant(metadata, detail) {
     metadata?.["@id"] === expectedUrl &&
     metadata?.inLanguage === detail.locale &&
     CC0_URLS.has(metadata?.license) &&
-    metadata?.name === detail.name &&
+    typeof metadata?.name === "string" && isCommonVoiceRelease27(metadata) &&
     String(metadata?.version ?? "") === RELEASE_VERSION &&
     metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&
@@ -231,6 +234,10 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
       datasetVersion:metadata.version ?? RELEASE_VERSION,
       licenseAbbreviation:detail.licenseAbbreviation,
       licenseUrl:metadata.license,
+      accessPricing:classifyAccessPricing(detail),
+      paymentRequired:classifyAccessPricing(detail).paymentRequired,
+      accessStatus:classifyAccessPricing(detail).status==="compensated"?"payment-and-owner-terms-review-required":"owner-terms-review-required",
+      trainingAuthorized:false,
       task:detail.task,
       format:detail.format ?? null,
       encodingFormat:metadata.encodingFormat,
@@ -269,6 +276,8 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
   const detailRejected = audited.flatMap(item => item.detailRejected ? [item.detailRejected] : []).slice(0,5);
   const metadataRejected = audited.flatMap(item => item.metadataRejected ? [item.metadataRejected] : []).slice(0,5);
   const privacyRejected = audited.flatMap(item => item.privacyRejected ? [item.privacyRejected] : []).slice(0,20);
+  const freeAccessCandidateCount = detailed.filter(item=>item.accessPricing.status==="free").length;
+  const paymentRequiredCandidateCount = detailed.filter(item=>item.accessPricing.status==="compensated").length;
   const coverage = new Set(detailed.map(item=>item.languageBase));
   const exactLocales = new Set(detailed.map(item=>item.locale));
   const targetLocales = new Set(TARGETS.flatMap(target=>target.locales));
@@ -290,6 +299,9 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
     metadataRejected,
     privacyRejected,
     privacyRejectedCount:audited.filter(item=>item.privacyRejected).length,
+    freeAccessCandidateCount,
+    paymentRequiredCandidateCount,
+    trainingAuthorizedCandidateCount:0,
     downloadPerformed:false,
     termsAccepted:false,
     languagesWithVerifiedCatalogMetadata:coverage.size,
@@ -323,6 +335,9 @@ async function main() {
     metadataRejected:result.metadataRejected,
     privacyRejected:result.privacyRejected,
     privacyRejectedCount:result.privacyRejectedCount,
+    freeAccessCandidateCount:result.freeAccessCandidateCount,
+    paymentRequiredCandidateCount:result.paymentRequiredCandidateCount,
+    trainingAuthorizedCandidateCount:result.trainingAuthorizedCandidateCount,
     downloadPerformed:result.downloadPerformed,
     termsAccepted:result.termsAccepted,
     languagesWithVerifiedCatalogMetadata:result.languagesWithVerifiedCatalogMetadata,
