@@ -6,11 +6,11 @@ test("Common Voice spontaneous v5 discovery is metadata-only and CC0-gated",asyn
  assert.equal(typeof source.discoverCommonVoiceSpontaneousCandidates,"function");
  assert.equal(typeof source.verifySummary,"function");
  assert.equal(typeof source.verifyCroissant,"function");
- const summary={id:"spontaneous-1",name:"Common Voice Spontaneous Speech 5.0 - English",locale:"en",licenseAbbreviation:"CC0-1.0",license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",task:"ASR"};
+ const summary={id:"0123456789abcdefghijklmno",name:"Common Voice Spontaneous Speech 5.0 - English",locale:"en",licenseAbbreviation:"CC0-1.0",license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",task:"ASR"};
  assert.equal(source.verifySummary(summary),true);
  assert.equal(source.verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
  const detail={...summary};
- const metadata={"@type":"sc:Dataset",name:summary.name,inLanguage:"en",license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",encodingFormat:["audio/mpeg"]};
+ const metadata={"@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+summary.id,name:summary.name,inLanguage:"en",license:"https://spdx.org/licenses/CC0-1.0.html",version:"5.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]};
  assert.equal(source.verifyCroissant(metadata,detail),true);
  assert.equal(source.verifyCroissant({...metadata,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
 });
@@ -21,12 +21,13 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
   const {discoverCommonVoiceSpontaneousCandidates}=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
   const localeSet=["en-US","en-GB","fr-CA"];
   const rows=localeSet.map((locale,index)=>({
-    id:"dataset-"+index,
+    id:"0123456789abcdefghijklmn"+(index+1),
     name:"Common Voice Spontaneous Speech 5.0 - "+locale,
     locale,
     licenseAbbreviation:"CC0-1.0",
     license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
-    task:"ASR"
+    task:"ASR",
+    pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}
   }));
   let active=0,maxActive=0;
   const fetchImpl=async(input)=>{
@@ -35,6 +36,12 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
     }
     const parts=url.pathname.split("/").filter(Boolean);
+    if(parts.length===2&&parts[0]==="datasets"){
+      const row=rows.find(item=>item.id===parts[1]);
+      if(!row)throw new Error("Unknown spontaneous dataset page.");
+      const html=`<html><h1>Common Voice Spontaneous Speech 5.0</h1><p>${row.id}</p><h2>Forbidden Usage</h2><p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p><p>It is forbidden to re-host or re-share this dataset.</p></html>`;
+      return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    }
     if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
       active++; maxActive=Math.max(maxActive,active);
       await new Promise(resolve=>setTimeout(resolve,8));
