@@ -55,8 +55,8 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       active--;
       const row=rows.find(item=>item.id===parts[2]);
       return new Response(JSON.stringify({
-        "@type":"sc:Dataset",name:row.name,inLanguage:row.locale,
-        license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",
+        "@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+row.id,name:row.name,inLanguage:row.locale,
+        license:"https://spdx.org/licenses/CC0-1.0.html",version:"5.0","rai:mlTask":"ASR",
         encodingFormat:["audio/mpeg"]
       }),{status:200,headers:{"content-type":"application/json"}});
     }
