@@ -283,8 +283,8 @@ test("a required training cycle rejects checkpoint-only no-op runs and validates
   },true),true,"source-work counters do not determine whether model parameters changed");
 });
 
-test("new training requires measurable independent improvement for every one of the 30 languages",()=>{
-  const baselineRows=RUNTIME30_BASE_LANGUAGE_TAGS.map(languageTag=>({languageTag,before:0.5,after:0.5,delta:0,trend:"unchanged"}));
+test("incremental acceptance requires independent gains for every changed language and no regressions across all 30",()=>{
+  const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
   const makeMetric=(rows,direction)=>{
     const improved=rows.filter(row=>direction==="higher"?row.delta>0:row.delta<0).length;
     const degraded=rows.filter(row=>direction==="higher"?row.delta<0:row.delta>0).length;
@@ -297,10 +297,23 @@ test("new training requires measurable independent improvement for every one of 
       perLanguage:rows
     };
   };
+  const makeParameterDelta=changedTags=>{
+    const changed=new Set(changedTags);
+    return {
+      status:changed.size>0?"changed":"unchanged",
+      parameterCount:30,
+      changedParameterCount:changed.size,
+      perLanguage:tags.map(languageTag=>({
+        languageTag,parameterCount:1,changedParameterCount:changed.has(languageTag)?1:0,
+        totalAbsoluteDelta:changed.has(languageTag)?1:0,l2Delta:changed.has(languageTag)?1:0
+      }))
+    };
+  };
   const makeTraining=({allUnchanged=false,regressLanguage=null,duplicateTag=false,trainingSourceOverrides={}}={})=>{
-    const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
     const trainingSourcesPerLanguage=Object.fromEntries(tags.map(languageTag=>[languageTag,2]));
     Object.assign(trainingSourcesPerLanguage,trainingSourceOverrides);
+    const statisticalChangedTags=tags.filter((_,index)=>index%2===0);
+    const neuralChangedTags=tags.filter((_,index)=>index%2===1);
     const statTop1=tags.map((languageTag,index)=>{
       const delta=allUnchanged?0:(index%2===0?0.01:0);
       return {languageTag,before:0.5,after:0.5+delta,delta,trend:delta>0?"improved":"unchanged"};
@@ -316,10 +329,7 @@ test("new training requires measurable independent improvement for every one of 
       statTop1[index]={languageTag:regressLanguage,before:0.5,after:0.49,delta:-0.01,trend:"degraded"};
     }
     if(duplicateTag)statTop1[1]={...statTop1[1],languageTag:statTop1[0].languageTag};
-    const metrics={
-      correctTop1:makeMetric(statTop1,"higher"),
-      correctTop3:makeMetric(statTop3,"higher")
-    };
+    const statMetrics={correctTop1:makeMetric(statTop1,"higher"),correctTop3:makeMetric(statTop3,"higher")};
     const neuralMetrics={
       meanNegativeLogLikelihood:makeMetric(neuralNll,"lower"),
       nextCodePointTop1Accuracy:makeMetric(neuralTop1,"higher")
@@ -328,98 +338,153 @@ test("new training requires measurable independent improvement for every one of 
       const delta=allUnchanged?0:(index%2===0?0.01:0);
       return {languageTag,before:0.6,after:0.6+delta,delta,trend:delta>0?"improved":"unchanged"};
     });
-    const specialistMetrics={correctInterpretationAccuracy:makeMetric(specialistAccuracy,"higher")};
     return {
       trainingExecuted:true,
       engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
-      statisticalParameterDelta:parameterDelta(1),
-      neuralParameterDelta:parameterDelta(1),
-      specialistParameterDelta:parameterDelta(1),
+      statisticalParameterDelta:makeParameterDelta(statisticalChangedTags),
+      neuralParameterDelta:makeParameterDelta(neuralChangedTags),
+      specialistParameterDelta:makeParameterDelta(statisticalChangedTags),
       trainingSourcesPerLanguage,
       prePostHoldoutEvaluation:{
-      statistical:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:metrics},
-      neural:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,comparisons:neuralMetrics},
-      specialist:{status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
-        independentSourceCount:30,trainingSourceOverlapCount:0,
-        scenarioCoverage:["ordinary","ambiguous","adversarial"],
-        independentSourcesPerLanguage:tags.map(languageTag=>({
-          languageTag,sourceId:"holdout-"+languageTag,
-          scenarioCoverage:["ordinary","ambiguous","adversarial"]
-        })),
-        comparisons:specialistMetrics}
-    }};
+        statistical:{
+          status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+          scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
+          comparisons:statMetrics
+        },
+        neural:{
+          status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+          scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
+          comparisons:neuralMetrics
+        },
+        specialist:{
+          status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+          independentSourceCount:30,trainingSourceOverlapCount:0,
+          scenarioCoverage:["ordinary","ambiguous","adversarial"],
+          independentSourcesPerLanguage:tags.map(languageTag=>({
+            languageTag,sourceId:"holdout-"+languageTag,
+            scenarioCoverage:["ordinary","ambiguous","adversarial"]
+          })),
+          comparisons:{correctInterpretationAccuracy:makeMetric(specialistAccuracy,"higher")}
+        }
+      }
+    };
   };
 
   assert.equal(assertRuntime30PrePostNonRegression(makeTraining(),true),true);
   assert.equal(assertRuntime30PrePostNonRegression({...makeTraining(),trainingExecuted:false},true),true,
-   "unchanged checkpoint reuse is not fresh learning");
+    "unchanged checkpoint reuse is not fresh learning");
   assert.throws(()=>assertRuntime30PrePostNonRegression(
-   makeTraining({trainingSourceOverrides:{tr:1}}),true
+    makeTraining({trainingSourceOverrides:{tr:1}}),true
   ),{code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"},
   "one training work plus a separate holdout is not sufficient source diversity");
   const missingSourceCount=makeTraining();
   delete missingSourceCount.trainingSourcesPerLanguage.tr;
   assert.throws(()=>assertRuntime30PrePostNonRegression(missingSourceCount,true),
-   {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
-  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({allUnchanged:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
-  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
-  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({allUnchanged:true}),true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"});
+  assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"});
   const incomplete=makeTraining();
   assert.throws(()=>assertRuntime30PrePostNonRegression({...incomplete,prePostHoldoutEvaluation:{
-   ...incomplete.prePostHoldoutEvaluation,
-   statistical:{...incomplete.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
+    ...incomplete.prePostHoldoutEvaluation,
+    statistical:{...incomplete.prePostHoldoutEvaluation.statistical,languagesCompared:28,completeLanguageCoverage:false}
   }},true),{code:"PREPOST_QUALITY_GATE_FAILED"});
-  const specialistMissing=makeTraining();
-  delete specialistMissing.prePostHoldoutEvaluation.specialist;
-  assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissing,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"a changed specialist checkpoint cannot be promoted without independent case evaluation");
+
+  const partial=makeTraining({allUnchanged:true});
+  partial.engineTrainingExecuted={statistical:true,neural:false,specialist:false};
+  partial.statisticalParameterDelta=makeParameterDelta(["ja"]);
+  partial.neuralParameterDelta=makeParameterDelta([]);
+  partial.specialistParameterDelta=makeParameterDelta([]);
+  partial.specialistTrainingMode="reused-unchanged-checkpoint";
+  partial.prePostHoldoutEvaluation.specialist={
+    status:"not-measured",
+    reason:"Unchanged specialist checkpoint; no specialist learning is claimed."
+  };
+  const jaTop1=partial.prePostHoldoutEvaluation.statistical.comparisons.correctTop1.perLanguage;
+  const jaRow=jaTop1.find(row=>row.languageTag==="ja");
+  jaRow.after+=0.02;
+  jaRow.delta=jaRow.after-jaRow.before;
+  jaRow.trend="improved";
+  partial.prePostHoldoutEvaluation.statistical.comparisons.correctTop1=makeMetric(jaTop1,"higher");
+  assert.equal(assertRuntime30PrePostNonRegression(partial,true),true,
+    "one genuinely improved language may be accepted while the other 29 remain unchanged, provided all 30 are independently measured and none regresses");
+
+  const wrongLanguageGain=structuredClone(partial);
+  const wrongRows=wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.correctTop1.perLanguage;
+  const changedJa=wrongRows.find(row=>row.languageTag==="ja");
+  changedJa.after=changedJa.before;
+  changedJa.delta=0;
+  changedJa.trend="unchanged";
+  const unrelatedEnglish=wrongRows.find(row=>row.languageTag==="en");
+  unrelatedEnglish.after+=0.02;
+  unrelatedEnglish.delta=unrelatedEnglish.after-unrelatedEnglish.before;
+  unrelatedEnglish.trend="improved";
+  wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.correctTop1=makeMetric(wrongRows,"higher");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(wrongLanguageGain,true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "an improvement in an untouched language cannot mask a changed language without independent gain");
+
+  const changedNeuralWithoutGain=structuredClone(partial);
+  changedNeuralWithoutGain.engineTrainingExecuted={statistical:false,neural:true,specialist:false};
+  changedNeuralWithoutGain.statisticalParameterDelta=makeParameterDelta([]);
+  changedNeuralWithoutGain.neuralParameterDelta=makeParameterDelta(["ja"]);
+  assert.throws(()=>assertRuntime30PrePostNonRegression(changedNeuralWithoutGain,true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "every changed neural language adapter must independently improve NLL or Top-1");
+
   const specialistReusedWithoutGold=makeTraining();
   specialistReusedWithoutGold.engineTrainingExecuted.specialist=false;
   specialistReusedWithoutGold.specialistTrainingMode="reused-unchanged-checkpoint";
   specialistReusedWithoutGold.specialistParameterDelta=parameterDelta(0);
   specialistReusedWithoutGold.prePostHoldoutEvaluation.specialist={
-   status:"not-measured",
-   reason:"The existing specialist checkpoint is unchanged and reused; no specialist learning is claimed."
+    status:"not-measured",
+    reason:"The existing specialist checkpoint is unchanged and reused; no specialist learning is claimed."
   };
   assert.equal(assertRuntime30PrePostNonRegression(specialistReusedWithoutGold,true),true,
-   "neural/statistical gains may be accepted without a specialist Gold matrix only when the specialist checkpoint is explicitly unchanged and reused");
+    "neural/statistical gains may be accepted without a specialist Gold matrix only when the specialist checkpoint is explicitly unchanged and reused");
+
   const reusedSpecialistWithInsufficientDiversity={
-   ...specialistReusedWithoutGold,
-   trainingSourcesPerLanguage:{...specialistReusedWithoutGold.trainingSourcesPerLanguage,tr:1}
+    ...specialistReusedWithoutGold,
+    trainingSourcesPerLanguage:{...specialistReusedWithoutGold.trainingSourcesPerLanguage,tr:1}
   };
   assert.throws(()=>assertRuntime30PrePostNonRegression(reusedSpecialistWithInsufficientDiversity,true),
-   {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"},
-   "specialist reuse must not bypass the two-distinct-training-source minimum");
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"},
+    "specialist reuse must not bypass the two-distinct-training-source minimum");
+
   const specialistChangedWithoutGold=makeTraining();
   specialistChangedWithoutGold.engineTrainingExecuted.specialist=false;
   specialistChangedWithoutGold.specialistTrainingMode="reused-unchanged-checkpoint";
   specialistChangedWithoutGold.specialistParameterDelta=parameterDelta(1);
   specialistChangedWithoutGold.prePostHoldoutEvaluation.specialist={status:"not-measured"};
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistChangedWithoutGold,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},
-   "a changed specialist checkpoint cannot bypass its independent Gold evaluation by claiming it was reused");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "a changed specialist checkpoint cannot bypass its independent evaluation by claiming it was reused");
+
   const specialistLeakage=makeTraining();
   specialistLeakage.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistLeakage,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist evaluation must be source-disjoint from training");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist evaluation must be source-disjoint from training");
   const specialistMissingSourceRows=makeTraining();
   delete specialistMissingSourceRows.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage;
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissingSourceRows,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"aggregate source counts cannot replace per-language source provenance");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},"aggregate source counts cannot replace per-language source provenance");
   const specialistDuplicateSource=makeTraining();
   specialistDuplicateSource.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[1].sourceId="holdout-en";
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistDuplicateSource,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"one source cannot be counted as independent evidence for two languages");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},"one source cannot be counted as independent evidence for two languages");
   const specialistMissingScenario=makeTraining();
   specialistMissingScenario.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].scenarioCoverage=["ordinary","ambiguous"];
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistMissingScenario,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"each language must cover all scenario classes");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},"each language must cover all scenario classes");
   const specialistRegression=makeTraining();
   const specialistRows=specialistRegression.prePostHoldoutEvaluation.specialist.comparisons.correctInterpretationAccuracy.perLanguage;
   specialistRows[0]={...specialistRows[0],after:specialistRows[0].before-0.01,delta:-0.01,trend:"degraded"};
   specialistRegression.prePostHoldoutEvaluation.specialist.comparisons.correctInterpretationAccuracy=makeMetric(specialistRows,"higher");
   assert.throws(()=>assertRuntime30PrePostNonRegression(specialistRegression,true),
-   {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist regressions must block checkpoint promotion");
+    {code:"PREPOST_QUALITY_GATE_FAILED"},"specialist regressions must block checkpoint promotion");
 });
 
 test("requires complete, consistent subword evidence for all 30 base-language profiles",()=>{

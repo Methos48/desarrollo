@@ -27,6 +27,7 @@ import {
   RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,
   assertRuntime30TrainingSourceCountsPerLanguage
 } from "./runtime30-training-source-diversity.mjs";
+import { summarizeRuntime30AcceptedLearning } from "./runtime30-parameter-delta.mjs";
 export { RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE } from "./runtime30-training-source-diversity.mjs";
 
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -336,9 +337,11 @@ export function assertRuntime30PrePostNonRegression(training, required) {
       : [])
   ];
   const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
-  const improvementsByLanguage = new Map(RUNTIME30_BASE_LANGUAGE_TAGS.map(tag => [tag, false]));
   const tolerance = 1e-12;
 
+  // Every candidate is still evaluated on all 30 independent language holdouts.
+  // Unchanged languages must remain non-regressing, but they are not required
+  // to improve in a cycle that introduced no new training data for them.
   for (const [metric, direction] of metrics) {
     if (!Number.isFinite(metric?.meanDelta) ||
         !Array.isArray(metric.perLanguage) ||
@@ -363,14 +366,9 @@ export function assertRuntime30PrePostNonRegression(training, required) {
       deltaSum += row.delta;
       const improvedHere = direction === "higher" ? row.delta > tolerance : row.delta < -tolerance;
       const degradedHere = direction === "higher" ? row.delta < -tolerance : row.delta > tolerance;
-      if (degradedHere) {
-        degraded++;
-      } else if (improvedHere) {
-        improved++;
-        improvementsByLanguage.set(languageTag, true);
-      } else {
-        unchanged++;
-      }
+      if (degradedHere) degraded++;
+      else if (improvedHere) improved++;
+      else unchanged++;
     }
 
     if (seen.size !== expectedTags.size ||
@@ -384,14 +382,68 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     }
   }
 
-  const languagesWithoutMeasuredImprovement = [...improvementsByLanguage]
-    .filter(([, improved]) => improved === false)
-    .map(([languageTag]) => languageTag);
-  if (languagesWithoutMeasuredImprovement.length > 0) {
+  // Recompute the same per-engine acceptance summary used by the trainer.
+  // This credits only changed neural/statistical language parameters that
+  // improve their own independent metric with the required source diversity.
+  // Specialist distributional features remain diagnostic until independent
+  // correctness/Gold evaluation exists; they never count as linguistic gains.
+  const acceptedLearning = summarizeRuntime30AcceptedLearning({
+    neural: training?.neuralParameterDelta,
+    statistical: training?.statisticalParameterDelta,
+    specialist: training?.specialistParameterDelta
+  }, evaluation, trainingSourcesPerLanguage);
+
+  const requireEveryChangedLanguageAccepted = engine => {
+    const executed = training?.engineTrainingExecuted?.[engine] === true;
+    const delta = training?.[engine + "ParameterDelta"];
+    if (!executed) {
+      if (delta?.status === "changed" || (Number.isSafeInteger(delta?.changedParameterCount) && delta.changedParameterCount > 0)) {
+        fail("Engine " + engine + " changed parameters although the cycle did not report it as executed.", "PREPOST_QUALITY_GATE_FAILED");
+      }
+      return [];
+    }
+    if (delta?.status !== "changed") return [];
+    const changedRows = delta.perLanguage?.filter(row => row?.changedParameterCount > 0) ?? [];
+    const changedTags = changedRows.map(row => row.languageTag);
+    if (changedRows.length === 0 || new Set(changedTags).size !== changedRows.length ||
+        changedTags.some(tag => !expectedTags.has(tag))) {
+      fail("Changed " + engine + " parameters must be attributable to unique canonical language rows.", "PREPOST_QUALITY_GATE_FAILED");
+    }
+    const acceptedTags = new Set((acceptedLearning?.[engine]?.acceptedLanguages ?? []).map(row => row.languageTag));
+    const notAccepted = changedTags.filter(tag => !acceptedTags.has(tag));
+    if (notAccepted.length > 0) {
+      fail(
+        "Changed " + engine + " parameters lack an independent per-language improvement with sufficient source diversity: " + notAccepted.join(", ") + ".",
+        "PREPOST_QUALITY_GATE_FAILED"
+      );
+    }
+    return changedTags;
+  };
+
+  const acceptedNeuralTags = requireEveryChangedLanguageAccepted("neural");
+  const acceptedStatisticalTags = requireEveryChangedLanguageAccepted("statistical");
+  const acceptedTags = new Set([...acceptedNeuralTags, ...acceptedStatisticalTags]);
+  if (acceptedTags.size === 0 || acceptedLearning.acceptedLanguageCount === 0) {
     fail(
-      "A newly trained checkpoint is not accepted unless every base language strictly improves at least one independent pre/post metric; unchanged languages: " + languagesWithoutMeasuredImprovement.join(", ") + ".",
+      "No changed neural/statistical language parameters passed independent per-language improvement and source-diversity checks; specialist-only distributional changes are not linguistic acceptance.",
       "PREPOST_QUALITY_GATE_FAILED"
     );
+  }
+
+  // The summary emitted by acquisition/training must agree with this independent
+  // recomputation. Never let a stale aggregate counter certify a language.
+  const reported = training?.learningAcceptanceSummary;
+  if (reported) {
+    const reportedTags = Array.isArray(reported.acceptedLanguageTags)
+      ? [...reported.acceptedLanguageTags].sort()
+      : [];
+    const calculatedTags = [...acceptedLearning.acceptedLanguageTags].sort();
+    if (reported.acceptedLanguageCount !== acceptedLearning.acceptedLanguageCount ||
+        reported.targetLanguageCount !== acceptedLearning.targetLanguageCount ||
+        reported.acceptedCoveragePercent !== acceptedLearning.acceptedCoveragePercent ||
+        JSON.stringify(reportedTags) !== JSON.stringify(calculatedTags)) {
+      fail("Reported learning acceptance does not reconcile with per-language parameter deltas and independent metrics.", "PREPOST_QUALITY_GATE_FAILED");
+    }
   }
   return true;
 }
