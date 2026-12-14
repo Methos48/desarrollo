@@ -252,6 +252,23 @@ test("Brazilian territorial proof selects Article 42 only for the exact indivisi
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.\nArt. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.\nArt. 43. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("Brazilian territorial proof uses the pinned creator death year for an individually identified compiler",()=>{
+ const compiler=registry.sources.find(item=>item.sourceId==="project-gutenberg-he-bet-nekhot-ha-alakhot-43740");
+ assert.ok(compiler);
+ assert.equal(compiler.creatorMetadataField,"Compiler");
+ assert.equal(compiler.creatorDeathYear,1905);
+ assert.equal(compiler.authorDeathYear,undefined);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\\n");
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(compiler,law),{
+  article:41,latestAuthorDeathYear:1905,publicDomainFrom:"1976-01-01"
+ });
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...compiler,creatorDeathYear:1906},law),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
 test("full Gutenberg acquisition retains the exact owner-pinned territorial rights evidence",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
  assert.ok(source);

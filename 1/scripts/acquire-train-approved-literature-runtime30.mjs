@@ -202,7 +202,9 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
  const expectedArticle=indivisible?42:41;
  const latestAuthorDeathYear=indivisible
   ?Math.max(...authorDeathYears.map(item=>item.deathYear))
-  :source.authorDeathYear;
+  :source.creatorMetadataField==="Compiler"
+   ?source.creatorDeathYear
+   :source.authorDeathYear;
  if(!Number.isInteger(latestAuthorDeathYear)||latestAuthorDeathYear<1||latestAuthorDeathYear>9999||
     (indivisible&&source.authorDeathYear!==latestAuthorDeathYear)){
   fail("Pinned author-death year does not match the complete co-author rights record.","SOURCE_LICENSE_UNVERIFIED");
