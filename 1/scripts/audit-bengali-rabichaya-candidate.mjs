@@ -178,28 +178,34 @@ export async function fetchPinnedRabiChayaFile({
 }
 
 export function verifyRabiChayaDatasetCard(readmeText, options = {}) {
-  if (typeof readmeText !== "string" ||
-      !/^license:\s*cc0-1\.0\s*$/imu.test(readmeText) ||
-      !readmeText.includes("Rabindranath Tagore (1861-1941)") ||
-      !readmeText.includes("348") || !readmeText.includes("46 (13 long-form, 33 short stories)") ||
-      !readmeText.includes("3,947,665") || !readmeText.includes("657,070") ||
-      !readmeText.includes("mean OCR confidence  | 83.8 / 100") ||
-      !readmeText.includes("in.ernet.dli.2015.455797") ||
-      !readmeText.includes("in.ernet.dli.2015.300327") ||
-      !readmeText.includes("conf_mean") || !readmeText.includes("char_start") ||
-      !readmeText.includes("char_end") || !readmeText.includes(">= 70.0") ||
-      !readmeText.includes("life + 60") ||
-      !readmeText.includes("Jogajog (1929)") ||
-      !readmeText.includes("Shesher Kabita (1929)") ||
-      !readmeText.includes("Dui Bon (1932)") ||
-      !readmeText.includes("Malancha (1934)") ||
-      !readmeText.includes("Char Adhyay (1934)") ||
-      !readmeText.includes("mid-century printed editions") ||
-      !readmeText.includes("Editorial matter")) {
-    fail(
-      "Pinned RabiChaya card no longer proves the reviewed CC0 declaration, Tagore identity, scan provenance, page-confidence schema, and five-work US-restoration exclusion.",
-      "RABICHAYA_CARD_UNVERIFIED"
-    );
+  if (typeof readmeText !== "string") {
+    fail("Pinned dataset README is not UTF-8 text.", "RABICHAYA_CARD_UNVERIFIED");
+  }
+  const checks = [
+    ["license_cc0_1_0", /^license:\s*cc0-1\.0\s*$/imu.test(readmeText)],
+    ["tagore_name_and_death_year", readmeText.includes("Rabindranath Tagore (1861-1941)")],
+    ["348_records", /\brecords\s*\|\s*348\b/iu.test(readmeText)],
+    ["46_works", readmeText.includes("46 (13 long-form, 33 short stories)")],
+    ["character_total", readmeText.includes("3,947,665")],
+    ["word_total", readmeText.includes("657,070")],
+    ["mean_ocr_confidence", /mean OCR confidence\s*\|\s*83\.8\s*\/\s*100/iu.test(readmeText)],
+    ["novel_archive_item", readmeText.includes("in.ernet.dli.2015.455797")],
+    ["stories_archive_item", readmeText.includes("in.ernet.dli.2015.300327")],
+    ["per_page_confidence_schema", readmeText.includes("conf_mean") && readmeText.includes("char_start") && readmeText.includes("char_end")],
+    ["page_confidence_threshold", />=\s*70\.0/u.test(readmeText)],
+    ["indian_term_life_plus_60", /life\s*\+\s*60/iu.test(readmeText)],
+    ["exclude_jogajog_1929", readmeText.includes("Jogajog (1929)")],
+    ["exclude_shesher_kabita_1929", readmeText.includes("Shesher Kabita (1929)")],
+    ["exclude_dui_bon_1932", readmeText.includes("Dui Bon (1932)")],
+    ["exclude_malancha_1934", readmeText.includes("Malancha (1934)")],
+    ["exclude_char_adhyay_1934", readmeText.includes("Char Adhyay (1934)")],
+    ["mid_century_scans_disclosed", readmeText.includes("mid-century printed editions")],
+    ["editorial_matter_excluded", readmeText.includes("Editorial matter")]
+  ];
+  const missing = checks.filter(([, passed]) => !passed).map(([name]) => name);
+  if (missing.length) {
+    fail("Pinned RabiChaya card is missing or changed reviewed evidence: " + missing.join(", "),
+      "RABICHAYA_CARD_UNVERIFIED");
   }
   const safeCatalogue = options.workCatalogue ?? SAFE_WORKS;
   const excludedCatalogue = options.excludedCatalogue ?? EXCLUDED_US_RESTORATION_RISK;
