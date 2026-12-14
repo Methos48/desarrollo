@@ -5,6 +5,12 @@
  * diversity.
  */
 export const RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE = 2;
+/**
+ * A source contributes to independent-work diversity only when at least 1,000
+ * code points survive the training/holdout split and remain in the training
+ * partition. Tiny snippets and near-empty documents cannot satisfy diversity.
+ */
+export const RUNTIME30_MINIMUM_TRAINING_CODE_POINTS_PER_SOURCE = 1_000;
 
 function fail(message, code = "TRAINING_SOURCE_DIVERSITY_INSUFFICIENT") {
   throw Object.assign(new Error(message), { code });
@@ -25,7 +31,8 @@ export function countRuntime30TrainingSourcesPerLanguage(sourceRows, languageTag
   for (const row of sourceRows) {
     if (!row || typeof row !== "object" ||
         typeof row.sourceId !== "string" || row.sourceId.trim().length === 0 ||
-        typeof row.languageBase !== "string" || !expected.has(row.languageBase)) {
+        typeof row.languageBase !== "string" || !expected.has(row.languageBase) ||
+        !Number.isSafeInteger(row.trainingCodePoints) || row.trainingCodePoints < 0) {
       fail("Training-source diversity encountered a missing source ID or unexpected base language.", "TRAINING_SOURCE_DIVERSITY_INVALID");
     }
     const sourceId = row.sourceId.trim();
@@ -34,7 +41,9 @@ export function countRuntime30TrainingSourcesPerLanguage(sourceRows, languageTag
       fail("A training source ID is assigned to more than one base language: " + sourceId, "TRAINING_SOURCE_DIVERSITY_INVALID");
     }
     sourceLanguage.set(sourceId, row.languageBase);
-    sourcesByLanguage.get(row.languageBase).add(sourceId);
+    if (row.trainingCodePoints >= RUNTIME30_MINIMUM_TRAINING_CODE_POINTS_PER_SOURCE) {
+      sourcesByLanguage.get(row.languageBase).add(sourceId);
+    }
   }
 
   return Object.freeze(Object.fromEntries(
@@ -64,7 +73,9 @@ export function assertRuntime30TrainingSourceCountsPerLanguage(
     fail(
       "A new checkpoint requires at least " +
       RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE +
-      " distinct non-holdout training works for every base language; insufficient coverage: " +
+      " distinct non-holdout training works for every base language, each contributing at least " +
+      RUNTIME30_MINIMUM_TRAINING_CODE_POINTS_PER_SOURCE +
+      " code points to the training partition; insufficient coverage: " +
       [
         ...missingOrInsufficient.map(tag => tag + "=" + String(trainingSourcesPerLanguage[tag] ?? "missing")),
         ...unexpected.map(tag => tag + "=unexpected")
