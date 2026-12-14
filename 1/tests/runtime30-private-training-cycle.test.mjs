@@ -941,8 +941,8 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
         comparisons:{
           correctTop1:summarise(makeMetricRows(0.01,"higher"),"higher"),
           correctTop3:summarise(makeMetricRows(0,"higher"),"higher"),
-          expectedLanguageScore:summarise(makeMetricRows(0,"higher",-4),"higher"),
-          expectedLanguageScoreGap:summarise(makeMetricRows(0,"higher",0.5),"higher")
+          expectedLanguageScore:summarise(makeMetricRows(0.01,"higher",-4),"higher"),
+          expectedLanguageScoreGap:summarise(makeMetricRows(0.01,"higher",0.5),"higher")
         }
       },
       neural:{
