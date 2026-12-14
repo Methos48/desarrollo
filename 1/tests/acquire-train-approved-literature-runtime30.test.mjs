@@ -1056,7 +1056,7 @@ test("Project Gutenberg Greek #34169 retries malformed mirrors but never relaxes
    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(invalidRightsHeader).buffer};
   }
  }),{code:"SOURCE_LICENSE_UNVERIFIED"});
- assert.equal(rightsCalls,4,"the validator must inspect every pinned copy, then keep SOURCE_LICENSE_UNVERIFIED fatal if none proves redistribution rights");
+ assert.equal(rightsCalls,6,"the validator must inspect all six pinned copies, then keep SOURCE_LICENSE_UNVERIFIED fatal if none proves redistribution rights");
 
  let accessCalls=0;
  await assert.rejects(()=>fetchRuntime30GutenbergSource(source,{enableOfficialRsyncFallback:false,
@@ -1169,7 +1169,7 @@ test("XMission Project Gutenberg mirror can serve the pinned legacy -8 text vari
   "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
   "",
   "Pinned XMission UTF-8 text fixture."
- ].join("\\n");
+ ].join("\n");
  const calls=[],events=[];
  const payload=await fetchRuntime30GutenbergSource(source,{
   enableOfficialRsyncFallback:false,
