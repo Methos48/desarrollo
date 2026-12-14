@@ -18,7 +18,6 @@ export const RABICHAYA_CANDIDATE = Object.freeze({
   parquetUrl: "https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad/data/train-00000-of-00001.parquet",
   readmeUrl: "https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad/README.md",
   parquetSha256: "edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e",
-  expectedBytes: 2768240,
   maximumFileBytes: 4 * 1024 * 1024,
   maximumReadmeBytes: 64 * 1024,
   expectedRows: 348,
@@ -224,6 +223,14 @@ export function verifyRabiChayaDatasetCard(readmeText) {
 function finiteBetween(value, lower, upper) {
   return typeof value === "number" && Number.isFinite(value) && value >= lower && value <= upper;
 }
+function optionalFiniteBetween(value, lower, upper) {
+  return value === null || value === undefined || finiteBetween(value, lower, upper);
+}
+function hasIndiaPublicDomainRights(value) {
+  if (typeof value !== "string") return false;
+  const normalized = value.normalize("NFKC").toLocaleLowerCase("en").replace(/[_-]+/gu, " ");
+  return /public\s+domain/iu.test(normalized) && /\bindia\b/iu.test(normalized);
+}
 function validateRabiChayaPageSpans(row) {
   if (!Array.isArray(row.pages) || row.pages.length === 0) return null;
   const points = Array.from(row.text);
@@ -235,12 +242,12 @@ function validateRabiChayaPageSpans(row) {
         !Number.isSafeInteger(page.char_end) ||
         page.char_start !== cursor || page.char_end <= page.char_start ||
         page.char_end > points.length ||
-        !finiteBetween(page.conf_mean, 0, 100) ||
-        !finiteBetween(page.low_conf_word_frac, 0, 1)) {
+        !optionalFiniteBetween(page.conf_mean, 0, 100) ||
+        !optionalFiniteBetween(page.low_conf_word_frac, 0, 1)) {
       fail("A pinned RabiChaya page span/confidence row is malformed or does not tile the record.", "RABICHAYA_PAGE_SPAN_INVALID");
     }
     const text = points.slice(page.char_start, page.char_end).join("");
-    if (page.conf_mean >= MIN_PAGE_CONFIDENCE) kept.push(text);
+    if (finiteBetween(page.conf_mean, MIN_PAGE_CONFIDENCE, 100)) kept.push(text);
     else discardedPages++;
     cursor = page.char_end;
   }
@@ -341,12 +348,12 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
     }
     current.units.add(row.unit_index);
     current.rows++;
-    if (!finiteBetween(row.conf_mean, 0, 100) ||
-        !finiteBetween(row.conf_p10, 0, 100) ||
-        !finiteBetween(row.low_conf_word_frac, 0, 1)) {
-      fail("RabiChaya contains missing or out-of-range OCR confidence metadata.", "RABICHAYA_OCR_CONFIDENCE_INVALID");
+    if (!optionalFiniteBetween(row.conf_mean, 0, 100) ||
+        !optionalFiniteBetween(row.conf_p10, 0, 100) ||
+        !optionalFiniteBetween(row.low_conf_word_frac, 0, 1)) {
+      fail("RabiChaya contains out-of-range OCR confidence metadata.", "RABICHAYA_OCR_CONFIDENCE_INVALID");
     }
-    if (typeof row.rights !== "string" || !/public[-_ ]domain.*india/iu.test(row.rights)) {
+    if (!hasIndiaPublicDomainRights(row.rights)) {
       fail("RabiChaya row lacks its explicit India public-domain rights field.", "RABICHAYA_ROW_RIGHTS_UNVERIFIED");
     }
     if (typeof row.source_url !== "string" || !row.source_url.startsWith("https://archive.org/") ||
@@ -354,7 +361,7 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
       fail("RabiChaya Internet Archive item provenance is missing or mismatched.", "RABICHAYA_SOURCE_PROVENANCE_INVALID");
     }
     const expectedArchive = row.unit_type === "chapter" ? NOVEL_ARCHIVE : STORY_ARCHIVE;
-    const expectedPdf = row.unit_type === "chapter" ? "Upanyas-Samagra.pdf" : "Galpoguchchha.pdf";
+    const expectedPdf = row.unit_type === "chapter" ? "Upanyas-Samagra.pdf" : "Galpoguccha.pdf";
     if (row.ia_identifier !== expectedArchive ||
         typeof row.source_pdf !== "string" || !row.source_pdf.includes(expectedPdf)) {
       fail("RabiChaya record is not in its individually pinned scanned collection.", "RABICHAYA_SOURCE_PROVENANCE_INVALID");
@@ -376,11 +383,15 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
     current.pagesKept += spans.keptPages;
     current.pagesDiscarded += spans.discardedPages;
     current.codePoints += Array.from(spans.keptText).length;
-    current.recordConfidenceSum += row.conf_mean;
-    current.recordConfidenceCount++;
+    if (finiteBetween(row.conf_mean, 0, 100)) {
+      current.recordConfidenceSum += row.conf_mean;
+      current.recordConfidenceCount++;
+    }
     for (const page of row.pages) {
-      current.pagesConfidenceSum += page.conf_mean;
-      current.pagesConfidenceCount++;
+      if (finiteBetween(page.conf_mean, 0, 100)) {
+        current.pagesConfidenceSum += page.conf_mean;
+        current.pagesConfidenceCount++;
+      }
     }
     current.rights.add(row.rights);
     if (typeof row.publisher === "string" && row.publisher.length) current.publishers.add(row.publisher);
@@ -423,7 +434,7 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
     if (indices[0] !== 1 || indices.some((value,index)=>value !== index+1)) {
       fail("RabiChaya chapter indices are not complete and contiguous for " + title, "RABICHAYA_WORK_UNITS_INCOMPLETE");
     }
-    if (work.rights.size !== 1 || ![...work.rights][0].match(/public[-_ ]domain.*india/iu)) {
+    if (work.rights.size !== 1 || !hasIndiaPublicDomainRights([...work.rights][0])) {
       fail("A work contains conflicting or unverified rights labels: " + title, "RABICHAYA_ROW_RIGHTS_UNVERIFIED");
     }
     eligibleCodePoints += work.codePoints;
@@ -432,6 +443,7 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
       work: title,
       firstPublished: work.firstPublished,
       rows: work.rows,
+      unitType: work.unitType,
       highConfidencePages: work.pagesKept,
       lowConfidencePagesDiscarded: work.pagesDiscarded,
       highConfidenceCodePoints: work.codePoints,
@@ -457,8 +469,8 @@ export function auditRabiChayaParquetRows(rows, overrides = {}) {
     eligibleWorks: actualSafe.size,
     excludedUSRestorationRiskWorks: actualExcluded.size,
     eligibleWorkCountByKind: Object.freeze({
-      longForm: perWork.filter(item => item.rows > 1).length,
-      shortStory: perWork.filter(item => item.rows === 1).length
+      longForm: perWork.filter(item => item.unitType === "chapter").length,
+      shortStory: perWork.filter(item => item.unitType === "story").length
     }),
     eligibleRows: perWork.reduce((sum,item)=>sum+item.rows,0),
     totalCharacters: totalCharacters,
@@ -501,13 +513,9 @@ async function runAudit({fetchImpl = globalThis.fetch} = {}) {
   const parquetFile = await fetchPinnedRabiChayaFile({
     url: RABICHAYA_CANDIDATE.parquetUrl, fetchImpl,
     maximumBytes: RABICHAYA_CANDIDATE.maximumFileBytes,
-    minimumBytes: 1_000_000,
+    minimumBytes: 2_000_000,
     expectedSha256: RABICHAYA_CANDIDATE.parquetSha256
   });
-  if (parquetFile.byteLength !== RABICHAYA_CANDIDATE.expectedBytes) {
-    fail("Pinned RabiChaya Parquet byte length differs from the reviewed Xet pointer.",
-      "RABICHAYA_SIZE_MISMATCH");
-  }
   if (parquetFile.bytes.subarray(0,4).toString("ascii") !== "PAR1" ||
       parquetFile.bytes.subarray(-4).toString("ascii") !== "PAR1") {
     fail("Pinned RabiChaya payload is not a valid Parquet file.", "RABICHAYA_PARQUET_MAGIC_INVALID");

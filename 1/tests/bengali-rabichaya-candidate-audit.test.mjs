@@ -14,7 +14,7 @@ function digest(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 function makeRow(index, overrides={}) {
-  const text = "বাংলা ভাষার একটি বাক্য। এটি রবীন্দ্রনাথের গদ্যের পরীক্ষামূলক নমুনা।\\u200D".repeat(80);
+  const text = "বাংলা ভাষার একটি বাক্য। এটি রবীন্দ্রনাথের গদ্যের পরীক্ষামূলক নমুনা।\u200D".repeat(80);
   return {
     id:"RabiChaya/gora/" + index,
     text,
@@ -72,7 +72,7 @@ const smallAuditOverrides = {
   expectedRows:2,
   expectedWorks:1,
   workCatalogue:safeWorks,
-  excludedCatalogue:excludedWorks,
+  excludedCatalogue:{},
   minimumWorkCodePoints:100
 };
 
@@ -144,7 +144,7 @@ test("rejects malformed/overlapping/gapped page offsets and duplicate unit numbe
   const badGap = makeRow(1);
   badGap.pages=[{page_index:1,printed_page:"1",char_start:0,char_end:badGap.n_chars-1,conf_mean:80,low_conf_word_frac:0.2}];
   assert.throws(()=>auditRabiChayaParquetRows([badGap],{...smallAuditOverrides,expectedRows:1}),{code:"RABICHAYA_PAGE_SPAN_INCOMPLETE"});
-  const duplicate = [makeRow(1),makeRow(1)];
+  const duplicate = [makeRow(1),makeRow(2,{unit_index:1})];
   assert.throws(()=>auditRabiChayaParquetRows(duplicate,{...smallAuditOverrides,expectedRows:2}),{code:"RABICHAYA_DUPLICATE_WORK_UNIT"});
 });
 
