@@ -754,14 +754,14 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
       beforeCrossSourceFeatureCoverage:0.1,afterCrossSourceFeatureCoverage:0.1
     }))
   }));
-  const makeMetric=(delta=0, direction="higher")=>{
+  const makeMetric=(delta=0, direction="higher", baseline=0.2)=>{
     const perLanguage=tags.map(languageTag=>({
-      languageTag,before:0.2,after:0.2+delta,delta,
+      languageTag,before:baseline,after:baseline+delta,delta,
       trend:delta===0?"unchanged":direction==="higher"?"improved":"degraded"
     }));
     return {
       metricKey:"coverage",direction,languagesCompared:30,
-      meanBefore:0.2,meanAfter:0.2+delta,meanDelta:delta,
+      meanBefore:baseline,meanAfter:baseline+delta,meanDelta:delta,
       improvedLanguages:delta>0?30:0,degradedLanguages:delta<0?30:0,
       unchangedLanguages:delta===0?30:0,perLanguage
     };
@@ -775,14 +775,14 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
     independentSourceCount:30,trainingSourceOverlapCount:0,layerCount:9,
     independentSourcesPerLanguage:sourceRows,
     comparisons:{
-      independentFeatureCoverage:makeMetric(0),
-      independentCrossSourceFeatureCoverage:makeMetric(0)
+      independentFeatureCoverage:makeMetric(0,"higher",0.2),
+      independentCrossSourceFeatureCoverage:makeMetric(0,"higher",0.1)
     },
     goldValidation:false,humanReviewed:false,correctnessAccuracy:null,
     correctInterpretationAccuracy:null
   };
-  const makeMetricRows=(delta,direction)=>tags.map(languageTag=>({
-    languageTag,before:direction==="lower"?2:0.2,after:(direction==="lower"?2:0.2)+delta,delta
+  const makeMetricRows=(delta,direction,baseline=direction==="lower"?2:0.2)=>tags.map(languageTag=>({
+    languageTag,before:baseline,after:baseline+delta,delta
   }));
   const summarise=(rows,direction)=>{
     const improved=rows.filter(row=>direction==="higher"?row.delta>0:row.delta<0).length;
@@ -840,6 +840,6 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
     "per-language aggregates must reconcile with the nine independently measured layers");
   const regressed=structuredClone(training);
   regressed.prePostHoldoutEvaluation.specialist.comparisons.independentCrossSourceFeatureCoverage=
-    summarise(makeMetricRows(-0.01,"higher"),"higher");
+    summarise(makeMetricRows(-0.01,"higher",0.1),"higher");
   assert.throws(()=>assertRuntime30PrePostNonRegression(regressed,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
 });
