@@ -194,6 +194,10 @@ export function renderRuntime30TrainingSummary(result) {
   const declaredAccepted = Array.isArray(result.learningAcceptanceSummary?.acceptedLanguageTags)
     ? [...new Set(result.learningAcceptanceSummary.acceptedLanguageTags)].sort()
     : [];
+  if (declaredAccepted.length > 0 &&
+      result.learningAcceptanceSummary?.evaluationScope !== "independent-complete-source-pre-post-holdout") {
+    throw new Error("El progreso aceptado requiere evaluación pre/post independiente sobre obras completas reservadas.");
+  }
   const evidenceAccepted = [...acceptedLanguages].sort();
   if (JSON.stringify(declaredAccepted) !== JSON.stringify(evidenceAccepted)) {
     throw new Error("El resumen de aceptación no coincide con los deltas numéricos y las métricas independientes por idioma.");
