@@ -245,7 +245,6 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
           apiKeyRequiredForDownload: true,
           userTermsAcceptanceRequired: true,
           termsAcceptedByThisDiscovery: false,
-          paidAccessStatus: "free-verified",
         },
         requiredReviewBeforeTraining: [
           "review dataset-specific restrictions, forbidden usage and additional conditions",
