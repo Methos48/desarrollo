@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 187-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 193-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -26,7 +26,7 @@ const SORANOHA_WORKS = new Map([
   ["soranoha-ja-056041_000064",Object.freeze({slug:"056041_000064",title:"たけくらべ",author:"樋口 一葉",authorDeathYear:1896,firstPublicationYear:1895,blobSha256:"ba1be332fa5e660551e6f3e496e5f554c551fa3f0e9eb63ced29d0e35ba79d39",blobBytes:86053})],
   ["soranoha-ja-056042_000064",Object.freeze({slug:"056042_000064",title:"にごりえ",author:"樋口 一葉",authorDeathYear:1896,firstPublicationYear:1895,blobSha256:"452b88f5b43290f9514a7c7d8ee9bdb119abbb095da362bfe6b2e4dd76e359c1",blobBytes:60420})],
   ["soranoha-ja-000069_000879",Object.freeze({slug:"000069_000879",title:"河童",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1927,blobSha256:"52a19a09a61c850112ffbcfdabfa584ea83141b6aa62d4530dba79a8be578681",blobBytes:112774})],
-  ["soranoha-ja-000031_000879",Object.freeze({slug:"000031_000879",title:"偸盗",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1917,blobSha256:"5202409b68718764fe02c4fb5dc4cc9e5fda44d81adef28c30052fb1be3fdcce",blobBytes:147324})],
+  ["soranoha-ja-000031_000879",Object.freeze({slug:"000031_000879",title:"偸盗",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1917,blobSha256:"5202409b68719364fe02c4fb5dc4cc9e5fda44d81adef28c30052fb1be3fdcce",blobBytes:147324})],
   ["soranoha-ja-045224_000129",Object.freeze({slug:"045224_000129",title:"雁",author:"森 鴎外",authorDeathYear:1922,firstPublicationYear:1911,blobSha256:"5f641be8d6b5cd27cb42cd3e9c60c3e17247ec9f5f601cde362a8afc9483b0b1",blobBytes:221702})],
   ["soranoha-ja-043537_000305",Object.freeze({slug:"043537_000305",title:"病牀六尺",author:"正岡 子規",authorDeathYear:1902,firstPublicationYear:1902,blobSha256:"6147b5439d7da410d1e9c3acd89860a0c6007f6b81380e325262aa5f8937d916",blobBytes:263875})],
   ["soranoha-ja-004565_000050",Object.freeze({slug:"004565_000050",title:"日本橋",author:"泉 鏡花",authorDeathYear:1939,firstPublicationYear:1914,blobSha256:"404d1d5fd445203715af94ffa7cd65b9df3ea06859eff72934a9d96c933b6566",blobBytes:268133})],
@@ -130,6 +130,36 @@ const GUTENBERG = new Map([
     ebookId:2000,title:"Don Quijote",author:"Miguel de Cervantes Saavedra",
     expectedLanguage:"Spanish",authorDeathYear:1616,
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1687-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-la-regenta-17073", {
+    ebookId:17073,title:"La Regenta",author:"Leopoldo Alas",
+    expectedLanguage:"Spanish",authorDeathYear:1901,releaseDate:"2005-11-16",lastUpdateDate:"2020-12-12",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1972-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-el-abuelo-66488", {
+    ebookId:66488,title:"El abuelo (Novela en cinco jornadas)",author:"Benito Pérez Galdós",
+    expectedLanguage:"Spanish",authorDeathYear:1920,releaseDate:"2021-10-07",lastUpdateDate:"2024-10-18",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1991-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-niebla-49836", {
+    ebookId:49836,title:"Niebla (Nivola)",author:"Miguel de Unamuno",
+    expectedLanguage:"Spanish",authorDeathYear:1936,releaseDate:"2015-08-31",lastUpdateDate:"2024-10-24",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2007-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-azul-52894", {
+    ebookId:52894,title:"Azul...",author:"Rubén Darío",
+    expectedLanguage:"Spanish",authorDeathYear:1916,releaseDate:"2016-08-25",lastUpdateDate:"2024-10-23",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1987-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-fortunata-jacinta-17013", {
+    ebookId:17013,title:"Fortunata y Jacinta: dos historias de casadas",author:"Benito Pérez Galdós",
+    expectedLanguage:"Spanish",authorDeathYear:1920,releaseDate:"2005-11-05",lastUpdateDate:"2020-12-12",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1991-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-es-tradiciones-peruanas-21282", {
+    ebookId:21282,title:"Tradiciones peruanas",author:"Ricardo Palma",
+    expectedLanguage:"Spanish",authorDeathYear:1919,releaseDate:"2007-05-04",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1990-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-pt-papeis-avulsos-57001", {
     ebookId:57001,title:"Papeis Avulsos",author:"Machado de Assis",
@@ -376,10 +406,10 @@ function rejectSource(sourceId, code, message) {
   throw error;
 }
 
-/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 187 owner-authorized source IDs. */
+/** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 193 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 187-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 193-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -389,7 +419,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 187 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 193 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

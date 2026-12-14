@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 187 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 193 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 187);
+  assert.equal(report.sourceCount, 193);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.es, 14);
   assert.equal(report.perLanguage.cs, 6);
   assert.equal(report.perLanguage.ro, 4);
   assert.equal(report.perLanguage.tr, 7);
@@ -29,7 +30,7 @@ test("the closed owner allowlist has exactly 187 item-level authorized sources a
   assert.deepEqual(types, {
     "cc0-repository-file": 106,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 32,
+    "project-gutenberg": 38,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 12
@@ -65,6 +66,12 @@ test("the thirty-two authorized Project Gutenberg works remain individually pinn
     "project-gutenberg-da-hans-raaskov-41956",
     "project-gutenberg-fr-voyage-centre-terre-4791",
     "project-gutenberg-es-don-quijote-2000",
+    "project-gutenberg-es-la-regenta-17073",
+    "project-gutenberg-es-el-abuelo-66488",
+    "project-gutenberg-es-niebla-49836",
+    "project-gutenberg-es-azul-52894",
+    "project-gutenberg-es-fortunata-jacinta-17013",
+    "project-gutenberg-es-tradiciones-peruanas-21282",
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-it-divina-commedia-1012",
     "project-gutenberg-nl-specialiteiten-10664",
@@ -108,7 +115,7 @@ test("the thirty-two authorized Project Gutenberg works remain individually pinn
   }
   const expanded = registry.sources.filter(source =>
     source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 32);
+  assert.equal(expanded.length, 38);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
@@ -168,7 +175,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("187-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("193-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
