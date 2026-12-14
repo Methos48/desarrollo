@@ -1161,7 +1161,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    .filter(value=>typeof value==="string"&&/^[a-f0-9]{64}$/iu.test(value))
    .map(value=>value.toLowerCase())
  );
- if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-170"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==170)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
+ if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==175)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
  const sourceIds=ownerRegistry.sources.map(source=>source.sourceId);
  const sourceLanguages=ownerRegistry.sources.map(source=>source.languageBase);
  const allowedSources=new Map(ownerRegistry.sources.map(source=>[source.sourceId,source]));
@@ -3129,7 +3129,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
-  registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-12-170",
+  registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175",
   acquisitionExecuted:true,
   trainingPipelineExecuted:true,
   trainingExecuted,

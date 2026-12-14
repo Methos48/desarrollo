@@ -826,9 +826,11 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
  if(!start||start.index>40000)fail("Project Gutenberg start marker is missing from the bounded metadata header.","SOURCE_FORMAT_INVALID");
  const header=text.slice(0,start.index);
  const field=name=>new RegExp("^"+name+":[ \\t]*(.+)$","imu").exec(header)?.[1]?.trim()??"";
- const authorMatch=/^Author:[ \t]*(.+(?:\r?\n[ \t]+[^\r\n]+)*)/imu.exec(header);
+ const creatorField=source.creatorMetadataField??"Author";
+ if(!["Author","Compiler"].includes(creatorField))fail("Unsupported Project Gutenberg creator metadata field.","SOURCE_METADATA_MISMATCH");
+ const creatorMatch=new RegExp("^"+creatorField+":[ \\t]*(.+(?:\\r?\\n[ \\t]+[^\\r\\n]+)*)","imu").exec(header);
  const title=field("Title");
- const author=(authorMatch?.[1]??"").replace(/\r?\n[ \t]+/gu," ").trim();
+ const author=(creatorMatch?.[1]??"").replace(/\r?\n[ \t]+/gu," ").trim();
  const language=field("Language");
  const ebookNumber=/\[eBook\s*#(\d+)\]/iu.exec(header)?.[1]??"";
  const normalize=value=>String(value).normalize("NFC").replace(/\s+/gu," ").trim().toLocaleLowerCase("und");
@@ -836,7 +838,7 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
     !authorIdentityMatches(author,source.author)||
     normalize(language)!==normalize(source.expectedLanguage)||
     Number(ebookNumber)!==source.ebookId){
-  fail("Mirrored Project Gutenberg text header does not match the exact authorized title, author, language and ebook ID.","SOURCE_METADATA_MISMATCH");
+  fail("Mirrored Project Gutenberg text header does not match the exact authorized title, creator field, language and ebook ID.","SOURCE_METADATA_MISMATCH");
  }
  if(!/This eBook is for the use of anyone anywhere in the United States/iu.test(header)||
     !/Project Gutenberg License/iu.test(header)){
@@ -1553,7 +1555,7 @@ async function acquireGutenbergInSequence(source,deps){
   acquiredAtUtc:new Date().toISOString(),ocr:null
  };
 }
-// RUNTIME30-FULL-RETRAIN-120K: rebuild the full 30-language model against the audited 170-source allowlist after MCM per-story provenance is validated.
+// RUNTIME30-FULL-RETRAIN-120K: rebuild the full 30-language model against the audited 175-source allowlist after MCM per-story provenance is validated.
 export function verifyRuntime30IndonesianRightsEvidence(source,rightsText,authorText,lawText,options={}){
   assertApprovedTestValidationSource(source);
   if(source?.sourceType!=="commons-public-domain-scan"||source?.rightsJurisdiction!=="Indonesia"||
@@ -1851,7 +1853,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-12-170"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 170 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==170)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 175 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==175)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);

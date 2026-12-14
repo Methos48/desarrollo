@@ -5,13 +5,13 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 170 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 175 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 170);
+  assert.equal(report.sourceCount, 175);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.cs, 6);
@@ -21,14 +21,15 @@ test("the closed owner allowlist has exactly 170 item-level authorized sources a
   assert.equal(report.perLanguage.uk, 5);
   assert.equal(report.perLanguage.da, 6);
   assert.equal(report.perLanguage.el, 6);
-  assert.equal(report.perLanguage.no, 4);
+  assert.equal(report.perLanguage.no, 7);
+  assert.equal(report.perLanguage.he, 6);
   assert.equal(report.perLanguage.zh, 12);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
   assert.deepEqual(types, {
     "cc0-repository-file": 106,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 27,
+    "project-gutenberg": 32,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3
   });
@@ -52,7 +53,7 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
 
 });
 
-test("the twenty-seven authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
+test("the thirty-two authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
     "project-gutenberg-ro-nuvele-64597",
@@ -81,6 +82,11 @@ test("the twenty-seven authorized Project Gutenberg works remain individually pi
     "project-gutenberg-sv-forvillelser-21862",
     "project-gutenberg-zh-zhao-hua-xi-shi-25271",
     "project-gutenberg-zh-xia-pian-qi-wen-27768",
+    "project-gutenberg-he-bet-nekhot-ha-alakhot-43740",
+    "project-gutenberg-he-hazofe-lebeit-israel-45252",
+    "project-gutenberg-no-vildanden-13041",
+    "project-gutenberg-no-styggen-34183",
+    "project-gutenberg-no-markens-grode-43724",
     "project-gutenberg-zh-yu-li-hun-25521"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
@@ -101,14 +107,14 @@ test("the twenty-seven authorized Project Gutenberg works remain individually pi
   }
   const expanded = registry.sources.filter(source =>
     source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 27);
+  assert.equal(expanded.length, 32);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
     assert.equal(source.additionalRightsEvidence.article, source.authorDeathYears?.length > 1 ? 42 : 41);
     assert.equal(source.additionalRightsEvidence.termYears, 70);
     assert.equal(source.additionalRightsEvidence.proofUrl, "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
-    assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${source.authorDeathYear+71}-01-01`);
+    assert.equal(source.additionalRightsEvidence.publicDomainFrom, `${(source.creatorDeathYear??source.authorDeathYear)+71}-01-01`);
     assert.ok(Date.parse(source.additionalRightsEvidence.publicDomainFrom+"T00:00:00.000Z") < Date.UTC(2026,0,1));
     if (source.releaseDate !== undefined) assert.match(source.releaseDate, /^\d{4}-\d{2}-\d{2}$/u);
   }
@@ -161,7 +167,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("170-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("175-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

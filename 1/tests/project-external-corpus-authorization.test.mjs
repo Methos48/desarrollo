@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 170-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the exact 175-item CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -89,7 +89,7 @@ test("external model/profile training and generic corpus operations fail closed"
 test("every authorized Project Gutenberg work carries item-specific Brazil public-domain evidence",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const books=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(books.length,27);
+ assert.equal(books.length,32);
  for(const source of books){
   const evidence=source.additionalRightsEvidence;
   assert.ok(evidence,source.sourceId);
@@ -97,7 +97,7 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
   assert.equal(evidence.law,"Lei 9.610/1998",source.sourceId);
   assert.equal(evidence.article,source.authorDeathYears?.length>1?42:41,source.sourceId);
   assert.equal(evidence.termYears,70,source.sourceId);
-  assert.equal(evidence.publicDomainFrom,source.authorDeathYear+71+"-01-01",source.sourceId);
+  assert.equal(evidence.publicDomainFrom,(source.creatorDeathYear??source.authorDeathYear)+71+"-01-01",source.sourceId);
   assert.equal(evidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",source.sourceId);
  }
 });
@@ -134,7 +134,7 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
  assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
-test("the closed training registry contains only the exact 170 owner-authorized sources", async () => {
+test("the closed training registry contains only the exact 175 owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
   assert.equal(registry.policyId, EXTERNAL_CORPUS_POLICY_ID);
@@ -149,11 +149,11 @@ test("the closed training registry contains only the exact 170 owner-authorized 
   assert.equal(registry.rawTextCommittedAllowed, false);
   assert.equal(registry.runtimeValidationAllowed, true);
   assert.deepEqual([...new Set(registry.sources.map(item => item.languageBase))].sort(), [...expected].sort());
-  assert.equal(registry.sources.length, 170);
+  assert.equal(registry.sources.length, 175);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 106);
-  assert.equal(types["project-gutenberg"], 27);
+  assert.equal(types["project-gutenberg"], 32);
   assert.equal(types["commons-public-domain-scan"], 3);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
@@ -242,4 +242,16 @@ test("the five Turkish MCM literary stories have independent pinned publication 
  assert.throws(()=>assertApprovedTestValidationSource({...source,firstPublicationDate:"1925-01-01"}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>assertApprovedTestValidationSource({...source,publicationProofUrl:"https://example.invalid/proof"}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>assertApprovedTestValidationSource({...source,segmentTitle:"a different story"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+test("Hebrew Project Gutenberg compiler role is explicit and not relabeled as an author",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-he-bet-nekhot-ha-alakhot-43740");
+ assert.ok(source);
+ assert.equal(source.creatorMetadataField,"Compiler");
+ assert.equal(source.creatorDeathYear,1905);
+ assert.equal(source.authorDeathYear,undefined);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ assert.throws(()=>assertApprovedTestValidationSource({...source,creatorMetadataField:"Author"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,creatorMetadataField:"Translator"}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });

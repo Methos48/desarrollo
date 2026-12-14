@@ -195,3 +195,21 @@ Fichas oficiales de derechos y metadatos: [朝花夕拾, eBook 25271](https://ww
 
 El registro y snapshot pasan de **167 a 170 source IDs**; Project Gutenberg pasa de **24 a 27**; las fuentes de chino pasan de **9 a 12**. Los tres nuevos IDs corresponden a autores distintos. La inclusión en la allowlist no acredita adquisición, calidad del texto ni aprendizaje; esos resultados se contabilizarán solo después de superar las comprobaciones de versión, integridad, partición, entrenamiento y holdout.
 
+
+## 2026-12-14 — Hebrew and Norwegian Project Gutenberg expansion (175 sources)
+
+The canonical allowlist is expanded from 170 to **175 individually authorized source IDs**. Five whole works were added after checking the official Project Gutenberg item records and exact plain-text headers, then applying the Brazilian life-plus-70 term in Lei 9.610/1998, Article 41:
+
+| Language | Source ID | Work / creator metadata | Public domain in Brazil from |
+|---|---|---|---|
+| Hebrew | `project-gutenberg-he-bet-nekhot-ha-alakhot-43740` | *בית נכות ההלכות* — Chaim M. Horowitz (**Compiler**, not Author; died 1905) | 1976-01-01 |
+| Hebrew | `project-gutenberg-he-hazofe-lebeit-israel-45252` | *הצופה לבית ישראל* — Isaac Erter (died 1851) | 1922-01-01 |
+| Norwegian | `project-gutenberg-no-vildanden-13041` | *Vildanden* — Henrik Ibsen (died 1906) | 1977-01-01 |
+| Norwegian | `project-gutenberg-no-styggen-34183` | *S/S \"Styggen\"* — Burchard Jessen (died 1925) | 1996-01-01 |
+| Norwegian | `project-gutenberg-no-markens-grode-43724` | *Markens grøde, Første del* — Knut Hamsun (died 1952) | 2023-01-01 |
+
+The policy and text-header validator now support the explicitly declared `Compiler:` metadata field. It does not silently relabel the compiler as an author: the allowlist binds the creator role, name and death year, and a regression test rejects an `Author:` substitution or unsupported role. The other four sources require the exact `Author:` field.
+
+Official item records and plain-text headers: [43740](https://www.gutenberg.org/ebooks/43740), [45252](https://www.gutenberg.org/ebooks/45252), [13041](https://www.gutenberg.org/ebooks/13041), [34183](https://www.gutenberg.org/ebooks/34183), [43724](https://www.gutenberg.org/ebooks/43724). Brazil term evidence: [Lei 9.610/1998, Article 41](https://www.planalto.gov.br/ccivil_03/leis/l9610.htm).
+
+The allowlist now has 175 sources across all 30 base languages; Hebrew increases from 4 to 6 and Norwegian from 4 to 7. This is authorization only: it is not evidence that these texts have been acquired, trained on, or produced measurable learning. The subsequent training workflow must report hashes, train/holdout partitioning, per-engine parameter deltas and independent per-language pre/post metrics before any gains are accepted.

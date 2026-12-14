@@ -2904,3 +2904,11 @@ Fuentes primarias:
 - https://www.gutenberg.org/ebooks/50112
 - https://www.gutenberg.org/ebooks/21862
 - https://www.planalto.gov.br/ccivil_03/leis/l9610.htm
+
+## 2026-12-14 — expansión verificada de hebreo y noruego
+
+- Se amplía el allowlist cerrado de 170 a **175 obras/IDs de fuente** con dos obras hebreas y tres noruegas de Project Gutenberg.
+- Hebreo pasa de 4 a 6 fuentes; noruego de 4 a 7. Los otros 28 idiomas mantienen su inventario.
+- Se comprueban los encabezados exactos, idioma, título, creador, ID de eBook, ficha de derechos y plazo brasileño de vida más 70 años.
+- La obra hebrea de Chaim M. Horowitz declara `Compiler`, no `Author`. El validador acepta ese rol solo cuando la ficha y el registro fijan explícitamente `creatorMetadataField: Compiler` y `creatorDeathYear: 1905`; la sustitución por `Author` se rechaza.
+- La autorización no se contabiliza como adquisición ni aprendizaje. El siguiente workflow debe descargar, verificar integridad, separar train/holdout, entrenar y acreditar deltas y métricas antes/después.
