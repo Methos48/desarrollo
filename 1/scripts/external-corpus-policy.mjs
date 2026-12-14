@@ -176,6 +176,41 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1993-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/32796/pg32796.txt"
   }],
+  ["project-gutenberg-he-bet-nekhot-ha-alakhot-43740", {
+    ebookId:43740,title:"בית נכות ההלכות",author:"Chaim M. Horowitz",
+    expectedLanguage:"Hebrew",creatorMetadataField:"Compiler",creatorDeathYear:1905,
+    releaseDate:"2013-09-16",lastUpdateDate:"2024-10-23",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1976-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/43740/pg43740.txt"
+  }],
+  ["project-gutenberg-he-hazofe-lebeit-israel-45252", {
+    ebookId:45252,title:"הצופה לבית ישראל",author:"Isaac Erter",
+    expectedLanguage:"Hebrew",authorDeathYear:1851,
+    releaseDate:"2014-03-28",lastUpdateDate:"2024-10-24",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1922-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/45252/pg45252.txt"
+  }],
+  ["project-gutenberg-no-vildanden-13041", {
+    ebookId:13041,title:"Vildanden",author:"Henrik Ibsen",
+    expectedLanguage:"Norwegian",authorDeathYear:1906,
+    releaseDate:"2004-07-28",lastUpdateDate:"2024-10-28",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1977-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/13041/pg13041.txt"
+  }],
+  ["project-gutenberg-no-styggen-34183", {
+    ebookId:34183,title:"S/S \"Styggen\"",author:"Burchard Jessen",
+    expectedLanguage:"Norwegian",authorDeathYear:1925,
+    releaseDate:"2010-10-31",lastUpdateDate:"2021-01-07",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1996-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/34183/pg34183.txt"
+  }],
+  ["project-gutenberg-no-markens-grode-43724", {
+    ebookId:43724,title:"Markens grøde, Første del",author:"Knut Hamsun",
+    expectedLanguage:"Norwegian",authorDeathYear:1952,
+    releaseDate:"2013-09-14",lastUpdateDate:"2024-10-23",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2023-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/43724/pg43724.txt"
+  }],
   ["project-gutenberg-no-sult-30027", {
     ebookId:30027,title:"Sult",author:"Knut Hamsun",
     expectedLanguage:"Norwegian",authorDeathYear:1952,
@@ -435,11 +470,21 @@ export function assertApprovedTestValidationSource(source) {
       ? observedAuthorDeathYears === undefined
       : Array.isArray(observedAuthorDeathYears) &&
         JSON.stringify(observedAuthorDeathYears) === JSON.stringify(expectedAuthorDeathYears);
+    const expectedCreatorMetadataField = approved?.creatorMetadataField ?? "Author";
+    const observedCreatorMetadataField = source.creatorMetadataField ?? "Author";
+    const expectedCreatorDeathYear = approved?.creatorDeathYear ?? approved?.authorDeathYear;
+    const observedCreatorDeathYear = source.creatorDeathYear ?? source.authorDeathYear;
+    const creatorMetadataMatches =
+      expectedCreatorMetadataField === observedCreatorMetadataField &&
+      expectedCreatorDeathYear === observedCreatorDeathYear &&
+      (expectedCreatorMetadataField !== "Compiler" ||
+        (source.authorDeathYear === undefined && Number.isInteger(source.creatorDeathYear)));
     if (!approved || source.ebookId !== approved.ebookId ||
         source.title !== approved.title || source.author !== approved.author ||
         source.expectedLanguage !== approved.expectedLanguage ||
         (source.authorshipType ?? null) !== (approved.authorshipType ?? null) ||
         source.authorDeathYear !== approved.authorDeathYear ||
+        !creatorMetadataMatches ||
         source.workLicense !== "Public domain in the USA" ||
         source.rightsJurisdiction !== "United States" ||
         source.sourceUrl !== expectedUrl ||
