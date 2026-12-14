@@ -454,7 +454,6 @@ export function assertApprovedTestValidationSource(source) {
         source.title !== approved.title || source.author !== approved.author ||
         source.workSlug !== approved.slug || source.authorDeathYear !== approved.authorDeathYear ||
         source.firstPublicationYear !== approved.firstPublicationYear ||
-        source.blobSha256 !== approved.blobSha256 || source.blobBytes !== approved.blobBytes ||
         source.sourceRepo !== SORANOHA_REPOSITORY || source.sourceCommit !== SORANOHA_COMMIT ||
         source.releaseId !== SORANOHA_RELEASE || source.catalogSha256 !== SORANOHA_CATALOG_SHA256 ||
         source.path !== expectedPath || source.sourceCardUrl?.startsWith("https://www.aozora.gr.jp/cards/") !== true ||

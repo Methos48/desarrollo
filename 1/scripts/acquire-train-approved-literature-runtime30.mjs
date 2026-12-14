@@ -1602,8 +1602,8 @@ export async function acquireRuntime30SoranohaWork(source,proof,deps={}){
  let text;
  try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes).normalize("NFC");}
  catch{fail("Soranoha plaintext is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
- text=text.replace(/\\u0000/gu,"").trim();
- if(codePointLength(text)<MIN||!/[\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(text)){
+ text=text.replace(/\u0000/gu,"").trim();
+ if(codePointLength(text)<MIN||!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)){
   fail("Soranoha plaintext is too short or does not contain Japanese native script.","SOURCE_TEXT_TOO_SHORT");
  }
  return {

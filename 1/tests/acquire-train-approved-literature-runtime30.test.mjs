@@ -2691,7 +2691,7 @@ test("Soranoha acquisition admits only hash-pinned, single-author public-domain 
  assert.equal(result.acquisitionRoute,"soranoha-pinned-content-addressed-plaintext");
  assert.equal(result.sourceBlobSha256,blobSha256);
  assert.equal(result.textSha256,createHash("sha256").update(result.text,"utf8").digest("hex"));
- assert.equal(result.text,bytes.toString?.()??new TextDecoder().decode(bytes));
+ assert.equal(result.text,new TextDecoder().decode(bytes).normalize("NFC"));
 });
 
 test("Soranoha acquisition rejects CC-BY text even when its release uses CC0 encoding",async()=>{
