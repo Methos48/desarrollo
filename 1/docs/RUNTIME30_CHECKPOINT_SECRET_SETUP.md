@@ -1,10 +1,10 @@
 # RUNTIME-30: configuración de checkpoints privados
 
-El ciclo de entrenamiento exige tres secretos de GitHub Actions. No guardes sus valores en el repositorio, issues, logs ni conversaciones.
+El ciclo privado exige **dos secretos obligatorios** de GitHub Actions: `RUNTIME30_CHECKPOINT_STORE_URL` y `RUNTIME30_CHECKPOINT_STORE_TOKEN`. `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` es opcional: si no se configura, el código deriva una clave AES-256 estable mediante HKDF-SHA256 a partir del token. No guardes valores de secretos en el repositorio, issues, logs ni conversaciones.
 
-## 1. Clave de cifrado (obligatoria)
+## 1. Clave de cifrado (opcional)
 
-`RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` debe ser Base64 canónico de exactamente 32 bytes aleatorios (AES-256). Una contraseña, frase, UUID, token de GitHub o texto de 32 caracteres NO sirve.
+`RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` puede configurarse como Base64 canónico de exactamente 32 bytes aleatorios (AES-256). Si se omite, `readPrivateStoreConfig` deriva la clave con HKDF-SHA256 desde `RUNTIME30_CHECKPOINT_STORE_TOKEN`; no se necesita un tercer secreto. Una contraseña, frase, UUID o texto arbitrario no es una clave válida.
 
 En PowerShell de Windows, genera una clave criptográficamente aleatoria y cópiala directamente al portapapeles:
 
@@ -14,11 +14,11 @@ Set-Clipboard -Value $key
 $key.Length
 ```
 
-El resultado debe tener 44 caracteres y terminar en `=`. No publiques ni compartas el valor generado. En GitHub, abre **Methos48/desarrollo → Settings → Secrets and variables → Actions** y crea o reemplaza el secreto `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` pegando el valor del portapapeles.
+Si decides usar una clave explícita, el resultado debe tener 44 caracteres y terminar en `=`. No publiques ni compartas el valor generado. En GitHub, abre **Methos48/desarrollo → Settings → Secrets and variables → Actions** y crea o reemplaza el secreto `RUNTIME30_CHECKPOINT_ENCRYPTION_KEY` pegando el valor del portapapeles.
 
 Si ya existe un secreto con ese nombre, reemplaza su valor; no crees otro nombre.
 
-## 2. Repositorio privado de checkpoints
+## 2. Repositorio privado de checkpoints (obligatorio)
 
 `RUNTIME30_CHECKPOINT_STORE_URL` debe apuntar a un archivo en el repositorio separado `Methos48/runtime30-private-checkpoints`, por ejemplo:
 
@@ -28,13 +28,13 @@ https://api.github.com/repos/Methos48/runtime30-private-checkpoints/contents/run
 
 Confirma que el repositorio está configurado como **Private**. El ciclo comprueba esa privacidad antes de transferir cualquier checkpoint y rechaza el repositorio público del proyecto.
 
-## 3. Token de acceso
+## 3. Token de acceso (obligatorio)
 
 `RUNTIME30_CHECKPOINT_STORE_TOKEN` debe ser un token con acceso al repositorio privado de checkpoints y permiso **Contents: Read and write**. Limita su acceso a ese repositorio; no uses un token amplio si puedes evitarlo.
 
 ## 4. Validación y entrenamiento
 
-El workflow ejecuta primero `node scripts/preflight-runtime30-private-training.mjs`. Esta comprobación valida el formato de la clave, el endpoint, los secretos requeridos y el registro exacto de corpus autorizado, sin descargar textos ni comenzar entrenamiento.
+El preflight `node scripts/preflight-runtime30-private-training.mjs` valida el endpoint, el token, la clave explícita si existe y el registro exacto de corpus autorizado, sin descargar textos ni comenzar entrenamiento. Con la clave omitida, el token debe mantenerse sin cambios entre ciclos: rotarlo cambia la clave derivada y hace ilegibles los checkpoints cifrados existentes.
 
 Después del preflight, el workflow compila, ejecuta regresiones, adquiere únicamente las fuentes permitidas CC0 1.0/dominio público verificable, entrena y solo acepta la persistencia tras cifrado AES-256-GCM y recuperación verificada.
 
