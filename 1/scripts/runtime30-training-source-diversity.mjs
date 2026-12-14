@@ -56,6 +56,12 @@ export function countRuntime30TrainingSourcesPerLanguage(sourceRows, languageTag
   ));
 }
 
+/**
+ * Hard pre-SGD gate for incremental and full-corpus rebuilds alike. A language
+ * that lacks two independently identified works above the text threshold is
+ * rejected before any engine changes; the remedy is more authorized source
+ * material, never lowering the diversity requirement.
+ */
 export function assertRuntime30TrainingSourceCountsPerLanguage(
   trainingSourcesPerLanguage,
   languageTags
