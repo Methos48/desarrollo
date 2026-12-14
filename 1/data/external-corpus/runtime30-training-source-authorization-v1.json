@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-14-175",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-14-187",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175",
-  "sourceRegistryBaselineCommit": "28a1f4e082cbd5a3a7227ede18f8c71b31491472",
-  "authorizedSourceCount": 175,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-14-187",
+  "sourceRegistryBaselineCommit": "e113fef6a732008e10c510a2d22f11e8e894cc34",
+  "authorizedSourceCount": 187,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -180,6 +180,18 @@
     "project-gutenberg-sv-nyarsafton-50112",
     "project-gutenberg-zh-xia-pian-qi-wen-27768",
     "project-gutenberg-zh-yu-li-hun-25521",
-    "project-gutenberg-zh-zhao-hua-xi-shi-25271"
+    "project-gutenberg-zh-zhao-hua-xi-shi-25271",
+    "soranoha-ja-000031_000879",
+    "soranoha-ja-000069_000879",
+    "soranoha-ja-000773_000148",
+    "soranoha-ja-000789_000148",
+    "soranoha-ja-001409_000038",
+    "soranoha-ja-001502_000158",
+    "soranoha-ja-004565_000050",
+    "soranoha-ja-043537_000305",
+    "soranoha-ja-045224_000129",
+    "soranoha-ja-051307_000885",
+    "soranoha-ja-056041_000064",
+    "soranoha-ja-056042_000064"
   ]
 }

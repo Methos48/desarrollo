@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -1745,9 +1745,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const expected=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  assert.equal(EXTERNAL_CORPUS_POLICY_ID,"OWNER-CC0-PD-TRAINING-2026-12-11");
- assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175");
+ assert.equal(registry.registryId,"RUNTIME-30-LITERATURE-TRAINING-2026-12-14-187");
  assert.equal(registry.policyId,EXTERNAL_CORPUS_POLICY_ID);
- assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 175 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
+ assert.equal(registry.purpose,"private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 187 individually verified CC0/public-domain source IDs in the versioned authorization snapshot");
  assert.equal(registry.neuralTrainingPolicyId,"OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06");
  assert.equal(registry.neuralTrainingAllowed,true);
  assert.equal(registry.neuralCheckpointCreationAllowed,true);
@@ -1764,7 +1764,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.productIncorporationAllowed,false);
  assert.match(registry.outputPolicy,/hashed Unicode character n-gram profile/i);
  assert.deepEqual([...new Set(registry.sources.map(source=>source.languageBase))].sort(),[...expected].sort());
- assert.equal(registry.sources.length,175);
+ assert.equal(registry.sources.length,187);
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
@@ -2663,4 +2663,60 @@ test("MCM Turkish story source versions bind the exact segment title, while non-
  assert.notEqual(falaka,pembe);
  assert.notEqual(diyet,pembe);
  assert.equal(noSegment,"git:"+base.sourceCommit+":"+base.path);
+});
+
+
+test("Soranoha acquisition admits only hash-pinned, single-author public-domain Japanese plaintext",async()=>{
+ const original=registry.sources.find(item=>item.sourceType==="soranoha-public-domain-plaintext");
+ assert.ok(original);
+ const bytes=new TextEncoder().encode(("日本語の文章です。これは本文の検証用データです。\n").repeat(1200));
+ const blobSha256=createHash("sha256").update(bytes).digest("hex");
+ const source={...original,blobSha256,blobBytes:bytes.length,path:"blobs/sha256/"+blobSha256.slice(0,2)+"/"+blobSha256};
+ const proof={
+  manifestSha256:source.releaseId,catalogSha256:source.catalogSha256,
+  manifest:{rights:{encoding:"CC0-1.0"},catalog:"snh:1:catalog:"+source.catalogSha256,
+   works:[{slug:source.workSlug,rights:"public-domain",artifacts:[{type:"plaintext",id:"snh:1:plaintext:"+blobSha256,bytes:bytes.length}]}]},
+  catalog:{works:[{slug:source.workSlug,rights:"public-domain",title:source.title,
+   contributors:[{family_name:source.author.split(" ")[0],given_name:source.author.split(" ").slice(1).join(" "),relation_to_work:"著者"}],
+   first_published:String(source.firstPublicationYear)}]},
+  rightsText:"The underlying works are public domain where stated. The encoding is CC0 and some works have CC BY metadata."
+ };
+ const result=await acquireRuntime30SoranohaWork(source,proof,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>String(bytes.length)},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}),maxAttempts:1
+ });
+ assert.equal(result.rawSha256,blobSha256);
+ assert.equal(result.rawBytes,bytes.length);
+ assert.equal(result.license,"Public domain in Japan");
+ assert.equal(result.acquisitionRoute,"soranoha-pinned-content-addressed-plaintext");
+ assert.equal(result.sourceBlobSha256,blobSha256);
+ assert.equal(result.textSha256,createHash("sha256").update(result.text,"utf8").digest("hex"));
+ assert.equal(result.text,bytes.toString?.()??new TextDecoder().decode(bytes));
+});
+
+test("Soranoha acquisition rejects CC-BY text even when its release uses CC0 encoding",async()=>{
+ const original=registry.sources.find(item=>item.sourceType==="soranoha-public-domain-plaintext");
+ const bytes=new TextEncoder().encode("日本語の本文。".repeat(1000));
+ const digest=createHash("sha256").update(bytes).digest("hex");
+ const source={...original,blobSha256:digest,blobBytes:bytes.length,path:"blobs/sha256/"+digest.slice(0,2)+"/"+digest};
+ const proof={manifestSha256:source.releaseId,catalogSha256:source.catalogSha256,
+  manifest:{rights:{encoding:"CC0-1.0"},catalog:"snh:1:catalog:"+source.catalogSha256,
+   works:[{slug:source.workSlug,rights:"CC-BY-4.0",artifacts:[{type:"plaintext",id:"snh:1:plaintext:"+digest,bytes:bytes.length}]}]},
+  catalog:{works:[]},rightsText:"The underlying works CC0 CC BY"};
+ await assert.rejects(()=>acquireRuntime30SoranohaWork(source,proof,{fetchImpl:async()=>{throw new Error("must not download rejected work");}}),{code:"SOURCE_LICENSE_DENIED"});
+});
+
+test("Soranoha acquisition rejects a translation or a multi-contributor record",async()=>{
+ const original=registry.sources.find(item=>item.sourceType==="soranoha-public-domain-plaintext");
+ const bytes=new TextEncoder().encode("日本語の本文。".repeat(1000));
+ const digest=createHash("sha256").update(bytes).digest("hex");
+ const source={...original,blobSha256:digest,blobBytes:bytes.length,path:"blobs/sha256/"+digest.slice(0,2)+"/"+digest};
+ const proof={manifestSha256:source.releaseId,catalogSha256:source.catalogSha256,
+  manifest:{rights:{encoding:"CC0-1.0"},catalog:"snh:1:catalog:"+source.catalogSha256,
+   works:[{slug:source.workSlug,rights:"public-domain",artifacts:[{type:"plaintext",id:"snh:1:plaintext:"+digest,bytes:bytes.length}]}]},
+  catalog:{works:[{slug:source.workSlug,rights:"public-domain",title:source.title,
+   contributors:[{family_name:source.author.split(" ")[0],given_name:source.author.split(" ").slice(1).join(" "),relation_to_work:"著者"},
+    {family_name:"翻訳",given_name:"者",relation_to_work:"翻訳"}],first_published:String(source.firstPublicationYear)}]},
+  rightsText:"The underlying works CC0 CC BY"};
+ await assert.rejects(()=>acquireRuntime30SoranohaWork(source,proof,{fetchImpl:async()=>{throw new Error("must not download rejected work");}}),{code:"SOURCE_AUTHORSHIP_INVALID"});
 });

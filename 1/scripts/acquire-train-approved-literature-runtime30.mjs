@@ -313,6 +313,13 @@ const MCM="tideswellgroup/multilingual-classics-markdown";
 const PIN="9b46e42725b2a7409d057eed93498682a3801099";
 const COMMON_VOICE="common-voice/common-voice";
 const COMMON_VOICE_PIN="f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
+const SORANOHA_REPOSITORY="borh/soranoha-chain";
+const SORANOHA_COMMIT="db0366c8fe211a16fc15053b0a581d456fa1101e";
+const SORANOHA_RELEASE="c373bb085971c6a88d8aa1c164788c53ebf304ab501a6f5188c3077ac5482916";
+const SORANOHA_CATALOG_SHA256="2ee50a2c19cfa3edad5040654c16b48fa6610eabbc41064ae75f2d52d659cc89";
+const SORANOHA_RIGHTS_REPOSITORY="borh/soranoha";
+const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
+
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
@@ -1335,6 +1342,34 @@ async function cc0Proof(deps){
  if(parsed.corpus!=="multilingual-classics-markdown"||parsed.books?.length!==144)fail("Pinned corpus manifest mismatch.","SOURCE_MANIFEST_INVALID");
  return {manifest:parsed,manifestSha256:hash(manifest.bytes),licenseSha256:hash(license.bytes)};
 }
+async function soranohaProof(deps){
+ const manifestUrl="https://raw.githubusercontent.com/"+SORANOHA_REPOSITORY+"/"+SORANOHA_COMMIT+"/releases/"+SORANOHA_RELEASE+".json";
+ const catalogUrl="https://raw.githubusercontent.com/"+SORANOHA_REPOSITORY+"/"+SORANOHA_COMMIT+"/blobs/sha256/2e/"+SORANOHA_CATALOG_SHA256;
+ const rightsUrl="https://raw.githubusercontent.com/"+SORANOHA_RIGHTS_REPOSITORY+"/"+SORANOHA_RIGHTS_COMMIT+"/docs/rights.md";
+ const [manifestBytes,catalogBytes,rightsBytes]=await Promise.all([
+  getBytes(manifestUrl,"Soranoha pinned release manifest",16*1024*1024,{...deps,requestTimeoutMs:60000}),
+  getBytes(catalogUrl,"Soranoha pinned Aozora metadata catalog",20*1024*1024,{...deps,requestTimeoutMs:60000}),
+  getBytes(rightsUrl,"Soranoha two-layer rights statement",400000,{...deps,requestTimeoutMs:30000})
+ ]);
+ const manifestSha256=hash(manifestBytes),catalogSha256=hash(catalogBytes);
+ if(manifestSha256!==SORANOHA_RELEASE)fail("Soranoha release manifest SHA-256 differs from its immutable release identifier.","SOURCE_HASH_MISMATCH");
+ if(catalogSha256!==SORANOHA_CATALOG_SHA256)fail("Soranoha metadata catalog SHA-256 differs from its content-addressed identifier.","SOURCE_HASH_MISMATCH");
+ let manifest,catalog,rightsText;
+ try{
+  manifest=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(manifestBytes));
+  catalog=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(catalogBytes));
+  rightsText=new TextDecoder("utf-8",{fatal:true}).decode(rightsBytes);
+ }catch{fail("Soranoha pinned release artifacts are not valid UTF-8/JSON.","SOURCE_MANIFEST_INVALID");}
+ if(!Array.isArray(manifest.works)||manifest.works.length!==17308||
+    !manifest.works.every(work=>work&&typeof work.slug==="string")||
+    manifest.rights?.encoding!=="CC0-1.0"||
+    manifest.catalog!=="snh:1:catalog:"+SORANOHA_CATALOG_SHA256||
+    !Array.isArray(catalog.works)||catalog.works.length!==17308||
+    !rightsText.includes("The underlying works")||!rightsText.includes("CC0")||!rightsText.includes("CC BY")){
+  fail("Soranoha release, catalog or two-layer rights statement failed structural verification.","SOURCE_MANIFEST_INVALID");
+ }
+ return Object.freeze({manifest,catalog,manifestSha256,catalogSha256,rightsText,rightsSha256:hash(rightsBytes),manifestUrl,catalogUrl,rightsUrl});
+}
 async function commonVoiceProof(deps){
  const base="https://raw.githubusercontent.com/"+COMMON_VOICE+"/"+COMMON_VOICE_PIN+"/";
  const [license,readme,termsPage]=await Promise.all([
@@ -1528,6 +1563,58 @@ async function acquireCc0(source,proof,deps){
   segmentTitle:source.segmentTitle??null,segmentCodePoints,ocr:null
  };
 }
+export async function acquireRuntime30SoranohaWork(source,proof,deps={}){
+ assertApprovedTestValidationSource(source);
+ const evidence=proof?.soranoha??proof;
+ if(!evidence||evidence.manifestSha256!==SORANOHA_RELEASE||evidence.catalogSha256!==SORANOHA_CATALOG_SHA256||
+    !evidence.manifest||!evidence.catalog||
+    evidence.manifest.rights?.encoding!=="CC0-1.0"||
+    evidence.manifest.catalog!=="snh:1:catalog:"+SORANOHA_CATALOG_SHA256){
+  fail("Soranoha work acquisition requires the hash-verified pinned release, catalog and rights proof.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const work=evidence.manifest.works.find(item=>item.slug===source.workSlug);
+ if(!work||work.rights!=="public-domain"){
+  fail("Soranoha per-work manifest does not mark this exact text public domain.","SOURCE_LICENSE_DENIED");
+ }
+ const artifact=work.artifacts?.find(item=>item.type==="plaintext");
+ if(!artifact||artifact.id!=="snh:1:plaintext:"+source.blobSha256||artifact.bytes!==source.blobBytes){
+  fail("Soranoha plaintext artifact identity or byte length differs from the owner allowlist.","SOURCE_MANIFEST_MISMATCH");
+ }
+ const catalogWork=evidence.catalog.works.find(item=>item.slug===source.workSlug);
+ const contributor=catalogWork?.contributors?.[0];
+ if(!catalogWork||catalogWork.rights!=="public-domain"||catalogWork.title!==source.title||
+    catalogWork.contributors?.length!==1||contributor?.relation_to_work!=="著者"||
+    contributor.family_name+" "+contributor.given_name!==source.author||
+    !String(catalogWork.first_published??"").includes(String(source.firstPublicationYear))){
+  fail("Soranoha catalog does not verify the exact title, one original author and first-publication year.","SOURCE_AUTHORSHIP_INVALID");
+ }
+ if(!String(evidence.rightsText??"").includes("The underlying works")||
+    !String(evidence.rightsText??"").includes("CC0")||
+    !String(evidence.rightsText??"").includes("CC BY")){
+  fail("Soranoha rights evidence does not distinguish work rights from encoding and metadata licences.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const url="https://raw.githubusercontent.com/"+SORANOHA_REPOSITORY+"/"+SORANOHA_COMMIT+"/"+source.path;
+ const bytes=await getBytes(url,source.sourceId+" Soranoha plaintext",12*1024*1024,deps);
+ const rawSha256=hash(bytes);
+ if(bytes.length!==source.blobBytes||rawSha256!==source.blobSha256){
+  fail("Soranoha plaintext bytes do not match the per-work SHA-256 and byte count.","SOURCE_HASH_MISMATCH");
+ }
+ let text;
+ try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes).normalize("NFC");}
+ catch{fail("Soranoha plaintext is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+ text=text.replace(/\\u0000/gu,"").trim();
+ if(codePointLength(text)<MIN||!/[\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(text)){
+  fail("Soranoha plaintext is too short or does not contain Japanese native script.","SOURCE_TEXT_TOO_SHORT");
+ }
+ return {
+  text,rawSha256,textSha256:hash(new TextEncoder().encode(text)),rawBytes:bytes.length,
+  license:source.workLicense,sourceUrl:url,acquisitionRoute:"soranoha-pinned-content-addressed-plaintext",
+  proofUrl:source.licenseProofUrl,sourceProofUrl:source.sourceProofUrl,catalogProofUrl:source.catalogProofUrl,
+  metadataAttribution:source.metadataAttribution,acquiredAtUtc:new Date().toISOString(),
+  sourceVersion:"soranoha:"+SORANOHA_RELEASE+":"+source.workSlug+":"+rawSha256,
+  sourceCommit:source.sourceCommit,sourcePath:source.path,sourceBlobSha256:rawSha256,ocr:null
+ };
+}
 // Expose the pinned MCM acquisition boundary so source provenance is tested end-to-end.
 export async function acquireRuntime30McmWork(source,proof,deps={}){
  return acquireCc0(source,proof,deps);
@@ -1662,6 +1749,7 @@ async function acquireIndonesian(source,deps){
  });
 }
 async function acquire(source,proof,deps){
+ if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
  if(source.sourceType==="cc0-repository-file")return acquireCc0(source,proof,deps);
  if(source.sourceType==="common-voice-sentence-collector")return acquireCommonVoiceSentenceCollector(source,proof.commonVoice,deps);
  if(source.sourceType==="project-gutenberg")return acquireGutenberg(source,deps);
@@ -1853,7 +1941,7 @@ async function loadRegistry(deps){
  const testFixtureRegistry=deps.allowTestRegistry===true&&deps.registry!==undefined;
  const audit=testFixtureRegistry?{valid:true,errors:[]}:auditRuntime30AuthorizedRegistry(registry);
  if(!audit.valid)fail("Authorized source registry failed the canonical audit: "+audit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
- if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 175 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==175)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
+ if(registry?.schemaVersion!=="1.0.0"||registry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-14-187"||registry.policyId!==EXTERNAL_CORPUS_POLICY_ID||registry.purpose!=="private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 187 individually verified CC0/public-domain source IDs in the versioned authorization snapshot"||registry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||registry.neuralTrainingAllowed!==true||registry.neuralCheckpointCreationAllowed!==true||registry.neuralCheckpointPublicArtifactsAllowed!==false||registry.neuralCheckpointRepositoryCommitAllowed!==false||registry.requiredLanguageCount!==30||!Array.isArray(registry.sources)||(!testFixtureRegistry&&registry.sources.length!==187)||registry.trainingAllowed!==true||registry.modelCreationAllowed!==true||registry.derivedProfileCreationAllowed!==true||registry.rawTextPersistenceAllowed!==false||registry.rawTextUploadedAllowed!==false||registry.rawTextCommittedAllowed!==false)fail("Owner training source registry invalid.","SOURCE_REGISTRY_INVALID");
  const languages=registry.sources.map(source=>source.languageBase);
  const sourceIds=registry.sources.map(source=>source.sourceId);
  const presentLanguages=new Set(languages);
@@ -1868,7 +1956,9 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const baseProof=deps.cc0Proof??await cc0Proof(deps);
  const hasCommonVoice=registry.sources.some(source=>source.sourceType==="common-voice-sentence-collector");
  const commonVoice=hasCommonVoice?(deps.commonVoiceProof??(deps.acquireImpl?null:await commonVoiceProof(deps))):null;
- const proof={...baseProof,commonVoice};
+ const hasSoranoha=registry.sources.some(source=>source.sourceType==="soranoha-public-domain-plaintext");
+ const soranoha=hasSoranoha?(deps.soranohaProof??(deps.acquireImpl?null:await soranohaProof(deps))):null;
+ const proof={...baseProof,commonVoice,soranoha};
  const maxConcurrentSources=options.maxConcurrentSources??4;
  const sources=[];
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;

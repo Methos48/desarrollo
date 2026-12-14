@@ -28,18 +28,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-14-175" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-14-187" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 175 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-14-175" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 187 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-14-187" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "28a1f4e082cbd5a3a7227ede18f8c71b31491472" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 175 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 187 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 175 ||
-      AUTHORIZED_SOURCE_IDS.size !== 175 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 187 ||
+      AUTHORIZED_SOURCE_IDS.size !== 187 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -97,6 +97,22 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
         errors.push(label + " has an invalid manifest word count.");
       }
+    } else if (source?.sourceType === "soranoha-public-domain-plaintext") {
+      if (source.workLicense !== "Public domain in Japan" || source.collectionLicense !== "CC0-1.0" ||
+          source.publicDomainVerified !== true || source.rightsJurisdiction !== "Japan" ||
+          source.catalogLicense !== "CC-BY-4.0" || !present(source.metadataAttribution)) {
+        errors.push(label + " Soranoha text, CC0 encoding and CC-BY metadata rights are not separated.");
+      }
+      for (const key of ["sourceRepo","sourceCommit","path","workSlug","releaseId","catalogSha256","blobSha256","licenseProofUrl","sourceProofUrl","catalogProofUrl","sourceCardUrl"]) {
+        if (!present(source[key])) errors.push(label + " missing Soranoha provenance field " + key + ".");
+      }
+      if (!/^[a-f0-9]{64}$/u.test(source.blobSha256 ?? "") || !Number.isSafeInteger(source.blobBytes) || source.blobBytes < 4000) {
+        errors.push(label + " has an invalid Soranoha plaintext digest or byte size.");
+      }
+      if (!Number.isInteger(source.authorDeathYear) || source.authorDeathYear > 1955 ||
+          !Number.isInteger(source.firstPublicationYear) || source.firstPublicationYear > 1930) {
+        errors.push(label + " lacks an old single-author Japanese public-domain work record.");
+      }
     } else if (source?.sourceType === "project-gutenberg") {
       const creatorField = source.creatorMetadataField ?? "Author";
       const creatorDeathYear = source.creatorDeathYear ?? source.authorDeathYear;
@@ -141,7 +157,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 175-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 187-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

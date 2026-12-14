@@ -15,6 +15,25 @@ const DENIED_LICENSES = new Set([
 ]);
 const CC0_REPOSITORY = "tideswellgroup/multilingual-classics-markdown";
 const CC0_COMMIT = "9b46e42725b2a7409d057eed93498682a3801099";
+const SORANOHA_REPOSITORY = "borh/soranoha-chain";
+const SORANOHA_COMMIT = "db0366c8fe211a16fc15053b0a581d456fa1101e";
+const SORANOHA_RELEASE = "c373bb085971c6a88d8aa1c164788c53ebf304ab501a6f5188c3077ac5482916";
+const SORANOHA_CATALOG_SHA256 = "2ee50a2c19cfa3edad5040654c16b48fa6610eabbc41064ae75f2d52d659cc89";
+const SORANOHA_RIGHTS_URL = "https://github.com/borh/soranoha/blob/a14db35a69b81c3cefa088ecc4967be056f6dfd2/docs/rights.md";
+const SORANOHA_WORKS = new Map([
+  ["soranoha-ja-000773_000148",Object.freeze({slug:"000773_000148",title:"こころ",author:"夏目 漱石",authorDeathYear:1916,firstPublicationYear:1914,blobSha256:"4f2d714a3494c2d590c99f7befb627be56df124669ace015c39330d83993447e",blobBytes:484087})],
+  ["soranoha-ja-000789_000148",Object.freeze({slug:"000789_000148",title:"吾輩は猫である",author:"夏目 漱石",authorDeathYear:1916,firstPublicationYear:1905,blobSha256:"9b857afbda3d88570ab598c104866e7732e27e03ef7a0d4337a736c10ac4bcb2",blobBytes:958154})],
+  ["soranoha-ja-056041_000064",Object.freeze({slug:"056041_000064",title:"たけくらべ",author:"樋口 一葉",authorDeathYear:1896,firstPublicationYear:1895,blobSha256:"ba1be332fa5e660551e6f3e496e5f554c551fa3f0e9eb63ced29d0e35ba79d39",blobBytes:86053})],
+  ["soranoha-ja-056042_000064",Object.freeze({slug:"056042_000064",title:"にごりえ",author:"樋口 一葉",authorDeathYear:1896,firstPublicationYear:1895,blobSha256:"452b88f5b43290f9514a7c7d8ee9bdb119abbb095da362bfe6b2e4dd76e359c1",blobBytes:60420})],
+  ["soranoha-ja-000069_000879",Object.freeze({slug:"000069_000879",title:"河童",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1927,blobSha256:"52a19a09a61c850112ffbcfdabfa584ea83141b6aa62d4530dba79a8be578681",blobBytes:112774})],
+  ["soranoha-ja-000031_000879",Object.freeze({slug:"000031_000879",title:"偸盗",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1917,blobSha256:"5202409b68718764fe02c4fb5dc4cc9e5fda44d81adef28c30052fb1be3fdcce",blobBytes:147324})],
+  ["soranoha-ja-045224_000129",Object.freeze({slug:"045224_000129",title:"雁",author:"森 鴎外",authorDeathYear:1922,firstPublicationYear:1911,blobSha256:"5f641be8d6b5cd27cb42cd3e9c60c3e17247ec9f5f601cde362a8afc9483b0b1",blobBytes:221702})],
+  ["soranoha-ja-043537_000305",Object.freeze({slug:"043537_000305",title:"病牀六尺",author:"正岡 子規",authorDeathYear:1902,firstPublicationYear:1902,blobSha256:"6147b5439d7da410d1e9c3acd89860a0c6007f6b81380e325262aa5f8937d916",blobBytes:263875})],
+  ["soranoha-ja-004565_000050",Object.freeze({slug:"004565_000050",title:"日本橋",author:"泉 鏡花",authorDeathYear:1939,firstPublicationYear:1914,blobSha256:"404d1d5fd445203715af94ffa7cd65b9df3ea06859eff72934a9d96c933b6566",blobBytes:268133})],
+  ["soranoha-ja-051307_000885",Object.freeze({slug:"051307_000885",title:"みだれ髪",author:"与謝野 晶子",authorDeathYear:1942,firstPublicationYear:1901,blobSha256:"71dbac9a9753212ae63858323d82eb1f06d0ba836e31067db5d9bab3022435c9",blobBytes:32514})],
+  ["soranoha-ja-001502_000158",Object.freeze({slug:"001502_000158",title:"破戒",author:"島崎 藤村",authorDeathYear:1943,firstPublicationYear:1906,blobSha256:"8469c6d6b5587f7efd99d8f820b3981c040bda8081af5584632a73d172076748",blobBytes:609981})],
+  ["soranoha-ja-001409_000038",Object.freeze({slug:"001409_000038",title:"忘れえぬ人々",author:"国木田 独歩",authorDeathYear:1908,firstPublicationYear:1898,blobSha256:"8e7228978db7aaa080c776608bb05ff5709375b9d88ba10947b788e6a29e10bf",blobBytes:28202})]
+]);
 
 const MCM_TURKISH_STORY_SEGMENTS = new Map([
   ["mcm-tr-story-diyet-1918",Object.freeze({
@@ -424,6 +443,32 @@ export function assertApprovedTestValidationSource(source) {
     }
     if (id === "mcm-tr-se-me-hik-yeler") {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","The undivided Turkish anthology is retired; use only the exact individually verified story sections.");
+    }
+    return true;
+  }
+  if (source.sourceType === "soranoha-public-domain-plaintext") {
+    const approved = SORANOHA_WORKS.get(id);
+    const expectedPath = "blobs/sha256/" + String(source.blobSha256 ?? "").slice(0,2) + "/" + String(source.blobSha256 ?? "");
+    if (!approved || source.languageBase !== "ja" || source.locale !== "ja" ||
+        source.languageName !== "Japanese" || source.iso6393 !== "jpn" ||
+        source.title !== approved.title || source.author !== approved.author ||
+        source.workSlug !== approved.slug || source.authorDeathYear !== approved.authorDeathYear ||
+        source.firstPublicationYear !== approved.firstPublicationYear ||
+        source.blobSha256 !== approved.blobSha256 || source.blobBytes !== approved.blobBytes ||
+        source.sourceRepo !== SORANOHA_REPOSITORY || source.sourceCommit !== SORANOHA_COMMIT ||
+        source.releaseId !== SORANOHA_RELEASE || source.catalogSha256 !== SORANOHA_CATALOG_SHA256 ||
+        source.path !== expectedPath || source.sourceCardUrl?.startsWith("https://www.aozora.gr.jp/cards/") !== true ||
+        source.workLicense !== "Public domain in Japan" || source.collectionLicense !== "CC0-1.0" ||
+        source.publicDomainVerified !== true || source.rightsJurisdiction !== "Japan" ||
+        source.licenseProofUrl !== SORANOHA_RIGHTS_URL ||
+        source.sourceProofUrl !== "https://github.com/" + SORANOHA_REPOSITORY + "/blob/" + SORANOHA_COMMIT + "/releases/" + SORANOHA_RELEASE + ".json" ||
+        source.catalogProofUrl !== "https://github.com/" + SORANOHA_REPOSITORY + "/blob/" + SORANOHA_COMMIT + "/blobs/sha256/2e/" + SORANOHA_CATALOG_SHA256 ||
+        source.catalogLicense !== "CC-BY-4.0" ||
+        source.metadataAttribution !== "Aozora Bunko; Soranoha (CC BY 4.0 catalog metadata only; excluded from training)" ||
+        approved.authorDeathYear > 1955 || approved.firstPublicationYear > 1930 ||
+        !/^[a-f0-9]{64}$/u.test(String(source.blobSha256 ?? "")) ||
+        !Number.isSafeInteger(source.blobBytes) || source.blobBytes < 4000 || source.blobBytes > 12 * 1024 * 1024) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Soranoha source does not match the pinned per-work public-domain text, author, date, release and content hash.");
     }
     return true;
   }
