@@ -925,6 +925,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(specialist.languages.every(language=>Object.values(language.layers).length===9&&Object.values(language.layers).every(layer=>layer.observations>0&&layer.retainedFeatureCount>0)));
  const profile=JSON.parse(await readFile(outputPath,"utf8"));
  const report=JSON.parse(await readFile(reportPath,"utf8"));
+ assert.equal(report.prePostHoldoutEvaluation.statistical.after.languagesEvaluated,30);
+ assert.equal(report.prePostHoldoutEvaluation.statistical.after.perLanguage.length,30);
+ assert.ok(report.prePostHoldoutEvaluation.statistical.after.perLanguage.every(row=>
+  Number.isFinite(row.expectedLanguageScore)&&Number.isFinite(row.expectedLanguageScoreGap)
+ ),"independent statistical holdout must expose each expected-language profile score and target-vs-best-alternative gap");
  assert.equal(profile.languageCount,30);
  assert.equal(profile.languages.length,30);
  assert.ok(profile.languages.every(item=>item.recordCount>=3));

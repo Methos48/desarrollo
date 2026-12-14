@@ -201,7 +201,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  const fetchImpl=async(input,options={})=>{
   const url=new URL(String(input));
   if((options.method??"GET")!=="GET")nonGetRequests++;
-  const datasetMatch=url.pathname.match(/^\\/(?:api\\/)?datasets\\/([a-z0-9]{25})(?:\\/metadata)?$/u);
+  const datasetMatch=url.pathname.match(/^\/(?:api\/)?datasets\/([a-z0-9]{25})(?:\/metadata)?$/u);
   const activeDatasetId=datasetMatch?.[1]??null;
   if(activeDatasetId){
    activeDatasetRequestCounts.set(activeDatasetId,(activeDatasetRequestCounts.get(activeDatasetId)??0)+1);
