@@ -15,8 +15,8 @@
       "family": "semantic-context",
       "relativePath": "resources/semantic-context-open-polysemy-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 951,
-      "sha256": "4fc2510c32ad18de89e6c7a6ea17f259bf39f2ea444a40e7ae5b018db67f907f",
+      "byteLength": 975,
+      "sha256": "dc2cd30d19f01b719ce6daaeb71e5fbcd6d8ddbb0e06d2a0581a1003df85267a",
       "languageTag": "ta",
       "variantTags": [
         "ta"
@@ -36,14 +36,14 @@
         "status": "approved",
         "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "ai-internal-review:runtime30-open-polysemy-60:4fc2510c32ad18de",
+        "evidenceReference": "ai-internal-review:runtime30-open-polysemy-60:dc2cd30d19f01b71",
         "reviewedAt": "2026-12-14T02:45:00.000Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "runtime30-ai-primary-review:open-polysemy-60:2026-12-14",
           "adversarialReviewReference": "runtime30-ai-adversarial-review:open-polysemy-60:2026-12-14",
-          "reviewedResourceSha256": "4fc2510c32ad18de89e6c7a6ea17f259bf39f2ea444a40e7ae5b018db67f907f",
+          "reviewedResourceSha256": "dc2cd30d19f01b719ce6daaeb71e5fbcd6d8ddbb0e06d2a0581a1003df85267a",
           "blockingFindingCount": 0
         }
       }
