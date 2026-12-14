@@ -273,7 +273,7 @@ test("semantic and pragmatic cue matching excludes remote sentences outside the 
     }
   ];
   const semanticContextEntries = await load(
-    "en", "lexicon", semanticContextRows, loadApprovedLanguageSemanticContextFromPackage
+    "en", "semantic-context", semanticContextRows, loadApprovedLanguageSemanticContextFromPackage
   );
   const semanticText = "Cash appears here. Mara chose the bank. Trees sway. River water rises.";
   const semanticResult = processLanguageDocument({
