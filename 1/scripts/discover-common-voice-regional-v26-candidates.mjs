@@ -13,7 +13,6 @@ import { LANGUAGE_CATALOG } from "../dist/index.js";
 
 const API = "https://mozilladatacollective.com/api";
 const RELEASE_PREFIX = "Common Voice Scripted Speech 26.0 -";
-const OFFICIAL_STEWARD = "MDC Curators";
 const REQUIRED_LICENSE = "CC0-1.0";
 const REQUIRED_LICENSE_NAME = "Creative Commons Zero v1.0 Universal (CC0-1.0)";
 const CC0_LICENSE_URLS = new Set([
@@ -81,6 +80,7 @@ export function buildRegionalV26CatalogUrl(page, pageSize = MAX_PAGE_SIZE) {
   const url = new URL(API + "/datasets");
   url.searchParams.set("task", "ASR");
   url.searchParams.set("license", REQUIRED_LICENSE);
+  url.searchParams.set("pricing", "free");
   url.searchParams.set("limit", String(pageSize));
   url.searchParams.set("page", String(page));
   url.searchParams.set("sort", "newest");
@@ -92,15 +92,16 @@ export function verifyRegionalV26Summary(item) {
   const locale = item?.locale;
   const isTargetVariant = typeof locale === "string" && TARGET_VARIANTS.has(locale);
   const hasTsv = typeof item?.format === "string" && /\bTSV\b/iu.test(item.format);
-  const officialSteward = item?.steward === OFFICIAL_STEWARD ||
-    item?.organization?.name === OFFICIAL_STEWARD ||
-    item?.organization?.slug === "mdc-curators";
+  const organization = item?.organization;
+  const organizationProvenance = organization && typeof organization === "object" &&
+    typeof organization.name === "string" && organization.name.trim().length > 0 &&
+    typeof organization.slug === "string" && organization.slug.trim().length > 0;
   if (!item || typeof item.id !== "string" || !/^[a-z0-9]{25}$/u.test(item.id) ||
       typeof item.name !== "string" || !item.name.startsWith(RELEASE_PREFIX) ||
       !isTargetVariant || item.task !== "ASR" ||
       item.licenseAbbreviation !== REQUIRED_LICENSE ||
       item.license !== REQUIRED_LICENSE_NAME ||
-      !officialSteward || !hasTsv ||
+      !organizationProvenance || !hasTsv ||
       !Number.isSafeInteger(item.sizeBytes) || item.sizeBytes < 1) {
     return false;
   }
@@ -113,6 +114,8 @@ export function verifyRegionalV26Summary(item) {
 }
 
 export function verifyRegionalV26Detail(detail, summary) {
+  const paidFlag = detail?.pricing?.isPaid ?? detail?.isPaid;
+  const paidAmount = detail?.pricing?.basePriceCents ?? detail?.basePriceCents;
   const forbidsSpeakerIdentification = typeof detail?.forbiddenUsage === "string" &&
     /\b(?:not\s+(?:to\s+)?attempt|must\s+not|prohibit|forbidden)[\s\S]{0,120}\b(?:identity|identify)[\s\S]{0,100}\bspeakers?\b/iu.test(detail.forbiddenUsage);
   return detail?.id === summary.id &&
@@ -121,7 +124,8 @@ export function verifyRegionalV26Detail(detail, summary) {
     detail?.task === "ASR" &&
     detail?.licenseAbbreviation === REQUIRED_LICENSE &&
     detail?.license === REQUIRED_LICENSE_NAME &&
-    detail?.pricing?.isPaid === false &&
+    paidFlag !== true &&
+    !(Number.isFinite(paidAmount) && paidAmount > 0) &&
     typeof detail?.format === "string" &&
     /\bTSV\b/iu.test(detail.format) &&
     Number.isSafeInteger(detail?.sizeBytes) &&
@@ -223,7 +227,9 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
         datasetId: detail.id,
         datasetName: detail.name,
         release: "26.0",
-        steward: OFFICIAL_STEWARD,
+        organization: detail.organization,
+        cataloguePricingFilter: "free",
+        priceStatus: "filtered-free-public-catalog",
         license: REQUIRED_LICENSE,
         licenseUrl: metadata.license,
         task: detail.task,
@@ -264,7 +270,7 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
     status: "metadata-discovery-only",
     source: "Mozilla Data Collective public catalogue",
     release: "Common Voice Scripted Speech 26.0",
-    steward: OFFICIAL_STEWARD,
+    priceFilter: "free",
     licenseRequired: REQUIRED_LICENSE,
     targetLanguageCount: LANGUAGE_CATALOG.length,
     targetVariantLocaleCount: TARGET_VARIANTS.size,
