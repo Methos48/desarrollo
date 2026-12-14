@@ -207,6 +207,13 @@ test("regional v26 catalogue discovery audits exact target locales without accep
     return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
    }
    const parts=url.pathname.split("/").filter(Boolean);
+   if(parts.length===2&&parts[0]==="datasets"){
+    const summary=rows.find(row=>row.id===parts[1]);
+    if(!summary)throw new Error("Unknown official public dataset page URL");
+    const html="<html><h1>"+summary.name+"</h1><p>Dataset ID: "+summary.id+"</p>"+
+     "<h2>Forbidden Usage</h2><p>You agree not to attempt to determine the identity of speakers in this dataset.</p></html>";
+    return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+   }
    if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
     const summary=rows.find(row=>row.id===parts[2]);
     if(!summary)throw new Error("Unknown dataset details URL");
