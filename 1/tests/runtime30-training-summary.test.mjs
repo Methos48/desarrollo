@@ -26,6 +26,7 @@ const base = () => {
     authorizedSourceCount:60,
     worksAcquiredAndValidated:60,
     trainingSourceCount:60,
+    trainingSourceDiversityCount:60,
     worksTrainedThisCycle:1,
     totalSampledCodePoints:60000,
     recordsUsedForTraining:300,
@@ -156,7 +157,7 @@ test("renders the independent before-after metrics and parameter deltas for all 
 
   const insufficientTrainingDiversity=structuredClone(result);
   insufficientTrainingDiversity.trainingSourcesPerLanguage.en=1;
-  insufficientTrainingDiversity.trainingSourceCount=59;
+  insufficientTrainingDiversity.trainingSourceDiversityCount=59;
   assert.throws(()=>renderRuntime30TrainingSummary(insufficientTrainingDiversity),/no coincide con los deltas numéricos y las métricas independientes/u);
 });
 
