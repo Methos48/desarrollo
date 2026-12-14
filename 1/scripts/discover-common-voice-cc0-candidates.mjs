@@ -147,7 +147,7 @@ export function isCommonVoiceRelease27(record) {
   const hasExactReleaseVersion = fields.some(value => /\b27\.0\b/iu.test(value));
   return hasCommonVoiceIdentity && hasExactReleaseVersion;
 }
-function verifySummary(item) {
+export function verifySummary(item) {
   return item && typeof item.id === "string" &&
     typeof item.name === "string" && isCommonVoiceRelease27(item) &&
     typeof item.locale === "string" &&
