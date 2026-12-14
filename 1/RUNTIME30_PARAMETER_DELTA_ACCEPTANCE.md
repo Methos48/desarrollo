@@ -150,3 +150,12 @@ Se endureció la regla de diversidad: una obra solo cuenta como fuente de entren
 La función común `countRuntime30TrainingSourcesPerLanguage` ahora exige evidencia numérica por obra, cuenta cada `sourceId` una sola vez y solo suma las obras que alcanzan el mínimo. La validación estricta se ejecuta antes de entrenar y se transmite al resumen de aceptación. Se añadieron pruebas para muestras de 16 y 999 puntos, el límite inclusivo de 1.000, versiones duplicadas y evidencia ausente/inválida.
 
 Esta regla no añade ni elimina derechos de ninguna obra ni rebaja filtros de idioma, PII, calidad, licencias o holdout. Puede reducir el número de idiomas aceptables en un ciclo; ese rechazo indica falta de diversidad sustancial y exige adquirir obras válidas adicionales, no bajar el umbral.
+
+
+## Separación entre fuentes con datos y obras sustanciales — 2026-12-14
+
+La adquisición puede conservar obras con menos de 1.000 puntos de código para el análisis y el entrenamiento, pero esas obras no pueden satisfacer la diversidad mínima. Para evitar confundir ambos totales, el resultado separa:
+- `trainingSourceCount`: número de obras que aportaron algún texto a la partición de entrenamiento.
+- `trainingSourceDiversityCount`: número de obras que aportaron al menos 1.000 puntos de código y cuentan para el mínimo de diversidad.
+
+El total por idioma de `trainingSourcesPerLanguage` debe coincidir exactamente con `trainingSourceDiversityCount`, y nunca puede superar `trainingSourceCount`. La diferencia queda visible en el resumen para conservar información de los datos pequeños sin usarlos como prueba de diversidad.
