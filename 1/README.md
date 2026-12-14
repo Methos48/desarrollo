@@ -1,4 +1,35 @@
-## Corte operativo verificado — 2026-12-09
+## Corte operativo actual — 14 de diciembre de 2026
+
+**Rama:** `main` · **Carpeta de trabajo:** `1/` · **HEAD consultado:** `7a2ed4f6c8e55897cd826482992afa72b3984069`
+
+### Registro y ejecución de entrenamiento
+
+- Registro autorizado vigente: **187 fuentes individualizadas para los 30 idiomas base**. La auditoría de la lista cerrada y la compilación pasaron en el ciclo de reparación `a4e0d198`; no se ha ampliado la allowlist con el candidato bengalí descrito más abajo.
+- Ejecución de entrenamiento completo: [Actions #49212548999](https://github.com/Methos48/desarrollo/actions/runs/49212548999), disparada con `RUNTIME30-FULL-RETRAIN-120K`. Han pasado la auditoría del registro, build TypeScript, batería previa de motores/integración/checkpoints (356 pruebas, 0 fallos en ese paso), instalación/verificación de PDF+OCR, prueba del ciclo de checkpoint cifrado y restauración de la caché cifrada.
+- El paso **“Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint”** seguía en ejecución al actualizar este corte. Todavía no hay resumen final, deltas de parámetros ni evaluación pre/post de este ciclo. Por eso, no se acredita aprendizaje nuevo en este corte.
+- Verificación general anterior a las auditorías aisladas del candidato: [Actions #49212549042](https://github.com/Methos48/desarrollo/actions/runs/49212549042), completada con los cuatro grupos de verificación aprobados. Una nueva matriz está ejecutándose para el HEAD actual: [Actions #49214890790](https://github.com/Methos48/desarrollo/actions/runs/49214890790).
+
+### Candidato bengalí RabiChaya — auditoría real, no entrenamiento
+
+La auditoría aislada [Actions #49214890829](https://github.com/Methos48/desarrollo/actions/runs/49214890829) terminó correctamente. El resultado es `candidate-audit-passed-not-authorized-not-trained`:
+
+- Parquet fijado: `protibimbo/RabiChaya` @ `b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad`; SHA-256 `edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e`; 2.637.379 bytes.
+- Inspección real: **348 registros / 46 obras**; se separaron **41 obras anteriores a 1929** y **5 obras posteriores excluidas por riesgo de restauración estadounidense**. Las 41 obras anteriores comprenden **8 novelas y 33 relatos**; 275 registros corresponden a ese subconjunto.
+- La auditoría encontró **3.100.760 puntos Unicode** en páginas de confianza OCR suficiente, **1.509 páginas aceptadas de 1.904** y 33 páginas de baja confianza descartadas. Retención de caracteres de alta confianza sobre el corpus total: **78,5467 %**.
+- Derechos declarados en registros: `public-domain-in-india`; ficha del conjunto: `CC0-1.0`. Editorial indicada: Visva-Bharati, Calcutta. El dataset no aporta años de edición (`editionYears=[]`) y describe los escaneos como reimpresiones de mediados del siglo XX.
+
+**No se autoriza el uso de este candidato para entrenamiento.** La expiración de los derechos de las obras subyacentes no prueba por sí misma que las ediciones escaneadas y su reproducción/maquetación estén libres de derechos. Hace falta verificar esos derechos de edición. En consecuencia, este resultado **no** se añade a las 187 fuentes autorizadas, no modifica parámetros y no suma un idioma aprendido. El resumen completo y los límites están en [BENGALI_RABICHAYA_CANDIDATE_AUDIT_2026-12-14.md](BENGALI_RABICHAYA_CANDIDATE_AUDIT_2026-12-14.md).
+
+### Aprendizaje realmente aceptado y límites
+
+- Aprendizaje nuevo aceptado en el ciclo de 187 fuentes: **0 idiomas por ahora**, hasta que el entrenamiento termine y haya parámetros/checkpoints persistidos y evaluaciones independientes antes/después.
+- Comprensión lingüística profunda con evaluación Gold independiente: **0/30 idiomas acreditados**. No convertir la predicción del siguiente punto Unicode en una afirmación de comprensión.
+- El ciclo histórico #772, con un snapshot anterior de 170 fuentes, documentó mejora de predicción del siguiente punto Unicode en 30/30 idiomas. Ese resultado histórico no demuestra comprensión semántica, traducción ni razonamiento y no se extrapola al retraining actual.
+- No se publica un porcentaje global de “proyecto terminado”: no existe todavía una métrica común que agregue cobertura, parámetros y comprensión sin inflar el progreso.
+
+---
+
+## Histórico — corte del 9 de diciembre de 2026 (no representa el estado actual)
 
 El último ciclo de entrenamiento completado antes de la ampliación sueca fue [#48299076813](https://github.com/Methos48/desarrollo/actions/runs/48299076813), con el manifiesto de 148 fuentes entonces autorizado para 30 idiomas base.
 
