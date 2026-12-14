@@ -1325,6 +1325,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }));
  const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
  const trainingSourcesPerLanguage=countRuntime30TrainingSourcesPerLanguage(trainingSourceRows,EXPECTED_LANGUAGES);
+ const trainingSourceDiversityCount=Object.values(trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0);
  const currentSourceVersionIds=new Set(trainingSourceRows.map(createRuntime30TrainingSourceVersionId));
  const expectedTrainingSourceVersions=currentSourceVersionIds;
  const statisticalTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
@@ -1349,6 +1350,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   event:"training-source-partition-validated",
   acquiredSourceCount:sourceRows.length,
   trainingSourceCount:trainingSourceRows.length,
+  trainingSourceDiversityCount,
   independentHoldoutSourceCount:independentHoldoutSourceVersions.size,
   independentHoldoutLanguages:independentHoldoutSelection.languagesEvaluated,
   completeIndependentHoldoutCoverage:independentHoldoutSelection.completeLanguageCoverage,
@@ -3211,6 +3213,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   authorizedSourceCount:ownerRegistry.sources.length,
   worksAcquiredAndValidated:sourceRows.length,
   trainingSourceCount:trainingSourceRows.length,
+  trainingSourceDiversityCount,
   worksTrained:worksTrainedThisCycle,
   worksTrainedThisCycle,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
@@ -3250,6 +3253,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    independentSourceHoldoutLanguages:independentHoldoutSelection.languagesEvaluated,
    independentSourceHoldoutMissingLanguages:independentHoldoutSelection.missingLanguages,
    trainingSourceCount:trainingSourceRows.length,
+   trainingSourceDiversityCount,
    totalAcquiredSourceCount:sourceRows.length,
    trainingCodePoints:sourceRows.reduce((sum,row)=>sum+row.trainingCodePoints,0),
    holdoutCodePoints:sourceRows.reduce((sum,row)=>sum+row.holdoutCodePoints,0),
@@ -3353,6 +3357,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   authorizedSourceCount:report.authorizedSourceCount,
   worksAcquiredAndValidated:report.worksAcquiredAndValidated,
   trainingSourceCount:report.trainingSourceCount,
+  trainingSourceDiversityCount:report.trainingSourceDiversityCount,
   worksTrained:report.worksTrained,
   worksTrainedThisCycle:report.worksTrainedThisCycle,
   sourcesPerLanguage:report.sourcesPerLanguage,
