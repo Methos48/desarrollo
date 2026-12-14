@@ -1596,8 +1596,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
   const priorSpecialistSources=(baselineCheckpointBundle?.sourceLedger??[])
-   .filter(item=>typeof item?.sourceVersionId==="string"&&typeof item?.languageBase==="string")
-   .map(item=>({languageTag:item.languageBase,sourceId:item.sourceVersionId}));
+   .filter(item=>typeof item?.sourceId==="string"&&typeof item?.languageBase==="string")
+   .map(item=>({languageTag:item.languageBase,sourceId:item.sourceId}));
   const priorSpecialistCovers30=EXPECTED_LANGUAGES.every(tag=>priorSpecialistSources.some(item=>item.languageTag===tag));
   if(baselineCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA&&priorSpecialistCovers30){
    specialistBootstrapBaselineKind="previous-compatible-checkpoint";
@@ -2733,14 +2733,16 @@ const neuralTrainingExamplesByLanguage=new Map();
     fail("Specialist distributional holdout is missing a source for "+languageTag,"SPECIALIST_DISTRIBUTIONAL_HOLDOUT_MISSING");
    }
    return {
-    sourceId:createRuntime30TrainingSourceVersionId(source),
+    sourceId:source.sourceId,
+    sourceVersionId:createRuntime30TrainingSourceVersionId(source),
     languageTag,
     text:Array.from(sample).slice(0,1500).join("")
    };
   });
   const candidateSpecialistTrainingSources=trainingSourceRows.map(row=>({
    languageTag:row.languageBase,
-   sourceId:createRuntime30TrainingSourceVersionId(row)
+   sourceId:row.sourceId,
+   sourceVersionId:createRuntime30TrainingSourceVersionId(row)
   }));
   const specialistDistributionalMetrics=evaluateRuntime30SpecialistDistributionalHoldout({
    baselineCheckpoint:specialistEvaluationBaselineCheckpoint,

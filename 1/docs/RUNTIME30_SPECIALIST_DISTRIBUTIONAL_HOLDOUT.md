@@ -8,7 +8,7 @@ The specialist checkpoint stores hashed, unlabelled distributional features. It 
 
 ## Evaluation design
 
-Each training cycle evaluates the same nine specialist layers on the first 1,500 Unicode code points of one reserved complete work per base language (30 different source works). The holdout work is removed before statistical, neural, or specialist training. The evaluator additionally checks its source identity against both the baseline and candidate training ledgers.
+Each training cycle evaluates the same nine specialist layers on the first 1,500 Unicode code points of one reserved complete work per base language (30 different source works). The holdout work is removed before statistical, neural, or specialist training. The evaluator checks the immutable work-level `sourceId` against both baseline and candidate training ledgers; source-version hashes are retained as metadata but never treated as independent works.
 
 A changed specialist checkpoint is compared against either:
 - the previous compatible specialist checkpoint, when its source ledger is available; or

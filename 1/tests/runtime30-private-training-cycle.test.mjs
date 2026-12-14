@@ -730,6 +730,16 @@ test("specialist distributional holdout measures independent 30-language transfe
     candidateTrainingSources:[...candidateSources,{languageTag:"en",sourceId:"en-independent-holdout"}],
     baselineKind:"bootstrap-one-source-per-language"
   }),{code:"SPECIALIST_DISTRIBUTIONAL_EVALUATION_INVALID"});
+  const changedVersionOfTrainingWork=holdoutDocuments.map(item=>item.languageTag==="en"
+    ? {...item,sourceId:"en-training-work-a",sourceVersionId:"new-version-hash-for-same-work"}
+    : item);
+  assert.throws(()=>evaluateRuntime30SpecialistDistributionalHoldout({
+    baselineCheckpoint,candidateCheckpoint,holdoutDocuments:changedVersionOfTrainingWork,
+    baselineTrainingSources:baselineSources,
+    candidateTrainingSources:candidateSources,
+    baselineKind:"bootstrap-one-source-per-language"
+  }),{code:"SPECIALIST_DISTRIBUTIONAL_EVALUATION_INVALID"},
+  "a different version hash cannot make an already-trained work an independent holdout");
 });
 
 test("distributional specialist pre/post evidence uses its own non-Gold gate and rejects source overlap or regression",()=>{
