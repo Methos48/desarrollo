@@ -71,7 +71,12 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
     }
     const parts=url.pathname.split("/").filter(Boolean);
-    if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
+    if(parts.length===2&&parts[0]==="datasets"){
+    const summary=rows.find(row=>row.id===parts[1]);
+    if(!summary)throw new Error("Unknown public dataset page URL");
+    return new Response("<html><h1>"+summary.name+"</h1><p>Dataset ID:"+summary.id+"</p><h2>Forbidden Usage</h2><p>You agree not to attempt to determine the identity of speakers in this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
+   }
+   if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
       active++; maxActive=Math.max(maxActive,active);
       await new Promise(resolve=>setTimeout(resolve,8));
       active--;
@@ -137,14 +142,28 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
  assert.equal(source.verifyRegionalV26Summary({...good,datasetUrl:"https://attacker.example/dataset"}),false);
  const detail={
   ...good,
-  forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset.",
   pricing:{isPaid:false}
  };
  assert.equal(source.verifyRegionalV26Detail(detail,good),true);
+ assert.equal(source.verifyRegionalV26SpeakerPrivacyPage(
+  "<html><h1>"+good.name+"</h1><p>Dataset ID: "+good.id+"</p><h2>Forbidden Usage</h2><p>You agree not to attempt to determine the identity of speakers in this dataset.</p></html>",
+  good
+ ),true);
+ assert.equal(source.verifyRegionalV26SpeakerPrivacyPage(
+  "<html><h1>"+good.name+"</h1><p>Dataset ID: "+good.id+"</p><h2>Forbidden Usage</h2><p>General research use only.</p></html>",
+  good
+ ),false);
+ assert.equal(source.verifyRegionalV26SpeakerPrivacyPage(
+  "<html><h1>Different dataset</h1><h2>Forbidden Usage</h2><p>You agree not to attempt to determine the identity of speakers in this dataset.</p></html>",
+  good
+ ),false);
+ assert.equal(source.verifyRegionalV26SpeakerPrivacyPage(
+  "<html><script>Forbidden Usage You agree not to attempt to determine the identity of speakers in this dataset.</script></html>",
+  good
+ ),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,format:"MP3"},good),true);
  assert.equal(source.verifyRegionalV26Detail({...detail,format:"TSV"},good),false);
  assert.equal(source.verifyRegionalV26Detail(detail,{...good,format:"MP3"}),false);
- assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:true}},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,isPaid:true},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:false,basePriceCents:500}},good),false);
@@ -193,7 +212,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
     if(!summary)throw new Error("Unknown dataset details URL");
     return new Response(JSON.stringify({
      ...summary,
-     forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset.",
+     format:"MP3",
      pricing:{isPaid:false},
      organization:summary.organization
     }),{status:200,headers:{"content-type":"application/json"}});
@@ -222,6 +241,8 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  assert.equal(report.termsAccepted,false);
  assert.ok(report.candidates.every(candidate=>
   candidate.access.termsAcceptedByThisDiscovery===false &&
+  candidate.privacyRestrictionVerified===true &&
+  candidate.privacyEvidenceUrl.includes(candidate.datasetId) &&
   candidate.cataloguePricingFilter==="free" &&
   candidate.priceStatus==="filtered-free-public-catalog" &&
   candidate.acquisitionStatus==="not-acquired" &&

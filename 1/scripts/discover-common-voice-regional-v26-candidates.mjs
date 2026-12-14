@@ -70,6 +70,50 @@ async function getJson(url, fetchImpl) {
   return data;
 }
 
+async function getOfficialDatasetPageHtml(datasetId, fetchImpl) {
+  if (typeof datasetId !== "string" || !/^[a-z0-9]{25}$/u.test(datasetId)) {
+    fail("MDC public page requires an exact dataset ID.", "MDC_DATASET_PAGE_ID_INVALID");
+  }
+  const url = new URL("/datasets/" + encodeURIComponent(datasetId), "https://mozilladatacollective.com");
+  const response = await fetchImpl(url, {
+    headers: {
+      accept: "text/html",
+      "user-agent": "RUNTIME30-CommonVoice-Regional-Catalog-Audit/1.0"
+    },
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!response.ok) {
+    fail("MDC public dataset page returned HTTP " + response.status + ".", "MDC_DATASET_PAGE_HTTP_ERROR");
+  }
+  const finalUrl = safeOfficialUrl(response.url || url, "/datasets/");
+  if (finalUrl.pathname !== url.pathname) {
+    fail("MDC public dataset page redirected to a different dataset path.", "MDC_DATASET_PAGE_REDIRECT_MISMATCH");
+  }
+  const html = await response.text();
+  if (typeof html !== "string" || html.length === 0 || Buffer.byteLength(html, "utf8") > 2 * 1024 * 1024) {
+    fail("MDC public dataset page is empty or exceeds its bounded HTML budget.", "MDC_DATASET_PAGE_SIZE_INVALID");
+  }
+  return html;
+}
+
+function visibleHtmlText(html) {
+  return String(html)
+    .replace(/<script\b[\s\S]*?<\/script>/giu, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/giu, " ")
+    .replace(/<!--[\s\S]*?-->/gu, " ")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#39;|&apos;/giu, "'")
+    .replace(/&lt;/giu, "<")
+    .replace(/&gt;/giu, ">")
+    .replace(/&#(\d+);/gu, (_match, value) => String.fromCodePoint(Number(value)))
+    .replace(/&#x([0-9a-f]+);/giu, (_match, value) => String.fromCodePoint(parseInt(value, 16)))
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
 export function buildRegionalV26CatalogUrl(page, pageSize = MAX_PAGE_SIZE) {
   if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAGES) {
     fail("page must be between 1 and " + MAX_PAGES + ".", "MDC_PAGE_INVALID");
@@ -119,8 +163,6 @@ export function verifyRegionalV26Detail(detail, summary) {
   const explicitlyPaid = [detail?.pricing?.isPaid, detail?.isPaid].some(value => value === true);
   const positivePrice = [detail?.pricing?.basePriceCents, detail?.basePriceCents]
     .some(value => Number.isFinite(value) && value > 0);
-  const forbidsSpeakerIdentification = typeof detail?.forbiddenUsage === "string" &&
-    /\b(?:not\s+(?:to\s+)?attempt|must\s+not|prohibit|forbidden)[\s\S]{0,120}\b(?:identity|identify)[\s\S]{0,100}\bspeakers?\b/iu.test(detail.forbiddenUsage);
   return detail?.id === summary.id &&
     detail?.name === summary.name &&
     detail?.locale === summary.locale &&
@@ -134,8 +176,18 @@ export function verifyRegionalV26Detail(detail, summary) {
     typeof detail?.format === "string" &&
     /\bMP3\b/iu.test(detail.format) &&
     Number.isSafeInteger(detail?.sizeBytes) &&
-    detail.sizeBytes === summary.sizeBytes &&
-    forbidsSpeakerIdentification;
+    detail.sizeBytes === summary.sizeBytes;
+}
+
+export function verifyRegionalV26SpeakerPrivacyPage(html, summary) {
+  if (!summary || typeof summary.id !== "string" || typeof summary.name !== "string" ||
+      typeof html !== "string" || html.length === 0) return false;
+  const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
+  const hasExactDatasetIdentity = visible.includes(summary.id) && visible.includes(summary.name);
+  const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
+  const prohibitsSpeakerIdentification =
+    /you agree not to attempt to determine the identity of speakers in this dataset/iu.test(visible);
+  return hasExactDatasetIdentity && hasRestrictionSection && prohibitsSpeakerIdentification;
 }
 
 export function verifyRegionalV26Croissant(metadata, detail) {
@@ -216,9 +268,16 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
 
   const audited = await mapWithConcurrency(localeRows, concurrency, async ({ summary, languageBase }) => {
     const detailUrl = API + "/datasets/" + encodeURIComponent(summary.id);
-    const detail = await getJson(safeOfficialUrl(detailUrl), fetchImpl);
+    const pageUrl = "https://mozilladatacollective.com/datasets/" + encodeURIComponent(summary.id);
+    const [detail, privacyPageHtml] = await Promise.all([
+      getJson(safeOfficialUrl(detailUrl), fetchImpl),
+      getOfficialDatasetPageHtml(summary.id, fetchImpl)
+    ]);
     if (!verifyRegionalV26Detail(detail, summary)) {
-      return { rejected: { datasetId: summary.id, locale: summary.locale, reason: "detail-rights-privacy-or-format-mismatch" } };
+      return { rejected: { datasetId: summary.id, locale: summary.locale, reason: "public-api-summary-mismatch" } };
+    }
+    if (!verifyRegionalV26SpeakerPrivacyPage(privacyPageHtml, summary)) {
+      return { rejected: { datasetId: summary.id, locale: summary.locale, reason: "speaker-identification-restriction-not-verifiable" } };
     }
     const metadataUrl = API + "/datasets/" + encodeURIComponent(summary.id) + "/metadata";
     const metadata = await getJson(safeOfficialUrl(metadataUrl), fetchImpl);
@@ -243,9 +302,11 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
         checksum: typeof detail.checksum === "string" ? detail.checksum : null,
         datasetUrl: detail.datasetUrl,
         metadataUrl,
-        forbiddenUsage: detail.forbiddenUsage,
-        restrictions: detail.restrictions ?? null,
-        additionalConditions: detail.additionalConditions ?? null,
+        privacyEvidenceUrl: pageUrl,
+        privacyRestriction: "speaker-identification-prohibited",
+        privacyRestrictionVerified: true,
+        restrictions: null,
+        additionalConditions: null,
         access: {
           apiKeyRequiredForDownload: true,
           userTermsAcceptanceRequired: true,
