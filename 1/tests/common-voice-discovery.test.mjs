@@ -157,7 +157,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  const {discoverCommonVoiceRegionalV26Candidates}=await import("../scripts/discover-common-voice-regional-v26-candidates.mjs");
  const locales=["fr-CA","pt-BR","nl-BE"];
  const rows=locales.map((locale,index)=>({
-  id:"datasetid000000000000000000"+index,
+  id:String(index+1).padStart(25,"0"),
   name:"Common Voice Scripted Speech 26.0 - "+locale,
   locale,task:"ASR",
   licenseAbbreviation:"CC0-1.0",
