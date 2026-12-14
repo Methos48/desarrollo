@@ -201,7 +201,7 @@ test("one exact Indonesian Article 58 proof is shared by all three works without
  };
  const pdfToTextImpl=async filePath=>{
   extractionCount++;
-  assert.match(filePath,/copyright-law\\.pdf$/u);
+  assert.match(filePath,/copyright-law\.pdf$/u);
   return {stdout:statute};
  };
  const results=await Promise.all(sources.map(item=>fetchRuntime30IndonesianLawProof(item,{
