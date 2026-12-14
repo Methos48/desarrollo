@@ -6,6 +6,11 @@
  */
 export const RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE = 2;
 /**
+ * This threshold controls only diversity eligibility: smaller documents may
+ * still contribute useful training text and remain included in trainingSourceCount,
+ * but they are excluded from trainingSourceDiversityCount and cannot satisfy
+ * the two-independent-work requirement.
+ *
  * A source contributes to independent-work diversity only when at least 1,000
  * code points survive the training/holdout split and remain in the training
  * partition. Tiny snippets and near-empty documents cannot satisfy diversity.
