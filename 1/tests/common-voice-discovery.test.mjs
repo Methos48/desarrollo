@@ -137,10 +137,13 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
  assert.equal(source.verifyRegionalV26Summary({...good,datasetUrl:"https://attacker.example/dataset"}),false);
  const detail={
   ...good,
-  forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset."
+  forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset.",
+  pricing:{isPaid:false}
  };
  assert.equal(source.verifyRegionalV26Detail(detail,good),true);
  assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:true}},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,pricing:undefined},good),false);
  assert.equal(source.verifyRegionalV26Croissant({
   "@type":"sc:Dataset",name:good.name,inLanguage:"fr-CA",
   license:"https://creativecommons.org/publicdomain/zero/1.0/",
@@ -183,7 +186,8 @@ test("regional v26 catalogue discovery audits exact target locales without accep
     if(!summary)throw new Error("Unknown dataset details URL");
     return new Response(JSON.stringify({
      ...summary,
-     forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset."
+     forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset.",
+     pricing:{isPaid:false}
     }),{status:200,headers:{"content-type":"application/json"}});
    }
    if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
@@ -210,6 +214,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  assert.equal(report.termsAccepted,false);
  assert.ok(report.candidates.every(candidate=>
   candidate.access.termsAcceptedByThisDiscovery===false &&
+  candidate.access.paidAccessStatus==="free-verified" &&
   candidate.acquisitionStatus==="not-acquired" &&
   candidate.trainingStatus==="not-trained" &&
   candidate.requiredReviewBeforeTraining.some(item=>item.includes("overlap"))
