@@ -133,7 +133,7 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
  assert.equal(source.verifyRegionalV26Summary({...good,locale:"fr"}),false);
  assert.equal(source.verifyRegionalV26Summary({...good,licenseAbbreviation:"CC-BY-4.0"}),false);
  assert.equal(source.verifyRegionalV26Summary({...good,name:"Common Voice Scripted Speech 27.0 - Canadian French"}),false);
- assert.equal(source.verifyRegionalV26Summary({...good,steward:"Unverified curator"}),false);
+ assert.equal(source.verifyRegionalV26Summary({...good,organization:undefined}),false);
  assert.equal(source.verifyRegionalV26Summary({...good,datasetUrl:"https://attacker.example/dataset"}),false);
  const detail={
   ...good,
@@ -166,7 +166,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
   locale,task:"ASR",
   licenseAbbreviation:"CC0-1.0",
   license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
-  steward:"MDC Curators",
+  organization:{name:"MDC Curators",slug:"mdc-curators"},
   format:"MP3, TSV",
   sizeBytes:2000000+index,
   datasetUrl:"https://mozilladatacollective.com/datasets/"+String(index+1).padStart(25,"0")
