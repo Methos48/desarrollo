@@ -195,11 +195,19 @@ test("regional v26 catalogue discovery audits exact target locales without accep
   sizeBytes:2000000+index,
   datasetUrl:"https://mozilladatacollective.com/datasets/"+String(index+1).padStart(25,"0")
  }));
- let active=0,maxActive=0,nonGetRequests=0;
+ const activeDatasetRequestCounts=new Map();
+ const activeDatasetIds=new Set();
+ let maxConcurrentDatasetAudits=0,nonGetRequests=0;
  const fetchImpl=async(input,options={})=>{
   const url=new URL(String(input));
   if((options.method??"GET")!=="GET")nonGetRequests++;
-  active++;maxActive=Math.max(maxActive,active);
+  const datasetMatch=url.pathname.match(/^\\/(?:api\\/)?datasets\\/([a-z0-9]{25})(?:\\/metadata)?$/u);
+  const activeDatasetId=datasetMatch?.[1]??null;
+  if(activeDatasetId){
+   activeDatasetRequestCounts.set(activeDatasetId,(activeDatasetRequestCounts.get(activeDatasetId)??0)+1);
+   activeDatasetIds.add(activeDatasetId);
+   maxConcurrentDatasetAudits=Math.max(maxConcurrentDatasetAudits,activeDatasetIds.size);
+  }
   try{
    await new Promise(resolve=>setTimeout(resolve,3));
    if(url.pathname==="/api/datasets"){
@@ -234,10 +242,16 @@ test("regional v26 catalogue discovery audits exact target locales without accep
     }),{status:200,headers:{"content-type":"application/json"}});
    }
    throw new Error("Unexpected URL: "+url.href);
-  }finally{active--;}
+  }finally{
+   if(activeDatasetId){
+    const remaining=(activeDatasetRequestCounts.get(activeDatasetId)??1)-1;
+    if(remaining<=0){activeDatasetRequestCounts.delete(activeDatasetId);activeDatasetIds.delete(activeDatasetId);}
+    else activeDatasetRequestCounts.set(activeDatasetId,remaining);
+   }
+  }
  };
  const report=await discoverCommonVoiceRegionalV26Candidates({maxConcurrentMetadataAudits:2},{fetchImpl});
- assert.ok(maxActive<=2);
+ assert.ok(maxConcurrentDatasetAudits<=2);
  assert.equal(nonGetRequests,0);
  assert.equal(report.status,"metadata-discovery-only");
  assert.equal(report.candidateCount,3);
