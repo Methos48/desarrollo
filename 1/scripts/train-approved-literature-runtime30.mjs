@@ -3101,7 +3101,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neural:neuralParameterDelta,
   specialist:specialistParameterDelta
  });
- const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(parameterDeltas,prePostHoldoutEvaluation);
+ const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(
+  parameterDeltas,prePostHoldoutEvaluation,trainingSourcesPerLanguage
+ );
  const report={
   schemaVersion:"runtime30-authorized-literature-training-report/1.25.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
