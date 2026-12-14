@@ -778,7 +778,21 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.trainingSourceOverlapCount,0);
  assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.goldValidation,false);
  assert.equal(result.specialistIndependentSourceDiagnostics?.length,30);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.status,"not-measured");
+ const specialistDistributionalEvaluation=progress.find(event=>event.event==="specialist-independent-distributional-holdout-completed");
+ assert.ok(specialistDistributionalEvaluation,"specialist must emit a comparable independent-source distributional evaluation");
+ assert.equal(specialistDistributionalEvaluation.evaluationKind,"independent-source-distributional-generalization");
+ assert.equal(specialistDistributionalEvaluation.languagesCompared,30);
+ assert.equal(specialistDistributionalEvaluation.independentSourceCount,30);
+ assert.equal(specialistDistributionalEvaluation.trainingSourceOverlapCount,0);
+ assert.equal(specialistDistributionalEvaluation.layerCount,9);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.status,"comparable");
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.evaluationKind,"independent-source-distributional-generalization");
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.languagesCompared,30);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.independentSourceCount,30);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.trainingSourceOverlapCount,0);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.layerCount,9);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.goldValidation,false);
+ assert.equal(result.prePostHoldoutEvaluation?.specialist?.correctInterpretationAccuracy,null);
  assert.equal(result.prePostHoldoutEvaluation?.specialist?.runtimeDiagnostic?.goldValidation,false);
  assert.equal(JSON.stringify(result).includes("Proyecto propio de prueba"),false,
   "specialist diagnostics must never serialize holdout source text");

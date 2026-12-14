@@ -2742,13 +2742,17 @@ const neuralTrainingExamplesByLanguage=new Map();
    languageTag:row.languageBase,
    sourceId:createRuntime30TrainingSourceVersionId(row)
   }));
-  specialistDistributionalHoldoutEvaluation=evaluateRuntime30SpecialistDistributionalHoldout({
+  const specialistDistributionalMetrics=evaluateRuntime30SpecialistDistributionalHoldout({
    baselineCheckpoint:specialistEvaluationBaselineCheckpoint,
    candidateCheckpoint:specialistCorpusCheckpoint,
    holdoutDocuments:specialistHoldoutEvaluationDocuments,
    baselineTrainingSources:specialistEvaluationBaselineSources,
    candidateTrainingSources:candidateSpecialistTrainingSources,
    baselineKind:specialistEvaluationBaselineKind
+  });
+  specialistDistributionalHoldoutEvaluation=Object.freeze({
+   ...specialistDistributionalMetrics,
+   runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary
   });
   dependencies.onProgress?.(Object.freeze({
    event:"specialist-independent-distributional-holdout-completed",
