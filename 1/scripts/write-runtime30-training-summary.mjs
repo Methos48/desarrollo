@@ -153,6 +153,8 @@ export function renderRuntime30TrainingSummary(result) {
     .map(row => [row.languageTag ?? row.languageBase, row]));
   const statTop1ByLanguage = metricRows(prePost?.statistical?.comparisons?.correctTop1);
   const statTop3ByLanguage = metricRows(prePost?.statistical?.comparisons?.correctTop3);
+  const statExpectedScoreByLanguage = metricRows(prePost?.statistical?.comparisons?.expectedLanguageScore);
+  const statExpectedGapByLanguage = metricRows(prePost?.statistical?.comparisons?.expectedLanguageScoreGap);
   const neuralNllByLanguage = metricRows(prePost?.neural?.comparisons?.meanNegativeLogLikelihood);
   const neuralTop1ByLanguage = metricRows(prePost?.neural?.comparisons?.nextCodePointTop1Accuracy);
   const specialistFeatureByLanguage = metricRows(prePost?.specialist?.comparisons?.independentFeatureCoverage);
@@ -174,7 +176,8 @@ export function renderRuntime30TrainingSummary(result) {
     prePost.statistical.completeLanguageCoverage === true &&
     prePost.statistical.languagesCompared === 30 &&
     prePost.statistical.scope === "same current complete-work holdout; orthographic ranking of 30 language profiles only" &&
-    statTop1ByLanguage.size === 30 && statTop3ByLanguage.size === 30;
+    statTop1ByLanguage.size === 30 && statTop3ByLanguage.size === 30 &&
+    statExpectedScoreByLanguage.size === 30 && statExpectedGapByLanguage.size === 30;
   for (const language of RUNTIME30_SUMMARY_LANGUAGES) {
     const neuralParameterRow = neuralParameters.get(language);
     const neuralNllRow = neuralNllByLanguage.get(language);
@@ -194,14 +197,23 @@ export function renderRuntime30TrainingSummary(result) {
     const statisticalParameterRow = statisticalParameters.get(language);
     const statisticalTop1Row = statTop1ByLanguage.get(language);
     const statisticalTop3Row = statTop3ByLanguage.get(language);
+    const statisticalExpectedScoreRow = statExpectedScoreByLanguage.get(language);
+    const statisticalExpectedGapRow = statExpectedGapByLanguage.get(language);
     const statisticalChanged = statisticalEvaluationComparable && hasIndependentTrainingDiversity &&
       nonNegativeInteger(statisticalParameterRow?.changedParameterCount) &&
       statisticalParameterRow.changedParameterCount > 0;
     const statisticalComparable = statisticalTop1Row && statisticalTop3Row &&
-      Number.isFinite(statisticalTop1Row.delta) && Number.isFinite(statisticalTop3Row.delta);
-    const statisticalAccepted = statisticalChanged && statisticalComparable &&
+      statisticalExpectedScoreRow && statisticalExpectedGapRow &&
+      [statisticalTop1Row,statisticalTop3Row,statisticalExpectedScoreRow,statisticalExpectedGapRow]
+        .every(row=>Number.isFinite(row.delta));
+    const statisticalTolerance = 1e-12;
+    const statisticalNoRegression = statisticalComparable &&
       statisticalTop1Row.delta >= 0 && statisticalTop3Row.delta >= 0 &&
-      (statisticalTop1Row.delta > 0 || statisticalTop3Row.delta > 0);
+      statisticalExpectedScoreRow.delta >= -statisticalTolerance &&
+      statisticalExpectedGapRow.delta >= -statisticalTolerance;
+    const statisticalAccepted = statisticalChanged && statisticalNoRegression &&
+      (statisticalExpectedScoreRow.delta > statisticalTolerance ||
+       statisticalExpectedGapRow.delta > statisticalTolerance);
 
     if (neuralAccepted || statisticalAccepted) acceptedLanguages.add(language);
   }
