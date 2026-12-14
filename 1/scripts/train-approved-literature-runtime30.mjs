@@ -1595,6 +1595,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:specialistReuseCheckpointBundle.specialistCheckpoint.documentsTrained}));
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
+  // Holdout leakage is checked by immutable work-level sourceId, never by a version/sample hash.
   const priorSpecialistSources=(baselineCheckpointBundle?.sourceLedger??[])
    .filter(item=>typeof item?.sourceId==="string"&&typeof item?.languageBase==="string")
    .map(item=>({languageTag:item.languageBase,sourceId:item.sourceId}));
