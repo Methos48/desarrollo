@@ -112,3 +112,107 @@ test("discovery target set covers all 97 exact RUNTIME-30 locale tags",async()=>
   LANGUAGE_CATALOG.map(item=>({language:item.tag,locales:[item.tag,...item.variants]})));
  for(const tag of ["en-US","pt-BR","zh-Hant-TW","nb-NO","ta-SG"])assert.ok(exactTags.includes(tag),tag);
 });
+
+
+test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/privacy gated",async()=>{
+ const source=await import("../scripts/discover-common-voice-regional-v26-candidates.mjs");
+ assert.equal(typeof source.discoverCommonVoiceRegionalV26Candidates,"function");
+ const good={
+  id:"cmrumhr9h0005md07ph5dkxpp",
+  name:"Common Voice Scripted Speech 26.0 - Canadian French",
+  locale:"fr-CA",
+  task:"ASR",
+  licenseAbbreviation:"CC0-1.0",
+  license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
+  steward:"MDC Curators",
+  format:"MP3, TSV",
+  sizeBytes:290660000,
+  datasetUrl:"https://mozilladatacollective.com/datasets/cmrumhr9h0005md07ph5dkxpp"
+ };
+ assert.equal(source.verifyRegionalV26Summary(good),true);
+ assert.equal(source.verifyRegionalV26Summary({...good,locale:"fr"}),false);
+ assert.equal(source.verifyRegionalV26Summary({...good,licenseAbbreviation:"CC-BY-4.0"}),false);
+ assert.equal(source.verifyRegionalV26Summary({...good,name:"Common Voice Scripted Speech 27.0 - Canadian French"}),false);
+ assert.equal(source.verifyRegionalV26Summary({...good,steward:"Unverified curator"}),false);
+ assert.equal(source.verifyRegionalV26Summary({...good,datasetUrl:"https://attacker.example/dataset"}),false);
+ const detail={
+  ...good,
+  forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset."
+ };
+ assert.equal(source.verifyRegionalV26Detail(detail,good),true);
+ assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
+ assert.equal(source.verifyRegionalV26Croissant({
+  "@type":"sc:Dataset",name:good.name,inLanguage:"fr-CA",
+  license:"https://creativecommons.org/publicdomain/zero/1.0/",
+  encodingFormat:["audio/mpeg"]
+ },detail),true);
+ assert.equal(source.verifyRegionalV26Croissant({
+  "@type":"sc:Dataset",name:good.name,inLanguage:"fr-CA",
+  license:"https://creativecommons.org/licenses/by/4.0/",
+  encodingFormat:["audio/mpeg"]
+ },detail),false);
+});
+
+test("regional v26 catalogue discovery audits exact target locales without accepting terms or downloading archives",async()=>{
+ const {discoverCommonVoiceRegionalV26Candidates}=await import("../scripts/discover-common-voice-regional-v26-candidates.mjs");
+ const locales=["fr-CA","pt-BR","nl-BE"];
+ const rows=locales.map((locale,index)=>({
+  id:"datasetid000000000000000000"+index,
+  name:"Common Voice Scripted Speech 26.0 - "+locale,
+  locale,task:"ASR",
+  licenseAbbreviation:"CC0-1.0",
+  license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
+  steward:"MDC Curators",
+  format:"MP3, TSV",
+  sizeBytes:2000000+index,
+  datasetUrl:"https://mozilladatacollective.com/datasets/datasetid000000000000000000"+index
+ }));
+ let active=0,maxActive=0,nonGetRequests=0;
+ const fetchImpl=async(input,options={})=>{
+  const url=new URL(String(input));
+  if((options.method??"GET")!=="GET")nonGetRequests++;
+  active++;maxActive=Math.max(maxActive,active);
+  try{
+   await new Promise(resolve=>setTimeout(resolve,3));
+   if(url.pathname==="/api/datasets"){
+    return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
+   }
+   const parts=url.pathname.split("/").filter(Boolean);
+   if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
+    const summary=rows.find(row=>row.id===parts[2]);
+    if(!summary)throw new Error("Unknown dataset details URL");
+    return new Response(JSON.stringify({
+     ...summary,
+     forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset."
+    }),{status:200,headers:{"content-type":"application/json"}});
+   }
+   if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
+    const summary=rows.find(row=>row.id===parts[2]);
+    if(!summary)throw new Error("Unknown Croissant metadata URL");
+    return new Response(JSON.stringify({
+     "@type":"sc:Dataset",name:summary.name,inLanguage:summary.locale,
+     license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",
+     encodingFormat:["audio/mpeg"]
+    }),{status:200,headers:{"content-type":"application/json"}});
+   }
+   throw new Error("Unexpected URL: "+url.href);
+  }finally{active--;}
+ };
+ const report=await discoverCommonVoiceRegionalV26Candidates({maxConcurrentMetadataAudits:2},{fetchImpl});
+ assert.ok(maxActive<=2);
+ assert.equal(nonGetRequests,0);
+ assert.equal(report.status,"metadata-discovery-only");
+ assert.equal(report.candidateCount,3);
+ assert.deepEqual(report.exactVariantLocalesFound,locales);
+ assert.equal(report.acquisitionStatus,"not-acquired");
+ assert.equal(report.trainingStatus,"not-trained");
+ assert.equal(report.downloadPerformed,false);
+ assert.equal(report.termsAccepted,false);
+ assert.ok(report.candidates.every(candidate=>
+  candidate.access.termsAcceptedByThisDiscovery===false &&
+  candidate.acquisitionStatus==="not-acquired" &&
+  candidate.trainingStatus==="not-trained" &&
+  candidate.requiredReviewBeforeTraining.some(item=>item.includes("overlap"))
+ ));
+});
+
