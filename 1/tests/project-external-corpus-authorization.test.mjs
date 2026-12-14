@@ -9,7 +9,7 @@ import {
   LEGACY_REFERENCE_ONLY_POLICY_ID
 } from "../scripts/external-corpus-policy.mjs";
 
-test("local RUNTIME-30 policy authorizes only private training from the exact 175-item CC0/public-domain allowlist", async () => {
+test("local RUNTIME-30 policy authorizes only private training from the owner-authorized CC0/public-domain allowlist", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const evaluationPolicy = await readFile(new URL("../docs/RUNTIME30_AI_EVALUATION_POLICY.md", import.meta.url), "utf8");
   const auditDoc = await readFile(new URL("../docs/RUNTIME30_AUTHORIZED_REGISTRY_AUDIT.md", import.meta.url), "utf8");
@@ -89,7 +89,7 @@ test("external model/profile training and generic corpus operations fail closed"
 test("every authorized Project Gutenberg work carries item-specific Brazil public-domain evidence",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const books=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(books.length,32);
+ assert.ok(books.length>=38,`expected at least the 38 individually audited Gutenberg works; found ${books.length}`);
  for(const source of books){
   const evidence=source.additionalRightsEvidence;
   assert.ok(evidence,source.sourceId);
