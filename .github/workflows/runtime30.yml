@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - name: Registry and language-source coverage
-            command: npm run audit:runtime30-authorized-registry && npm run audit:runtime30-variant-source-coverage
+            command: npm run audit:runtime30-authorized-registry && npm run audit:runtime30-variant-source-coverage && npm run discover:common-voice-regional-v26
           - name: Statistical, neural, specialist and checkpoint engines
             command: npm run test:runtime30:engines
           - name: Morphology, syntax, semantics, pragmatics and integration
