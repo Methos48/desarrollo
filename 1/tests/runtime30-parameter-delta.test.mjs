@@ -104,13 +104,42 @@ test("independent acceptance requires parameter change and comparable full-cover
       status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
       scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
       comparisons:{
-        correctTop1:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.1:0}))},
-        correctTop3:{perLanguage:neutral}
+        correctTop1:{perLanguage:neutral},
+        correctTop3:{perLanguage:neutral},
+        expectedLanguageScore:{perLanguage:neutral.map(row=>({...row,before:-4,after:-4+(row.languageTag==="l00"?0.15:0),delta:row.languageTag==="l00"?0.15:0}))},
+        expectedLanguageScoreGap:{perLanguage:neutral.map(row=>({...row,before:-0.5,after:-0.5+(row.languageTag==="l00"?0.1:0),delta:row.languageTag==="l00"?0.1:0}))}
       }
     }
   },Object.fromEntries(languages.map(tag=>[tag,2])));
   assert.deepEqual(result.acceptedLanguageTags,["l00"]);assert.equal(result.acceptedLanguageCount,1);assert.equal(result.acceptedCoveragePercent,3.33);
   assert.equal(result.specialist.independentlyAccepted,false);
+});
+
+
+test("statistical acceptance requires independent target-profile gain and rejects any target-fit regression",()=>{
+  const statistical=measureRuntime30StatisticalParameterDelta(stat(),stat({l00:{[hash("1")]:1}}));
+  const neutral=languages.map(languageTag=>({languageTag,before:-4,after:-4,delta:0}));
+  const evaluation={
+    statistical:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
+      comparisons:{
+        correctTop1:{perLanguage:neutral},
+        correctTop3:{perLanguage:neutral},
+        expectedLanguageScore:{perLanguage:neutral.map(row=>({...row,after:row.before+(row.languageTag==="l00"?0.05:0),delta:row.languageTag==="l00"?0.05:0}))},
+        expectedLanguageScoreGap:{perLanguage:neutral.map(row=>({...row,before:-0.2,after:-0.2+(row.languageTag==="l00"?0.03:0),delta:row.languageTag==="l00"?0.03:0}))}
+      }
+    }
+  };
+  const sources=Object.fromEntries(languages.map(tag=>[tag,2]));
+  const parameters={statistical,neural:measureRuntime30NeuralParameterDelta(neural(),neural())};
+  const accepted=summarizeRuntime30AcceptedLearning(parameters,evaluation,sources);
+  assert.deepEqual(accepted.acceptedLanguageTags,["l00"]);
+
+  const regressed=structuredClone(evaluation);
+  const gap=regressed.statistical.comparisons.expectedLanguageScoreGap.perLanguage.find(row=>row.languageTag==="l00");
+  gap.after=gap.before-0.01;gap.delta=-0.01;gap.trend="degraded";
+  assert.deepEqual(summarizeRuntime30AcceptedLearning(parameters,regressed,sources).acceptedLanguageTags,[]);
 });
 
 test("metrics without an explicitly comparable independent full-coverage holdout are never accepted",()=>{
