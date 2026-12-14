@@ -222,6 +222,8 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,tr
   const top1=metricsByLanguage(evaluation?.neural?.comparisons?.nextCodePointTop1Accuracy);
   const stat1=metricsByLanguage(evaluation?.statistical?.comparisons?.correctTop1);
   const stat3=metricsByLanguage(evaluation?.statistical?.comparisons?.correctTop3);
+  const statExpectedScore=metricsByLanguage(evaluation?.statistical?.comparisons?.expectedLanguageScore);
+  const statExpectedGap=metricsByLanguage(evaluation?.statistical?.comparisons?.expectedLanguageScoreGap);
   // A list of per-language deltas is not enough: require the evaluator to
   // certify a comparable full-coverage independent-work run. Neural metrics
   // additionally require the exact shared output vocabulary used for both
@@ -233,7 +235,7 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,tr
   const statisticalEvaluationEligible=evaluation?.statistical?.status==="comparable"&&
     evaluation.statistical.completeLanguageCoverage===true&&evaluation.statistical.languagesCompared===30&&
     evaluation.statistical.scope==="same current complete-work holdout; orthographic ranking of 30 language profiles only"&&
-    stat1.size===30&&stat3.size===30;
+    stat1.size===30&&stat3.size===30&&statExpectedScore.size===30&&statExpectedGap.size===30;
   const hasSourceDiversity=tag=>Number.isSafeInteger(trainingSourcesPerLanguage?.[tag])&&
     trainingSourcesPerLanguage[tag]>=RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE;
   const neuralAccepted=[],statisticalAccepted=[],neuralChangedWithoutIndependentGain=[],statisticalChangedWithoutIndependentGain=[];
@@ -247,10 +249,24 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,tr
   }
   for(const [tag,parameters] of statisticalParameters){
     if(parameters.changedParameterCount<1)continue;
-    const a=stat1.get(tag),b=stat3.get(tag),complete=statisticalEvaluationEligible&&Boolean(a&&b)&&hasSourceDiversity(tag);
-    const noRegression=complete&&a.delta>=0&&b.delta>=0;
-    const improved=noRegression&&(a.delta>0||b.delta>0);
-    const row=Object.freeze({languageTag:tag,changedParameterCount:parameters.changedParameterCount,correctTop1Delta:complete?a.delta:null,correctTop3Delta:complete?b.delta:null});
+    const a=stat1.get(tag),b=stat3.get(tag),score=statExpectedScore.get(tag),gap=statExpectedGap.get(tag);
+    const complete=statisticalEvaluationEligible&&Boolean(a&&b&&score&&gap)&&hasSourceDiversity(tag);
+    const tolerance=1e-12;
+    // Accuracy must never regress; the expected language's own likelihood and
+    // its gap over the strongest competing profile must also remain non-worse.
+    // At least one target-fit metric must improve. A flat top-1/top-3 score at
+    // ceiling is not itself evidence of learning.
+    const noRegression=complete&&a.delta>=0&&b.delta>=0&&
+      score.delta>=-tolerance&&gap.delta>=-tolerance;
+    const improved=noRegression&&(score.delta>tolerance||gap.delta>tolerance);
+    const row=Object.freeze({
+      languageTag:tag,
+      changedParameterCount:parameters.changedParameterCount,
+      correctTop1Delta:complete?a.delta:null,
+      correctTop3Delta:complete?b.delta:null,
+      expectedLanguageScoreDelta:complete?score.delta:null,
+      expectedLanguageScoreGapDelta:complete?gap.delta:null
+    });
     if(improved)statisticalAccepted.push(row);else statisticalChangedWithoutIndependentGain.push(row);
   }
   for(const rows of [neuralAccepted,statisticalAccepted,neuralChangedWithoutIndependentGain,statisticalChangedWithoutIndependentGain])rows.sort((a,b)=>ordinal(a.languageTag,b.languageTag));
