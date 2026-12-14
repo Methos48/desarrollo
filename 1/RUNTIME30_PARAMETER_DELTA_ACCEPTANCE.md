@@ -141,3 +141,12 @@ Estado al registrar esta nota:
 - Reentrenamiento integral de los tres motores: iniciado en GitHub Actions; adquisición/entrenamiento aún no acreditados al guardar esta nota.
 - Aprendizaje lingüístico nuevo aceptado en este ciclo: **0/30** hasta que exista un checkpoint final y una comparación independiente válida.
 
+
+
+## Mínimo de contribución por obra para contar diversidad — 2026-12-14
+
+Se endureció la regla de diversidad: una obra solo cuenta como fuente de entrenamiento independiente cuando aporta al menos **1.000 puntos de código** a la partición de entrenamiento después de reservar el holdout. Un fragmento breve, una muestra de 16 caracteres o una versión duplicada no pueden satisfacer el mínimo de dos obras por idioma.
+
+La función común `countRuntime30TrainingSourcesPerLanguage` ahora exige evidencia numérica por obra, cuenta cada `sourceId` una sola vez y solo suma las obras que alcanzan el mínimo. La validación estricta se ejecuta antes de entrenar y se transmite al resumen de aceptación. Se añadieron pruebas para muestras de 16 y 999 puntos, el límite inclusivo de 1.000, versiones duplicadas y evidencia ausente/inválida.
+
+Esta regla no añade ni elimina derechos de ninguna obra ni rebaja filtros de idioma, PII, calidad, licencias o holdout. Puede reducir el número de idiomas aceptables en un ciclo; ese rechazo indica falta de diversidad sustancial y exige adquirir obras válidas adicionales, no bajar el umbral.
