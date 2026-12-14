@@ -86,7 +86,7 @@ test("pinned card must identify CC0, Tagore, row/work counts, page confidence an
   assert.equal(result.trainingAuthorized,false);
   assert.match(result.datasetCardSha256,/^[a-f0-9]{64}$/u);
   assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("cc0-1.0","cc-by-4.0"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
-  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Gora | 1910","Gora | 1911"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
+  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Gora | 1910","Gora | 1911"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_WORK_CATALOG_MISMATCH"});
 });
 
 test("candidate row audit keeps only page confidence >=70 and reports the text-free per-work summary",()=>{
