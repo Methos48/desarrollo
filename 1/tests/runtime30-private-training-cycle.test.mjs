@@ -816,6 +816,18 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
   const missingLayer=structuredClone(training);
   missingLayer.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].layers.pop();
   assert.throws(()=>assertRuntime30PrePostNonRegression(missingLayer,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  const inconsistentFeatureCount=structuredClone(training);
+  inconsistentFeatureCount.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].layers[0].afterMatchedFeatureCount=3;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(inconsistentFeatureCount,true),{code:"PREPOST_QUALITY_GATE_FAILED"},
+    "matched features cannot exceed the independently observed feature count");
+  const inconsistentRatio=structuredClone(training);
+  inconsistentRatio.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].layers[0].afterFeatureCoverage=0.3;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(inconsistentRatio,true),{code:"PREPOST_QUALITY_GATE_FAILED"},
+    "reported feature coverage must be exactly reconciled with integer match counts");
+  const inconsistentSummary=structuredClone(training);
+  inconsistentSummary.prePostHoldoutEvaluation.specialist.comparisons.independentFeatureCoverage.perLanguage[0].after=0.3;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(inconsistentSummary,true),{code:"PREPOST_QUALITY_GATE_FAILED"},
+    "per-language aggregates must reconcile with the nine independently measured layers");
   const regressed=structuredClone(training);
   regressed.prePostHoldoutEvaluation.specialist.comparisons.independentCrossSourceFeatureCoverage=
     summarise(makeMetricRows(-0.01,"higher"),"higher");

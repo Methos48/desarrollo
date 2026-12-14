@@ -219,20 +219,65 @@ export function assertRuntime30PrePostNonRegression(training, required) {
         }
         const seenLayers = new Set();
         for (const layer of row.layers) {
+          const layerCounts = [
+            layer?.observedFeatureCount,
+            layer?.beforeMatchedFeatureCount,
+            layer?.beforeCrossSourceMatchedFeatureCount,
+            layer?.afterMatchedFeatureCount,
+            layer?.afterCrossSourceMatchedFeatureCount
+          ];
+          const layerRatios = [
+            layer?.beforeFeatureCoverage,
+            layer?.beforeCrossSourceFeatureCoverage,
+            layer?.afterFeatureCoverage,
+            layer?.afterCrossSourceFeatureCoverage
+          ];
           if (!layer || !expectedLayers.includes(layer.layer) || seenLayers.has(layer.layer) ||
-              !Number.isSafeInteger(layer.observedFeatureCount) || layer.observedFeatureCount < 1 ||
-              !Number.isSafeInteger(layer.beforeMatchedFeatureCount) || layer.beforeMatchedFeatureCount < 0 ||
-              !Number.isSafeInteger(layer.afterMatchedFeatureCount) || layer.afterMatchedFeatureCount < 0 ||
-              ![layer.beforeFeatureCoverage,layer.afterFeatureCoverage,
-                layer.beforeCrossSourceFeatureCoverage,layer.afterCrossSourceFeatureCoverage]
-                .every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+              !layerCounts.every(Number.isSafeInteger) ||
+              layer.observedFeatureCount < 1 ||
+              layer.beforeMatchedFeatureCount < 0 ||
+              layer.afterMatchedFeatureCount < 0 ||
+              layer.beforeCrossSourceMatchedFeatureCount < 0 ||
+              layer.afterCrossSourceMatchedFeatureCount < 0 ||
+              layer.beforeMatchedFeatureCount > layer.observedFeatureCount ||
+              layer.afterMatchedFeatureCount > layer.observedFeatureCount ||
+              layer.beforeCrossSourceMatchedFeatureCount > layer.beforeMatchedFeatureCount ||
+              layer.afterCrossSourceMatchedFeatureCount > layer.afterMatchedFeatureCount ||
+              !layerRatios.every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
             fail("Distributional specialist layer evidence is incomplete or malformed.", "PREPOST_QUALITY_GATE_FAILED");
+          }
+          const denominator = layer.observedFeatureCount;
+          const consistentRatios = [
+            [layer.beforeFeatureCoverage, layer.beforeMatchedFeatureCount / denominator],
+            [layer.beforeCrossSourceFeatureCoverage, layer.beforeCrossSourceMatchedFeatureCount / denominator],
+            [layer.afterFeatureCoverage, layer.afterMatchedFeatureCount / denominator],
+            [layer.afterCrossSourceFeatureCoverage, layer.afterCrossSourceMatchedFeatureCount / denominator]
+          ];
+          if (consistentRatios.some(([reported, calculated]) => Math.abs(reported - calculated) > 1e-12)) {
+            fail("Distributional specialist coverage ratios do not reconcile with hashed-feature counts.", "PREPOST_QUALITY_GATE_FAILED");
           }
           seenLayers.add(layer.layer);
         }
         if (seenLayers.size !== expectedLayers.length ||
             expectedLayers.some(layer => !seenLayers.has(layer))) {
           fail("Every independent specialist source must contain the exact nine-layer evaluation.", "PREPOST_QUALITY_GATE_FAILED");
+        }
+        const metricRows = [
+          ["independentFeatureCoverage", "beforeFeatureCoverage", "afterFeatureCoverage"],
+          ["independentCrossSourceFeatureCoverage", "beforeCrossSourceFeatureCoverage", "afterCrossSourceFeatureCoverage"]
+        ];
+        for (const [metricKey, beforeKey, afterKey] of metricRows) {
+          const metricRow = specialist.comparisons?.[metricKey]?.perLanguage?.find(item =>
+            (item?.languageTag ?? item?.languageBase) === row.languageTag
+          );
+          const meanBefore = row.layers.reduce((sum, layer) => sum + layer[beforeKey], 0) / expectedLayers.length;
+          const meanAfter = row.layers.reduce((sum, layer) => sum + layer[afterKey], 0) / expectedLayers.length;
+          if (!metricRow || !Number.isFinite(metricRow.before) || !Number.isFinite(metricRow.after) ||
+              Math.abs(metricRow.before - meanBefore) > 1e-12 ||
+              Math.abs(metricRow.after - meanAfter) > 1e-12 ||
+              Math.abs(metricRow.delta - (meanAfter - meanBefore)) > 1e-12) {
+            fail("Per-language specialist summary metrics do not reconcile with the nine-layer source evidence.", "PREPOST_QUALITY_GATE_FAILED");
+          }
         }
         seenTags.add(row.languageTag);
         seenSources.add(row.sourceId);
