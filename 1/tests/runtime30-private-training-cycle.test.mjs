@@ -319,6 +319,14 @@ test("incremental acceptance requires independent gains for every changed langua
       return {languageTag,before:0.5,after:0.5+delta,delta,trend:delta>0?"improved":"unchanged"};
     });
     const statTop3=tags.map(languageTag=>({languageTag,before:0.7,after:0.7,delta:0,trend:"unchanged"}));
+    const statExpectedScore=tags.map((languageTag,index)=>{
+      const delta=allUnchanged?0:(index%2===0?0.02:0);
+      return {languageTag,before:-4,after:-4+delta,delta,trend:delta>0?"improved":"unchanged"};
+    });
+    const statExpectedGap=tags.map((languageTag,index)=>{
+      const delta=allUnchanged?0:(index%2===0?0.01:0);
+      return {languageTag,before:-0.5,after:-0.5+delta,delta,trend:delta>0?"improved":"unchanged"};
+    });
     const neuralNll=tags.map((languageTag,index)=>{
       const delta=allUnchanged?0:(index%2===1?-0.02:0);
       return {languageTag,before:2.0,after:2.0+delta,delta,trend:delta<0?"improved":"unchanged"};
@@ -329,7 +337,12 @@ test("incremental acceptance requires independent gains for every changed langua
       statTop1[index]={languageTag:regressLanguage,before:0.5,after:0.49,delta:-0.01,trend:"degraded"};
     }
     if(duplicateTag)statTop1[1]={...statTop1[1],languageTag:statTop1[0].languageTag};
-    const statMetrics={correctTop1:makeMetric(statTop1,"higher"),correctTop3:makeMetric(statTop3,"higher")};
+    const statMetrics={
+      correctTop1:makeMetric(statTop1,"higher"),
+      correctTop3:makeMetric(statTop3,"higher"),
+      expectedLanguageScore:makeMetric(statExpectedScore,"higher"),
+      expectedLanguageScoreGap:makeMetric(statExpectedGap,"higher")
+    };
     const neuralMetrics={
       meanNegativeLogLikelihood:makeMetric(neuralNll,"lower"),
       nextCodePointTop1Accuracy:makeMetric(neuralTop1,"higher")
@@ -409,6 +422,14 @@ test("incremental acceptance requires independent gains for every changed langua
   jaRow.delta=jaRow.after-jaRow.before;
   jaRow.trend="improved";
   partial.prePostHoldoutEvaluation.statistical.comparisons.correctTop1=makeMetric(jaTop1,"higher");
+  for(const metricName of ["expectedLanguageScore","expectedLanguageScoreGap"]){
+    const rows=partial.prePostHoldoutEvaluation.statistical.comparisons[metricName].perLanguage;
+    const row=rows.find(item=>item.languageTag==="ja");
+    row.after+=metricName==="expectedLanguageScore"?0.02:0.01;
+    row.delta=row.after-row.before;
+    row.trend="improved";
+    partial.prePostHoldoutEvaluation.statistical.comparisons[metricName]=makeMetric(rows,"higher");
+  }
   assert.equal(assertRuntime30PrePostNonRegression(partial,true),true,
     "one genuinely improved language may be accepted while the other 29 remain unchanged, provided all 30 are independently measured and none regresses");
 
@@ -423,6 +444,10 @@ test("incremental acceptance requires independent gains for every changed langua
   unrelatedEnglish.delta=unrelatedEnglish.after-unrelatedEnglish.before;
   unrelatedEnglish.trend="improved";
   wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.correctTop1=makeMetric(wrongRows,"higher");
+  const unrelatedMetrics=wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScore.perLanguage;
+  const unrelatedRow=unrelatedMetrics.find(row=>row.languageTag==="en");
+  unrelatedRow.after+=0.02;unrelatedRow.delta=unrelatedRow.after-unrelatedRow.before;unrelatedRow.trend="improved";
+  wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScore=makeMetric(unrelatedMetrics,"higher");
   assert.throws(()=>assertRuntime30PrePostNonRegression(wrongLanguageGain,true),
     {code:"PREPOST_QUALITY_GATE_FAILED"},
     "an improvement in an untouched language cannot mask a changed language without independent gain");
