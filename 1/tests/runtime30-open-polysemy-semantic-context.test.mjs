@@ -6,6 +6,9 @@ import {LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSema
 
 test("30 base-language semantic packages resolve both senses and abstain under counter-evidence or no context",async()=>{
  assert.equal(LANGUAGE_CATALOG.length,30);
+ const draftUrl=new URL("../data/own-language-packs/drafts/own-original-lexical-polysemy-open-60-v0.1.0.jsonl",import.meta.url);
+ const sourceRows=(await readFile(draftUrl,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+ assert.equal(sourceRows.length,60);
  let resolved=0,adversarialAbstentions=0,contextFreeAbstentions=0;
  for(const language of LANGUAGE_CATALOG){
   const manifestUrl=new URL("../data/own-language-packs/semantic-context/packages/"+language.tag+"/manifest.json",import.meta.url);
@@ -23,10 +26,13 @@ test("30 base-language semantic packages resolve both senses and abstain under c
   const loaded=await loadApprovedLanguageSemanticContextFromPackage({languageTag:language.tag,manifest,assets:[{resourceId:resource.resourceId,bytes}]});
   assert.equal(loaded.status,"loaded",language.tag+": "+loaded.error?.message);
   assert.equal(loaded.entryCount,2,language.tag);
-  const rows=bytes.toString("utf8").trim().split("\n").map(line=>JSON.parse(line));
-  assert.deepEqual([...new Set(rows.map(row=>row.senseId))].sort(),["institutional-commencement","physical-opening"]);
+  const rows=sourceRows.filter(row=>row.languageCode===language.tag);
+  assert.equal(rows.length,2,language.tag);
+  assert.deepEqual([...new Set(loaded.entries.map(entry=>entry.senseId))].sort(),["institutional-commencement","physical-opening"]);
   for(const row of rows){
-   const ordinary=analyzeLanguageSemanticContext({languageTag:language.tag,startUtf16:0,text:row.sentence??"",entries:loaded.entries});
+   const matchingEntry=loaded.entries.find(entry=>entry.senseId===row.senseId);
+   assert.ok(matchingEntry,language.tag+"/"+row.senseId);
+   const ordinary=analyzeLanguageSemanticContext({languageTag:language.tag,startUtf16:0,text:row.sentence,entries:loaded.entries});
    const selected=ordinary.occurrences.find(item=>item.decision==="resolved"&&item.selectedSenseId===row.senseId);
    assert.ok(selected,language.tag+"/"+row.senseId+": "+JSON.stringify(ordinary.occurrences));
    const winner=selected.candidates.find(candidate=>candidate.senseId===row.senseId);
@@ -34,7 +40,7 @@ test("30 base-language semantic packages resolve both senses and abstain under c
    assert.equal(winner?.provenance.reviewMode,"ai-internal");
    assert.equal(winner?.provenance.aiReviewReferences?.length,2);
    resolved++;
-   const other=rows.find(candidate=>candidate.senseId!==row.senseId);
+   const other=loaded.entries.find(candidate=>candidate.senseId!==row.senseId);
    const contradiction=analyzeLanguageSemanticContext({languageTag:language.tag,startUtf16:0,text:row.sentence,entries:loaded.entries,contextText:row.sentence+" "+other.contextCues[0],contextStartUtf16:0});
    const blocked=contradiction.occurrences.find(item=>item.surfaceForm===row.surfaceForm);
    assert.ok(blocked,language.tag+"/"+row.senseId);
