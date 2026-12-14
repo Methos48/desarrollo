@@ -114,7 +114,7 @@ export function verifyRegionalV26Summary(item) {
 
 export function verifyRegionalV26Detail(detail, summary) {
   const forbidsSpeakerIdentification = typeof detail?.forbiddenUsage === "string" &&
-    /(?:not attempt|must not|prohibit|forbidden)[\s\S]{0,100}(?:identity|identify)[\s\S]{0,80}speaker/iu.test(detail.forbiddenUsage);
+    /\b(?:not\s+(?:to\s+)?attempt|must\s+not|prohibit|forbidden)[\s\S]{0,120}\b(?:identity|identify)[\s\S]{0,100}\bspeakers?\b/iu.test(detail.forbiddenUsage);
   return detail?.id === summary.id &&
     detail?.name === summary.name &&
     detail?.locale === summary.locale &&
