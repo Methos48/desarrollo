@@ -35,6 +35,7 @@ function requireLanguageCountMap(value, label, requirePositive) {
 export function renderRuntime30TrainingSummary(result) {
   if (!isRecord(result)) throw new TypeError("El resultado de entrenamiento debe ser un objeto JSON.");
   for (const key of ["authorizedSourceCount","worksAcquiredAndValidated","worksTrainedThisCycle",
+    "trainingSourceCount","trainingSourceDiversityCount",
     "totalSampledCodePoints","recordsUsedForTraining","neuralTrainingCodePointsUsed",
     "neuralTrainingExamplesAddedThisCycle","neuralTrainingLanguageCount","languagesTrained"]) {
     if (!nonNegativeInteger(result[key])) throw new Error("Falta una métrica entera válida: " + key + ".");
@@ -46,7 +47,8 @@ export function renderRuntime30TrainingSummary(result) {
   const sourceTotal = Object.values(sources).reduce((sum,value)=>sum+value,0);
   const trainingSourceTotal = Object.values(trainingSources).reduce((sum,value)=>sum+value,0);
   if (sourceTotal !== result.worksAcquiredAndValidated) throw new Error("La suma de fuentes por idioma no coincide con las fuentes adquiridas.");
-  if (trainingSourceTotal !== result.trainingSourceCount) throw new Error("La suma de fuentes de entrenamiento por idioma no coincide con trainingSourceCount.");
+  if (trainingSourceTotal !== result.trainingSourceDiversityCount) throw new Error("La suma de obras sustanciales por idioma no coincide con trainingSourceDiversityCount.");
+  if (trainingSourceTotal > result.trainingSourceCount) throw new Error("Las obras que cuentan para diversidad no pueden superar las fuentes con datos de entrenamiento.");
 
   if (!Array.isArray(result.neuralTrainingByLanguage) || result.neuralTrainingByLanguage.length !== 30) {
     throw new Error("El desglose neuronal incremental debe contener 30 filas, incluidos los idiomas con delta cero.");
@@ -259,6 +261,8 @@ export function renderRuntime30TrainingSummary(result) {
     "| Baseline neuronal usado | "+neuralBaselineKind+" |",
     "| Fuentes autorizadas | "+fmt(result.authorizedSourceCount)+" |",
     "| Fuentes adquiridas y validadas | "+fmt(result.worksAcquiredAndValidated)+" |",
+    "| Fuentes con cualquier aporte a entrenamiento | "+fmt(result.trainingSourceCount)+" |",
+    "| Obras que cuentan para diversidad (≥1.000 puntos de código) | "+fmt(result.trainingSourceDiversityCount)+" |",
     "| Holdouts compatibles con baseline previo | "+fmt(result.independentHoldoutBaselineCompatibleLanguages ?? 0)+"/30 |",
     "| Holdouts que ya estaban en el baseline | "+fmt(result.independentHoldoutHoldoutAlreadyInBaselineLanguages ?? 0)+"/30 |",
     "| Obras con entrenamiento nuevo este ciclo | "+fmt(result.worksTrainedThisCycle)+" |",
@@ -292,7 +296,7 @@ export function renderRuntime30TrainingSummary(result) {
     "",
     "Los puntos de entrenamiento representan los datos asignados a la partición de entrenamiento en esta adquisición. Los puntos neuronales representan solo el delta usado por la red en este ciclo; cero significa que ese idioma no recibió datos neuronales nuevos, no que se haya entrenado de nuevo.",
     "",
-    "| Idioma | Fuentes adquiridas | Obras de entrenamiento | Puntos de entrenamiento disponibles | Puntos neuronales nuevos | Documentos neuronales nuevos | Cobertura de escritura observada |",
+    "| Idioma | Fuentes adquiridas | Obras sustanciales de entrenamiento (≥1.000 puntos) | Puntos de entrenamiento disponibles | Puntos neuronales nuevos | Documentos neuronales nuevos | Cobertura de escritura observada |",
     "|---|---:|---:|---:|---:|---:|---:|",
     languageRows,
     "",
