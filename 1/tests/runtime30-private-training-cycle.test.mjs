@@ -18,7 +18,8 @@ import {
 import {
   countRuntime30TrainingSourcesPerLanguage,
   assertRuntime30TrainingSourceCountsPerLanguage,
-  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
+  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,
+  RUNTIME30_MINIMUM_TRAINING_CODE_POINTS_PER_SOURCE
 } from "../scripts/runtime30-training-source-diversity.mjs";
 
 const parameterDelta = changedParameterCount => ({
@@ -40,24 +41,25 @@ const sha256 = value => createHash("sha256").update(value).digest("hex");
 test("training-source diversity counts distinct source IDs per base language",()=>{
   const tags=["en","tr"];
   const rows=[
-    {languageBase:"en",sourceId:"en-book-a"},
-    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2"},
-    {languageBase:"en",sourceId:"en-book-b"},
-    {languageBase:"tr",sourceId:"tr-book-a"},
-    {languageBase:"tr",sourceId:"tr-book-b"}
+    {languageBase:"en",sourceId:"en-book-a",trainingCodePoints:3000},
+    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2",trainingCodePoints:4000},
+    {languageBase:"en",sourceId:"en-book-b",trainingCodePoints:2500},
+    {languageBase:"tr",sourceId:"tr-book-a",trainingCodePoints:4000},
+    {languageBase:"tr",sourceId:"tr-book-b",trainingCodePoints:3000}
   ];
   const counts=countRuntime30TrainingSourcesPerLanguage(rows,tags);
   assert.deepEqual(counts,{en:2,tr:2});
   assert.equal(assertRuntime30TrainingSourceCountsPerLanguage(counts,tags),true);
   assert.equal(RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,2);
+  assert.equal(RUNTIME30_MINIMUM_TRAINING_CODE_POINTS_PER_SOURCE,1000);
 });
 
 test("training-source diversity does not count duplicated samples or source versions as independent works",()=>{
   const tags=["en","tr"];
   const rows=[
-    {languageBase:"en",sourceId:"en-book-a"},
-    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2"},
-    {languageBase:"tr",sourceId:"tr-book-a"}
+    {languageBase:"en",sourceId:"en-book-a",trainingCodePoints:3000},
+    {languageBase:"en",sourceId:"en-book-a",sourceVersionId:"en-book-a@version-2",trainingCodePoints:4000},
+    {languageBase:"tr",sourceId:"tr-book-a",trainingCodePoints:1500}
   ];
   const counts=countRuntime30TrainingSourcesPerLanguage(rows,tags);
   assert.deepEqual(counts,{en:1,tr:1});
@@ -65,15 +67,42 @@ test("training-source diversity does not count duplicated samples or source vers
     {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
 });
 
+
+test("tiny or empty source fragments cannot satisfy independent-work diversity",()=>{
+  const tags=["en","tr"];
+  const rows=[
+    {languageBase:"en",sourceId:"en-micro-a",trainingCodePoints:16},
+    {languageBase:"en",sourceId:"en-micro-b",trainingCodePoints:999},
+    {languageBase:"en",sourceId:"en-real-a",trainingCodePoints:1000},
+    {languageBase:"en",sourceId:"en-real-b",trainingCodePoints:1200},
+    {languageBase:"tr",sourceId:"tr-real-a",trainingCodePoints:1800},
+    {languageBase:"tr",sourceId:"tr-micro",trainingCodePoints:999}
+  ];
+  const counts=countRuntime30TrainingSourcesPerLanguage(rows,tags);
+  assert.deepEqual(counts,{en:2,tr:1});
+  assert.throws(()=>assertRuntime30TrainingSourceCountsPerLanguage(counts,tags),
+    {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
+});
+
+test("source-diversity audit rejects missing or invalid per-source code-point evidence",()=>{
+  const tags=["en"];
+  for(const trainingCodePoints of [undefined,-1,1.5,NaN]){
+    const row={languageBase:"en",sourceId:"en-source"};
+    if(trainingCodePoints!==undefined)row.trainingCodePoints=trainingCodePoints;
+    assert.throws(()=>countRuntime30TrainingSourcesPerLanguage([row],tags),
+      {code:"TRAINING_SOURCE_DIVERSITY_INVALID"});
+  }
+});
+
 test("training-source diversity rejects missing, unexpected, or cross-language source identities",()=>{
   const tags=["en","tr"];
   assert.throws(()=>countRuntime30TrainingSourcesPerLanguage([
-    {languageBase:"en",sourceId:"en-a"},
-    {languageBase:"xx",sourceId:"unexpected"}
+    {languageBase:"en",sourceId:"en-a",trainingCodePoints:2000},
+    {languageBase:"xx",sourceId:"unexpected",trainingCodePoints:2000}
   ],tags),{code:"TRAINING_SOURCE_DIVERSITY_INVALID"});
   assert.throws(()=>countRuntime30TrainingSourcesPerLanguage([
-    {languageBase:"en",sourceId:"shared-source"},
-    {languageBase:"tr",sourceId:"shared-source"}
+    {languageBase:"en",sourceId:"shared-source",trainingCodePoints:2000},
+    {languageBase:"tr",sourceId:"shared-source",trainingCodePoints:2000}
   ],tags),{code:"TRAINING_SOURCE_DIVERSITY_INVALID"});
   assert.throws(()=>assertRuntime30TrainingSourceCountsPerLanguage({en:2},tags),
     {code:"TRAINING_SOURCE_DIVERSITY_INSUFFICIENT"});
