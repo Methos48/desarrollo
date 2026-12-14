@@ -149,6 +149,16 @@ test("renders the independent before-after metrics and parameter deltas for all 
 });
 
 
+
+test("requires a complete-source independent holdout scope before reporting accepted progress",()=>{
+  const result=base();
+  result.learningAcceptanceSummary={
+    acceptedLanguageCount:30,targetLanguageCount:30,acceptedCoveragePercent:100,
+    acceptedLanguageTags:[...RUNTIME30_SUMMARY_LANGUAGES]
+  };
+  assert.throws(()=>renderRuntime30TrainingSummary(result),/requiere evaluación pre\/post independiente/u);
+});
+
 test("does not accept specialist-only distributional changes or forged aggregate acceptance",()=>{
   const result=base();
   const rows=RUNTIME30_SUMMARY_LANGUAGES.map(languageTag=>({languageTag,changedParameterCount:0}));
