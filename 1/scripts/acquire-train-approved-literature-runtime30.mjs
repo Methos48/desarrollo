@@ -44,6 +44,9 @@ export function createRuntime30KeyedSerialQueue(){
 }
 const gutenbergMirrorRequestQueue=createRuntime30KeyedSerialQueue();
 const brazilianRightsProofCache=new WeakMap();
+const indonesianRightsProofCache=new WeakMap();
+const DEFAULT_INDONESIAN_LAW_EXTRACTOR_CACHE_KEY=Object.freeze({});
+const DEFAULT_INDONESIAN_LAW_SIGNAL_CACHE_KEY=Object.freeze({});
 const BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
 const BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL="https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html";
 const INDONESIAN_COPYRIGHT_STATUTE_BPK_URL="https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf";
@@ -72,7 +75,7 @@ export function verifyRuntime30IndonesianCopyrightLawText(value,{officialIndones
  * repository and verify the act, Article 58, covered work class and term.
  * A bad/contradictory primary response is never hidden by the fallback.
  */
-export async function fetchRuntime30IndonesianLawProof(source,deps={}){
+async function fetchRuntime30IndonesianLawProofUncached(source,deps={}){
  assertApprovedTestValidationSource(source);
  if(source?.sourceType!=="commons-public-domain-scan"||
     source?.lawProofUrl!=="https://www.wipo.int/wipolex/en/legislation/details/15600"){
@@ -128,6 +131,64 @@ export async function fetchRuntime30IndonesianLawProof(source,deps={}){
   proofUrl:INDONESIAN_COPYRIGHT_STATUTE_BPK_URL}));
  return {bytes:new Uint8Array(pdf),text,sourceUrl:INDONESIAN_COPYRIGHT_STATUTE_BPK_URL,
   proofProvider:"indonesia-bpk-official-pdf",proofFallbackReason:primaryFailureReason};
+}
+
+/**
+ * Share the exact verified Indonesian Article 58 proof across the three
+ * Commons scans in one acquisition process. The cache is scoped to the HTTP
+ * client, PDF extractor and abort signal; rejected promises are evicted.
+ * Per-work author, origin-rights and PDF pin checks still run independently.
+ */
+export async function fetchRuntime30IndonesianLawProof(source,deps={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-public-domain-scan"||
+    source?.lawProofUrl!=="https://www.wipo.int/wipolex/en/legislation/details/15600"){
+  fail("Indonesian law fallback requires the exact owner-approved source record.","SOURCE_NOT_ALLOWLISTED");
+ }
+ if(deps.signal?.aborted){
+  throw Object.assign(new Error("Indonesian copyright proof acquisition was cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ }
+ const fetchImpl=deps.fetchImpl??fetch;
+ if(typeof fetchImpl!=="function")return fetchRuntime30IndonesianLawProofUncached(source,deps);
+ let byExtractor=indonesianRightsProofCache.get(fetchImpl);
+ if(!byExtractor){
+  byExtractor=new Map();
+  indonesianRightsProofCache.set(fetchImpl,byExtractor);
+ }
+ const extractorKey=deps.pdfToTextImpl??DEFAULT_INDONESIAN_LAW_EXTRACTOR_CACHE_KEY;
+ let bySignal=byExtractor.get(extractorKey);
+ if(!bySignal){
+  bySignal=new Map();
+  byExtractor.set(extractorKey,bySignal);
+ }
+ const signalKey=deps.signal??DEFAULT_INDONESIAN_LAW_SIGNAL_CACHE_KEY;
+ let byUrl=bySignal.get(signalKey);
+ if(!byUrl){
+  byUrl=new Map();
+  bySignal.set(signalKey,byUrl);
+ }
+ const proofUrl=source.lawProofUrl;
+ let promise=byUrl.get(proofUrl);
+ const reused=Boolean(promise);
+ if(!promise){
+  promise=fetchRuntime30IndonesianLawProofUncached(source,deps);
+  byUrl.set(proofUrl,promise);
+  void promise.catch(()=>{
+   if(byUrl.get(proofUrl)===promise)byUrl.delete(proofUrl);
+  });
+ }
+ const result=await promise;
+ if(reused){
+  try{
+   deps.onProgress?.(Object.freeze({
+    event:"indonesian-copyright-proof-cache-reused",
+    provider:result.proofProvider,
+    article:58,
+    proofUrl
+   }));
+  }catch{/* Progress observers cannot change proof verification. */}
+ }
+ return result;
 }
 
 function isBrazilianCopyrightStatuteProof(text){

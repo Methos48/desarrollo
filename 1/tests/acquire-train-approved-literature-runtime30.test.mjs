@@ -181,6 +181,40 @@ test("Indonesian WIPO Lex success still requires Article 58 and the author-death
  assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
 });
 
+test("one exact Indonesian Article 58 proof is shared by all three works without sharing their individual rights checks",async()=>{
+ const sources=registry.sources.filter(item=>item.sourceType==="commons-public-domain-scan");
+ assert.equal(sources.length,3);
+ assert.ok(sources.every(item=>item.lawProofUrl===sources[0].lawProofUrl));
+ const calls=[],events=[];
+ let extractionCount=0;
+ const pdf=new TextEncoder().encode("%PDF-1.7\\nlicensed statute fixture");
+ const statute=[
+  "UNDANG-UNDANG REPUBLIK INDONESIA NOMOR 28 TAHUN 2014 TENTANG HAK CIPTA",
+  "PASAL 58 (1) buku, pamflet, dan semua hasil karya tulis lainnya",
+  "berlaku selama hidup Pencipta dan terus berlangsung selama 70 (tujuh puluh) tahun setelah Pencipta meninggal dunia, terhitung mulai tanggal 1 Januari tahun berikutnya."
+ ].join(" ");
+ const fetchImpl=async url=>{
+  calls.push(url);
+  if(url===sources[0].lawProofUrl)return {ok:false,status:403,url,headers:{get:()=>null}};
+  assert.equal(url,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf");
+  return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
+ };
+ const pdfToTextImpl=async filePath=>{
+  extractionCount++;
+  assert.match(filePath,/copyright-law\\.pdf$/u);
+  return {stdout:statute};
+ };
+ const results=await Promise.all(sources.map(item=>fetchRuntime30IndonesianLawProof(item,{
+  fetchImpl,pdfToTextImpl,onProgress:event=>events.push(event)
+ })));
+ assert.equal(calls.length,2,"WIPO Lex and the official BPK PDF should each be fetched once");
+ assert.deepEqual(calls,[sources[0].lawProofUrl,"https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf"]);
+ assert.equal(extractionCount,1,"the verified statute PDF should be extracted once");
+ assert.ok(results.every(result=>result.proofProvider==="indonesia-bpk-official-pdf"));
+ assert.ok(events.some(event=>event.event==="indonesian-copyright-proof-fallback-verified"));
+ assert.equal(events.filter(event=>event.event==="indonesian-copyright-proof-cache-reused").length,2);
+});
+
 test("Indonesian PDF pin verification treats null metadata as absent but enforces every supplied pin",()=>{
  const bytes=new TextEncoder().encode("%PDF-1.7\\nfixture scan");
  const sha1=createHash("sha1").update(bytes).digest("hex");
