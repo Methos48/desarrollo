@@ -53,3 +53,33 @@ Como antecedente separado, el informe del ciclo #772 (snapshot anterior de 170 f
 ## Estado de validación
 
 La corrección queda pendiente de la nueva ejecución de CI originada por este commit. No se declara éxito ni aceptación de aprendizaje hasta que pasen las pruebas, finalice la adquisición/entrenamiento, se verifiquen hashes y cambios persistidos de parámetros, y haya comparaciones independientes antes/después sin regresiones por idioma.
+
+
+## Seguimiento — reparación del control de ajuste estadístico (14-12-2026)
+
+En la ejecución posterior se detectó un fallo aislado en el fixture de prueba
+`distributional specialist pre/post evidence`: el fixture declaraba parámetros
+estadísticos modificados para inglés y mejoraba Top-1 general, pero mantenía
+planos tanto el score del idioma objetivo como su margen frente al perfil
+competidor. La puerta de aceptación lo rechazó correctamente con
+`PREPOST_QUALITY_GATE_FAILED`. No era un fallo del compilador ni del código
+productivo de aceptación.
+
+Cambios en `main`:
+
+- Commit `2fd997bbf7cd1a271592c6b857e4153458b82769`: el fixture positivo ahora
+  acredita una mejora de +0,01 tanto en `expectedLanguageScore` como en
+  `expectedLanguageScoreGap` para los 30 idiomas simulados.
+- Commit `f070af49e2dfc2650d019f1a9f0f92f5a6dbd12c`: se añadió una aserción
+  negativa que exige rechazar parámetros cambiados cuando ambas métricas de
+  ajuste al idioma objetivo permanecen planas, aunque Top-1 general mejore.
+
+No se modificaron los algoritmos de entrenamiento, umbrales de aceptación,
+métricas, presupuestos, política de corpus, holdout ni checkpoints. Estos
+commits no constituyen aprendizaje ni cambios de parámetros del modelo.
+
+Al registrar este seguimiento, la compilación y auditoría de 187 fuentes del
+workflow de entrenamiento habían pasado; su batería de regresión de motores,
+integración y checkpoints seguía ejecutándose. La adquisición, el entrenamiento
+y la persistencia del siguiente ciclo no se consideran completados ni aceptados
+hasta que el workflow publique sus resultados y verificaciones independientes.
