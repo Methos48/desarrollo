@@ -192,7 +192,7 @@ export function verifyRabiChayaDatasetCard(readmeText, options = {}) {
     ["novel_archive_item", readmeText.includes("in.ernet.dli.2015.455797")],
     ["stories_archive_item", readmeText.includes("in.ernet.dli.2015.300327")],
     ["per_page_confidence_schema", readmeText.includes("conf_mean") && readmeText.includes("char_start") && readmeText.includes("char_end")],
-    ["page_confidence_threshold", />=\s*70\.0/u.test(readmeText)],
+    ["page_confidence_threshold", readmeText.includes("floor=70.0") && readmeText.includes(">= floor")],
     ["indian_term_life_plus_60", /life\s*\+\s*60/iu.test(readmeText)],
     ["exclude_jogajog_1929", readmeText.includes("Jogajog (1929)")],
     ["exclude_shesher_kabita_1929", readmeText.includes("Shesher Kabita (1929)")],
