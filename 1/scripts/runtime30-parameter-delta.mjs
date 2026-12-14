@@ -1,3 +1,4 @@
+import { RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE } from "./runtime30-training-source-diversity.mjs";
 const NEURAL_TENSORS = Object.freeze(["embeddings","languageEmbeddings","positionEmbeddings","outputWeights","outputBias"]);
 const SPECIALIST_LAYERS = Object.freeze(["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"]);
 const SPECIALIST_FIELDS = Object.freeze(["occurrences","documentSupport","sourceSupport"]);
@@ -234,7 +235,7 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,tr
     evaluation.statistical.scope==="same current complete-work holdout; orthographic ranking of 30 language profiles only"&&
     stat1.size===30&&stat3.size===30;
   const hasSourceDiversity=tag=>Number.isSafeInteger(trainingSourcesPerLanguage?.[tag])&&
-    trainingSourcesPerLanguage[tag]>=2;
+    trainingSourcesPerLanguage[tag]>=RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE;
   const neuralAccepted=[],statisticalAccepted=[],neuralChangedWithoutIndependentGain=[],statisticalChangedWithoutIndependentGain=[];
   for(const [tag,parameters] of neuralParameters){
     if(parameters.changedParameterCount<1)continue;
@@ -255,7 +256,9 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,tr
   for(const rows of [neuralAccepted,statisticalAccepted,neuralChangedWithoutIndependentGain,statisticalChangedWithoutIndependentGain])rows.sort((a,b)=>ordinal(a.languageTag,b.languageTag));
   const acceptedLanguageTags=[...new Set([...neuralAccepted,...statisticalAccepted].map(row=>row.languageTag))].sort(ordinal);
   return Object.freeze({
-    evaluationScope:"independent-complete-source-pre-post-holdout",
+    evaluationScope:neuralEvaluationEligible||statisticalEvaluationEligible
+      ?"independent-complete-source-pre-post-holdout"
+      :"no-comparable-independent-holdout",
     acceptedLanguageCount:acceptedLanguageTags.length,targetLanguageCount:30,
     acceptedCoveragePercent:Number((acceptedLanguageTags.length/30*100).toFixed(2)),
     acceptedLanguageTags:Object.freeze(acceptedLanguageTags),
