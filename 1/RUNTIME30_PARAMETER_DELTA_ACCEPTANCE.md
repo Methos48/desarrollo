@@ -85,3 +85,28 @@ La selección interna usó los bloques intercalados de las mismas obras de entre
 Después de los rollbacks, los deltas exactos del checkpoint final fueron: neuronal **0/66349**, estadístico **0/228078**, especialista **0/204384**. Los tres resultaron sin cambios; la guarda ENGINE_PARAMETER_DELTA_MISSING rechazó correctamente el ciclo y no se persistió checkpoint de entrenamiento nuevo. La evaluación independiente posterior al rollback cubrió 30 idiomas, 50,606 puntos de código y 0 solapamientos; sus medias post-baseline fueron NLL **4.16687** y Top-1 **15.862%**. Como no sobrevivió ningún cambio de parámetro, estas son métricas post-baseline descriptivas, no un antes/después atribuible al replay.
 
 La siguiente prueba cambia solo la tasa adaptadora de 0,5 a **1,0** (tasa efectiva estimada 0,001538, manteniendo la tasa base del checkpoint). No se relaja ningún umbral, no se descongela ningún tensor compartido y el holdout completo por obra sigue reservado para la decisión final. El checkpoint anterior permanece intacto hasta que una nueva ejecución demuestre cambios reales y ausencia de regresiones.
+
+## Guardia de integridad del progreso agregado — 2026-12-14
+
+Se corrigió el generador del resumen para que no confíe en los contadores agregados de `learningAcceptanceSummary` como fuente de verdad. Antes de mostrar un idioma como mejora aceptada, el generador vuelve a reconciliar, por idioma:
+
+- un delta numérico positivo de parámetros neuronales o estadísticos;
+- evaluación pre/post independiente marcada como comparable;
+- métricas pareadas completas, sin regresión en la métrica acompañante y con mejora estricta en al menos una;
+- coincidencia exacta entre los idiomas aceptados derivados de la evidencia y la lista declarada por el entrenador.
+
+Los cambios del motor especialista (frecuencias/soporte de rasgos distribucionales) no se convierten en idiomas aceptados por esta vía mientras no exista una evaluación independiente de corrección lingüística. Si el agregado declara idiomas que no se pueden reconstruir desde los deltas y las métricas, la generación del informe falla en vez de publicar un porcentaje inflado.
+
+Prueba de regresión añadida en `tests/runtime30-training-summary.test.mjs`: declara falsamente 30/30 idiomas aceptados con cambios solo en el motor especialista y deltas neuronal/estadístico nulos; el generador debe rechazar el informe.
+
+Commits:
+- `9f81e11ebec0b851c095402e8f4fe582cad6f5f7`: guardia de aceptación derivada de evidencia en el generador.
+- `84f01b6e2ac8c2cd95635f6a135dd1cfd2f19c8a`: prueba que rechaza progreso agregado falsificado.
+
+Verificación al registrar esta nota:
+- Build de RUNTIME-30: completado correctamente en los cuatro trabajos de CI observados.
+- Suites de pruebas: todavía en ejecución; no se declara CI completo hasta su conclusión.
+- Reentrenamiento integral: disparado mediante el marcador `RUNTIME30-FULL-RETRAIN-120K`; la ejecución debe demostrar reconstrucción de los tres motores, cambios numéricos y no-regresión antes de aceptar cualquier idioma.
+- Fuentes nuevas adquiridas en esta modificación: 0. El reentrenamiento utiliza únicamente las fuentes ya aprobadas; no se atribuye aprendizaje a la adquisición, al número de ejemplos ni a la escritura del informe.
+- Aprendizaje lingüístico aceptado por esta modificación: 0/30 hasta que finalice la evaluación independiente.
+
