@@ -214,17 +214,31 @@ export function measureRuntime30SpecialistParameterDelta(baseline,candidate){
 }
 function metricsByLanguage(metric){return new Map((Array.isArray(metric?.perLanguage)?metric.perLanguage:[])
   .map(row=>[row.languageTag??row.languageBase,row]).filter(([tag,row])=>typeof tag==="string"&&row&&Number.isFinite(row.delta)));}
-export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation){
+export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation,trainingSourcesPerLanguage={}){
   const neuralParameters=new Map((parameterDeltas?.neural?.perLanguage??[]).map(row=>[row.languageTag,row]));
   const statisticalParameters=new Map((parameterDeltas?.statistical?.perLanguage??[]).map(row=>[row.languageTag,row]));
   const nll=metricsByLanguage(evaluation?.neural?.comparisons?.meanNegativeLogLikelihood);
   const top1=metricsByLanguage(evaluation?.neural?.comparisons?.nextCodePointTop1Accuracy);
   const stat1=metricsByLanguage(evaluation?.statistical?.comparisons?.correctTop1);
   const stat3=metricsByLanguage(evaluation?.statistical?.comparisons?.correctTop3);
+  // A list of per-language deltas is not enough: require the evaluator to
+  // certify a comparable full-coverage independent-work run. Neural metrics
+  // additionally require the exact shared output vocabulary used for both
+  // checkpoints; checkpoint-specific vocabularies are not directly comparable.
+  const neuralEvaluationEligible=evaluation?.neural?.status==="comparable"&&
+    evaluation.neural.completeLanguageCoverage===true&&evaluation.neural.languagesCompared===30&&
+    evaluation.neural.scope==="same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only"&&
+    nll.size===30&&top1.size===30;
+  const statisticalEvaluationEligible=evaluation?.statistical?.status==="comparable"&&
+    evaluation.statistical.completeLanguageCoverage===true&&evaluation.statistical.languagesCompared===30&&
+    evaluation.statistical.scope==="same current complete-work holdout; orthographic ranking of 30 language profiles only"&&
+    stat1.size===30&&stat3.size===30;
+  const hasSourceDiversity=tag=>Number.isSafeInteger(trainingSourcesPerLanguage?.[tag])&&
+    trainingSourcesPerLanguage[tag]>=2;
   const neuralAccepted=[],statisticalAccepted=[],neuralChangedWithoutIndependentGain=[],statisticalChangedWithoutIndependentGain=[];
   for(const [tag,parameters] of neuralParameters){
     if(parameters.changedParameterCount<1)continue;
-    const a=nll.get(tag),b=top1.get(tag),complete=Boolean(a&&b);
+    const a=nll.get(tag),b=top1.get(tag),complete=neuralEvaluationEligible&&Boolean(a&&b)&&hasSourceDiversity(tag);
     const noRegression=complete&&a.delta<=0&&b.delta>=0;
     const improved=noRegression&&(a.delta<0||b.delta>0);
     const row=Object.freeze({languageTag:tag,changedParameterCount:parameters.changedParameterCount,nllDelta:complete?a.delta:null,top1Delta:complete?b.delta:null});
@@ -232,7 +246,7 @@ export function summarizeRuntime30AcceptedLearning(parameterDeltas,evaluation){
   }
   for(const [tag,parameters] of statisticalParameters){
     if(parameters.changedParameterCount<1)continue;
-    const a=stat1.get(tag),b=stat3.get(tag),complete=Boolean(a&&b);
+    const a=stat1.get(tag),b=stat3.get(tag),complete=statisticalEvaluationEligible&&Boolean(a&&b)&&hasSourceDiversity(tag);
     const noRegression=complete&&a.delta>=0&&b.delta>=0;
     const improved=noRegression&&(a.delta>0||b.delta>0);
     const row=Object.freeze({languageTag:tag,changedParameterCount:parameters.changedParameterCount,correctTop1Delta:complete?a.delta:null,correctTop3Delta:complete?b.delta:null});
