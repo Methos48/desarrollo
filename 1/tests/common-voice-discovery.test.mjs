@@ -124,7 +124,7 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
   task:"ASR",
   licenseAbbreviation:"CC0-1.0",
   license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
-  steward:"MDC Curators",
+  organization:{name:"MDC Curators",slug:"mdc-curators"},
   format:"MP3, TSV",
   sizeBytes:290660000,
   datasetUrl:"https://mozilladatacollective.com/datasets/cmrumhr9h0005md07ph5dkxpp"
@@ -143,7 +143,8 @@ test("Common Voice regional v26 discovery is read-only, exact-locale and CC0/pri
  assert.equal(source.verifyRegionalV26Detail(detail,good),true);
  assert.equal(source.verifyRegionalV26Detail({...detail,forbiddenUsage:"No restrictions stated."},good),false);
  assert.equal(source.verifyRegionalV26Detail({...detail,pricing:{isPaid:true}},good),false);
- assert.equal(source.verifyRegionalV26Detail({...detail,pricing:undefined},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,isPaid:true},good),false);
+ assert.equal(source.verifyRegionalV26Detail({...detail,pricing:undefined},good),true);
  assert.equal(source.verifyRegionalV26Croissant({
   "@type":"sc:Dataset",name:good.name,inLanguage:"fr-CA",
   license:"https://creativecommons.org/publicdomain/zero/1.0/",
@@ -178,6 +179,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
   try{
    await new Promise(resolve=>setTimeout(resolve,3));
    if(url.pathname==="/api/datasets"){
+    assert.equal(url.searchParams.get("pricing"),"free");
     return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
    }
    const parts=url.pathname.split("/").filter(Boolean);
@@ -187,7 +189,8 @@ test("regional v26 catalogue discovery audits exact target locales without accep
     return new Response(JSON.stringify({
      ...summary,
      forbiddenUsage:"You agree not to attempt to determine the identity of speakers in this dataset.",
-     pricing:{isPaid:false}
+     pricing:{isPaid:false},
+     organization:summary.organization
     }),{status:200,headers:{"content-type":"application/json"}});
    }
    if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
@@ -214,7 +217,8 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  assert.equal(report.termsAccepted,false);
  assert.ok(report.candidates.every(candidate=>
   candidate.access.termsAcceptedByThisDiscovery===false &&
-  candidate.access.paidAccessStatus==="free-verified" &&
+  candidate.cataloguePricingFilter==="free" &&
+  candidate.priceStatus==="filtered-free-public-catalog" &&
   candidate.acquisitionStatus==="not-acquired" &&
   candidate.trainingStatus==="not-trained" &&
   candidate.requiredReviewBeforeTraining.some(item=>item.includes("overlap"))
