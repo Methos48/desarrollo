@@ -72,7 +72,7 @@ const base = () => {
 test("renders 30 language rows and distinguishes available training data from neural delta",()=>{
   const result=base();
   const markdown=renderRuntime30TrainingSummary(result);
-  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 2 \| 1 \| 1,000 \|/gmu)||[]).length,30);
+  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 2 \| 2 \| 1,000 \|/gmu)||[]).length,30);
   assert.match(markdown,/Puntos neuronales nuevos/);
   assert.match(markdown,/Reconstrucción neuronal de todos los parámetros \| no/u);
   assert.match(markdown,/Checkpoint neuronal anterior reutilizado para entrenar \| sí/u);
@@ -148,6 +148,16 @@ test("renders the independent before-after metrics and parameter deltas for all 
   assert.match(markdown,/cobertura de rasgos independientes 10\.0% → 15\.0%; cobertura de rasgos entre fuentes 2\.0% → 6\.0%/u);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
+
+  const wrongVocabulary=structuredClone(result);
+  wrongVocabulary.statisticalParameterDelta={perLanguage:parameterRows.map(row=>({...row,changedParameterCount:0}))};
+  wrongVocabulary.prePostHoldoutEvaluation.neural.scope="same independent works; checkpoint-specific vocabulary (not directly comparable)";
+  assert.throws(()=>renderRuntime30TrainingSummary(wrongVocabulary),/no coincide con los deltas numéricos y las métricas independientes/u);
+
+  const insufficientTrainingDiversity=structuredClone(result);
+  insufficientTrainingDiversity.trainingSourcesPerLanguage.en=1;
+  insufficientTrainingDiversity.trainingSourceCount=59;
+  assert.throws(()=>renderRuntime30TrainingSummary(insufficientTrainingDiversity),/no coincide con los deltas numéricos y las métricas independientes/u);
 });
 
 
