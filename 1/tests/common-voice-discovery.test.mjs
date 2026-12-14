@@ -168,7 +168,7 @@ test("regional v26 catalogue discovery audits exact target locales without accep
   steward:"MDC Curators",
   format:"MP3, TSV",
   sizeBytes:2000000+index,
-  datasetUrl:"https://mozilladatacollective.com/datasets/datasetid000000000000000000"+index
+  datasetUrl:"https://mozilladatacollective.com/datasets/"+String(index+1).padStart(25,"0")
  }));
  let active=0,maxActive=0,nonGetRequests=0;
  const fetchImpl=async(input,options={})=>{
