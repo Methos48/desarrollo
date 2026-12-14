@@ -11,7 +11,7 @@ export const RUNTIME30_COMMON_VOICE_TARGETS = Object.freeze(
   }))
 );
 const TARGETS = RUNTIME30_COMMON_VOICE_TARGETS;
-const RELEASE = /^Common Voice Scripted Speech 27\.0(?:\s|$)/iu;
+const RELEASE_VERSION = "27.0";
 
 function fail(message, code="MDC_CATALOG_INVALID") {
   throw Object.assign(new Error(message), {code});
@@ -74,16 +74,17 @@ function visibleHtmlText(html) {
 }
 
 export function verifyCommonVoicePrivacyPage(html, summary) {
-  if (!summary || typeof summary.id !== "string" || typeof summary.name !== "string" ||
+  if (!summary || typeof summary.id !== "string" ||
       typeof html !== "string" || html.length === 0) return false;
   const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
-  const hasExactDatasetIdentity = visible.includes(summary.id) && visible.includes(summary.name);
+  const hasExactDatasetIdentity = visible.includes(summary.id);
+  const hasExactScriptedRelease = /common voice scripted speech 27\.0/iu.test(visible);
   const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
   const prohibitsSpeakerIdentification =
     /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
   const prohibitsDatasetRedistribution =
     /it is forbidden to re-host or re-share this dataset/iu.test(visible);
-  return hasExactDatasetIdentity && hasRestrictionSection &&
+  return hasExactDatasetIdentity && hasExactScriptedRelease && hasRestrictionSection &&
     prohibitsSpeakerIdentification && prohibitsDatasetRedistribution;
 }
 
@@ -114,13 +115,42 @@ function datasetListUrl(page) {
   const url = new URL(API+"/datasets");
   url.searchParams.set("limit","100");
   url.searchParams.set("page",String(page));
-  // Fetch the complete public catalog and apply all rights/release filters locally.
-  // This avoids API array-filter encoding differences and prevents silent omissions.
+  url.searchParams.set("task","ASR");
+  url.searchParams.set("license","CC0-1.0");
+  url.searchParams.set("pricing","free");
   return url;
 }
-export function verifySummary(item) {
+function isFreePublicCatalogRecord(record) {
+  if (!record || typeof record !== "object") return false;
+  const paidFlags=[record.pricing?.isPaid,record.isPaid].filter(value=>typeof value==="boolean");
+  const priceAmounts=[
+    record.pricing?.basePriceCents,
+    record.basePriceCents,
+    record.pricing?.totalPriceCents,
+    record.totalPriceCents
+  ].filter(value=>typeof value==="number"&&Number.isFinite(value));
+  return !paidFlags.includes(true) && !priceAmounts.some(value=>value>0);
+}
+export function isCommonVoiceRelease27(record) {
+  if (!record || typeof record !== "object") return false;
+  const fields = [
+    record.name,
+    record.shortDescription,
+    record.longDescription,
+    record.slug,
+    record.filename,
+    record.citeAs,
+    record.version
+  ].filter(value => typeof value === "string");
+  const hasCommonVoiceIdentity = fields.some(value =>
+    /\bCommon Voice\b/iu.test(value) || /\bCV(?:\s+Scripted)?(?:\s+Speech)?\s*[- ]?27(?:\.0)?\b/iu.test(value)
+  );
+  const hasExactReleaseVersion = fields.some(value => /\b27\.0\b/iu.test(value));
+  return hasCommonVoiceIdentity && hasExactReleaseVersion;
+}
+function verifySummary(item) {
   return item && typeof item.id === "string" &&
-    typeof item.name === "string" && RELEASE.test(item.name) &&
+    typeof item.name === "string" && isCommonVoiceRelease27(item) && isFreePublicCatalogRecord(item) &&
     typeof item.locale === "string" &&
     item.licenseAbbreviation === "CC0-1.0" &&
     item.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
@@ -128,17 +158,22 @@ export function verifySummary(item) {
 }
 function verifyDetail(detail, summary) {
   return detail?.id === summary.id &&
+    detail?.name === summary.name &&
     detail?.locale === summary.locale &&
     detail?.licenseAbbreviation === "CC0-1.0" &&
     detail?.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
     detail?.task === "ASR" &&
-    RELEASE.test(detail?.name ?? "");
+    isCommonVoiceRelease27(detail) && isFreePublicCatalogRecord(detail);
 }
 export function verifyCroissant(metadata, detail) {
+  const expectedUrl = "https://mozilladatacollective.com/datasets/" + encodeURIComponent(detail?.id ?? "");
   return metadata?.["@type"] === "sc:Dataset" &&
+    metadata?.["@id"] === expectedUrl &&
     metadata?.inLanguage === detail.locale &&
     CC0_URLS.has(metadata?.license) &&
-    typeof metadata?.name === "string" && RELEASE.test(metadata.name) &&
+    metadata?.name === detail.name &&
+    String(metadata?.version ?? "") === RELEASE_VERSION &&
+    metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&
     metadata.encodingFormat.includes("audio/mpeg");
 }
@@ -193,7 +228,7 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
       slug:detail.slug ?? null,
       name:detail.name,
       version:"27.0",
-      croissantSchemaVersion:metadata.version ?? null,
+      datasetVersion:metadata.version ?? RELEASE_VERSION,
       licenseAbbreviation:detail.licenseAbbreviation,
       licenseUrl:metadata.license,
       task:detail.task,

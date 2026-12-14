@@ -2,6 +2,106 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
+test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exact dataset page and privacy gates",async()=>{
+  const source=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
+  assert.equal(typeof source.discoverCommonVoiceSpontaneousCandidates,"function");
+  assert.equal(typeof source.verifySummary,"function");
+  assert.equal(typeof source.verifyCroissant,"function");
+  assert.equal(typeof source.verifyCommonVoiceSpontaneousPrivacyPage,"function");
+
+  const summary={
+    id:"0000000000000000000000001",
+    name:"CV 5 English",
+    shortDescription:"Common Voice English dataset version 5.0",
+    slug:"mcv-en-v5.0",
+    locale:"en",
+    licenseAbbreviation:"CC0-1.0",
+    license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
+    task:"ASR"
+  };
+  assert.equal(source.verifySummary(summary),true);
+  assert.equal(source.verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
+  assert.equal(source.verifySummary({...summary,isPaid:true}),false);
+  assert.equal(source.verifySummary({...summary,pricing:{isPaid:false,totalPriceCents:100}}),false);
+  assert.equal(source.verifySummary({...summary,shortDescription:"Common Voice English dataset version 4.0",slug:"mcv-en-v4.0"}),false);
+  const detail={...summary,format:"MP3"};
+  const croissant={
+    "@type":"sc:Dataset",
+    "@id":"https://mozilladatacollective.com/datasets/"+summary.id,
+    name:summary.name,
+    inLanguage:"en",
+    license:"https://spdx.org/licenses/CC0-1.0.html",
+    version:"5.0",
+    "rai:mlTask":"ASR",
+    encodingFormat:["audio/mpeg"]
+  };
+  assert.equal(source.verifyCroissant(croissant,detail),true);
+  assert.equal(source.verifyCroissant({...croissant,version:"4.0"},detail),false);
+  assert.equal(source.verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
+
+  const page="<html><h1>Common Voice Spontaneous Speech 5.0 - English</h1>"+
+    "<p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
+    "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
+    "<p>It is forbidden to re-host or re-share this dataset.</p></html>";
+  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page,summary),true);
+  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page.replace("Spontaneous Speech 5.0","Scripted Speech 5.0"),summary),false);
+  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page.replace("re-host or re-share","share"),summary),false);
+  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage("<html><script>"+page+"</script></html>",summary),false);
+
+  const rows=[summary,{...summary,id:"0000000000000000000000002",name:"CV 5 French",shortDescription:"Common Voice French dataset version 5.0",slug:"mcv-fr-v5.0",locale:"fr"}];
+  const fetchImpl=async(input)=>{
+    const url=new URL(String(input));
+    if(url.pathname==="/api/datasets"){
+      assert.equal(url.searchParams.get("task"),"ASR");
+      assert.equal(url.searchParams.get("license"),"CC0-1.0");
+      assert.equal(url.searchParams.get("pricing"),"free");
+      return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
+    }
+    const parts=url.pathname.split("/").filter(Boolean);
+    if(parts.length===2&&parts[0]==="datasets"){
+      const row=rows.find(item=>item.id===parts[1]);
+      if(!row)throw new Error("Unknown official spontaneous dataset page.");
+      return new Response("<html><h1>Common Voice Spontaneous Speech 5.0 - "+row.locale+"</h1>"+
+        "<p>Dataset ID: "+row.id+"</p><h2>Forbidden Usage</h2>"+
+        "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
+        "<p>It is forbidden to re-host or re-share this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
+    }
+    if(parts.length===3&&parts[0]==="api"&&parts[1]==="datasets"){
+      const row=rows.find(item=>item.id===parts[2]);
+      if(!row)throw new Error("Unknown spontaneous dataset details URL.");
+      return new Response(JSON.stringify({...row,format:"MP3",pricing:{isPaid:false}}),{status:200,headers:{"content-type":"application/json"}});
+    }
+    if(parts.length===4&&parts[0]==="api"&&parts[1]==="datasets"&&parts[3]==="metadata"){
+      const row=rows.find(item=>item.id===parts[2]);
+      if(!row)throw new Error("Unknown spontaneous Croissant URL.");
+      return new Response(JSON.stringify({
+        "@type":"sc:Dataset",
+        "@id":"https://mozilladatacollective.com/datasets/"+row.id,
+        name:row.name,inLanguage:row.locale,
+        license:"https://spdx.org/licenses/CC0-1.0.html",
+        version:"5.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]
+      }),{status:200,headers:{"content-type":"application/json"}});
+    }
+    throw new Error("Unexpected URL: "+url.href);
+  };
+  const report=await source.discoverCommonVoiceSpontaneousCandidates({fetchImpl,maxConcurrentMetadataAudits:2});
+  assert.equal(report.candidates.length,2);
+  assert.equal(report.privacyRejectedCount,0);
+  assert.equal(report.downloadPerformed,false);
+  assert.equal(report.termsAccepted,false);
+  assert.equal(report.acquisitionStatus,"not-acquired");
+  assert.equal(report.trainingStatus,"not-trained");
+  assert.ok(report.candidates.every(item=>
+    item.privacyRestrictionVerified===true &&
+    item.rehostingProhibited===true &&
+    item.termsAcceptedByThisDiscovery===false &&
+    item.downloadPerformed===false &&
+    item.datasetVersion==="5.0" &&
+    item.privacyEvidenceUrl.includes(item.datasetId) &&
+    item.requiredReviewBeforeTraining.some(step=>step.includes("overlap"))
+  ));
+});
+
 test("Common Voice v27 discovery source is explicitly metadata-only and CC0-gated", async()=>{
   const source=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   assert.equal(typeof source.discoverCommonVoiceCandidates,"function");
@@ -28,7 +128,9 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
   const {verifyCroissant,verifySummary}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   const summary={
     id:"dataset-1",
-    name:"Common Voice Scripted Speech 27.0 - English",
+    name:"CV 27 English",
+    shortDescription:"Common Voice English dataset version 27.0",
+    slug:"mcv-en-v27.0",
     locale:"en",
     licenseAbbreviation:"CC0-1.0",
     license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
@@ -36,30 +138,41 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
   };
   assert.equal(verifySummary(summary),true);
   assert.equal(verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
-  assert.equal(verifySummary({...summary,name:"Common Voice Scripted Speech 26.0 - English"}),false);
+  assert.equal(verifySummary({...summary,isPaid:true}),false);
+  assert.equal(verifySummary({...summary,pricing:{isPaid:false,basePriceCents:250}}),false);
+  assert.equal(verifySummary({
+    ...summary,name:"CV 26 English",
+    shortDescription:"Common Voice English dataset version 26.0",
+    slug:"mcv-en-v26.0"
+  }),false);
   const detail={...summary};
   const croissant={
     "@type":"sc:Dataset",
-    name:"Common Voice Scripted Speech 27.0 - English",
+    "@id":"https://mozilladatacollective.com/datasets/dataset-1",
+    name:"CV 27 English",
     inLanguage:"en",
     license:"https://spdx.org/licenses/CC0-1.0.html",
-    version:"1.0",
+    version:"27.0",
+    "rai:mlTask":"ASR",
     encodingFormat:["audio/mpeg"]
   };
   assert.equal(verifyCroissant(croissant,detail),true);
   assert.equal(verifyCroissant({...croissant,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
-  assert.equal(verifyCroissant({...croissant,name:"Common Voice Scripted Speech 26.0 - English"},detail),false);
+  assert.equal(verifyCroissant({...croissant,version:"26.0"},detail),false);
+  assert.equal(verifyCroissant({...croissant,name:"CV 26 English"},detail),false);
+  assert.equal(verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
 });
 
 
 
 test("Common Voice v27 public page requires exact identity and both Forbidden Usage restrictions",async()=>{
   const {verifyCommonVoicePrivacyPage}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
-  const summary={id:"0000000000000000000000001",name:"Common Voice Scripted Speech 27.0 - English"};
-  const valid="<html><h1>"+summary.name+"</h1><p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
+  const summary={id:"0000000000000000000000001",name:"CV 27 English"};
+  const valid="<html><h1>Common Voice Scripted Speech 27.0 - English</h1><p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
     "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
     "<p>It is forbidden to re-host or re-share this dataset.</p></html>";
   assert.equal(verifyCommonVoicePrivacyPage(valid,summary),true);
+  assert.equal(verifyCommonVoicePrivacyPage(valid.replace("Scripted Speech 27.0","Scripted Speech 26.0"),summary),false);
   assert.equal(verifyCommonVoicePrivacyPage(valid.replace("re-host or re-share","share"),summary),false);
   assert.equal(verifyCommonVoicePrivacyPage(valid.replace("identity of speakers","identity of people"),summary),false);
   assert.equal(verifyCommonVoicePrivacyPage(valid.replace(summary.id,"0000000000000000000000002"),summary),false);
@@ -71,7 +184,9 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
   const localeSet=["en-US","en-GB","fr-CA"];
   const rows=localeSet.map((locale,index)=>({
     id:String(index+1).padStart(25,"0"),
-    name:"Common Voice Scripted Speech 27.0 - "+locale,
+    name:"CV 27 "+locale,
+    shortDescription:"Common Voice "+locale+" dataset version 27.0",
+    slug:"mcv-"+locale.toLowerCase()+"-v27.0",
     locale,
     licenseAbbreviation:"CC0-1.0",
     license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
@@ -81,13 +196,16 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
   const fetchImpl=async(input)=>{
     const url=new URL(String(input));
     if(url.pathname==="/api/datasets"){
+      assert.equal(url.searchParams.get("task"),"ASR");
+      assert.equal(url.searchParams.get("license"),"CC0-1.0");
+      assert.equal(url.searchParams.get("pricing"),"free");
       return new Response(JSON.stringify({items:rows,total:rows.length}),{status:200,headers:{"content-type":"application/json"}});
     }
     const parts=url.pathname.split("/").filter(Boolean);
     if(parts.length===2&&parts[0]==="datasets"){
     const summary=rows.find(row=>row.id===parts[1]);
     if(!summary)throw new Error("Unknown public dataset page URL");
-    return new Response("<html><h1>"+summary.name+"</h1><p>Dataset ID:"+summary.id+"</p><h2>Forbidden Usage</h2>"+
+    return new Response("<html><h1>Common Voice Scripted Speech 27.0 - "+summary.locale+"</h1><p>Dataset ID:"+summary.id+"</p><h2>Forbidden Usage</h2>"+
       "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
       "<p>It is forbidden to re-host or re-share this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
    }
@@ -104,9 +222,11 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       active--;
       const row=rows.find(item=>item.id===parts[2]);
       return new Response(JSON.stringify({
-        "@type":"sc:Dataset",name:row.name,inLanguage:row.locale,
-        license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",
-        encodingFormat:["audio/mpeg"]
+        "@type":"sc:Dataset",
+        "@id":"https://mozilladatacollective.com/datasets/"+row.id,
+        name:row.name,inLanguage:row.locale,
+        license:"https://spdx.org/licenses/CC0-1.0.html",version:"27.0",
+        "rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]
       }),{status:200,headers:{"content-type":"application/json"}});
     }
     throw new Error("Unexpected URL: "+url.href);
