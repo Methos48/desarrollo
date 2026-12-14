@@ -957,6 +957,14 @@ test("distributional specialist pre/post evidence uses its own non-Gold gate and
     }
   };
   assert.equal(assertRuntime30PrePostNonRegression(training,true),true);
+  const flatTargetFit=structuredClone(training);
+  flatTargetFit.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScore=
+    summarise(makeMetricRows(0,"higher",-4),"higher");
+  flatTargetFit.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScoreGap=
+    summarise(makeMetricRows(0,"higher",0.5),"higher");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(flatTargetFit,true),
+    {code:"PREPOST_QUALITY_GATE_FAILED"},
+    "general Top-1 gains cannot accept changed statistical parameters when target-fit score and margin are both flat");
   const leaked=structuredClone(training);
   leaked.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
   assert.throws(()=>assertRuntime30PrePostNonRegression(leaked,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
