@@ -444,10 +444,14 @@ test("incremental acceptance requires independent gains for every changed langua
   unrelatedEnglish.delta=unrelatedEnglish.after-unrelatedEnglish.before;
   unrelatedEnglish.trend="improved";
   wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.correctTop1=makeMetric(wrongRows,"higher");
-  const unrelatedMetrics=wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScore.perLanguage;
-  const unrelatedRow=unrelatedMetrics.find(row=>row.languageTag==="en");
-  unrelatedRow.after+=0.02;unrelatedRow.delta=unrelatedRow.after-unrelatedRow.before;unrelatedRow.trend="improved";
-  wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScore=makeMetric(unrelatedMetrics,"higher");
+  for(const metricName of ["expectedLanguageScore","expectedLanguageScoreGap"]){
+    const rows=wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons[metricName].perLanguage;
+    const changedRow=rows.find(row=>row.languageTag==="ja");
+    changedRow.after=changedRow.before;changedRow.delta=0;changedRow.trend="unchanged";
+    const unrelatedRow=rows.find(row=>row.languageTag==="en");
+    unrelatedRow.after+=0.02;unrelatedRow.delta=unrelatedRow.after-unrelatedRow.before;unrelatedRow.trend="improved";
+    wrongLanguageGain.prePostHoldoutEvaluation.statistical.comparisons[metricName]=makeMetric(rows,"higher");
+  }
   assert.throws(()=>assertRuntime30PrePostNonRegression(wrongLanguageGain,true),
     {code:"PREPOST_QUALITY_GATE_FAILED"},
     "an improvement in an untouched language cannot mask a changed language without independent gain");
