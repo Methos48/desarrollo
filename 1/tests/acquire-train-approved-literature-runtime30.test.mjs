@@ -1148,53 +1148,57 @@ test("official Project Gutenberg mirror host passes the HTTPS source gate",async
 });
 
 test("XMission Project Gutenberg mirror can serve the pinned legacy -8 text variant",async()=>{
- const source=registry.sources.find(item=>item.ebookId===12987);
- assert.ok(source);
- const body=[
-  "The Project Gutenberg eBook of "+source.title,
-  "",
-  "This eBook is for the use of anyone anywhere in the United States and",
-  "most other parts of the world at no cost and with almost no restrictions",
-  "whatsoever. You may copy it, give it away or re-use it under the terms",
-  "of the Project Gutenberg License included with this eBook or online",
-  "",
-  "Title: "+source.title,
-  "",
-  "Author: "+source.author,
-  "",
-  "Release date: January 1, 2000 [eBook #12987]",
-  "",
-  "Language: "+source.expectedLanguage,
-  "",
-  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
-  "",
-  "Pinned XMission UTF-8 text fixture."
- ].join("\n");
- const calls=[],events=[];
- const payload=await fetchRuntime30GutenbergSource(source,{
-  enableOfficialRsyncFallback:false,
-  fetchImpl:async url=>{
-   calls.push(url);
-   if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"))
+  // Reuse an exact work/header combination independently covered by the
+  // full Gutenberg metadata test above; only the transport route changes here.
+  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-povesti-62916");
+  assert.ok(source);
+  const body=[
+   "The Project Gutenberg eBook of Povești",
+   "",
+   "This eBook is for the use of anyone anywhere in the United States and",
+   "most other parts of the world at no cost and with almost no restrictions",
+   "whatsoever. You may copy it, give it away or re-use it under the terms",
+   "of the Project Gutenberg License included with this eBook or online",
+   "at www.gutenberg.org. If you are not located in the United States,",
+   "you will have to check the laws of the country where you are located",
+   "before using this eBook.",
+   "",
+   "Title: Povești",
+   "",
+   "Author: Ioan Slavici",
+   "",
+   "Release date: August 12, 2020 [eBook #62916]",
+   "",
+   "Language: Romanian",
+   "",
+   "*** START OF THE PROJECT GUTENBERG EBOOK POVEȘTI ***",
+   "",
+   "Pinned XMission UTF-8 text fixture."
+  ].join("\\n");
+  const calls=[],events=[];
+  const payload=await fetchRuntime30GutenbergSource(source,{
+   enableOfficialRsyncFallback:false,
+   fetchImpl:async url=>{
+    calls.push(url);
+    if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"0"))
+     return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+    if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")){
+     const bytes=new TextEncoder().encode(body);
+     return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
+    }
     return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
-   if(url===resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")){
-    const bytes=new TextEncoder().encode(body);
-    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>bytes.buffer};
-   }
-   return {ok:false,status:404,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
-  },
-  onProgress:event=>events.push(event)
- });
- assert.equal(payload.sourceUrl,resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"));
- assert.equal(payload.acquisitionRoute,"project-gutenberg-xmission-legacy-text-mirror");
- assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"0")));
- assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")));
- assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-file-not-found"&&event.mirror==="xmission-main"));
- assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
-  title:source.title,author:source.author,language:source.expectedLanguage,ebookId:source.ebookId
- });
+   },
+   onProgress:event=>events.push(event)
+  });
+  assert.equal(payload.sourceUrl,resolveRuntime30GutenbergXmissionMirrorUrl(source,"8"));
+  assert.equal(payload.acquisitionRoute,"project-gutenberg-xmission-legacy-text-mirror");
+  assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"0")));
+  assert.ok(calls.includes(resolveRuntime30GutenbergXmissionMirrorUrl(source,"8")));
+  assert.ok(events.some(event=>event.event==="gutenberg-https-mirror-file-not-found"&&event.mirror==="xmission-main"));
+  assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,payload.text),{
+   title:"Povești",author:"Ioan Slavici",language:"Romanian",ebookId:62916
+  });
 });
-
 test("public corpus host requests can be serialized without overlapping downloads",async()=>{
  const queue=createRuntime30SerialQueue();
  let active=0,maximum=0;
