@@ -237,6 +237,11 @@ export function renderRuntime30TrainingSummary(result) {
     ? row.before.toFixed(3) + " → " + row.after.toFixed(3) + " (" +
       (row.delta > 0 ? "+" : "") + row.delta.toFixed(3) + ")"
     : "—";
+  const scoreCell = row => row && Number.isFinite(row.before) && Number.isFinite(row.after) &&
+      Number.isFinite(row.delta)
+    ? row.before.toFixed(3) + " → " + row.after.toFixed(3) + " (" +
+      (row.delta > 0 ? "+" : "") + row.delta.toFixed(3) + ")"
+    : "—";
   const parameterCell = row => row && nonNegativeInteger(row.changedParameterCount)
     ? fmt(row.changedParameterCount) : "—";
   const perLanguageQualityRows = RUNTIME30_SUMMARY_LANGUAGES.map(language => {
@@ -244,6 +249,8 @@ export function renderRuntime30TrainingSummary(result) {
     return "| " + language +
       " | " + ratioCell(statTop1ByLanguage.get(language)) +
       " | " + ratioCell(statTop3ByLanguage.get(language)) +
+      " | " + scoreCell(statExpectedScoreByLanguage.get(language)) +
+      " | " + scoreCell(statExpectedGapByLanguage.get(language)) +
       " | " + nllCell(neuralNllByLanguage.get(language)) +
       " | " + ratioCell(neuralTop1ByLanguage.get(language)) +
       " | " + parameterCell(statisticalParameters.get(language)) +
@@ -322,10 +329,10 @@ export function renderRuntime30TrainingSummary(result) {
     "",
     "### Evidencia por idioma — antes/después y deltas de parámetros",
     "",
-    "Top-1/Top-3 estadísticos y Top-1 neuronal se muestran como porcentajes; NLL neuronal es pérdida de predicción del siguiente punto de código. Los deltas de parámetros son contadores exactos, no medidas de comprensión semántica.",
+    "Top-1/Top-3 estadísticos y Top-1 neuronal se muestran como porcentajes. La log-verosimilitud y su brecha corresponden al perfil de la lengua esperada frente a la alternativa más fuerte en obras completas retenidas; no son probabilidades calibradas. NLL neuronal mide predicción del siguiente punto de código. Nada de esto certifica comprensión semántica.",
     "",
-    "| Idioma | Estadístico Top-1 | Estadístico Top-3 | Neuronal NLL | Neuronal Top-1 | Parámetros estadísticos cambiados | Parámetros neuronales cambiados | Parámetros especialistas cambiados | Cobertura especialista independiente | Cobertura especialista entre fuentes | Estado de ganancia |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    "| Idioma | Estadístico Top-1 | Estadístico Top-3 | Log-verosimilitud del perfil esperado | Brecha del perfil esperado vs. mejor alternativa | Neuronal NLL | Neuronal Top-1 | Parámetros estadísticos cambiados | Parámetros neuronales cambiados | Parámetros especialistas cambiados | Cobertura especialista independiente | Cobertura especialista entre fuentes | Estado de ganancia |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|",
     perLanguageQualityRows,
     "- Validación Gold independiente: **no acreditada**.",
     "- Comprensión humana independiente: **no acreditada por este ciclo**.",
