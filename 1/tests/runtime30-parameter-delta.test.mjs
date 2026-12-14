@@ -85,16 +85,97 @@ test("specialist delta counts changed feature occurrence and support parameters 
   const delta=measureRuntime30SpecialistParameterDelta(before,after),row=delta.perLanguage.find(item=>item.languageTag==="l00");
   assert.equal(row.changedFeatureCount,2);assert.equal(row.changedParameterCount,5);assert.deepEqual(delta.changedLanguageTags,["l00"]);
 });
-test("independent acceptance requires parameter change and holdout gain without paired regression",()=>{
+test("independent acceptance requires parameter change and comparable full-coverage independent holdout gain",()=>{
   const baseline=neural(),candidate=neural({languageEmbeddings:baseline.languageEmbeddings.map((v,i)=>i===0?0.1:v)});
   const neuralDelta=measureRuntime30NeuralParameterDelta(baseline,candidate);
   const statistical=measureRuntime30StatisticalParameterDelta(stat(),stat({l00:{[hash("1")]:1}}));
   const specialistDelta=measureRuntime30SpecialistParameterDelta(specialist(),specialist({l00:{syntax:[{keyHash:hash("1"),occurrences:1,documentSupport:1,sourceSupport:1}]}}));
   const neutral=languages.map(languageTag=>({languageTag,delta:0}));
   const result=summarizeRuntime30AcceptedLearning({neural:neuralDelta,statistical,specialist:specialistDelta},{
-    neural:{comparisons:{meanNegativeLogLikelihood:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?-0.2:0}))},nextCodePointTop1Accuracy:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.05:0}))}}},
-    statistical:{comparisons:{correctTop1:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.1:0}))},correctTop3:{perLanguage:neutral}}}
-  });
+    neural:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
+      comparisons:{
+        meanNegativeLogLikelihood:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?-0.2:0}))},
+        nextCodePointTop1Accuracy:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.05:0}))}
+      }
+    },
+    statistical:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
+      comparisons:{
+        correctTop1:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.1:0}))},
+        correctTop3:{perLanguage:neutral}
+      }
+    }
+  },Object.fromEntries(languages.map(tag=>[tag,2])));
   assert.deepEqual(result.acceptedLanguageTags,["l00"]);assert.equal(result.acceptedLanguageCount,1);assert.equal(result.acceptedCoveragePercent,3.33);
   assert.equal(result.specialist.independentlyAccepted,false);
+});
+
+test("metrics without an explicitly comparable independent full-coverage holdout are never accepted",()=>{
+  const before=neural(),after=neural();after.languageEmbeddings[0]=0.1;
+  const neuralDelta=measureRuntime30NeuralParameterDelta(before,after);
+  const neutral=languages.map(languageTag=>({languageTag,delta:0}));
+  const metricsOnly={
+    neural:{comparisons:{
+      meanNegativeLogLikelihood:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?-0.2:0}))},
+      nextCodePointTop1Accuracy:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.05:0}))}
+    }},
+    statistical:{comparisons:{correctTop1:{perLanguage:neutral},correctTop3:{perLanguage:neutral}}}
+  };
+  const result=summarizeRuntime30AcceptedLearning({
+    neural:neuralDelta,statistical:measureRuntime30StatisticalParameterDelta(stat(),stat()),
+    specialist:measureRuntime30SpecialistParameterDelta(specialist(),specialist())
+  },metricsOnly,Object.fromEntries(languages.map(tag=>[tag,2])));
+  assert.deepEqual(result.acceptedLanguageTags[]);
+  assert.equal(result.acceptedLanguageCount,0);
+});
+
+test("neural acceptance rejects different checkpoint vocabularies and partial language coverage",()=>{
+  const before=neural(),after=neural();after.languageEmbeddings[0]=0.1;
+  const neuralDelta=measureRuntime30NeuralParameterDelta(before,after);
+  const neutral=languages.map(languageTag=>({languageTag,delta:0}));
+  const neuralEvaluation={
+    status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+    scope:"same independent works; checkpoint-specific vocabulary (not directly comparable)",
+    comparisons:{
+      meanNegativeLogLikelihood:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?-0.2:0}))},
+      nextCodePointTop1Accuracy:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.05:0}))}
+    }
+  };
+  const parameters={
+    neural:neuralDelta,statistical:measureRuntime30StatisticalParameterDelta(stat(),stat()),
+    specialist:measureRuntime30SpecialistParameterDelta(specialist(),specialist())
+  };
+  const sources=Object.fromEntries(languages.map(tag=>[tag,2]));
+  const differentVocabulary=summarizeRuntime30AcceptedLearning(parameters,{neural:neuralEvaluation},sources);
+  assert.deepEqual(differentVocabulary.acceptedLanguageTags,[]);
+  const partial=summarizeRuntime30AcceptedLearning(parameters,{neural:{
+    ...neuralEvaluation,
+    scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
+    completeLanguageCoverage:false
+  }},sources);
+  assert.deepEqual(partial.acceptedLanguageTags,[]);
+});
+
+test("learning acceptance requires at least two distinct training works for that language",()=>{
+  const before=neural(),after=neural();after.languageEmbeddings[0]=0.1;
+  const neuralDelta=measureRuntime30NeuralParameterDelta(before,after);
+  const neutral=languages.map(languageTag=>({languageTag,delta:0}));
+  const evaluation={
+    neural:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
+      comparisons:{
+        meanNegativeLogLikelihood:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?-0.2:0}))},
+        nextCodePointTop1Accuracy:{perLanguage:neutral.map(row=>({...row,delta:row.languageTag==="l00"?0.05:0}))}
+      }
+    }
+  };
+  const result=summarizeRuntime30AcceptedLearning({
+    neural:neuralDelta,statistical:measureRuntime30StatisticalParameterDelta(stat(),stat()),
+    specialist:measureRuntime30SpecialistParameterDelta(specialist(),specialist())
+  },evaluation,{...Object.fromEntries(languages.map(tag=>[tag,2])),l00:1});
+  assert.deepEqual(result.acceptedLanguageTags,[]);
 });
