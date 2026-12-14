@@ -121,6 +121,7 @@ export function verifyRegionalV26Detail(detail, summary) {
     detail?.task === "ASR" &&
     detail?.licenseAbbreviation === REQUIRED_LICENSE &&
     detail?.license === REQUIRED_LICENSE_NAME &&
+    detail?.pricing?.isPaid === false &&
     typeof detail?.format === "string" &&
     /\bTSV\b/iu.test(detail.format) &&
     Number.isSafeInteger(detail?.sizeBytes) &&
@@ -238,9 +239,10 @@ export async function discoverCommonVoiceRegionalV26Candidates(options = {}, dep
           apiKeyRequiredForDownload: true,
           userTermsAcceptanceRequired: true,
           termsAcceptedByThisDiscovery: false,
-          paidAccessStatus: detail.pricing?.isPaid === true ? "paid" : "not-indicated-as-paid",
+          paidAccessStatus: "free-verified",
         },
         requiredReviewBeforeTraining: [
+          "review dataset-specific restrictions, forbidden usage and additional conditions",
           "accept dataset terms through the Mozilla Data Collective account",
           "verify archive SHA-256 and exact train/dev/test file inventory",
           "extract only the train partition sentence column",
