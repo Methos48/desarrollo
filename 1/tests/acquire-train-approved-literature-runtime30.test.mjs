@@ -131,7 +131,7 @@ test("official Indonesian BPK PDF legally verifies the Indonesian public-domain 
    return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>pdf.buffer.slice(pdf.byteOffset,pdf.byteOffset+pdf.byteLength)};
   },
   pdfToTextImpl:async filePath=>{
-   assert.match(filePath,/copyright-law\.pdf$/u);
+  assert.match(filePath,/copyright-law\.pdf$/u);
    return {stdout:statute};
   },
   onProgress:event=>events.push(event)
