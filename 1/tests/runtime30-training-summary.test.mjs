@@ -114,7 +114,21 @@ test("renders the independent before-after metrics and parameter deltas for all 
         nextCodePointTop1Accuracy:comparisons(neuralTop1,0.2,0.25)
       }
     },
-    specialist:{status:"not-measured"}
+    specialist:{
+      status:"comparable",
+      evaluationKind:"independent-source-distributional-generalization",
+      languagesCompared:30,
+      comparisons:{
+        independentFeatureCoverage:comparisons(
+          RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.1,after:0.15,delta:0.05,trend:"improved"})),
+          0.1,0.15
+        ),
+        independentCrossSourceFeatureCoverage:comparisons(
+          RUNTIME30_SUMMARY_LANGUAGES.map(language=>({languageTag:language,before:0.02,after:0.06,delta:0.04,trend:"improved"})),
+          0.02,0.06
+        )
+      }
+    }
   };
   result.statisticalParameterDelta={perLanguage:parameterRows};
   result.neuralParameterDelta={perLanguage:parameterRows};
@@ -127,7 +141,9 @@ test("renders the independent before-after metrics and parameter deltas for all 
   const markdown=renderRuntime30TrainingSummary(result);
   assert.match(markdown,/Progreso verificable por idiomas con ganancia independiente \| 100\.0% \(30\/30\)/u);
   assert.match(markdown,/Baseline neuronal usado \| same-cycle-untrained-initialization/u);
-  assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| ganancia independiente \|/u);
+  assert.match(markdown,/\| en \| 40\.0% → 45\.0% \(\+5\.0 pp\) \| 60\.0% → 70\.0% \(\+10\.0 pp\) \| 2\.000 → 1\.800 \(-0\.200\) \| 20\.0% → 25\.0% \(\+5\.0 pp\) \| 1 \| 1 \| 1 \| 10\.0% → 15\.0% \(\+5\.0 pp\) \| 2\.0% → 6\.0% \(\+4\.0 pp\) \| ganancia independiente \|/u);
+  assert.match(markdown,/cobertura de rasgos independientes 10\.0% → 15\.0%; cobertura de rasgos entre fuentes 2\.0% → 6\.0%/u);
+  assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
   assert.equal((markdown.match(/^\| (?:en|zh|es|fr|de|ru|ja|pt|it|ar|ko|nl|hi|bn|ur|tr|pl|sv|fa|id|vi|el|he|uk|ro|cs|th|da|no|ta) \| 40\.0% → 45\.0%/gmu)||[]).length,30);
 });
 

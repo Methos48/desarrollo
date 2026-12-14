@@ -130,6 +130,20 @@ export function renderRuntime30TrainingSummary(result) {
       (prePost.neural.completeLanguageCoverage === true ? "cobertura completa; " : "cobertura parcial; ") +
       fmt(neuralDelta.improvedLanguages) + " mejoran, " + fmt(neuralDelta.degradedLanguages) + " empeoran)"
     : "No comparable: " + String(prePost?.neural?.baselineUnavailableReason ?? "línea base ausente");
+  const specialistEvaluation = prePost?.specialist;
+  const specialistFeatureMetric = specialistEvaluation?.comparisons?.independentFeatureCoverage;
+  const specialistCrossSourceMetric = specialistEvaluation?.comparisons?.independentCrossSourceFeatureCoverage;
+  const specialistPrePostText = specialistEvaluation?.status === "comparable" &&
+      specialistEvaluation?.evaluationKind === "independent-source-distributional-generalization" &&
+      isRecord(specialistFeatureMetric) && isRecord(specialistCrossSourceMetric)
+    ? "cobertura de rasgos independientes " +
+      (ratio(specialistFeatureMetric.meanBefore) && ratio(specialistFeatureMetric.meanAfter)
+        ? percent(specialistFeatureMetric.meanBefore) + " → " + percent(specialistFeatureMetric.meanAfter) : "no disponible") +
+      "; cobertura de rasgos entre fuentes " +
+      (ratio(specialistCrossSourceMetric.meanBefore) && ratio(specialistCrossSourceMetric.meanAfter)
+        ? percent(specialistCrossSourceMetric.meanBefore) + " → " + percent(specialistCrossSourceMetric.meanAfter) : "no disponible") +
+      " (" + fmt(specialistEvaluation.languagesCompared ?? 0) + "/30 idiomas; preentrenamiento distribucional, no comprensión ni Gold)"
+    : String(specialistEvaluation?.status ?? "sin evaluación pre/post") + "; checkpoint sin mejora especialista comparable aceptada";
 
   const metricRows = value => new Map((Array.isArray(value?.perLanguage) ? value.perLanguage : [])
     .filter(row => isRecord(row) && typeof (row.languageTag ?? row.languageBase) === "string")
@@ -138,6 +152,8 @@ export function renderRuntime30TrainingSummary(result) {
   const statTop3ByLanguage = metricRows(prePost?.statistical?.comparisons?.correctTop3);
   const neuralNllByLanguage = metricRows(prePost?.neural?.comparisons?.meanNegativeLogLikelihood);
   const neuralTop1ByLanguage = metricRows(prePost?.neural?.comparisons?.nextCodePointTop1Accuracy);
+  const specialistFeatureByLanguage = metricRows(prePost?.specialist?.comparisons?.independentFeatureCoverage);
+  const specialistCrossSourceByLanguage = metricRows(prePost?.specialist?.comparisons?.independentCrossSourceFeatureCoverage);
   const statisticalParameters = metricRows(result.statisticalParameterDelta);
   const neuralParameters = metricRows(result.neuralParameterDelta);
   const specialistParameters = metricRows(result.specialistParameterDelta);
@@ -164,6 +180,8 @@ export function renderRuntime30TrainingSummary(result) {
       " | " + parameterCell(statisticalParameters.get(language)) +
       " | " + parameterCell(neuralParameters.get(language)) +
       " | " + parameterCell(specialistParameters.get(language)) +
+      " | " + ratioCell(specialistFeatureByLanguage.get(language)) +
+      " | " + ratioCell(specialistCrossSourceByLanguage.get(language)) +
       " | " + accepted + " |";
   }).join("\n");
   const acceptedCount = nonNegativeInteger(result.learningAcceptanceSummary?.acceptedLanguageCount)
@@ -231,13 +249,13 @@ export function renderRuntime30TrainingSummary(result) {
     "- Holdout neuronal de obra completa: NLL de siguiente carácter "+neuralHoldout+" ("+fmt(result.neuralIndependentHoldoutLanguagesEvaluated ?? 0)+"/30 idiomas). No es una métrica de comprensión semántica.",
     "- Comparación estadística antes/después sobre las mismas obras reservadas: "+statPrePostText+".",
     "- Comparación neuronal antes/después sobre la misma submuestra reservada: "+neuralPrePostText+".",
-    "- Motor especialista: "+String(prePost?.specialist?.status ?? "sin evaluación pre/post")+"; no se equipara preentrenamiento distribucional con comprensión.",
+    "- Motor especialista: "+specialistPrePostText+". No se equipara preentrenamiento distribucional con comprensión.",
     "",
     "### Evidencia por idioma — antes/después y deltas de parámetros",
     "",
     "Top-1/Top-3 estadísticos y Top-1 neuronal se muestran como porcentajes; NLL neuronal es pérdida de predicción del siguiente punto de código. Los deltas de parámetros son contadores exactos, no medidas de comprensión semántica.",
     "",
-    "| Idioma | Estadístico Top-1 | Estadístico Top-3 | Neuronal NLL | Neuronal Top-1 | Parámetros estadísticos cambiados | Parámetros neuronales cambiados | Parámetros especialistas cambiados | Estado de ganancia |",
+    "| Idioma | Estadístico Top-1 | Estadístico Top-3 | Neuronal NLL | Neuronal Top-1 | Parámetros estadísticos cambiados | Parámetros neuronales cambiados | Parámetros especialistas cambiados | Cobertura especialista independiente | Cobertura especialista entre fuentes | Estado de ganancia |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     perLanguageQualityRows,
     "- Validación Gold independiente: **no acreditada**.",
