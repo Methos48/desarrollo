@@ -157,8 +157,47 @@ export function renderRuntime30TrainingSummary(result) {
   const statisticalParameters = metricRows(result.statisticalParameterDelta);
   const neuralParameters = metricRows(result.neuralParameterDelta);
   const specialistParameters = metricRows(result.specialistParameterDelta);
-  const acceptedLanguages = new Set(Array.isArray(result.learningAcceptanceSummary?.acceptedLanguageTags)
-    ? result.learningAcceptanceSummary.acceptedLanguageTags : []);
+  // Never trust the aggregate acceptance counter as the source of truth.
+  // Reconcile each accepted language against an actual numeric parameter delta
+  // and paired independent pre/post metrics; specialist distributional feature
+  // changes are deliberately excluded until an independent correctness oracle exists.
+  const acceptedLanguages = new Set();
+  const neuralEvaluationComparable = prePost?.neural?.status === "comparable";
+  const statisticalEvaluationComparable = prePost?.statistical?.status === "comparable";
+  for (const language of RUNTIME30_SUMMARY_LANGUAGES) {
+    const neuralParameterRow = neuralParameters.get(language);
+    const neuralNllRow = neuralNllByLanguage.get(language);
+    const neuralTop1Row = neuralTop1ByLanguage.get(language);
+    const neuralChanged = neuralEvaluationComparable &&
+      nonNegativeInteger(neuralParameterRow?.changedParameterCount) &&
+      neuralParameterRow.changedParameterCount > 0;
+    const neuralComparable = neuralNllRow && neuralTop1Row &&
+      Number.isFinite(neuralNllRow.delta) && Number.isFinite(neuralTop1Row.delta);
+    const neuralAccepted = neuralChanged && neuralComparable &&
+      neuralNllRow.delta <= 0 && neuralTop1Row.delta >= 0 &&
+      (neuralNllRow.delta < 0 || neuralTop1Row.delta > 0);
+
+    const statisticalParameterRow = statisticalParameters.get(language);
+    const statisticalTop1Row = statTop1ByLanguage.get(language);
+    const statisticalTop3Row = statTop3ByLanguage.get(language);
+    const statisticalChanged = statisticalEvaluationComparable &&
+      nonNegativeInteger(statisticalParameterRow?.changedParameterCount) &&
+      statisticalParameterRow.changedParameterCount > 0;
+    const statisticalComparable = statisticalTop1Row && statisticalTop3Row &&
+      Number.isFinite(statisticalTop1Row.delta) && Number.isFinite(statisticalTop3Row.delta);
+    const statisticalAccepted = statisticalChanged && statisticalComparable &&
+      statisticalTop1Row.delta >= 0 && statisticalTop3Row.delta >= 0 &&
+      (statisticalTop1Row.delta > 0 || statisticalTop3Row.delta > 0);
+
+    if (neuralAccepted || statisticalAccepted) acceptedLanguages.add(language);
+  }
+  const declaredAccepted = Array.isArray(result.learningAcceptanceSummary?.acceptedLanguageTags)
+    ? [...new Set(result.learningAcceptanceSummary.acceptedLanguageTags)].sort()
+    : [];
+  const evidenceAccepted = [...acceptedLanguages].sort();
+  if (JSON.stringify(declaredAccepted) !== JSON.stringify(evidenceAccepted)) {
+    throw new Error("El resumen de aceptación no coincide con los deltas numéricos y las métricas independientes por idioma.");
+  }
   const ratioCell = row => row && ratio(row.before) && ratio(row.after) && Number.isFinite(row.delta)
     ? percent(row.before) + " → " + percent(row.after) + " (" +
       (row.delta > 0 ? "+" : "") + (row.delta * 100).toFixed(1) + " pp)"
@@ -184,10 +223,8 @@ export function renderRuntime30TrainingSummary(result) {
       " | " + ratioCell(specialistCrossSourceByLanguage.get(language)) +
       " | " + accepted + " |";
   }).join("\n");
-  const acceptedCount = nonNegativeInteger(result.learningAcceptanceSummary?.acceptedLanguageCount)
-    ? Math.min(30, result.learningAcceptanceSummary.acceptedLanguageCount) : 0;
-  const acceptedCoverage = ratio((result.learningAcceptanceSummary?.acceptedCoveragePercent ?? 0) / 100)
-    ? ((result.learningAcceptanceSummary?.acceptedCoveragePercent ?? 0) / 100) : acceptedCount / 30;
+  const acceptedCount = acceptedLanguages.size;
+  const acceptedCoverage = acceptedCount / 30;
   const verifiableProgress = checkpoint.persisted === true && checkpoint.roundTripVerified === true
     ? percent(acceptedCoverage) : "0.0% (ciclo no aceptado)";
   const neuralBaselineKind = modes(result.neuralBaselineEvaluationKind);
