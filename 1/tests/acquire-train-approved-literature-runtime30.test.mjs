@@ -1174,7 +1174,7 @@ test("XMission Project Gutenberg mirror can serve the pinned legacy -8 text vari
    "*** START OF THE PROJECT GUTENBERG EBOOK POVEȘTI ***",
    "",
    "Pinned XMission UTF-8 text fixture."
-  ].join("\\n");
+  ].join("\n");
   const calls=[],events=[];
   const payload=await fetchRuntime30GutenbergSource(source,{
    enableOfficialRsyncFallback:false,
