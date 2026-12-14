@@ -10,6 +10,11 @@ import {
 } from "../dist/runtime30-private-checkpoint-crypto.js";
 import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, writeRuntime30PrivateCycleResultFile, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
+import { trainRuntime30SpecialistCorpusProfiles } from "../dist/index.js";
+import {
+  evaluateRuntime30SpecialistDistributionalHoldout,
+  selectRuntime30SpecialistSingleSourceBaselineDocuments
+} from "../scripts/runtime30-specialist-distributional-evaluation.mjs";
 import {
   countRuntime30TrainingSourcesPerLanguage,
   assertRuntime30TrainingSourceCountsPerLanguage,
@@ -662,4 +667,157 @@ test("falls back to encrypted Actions cache on private-store authorization failu
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
+});
+
+test("specialist distributional holdout measures independent 30-language transfer without claiming Gold correctness",()=>{
+  const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
+  const common="The quiet river carries a bright boat across the narrow wooden bridge before sunset. Workers check the harbour signal and record each change in a careful notebook.";
+  const baselineDocuments=[];
+  const candidateDocuments=[];
+  const holdoutDocuments=[];
+  const baselineSources=[];
+  const candidateSources=[];
+  for(const languageTag of tags){
+    const firstSource=languageTag+"-training-work-a";
+    const secondSource=languageTag+"-training-work-b";
+    const holdoutSource=languageTag+"-independent-holdout";
+    const first={sourceId:firstSource,languageTag,text:common+" First source for "+languageTag+"."};
+    const second={sourceId:secondSource,languageTag,text:common+" Second source for "+languageTag+"."};
+    baselineDocuments.push(first);
+    candidateDocuments.push(first,second);
+    holdoutDocuments.push({
+      sourceId:holdoutSource,
+      languageTag,
+      text:common+" Independent source for "+languageTag+"."
+    });
+    baselineSources.push({languageTag,sourceId:firstSource});
+    candidateSources.push(
+      {languageTag,sourceId:firstSource},
+      {languageTag,sourceId:secondSource}
+    );
+  }
+  const baselineCheckpoint=trainRuntime30SpecialistCorpusProfiles(baselineDocuments);
+  const candidateCheckpoint=trainRuntime30SpecialistCorpusProfiles(candidateDocuments);
+  const selectedBootstrap=selectRuntime30SpecialistSingleSourceBaselineDocuments(candidateDocuments);
+  assert.equal(selectedBootstrap.length,tags.length);
+  assert.equal(new Set(selectedBootstrap.map(item=>item.languageTag)).size,tags.length);
+  assert.equal(new Set(selectedBootstrap.map(item=>item.sourceId)).size,tags.length);
+  const evaluation=evaluateRuntime30SpecialistDistributionalHoldout({
+    baselineCheckpoint,
+    candidateCheckpoint,
+    holdoutDocuments,
+    baselineTrainingSources:baselineSources,
+    candidateTrainingSources:candidateSources,
+    baselineKind:"bootstrap-one-source-per-language"
+  });
+  assert.equal(evaluation.status,"comparable");
+  assert.equal(evaluation.evaluationKind,"independent-source-distributional-generalization");
+  assert.equal(evaluation.languagesCompared,30);
+  assert.equal(evaluation.independentSourceCount,30);
+  assert.equal(evaluation.trainingSourceOverlapCount,0);
+  assert.equal(evaluation.layerCount,9);
+  assert.equal(evaluation.goldValidation,false);
+  assert.equal(evaluation.correctInterpretationAccuracy,null);
+  assert.equal(evaluation.independentSourcesPerLanguage.length,30);
+  for(const row of evaluation.independentSourcesPerLanguage){
+    assert.equal(row.layers.length,9,row.languageTag);
+    assert.match(row.inputSha256,/^[a-f0-9]{64}$/u);
+    assert.ok(row.layers.every(layer=>layer.observedFeatureCount>0),row.languageTag);
+  }
+  assert.throws(()=>evaluateRuntime30SpecialistDistributionalHoldout({
+    baselineCheckpoint,candidateCheckpoint,holdoutDocuments,
+    baselineTrainingSources:baselineSources,
+    candidateTrainingSources:[...candidateSources,{languageTag:"en",sourceId:"en-independent-holdout"}],
+    baselineKind:"bootstrap-one-source-per-language"
+  }),{code:"SPECIALIST_DISTRIBUTIONAL_EVALUATION_INVALID"});
+});
+
+test("distributional specialist pre/post evidence uses its own non-Gold gate and rejects source overlap or regression",()=>{
+  const tags=RUNTIME30_BASE_LANGUAGE_TAGS;
+  const sourceRows=tags.map(languageTag=>({
+    languageTag,sourceId:"independent-"+languageTag,inputSha256:"a".repeat(64),
+    holdoutCodePoints:1200,layerCount:9,
+    layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"].map(layer=>({
+      layer,observedFeatureCount:10,beforeMatchedFeatureCount:2,afterMatchedFeatureCount:2,
+      beforeFeatureCoverage:0.2,afterFeatureCoverage:0.2,
+      beforeCrossSourceMatchedFeatureCount:1,afterCrossSourceMatchedFeatureCount:1,
+      beforeCrossSourceFeatureCoverage:0.1,afterCrossSourceFeatureCoverage:0.1
+    }))
+  }));
+  const makeMetric=(delta=0, direction="higher")=>{
+    const perLanguage=tags.map(languageTag=>({
+      languageTag,before:0.2,after:0.2+delta,delta,
+      trend:delta===0?"unchanged":direction==="higher"?"improved":"degraded"
+    }));
+    return {
+      metricKey:"coverage",direction,languagesCompared:30,
+      meanBefore:0.2,meanAfter:0.2+delta,meanDelta:delta,
+      improvedLanguages:delta>0?30:0,degradedLanguages:delta<0?30:0,
+      unchangedLanguages:delta===0?30:0,perLanguage
+    };
+  };
+  const evaluation={
+    status:"comparable",
+    evaluationKind:"independent-source-distributional-generalization",
+    promotionScope:"private-self-supervised-distributional-pretraining-only",
+    baselineKind:"bootstrap-one-source-per-language",
+    languagesCompared:30,completeLanguageCoverage:true,
+    independentSourceCount:30,trainingSourceOverlapCount:0,layerCount:9,
+    independentSourcesPerLanguage:sourceRows,
+    comparisons:{
+      independentFeatureCoverage:makeMetric(0),
+      independentCrossSourceFeatureCoverage:makeMetric(0)
+    },
+    goldValidation:false,humanReviewed:false,correctnessAccuracy:null,
+    correctInterpretationAccuracy:null
+  };
+  const makeMetricRows=(delta,direction)=>tags.map(languageTag=>({
+    languageTag,before:direction==="lower"?2:0.2,after:(direction==="lower"?2:0.2)+delta,delta
+  }));
+  const summarise=(rows,direction)=>{
+    const improved=rows.filter(row=>direction==="higher"?row.delta>0:row.delta<0).length;
+    const degraded=rows.filter(row=>direction==="higher"?row.delta<0:row.delta>0).length;
+    return {
+      meanDelta:rows.reduce((sum,row)=>sum+row.delta,0)/30,
+      improvedLanguages:improved,degradedLanguages:degraded,
+      unchangedLanguages:30-improved-degraded,perLanguage:rows
+    };
+  };
+  const training={
+    trainingExecuted:true,
+    engineTrainingExecuted:{statistical:true,neural:true,specialist:true},
+    statisticalParameterDelta:parameterDelta(1),
+    neuralParameterDelta:parameterDelta(1),
+    specialistParameterDelta:parameterDelta(1),
+    specialistTrainingMode:"full-corpus-rebuild-after-source-expansion",
+    trainingSourcesPerLanguage:Object.fromEntries(tags.map(tag=>[tag,3])),
+    prePostHoldoutEvaluation:{
+      statistical:{
+        status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+        comparisons:{
+          correctTop1:summarise(makeMetricRows(0.01,"higher"),"higher"),
+          correctTop3:summarise(makeMetricRows(0,"higher"),"higher")
+        }
+      },
+      neural:{
+        status:"comparable",languagesCompared:30,completeLanguageCoverage:true,
+        comparisons:{
+          meanNegativeLogLikelihood:summarise(makeMetricRows(-0.01,"lower"),"lower"),
+          nextCodePointTop1Accuracy:summarise(makeMetricRows(0,"higher"),"higher")
+        }
+      },
+      specialist:evaluation
+    }
+  };
+  assert.equal(assertRuntime30PrePostNonRegression(training,true),true);
+  const leaked=structuredClone(training);
+  leaked.prePostHoldoutEvaluation.specialist.trainingSourceOverlapCount=1;
+  assert.throws(()=>assertRuntime30PrePostNonRegression(leaked,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  const missingLayer=structuredClone(training);
+  missingLayer.prePostHoldoutEvaluation.specialist.independentSourcesPerLanguage[0].layers.pop();
+  assert.throws(()=>assertRuntime30PrePostNonRegression(missingLayer,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
+  const regressed=structuredClone(training);
+  regressed.prePostHoldoutEvaluation.specialist.comparisons.independentCrossSourceFeatureCoverage=
+    summarise(makeMetricRows(-0.01,"higher"),"higher");
+  assert.throws(()=>assertRuntime30PrePostNonRegression(regressed,true),{code:"PREPOST_QUALITY_GATE_FAILED"});
 });

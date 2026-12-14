@@ -152,6 +152,7 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   const statistical = evaluation?.statistical;
   const neural = evaluation?.neural;
   const specialist = evaluation?.specialist;
+  const specialistDistributional = specialist?.evaluationKind === "independent-source-distributional-generalization";
   const complete = section => section?.status === "comparable" &&
     section.completeLanguageCoverage === true &&
     section.languagesCompared === RUNTIME30_BASE_LANGUAGE_TAGS.length;
@@ -191,6 +192,56 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   }
   const requiredScenarios = ["ordinary", "ambiguous", "adversarial"];
   if (!specialistUnchangedAndReused) {
+    if (specialistDistributional) {
+      const rows = specialist?.independentSourcesPerLanguage;
+      const expectedLayers = ["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
+      if (specialist.promotionScope !== "private-self-supervised-distributional-pretraining-only" ||
+          specialist.goldValidation !== false || specialist.humanReviewed !== false ||
+          specialist.correctnessAccuracy !== null || specialist.correctInterpretationAccuracy !== null ||
+          !["previous-compatible-checkpoint","bootstrap-one-source-per-language"].includes(specialist.baselineKind) ||
+          specialist.independentSourceCount !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+          specialist.trainingSourceOverlapCount !== 0 || specialist.layerCount !== expectedLayers.length ||
+          !Array.isArray(rows) || rows.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
+        fail("Distributional specialist evaluation must explicitly remain non-Gold, cover nine layers and use one disjoint independent source per language.", "PREPOST_QUALITY_GATE_FAILED");
+      }
+      const seenTags = new Set();
+      const seenSources = new Set();
+      for (const row of rows) {
+        if (!row || !RUNTIME30_BASE_LANGUAGE_TAGS.includes(row.languageTag) ||
+            seenTags.has(row.languageTag) ||
+            typeof row.sourceId !== "string" || row.sourceId.trim().length === 0 ||
+            seenSources.has(row.sourceId) ||
+            typeof row.inputSha256 !== "string" || !/^[a-f0-9]{64}$/iu.test(row.inputSha256) ||
+            !Number.isSafeInteger(row.holdoutCodePoints) || row.holdoutCodePoints < 1 ||
+            row.layerCount !== expectedLayers.length || !Array.isArray(row.layers) ||
+            row.layers.length !== expectedLayers.length) {
+          fail("Distributional holdout provenance must identify one unique, hashed, non-empty independent source per language.", "PREPOST_QUALITY_GATE_FAILED");
+        }
+        const seenLayers = new Set();
+        for (const layer of row.layers) {
+          if (!layer || !expectedLayers.includes(layer.layer) || seenLayers.has(layer.layer) ||
+              !Number.isSafeInteger(layer.observedFeatureCount) || layer.observedFeatureCount < 1 ||
+              !Number.isSafeInteger(layer.beforeMatchedFeatureCount) || layer.beforeMatchedFeatureCount < 0 ||
+              !Number.isSafeInteger(layer.afterMatchedFeatureCount) || layer.afterMatchedFeatureCount < 0 ||
+              ![layer.beforeFeatureCoverage,layer.afterFeatureCoverage,
+                layer.beforeCrossSourceFeatureCoverage,layer.afterCrossSourceFeatureCoverage]
+                .every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+            fail("Distributional specialist layer evidence is incomplete or malformed.", "PREPOST_QUALITY_GATE_FAILED");
+          }
+          seenLayers.add(layer.layer);
+        }
+        if (seenLayers.size !== expectedLayers.length ||
+            expectedLayers.some(layer => !seenLayers.has(layer))) {
+          fail("Every independent specialist source must contain the exact nine-layer evaluation.", "PREPOST_QUALITY_GATE_FAILED");
+        }
+        seenTags.add(row.languageTag);
+        seenSources.add(row.sourceId);
+      }
+      if (seenTags.size !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
+          RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !seenTags.has(tag))) {
+        fail("Distributional specialist evaluation must include all 30 base languages exactly once.", "PREPOST_QUALITY_GATE_FAILED");
+      }
+    } else {
   const specialistSources = specialist?.independentSourcesPerLanguage;
   if (!Number.isSafeInteger(specialist.independentSourceCount) ||
       specialist.independentSourceCount !== RUNTIME30_BASE_LANGUAGE_TAGS.length ||
@@ -220,6 +271,7 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     fail("Specialist holdout source coverage must include every canonical base language exactly once.", "PREPOST_QUALITY_GATE_FAILED");
   }
 
+    }
   }
   const trainingSourcesPerLanguage = training?.trainingSourcesPerLanguage;
   assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage, RUNTIME30_BASE_LANGUAGE_TAGS);
@@ -230,7 +282,12 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
     [neural.comparisons?.nextCodePointTop1Accuracy, "higher"],
     ...(!specialistUnchangedAndReused
-      ? [[specialist.comparisons?.correctInterpretationAccuracy, "higher"]]
+      ? (specialistDistributional
+        ? [
+            [specialist.comparisons?.independentFeatureCoverage, "higher"],
+            [specialist.comparisons?.independentCrossSourceFeatureCoverage, "higher"]
+          ]
+        : [[specialist.comparisons?.correctInterpretationAccuracy, "higher"]])
       : [])
   ];
   const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);

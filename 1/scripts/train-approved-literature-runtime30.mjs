@@ -29,6 +29,10 @@ import {
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "./runtime30-neural-adapter-selection.mjs";
 import {
+ evaluateRuntime30SpecialistDistributionalHoldout,
+ selectRuntime30SpecialistSingleSourceBaselineDocuments
+} from "./runtime30-specialist-distributional-evaluation.mjs";
+import {
  measureRuntime30NeuralParameterDelta,
  measureRuntime30StatisticalParameterDelta,
  measureRuntime30SpecialistParameterDelta,
@@ -1582,12 +1586,38 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let specialistTrainingSourceIdsThisCycle=new Set();
  let specialistDuplicateSegmentsSkipped=0;
  let specialistCorpusCheckpointPromise;
+ let specialistBootstrapBaselinePromise=null;
+ let specialistBootstrapBaselineSources=[];
+ let specialistBootstrapBaselineKind=null;
  if(sourceLedgerUnchanged){
   specialistTrainingMode="reused-unchanged-checkpoint";
   specialistCorpusCheckpointPromise=Promise.resolve({checkpoint:specialistReuseCheckpointBundle.specialistCheckpoint});
   dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:specialistReuseCheckpointBundle.specialistCheckpoint.documentsTrained}));
  }else{
   const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
+  const priorSpecialistSources=(baselineCheckpointBundle?.sourceLedger??[])
+   .filter(item=>typeof item?.sourceVersionId==="string"&&typeof item?.languageBase==="string")
+   .map(item=>({languageTag:item.languageBase,sourceId:item.sourceVersionId}));
+  const priorSpecialistCovers30=EXPECTED_LANGUAGES.every(tag=>priorSpecialistSources.some(item=>item.languageTag===tag));
+  if(baselineCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA&&priorSpecialistCovers30){
+   specialistBootstrapBaselineKind="previous-compatible-checkpoint";
+   specialistBootstrapBaselineSources=priorSpecialistSources;
+  }else{
+   const bootstrapDocuments=selectRuntime30SpecialistSingleSourceBaselineDocuments(deduplicated.documents);
+   specialistBootstrapBaselineKind="bootstrap-one-source-per-language";
+   specialistBootstrapBaselineSources=[...new Map(bootstrapDocuments.map(item=>[item.sourceId,{languageTag:item.languageTag,sourceId:item.sourceId}])).values()];
+   dependencies.onProgress?.(Object.freeze({
+    event:"specialist-distributional-bootstrap-baseline-started",
+    languageCount:30,
+    sourceCount:specialistBootstrapBaselineSources.length,
+    documents:bootstrapDocuments.length,
+    policy:"one deterministic authorized training work per language; independent holdout excluded"
+   }));
+   specialistBootstrapBaselinePromise=trainRuntime30SpecialistCorpusProfilesInWorker(bootstrapDocuments).then(
+    checkpoint=>({checkpoint}),
+    error=>({error})
+   );
+  }
   specialistTrainingDocumentsUsedThisCycle=deduplicated.documents.length;
   // Retain source IDs only; document text is released after worker completion.
   // This lets the report count specialist schema-migration rebuilds accurately.
@@ -2376,6 +2406,27 @@ const neuralTrainingExamplesByLanguage=new Map();
  const specialistOutcome=await specialistCorpusCheckpointPromise;
  if(specialistOutcome.error)throw specialistOutcome.error;
  const specialistCorpusCheckpoint=specialistOutcome.checkpoint;
+ let specialistEvaluationBaselineCheckpoint=null;
+ let specialistEvaluationBaselineKind=null;
+ let specialistEvaluationBaselineSources=[];
+ if(specialistBootstrapBaselineKind==="previous-compatible-checkpoint"){
+  specialistEvaluationBaselineCheckpoint=baselineCheckpointBundle.specialistCheckpoint;
+  specialistEvaluationBaselineKind=specialistBootstrapBaselineKind;
+  specialistEvaluationBaselineSources=specialistBootstrapBaselineSources;
+ }else if(specialistBootstrapBaselinePromise){
+  const bootstrapOutcome=await specialistBootstrapBaselinePromise;
+  if(bootstrapOutcome.error)throw bootstrapOutcome.error;
+  specialistEvaluationBaselineCheckpoint=bootstrapOutcome.checkpoint;
+  specialistEvaluationBaselineKind=specialistBootstrapBaselineKind;
+  specialistEvaluationBaselineSources=specialistBootstrapBaselineSources;
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-distributional-bootstrap-baseline-completed",
+   languageCount:specialistEvaluationBaselineCheckpoint.languagesTrained,
+   documentCount:specialistEvaluationBaselineCheckpoint.documentsTrained,
+   sourceCount:specialistEvaluationBaselineSources.length,
+   checkpointSchema:specialistEvaluationBaselineCheckpoint.schema
+  }));
+ }
  const statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
  const neuralParameterDelta=measureRuntime30NeuralParameterDelta(neuralParameterDeltaBaselineCheckpoint,neuralCheckpoint);
  const specialistParameterDelta=measureRuntime30SpecialistParameterDelta(
@@ -2670,6 +2721,49 @@ const neuralTrainingExamplesByLanguage=new Map();
   ...specialistIndependentSourceDiagnosticsSummary,
   perLanguage:Object.freeze(specialistIndependentSourceDiagnostics.map(row=>Object.freeze({...row})))
  }));
+ let specialistDistributionalHoldoutEvaluation=null;
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"){
+  if(!specialistEvaluationBaselineCheckpoint||!specialistEvaluationBaselineKind){
+   fail("Changed specialist checkpoint has no independently evaluable baseline.","SPECIALIST_DISTRIBUTIONAL_BASELINE_MISSING");
+  }
+  const specialistHoldoutEvaluationDocuments=EXPECTED_LANGUAGES.map(languageTag=>{
+   const source=sourceRows.find(row=>row.languageBase===languageTag&&row.independentHoldout===true);
+   const sample=independentHoldoutSamples.get(languageTag);
+   if(!source||typeof sample!=="string"||sample.length===0){
+    fail("Specialist distributional holdout is missing a source for "+languageTag,"SPECIALIST_DISTRIBUTIONAL_HOLDOUT_MISSING");
+   }
+   return {
+    sourceId:createRuntime30TrainingSourceVersionId(source),
+    languageTag,
+    text:Array.from(sample).slice(0,1500).join("")
+   };
+  });
+  const candidateSpecialistTrainingSources=trainingSourceRows.map(row=>({
+   languageTag:row.languageBase,
+   sourceId:createRuntime30TrainingSourceVersionId(row)
+  }));
+  specialistDistributionalHoldoutEvaluation=evaluateRuntime30SpecialistDistributionalHoldout({
+   baselineCheckpoint:specialistEvaluationBaselineCheckpoint,
+   candidateCheckpoint:specialistCorpusCheckpoint,
+   holdoutDocuments:specialistHoldoutEvaluationDocuments,
+   baselineTrainingSources:specialistEvaluationBaselineSources,
+   candidateTrainingSources:candidateSpecialistTrainingSources,
+   baselineKind:specialistEvaluationBaselineKind
+  });
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-independent-distributional-holdout-completed",
+   evaluationKind:specialistDistributionalHoldoutEvaluation.evaluationKind,
+   baselineKind:specialistDistributionalHoldoutEvaluation.baselineKind,
+   languagesCompared:specialistDistributionalHoldoutEvaluation.languagesCompared,
+   completeLanguageCoverage:specialistDistributionalHoldoutEvaluation.completeLanguageCoverage,
+   independentSourceCount:specialistDistributionalHoldoutEvaluation.independentSourceCount,
+   trainingSourceOverlapCount:specialistDistributionalHoldoutEvaluation.trainingSourceOverlapCount,
+   layerCount:specialistDistributionalHoldoutEvaluation.layerCount,
+   independentFeatureCoverage:specialistDistributionalHoldoutEvaluation.comparisons.independentFeatureCoverage,
+   independentCrossSourceFeatureCoverage:specialistDistributionalHoldoutEvaluation.comparisons.independentCrossSourceFeatureCoverage,
+   perLanguage:specialistDistributionalHoldoutEvaluation.independentSourcesPerLanguage
+  }));
+ }
  const statisticalMetricRows=evaluation=>evaluation?.perLanguage.map(row=>({languageBase:row.languageBase,correctTop1:row.correctTop1,correctTop3:row.correctTop3,top1ScoreMargin:row.top1ScoreMargin}))??[];
  const neuralPrePost=neuralIndependentHoldoutPrePostEvaluation??Object.freeze({status:"unavailable",scope:"same deterministic complete-work holdout; next-codepoint prediction only",codePointsCompared:0,baselineUnavailableReason:"no-independent-neural-holdout",before:null,after:null,comparisons:null});
  const prePostHoldoutEvaluation=Object.freeze({
@@ -2690,7 +2784,7 @@ const neuralTrainingExamplesByLanguage=new Map();
    }):null
   }),
   neural:neuralPrePost,
-  specialist:Object.freeze({status:"not-measured",reason:"The specialist checkpoint stores self-supervised distributional hypotheses, not adjudicated linguistic outputs; this cycle does not yet run a comparable ordinary/ambiguous/adversarial specialist case matrix.",runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary})
+  specialist:specialistDistributionalHoldoutEvaluation??Object.freeze({status:"not-measured",reason:"The specialist checkpoint was unchanged and reused; no specialist learning is claimed.",runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary})
  });
  dependencies.onProgress?.(Object.freeze({
   event:"statistical-independent-source-holdout-completed",
