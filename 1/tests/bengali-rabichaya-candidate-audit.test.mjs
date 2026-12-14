@@ -57,6 +57,7 @@ function makeRow(index, overrides={}) {
 const card = [
   "---","license: cc0-1.0","---",
   "# RabiChaya — Rabindranath Tagore (1861-1941)",
+  "Gora | 1910",
   "records  | 348","works  | 46 (13 long-form, 33 short stories)",
   "characters  | 3,947,665","words  | 657,070","mean OCR confidence  | 83.8 / 100",
   "Upanyas-Samagra.pdf in.ernet.dli.2015.455797",
@@ -85,7 +86,7 @@ test("pinned card must identify CC0, Tagore, row/work counts, page confidence an
   assert.equal(result.trainingAuthorized,false);
   assert.match(result.datasetCardSha256,/^[a-f0-9]{64}$/u);
   assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("cc0-1.0","cc-by-4.0"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
-  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Dui Bon (1932)","Dui Bon (1931)"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
+  assert.throws(()=>verifyRabiChayaDatasetCard(full.replace("Gora | 1910","Gora | 1911"),{workCatalogue:safeWorks,excludedCatalogue:excludedWorks}),{code:"RABICHAYA_CARD_UNVERIFIED"});
 });
 
 test("candidate row audit keeps only page confidence >=70 and reports the text-free per-work summary",()=>{
