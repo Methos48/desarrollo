@@ -34,7 +34,12 @@ test("30 base-language semantic packages resolve both senses and abstain under c
    assert.ok(matchingEntry,language.tag+"/"+row.senseId);
    const ordinary=analyzeLanguageSemanticContext({languageTag:language.tag,startUtf16:0,text:row.sentence,entries:loaded.entries});
    const selected=ordinary.occurrences.find(item=>item.decision==="resolved"&&item.selectedSenseId===row.senseId);
-   assert.ok(selected,language.tag+"/"+row.senseId+": "+JSON.stringify(ordinary.occurrences));
+   assert.ok(selected,language.tag+"/"+row.senseId+": "+JSON.stringify({
+    status:ordinary.status,language:ordinary.language,source:ordinary.source,coverage:ordinary.coverage,
+    warnings:ordinary.warnings,loadedEntries:loaded.entries.map(entry=>({
+     languageTag:entry.languageTag,variantTag:entry.variantTag,surfaceForm:entry.surfaceForm,senseId:entry.senseId
+    })),occurrences:ordinary.occurrences
+   }));
    const winner=selected.candidates.find(candidate=>candidate.senseId===row.senseId);
    assert.ok(winner?.positiveEvidence.length>0);
    assert.equal(winner?.provenance.reviewMode,"ai-internal");
