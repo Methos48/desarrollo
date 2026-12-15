@@ -1497,7 +1497,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     sourceIds,
     baselineProfile:calibratedProfile,
     minimumTrainingSources:diversityPolicy.minimumTrainingSources,
-    minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
+    minimumSourceFamilies:diversityPolicy.sourceFamilyCount,
     sourceFamilyKeys,
     buildCandidateProfile,
     evaluateHoldout:evaluateSourceHoldout
@@ -1511,7 +1511,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    statisticalUpdateSelection.push(Object.freeze({
     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,accepted:selection.accepted,
     reason:selection.reason,improvedMetrics:selection.improvedMetrics,selectionScope:selection.selectionScope,
-    sourceFamilyCount:selection.sourceFamilyCount,minimumSourceFamilies:selection.minimumSourceFamilies,
+    sourceFamilyCount:selection.sourceFamilyCount,minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
+     selectionMinimumSourceFamilies:selection.minimumSourceFamilies,
     sourceFamilyPolicy:diversityPolicy.policy,
     minimumTrainingSources:diversityPolicy.minimumTrainingSources,
     distinctAuthorCount:diversityPolicy.distinctAuthorCount,

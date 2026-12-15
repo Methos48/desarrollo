@@ -2081,7 +2081,7 @@ test("single-family multi-author fallback still cross-validates every work and r
  const foldSizes=[];
  const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
   languageBase:"es",sourceIds,sourceFamilyKeys,
-  minimumSourceFamilies:policy.minimumSourceFamilies,
+  minimumSourceFamilies:policy.sourceFamilyCount,
   minimumTrainingSources:policy.minimumTrainingSources,
   baselineProfile:{kind:"baseline"},
   buildCandidateProfile:(trainingIds,heldOutSourceId)=>{
@@ -2113,7 +2113,7 @@ test("single-family multi-author fallback rejects even one work-level metric reg
  const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
  const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
   languageBase:"es",sourceIds,sourceFamilyKeys,
-  minimumSourceFamilies:policy.minimumSourceFamilies,
+  minimumSourceFamilies:policy.sourceFamilyCount,
   minimumTrainingSources:policy.minimumTrainingSources,
   baselineProfile:{kind:"baseline"},
   buildCandidateProfile:()=>({kind:"candidate"}),
