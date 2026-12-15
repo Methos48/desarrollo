@@ -141,6 +141,271 @@ export function selectRuntime30SpecialistSingleSourceBaselineDocuments(documents
  * Measures transfer of unlabelled specialist feature patterns to one complete,
  * source-disjoint work per language. This is explicitly NOT a Gold or correctness test.
  */
+
+/**
+ * Select incremental specialist profiles with per-work, same-source internal
+ * holdouts. This selector is training-only: the independent complete-work
+ * holdout remains untouched and is still the final checkpoint promotion gate.
+ */
+export function selectRuntime30SpecialistProfilesUsingInternalHoldout({
+  baselineCheckpoint,
+  candidateCheckpoint,
+  internalHoldoutDocuments,
+  baselineTrainingSources,
+  candidateTrainingSourceVersions,
+  minimumHoldoutSources = 2,
+  tolerance = TOLERANCE
+} = {}) {
+  if (!Number.isSafeInteger(minimumHoldoutSources) || minimumHoldoutSources < 2 ||
+      minimumHoldoutSources > 100 ||
+      !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1e-3) {
+    fail("Specialist internal selection requires bounded holdout-source and tolerance thresholds.");
+  }
+  const baselineByLanguage = validateCheckpoint(baselineCheckpoint, "Baseline specialist checkpoint");
+  const candidateByLanguage = validateCheckpoint(candidateCheckpoint, "Candidate specialist checkpoint");
+  const baselineSourcesByLanguage = validateSourceRows(baselineTrainingSources, "Baseline specialist training ledger");
+  if (!Array.isArray(candidateTrainingSourceVersions) ||
+      candidateTrainingSourceVersions.some(value => typeof value !== "string" || value.trim().length === 0) ||
+      new Set(candidateTrainingSourceVersions).size !== candidateTrainingSourceVersions.length) {
+    fail("Candidate specialist training versions must be unique, non-empty identifiers.");
+  }
+  if (!Array.isArray(internalHoldoutDocuments)) {
+    fail("Specialist internal holdout documents must be an array.");
+  }
+
+  const sourceBase = value => {
+    const separator = value.indexOf("@");
+    return separator > 0 ? value.slice(0, separator) : value;
+  };
+  const candidateVersions = new Set(candidateTrainingSourceVersions);
+  const baselineSourceBasesByLanguage = new Map(BASE_LANGUAGES.map(tag => [
+    tag,
+    new Set([...baselineSourcesByLanguage.get(tag)].map(sourceBase))
+  ]));
+  const grouped = new Map();
+  const sourceLanguageById = new Map();
+  for (const document of internalHoldoutDocuments) {
+    if (!document || !BASE_LANGUAGES.includes(document.languageTag) ||
+        typeof document.sourceId !== "string" || document.sourceId.trim().length === 0 ||
+        typeof document.text !== "string" || document.text.trim().length === 0) {
+      fail("Specialist internal holdout contains missing language, source or text metadata.");
+    }
+    if (!candidateVersions.has(document.sourceId)) {
+      fail("Specialist internal holdout source is absent from the candidate training ledger.");
+    }
+    const sourceLanguage = sourceLanguageById.get(document.sourceId);
+    if (sourceLanguage !== undefined && sourceLanguage !== document.languageTag) {
+      fail("Specialist internal holdout source is assigned to more than one base language.");
+    }
+    sourceLanguageById.set(document.sourceId, document.languageTag);
+    if (baselineSourceBasesByLanguage.get(document.languageTag).has(sourceBase(document.sourceId))) {
+      fail("Specialist internal holdout source overlaps the baseline training ledger.");
+    }
+    const key = document.languageTag + "\\u0000" + document.sourceId;
+    const textSegments = grouped.get(key) ?? [];
+    textSegments.push(document.text);
+    grouped.set(key, textSegments);
+  }
+
+  const holdoutsByLanguage = new Map(BASE_LANGUAGES.map(tag => [tag, []]));
+  for (const [key, textSegments] of grouped) {
+    const separator = key.indexOf("\\u0000");
+    const languageTag = key.slice(0, separator);
+    const sourceId = key.slice(separator + 1);
+    const extracted = trainRuntime30SpecialistCorpusProfiles([{
+      sourceId,
+      languageTag,
+      text: textSegments.join("\\n")
+    }]);
+    const heldProfile = extracted.languages.find(profile => profile.languageTag === languageTag);
+    if (!heldProfile) fail("Specialist internal holdout extraction omitted " + languageTag + ".");
+    holdoutsByLanguage.get(languageTag).push({sourceId, profile:heldProfile});
+  }
+
+  const selectedProfiles = new Map();
+  const retainedLanguageTags = [];
+  const rejectedLanguageTags = [];
+  const unchangedLanguageTags = [];
+  const perLanguage = [];
+  const profileChanged = (before, after) => LAYERS.some(layer =>
+    JSON.stringify(before.layers[layer].features) !== JSON.stringify(after.layers[layer].features)
+  );
+
+  for (const tag of BASE_LANGUAGES) {
+    const baselineProfile = baselineByLanguage.get(tag);
+    const candidateProfile = candidateByLanguage.get(tag);
+    const workHoldouts = holdoutsByLanguage.get(tag).sort((left,right) =>
+      left.sourceId < right.sourceId ? -1 : left.sourceId > right.sourceId ? 1 : 0
+    );
+    if (!profileChanged(baselineProfile, candidateProfile)) {
+      selectedProfiles.set(tag, candidateProfile);
+      unchangedLanguageTags.push(tag);
+      perLanguage.push(Object.freeze({
+        languageTag:tag,decision:"unchanged",reason:"no-specialist-feature-change",
+        holdoutSourceCount:workHoldouts.length,minimumHoldoutSources,
+        beforeFeatureCoverage:null,afterFeatureCoverage:null,featureCoverageDelta:null,
+        beforeCrossSourceFeatureCoverage:null,afterCrossSourceFeatureCoverage:null,
+        crossSourceFeatureCoverageDelta:null,perWork:Object.freeze([])
+      }));
+      continue;
+    }
+    if (workHoldouts.length < minimumHoldoutSources) {
+      selectedProfiles.set(tag, baselineProfile);
+      rejectedLanguageTags.push(tag);
+      perLanguage.push(Object.freeze({
+        languageTag:tag,decision:"rejected",reason:"insufficient-new-work-internal-holdouts",
+        holdoutSourceCount:workHoldouts.length,minimumHoldoutSources,
+        beforeFeatureCoverage:null,afterFeatureCoverage:null,featureCoverageDelta:null,
+        beforeCrossSourceFeatureCoverage:null,afterCrossSourceFeatureCoverage:null,
+        crossSourceFeatureCoverageDelta:null,perWork:Object.freeze([])
+      }));
+      continue;
+    }
+
+    const perWork = [];
+    let beforeFeatureCoverage = 0;
+    let afterFeatureCoverage = 0;
+    let beforeCrossSourceFeatureCoverage = 0;
+    let afterCrossSourceFeatureCoverage = 0;
+    let completeCoverage = true;
+    for (const work of workHoldouts) {
+      const layerRows = [];
+      let workBefore = 0;
+      let workAfter = 0;
+      let workBeforeCross = 0;
+      let workAfterCross = 0;
+      for (const layer of LAYERS) {
+        const observedFeatures = work.profile.layers?.[layer]?.features;
+        if (!Array.isArray(observedFeatures) || observedFeatures.length === 0) {
+          completeCoverage = false;
+          break;
+        }
+        const baselineFeatures = new Map(baselineProfile.layers[layer].features.map(item => [item.keyHash,item]));
+        const candidateFeatures = new Map(candidateProfile.layers[layer].features.map(item => [item.keyHash,item]));
+        let beforeMatched = 0;
+        let afterMatched = 0;
+        let beforeCross = 0;
+        let afterCross = 0;
+        for (const observed of observedFeatures) {
+          const before = baselineFeatures.get(observed.keyHash);
+          const after = candidateFeatures.get(observed.keyHash);
+          if (before) {
+            beforeMatched++;
+            if (before.sourceSupport >= 2) beforeCross++;
+          }
+          if (after) {
+            afterMatched++;
+            if (after.sourceSupport >= 2) afterCross++;
+          }
+        }
+        const denominator = observedFeatures.length;
+        const row = Object.freeze({
+          layer,observedFeatureCount:denominator,
+          beforeFeatureCoverage:beforeMatched/denominator,
+          afterFeatureCoverage:afterMatched/denominator,
+          beforeCrossSourceFeatureCoverage:beforeCross/denominator,
+          afterCrossSourceFeatureCoverage:afterCross/denominator
+        });
+        layerRows.push(row);
+        workBefore += row.beforeFeatureCoverage;
+        workAfter += row.afterFeatureCoverage;
+        workBeforeCross += row.beforeCrossSourceFeatureCoverage;
+        workAfterCross += row.afterCrossSourceFeatureCoverage;
+      }
+      if (!completeCoverage || layerRows.length !== LAYERS.length) break;
+      const workRow = Object.freeze({
+        sourceId:work.sourceId,
+        beforeFeatureCoverage:workBefore/LAYERS.length,
+        afterFeatureCoverage:workAfter/LAYERS.length,
+        featureCoverageDelta:(workAfter-workBefore)/LAYERS.length,
+        beforeCrossSourceFeatureCoverage:workBeforeCross/LAYERS.length,
+        afterCrossSourceFeatureCoverage:workAfterCross/LAYERS.length,
+        crossSourceFeatureCoverageDelta:(workAfterCross-workBeforeCross)/LAYERS.length,
+        layers:Object.freeze(layerRows)
+      });
+      perWork.push(workRow);
+      beforeFeatureCoverage += workRow.beforeFeatureCoverage;
+      afterFeatureCoverage += workRow.afterFeatureCoverage;
+      beforeCrossSourceFeatureCoverage += workRow.beforeCrossSourceFeatureCoverage;
+      afterCrossSourceFeatureCoverage += workRow.afterCrossSourceFeatureCoverage;
+    }
+    if (!completeCoverage || perWork.length !== workHoldouts.length) {
+      selectedProfiles.set(tag, baselineProfile);
+      rejectedLanguageTags.push(tag);
+      perLanguage.push(Object.freeze({
+        languageTag:tag,decision:"rejected",reason:"incomplete-internal-holdout-layer-coverage",
+        holdoutSourceCount:workHoldouts.length,minimumHoldoutSources,
+        beforeFeatureCoverage:null,afterFeatureCoverage:null,featureCoverageDelta:null,
+        beforeCrossSourceFeatureCoverage:null,afterCrossSourceFeatureCoverage:null,
+        crossSourceFeatureCoverageDelta:null,perWork:Object.freeze(perWork)
+      }));
+      continue;
+    }
+
+    const count = perWork.length;
+    beforeFeatureCoverage /= count;
+    afterFeatureCoverage /= count;
+    beforeCrossSourceFeatureCoverage /= count;
+    afterCrossSourceFeatureCoverage /= count;
+    const featureCoverageDelta = afterFeatureCoverage-beforeFeatureCoverage;
+    const crossSourceFeatureCoverageDelta =
+      afterCrossSourceFeatureCoverage-beforeCrossSourceFeatureCoverage;
+    const regressions = [];
+    const improvements = [];
+    for (const metric of [
+      {name:"featureCoverage",delta:featureCoverageDelta},
+      {name:"crossSourceFeatureCoverage",delta:crossSourceFeatureCoverageDelta}
+    ]) {
+      if (metric.delta < -tolerance) regressions.push(metric.name);
+      else if (metric.delta > tolerance) improvements.push(metric.name);
+    }
+    const accepted = regressions.length===0 && improvements.length>0;
+    if (accepted) {
+      selectedProfiles.set(tag,candidateProfile);
+      retainedLanguageTags.push(tag);
+    } else {
+      selectedProfiles.set(tag,baselineProfile);
+      rejectedLanguageTags.push(tag);
+    }
+    perLanguage.push(Object.freeze({
+      languageTag:tag,decision:accepted?"retained":"rejected",
+      reason:regressions.length>0?"internal-holdout-regression":
+        improvements.length===0?"no-measurable-internal-holdout-improvement":
+        "internal-holdout-improved-without-regression",
+      holdoutSourceCount:count,minimumHoldoutSources,
+      beforeFeatureCoverage,afterFeatureCoverage,featureCoverageDelta,
+      beforeCrossSourceFeatureCoverage,afterCrossSourceFeatureCoverage,crossSourceFeatureCoverageDelta,
+      regressions:Object.freeze(regressions),improvements:Object.freeze(improvements),
+      perWork:Object.freeze(perWork)
+    }));
+  }
+
+  const languages = Object.freeze(candidateCheckpoint.languages.map(profile =>
+    selectedProfiles.get(profile.languageTag)
+  ));
+  const checkpoint = Object.freeze({
+    ...candidateCheckpoint,
+    documentsTrained:languages.reduce((sum,profile)=>sum+profile.documentCount,0),
+    languages
+  });
+  return Object.freeze({
+    checkpoint,
+    selectionKind:"runtime30-specialist-internal-holdout-selection/1.0.0",
+    selectionScope:"per-work-new-source-internal-holdout",
+    independentHoldoutUsedForSelection:false,
+    promotionEligible:false,
+    goldValidation:false,
+    humanReviewed:false,
+    internalHoldoutSourceCount:grouped.size,
+    internalHoldoutLanguageCount:BASE_LANGUAGES.filter(tag=>holdoutsByLanguage.get(tag).length>0).length,
+    minimumHoldoutSources,
+    retainedLanguageTags:Object.freeze(retainedLanguageTags.sort()),
+    rejectedLanguageTags:Object.freeze(rejectedLanguageTags.sort()),
+    unchangedLanguageTags:Object.freeze(unchangedLanguageTags.sort()),
+    perLanguage:Object.freeze(perLanguage)
+  });
+}
+
 export function evaluateRuntime30SpecialistDistributionalHoldout({
   baselineCheckpoint,
   candidateCheckpoint,
