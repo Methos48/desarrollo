@@ -201,7 +201,7 @@ export function selectRuntime30SpecialistProfilesUsingInternalHoldout({
     if (baselineSourceBasesByLanguage.get(document.languageTag).has(sourceBase(document.sourceId))) {
       fail("Specialist internal holdout source overlaps the baseline training ledger.");
     }
-    const key = document.languageTag + "\\u0000" + document.sourceId;
+    const key = JSON.stringify([document.languageTag,document.sourceId]);
     const textSegments = grouped.get(key) ?? [];
     textSegments.push(document.text);
     grouped.set(key, textSegments);
@@ -209,9 +209,7 @@ export function selectRuntime30SpecialistProfilesUsingInternalHoldout({
 
   const holdoutsByLanguage = new Map(BASE_LANGUAGES.map(tag => [tag, []]));
   for (const [key, textSegments] of grouped) {
-    const separator = key.indexOf("\\u0000");
-    const languageTag = key.slice(0, separator);
-    const sourceId = key.slice(separator + 1);
+    const [languageTag,sourceId] = JSON.parse(key);
     const extracted = trainRuntime30SpecialistCorpusProfiles([{
       sourceId,
       languageTag,
