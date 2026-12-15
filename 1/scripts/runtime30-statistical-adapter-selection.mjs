@@ -28,24 +28,29 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
   const toMap = (rows, label) => {
     const map = new Map();
     for (const row of rows) {
-      if (!row || typeof row.languageBase !== "string" ||
-          row.languageBase.length === 0 || map.has(row.languageBase)) {
-        invalid(label + " contains missing or duplicate language identifiers.");
+      if (!row || typeof row.languageBase !== "string" || row.languageBase.length === 0 ||
+          (row.sourceId !== undefined && row.sourceId !== null &&
+           (typeof row.sourceId !== "string" || row.sourceId.length === 0))) {
+        invalid(label + " contains missing language or source identifiers.");
       }
-      map.set(row.languageBase, row);
+      const key = typeof row.sourceId === "string" ? row.sourceId : row.languageBase;
+      if (map.has(key)) invalid(label + " contains duplicate source/language evaluation identifiers.");
+      map.set(key, row);
     }
     return map;
   };
   const before = toMap(beforeRows, "Baseline internal holdout");
   const after = toMap(afterRows, "Candidate internal holdout");
-  if (before.size !== after.size || [...before.keys()].some(tag => !after.has(tag))) {
-    invalid("Baseline and candidate internal holdouts must cover the exact same languages.");
+  if (before.size !== after.size || [...before.keys()].some(key => !after.has(key)) ||
+      [...before.entries()].some(([key, row]) => row.languageBase !== after.get(key)?.languageBase)) {
+    invalid("Baseline and candidate internal holdouts must cover the exact same source/language evaluations.");
   }
   const regressions = [];
   const improvements = [];
   for (const [metric, direction] of METRICS) {
-    for (const [languageBase, prior] of before) {
-      const next = after.get(languageBase);
+    for (const [evaluationId, prior] of before) {
+      const next = after.get(evaluationId);
+      const languageBase = prior.languageBase;
       const priorValue = prior[metric];
       const nextValue = next[metric];
       if (metric === "correctTop1" || metric === "correctTop3") {
@@ -53,7 +58,7 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
           invalid("Classification holdout metrics must be boolean.");
         }
         const delta = Number(nextValue) - Number(priorValue);
-        const row = Object.freeze({ languageBase, metric, before: priorValue, after: nextValue, delta });
+        const row = Object.freeze({ languageBase, sourceId: prior.sourceId ?? null, metric, before: priorValue, after: nextValue, delta });
         if (delta < 0) regressions.push(row);
         else if (delta > 0) improvements.push(row);
         continue;
@@ -62,7 +67,7 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
         invalid("Numeric holdout metric " + metric + " must be finite.");
       }
       const delta = nextValue - priorValue;
-      const row = Object.freeze({ languageBase, metric, before: priorValue, after: nextValue, delta });
+      const row = Object.freeze({ languageBase, sourceId: prior.sourceId ?? null, metric, before: priorValue, after: nextValue, delta });
       const degraded = direction === "higher" ? delta < -tolerance : delta > tolerance;
       const improved = direction === "higher" ? delta > tolerance : delta < -tolerance;
       if (degraded) regressions.push(row);
@@ -74,7 +79,8 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
     accepted,
     reason: regressions.length > 0 ? "internal-holdout-regression" :
       improvements.length === 0 ? "no-measurable-internal-holdout-improvement" : "internal-holdout-improved-without-regression",
-    languagesCompared: before.size,
+    languagesCompared: new Set([...before.values()].map(row => row.languageBase)).size,
+    sourceHoldoutsCompared: before.size,
     improvedMetrics: improvements.length,
     regressions: Object.freeze(regressions),
     improvements: Object.freeze(improvements),

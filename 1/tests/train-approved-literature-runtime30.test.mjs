@@ -2010,6 +2010,40 @@ test("statistical incremental update selection rejects a flat candidate instead 
   assert.equal(selected.reason, "no-measurable-internal-holdout-improvement");
 });
 
+test("statistical incremental selection rejects a work-level regression hidden by another work's improvement", () => {
+  const base = {
+    languageBase: "es",
+    correctTop1: true,
+    correctTop3: true,
+    top1ScoreMargin: 0.4,
+    expectedLanguageScore: -5,
+    expectedLanguageScoreGap: 0.3
+  };
+  const baseline = { perLanguage: [
+    { ...base, sourceId: "es-work-a" },
+    { ...base, sourceId: "es-work-b" }
+  ] };
+  const candidate = { perLanguage: [
+    { ...base, sourceId: "es-work-a", top1ScoreMargin: 0.45, expectedLanguageScore: -4.9, expectedLanguageScoreGap: 0.35 },
+    { ...base, sourceId: "es-work-b", top1ScoreMargin: 0.3, expectedLanguageScore: -5.1, expectedLanguageScoreGap: 0.2 }
+  ] };
+  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
+  assert.equal(selected.accepted, false);
+  assert.equal(selected.languagesCompared, 1);
+  assert.equal(selected.sourceHoldoutsCompared, 2);
+  assert.equal(selected.reason, "internal-holdout-regression");
+  assert.ok(selected.regressions.some(row => row.languageBase === "es" && row.sourceId === "es-work-b"));
+});
+
+test("statistical incremental selection rejects duplicate work-level holdout identifiers", () => {
+  const row = { languageBase: "es", sourceId: "es-work-a", correctTop1: true, correctTop3: true,
+    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 };
+  assert.throws(
+    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+      { perLanguage: [row, { ...row }] }, { perLanguage: [row, { ...row }] }),
+    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
+});
+
 test("statistical incremental update selection rejects mismatched or malformed holdout comparisons", () => {
   const row = { languageBase: "en", correctTop1: true, correctTop3: true,
     top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 };

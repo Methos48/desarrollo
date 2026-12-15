@@ -1381,14 +1381,21 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const baselineStatisticalSourceVersions=new Set(
    (previousStatisticalProfile.languages??[]).flatMap(language=>language.sources??[])
   );
-  const newSourceHoldoutSamples=new Map();
+  // Keep every new work's withheld spans separate. A language-level concatenation
+  // can hide a regression on one work behind gains on another work.
+  const newSourceHoldoutSamplesBySource=new Map();
   for(const languageBase of EXPECTED_LANGUAGES){
    const entries=holdoutSamples.get(languageBase)??[];
    const selected=entries.filter(entry=>!baselineStatisticalSourceVersions.has(entry.sourceId));
-   if(selected.length>0){
-    const combined=selected.map(entry=>entry.text).join("\n");
-    const sample=takeRuntime30UnicodePrefixByCodePoints(combined,4000);
-    if(sample.length>0)newSourceHoldoutSamples.set(languageBase,sample);
+   const grouped=new Map();
+   for(const entry of selected){
+    const parts=grouped.get(entry.sourceId)??[];
+    parts.push(entry.text);
+    grouped.set(entry.sourceId,parts);
+   }
+   for(const [sourceId,parts] of grouped){
+    const sample=takeRuntime30UnicodePrefixByCodePoints(parts.join("\n"),4000);
+    if(sample.length>0)newSourceHoldoutSamplesBySource.set(sourceId,{languageBase,sample});
    }
   }
   const newDocumentsByLanguage=new Map();
@@ -1404,11 +1411,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const documents=newDocumentsByLanguage.get(languageBase)??[];
    if(documents.length===0)continue;
    const sourceIds=[...new Set(documents.map(document=>document.sourceId))].sort();
-   if(!newSourceHoldoutSamples.has(languageBase)){
+   const sourceHoldouts=sourceIds.map(sourceId=>({
+    sourceId,...(newSourceHoldoutSamplesBySource.get(sourceId)??{})
+   }));
+   if(sourceHoldouts.some(item=>typeof item.languageBase!=="string"||typeof item.sample!=="string"||item.sample.length===0)){
     for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
     statisticalUpdateSelection.push(Object.freeze({
-     languageBase,sourceCount:sourceIds.length,accepted:false,
-     reason:"new-source-internal-holdout-unavailable",regressions:[]
+     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.filter(item=>typeof item.sample==="string"&&item.sample.length>0).length,
+     accepted:false,reason:"new-source-per-work-internal-holdout-unavailable",regressions:[]
     }));
     continue;
    }
@@ -1440,19 +1450,32 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const candidateProfile=mergeCharacterNgramModels(calibratedProfile,deltaProfile,{
     manifestSha256:deltaManifestSha256
    });
-   const baselineInternal=evaluateRuntime30StatisticalIndependentHoldout(
-    calibratedProfile,newSourceHoldoutSamples,[]
-   );
-   const candidateInternal=evaluateRuntime30StatisticalIndependentHoldout(
-    candidateProfile,newSourceHoldoutSamples,[]
-   );
+   const baselineInternalRows=[];
+   const candidateInternalRows=[];
+   for(const item of sourceHoldouts){
+    const samples=new Map([[languageBase,item.sample]]);
+    const sourceMetadata=[{languageBase,sourceId:item.sourceId,independentHoldout:true}];
+    const baselineEvaluation=evaluateRuntime30StatisticalIndependentHoldout(
+     calibratedProfile,samples,sourceMetadata
+    );
+    const candidateEvaluation=evaluateRuntime30StatisticalIndependentHoldout(
+     candidateProfile,samples,sourceMetadata
+    );
+    if(baselineEvaluation.perLanguage.length!==1||candidateEvaluation.perLanguage.length!==1){
+     fail("Per-work statistical holdout did not produce exactly one comparable language row.","STATISTICAL_INTERNAL_HOLDOUT_INCOMPLETE");
+    }
+    baselineInternalRows.push(baselineEvaluation.perLanguage[0]);
+    candidateInternalRows.push(candidateEvaluation.perLanguage[0]);
+   }
+   const baselineInternal={perLanguage:baselineInternalRows};
+   const candidateInternal={perLanguage:candidateInternalRows};
    const selection=selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
     baselineInternal,candidateInternal
    );
    if(selection.accepted)calibratedProfile=candidateProfile;
    else for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
    statisticalUpdateSelection.push(Object.freeze({
-    languageBase,sourceCount:sourceIds.length,accepted:selection.accepted,
+    languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,accepted:selection.accepted,
     reason:selection.reason,improvedMetrics:selection.improvedMetrics,
     regressions:selection.regressions
    }));
@@ -1479,7 +1502,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-incremental-source-selection",
-   calibrationKind:"new-source-within-work-holdout",
+   calibrationKind:"new-source-per-work-within-work-holdout",
    baselineCheckpointUsed:true,
    independentWholeWorkHoldoutUsedForSelection:false,
    languageUpdatesConsidered:statisticalUpdateSelection.length,
