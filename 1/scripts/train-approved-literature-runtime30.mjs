@@ -620,7 +620,7 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
   if(top1)correctTop1++;
   if(top3)correctTop3++;
   marginTotal+=top1ScoreMargin;
-  const source=independentHoldoutSourceByLanguage.get(languageBase);
+  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
   perLanguage.push(Object.freeze({
    languageBase,sourceId:source?.sourceId??null,
    holdoutKind:source?.holdoutKind??null,
@@ -2801,7 +2801,7 @@ const neuralTrainingExamplesByLanguage=new Map();
   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
  });
  for(const languageBase of EXPECTED_LANGUAGES){
-  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
+  const source=independentHoldoutSourceByLanguage.get(languageBase);
   const sample=independentHoldoutSamples.get(languageBase);
   if(!source||typeof sample!=="string"||sample.length===0){
    specialistIndependentSourceDiagnostics.push(Object.freeze({
