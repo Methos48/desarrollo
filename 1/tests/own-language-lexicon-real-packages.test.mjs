@@ -13,7 +13,7 @@ const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los 30 paquetes, carga cinco léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
+test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
@@ -64,17 +64,17 @@ test("valida los 30 paquetes, carga cinco léxicos revisados por IA y mantiene b
     documentId:"lexicon-"+item.baseLanguage,
     revision:1,
     fileName:item.baseLanguage+".txt",
-    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":item.baseLanguage==="hi"?"घर नदी रोशनी":item.baseLanguage==="ta"?"வீடு ஆறு ஒளி":item.baseLanguage==="th"?"บ้าน แม่น้ำ แสง":item.baseLanguage==="ur"?"گھر دریا روشنی":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
+    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":item.baseLanguage==="hi"?"घर नदी रोशनी":item.baseLanguage==="ta"?"வீடு ஆறு ஒளி":item.baseLanguage==="th"?"บ้าน แม่น้ำ แสง":item.baseLanguage==="ur"?"گھر دریا روشنی":item.baseLanguage==="ar"?"مسكن نهر ضوء":item.baseLanguage==="fa"?"خانه رودخانه نور":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
     languageTag:item.baseLanguage
    },
-   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:["bn","hi","ta","th","ur"].includes(item.baseLanguage)?runtimeAssets:[]}]
+   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:["bn","hi","ta","th","ur","ar","fa"].includes(item.baseLanguage)?runtimeAssets:[]}]
   });
   assert.ok(runtimeResult.document,"runtime document "+item.baseLanguage);
   assert.equal(runtimeResult.document.source.reconstructionExact,true,"exact reconstruction "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.declaredVariantCount,1,"declared locale "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.suppliedPackageCount,1,"supplied package "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.languageTag,item.baseLanguage,"exact locale isolation "+item.baseLanguage);
-  if(["bn","hi","ta","th","ur"].includes(item.baseLanguage)){
+  if(["bn","hi","ta","th","ur","ar","fa"].includes(item.baseLanguage)){
    assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,1,"AI-reviewed exact-base package loaded "+item.baseLanguage);
    assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,48,"all reviewed lexicon rows loaded "+item.baseLanguage);
    assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,true,"package passes hash-bound AI review "+item.baseLanguage);
@@ -95,7 +95,7 @@ test("valida los 30 paquetes, carga cinco léxicos revisados por IA y mantiene b
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,10,"only the two lexicon resources for bn, hi, ta, th and ur have AI-internal review");
- assert.equal(approvedEntryCount,240,"AI review covers exactly 240 entries across bn, hi, ta, th and ur");
+ assert.equal(approvedResourceCount,14,"only the two lexicon resources for bn, hi, ta, th, ur, ar and fa have AI-internal review");
+ assert.equal(approvedEntryCount,336,"AI review covers exactly 336 entries across bn, hi, ta, th, ur, ar and fa");
  assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
 });

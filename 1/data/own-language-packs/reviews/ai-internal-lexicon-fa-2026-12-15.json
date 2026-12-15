@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "fa",
+  "localeScope": [
+    "fa"
+  ],
+  "reviewedAt": "2026-12-15T07:53:35.033Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed every project-authored entry for lemma plausibility, script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged polysemy, homographs, register, regional variation, semantic overreach and definitions that could mislead disambiguation.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-fa-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "a7f3fcec437cad16169e4067b37bb20d16b3ef97a40077c82cfc1e2045252c2b",
+      "byteLength": 10012,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "رودخانه is the ordinary compound term for a river; رود is a shorter/literary related form.",
+        "حافظه refers to the memory faculty/storage; خاطره more often denotes a recollection or remembered event.",
+        "صدا can mean sound or voice; this entry scopes it to human vocal sound."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-fa-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "dad2122113b6e8a24ec259ea57ffe8bc3d9348f58aa1f3736f5008c4894c0f18",
+      "byteLength": 20794,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "زمین is polysemous between the planet Earth, land and ground; this entry is limited to the planet.",
+        "کشتزار is a cultivated field/cropland; مزرعه more often denotes a farm or agricultural holding as a whole.",
+        "ماه can mean both moon and month; the definition scopes it to the celestial satellite.",
+        "گل can mean flower and also mud/clay in other contexts; the entry is scoped to a flower.",
+        "دانه can mean seed or grain; the definition scopes it to a botanical seed.",
+        "قلب is the anatomical heart here; figurative meanings are excluded.",
+        "خانه is used for home and house; the two concepts differ in contextual definition."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "This is AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag fa; no regional tag inherits it.",
+    "Coverage is limited to 48 lexicon entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}
