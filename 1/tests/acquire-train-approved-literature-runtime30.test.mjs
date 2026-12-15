@@ -1864,24 +1864,52 @@ test("unlisted, CC-BY, unpinned and generic external-training operations are rej
  assert.throws(()=>assertApprovedTestValidationSource({...base,sourceCommit:"main"}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>assertExternalTrainingDisabled("train character n-gram profiles"),{code:"EXTERNAL_TRAINING_DISABLED"});
 });
-test("Project Gutenberg author evidence accepts bibliography order but rejects false initial matches",()=>{
+test("Project Gutenberg author evidence accepts abbreviated names and parenthetical aliases without weakening identity checks",()=>{
  assert.equal(authorIdentityMatches("Caragiale, I. L. (Ion Luca), 1852-1912","Ion Luca Caragiale"),true);
  assert.equal(authorIdentityMatches("I. L. Caragiale","Ion Luca Caragiale"),true,
   "the official Gutenberg plain-text author field abbreviates the forenames");
  assert.equal(authorIdentityMatches("I. M. Caragiale","Ion Luca Caragiale"),false,
   "an incorrect initial must not satisfy the expanded allowlist identity");
  assert.equal(authorIdentityMatches("Hjortø, Knud, 1869-1931","Knud Hjortø"),true);
- assert.equal(authorIdentityMatches("Verne, Jules, 1828-1905","Jules Verne"),true);
+ assert.equal(authorIdentityMatches("Verne, Jules, 1828-1928","Jules Verne"),true);
  assert.equal(authorIdentityMatches("Cervantes Saavedra, Miguel de, 1547-1616","Miguel de Cervantes Saavedra"),true);
  assert.equal(authorIdentityMatches("Assis, Machado de, 1839-1908","Machado de Assis"),true);
  assert.equal(authorIdentityMatches("Dante Alighieri, 1265-1321","Dante Alighieri"),true);
  assert.equal(authorIdentityMatches("Multatuli, 1820-1887","Multatuli"),true);
  assert.equal(authorIdentityMatches("Montgomery, Lucy Maud, 1874-1942","L. M. Montgomery"),true);
+ assert.equal(authorIdentityMatches("Suze Andriessen","Suze (Suzanna Maria) Andriessen"),true,
+  "the primary author name is authoritative; the parenthetical full-name alias is optional");
+ assert.equal(authorIdentityMatches("Suzanna Maria Andriessen","Suze (Suzanna Maria) Andriessen"),true,
+  "the parenthetical full-name alias may also match a canonical source header");
+ assert.equal(authorIdentityMatches("Suze Van Blaricum","Suze (Suzanna Maria) Andriessen"),false);
  assert.equal(authorIdentityMatches("Knud Hansen, 1869-1931","Knud Hjortø"),false);
  assert.equal(authorIdentityMatches("Adam","A. A."),false);
  assert.equal(authorIdentityMatches("","Ion Luca Caragiale"),false);
 });
 
+test("Gutenberg 59353 exact Dutch primary-author header matches its authorized bibliographic alias",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-nl-klimop-59353");
+ assert.ok(source);
+ const header=[
+  "This eBook is for the use of anyone anywhere in the United States and",
+  "most other parts of the world at no cost and with almost no restrictions",
+  "whatsoever. You may copy it, give it away or re-use it under the terms",
+  "of the Project Gutenberg License included with this eBook or online",
+  "at www.gutenberg.org.",
+  "",
+  "Title: Klimop: Drie verhalen voor jongens en meisjes",
+  "",
+  "Author: Suze Andriessen",
+  "",
+  "Release date: April 25, 2019 [eBook #59353]",
+  "",
+  "Language: Dutch",
+  "*** START OF THE PROJECT GUTENBERG EBOOK KLIMOP: DRIE VERHALEN VOOR JONGENS EN MEISJES ***"
+ ].join("\n");
+ assert.deepEqual(verifyRuntime30GutenbergTextHeader(source,header),{
+  title:source.title,author:"Suze Andriessen",language:"Dutch",ebookId:59353
+ });
+});
 test("real-text layer report distinguishes absent reviewed resources from executed coverage",()=>{
  const evidence=summarizeRuntime30LayerEvidence(null);
  assert.equal(evidence.morphosyntax.status,"not-executed-no-reviewed-resource");
