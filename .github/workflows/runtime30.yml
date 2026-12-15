@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: runtime30-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # New main commits contain prior changes; cancel stale verification runs, not training runs.
+  cancel-in-progress: true
 
 jobs:
   verify:
