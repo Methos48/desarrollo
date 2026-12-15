@@ -29,6 +29,18 @@ test("the closed owner allowlist has exactly 214 item-level authorized sources a
   assert.equal(report.perLanguage.he, 6);
   assert.equal(report.perLanguage.zh, 12);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
+  const quality = report.mcmQualityDiagnostics;
+  assert.equal(quality.sourceCount, 106);
+  assert.equal(quality.wordCountMetadataSourceCount, 75);
+  assert.equal(quality.missingWordCountMetadataSourceCount, 31);
+  assert.equal(quality.below500WordCount, 11);
+  assert.equal(quality.below1500WordCount, 15);
+  assert.equal(quality.qualityMarkerCounts["machine-ocr-two-engine-97-percent-unproofread"], 1);
+  assert.equal(quality.qualityMarkerCounts["mixed-hanja-hangul-source-review-required"], 1);
+  assert.equal(quality.thresholdsAreDiagnosticOnly, true);
+  assert.equal(quality.changesAuthorization, false);
+  assert.ok(quality.explicitlyMarkedSources.some(source => source.sourceId === "mcm-add-es-486a12c2"));
+  assert.ok(quality.below500WordSources.some(source => source.sourceId === "mcm-add-ja-chawan-no-yu-1922"));
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
   assert.equal(report.perLanguage.ja, 27);
   assert.deepEqual(types, {
