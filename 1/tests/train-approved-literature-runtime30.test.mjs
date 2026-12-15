@@ -7,7 +7,7 @@ import path from "node:path";
 import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
-import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
+import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
 import { selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -1951,6 +1951,35 @@ test("adapter selection applies conservative improvement margins and requires tw
  ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
 });
 
+test("neural adapter selection uses leave-one-source-work-out folds and rejects per-work regression",()=>{
+ const baseline={schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
+  languageTags:["en","es","fr"],vocabulary:["a","b"],languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
+  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6,7,8],outputBias:[9,10]};
+ const candidate={...baseline,languageEmbeddings:[0.1,0.2,0.9,0.8,0.5,0.6]};
+ const folds=[
+  {languageTag:"es",sourceId:"work-a",baselineNll:3.2,candidateNll:3.0,baselineTop1:0.20,candidateTop1:0.21,trainingSourceCount:2},
+  {languageTag:"es",sourceId:"work-b",baselineNll:3.4,candidateNll:3.2,baselineTop1:0.18,candidateTop1:0.19,trainingSourceCount:2},
+  {languageTag:"es",sourceId:"work-c",baselineNll:3.1,candidateNll:3.0,baselineTop1:0.19,candidateTop1:0.20,trainingSourceCount:2}
+ ];
+ const policy={minimumNllImprovement:0.05,minimumTop1Improvement:0,minimumTrainingSourceCount:2};
+ const accepted=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],folds,policy);
+ assert.deepEqual(accepted.retainedLanguageTags,["es"]);assert.deepEqual(accepted.rolledBackLanguageTags,[]);
+ assert.equal(accepted.selectionScope,"leave-one-source-work-out-cross-validation");
+ assert.equal(accepted.independentHoldoutUsedForSelection,false);
+ assert.equal(accepted.selectionMetrics[0].sourceHoldoutsCompared,3);
+ assert.ok(accepted.selectionMetrics[0].meanNllImprovement>=0.05);
+ assert.deepEqual(accepted.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2));
+ assert.deepEqual(accepted.checkpoint.languageEmbeddings.slice(4,6),baseline.languageEmbeddings.slice(4,6));
+ const regressed=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],[
+  ...folds.slice(0,2),{...folds[2],candidateNll:3.25,candidateTop1:0.17}],policy);
+ assert.deepEqual(regressed.rolledBackLanguageTags,["es"]);
+ assert.deepEqual(regressed.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
+ assert.equal(regressed.selectionMetrics[0].noPerWorkRegression,false);
+ const insufficient=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],folds.slice(0,2),policy);
+ assert.deepEqual(insufficient.rolledBackLanguageTags,["es"]);
+ assert.deepEqual(insufficient.insufficientSourceDiversityTags,["es"]);
+});
+
 test("incremental adapter selection accepts sparse holdout metrics only for updated languages",()=>{
  const baseline={
   schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
@@ -1981,6 +2010,18 @@ test("incremental neural adapter selection rejects incomplete metrics, shared-we
  assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],rows,rows.slice(0,1)),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
  assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,outputBias:[7,8]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
  assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,languageEmbeddings:[0.2,0.3,0.8,0.9]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
+});
+
+test("statistical cross-work selection rejects a single source family before fitting",()=>{
+ const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+  languageBase:"es",sourceIds:["work-a","work-b","work-c"],
+  sourceFamilyKeys:["project-gutenberg","project-gutenberg","project-gutenberg"],minimumSourceFamilies:2,
+  baselineProfile:{id:"baseline"},
+  buildCandidateProfile:()=>{throw new Error("single-family candidates must not be fitted");},
+  evaluateHoldout:()=>{throw new Error("single-family candidates must not be evaluated");}
+ });
+ assert.equal(selection.accepted,false);assert.equal(selection.reason,"insufficient-cross-source-family-diversity");
+ assert.equal(selection.sourceFamilyCount,1);assert.equal(selection.minimumSourceFamilies,2);
 });
 
 test("pre/post holdout comparison reports balanced per-language improvements and regressions",()=>{

@@ -101,6 +101,8 @@ export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegressio
   buildCandidateProfile,
   evaluateHoldout,
   minimumTrainingSources = 1,
+  minimumSourceFamilies = 1,
+  sourceFamilyKeys = null,
   tolerance = 1e-10,
 } = {}) {
   const invalid = (message) => {
@@ -113,22 +115,35 @@ export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegressio
       typeof evaluateHoldout !== "function" ||
       !Number.isSafeInteger(minimumTrainingSources) || minimumTrainingSources < 1 ||
       minimumTrainingSources > 100 ||
+      !Number.isSafeInteger(minimumSourceFamilies) || minimumSourceFamilies < 1 ||
+      minimumSourceFamilies > 100 ||
       !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1e-3) {
     invalid("Cross-work statistical selection requires unique source works, compatible callbacks and bounded thresholds.");
   }
   const orderedSourceIds = [...sourceIds].sort();
   const selectionScope = "leave-one-source-work-out-cross-validation";
+  let sourceFamilyCount = 0;
+  if (minimumSourceFamilies > 1) {
+    if (!Array.isArray(sourceFamilyKeys) || sourceFamilyKeys.length !== orderedSourceIds.length ||
+        sourceFamilyKeys.some(key => typeof key !== "string" || key.trim().length === 0)) {
+      invalid("A source-family diversity floor requires one non-empty family key per work.");
+    }
+    sourceFamilyCount = new Set(sourceFamilyKeys).size;
+  } else if (Array.isArray(sourceFamilyKeys)) {
+    if (sourceFamilyKeys.length !== orderedSourceIds.length ||
+        sourceFamilyKeys.some(key => typeof key !== "string" || key.trim().length === 0)) {
+      invalid("Optional source-family keys must align with every work.");
+    }
+    sourceFamilyCount = new Set(sourceFamilyKeys).size;
+  }
   const insufficient = (reason) => Object.freeze({
-    accepted: false,
-    reason,
-    languagesCompared: 0,
-    sourceHoldoutsCompared: 0,
-    improvedMetrics: 0,
-    regressions: Object.freeze([]),
-    improvements: Object.freeze([]),
-    selectionScope,
-    minimumTrainingSources,
+    accepted: false,reason,languagesCompared:0,sourceHoldoutsCompared:0,improvedMetrics:0,
+    regressions:Object.freeze([]),improvements:Object.freeze([]),selectionScope,
+    minimumTrainingSources,sourceFamilyCount,minimumSourceFamilies,
   });
+  if (minimumSourceFamilies > 1 && sourceFamilyCount < minimumSourceFamilies) {
+    return insufficient("insufficient-cross-source-family-diversity");
+  }
   if (orderedSourceIds.length < minimumTrainingSources + 1) {
     return insufficient("insufficient-cross-work-training-source-diversity");
   }
@@ -176,5 +191,7 @@ export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegressio
     selectionScope,
     sourceHoldoutsCompared: orderedSourceIds.length,
     minimumTrainingSources,
+    sourceFamilyCount,
+    minimumSourceFamilies,
   });
 }
