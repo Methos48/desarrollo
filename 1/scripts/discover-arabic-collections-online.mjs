@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const API_ORIGIN = "https://sites.dlib.nyu.edu";
 const COLLECTIONS_URL = API_ORIGIN + "/viewer/api/v1/collections";
+const SEARCH_URL = API_ORIGIN + "/viewer/api/v1/search";
 const ACO_TITLE = "Arabic Collections Online";
 const RIGHTS_URL = "https://aco.dlib.nyu.edu/about";
 const PROJECT_DIRECTORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -125,6 +126,68 @@ function normalizeAcoBookCandidate(collection, item) {
     privacyReviewed: false,
     trainingAuthorized: false,
   });
+}
+
+
+export function buildAcoSearchPageUrl(partnerCode, pageSize, start) {
+  if (typeof partnerCode !== "string" || !/^[a-z0-9-]+$/u.test(partnerCode) ||
+      !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100 ||
+      !Number.isSafeInteger(start) || start < 0) {
+    fail("El socio ACO o los parámetros de búsqueda/paginación no son válidos.", "ACO_SEARCH_URL_INVALID");
+  }
+  const url = new URL(SEARCH_URL);
+  url.searchParams.set("query",
+    "bundle:dlts_book AND sm_collection_code:aco AND sm_collection_partner_code:" +
+    partnerCode + " AND sm_language_code:ara");
+  url.searchParams.set("rows", String(pageSize));
+  url.searchParams.set("start", String(start));
+  return url.toString();
+}
+function firstSearchField(value) {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (Array.isArray(value)) {
+    const found = value.find(item => typeof item === "string" && item.trim());
+    if (found) return found.trim();
+  }
+  return null;
+}
+function normalizeAcoSearchRecord(collection, document, expectedPartnerCode) {
+  if (!document || document.bundle !== "dlts_book") return null;
+  const collectionCodes = Array.isArray(document.sm_collection_code)
+    ? document.sm_collection_code : [];
+  if (!collectionCodes.includes("aco")) return null;
+  const partnerCode = firstSearchField(document.sm_collection_partner_code) ??
+    firstSearchField(document.zm_partner?.map(partner => partner?.code));
+  const partnerName = firstSearchField(document.sm_collection_partner_label) ??
+    firstSearchField(document.zm_partner?.map(partner => partner?.name)) ??
+    expectedPartnerCode;
+  if (!partnerCode || partnerCode !== expectedPartnerCode) return null;
+  const identifier = firstSearchField(document.ss_book_identifier) ??
+    firstSearchField(document.ss_identifier) ??
+    firstSearchField(document.sm_field_identifier);
+  const title = firstSearchField(document.ss_title_long) ??
+    firstSearchField(document.ss_title) ??
+    firstSearchField(document.label);
+  const manifestUrl = firstSearchField(document.ss_manifest);
+  if (!identifier || !title || !manifestUrl ||
+      !identifier.startsWith(partnerCode + "_aco")) return null;
+  const itemUri = API_ORIGIN + "/viewer/api/v1/books/" + identifier;
+  const item = {
+    type: "book",
+    identifier,
+    title,
+    collections: { code: "aco", name: ACO_TITLE },
+    partners: [{ code: partnerCode, name: partnerName }],
+    iiif: { presentation: manifestUrl },
+    uri: itemUri,
+  };
+  const partnerCollection = collection ?? {
+    title: ACO_TITLE,
+    code: "aco",
+    partners: [{ code: partnerCode, name: partnerName }],
+    uri: API_ORIGIN + "/viewer/api/v1/collections/aco:" + partnerCode,
+  };
+  return normalizeAcoBookCandidate(partnerCollection, item);
 }
 
 async function fetchJson(fetchImpl, url, label, options = {}) {
@@ -259,12 +322,100 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
     }));
     if (truncated) break;
   }
+  
+  let searchApiItemCount = 0;
+  let searchReportedBookCount = 0;
+  const searchAudits = [];
+  if (apiItemCount === 0) {
+    for (const collection of collections) {
+      if (candidates.length >= maxItems) {
+        truncated = true;
+        break;
+      }
+      const partner = collection?.partners?.[0];
+      const partnerCode = partner?.code;
+      if (typeof partnerCode !== "string" || !/^[a-z0-9-]+$/u.test(partnerCode)) {
+        fail("La colección ACO no contiene un código de socio válido para búsqueda Solr.", "ACO_SEARCH_PARTNER_INVALID");
+      }
+      let expectedTotal = null;
+      let pageCount = 0;
+      let scanned = 0;
+      for (let start = 0; ; start += pageSize) {
+        if (candidates.length >= maxItems) {
+          truncated = true;
+          break;
+        }
+        const rows = Math.min(pageSize, maxItems - candidates.length);
+        const url = buildAcoSearchPageUrl(partnerCode, rows, start);
+        const payload = await fetchJson(fetchImpl, url, "ACO Solr search " + partnerCode + " page " + start);
+        const response = payload?.response ?? payload;
+        if (!response || !Array.isArray(response.docs) ||
+            !Number.isSafeInteger(Number(response.numFound)) ||
+            Number(response.numFound) < 0 ||
+            (response.start !== undefined && Number(response.start) !== start)) {
+          fail("La búsqueda Solr ACO no reconcilia su total, posición o lista de recursos.", "ACO_SEARCH_PAGINATION_INVALID");
+        }
+        const currentTotal = Number(response.numFound);
+        if (expectedTotal === null) expectedTotal = currentTotal;
+        else if (expectedTotal !== currentTotal) fail("El total Solr ACO cambió durante la paginación.", "ACO_SEARCH_TOTAL_CHANGED");
+        if (start >= expectedTotal) break;
+        if (response.docs.length === 0) {
+          fail("Solr ACO devolvió una página vacía antes del total comunicado.", "ACO_SEARCH_PAGINATION_GAP");
+        }
+        pageCount++;
+        scanned += response.docs.length;
+        searchApiItemCount += response.docs.length;
+        for (const document of response.docs) {
+          const candidate = normalizeAcoSearchRecord(collection, document, partnerCode);
+          if (!candidate) {
+            if (rejectedRecordSamples.length < 10) {
+              rejectedRecordSamples.push({
+                discoveryApi: "solr-search",
+                partnerCode,
+                bundle: document?.bundle ?? null,
+                identifier: document?.ss_book_identifier ?? document?.ss_identifier ?? null,
+                languageCodes: document?.sm_language_code ?? null,
+                collectionCodes: document?.sm_collection_code ?? null,
+                partnerCodes: document?.sm_collection_partner_code ?? null,
+              });
+            }
+            continue;
+          }
+          if (seen.has(candidate.candidateId)) continue;
+          seen.add(candidate.candidateId);
+          candidates.push(candidate);
+        }
+        if (start + response.docs.length >= expectedTotal) break;
+        if (candidates.length >= maxItems) {
+          truncated = true;
+          break;
+        }
+      }
+      searchReportedBookCount += expectedTotal ?? 0;
+      searchAudits.push(Object.freeze({
+        partner: partner?.name ?? partnerCode,
+        partnerCode,
+        queryEndpoint: SEARCH_URL,
+        reportedResourceCount: expectedTotal ?? 0,
+        resourcesRead: scanned,
+        pagesRead: pageCount,
+        truncated: scanned < (expectedTotal ?? 0),
+      }));
+      if (truncated) break;
+    }
+  }
+
+  const totalApiItemCount = apiItemCount + searchApiItemCount;
+  const totalReportedBookCount = apiItemCount === 0 ? searchReportedBookCount : reportedBookCount;
   candidates.sort((a, b) => a.candidateId.localeCompare(b.candidateId));
-  if (apiItemCount === 0 || candidates.length === 0) {
-    fail("La API ACO no produjo candidatos normalizables; diagnóstico=" + JSON.stringify({
-      apiItemCount,
-      reportedBookCount,
+  if (totalApiItemCount === 0 || candidates.length === 0) {
+    fail("Las API de colección y búsqueda ACO no produjeron candidatos normalizables; diagnóstico=" + JSON.stringify({
+      collectionApiItemCount: apiItemCount,
+      collectionReportedBookCount: reportedBookCount,
+      searchApiItemCount,
+      searchReportedBookCount,
       collections: collectionAudits,
+      searchAudits,
       rejectedRecordSamples,
     }), "ACO_NO_BOOKS_RETURNED");
   }
@@ -274,10 +425,15 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
     capturedAtUtc,
     source: ACO_TITLE,
     apiEndpoint: COLLECTIONS_URL,
+    searchEndpoint: SEARCH_URL,
+    discoveryMethod: searchApiItemCount > 0 ? "solr-search-fallback" : "collection-resources-api",
     rightsEvidenceUrl: RIGHTS_URL,
     projectLanguageBase: "ar",
-    reportedResourceCount: reportedBookCount,
-    apiItemCount,
+    reportedResourceCount: totalReportedBookCount,
+    apiItemCount: totalApiItemCount,
+    searchApiItemCount,
+    searchReportedBookCount,
+    searchAudits: Object.freeze(searchAudits),
     candidateCount: candidates.length,
     collectionCount: collections.length,
     collections: Object.freeze(collectionAudits),

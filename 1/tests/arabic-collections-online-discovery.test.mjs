@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildAcoObjectsPageUrl,
+  buildAcoSearchPageUrl,
   discoverArabicCollectionsOnline,
   parseAcoDiscoveryOptions,
 } from "../scripts/discover-arabic-collections-online.mjs";
@@ -53,6 +54,19 @@ test("builds bounded ACO pagination URLs from the official partner collection UR
     { code: "ACO_COLLECTION_URL_INVALID" });
 });
 
+
+test("builds safe Solr search URLs filtered to ACO Arabic books and one official partner", () => {
+  const url = new URL(buildAcoSearchPageUrl("nyu", 25, 50));
+  assert.equal(url.hostname, "sites.dlib.nyu.edu");
+  assert.equal(url.pathname, "/viewer/api/v1/search");
+  assert.equal(url.searchParams.get("query"),
+    "bundle:dlts_book AND sm_collection_code:aco AND sm_collection_partner_code:nyu AND sm_language_code:ara");
+  assert.equal(url.searchParams.get("rows"), "25");
+  assert.equal(url.searchParams.get("start"), "50");
+  assert.throws(() => buildAcoSearchPageUrl("nyu?", 25, 0), { code: "ACO_SEARCH_URL_INVALID" });
+  assert.throws(() => buildAcoSearchPageUrl("nyu", 101, 0), { code: "ACO_SEARCH_URL_INVALID" });
+});
+
 test("discovers ACO book metadata as candidate-only and does not fetch manifests or book content", async () => {
   const fetchImpl = mockFetch([
     response([collection], 0, 1),
@@ -79,6 +93,37 @@ test("discovers ACO book metadata as candidate-only and does not fetch manifests
   assert.equal(fetchImpl.calls.length, 2);
   assert.ok(fetchImpl.calls.every(url => new URL(url).hostname === "sites.dlib.nyu.edu"));
   assert.equal(new URL(fetchImpl.calls[1]).pathname, "/viewer/api/v1/collections/aco:nyu");
+});
+
+
+test("falls back to the documented Solr Discovery API when the collection endpoint reports zero resources", async () => {
+  const searchPayload = { numFound:1, start:0, docs:[{"bundle":"dlts_book","ss_book_identifier":"nyu_aco000511","ss_title_long":"Madrasat al-shayṭān","sm_collection_code":["aco"],"sm_collection_partner_code":["nyu"],"sm_collection_partner_label":["New York University Libraries"],"sm_language_code":["ara"],"ss_manifest":"https://sites.dlib.nyu.edu/viewer/api/presentation/books/nyu_aco000511/manifest.json"}] };
+  const fetchImpl = mockFetch([
+    response([collection], 0, 1),
+    response([], 0, 0),
+    searchPayload,
+  ]);
+  const result = await discoverArabicCollectionsOnline({
+    pageSize:25,maxItems:25,capturedAtUtc:"2026-12-15T00:00:00.000Z",
+  },{fetchImpl});
+  assert.equal(result.discoveryMethod,"solr-search-fallback");
+  assert.equal(result.candidateCount,1);
+  assert.equal(result.apiItemCount,1);
+  assert.equal(result.searchApiItemCount,1);
+  assert.equal(result.searchAudits[0].reportedResourceCount,1);
+  assert.equal(result.candidates[0].identifier,"nyu_aco000511");
+  assert.equal(result.candidates[0].title,"Madrasat al-shayṭān");
+  assert.equal(result.candidates[0].itemMetadataUri,
+    "https://sites.dlib.nyu.edu/viewer/api/v1/books/nyu_aco000511");
+  assert.equal(result.candidates[0].iiifManifestUrl,
+    "https://sites.dlib.nyu.edu/viewer/api/presentation/books/nyu_aco000511/manifest.json");
+  assert.equal(result.candidates[0].trainingAuthorized,false);
+  assert.equal(result.acquisitionPerformed,false);
+  assert.equal(result.iiifManifestsFetched,false);
+  assert.equal(fetchImpl.calls.length,3);
+  const searchUrl=new URL(fetchImpl.calls[2]);
+  assert.equal(searchUrl.pathname,"/viewer/api/v1/search");
+  assert.match(searchUrl.searchParams.get("query"),/sm_language_code:ara/u);
 });
 
 test("paginates deterministically and reports a bounded partial discovery without inflating counts", async () => {
@@ -112,6 +157,21 @@ test("rejects unstable page totals instead of silently treating a partial catalo
     }, { fetchImpl }),
     { code: "ACO_TOTAL_CHANGED" },
   );
+});
+
+test("rejects an empty collection and empty Solr search result rather than producing a false success", async () => {
+  const fetchImpl = mockFetch([
+    response([collection], 0, 1),
+    response([], 0, 0),
+    { numFound:0, start:0, docs:[] },
+  ]);
+  await assert.rejects(
+    () => discoverArabicCollectionsOnline({
+      capturedAtUtc:"2026-12-15T00:00:00.000Z",
+    }, { fetchImpl }),
+    { code:"ACO_NO_BOOKS_RETURNED" },
+  );
+  assert.equal(fetchImpl.calls.length,3);
 });
 
 test("rejects item records that do not belong to ACO or point to non-ACO endpoints", async () => {
