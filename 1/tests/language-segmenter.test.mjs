@@ -906,9 +906,16 @@ test("rechaza léxicos pendientes, sin evidencia, duplicados o de otra variante"
   const wrongVariant = { ...valid, variantTag: "zh-Hant" };
   const duplicateLemma = [
     valid,
-    approvedLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "我", id: "zh-duplicate" })
+    {
+      ...approvedLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "我", id: "zh-duplicate" }),
+      conceptId: valid.conceptId
+    }
   ];
-  for (const entries of [[pending], [missingEvidence], [wrongVariant], duplicateLemma]) {
+  const indistinguishableSenses = [
+    { ...valid, conceptId: "FIRST_SENSE" },
+    { ...valid, entryId: "zh-duplicate-sense", conceptId: "SECOND_SENSE" }
+  ];
+  for (const entries of [[pending], [missingEvidence], [wrongVariant], duplicateLemma, indistinguishableSenses]) {
     const result = segmentLanguageText(base({
       text: "我", languageTag: "zh-Hans", approvedLexiconEntries: entries
     }));
@@ -916,6 +923,31 @@ test("rechaza léxicos pendientes, sin evidencia, duplicados o de otra variante"
     assert.ok(result.error.code.startsWith("invalid-approved-lexicon") ||
       result.error.code.startsWith("approved-lexicon"));
   }
+});
+
+test("admite lemas homónimos con conceptos y sentidos explícitos distintos", () => {
+  const entries = [
+    {
+      ...approvedLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "家", id: "zh-home-sense" }),
+      conceptId: "HOME",
+      glossEs: "hogar",
+      definitionEs: "Espacio asociado a la vida cotidiana y al refugio de una persona."
+    },
+    {
+      ...approvedLexiconEntry({ languageTag: "zh", variantTag: "zh-Hans", lemma: "家", id: "zh-house-sense" }),
+      conceptId: "HOUSE",
+      glossEs: "casa",
+      definitionEs: "Construcción destinada principalmente a servir de vivienda."
+    }
+  ];
+  const result = segmentLanguageText(base({
+    text: "家",
+    languageTag: "zh-Hans",
+    approvedLexiconEntries: entries
+  }));
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.segments.filter(piece => piece.kind === "word").map(piece => piece.text), ["家"]);
+  assert.equal(result.segments.map(piece => piece.text).join(""), "家");
 });
 
 test("el léxico aprobado solo se admite en la granularidad word", () => {

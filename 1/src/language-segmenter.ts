@@ -282,7 +282,12 @@ function parseApprovedLexiconEntries(
   ] as const;
   const entryIds = new Set<string>();
   const concepts = new Set<string>();
-  const lemmas = new Set<string>();
+  const lemmaSenses = new Map<string, Array<{
+    conceptId: string;
+    glossEs: string;
+    definitionEs: string;
+    semanticScopeEs?: string;
+  }>>();
   const entries: LanguageLexiconJsonlEntry[] = [];
 
   for (const raw of value as readonly unknown[]) {
@@ -351,9 +356,17 @@ function parseApprovedLexiconEntries(
 
     const lemmaKey = raw.variantTag + "\u0000" + normalizeApprovedLexiconMatch(raw.lemma, expectedBaseLanguage);
     const conceptKey = raw.variantTag + "\u0000" + raw.conceptId;
-    if (entryIds.has(raw.entryId) || concepts.has(conceptKey) || lemmas.has(lemmaKey)) {
+    const existingSenses = lemmaSenses.get(lemmaKey) ?? [];
+    const duplicateIndistinguishableSense = existingSenses.some(sense =>
+      sense.conceptId === raw.conceptId ||
+      sense.glossEs === raw.glossEs ||
+      sense.definitionEs === raw.definitionEs ||
+      (sense.semanticScopeEs !== undefined && raw.semanticScopeEs !== undefined &&
+        sense.semanticScopeEs === raw.semanticScopeEs)
+    );
+    if (entryIds.has(raw.entryId) || concepts.has(conceptKey) || duplicateIndistinguishableSense) {
       return fail("rejected", "approved-lexicon-duplicate-entry",
-        "El léxico contiene IDs, conceptos o lemas duplicados para la misma variante.", granularity);
+        "El léxico contiene IDs, conceptos duplicados o sentidos indistinguibles para la misma variante.", granularity);
     }
     const lemmaGraphemes = segmentExtendedGraphemes(normalizeUnicodeCanonical(raw.lemma, "NFC"), 512);
     if (lemmaGraphemes === null || lemmaGraphemes.graphemeCount === 0) {
@@ -363,7 +376,13 @@ function parseApprovedLexiconEntries(
 
     entryIds.add(raw.entryId);
     concepts.add(conceptKey);
-    lemmas.add(lemmaKey);
+    existingSenses.push({
+      conceptId: raw.conceptId,
+      glossEs: raw.glossEs,
+      definitionEs: raw.definitionEs,
+      ...(raw.semanticScopeEs === undefined ? {} : { semanticScopeEs: raw.semanticScopeEs })
+    });
+    lemmaSenses.set(lemmaKey, existingSenses);
     entries.push(Object.freeze({
       schemaVersion: "1.0.0",
       entryId: raw.entryId,

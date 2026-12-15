@@ -143,17 +143,29 @@ test("AI-internally reviewed low-coverage lexicons preserve explicit sense and f
   ["ro","ro-home-001","cămin"],["ro","ro-earth-002","pământ"],["ro","ro-friend-001","prieten"]
  ];
  for(const [language,entryId,expectedLemma] of cases){
-  const packagePath=resolve(DATA_ROOT,"packages",language,"resources");
-  const files=["own-core-lexicon-0.1.0.jsonl","own-expanded-lexicon-0.2.0.jsonl"];
-  let found=null;
-  for(const file of files){
-   const rows=(await readFile(resolve(packagePath,file),"utf8")).trim().split(/\r?\n/u).map(line=>JSON.parse(line));
-   found=rows.find(row=>row.entryId===entryId)??found;
+  const packagePath=resolve(DATA_ROOT,"packages",language);
+  const manifest=JSON.parse(await readFile(resolve(packagePath,"manifest.json"),"utf8"));
+  const resources=manifest.resources.filter(resource=>resource.family==="lexicon");
+  let found=null,foundResource=null;
+  for(const resource of resources){
+   const assetPath=resolve(packagePath,resource.relativePath);
+   const rows=(await readFile(assetPath,"utf8")).trim().split(/\r?\n/u).map(line=>JSON.parse(line));
+   const row=rows.find(candidate=>candidate.entryId===entryId);
+   if(row){found=row;foundResource=resource;break;}
   }
   assert.ok(found,language+" "+entryId+" exists");
+  assert.ok(foundResource,language+" "+entryId+" has a manifest-bound source resource");
   assert.equal(found.lemma,expectedLemma,language+" "+entryId+" reviewed lemma");
   assert.equal(found.reviewStatus,"approved-ai-internal-review",language+" "+entryId+" approval mode");
-  const expectedEvidence="runtime30-ai-lexicon-review-evidence:"+language+":2026-12-15"+(language==="vi"?"":":word-unit-correction");
-  assert.equal(found.reviewEvidenceReference,expectedEvidence,language+" "+entryId+" exact review receipt");
+  assert.equal(found.reviewEvidenceReference,foundResource.review.evidenceReference,
+   language+" "+entryId+" exact resource review receipt");
+  assert.equal(found.reviewedAt,foundResource.review.reviewedAt,
+   language+" "+entryId+" exact resource review date");
+  assert.deepEqual(found.aiReviewReferences,[
+   foundResource.review.aiReview.primaryReviewReference,
+   foundResource.review.aiReview.adversarialReviewReference
+  ],language+" "+entryId+" exact primary/adversarial review references");
+  assert.equal(foundResource.review.aiReview.reviewedResourceSha256,foundResource.sha256,
+   language+" "+entryId+" review attestation binds exact resource hash");
  }
 });
