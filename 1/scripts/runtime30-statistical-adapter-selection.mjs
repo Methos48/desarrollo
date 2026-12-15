@@ -195,3 +195,122 @@ export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegressio
     minimumSourceFamilies,
   });
 }
+
+
+/**
+ * Resolve the evidence floor for a new-work cross-validation batch.
+ *
+ * Two independent source families remain the default. A narrowly bounded
+ * fallback is available only for at least five complete public-domain works
+ * by at least five named authors from one family. In that case, each fold
+ * must train on at least four other works. The caller still runs every
+ * leave-one-work-out comparison and rejects any metric regression.
+ */
+export function resolveRuntime30StatisticalSourceDiversityPolicy({
+  sourceIds,
+  sourceFamilyKeys,
+  sourceMetadata,
+  minimumSourceFamilies = 2,
+  minimumSingleFamilyWorks = 5,
+  minimumSingleFamilyAuthors = 5,
+  minimumSingleFamilyTrainingSources = 4,
+} = {}) {
+  const invalid = (message) => {
+    throw Object.assign(new Error(message), { code: "STATISTICAL_SOURCE_DIVERSITY_POLICY_INVALID" });
+  };
+  if (!Array.isArray(sourceIds) || sourceIds.length === 0 ||
+      sourceIds.some(id => typeof id !== "string" || id.length === 0) ||
+      new Set(sourceIds).size !== sourceIds.length ||
+      !Array.isArray(sourceFamilyKeys) || sourceFamilyKeys.length !== sourceIds.length ||
+      sourceFamilyKeys.some(key => typeof key !== "string" || key.trim().length === 0) ||
+      !Number.isSafeInteger(minimumSourceFamilies) || minimumSourceFamilies < 2 ||
+      !Number.isSafeInteger(minimumSingleFamilyWorks) || minimumSingleFamilyWorks < 5 ||
+      !Number.isSafeInteger(minimumSingleFamilyAuthors) || minimumSingleFamilyAuthors < 5 ||
+      !Number.isSafeInteger(minimumSingleFamilyTrainingSources) ||
+      minimumSingleFamilyTrainingSources < 4 ||
+      minimumSingleFamilyTrainingSources >= minimumSingleFamilyWorks) {
+    invalid("Source-family policy requires unique source works, aligned family keys and strict minimums.");
+  }
+  const sourceFamilyCount = new Set(sourceFamilyKeys).size;
+  if (sourceFamilyCount >= minimumSourceFamilies) {
+    return Object.freeze({
+      accepted: true,
+      reason: "independent-source-family-diversity",
+      policy: "independent-source-families",
+      sourceFamilyCount,
+      minimumSourceFamilies,
+      minimumTrainingSources: 1,
+      distinctAuthorCount: null,
+      minimumDistinctAuthors: null,
+    });
+  }
+
+  if (sourceFamilyCount !== 1 || sourceIds.length < minimumSingleFamilyWorks ||
+      !Array.isArray(sourceMetadata) || sourceMetadata.length !== sourceIds.length) {
+    return Object.freeze({
+      accepted: false,
+      reason: "insufficient-cross-source-family-diversity",
+      policy: "rejected-insufficient-source-family-diversity",
+      sourceFamilyCount,
+      minimumSourceFamilies,
+      minimumTrainingSources: 1,
+      distinctAuthorCount: 0,
+      minimumDistinctAuthors: minimumSingleFamilyAuthors,
+    });
+  }
+
+  const metadataById = new Map();
+  for (const source of sourceMetadata) {
+    if (!source || typeof source.sourceId !== "string" || source.sourceId.length === 0 ||
+        metadataById.has(source.sourceId)) {
+      invalid("Single-family evidence must provide one unique metadata record for every source work.");
+    }
+    metadataById.set(source.sourceId, source);
+  }
+  const works = sourceIds.map(sourceVersionId => {
+    const separator = sourceVersionId.indexOf("@");
+    const sourceId = separator > 0 ? sourceVersionId.slice(0, separator) : sourceVersionId;
+    return metadataById.get(sourceId);
+  });
+  if (works.some(source => !source)) {
+    invalid("Single-family evidence is missing metadata for a source work.");
+  }
+
+  const wholeWorkTypes = new Set([
+    "cc0-repository-file",
+    "project-gutenberg",
+    "soranoha-public-domain-plaintext",
+    "commons-public-domain-scan",
+  ]);
+  const namedAuthors = new Set();
+  const completePublicDomainWorks = works.every(source => {
+    const author = typeof source.author === "string" ? source.author.trim() : "";
+    const authorKey = author.normalize("NFKC").toLocaleLowerCase("en");
+    const anonymous = !author || /^(?:anonymous|anon\.?|unknown|various(?: authors)?|community contributors?)$/u.test(authorKey);
+    const publicDomain = typeof source.workLicense === "string" &&
+      /^public domain in /iu.test(source.workLicense.trim());
+    const rightsProof = [source.rightsProofUrl, source.licenseProofUrl, source.sourceProofUrl]
+      .some(value => typeof value === "string" && /^https:\/\//u.test(value));
+    if (!anonymous) namedAuthors.add(authorKey);
+    return !anonymous && publicDomain && rightsProof && wholeWorkTypes.has(source.sourceType);
+  });
+  const distinctAuthorCount = namedAuthors.size;
+  const accepted = completePublicDomainWorks &&
+    distinctAuthorCount >= minimumSingleFamilyAuthors &&
+    sourceIds.length >= minimumSingleFamilyTrainingSources + 1;
+  return Object.freeze({
+    accepted,
+    reason: accepted
+      ? "single-family-independent-work-and-author-diversity"
+      : "insufficient-single-family-author-and-work-diversity",
+    policy: accepted
+      ? "single-family-multi-author-whole-work-cross-validation"
+      : "rejected-insufficient-single-family-author-and-work-diversity",
+    sourceFamilyCount,
+    minimumSourceFamilies,
+    minimumTrainingSources: accepted ? minimumSingleFamilyTrainingSources : 1,
+    distinctAuthorCount,
+    minimumDistinctAuthors: minimumSingleFamilyAuthors,
+    sourceCount: sourceIds.length,
+  });
+}
