@@ -334,7 +334,8 @@ test("builds deterministic bootstrap prefixes on Unicode grapheme boundaries",()
  assert.equal(RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,1);
  assert.equal(takeRuntime30UnicodePrefix("",0.5),"");
  assert.equal(takeRuntime30UnicodePrefixByCodePoints(value,3),"A😀B");
- assert.equal(takeRuntime30UnicodePrefixByCodePoints("A\\u0308BC",1),"A\\u0308");
+ const combining="A"+String.fromCodePoint(0x0308)+"BC";
+ assert.equal(takeRuntime30UnicodePrefixByCodePoints(combining,1),"A"+String.fromCodePoint(0x0308));
  assert.equal(takeRuntime30UnicodePrefixByCodePoints("",4000),"");
  const many="A😀B".repeat(2000);
  assert.ok(Array.from(takeRuntime30UnicodePrefixByCodePoints(many,4000)).length<=4000);
