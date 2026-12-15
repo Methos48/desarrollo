@@ -6,7 +6,8 @@ import {
  LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSemanticContextFromPackage,
  analyzeWithRuntime30Engines,
  createRuntime30EngineBundleWithSemanticContextPackages,
- loadRuntime30ApprovedSemanticContextPackages
+ loadRuntime30ApprovedSemanticContextPackages,
+ selectApprovedLanguageSemanticContextEntriesForExactLocale
 } from "../dist/index.js";
 import {trainRuntime30NeuralModel} from "../dist/runtime30-neural-engine.js";
 import {
@@ -94,6 +95,16 @@ test("loads the 30 verified semantic packages into the live three-engine special
  assert.equal(completeSet.status,"loaded");
  assert.equal(completeSet.languageCount,30);
  assert.equal(completeSet.entryCount,60);
+ const englishEntries=selectApprovedLanguageSemanticContextEntriesForExactLocale(completeSet.entries,"en");
+ assert.ok(englishEntries);
+ assert.equal(englishEntries.length,2);
+ const unverifiedCopy=selectApprovedLanguageSemanticContextEntriesForExactLocale([...completeSet.entries],"en");
+ assert.equal(unverifiedCopy,null,"a copied, unverified array must not gain package verification");
+ const directSemantic=analyzeLanguageSemanticContext({
+  languageTag:"en",startUtf16:0,text:"Mira opened the side door before dawn.",entries:englishEntries
+ });
+ assert.equal(directSemantic.status,"complete");
+ assert.equal(directSemantic.occurrences[0]?.selectedSenseId,"physical-opening");
  const incompleteSet=await loadRuntime30ApprovedSemanticContextPackages(packages.filter(item=>item.languageTag!=="ar"));
  assert.equal(incompleteSet.status,"unavailable");
  assert.deepEqual(incompleteSet.missingLanguages,["ar"]);
