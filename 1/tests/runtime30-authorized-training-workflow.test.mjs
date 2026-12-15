@@ -6,6 +6,10 @@ const workflow = await readFile(
   new URL("../../.github/workflows/runtime30-authorized-training.yml", import.meta.url),
   "utf8",
 );
+const verificationWorkflow = await readFile(
+  new URL("../../.github/workflows/runtime30.yml", import.meta.url),
+  "utf8",
+);
 
 function inputSection(name, nextName) {
   const start = workflow.indexOf(`      ${name}:\n`);
@@ -58,4 +62,13 @@ test("automatic training is triggered only by canonical authorized source manife
   const jobHeader = workflow.slice(jobStart, stepsStart);
   assert.doesNotMatch(jobHeader, /^\s+if:/mu);
   assert.match(workflow, /  workflow_dispatch:\n/u);
+});
+
+
+test("code verification coalesces stale main runs without changing training-run preservation",()=>{
+  assert.match(verificationWorkflow,/group:\\s*runtime30-\\$\\{\\{\\s*github\\.workflow\\s*\\}\\}-\\$\\{\\{\\s*github\\.ref\\s*\\}\\}/u);
+  assert.match(verificationWorkflow,/cancel-in-progress:\\s*true/u);
+  assert.match(verificationWorkflow,/paths:[\\s\\S]*"1\\/\\*\\*"/u);
+  assert.match(workflow,/cancel-in-progress:\\s*\\$\\{\\{/u);
+  assert.doesNotMatch(workflow,/cancel-in-progress:\\s*true/u);
 });
