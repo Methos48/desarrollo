@@ -856,6 +856,7 @@ export function migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle){
   const migratedBundle=Object.freeze({
    ...bundle,
    sourceVersionIdPolicy:"runtime30-source-version/2",
+  sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
    sourceLedger:Object.freeze(sourceLedger),
    neuralCheckpoint:Object.freeze({
     ...bundle.neuralCheckpoint,
@@ -3792,6 +3793,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   specialistCheckpointSha256,
   specialistCheckpointBytes,
   languagesTrained:report.languagesTrained,
+  sourceRegistryQualityDiagnostics:report.sourceRegistryQualityDiagnostics,
   authorizedSourceCount:report.authorizedSourceCount,
   worksAcquiredAndValidated:report.worksAcquiredAndValidated,
   trainingSourceCount:report.trainingSourceCount,
