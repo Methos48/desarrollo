@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 200 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 205 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 200);
+  assert.equal(report.sourceCount, 205);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.nl, 9);
   assert.equal(report.perLanguage.ru, 6);
   assert.equal(report.perLanguage.pl, 9);
   assert.equal(report.perLanguage.es, 14);
@@ -32,7 +33,7 @@ test("the closed owner allowlist has exactly 200 item-level authorized sources a
   assert.deepEqual(types, {
     "cc0-repository-file": 106,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 45,
+    "project-gutenberg": 50,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 12
@@ -57,7 +58,7 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
 
 });
 
-test("the forty-five authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
+test("the fifty authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
     "project-gutenberg-ro-nuvele-64597",
@@ -76,6 +77,11 @@ test("the forty-five authorized Project Gutenberg works remain individually pinn
     "project-gutenberg-es-tradiciones-peruanas-21282",
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-it-divina-commedia-1012",
+    "project-gutenberg-nl-mei-droom-26530",
+    "project-gutenberg-nl-klimop-59353",
+    "project-gutenberg-nl-onder-de-mooren-36973",
+    "project-gutenberg-nl-hilda-van-suylenburg-65536",
+    "project-gutenberg-nl-majoor-frans-20794",
     "project-gutenberg-nl-specialiteiten-10664",
     "project-gutenberg-da-det-graa-hus-12987",
     "project-gutenberg-da-stuk-12698",
@@ -124,7 +130,7 @@ test("the forty-five authorized Project Gutenberg works remain individually pinn
   }
   const expanded = registry.sources.filter(source =>
     source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 45);
+  assert.equal(expanded.length, 50);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");
@@ -179,6 +185,32 @@ test("the seven new Russian and Polish Project Gutenberg works are individually 
  assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
 });
 
+test("five new Dutch Project Gutenberg works have distinct authors and item-level Brazil public-domain evidence",async()=>{
+ const registry=JSON.parse(await readFile(registryUrl,"utf8"));
+ const rows=[  ["project-gutenberg-nl-mei-droom-26530","Mei-droom: Een feestelijk verbeeldingsspel in acht tooneelen","Carel Steven Adama van Scheltema",1924,26530,"2008-09-04","2021-01-04","1995-01-01"],
+  ["project-gutenberg-nl-klimop-59353","Klimop: Drie verhalen voor jongens en meisjes","Suze (Suzanna Maria) Andriessen",1924,59353,"2019-04-25",undefined,"1995-01-01"],
+  ["project-gutenberg-nl-onder-de-mooren-36973","Onder de Mooren: Avontuurlijke reizen door alle werelddeelen","J. Hendrik van Balen",1921,36973,"2011-08-04","2021-01-08","1992-01-01"],
+  ["project-gutenberg-nl-hilda-van-suylenburg-65536","Hilda van Suylenburg","C. Goekoop-de Jong van Beek en Donk",1944,65536,"2021-06-05","2024-10-18","2015-01-01"],
+  ["project-gutenberg-nl-majoor-frans-20794","Majoor Frans","A. L. G. Bosboom-Toussaint",1886,20794,"2007-03-10","2020-01-27","1957-01-01"]];
+ const authors=new Set();const byId=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ for(const [id,title,author,death,ebook,release,last,pdFrom] of rows){
+  const source=byId.get(id);assert.ok(source,id);authors.add(source.author);
+  assert.equal(source.languageBase,"nl",id);assert.equal(source.locale,"nl",id);
+  assert.equal(source.languageName,"Dutch",id);assert.equal(source.expectedLanguage,"Dutch",id);
+  assert.equal(source.title,title,id);assert.equal(source.author,author,id);assert.equal(source.authorDeathYear,death,id);
+  assert.equal(source.ebookId,ebook,id);assert.equal(source.sourceType,"project-gutenberg",id);
+  assert.equal(source.workLicense,"Public domain in the USA",id);assert.equal(source.rightsJurisdiction,"United States",id);
+  assert.equal(source.sourceUrl,"https://www.gutenberg.org/cache/epub/"+ebook+"/pg"+ebook+".txt",id);
+  assert.equal(source.rightsProofUrl,"https://www.gutenberg.org/ebooks/"+ebook,id);
+  assert.equal(source.releaseDate,release,id);assert.equal(source.lastUpdateDate,last,id);
+  assert.equal(source.sourceScope,"Project Gutenberg plain-text transcription only; illustrations and page images excluded",id);
+  assert.deepEqual(source.additionalRightsEvidence,{jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:pdFrom,proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"});
+  assert.equal(pdFrom,(death+71)+"-01-01",id);
+ }
+ assert.equal(rows.length,5);assert.equal(authors.size,5);
+ assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
+});
+
 test("three modern Chinese Project Gutenberg works have exact individual U.S. and Brazil rights metadata", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const byId = new Map(registry.sources.map(source => [source.sourceId, source]));
@@ -225,7 +257,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("200-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("205-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 200-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 205-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -175,6 +175,36 @@ const GUTENBERG = new Map([
     ebookId:10664,title:"Specialiteiten",author:"Multatuli",
     expectedLanguage:"Dutch",authorDeathYear:1887,
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1958-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-nl-mei-droom-26530", {
+    ebookId:26530,title:"Mei-droom: Een feestelijk verbeeldingsspel in acht tooneelen",author:"Carel Steven Adama van Scheltema",
+    expectedLanguage:"Dutch",authorDeathYear:1924,
+    sourceScope:"Project Gutenberg plain-text transcription only; illustrations and page images excluded",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1995-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-nl-klimop-59353", {
+    ebookId:59353,title:"Klimop: Drie verhalen voor jongens en meisjes",author:"Suze (Suzanna Maria) Andriessen",
+    expectedLanguage:"Dutch",authorDeathYear:1924,
+    sourceScope:"Project Gutenberg plain-text transcription only; illustrations and page images excluded",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1995-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-nl-onder-de-mooren-36973", {
+    ebookId:36973,title:"Onder de Mooren: Avontuurlijke reizen door alle werelddeelen",author:"J. Hendrik van Balen",
+    expectedLanguage:"Dutch",authorDeathYear:1921,
+    sourceScope:"Project Gutenberg plain-text transcription only; illustrations and page images excluded",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1992-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-nl-hilda-van-suylenburg-65536", {
+    ebookId:65536,title:"Hilda van Suylenburg",author:"C. Goekoop-de Jong van Beek en Donk",
+    expectedLanguage:"Dutch",authorDeathYear:1944,
+    sourceScope:"Project Gutenberg plain-text transcription only; illustrations and page images excluded",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2015-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+  }],
+  ["project-gutenberg-nl-majoor-frans-20794", {
+    ebookId:20794,title:"Majoor Frans",author:"A. L. G. Bosboom-Toussaint",
+    expectedLanguage:"Dutch",authorDeathYear:1886,
+    sourceScope:"Project Gutenberg plain-text transcription only; illustrations and page images excluded",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1957-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
   ["project-gutenberg-ro-nuvele-64597", {
     ebookId:64597,title:"Nuvele",author:"Ion Luca Caragiale",
@@ -458,7 +488,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 200 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 200-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 205-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -468,7 +498,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 200 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 205 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -615,6 +645,7 @@ export function assertApprovedTestValidationSource(source) {
         (approved.releaseDate !== undefined && source.releaseDate !== approved.releaseDate) ||
         (approved.lastUpdateDate !== undefined && source.lastUpdateDate !== approved.lastUpdateDate) ||
         (source.sourceVariety ?? null) !== (approved.sourceVariety ?? null) ||
+        (source.sourceScope ?? null) !== (approved.sourceScope ?? null) ||
         !additionalRightsMatch || !authorDeathYearsMatch) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Project Gutenberg source does not match a specifically verified book and rights record.");
     }
