@@ -153,6 +153,7 @@ test("AI-internally reviewed low-coverage lexicons preserve explicit sense and f
   assert.ok(found,language+" "+entryId+" exists");
   assert.equal(found.lemma,expectedLemma,language+" "+entryId+" reviewed lemma");
   assert.equal(found.reviewStatus,"approved-ai-internal-review",language+" "+entryId+" approval mode");
-  assert.equal(found.reviewEvidenceReference,"runtime30-ai-lexicon-review-evidence:"+language+":2026-12-15");
+  const expectedEvidence="runtime30-ai-lexicon-review-evidence:"+language+":2026-12-15"+(language==="vi"?"":":word-unit-correction");
+  assert.equal(found.reviewEvidenceReference,expectedEvidence,language+" "+entryId+" exact review receipt");
  }
 });
