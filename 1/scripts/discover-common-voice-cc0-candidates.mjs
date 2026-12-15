@@ -97,7 +97,7 @@ function getCommonVoiceScriptedReleaseVersion(record) {
       for (const match of value.matchAll(pattern)) versions.add(match[1]);
     }
   }
-  return versions.size === 1 ? [...versions][0] : null;
+  return versions.size === 1 ? String(Number([...versions][0])) : null;
 }
 export function isCommonVoiceRelease27(record) {
   return getCommonVoiceScriptedReleaseVersion(record) !== null;
@@ -163,23 +163,7 @@ export function classifyAccessPricing(record) {
   if (free) return Object.freeze({verified:true,status:"free",paymentRequired:false,priceAmountsCents:amounts});
   return Object.freeze({verified:false,status:"unknown",paymentRequired:null,priceAmountsCents:amounts});
 }
-export function isCommonVoiceRelease27(record) {
-  if (!record || typeof record !== "object") return false;
-  const fields = [
-    record.name,
-    record.shortDescription,
-    record.longDescription,
-    record.slug,
-    record.filename,
-    record.citeAs,
-    record.version
-  ].filter(value => typeof value === "string");
-  const hasCommonVoiceIdentity = fields.some(value =>
-    /\bCommon Voice\b/iu.test(value) || /\bCV(?:\s+Scripted)?(?:\s+Speech)?\s*[- ]?27(?:\.0)?\b/iu.test(value)
-  );
-  const hasExactReleaseVersion = fields.some(value => /\b27\.0\b/iu.test(value));
-  return hasCommonVoiceIdentity && hasExactReleaseVersion;
-}
+
 export function verifySummary(item) {
   return item && typeof item.id === "string" &&
     typeof item.name === "string" && isCommonVoiceRelease27(item) &&
@@ -210,7 +194,7 @@ export function verifyCroissant(metadata, detail) {
     CC0_URLS.has(metadata?.license) &&
     typeof metadata?.name === "string" &&
     getCommonVoiceScriptedReleaseVersion(metadata) === getCommonVoiceScriptedReleaseVersion(detail) &&
-    String(metadata?.version ?? "") === getCommonVoiceScriptedReleaseVersion(detail) &&
+    Number(metadata?.version) === Number(getCommonVoiceScriptedReleaseVersion(detail)) &&
     metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&
     metadata.encodingFormat.includes("audio/mpeg");

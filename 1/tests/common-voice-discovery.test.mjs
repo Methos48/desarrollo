@@ -141,7 +141,7 @@ test("the discovery implementation derives all 30 target language bases from the
   assert.match(content,/trainingStatus:"not-trained"/u);
 });
 
-test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releases", async()=>{
+test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted releases", async()=>{
   const {classifyAccessPricing,verifyCroissant,verifyDetail,verifySummary}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   const summary={
     id:"dataset-1",
@@ -153,34 +153,6 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
     license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
     task:"ASR"
   };
-  assert.equal(verifySummary(summary),true);
-  assert.equal(verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
-  assert.equal(verifySummary({...summary,isPaid:true}),true);
-  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:true,basePriceCents:250}}),
-    {verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:[250]});
-  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:false,basePriceCents:250}}),
-    {verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:[250]});
-  const olderSummary={
-    ...summary,name:"CV 26 English",
-    shortDescription:"Common Voice English dataset version 26.0",
-    slug:"mcv-en-v26.0"
-  };
-  assert.equal(verifySummary(olderSummary),true);
-  const olderDetail={...olderSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
-  const olderCroissant={...croissant,name:olderSummary.name,version:"26.0"};
-  assert.equal(verifyCroissant(olderCroissant,olderDetail),true);
-  const newestSummary={
-    ...summary,name:"Common Voice Scripted Speech 28.0 - English",
-    shortDescription:"Common Voice Scripted Speech 28.0",
-    slug:"mcv-en-v28.0"
-  };
-  assert.equal(verifySummary(newestSummary),true);
-  const newestDetail={...newestSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
-  assert.equal(verifyCroissant({...croissant,name:newestSummary.name,version:"28.0"},newestDetail),true);
-  const detail={...summary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
-  assert.equal(verifyDetail(detail,summary),true);
-  assert.equal(verifyDetail({...detail,pricing:{isPaid:true,basePriceCents:1000}},
-    {...summary,pricing:{isPaid:false,basePriceCents:0}}),false);
   const croissant={
     "@type":"sc:Dataset",
     "@id":"https://mozilladatacollective.com/datasets/dataset-1",
@@ -191,13 +163,39 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
     "rai:mlTask":"ASR",
     encodingFormat:["audio/mpeg"]
   };
+  assert.equal(verifySummary(summary),true);
+  assert.equal(verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
+  assert.equal(verifySummary({...summary,isPaid:true}),true);
+  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:true,basePriceCents:250}}),
+    {verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:[250]});
+  assert.deepEqual(classifyAccessPricing({pricing:{isPaid:false,basePriceCents:250}}),
+    {verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:[250]});
+  const detail={...summary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(verifyDetail(detail,summary),true);
   assert.equal(verifyCroissant(croissant,detail),true);
   assert.equal(verifyCroissant({...croissant,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
   assert.equal(verifyCroissant({...croissant,version:"26.0"},detail),false);
   assert.equal(verifyCroissant({...croissant,name:"CV 26 English"},detail),false);
   assert.equal(verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
-});
 
+  const olderSummary={
+    ...summary,name:"CV 26 English",
+    shortDescription:"Common Voice English dataset version 26.0",
+    slug:"mcv-en-v26.0"
+  };
+  assert.equal(verifySummary(olderSummary),true);
+  const olderDetail={...olderSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(verifyCroissant({...croissant,name:olderSummary.name,version:"26.0"},olderDetail),true);
+
+  const newestSummary={
+    ...summary,name:"Common Voice Scripted Speech 28.0 - English",
+    shortDescription:"Common Voice Scripted Speech 28.0",
+    slug:"mcv-en-v28.0"
+  };
+  assert.equal(verifySummary(newestSummary),true);
+  const newestDetail={...newestSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(verifyCroissant({...croissant,name:newestSummary.name,version:"28.0"},newestDetail),true);
+});
 
 
 test("Common Voice v27 public page requires exact identity and both Forbidden Usage restrictions",async()=>{

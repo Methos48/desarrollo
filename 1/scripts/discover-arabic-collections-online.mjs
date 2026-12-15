@@ -234,7 +234,7 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
     collectionAudits.push(Object.freeze({
       partner: partnerName,
       collectionUri: collection.uri,
-      discoveryEndpoint: OBJECTS_URL,
+      discoveryEndpoint: collection.uri,
       partnerCode: collection?.partners?.[0]?.code ?? null,
       reportedResourceCount: expectedTotal ?? 0,
       resourcesRead: scanned,
