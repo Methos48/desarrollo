@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
-import {LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSemanticContextFromPackage} from "../dist/index.js";
+import {
+ LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSemanticContextFromPackage,
+ createRuntime30EngineBundleWithSemanticContextPackages
+} from "../dist/index.js";
+import {trainRuntime30NeuralModel} from "../dist/runtime30-neural-engine.js";
+import {
+ createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel
+} from "../scripts/train-character-ngram-profiles.mjs";
+
 
 test("30 base-language semantic packages resolve both senses and abstain under counter-evidence or no context",async()=>{
  assert.equal(LANGUAGE_CATALOG.length,30);
@@ -62,3 +70,76 @@ test("30 base-language semantic packages resolve both senses and abstain under c
  assert.equal(adversarialAbstentions,60);
  assert.equal(contextFreeAbstentions,60);
 });
+
+
+test("loads the 30 verified semantic packages into the live three-engine specialist and preserves review provenance",async()=>{
+ const packages=[];
+ for(const language of LANGUAGE_CATALOG){
+  const manifestUrl=new URL("../data/own-language-packs/semantic-context/packages/"+language.tag+"/manifest.json",import.meta.url);
+  const manifest=JSON.parse(await readFile(manifestUrl,"utf8"));
+  const resource=manifest.resources.find(item=>item.family==="semantic-context");
+  assert.ok(resource,language.tag+": semantic package resource");
+  const bytes=await readFile(new URL(resource.relativePath,manifestUrl));
+  packages.push({languageTag:language.tag,manifest,assets:[{resourceId:resource.resourceId,bytes}]});
+ }
+ const iso6393={
+  en:"eng",zh:"zho",es:"spa",fr:"fra",de:"deu",ru:"rus",ja:"jpn",pt:"por",it:"ita",
+  ar:"ara",ko:"kor",nl:"nld",hi:"hin",bn:"ben",ur:"urd",tr:"tur",pl:"pol",sv:"swe",
+  fa:"fas",id:"ind",vi:"vie",el:"ell",he:"heb",uk:"ukr",ro:"ron",cs:"ces",th:"tha",
+  da:"dan",no:"nor",ta:"tam"
+ };
+ const accumulator=createCharacterNgramAccumulator();
+ const documents=LANGUAGE_CATALOG.map(language=>({
+  sourceId:"semantic-context-bundle-fixture-"+language.tag,
+  languageTag:language.tag,
+  text:"Multilingual fixture "+language.tag+" for bundle integration."
+ }));
+ for(const language of LANGUAGE_CATALOG){
+  addCharacterNgramRecord(accumulator,{
+   languageBase:language.tag,
+   sourceLanguageCode:iso6393[language.tag],
+   text:"Multilingual fixture "+language.tag+" for bundle integration.",
+   source:"semantic-context-bundle-fixture-"+language.tag,
+   license:"project-owned"
+  });
+ }
+ const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
+ const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const neuralCheckpoint=trainRuntime30NeuralModel(documents,{
+  authorizedSourceIds:new Set(documents.map(document=>document.sourceId)),
+  manifestSha256:"d".repeat(64),seed:301215,epochs:1,embeddingSize:4,maxVocabulary:512
+ });
+ const created=await createRuntime30EngineBundleWithSemanticContextPackages({
+  statistical:{profileJson,profileSha256:createHash("sha256").update(profileJson).digest("hex")},
+  neuralCheckpoint,
+  semanticContextPackages:packages
+ });
+ assert.equal(created.status,"ready",JSON.stringify(created.error));
+ assert.equal(created.semanticContextLanguageCount,30);
+ assert.equal(created.semanticContextEntryCount,60);
+ assert.equal(created.semanticContextResourceIntegrity.length,30);
+ const sourceRows=(await readFile(new URL("../data/own-language-packs/drafts/own-original-lexical-polysemy-open-60-v0.1.0.jsonl",import.meta.url),"utf8"))
+  .trim().split("\\n").map(line=>JSON.parse(line));
+ for(const language of LANGUAGE_CATALOG){
+  const row=sourceRows.find(item=>item.languageCode===language.tag&&item.senseId==="physical-opening");
+  assert.ok(row,language.tag+": physical opening sample");
+  const result=await created.bundle.linguisticSpecialist.analyze({
+   text:row.sentence,languageTag:language.tag,requestedLayers:["semantics"]
+  });
+  const evidence=result.evidence.find(item=>item.layer==="semantics");
+  assert.ok(evidence,language.tag+": semantic evidence");
+  assert.equal(evidence.status,"candidate",language.tag);
+  const occurrence=evidence.payload.occurrences.find(item=>item.surfaceForm===row.surfaceForm);
+  assert.ok(occurrence,language.tag+": contextual occurrence");
+  assert.equal(occurrence.decision,"resolved",language.tag);
+  assert.equal(occurrence.selectedSenseId,"physical-opening",language.tag);
+  const candidate=occurrence.candidates.find(item=>item.senseId==="physical-opening");
+  assert.ok(candidate,language.tag+": selected semantic candidate");
+  assert.ok(evidence.provenance.includes(candidate.provenance.resourceId),language.tag+": resource ID provenance");
+  assert.ok(evidence.provenance.includes(candidate.provenance.resourceSha256),language.tag+": resource SHA-256 provenance");
+  assert.ok(evidence.provenance.includes(candidate.provenance.reviewEvidenceReference),language.tag+": review evidence provenance");
+  assert.ok(evidence.provenance.includes(candidate.provenance.aiReviewReferences[0]),language.tag+": primary AI review provenance");
+  assert.ok(evidence.provenance.includes(candidate.provenance.aiReviewReferences[1]),language.tag+": adversarial AI review provenance");
+ }
+});
+

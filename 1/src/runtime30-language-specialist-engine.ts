@@ -69,6 +69,37 @@ const PROFILE_LAYERS: readonly {
   {key:"interpretationProfiles",layer:"ambiguity"},
 ];
 
+
+function collectSemanticContextProvenance(analysis: unknown): string[] {
+  if (analysis === null || typeof analysis !== "object" || Array.isArray(analysis)) return [];
+  const occurrences = (analysis as Record<string, unknown>).occurrences;
+  if (!Array.isArray(occurrences)) return [];
+  const values = new Set<string>();
+  const add = (value: unknown): void => {
+    if (typeof value === "string" && value.length > 0) values.add(value);
+  };
+  for (const occurrence of occurrences) {
+    if (occurrence === null || typeof occurrence !== "object" || Array.isArray(occurrence)) continue;
+    const candidates = (occurrence as Record<string, unknown>).candidates;
+    if (!Array.isArray(candidates)) continue;
+    for (const candidate of candidates) {
+      if (candidate === null || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+      const provenance = (candidate as Record<string, unknown>).provenance;
+      if (provenance === null || typeof provenance !== "object" || Array.isArray(provenance)) continue;
+      const record = provenance as Record<string, unknown>;
+      for (const field of [
+        "resourceId", "resourceSha256", "sourceReference",
+        "reviewEvidenceReference", "reviewedAt", "reviewMode"
+      ]) add(record[field]);
+      for (const field of ["reviewerReferences", "aiReviewReferences"]) {
+        const references = record[field];
+        if (Array.isArray(references)) for (const reference of references) add(reference);
+      }
+    }
+  }
+  return [...values].sort();
+}
+
 function statusForAnalysis(status: string): Runtime30Evidence["status"] {
   if (status === "complete" || status === "partial") return "candidate";
   return "unavailable";
@@ -180,6 +211,9 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       for (let index = 0; index < targetProfiles.length; index++) {
         const profile = targetProfiles[index];
         if (!profile) continue;
+        const semanticProvenance = descriptor.layer === "semantics"
+          ? collectSemanticContextProvenance(profile.analysis)
+          : [];
         evidence.push({
           evidenceId: "specialist:" + descriptor.layer + ":" + requestSequence + ":" + profile.nodeId + ":" + index + ":" + profile.startUtf16,
           engine: "linguistic-specialist",
@@ -191,7 +225,11 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           payload: profile.analysis,
           scoreMeaning: "resource-backed rule/lexicon analysis status; not a calibrated probability",
           sourceKind: "project-owned",
-          provenance: ["language-document-runtime@" + complete.engineVersion, profile.nodeId],
+          provenance: [...new Set([
+            "language-document-runtime@" + complete.engineVersion,
+            profile.nodeId,
+            ...semanticProvenance
+          ])],
           ...(profile.analysis.status === "unavailable" ? {abstentionReason:"No reviewed resource produced an analysis."} : {}),
         });
       }
