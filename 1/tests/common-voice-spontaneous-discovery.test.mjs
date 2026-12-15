@@ -10,7 +10,7 @@ test("Common Voice spontaneous v6 discovery is metadata-only and CC0-gated",asyn
  assert.equal(source.verifySummary(summary),true);
  assert.equal(source.verifySummary({...summary,licenseAbbreviation:"CC-BY-4.0"}),false);
  const detail={...summary};
- const metadata={"@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+summary.id,name:summary.name,inLanguage:"en",license:"https://spdx.org/licenses/CC0-1.0.html",version:"6.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]};
+ const metadata={"@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+summary.id,name:summary.name,inLanguage:"en",license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]};
  assert.equal(source.verifyCroissant(metadata,detail),true);
  assert.equal(source.verifyCroissant({...metadata,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
  const rightsPage="<html><h1>Common Voice Spontaneous Speech 6.0 - English</h1><p>"+summary.id+"</p><h2>Forbidden Usage</h2>"+
@@ -62,7 +62,7 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
       const row=rows.find(item=>item.id===parts[2]);
       return new Response(JSON.stringify({
         "@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+row.id,name:row.name,inLanguage:row.locale,
-        license:"https://spdx.org/licenses/CC0-1.0.html",version:"6.0","rai:mlTask":"ASR",
+        license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0","rai:mlTask":"ASR",
         encodingFormat:["audio/mpeg"]
       }),{status:200,headers:{"content-type":"application/json"}});
     }

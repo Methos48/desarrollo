@@ -159,7 +159,7 @@ test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted re
     name:"CV 27 English",
     inLanguage:"en",
     license:"https://spdx.org/licenses/CC0-1.0.html",
-    version:"27.0",
+    version:"1.0",
     "rai:mlTask":"ASR",
     encodingFormat:["audio/mpeg"]
   };
@@ -185,7 +185,7 @@ test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted re
   };
   assert.equal(verifySummary(olderSummary),true);
   const olderDetail={...olderSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
-  assert.equal(verifyCroissant({...croissant,name:olderSummary.name,version:"26.0"},olderDetail),true);
+  assert.equal(verifyCroissant({...croissant,name:olderSummary.name,version:"1.0"},olderDetail),true);
 
   const newestSummary={
     ...summary,name:"Common Voice Scripted Speech 28.0 - English",
@@ -194,7 +194,7 @@ test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted re
   };
   assert.equal(verifySummary(newestSummary),true);
   const newestDetail={...newestSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
-  assert.equal(verifyCroissant({...croissant,name:newestSummary.name,version:"28.0"},newestDetail),true);
+  assert.equal(verifyCroissant({...croissant,name:newestSummary.name,version:"1.0"},newestDetail),true);
 });
 
 
@@ -269,7 +269,7 @@ test("audits exact-locale dataset metadata concurrently with a strict cap and de
         "@type":"sc:Dataset",
         "@id":"https://mozilladatacollective.com/datasets/"+row.id,
         name:row.name,inLanguage:row.locale,
-        license:"https://spdx.org/licenses/CC0-1.0.html",version:"27.0",
+        license:"https://spdx.org/licenses/CC0-1.0.html",version:"1.0",
         "rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]
       }),{status:200,headers:{"content-type":"application/json"}});
     }

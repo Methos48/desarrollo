@@ -292,8 +292,10 @@ export function verifyCroissant(metadata, detail) {
     metadata?.inLanguage === detail.locale &&
     CC0_URLS.has(metadata?.license) &&
     typeof metadata?.name === "string" &&
-    getCommonVoiceScriptedReleaseVersion(metadata) === getCommonVoiceScriptedReleaseVersion(detail) &&
-    Number(metadata?.version) === Number(getCommonVoiceScriptedReleaseVersion(detail)) &&
+    metadata.name === detail?.name &&
+    getCommonVoiceScriptedReleaseVersion(detail) !== null &&
+    typeof metadata?.version === "string" &&
+    metadata.version.trim().length > 0 &&
     metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&
     metadata.encodingFormat.includes("audio/mpeg");
@@ -351,7 +353,8 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
       slug:detail.slug ?? null,
       name:detail.name,
       version:getCommonVoiceScriptedReleaseVersion(detail),
-      datasetVersion:String(metadata.version),
+      datasetVersion:getCommonVoiceScriptedReleaseVersion(detail),
+      metadataVersion:String(metadata.version),
       licenseAbbreviation:detail.licenseAbbreviation,
       licenseUrl:metadata.license,
       accessPricing:classifyAccessPricing(detail),
