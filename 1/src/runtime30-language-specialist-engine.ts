@@ -100,6 +100,36 @@ function collectSemanticContextProvenance(analysis: unknown): string[] {
   return [...values].sort();
 }
 
+function resourcesForExactLocale(
+  resources: RuntimeResourceOptions,
+  languageTag: string
+): RuntimeResourceOptions {
+  return {
+    ...resources,
+    ...(resources.approvedLexiconEntries === undefined ? {} : {
+      approvedLexiconEntries: resources.approvedLexiconEntries.filter(entry => entry.variantTag === languageTag)
+    }),
+    ...(resources.approvedMorphologyEntries === undefined ? {} : {
+      approvedMorphologyEntries: resources.approvedMorphologyEntries.filter(entry => entry.variantTag === languageTag)
+    }),
+    ...(resources.approvedMorphologyParadigmRules === undefined ? {} : {
+      approvedMorphologyParadigmRules: resources.approvedMorphologyParadigmRules.filter(rule => rule.variantTag === languageTag)
+    }),
+    ...(resources.approvedSyntaxEntries === undefined ? {} : {
+      approvedSyntaxEntries: resources.approvedSyntaxEntries.filter(entry => entry.variantTag === languageTag)
+    }),
+    ...(resources.approvedSemanticContextEntries === undefined ? {} : {
+      approvedSemanticContextEntries: resources.approvedSemanticContextEntries.filter(entry => entry.variantTag === languageTag)
+    }),
+    ...(resources.approvedSemanticRelationEntries === undefined ? {} : {
+      approvedSemanticRelationEntries: resources.approvedSemanticRelationEntries.filter(entry => entry.variantTag === languageTag)
+    }),
+    ...(resources.approvedPragmaticsEntries === undefined ? {} : {
+      approvedPragmaticsEntries: resources.approvedPragmaticsEntries.filter(entry => entry.variantTag === languageTag)
+    })
+  };
+}
+
 function statusForAnalysis(status: string): Runtime30Evidence["status"] {
   if (status === "complete" || status === "partial") return "candidate";
   return "unavailable";
@@ -160,7 +190,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
     const bytes = new TextEncoder().encode(analysisText);
     const requestSequence = ++this.#requestSequence;
     const result = this.#runtime({
-      ...this.#resources,
+      ...resourcesForExactLocale(this.#resources, request.languageTag),
       projectId: this.#projectId,
       documentId: this.#documentIdPrefix + "-" + requestSequence + "-" + analysisText.length,
       revision: 1,
