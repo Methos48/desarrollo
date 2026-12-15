@@ -59,8 +59,10 @@ concurrency:
 
 jobs:
   verify-and-train:
-    # Test-only commits skip expensive acquisition by default. An explicit owner retrain marker always overrides that skip.
-    if: ${{ github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'test(runtime30):') || contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') || contains(github.event.head_commit.message, 'RUNTIME30-UNBLOCK-STALE-RUN') }}
+    # Run expensive corpus acquisition/training only on explicit owner opt-in or manual dispatch.
+    # Ordinary code, test and registry-audit fixes are covered by the separate verification workflow.
+    # New approved source snapshots must carry RUNTIME30-TRAIN-APPROVED-SOURCES in the commit message.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, 'RUNTIME30-TRAIN-APPROVED-SOURCES') || contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN') || contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL') || contains(github.event.head_commit.message, 'RUNTIME30-UNBLOCK-STALE-RUN'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
