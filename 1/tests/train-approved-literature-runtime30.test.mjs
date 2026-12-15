@@ -305,6 +305,11 @@ test("refuses baseline holdouts when every candidate work was already used for t
 });
 test("new Gutenberg works can supply independent holdouts without reusing prior training sources",()=>{
  const addedSourceIds=new Set([
+  "project-gutenberg-nl-hilda-van-suylenburg-65536",
+  "project-gutenberg-nl-klimop-59353",
+  "project-gutenberg-nl-majoor-frans-20794",
+  "project-gutenberg-nl-mei-droom-26530",
+  "project-gutenberg-nl-onder-de-mooren-36973",
   "project-gutenberg-da-pelle-eroboreren-76563",
   "project-gutenberg-da-samlede-vaerker-24486",
   "project-gutenberg-el-poios-fo-34133",

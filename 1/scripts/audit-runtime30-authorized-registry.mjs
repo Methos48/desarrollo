@@ -17,6 +17,9 @@ export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
 ]);
 const AUTHORIZATION_SNAPSHOT = JSON.parse(readFileSync(new URL("../data/external-corpus/runtime30-training-source-authorization-v1.json", import.meta.url), "utf8"));
 const AUTHORIZED_SOURCE_IDS = new Set(AUTHORIZATION_SNAPSHOT.sourceIds);
+export const RUNTIME30_AUTHORIZED_SOURCE_COUNT = AUTHORIZATION_SNAPSHOT.authorizedSourceCount;
+export const RUNTIME30_AUTHORIZED_REGISTRY_ID = AUTHORIZATION_SNAPSHOT.registryId;
+export const RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE = "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact " + RUNTIME30_AUTHORIZED_SOURCE_COUNT + " individually verified CC0/public-domain source IDs in the versioned authorization snapshot";
 const SHA1 = /^[a-f0-9]{40}$/iu;
 const REQUIRED_SOURCE_TEXT = ["sourceId","languageBase","languageName","iso6393","title","author","workLicense","rightsJurisdiction"];
 
