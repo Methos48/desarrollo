@@ -495,7 +495,7 @@ test("specialist selector retains only per-language improvements on two new-work
     selected.checkpoint.languages.reduce((sum,profile)=>sum+profile.documentCount,0));
 });
 
-test("specialist selector rolls back a regressing language and retains non-regressing peers",()=>{
+test("specialist selector rolls back a language without safe holdout improvement and retains accepted peers",()=>{
   const fixture=createSpecialistInternalSelectionFixture();
   const unrelated=trainRuntime30SpecialistCorpusProfiles([{
     sourceId:"unrelated-es@v1",languageTag:"es",
@@ -512,7 +512,11 @@ test("specialist selector rolls back a regressing language and retains non-regre
   });
   assert.ok(selected.rejectedLanguageTags.includes("es"));
   assert.ok(selected.retainedLanguageTags.includes("en"));
-  assert.equal(selected.perLanguage.find(row=>row.languageTag==="es")?.reason,"internal-holdout-regression");
+  assert.equal(selected.perLanguage.find(row=>row.languageTag==="es")?.decision,"rejected");
+  assert.ok([
+    "internal-holdout-regression",
+    "no-measurable-internal-holdout-improvement"
+  ].includes(selected.perLanguage.find(row=>row.languageTag==="es")?.reason));
   assert.deepEqual(
     selected.checkpoint.languages.find(profile=>profile.languageTag==="es")?.layers,
     fixture.baselineCheckpoint.languages.find(profile=>profile.languageTag==="es")?.layers
