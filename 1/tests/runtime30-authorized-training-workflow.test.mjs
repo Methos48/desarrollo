@@ -39,3 +39,15 @@ test("retraining remains an explicit opt-in and strict acceptance gates stay ena
   assert.match(workflow, /RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION:\s*"true"/u);
   assert.match(workflow, /RUNTIME30_REQUIRE_NEW_LEARNING:\s*"true"/u);
 });
+
+test("expensive training requires an explicit source-training or retraining marker on push", () => {
+  const jobCondition = /\\n    if: \\$\\{\\{([\\s\\S]*?)\\}\\}/u.exec(workflow)?.[1] ?? "";
+
+  assert.match(jobCondition, /github\\.event_name == 'workflow_dispatch'/u);
+  assert.match(jobCondition, /github\\.event_name == 'push'/u);
+  assert.match(jobCondition, /RUNTIME30-TRAIN-APPROVED-SOURCES/u);
+  assert.match(jobCondition, /RUNTIME30-FULL-RETRAIN/u);
+  assert.match(jobCondition, /RUNTIME30-RETRAIN-NEURAL/u);
+  assert.match(jobCondition, /RUNTIME30-UNBLOCK-STALE-RUN/u);
+  assert.doesNotMatch(jobCondition, /!startsWith\\(github\\.event\\.head_commit\\.message/u);
+});
