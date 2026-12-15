@@ -129,6 +129,25 @@ export const RUNTIME30_NEURAL_VOCABULARY_EXPANSION_FOCUS_LANGUAGES=Object.freeze
  * a neural-only rebuild while keeping the previous checkpoint as evaluation baseline.
  * Holdout documents are deliberately not accepted by this function.
  */
+/**
+ * Retain only source versions absent from the accepted baseline ledger.
+ * Source identity is version-specific: a changed content hash is new material
+ * even when its stable sourceId base is unchanged.
+ */
+export function selectRuntime30UnseenNeuralTrainingDocuments(trainingDocuments,baselineSourceVersions){
+ const invalid=message=>fail(message,"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID");
+ if(!Array.isArray(trainingDocuments)||!(baselineSourceVersions instanceof Set)||
+    [...baselineSourceVersions].some(value=>typeof value!=="string"||value.trim().length===0)){
+  invalid("Neural vocabulary expansion requires a training-document array and exact baseline source-version set.");
+ }
+ for(const document of trainingDocuments){
+  if(!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0){
+   invalid("Neural vocabulary expansion training documents require exact source-version identifiers.");
+  }
+ }
+ return trainingDocuments.filter(document=>!baselineSourceVersions.has(document.sourceId));
+}
+
 export function inspectRuntime30NovelNeuralVocabulary({
  existingVocabulary,
  trainingDocuments,
@@ -1683,7 +1702,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralVocabularyExpansionAudit=baselineNeuralCheckpoint
   ?inspectRuntime30NovelNeuralVocabulary({
     existingVocabulary:baselineNeuralCheckpoint.vocabulary,
-    trainingDocuments:neuralTrainingDocuments.filter(document=>!baselineTrainedSourceIds.has(document.sourceId)),
+    trainingDocuments:selectRuntime30UnseenNeuralTrainingDocuments(neuralTrainingDocuments,baselineSourceVersions),
     maxVocabulary:RUNTIME30_NEURAL_MAX_VOCABULARY
    })
   :null;
