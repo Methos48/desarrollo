@@ -539,12 +539,17 @@ export function authorIdentityMatches(pageText,expectedAuthor){
  if(observed.length===0)return false;
  // Parentheses in bibliographic identities may contain aliases or life dates,
  // not additional mandatory name tokens. Require every token in one complete
- // identity form: the primary name, the parenthetical alias, or the full form.
+ // identity form: primary name, alias plus surname, or the full form.
+ const rawExpected=String(expectedAuthor);
  const expectedVariants=[
-  nameTokens(expectedAuthor),
-  nameTokens(String(expectedAuthor).replace(/\([^()]*\)/gu," ")),
-  nameTokens(String(expectedAuthor).replace(/\(([^()]*)\)/gu," $1 "))
+  nameTokens(rawExpected),
+  nameTokens(rawExpected.replace(/\([^()]*\)/gu," "))
  ].filter(tokens=>tokens.length>0);
+ for(const match of rawExpected.matchAll(/\(([^()]*)\)/gu)){
+  const suffix=rawExpected.slice((match.index??0)+match[0].length);
+  const alias=[...nameTokens(match[1]),...nameTokens(suffix)];
+  if(alias.length>0)expectedVariants.push(alias);
+ }
  const matchesIdentity=expected=>{
   const used=new Set();
   const ordered=[...expected].sort((left,right)=>right.length-left.length);
