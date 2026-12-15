@@ -1351,8 +1351,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(resumed.allEngineCheckpointsReused,false);
  assert.deepEqual(resumed.engineTrainingExecuted,{statistical:false,neural:false,specialist:true});
  assert.equal(resumed.worksAcquiredAndValidated,registry.sources.length-2);
- assert.equal(resumed.worksTrained,registry.sources.length-32);
- assert.equal(resumed.worksTrainedThisCycle,registry.sources.length-32);
+ assert.equal(resumed.worksTrained,registry.sources.length-32,"total trained-work coverage includes baseline and eligible training works");
+ assert.equal(resumed.worksTrainedThisCycle,registry.sources.length-62,"new specialist learning excludes the 30 bootstrap baseline works");
  assert.equal(resumed.statisticalRecordsAddedThisCycle,0);
  assert.equal(resumed.neuralTrainingExamplesAddedThisCycle,0);
  assert.ok(resumed.specialistTrainingDocumentsUsedThisCycle>0);
