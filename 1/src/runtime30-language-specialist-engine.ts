@@ -6,6 +6,7 @@
  * resource sets produce explicit abstention diagnostics, never invented parses.
  */
 import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "./language-pragmatics.js";
+import { selectApprovedLanguageSemanticContextEntriesForExactLocale } from "./language-semantic-context.js";
 import {
   trainRuntime30SpecialistCorpusProfiles,
   type Runtime30SpecialistCorpusTrainingResult,
@@ -104,30 +105,14 @@ function resourcesForExactLocale(
   resources: RuntimeResourceOptions,
   languageTag: string
 ): RuntimeResourceOptions {
-  return {
-    ...resources,
-    ...(resources.approvedLexiconEntries === undefined ? {} : {
-      approvedLexiconEntries: resources.approvedLexiconEntries.filter(entry => entry.variantTag === languageTag)
-    }),
-    ...(resources.approvedMorphologyEntries === undefined ? {} : {
-      approvedMorphologyEntries: resources.approvedMorphologyEntries.filter(entry => entry.variantTag === languageTag)
-    }),
-    ...(resources.approvedMorphologyParadigmRules === undefined ? {} : {
-      approvedMorphologyParadigmRules: resources.approvedMorphologyParadigmRules.filter(rule => rule.variantTag === languageTag)
-    }),
-    ...(resources.approvedSyntaxEntries === undefined ? {} : {
-      approvedSyntaxEntries: resources.approvedSyntaxEntries.filter(entry => entry.variantTag === languageTag)
-    }),
-    ...(resources.approvedSemanticContextEntries === undefined ? {} : {
-      approvedSemanticContextEntries: resources.approvedSemanticContextEntries.filter(entry => entry.variantTag === languageTag)
-    }),
-    ...(resources.approvedSemanticRelationEntries === undefined ? {} : {
-      approvedSemanticRelationEntries: resources.approvedSemanticRelationEntries.filter(entry => entry.variantTag === languageTag)
-    }),
-    ...(resources.approvedPragmaticsEntries === undefined ? {} : {
-      approvedPragmaticsEntries: resources.approvedPragmaticsEntries.filter(entry => entry.variantTag === languageTag)
-    })
-  };
+  if (resources.approvedSemanticContextEntries === undefined) return resources;
+  const semanticEntries = selectApprovedLanguageSemanticContextEntriesForExactLocale(
+    resources.approvedSemanticContextEntries,
+    languageTag
+  );
+  return semanticEntries === null
+    ? { ...resources, approvedSemanticContextEntries: undefined }
+    : { ...resources, approvedSemanticContextEntries: semanticEntries };
 }
 
 function statusForAnalysis(status: string): Runtime30Evidence["status"] {
