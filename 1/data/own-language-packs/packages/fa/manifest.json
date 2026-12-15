@@ -17,8 +17,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 10219,
-      "sha256": "57a432c8149515e1fc55901f733c7952657ab17c19198ea4fe29fbcdf2ecd8f6",
+      "byteLength": 11227,
+      "sha256": "147baa5e9dbf8eff9009aebb3cb17e5f4d1cc467f4ce3b94c0a008011f479aa8",
       "languageTag": "fa",
       "variantTags": [
         "fa"
@@ -45,7 +45,7 @@
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
           "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
-          "reviewedResourceSha256": "57a432c8149515e1fc55901f733c7952657ab17c19198ea4fe29fbcdf2ecd8f6",
+          "reviewedResourceSha256": "147baa5e9dbf8eff9009aebb3cb17e5f4d1cc467f4ce3b94c0a008011f479aa8",
           "blockingFindingCount": 0
         }
       }
@@ -55,8 +55,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 21413,
-      "sha256": "82248f17ebcbf05b713cd7728acbd96206152b5816dc5c48fecc15ed47dc5f89",
+      "byteLength": 23429,
+      "sha256": "ba7201eed90ea09d1956142ae6b5a1199326bdcfde6ec3352a2d0c1fcc55cc52",
       "languageTag": "fa",
       "variantTags": [
         "fa"
@@ -83,7 +83,7 @@
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",
           "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",
-          "reviewedResourceSha256": "82248f17ebcbf05b713cd7728acbd96206152b5816dc5c48fecc15ed47dc5f89",
+          "reviewedResourceSha256": "ba7201eed90ea09d1956142ae6b5a1199326bdcfde6ec3352a2d0c1fcc55cc52",
           "blockingFindingCount": 0
         }
       }
