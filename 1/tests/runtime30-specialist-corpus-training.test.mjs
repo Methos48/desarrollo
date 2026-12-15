@@ -296,6 +296,18 @@ test("split documents from one source do not inflate independent source support"
   assert.equal(shared.occurrences,2);
 });
 
+test("specialist pretraining rejects empty or duplicated layer selections instead of reporting a no-op training cycle",()=>{
+  const document={sourceId:"layer-selection-source",languageTag:"en",text:"A useful sentence for layer selection."};
+  assert.throws(
+    ()=>trainRuntime30SpecialistCorpusProfiles([document],undefined,[]),
+    /non-empty list of unique known specialist layers/u
+  );
+  assert.throws(
+    ()=>trainRuntime30SpecialistCorpusProfiles([document],undefined,["syntax","syntax"]),
+    /non-empty list of unique known specialist layers/u
+  );
+});
+
 test("specialist pretraining rejects empty or malformed input",()=>{
   assert.throws(()=>trainRuntime30SpecialistCorpusProfiles([]),/non-empty approved training documents/u);
   assert.throws(()=>trainRuntime30SpecialistCorpusProfiles([{sourceId:"x",languageTag:"en",text:" "}]),/metadata and text are required/u);

@@ -171,10 +171,35 @@ export function createRuntime30LanguageLayerCoverage({
   const missingSemanticContextLanguages=perLanguage.filter(row=>!row.semanticContextPackagePresent).map(row=>row.languageBase);
   const assetIntegrityFailureCount=allResources.filter(item=>item.integrityStatus!=="verified").length;
   const semanticContextSinglePhenomenonLanguages=perLanguage.filter(row=>row.semanticContextScope==="single-open-polysemy-pattern-only").map(row=>row.languageBase);
+  const integrityStatus=missingBaseLanguages.length===0&&missingSemanticContextLanguages.length===0&&assetIntegrityFailureCount===0&&draftParseErrorCount===0
+    ?"valid":"invalid";
+  const specialistResourceCoverage=Object.fromEntries(SPECIALIST_GAP_FAMILIES.map(family=>[
+    family,perLanguage.filter(row=>row.resources.some(resource=>
+      resource.family===family&&resource.integrityStatus==="verified"&&resource.reviewStatus==="approved"
+    )).length
+  ]));
+  const humanReviewedSpecialistResourceCoverage=Object.fromEntries(SPECIALIST_GAP_FAMILIES.map(family=>[
+    family,perLanguage.filter(row=>row.resources.some(resource=>
+      resource.family===family&&resource.integrityStatus==="verified"&&resource.humanReviewedApproved
+    )).length
+  ]));
+  const languagesMissingSpecialistResources=Object.fromEntries(SPECIALIST_GAP_FAMILIES.map(family=>[
+    family,perLanguage.filter(row=>!row.resources.some(resource=>
+      resource.family===family&&resource.integrityStatus==="verified"&&resource.reviewStatus==="approved"
+    )).map(row=>row.languageBase)
+  ]));
+  const specialistResourceCoverageComplete=SPECIALIST_GAP_FAMILIES.every(family=>
+    specialistResourceCoverage[family]===languages.length
+  );
   const report={
-    schema:"runtime30-registered-language-layer-coverage/1.0.0",
-    status:missingBaseLanguages.length===0&&missingSemanticContextLanguages.length===0&&assetIntegrityFailureCount===0&&draftParseErrorCount===0
-      ?"complete":"invalid",
+    schema:"runtime30-registered-language-layer-coverage/1.1.0",
+    status:integrityStatus!=="valid"?"invalid":specialistResourceCoverageComplete?"complete":"incomplete",
+    integrityStatus,
+    specialistResourceCoverage,
+    humanReviewedSpecialistResourceCoverage,
+    languagesMissingSpecialistResources,
+    specialistResourceCoverageComplete,
+    runtimeCapabilityStatus:"not-evaluated-by-package-registry-audit",
     languageCount:languages.length,
     basePackageCount:perLanguage.filter(row=>row.basePackagePresent).length,
     semanticContextPackageCount:perLanguage.filter(row=>row.semanticContextPackagePresent).length,
@@ -310,7 +335,7 @@ export async function auditRuntime30LanguageLayerCoverage({root=AREA,languages=R
 async function main(){
   const report=await auditRuntime30LanguageLayerCoverage();
   process.stdout.write(JSON.stringify(report,null,2)+"\n");
-  if(report.status!=="complete")process.exitCode=1;
+  if(report.integrityStatus!=="valid")process.exitCode=1;
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
   main().catch(error=>{

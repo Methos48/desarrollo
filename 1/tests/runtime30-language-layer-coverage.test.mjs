@@ -12,7 +12,9 @@ const resource=(resourceId,family,review={status:"approved",mode:"ai-internal",r
 
 test("actual 30-language package matrix reports verified resources and exact specialist gaps",async()=>{
   const report=await auditRuntime30LanguageLayerCoverage();
-  assert.equal(report.status,"complete");
+  assert.equal(report.status,"incomplete");
+  assert.equal(report.integrityStatus,"valid");
+  assert.equal(report.runtimeCapabilityStatus,"not-evaluated-by-package-registry-audit");
   assert.equal(report.languageCount,30);
   assert.equal(report.basePackageCount,30);
   assert.equal(report.semanticContextPackageCount,30);
@@ -24,6 +26,9 @@ test("actual 30-language package matrix reports verified resources and exact spe
   assert.equal(report.familyCoverage.syntax??0,0);
   assert.equal(report.familyCoverage["semantic-relations"]??0,0);
   assert.equal(report.familyCoverage.pragmatics??0,0);
+  assert.deepEqual(report.specialistResourceCoverage,{morphology:0,syntax:0,"semantic-relations":0,pragmatics:0});
+  assert.deepEqual(report.humanReviewedSpecialistResourceCoverage,{morphology:0,syntax:0,"semantic-relations":0,pragmatics:0});
+  assert.equal(report.specialistResourceCoverageComplete,false);
   assert.equal(report.semanticContextSinglePhenomenonLanguages.length,30);
   assert.equal(report.draftsPromoted,false);
   assert.ok(report.draftRowsByFamily.morphology>0);
@@ -70,5 +75,8 @@ test("draft morphology, syntax, semantics and pragmatics never fill registered p
   assert.equal(report.familyCoverage.syntax??0,0);
   assert.equal(report.familyCoverage["semantic-relations"]??0,0);
   assert.equal(report.familyCoverage.pragmatics??0,0);
+  assert.equal(report.status,"incomplete");
+  assert.equal(report.integrityStatus,"valid");
+  assert.equal(report.specialistResourceCoverage.morphology,0);
   assert.equal(report.draftsPromoted,false);
 });

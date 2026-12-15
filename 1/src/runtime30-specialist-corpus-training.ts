@@ -398,8 +398,10 @@ export function trainRuntime30SpecialistCorpusProfiles(
     if (signal?.aborted) throw Object.assign(new Error("Specialist corpus pretraining was cancelled."), { code: "ENGINE_ABORTED" });
   };
   throwIfAborted();
-  if (!Array.isArray(requestedLayers) || requestedLayers.some(layer => !RUNTIME30_SPECIALIST_TRAINING_LAYERS.includes(layer))) {
-    throw new TypeError("Specialist pretraining requestedLayers must contain only known specialist layers.");
+  if (!Array.isArray(requestedLayers) || requestedLayers.length === 0 ||
+      new Set(requestedLayers).size !== requestedLayers.length ||
+      requestedLayers.some(layer => !RUNTIME30_SPECIALIST_TRAINING_LAYERS.includes(layer))) {
+    throw new TypeError("Specialist pretraining requestedLayers must be a non-empty list of unique known specialist layers.");
   }
   const activeLayers = new Set(requestedLayers);
   if (!Array.isArray(documents) || documents.length === 0) {
