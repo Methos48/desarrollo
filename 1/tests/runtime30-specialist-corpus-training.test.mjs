@@ -458,13 +458,13 @@ function createSpecialistInternalSelectionFixture() {
       addedTrainingDocuments.push({
         sourceId,languageTag,
         text:Array.from({length:8},() =>
-          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context."
+          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context in work " + work + "."
         ).join(" ")
       });
       internalHoldoutDocuments.push({
         sourceId,languageTag,
         text:Array.from({length:8},() =>
-          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context."
+          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context in work " + work + "."
         ).join(" ")
       });
     }
@@ -478,10 +478,7 @@ function createSpecialistInternalSelectionFixture() {
     baselineTrainingSources:baselineDocuments.map(document=>({
       languageTag:document.languageTag,sourceId:document.sourceId
     })),
-    candidateTrainingSourceVersions:[
-      ...baselineDocuments.map(document=>document.sourceId),
-      ...addedTrainingDocuments.map(document=>document.sourceId)
-    ]
+    candidateTrainingSourceVersions:addedTrainingDocuments.map(document=>document.sourceId)
   };
 }
 
