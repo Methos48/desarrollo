@@ -856,7 +856,6 @@ export function migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle){
   const migratedBundle=Object.freeze({
    ...bundle,
    sourceVersionIdPolicy:"runtime30-source-version/2",
-  sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
    sourceLedger:Object.freeze(sourceLedger),
    neuralCheckpoint:Object.freeze({
     ...bundle.neuralCheckpoint,
@@ -3536,6 +3535,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
  const report={
   schemaVersion:"runtime30-authorized-literature-training-report/1.25.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
+   sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
