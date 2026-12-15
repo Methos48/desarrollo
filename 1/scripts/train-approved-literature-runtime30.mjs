@@ -620,7 +620,7 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
   if(top1)correctTop1++;
   if(top3)correctTop3++;
   marginTotal+=top1ScoreMargin;
-  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
+  const source=independentHoldoutSourceByLanguage.get(languageBase);
   perLanguage.push(Object.freeze({
    languageBase,sourceId:source?.sourceId??null,
    holdoutKind:source?.holdoutKind??null,
@@ -1287,10 +1287,32 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // Select one complete acquired work per base language, only after transient
  // acquisition failures are known. This prevents accidental source leakage.
  const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds,baselineTrainedContentHashes);
- const independentHoldoutSourceIds=new Set(independentHoldoutSelection.sourceIds);
+ const independentHoldoutSourceByLanguage=new Map();
+ for(const holdout of independentHoldoutSelection.perLanguage){
+  if(typeof holdout.holdoutSourceId!=="string"||holdout.holdoutSourceId.length===0){
+   fail("Independent holdout selector did not reserve a source for "+holdout.languageBase+"; "+
+    JSON.stringify({availableSourceCount:holdout.availableSourceCount,wholeWorkSourceCount:holdout.wholeWorkSourceCount,
+     auxiliaryDomainSourceCount:holdout.auxiliaryDomainSourceCount,holdoutKind:holdout.holdoutKind}),
+    "INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  }
+  const row=sourceRows.find(source=>source.sourceId===holdout.holdoutSourceId);
+  if(!row||row.languageBase!==holdout.languageBase||independentHoldoutSourceByLanguage.has(holdout.languageBase)){
+   fail("Selected independent holdout does not resolve to exactly one acquired row for "+holdout.languageBase+"; "+
+    JSON.stringify({selectedSourceId:holdout.holdoutSourceId,rowFound:row!==undefined,rowLanguageBase:row?.languageBase??null}),
+    "INDEPENDENT_HOLDOUT_SOURCE_IDENTITY_MISMATCH");
+  }
+  independentHoldoutSourceByLanguage.set(holdout.languageBase,row);
+ }
+ if(independentHoldoutSourceByLanguage.size!==EXPECTED_LANGUAGES.length||
+    EXPECTED_LANGUAGES.some(languageBase=>!independentHoldoutSourceByLanguage.has(languageBase))){
+  fail("Independent holdout source map must cover exactly all 30 base languages; "+
+   JSON.stringify({mappedLanguages:[...independentHoldoutSourceByLanguage.keys()].sort(),
+    missingLanguages:EXPECTED_LANGUAGES.filter(languageBase=>!independentHoldoutSourceByLanguage.has(languageBase))}),
+   "INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+ }
+ const independentHoldoutSourceIds=new Set([...independentHoldoutSourceByLanguage.values()].map(row=>row.sourceId));
  const independentHoldoutSourceVersions=new Set();
  for(const row of sourceRows){
-  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
   const isIndependentHoldout=independentHoldoutSourceIds.has(row.sourceId);
   const holdoutMetadata=independentHoldoutSelection.perLanguage.find(item=>item.holdoutSourceId===row.sourceId);
   row.independentHoldout=isIndependentHoldout;
@@ -1299,12 +1321,15 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    row.independentHoldoutSourceType=holdoutMetadata?.holdoutSourceType??row.sourceType;
    row.independentWholeWorkHoldout=row.holdoutKind==="whole-work";
   }
-  if(!isIndependentHoldout)continue;
+ }
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const row=independentHoldoutSourceByLanguage.get(languageBase);
+  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
   const sample=sourceSamplesBySourceId.get(row.sourceId);
-  if(typeof sample!=="string"||sample.length===0)fail("Independent holdout source text was not retained for "+row.languageBase,"INDEPENDENT_HOLDOUT_SAMPLE_MISSING");
+  if(typeof sample!=="string"||sample.length===0)fail("Independent holdout source text was not retained for "+languageBase,"INDEPENDENT_HOLDOUT_SAMPLE_MISSING");
   independentHoldoutSourceVersions.add(sourceVersionId);
-  independentHoldoutSamples.set(row.languageBase,sample);
-  neuralIndependentHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:row.languageBase,text:sample});
+  independentHoldoutSamples.set(languageBase,sample);
+  neuralIndependentHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:languageBase,text:sample});
   row.trainingCodePoints=0;
   row.holdoutCodePoints=row.sampledCodePoints;
  }
@@ -2880,10 +2905,13 @@ const neuralTrainingExamplesByLanguage=new Map();
    fail("Changed specialist checkpoint has no independently evaluable baseline.","SPECIALIST_DISTRIBUTIONAL_BASELINE_MISSING");
   }
   const specialistHoldoutEvaluationDocuments=EXPECTED_LANGUAGES.map(languageTag=>{
-   const source=sourceRows.find(row=>row.languageBase===languageTag&&row.independentHoldout===true);
+   const source=independentHoldoutSourceByLanguage.get(languageTag);
    const sample=independentHoldoutSamples.get(languageTag);
-   if(!source||typeof sample!=="string"||sample.length===0){
-    fail("Specialist distributional holdout is missing a source for "+languageTag,"SPECIALIST_DISTRIBUTIONAL_HOLDOUT_MISSING");
+   if(!source||source.independentHoldout!==true||typeof sample!=="string"||sample.length===0){
+    fail("Specialist distributional holdout is missing a selected source or sample for "+languageTag+"; "+
+     JSON.stringify({selectedSourceId:source?.sourceId??null,sourceMarkedIndependent:source?.independentHoldout===true,
+      samplePresent:typeof sample==="string"&&sample.length>0,holdoutKind:source?.holdoutKind??null}),
+     "SPECIALIST_DISTRIBUTIONAL_HOLDOUT_MISSING");
    }
    return {
     sourceId:source.sourceId,
