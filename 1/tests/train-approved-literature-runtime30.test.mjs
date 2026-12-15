@@ -171,10 +171,15 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
+ const wholeWorkTypes=new Set(["cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
   assert.equal(item.trainingSourceCount,item.availableSourceCount-1,item.languageBase);
   assert.ok(item.trainingSourceCount>=1,item.languageBase);
+  const selectedSource=registry.sources.find(source=>source.sourceId===item.holdoutSourceId);
+  assert.ok(selectedSource,item.languageBase+" holdout source exists");
+  assert.ok(wholeWorkTypes.has(selectedSource.sourceType),item.languageBase+" must use a complete-work source");
+  assert.ok(!["common-voice-sentence-collector","macocu-parallel-sentence-tsv"].includes(selectedSource.sourceType),item.languageBase+" sentence datasets are not whole-work holdouts");
  }
  const reversed=selectRuntime30IndependentHoldoutSources([...registry.sources].reverse());
  assert.deepEqual(reversed.sourceIds,selection.sourceIds);
@@ -183,7 +188,23 @@ test("selects one deterministic independent holdout work per base language and p
  assert.equal(partial.sourceCount,29);
  assert.equal(partial.completeLanguageCoverage,false);
  assert.deepEqual(partial.missingLanguages,["tr"]);
- assert.equal(partial.perLanguage.find(item=>item.languageBase==="tr")?.trainingSourceCount,1);
+ const missingTurkish=partial.perLanguage.find(item=>item.languageBase==="tr");
+ assert.equal(missingTurkish?.trainingSourceCount,0);
+ assert.equal(missingTurkish?.availableSourceCount,0);
+ assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
+ assert.equal(missingTurkish?.holdoutSourceId,null);
+});
+test("does not misclassify sentence-only auxiliary corpora as complete-work holdouts",()=>{
+ const withoutFrenchWorks=registry.sources.filter(source=>source.languageBase!=="fr"||source.sourceType==="common-voice-sentence-collector");
+ const partial=selectRuntime30IndependentHoldoutSources(withoutFrenchWorks);
+ assert.equal(partial.sourceCount,29);
+ assert.equal(partial.completeLanguageCoverage,false);
+ assert.deepEqual(partial.missingLanguages,["fr"]);
+ const french=partial.perLanguage.find(item=>item.languageBase==="fr");
+ assert.equal(french.availableSourceCount,0);
+ assert.ok(french.auxiliaryDomainSourceCount>0);
+ assert.equal(french.holdoutSourceId,null);
+ assert.equal(french.independentHoldoutAvailable,false);
 });
 test("prefers a newly acquired Romanian work for the independent holdout when Common Voice was already trained",()=>{
  const priorSourceVersion="common-voice-sentence-collector-ro@previous-content-sha@previous-license-sha";

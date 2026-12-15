@@ -176,6 +176,16 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   fail("Previous training content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const previouslyTrainedContentSha256=new Set(previousContentValues.map(value=>value.toLowerCase()));
  const baselineAvailable=previouslyTrainedSourceIds.size>0||previouslyTrainedContentSha256.size>0;
+ // A complete-work holdout must be an identifiable literary/document work.
+ // Sentence collectors and parallel sentence TSVs remain valid CC0 training or
+ // auxiliary-domain material, but cannot stand in for an independent whole work.
+ // Unknown future source types fail closed until their evaluation scope is reviewed.
+ const WHOLE_WORK_SOURCE_TYPES=new Set([
+  "cc0-repository-file",
+  "project-gutenberg",
+  "commons-public-domain-scan",
+  "soranoha-public-domain-plaintext"
+ ]);
  const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
  const seen=new Set();
  for(const source of sources){
@@ -192,8 +202,21 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  }
  const selected=[],perLanguage=[],missingLanguages=[];
  for(const languageBase of EXPECTED_LANGUAGES){
-  const candidates=grouped.get(languageBase)??[];
-  if(candidates.length===0)fail("Independent holdout selection has no acquired work for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const acquiredCandidates=grouped.get(languageBase)??[];
+  if(acquiredCandidates.length===0)
+   fail("Independent holdout selection has no acquired source for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const auxiliaryDomainSourceCount=acquiredCandidates.length-
+   acquiredCandidates.filter(source=>WHOLE_WORK_SOURCE_TYPES.has(source.sourceType)).length;
+  const candidates=acquiredCandidates.filter(source=>WHOLE_WORK_SOURCE_TYPES.has(source.sourceType));
+  if(candidates.length===0){
+   missingLanguages.push(languageBase);
+   perLanguage.push(Object.freeze({
+    languageBase,availableSourceCount:0,auxiliaryDomainSourceCount,holdoutSourceId:null,
+    trainingSourceCount:0,independentHoldoutAvailable:false,
+    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null
+   }));
+   continue;
+  }
   const isBaseLocaleSource=source=>{
    const locale=source.locale??source.expectedLanguage??source.languageBase;
    const resolved=resolveLanguageTag(locale);
@@ -211,35 +234,32 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
     })
    :candidates;
   // A baseline-backed evaluation must never fall back to a work already used
-  // for training. If every candidate is contaminated, report the language as
-  // unavailable instead of silently turning a training example into a holdout.
+  // for training. If every eligible work is contaminated, report unavailable.
   if(baselineAvailable&&baselineUntrainedCandidates.length===0){
    missingLanguages.push(languageBase);
    perLanguage.push(Object.freeze({
-    languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,
+    languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId:null,
     trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
     baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true
    }));
    continue;
   }
   const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
-  // Prefer unseen base-locale works; otherwise use any unseen work for this language.
+  // Prefer unseen base-locale works; otherwise use any unseen complete work.
   const pool=baselineUntrainedBaseLocale.length>0?baselineUntrainedBaseLocale:baselineUntrainedCandidates;
   if(candidates.length<2||pool.length===0){
    missingLanguages.push(languageBase);
    perLanguage.push(Object.freeze({
-    languageBase,availableSourceCount:candidates.length,holdoutSourceId:null,
+    languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId:null,
     trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
     baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null
    }));
    continue;
   }
-  const baselineUntrainedPool=baselineUntrainedCandidates;
-  const selectionPool=pool;
-  const ranked=selectionPool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
+  const ranked=pool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
    .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
   const holdoutSourceId=ranked[0]?.sourceId;
-  if(!holdoutSourceId)fail("Independent holdout selection could not choose a source for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  if(!holdoutSourceId)fail("Independent holdout selection could not choose a complete work for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
   const selectedSource=candidates.find(source=>source.sourceId===holdoutSourceId);
   const holdoutSourcePreviouslyTrained=baselineAvailable
    ?previouslyTrainedSourceIds.has(holdoutSourceId)||
@@ -247,9 +267,9 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
    :null;
   selected.push(holdoutSourceId);
   perLanguage.push(Object.freeze({
-   languageBase,availableSourceCount:candidates.length,holdoutSourceId,
+   languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId,
    trainingSourceCount:candidates.length-1,independentHoldoutAvailable:true,
-   baselineIndependentHoldoutAvailable:baselineAvailable?baselineUntrainedPool.length>0:null,
+   baselineIndependentHoldoutAvailable:baselineAvailable?baselineUntrainedCandidates.length>0:null,
    holdoutSourcePreviouslyTrained
   }));
  }
