@@ -109,11 +109,14 @@ export function verifyCommonVoicePrivacyPage(html, summary) {
   if (!releaseVersion) return false;
   const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
   const hasExactDatasetIdentity = visible.includes(summary.id);
-  const escapedVersion = releaseVersion.replace(/[.*+?^${}()|[\\]\\\\]/gu, "\\\\$&");
-  const zeroSuffix = /^\\d+$/u.test(releaseVersion) ? "(?:\\\\.0)?" : "";
-  const hasExactScriptedRelease = new RegExp(
-    "common voice scripted speech\\\\s+" + escapedVersion + zeroSuffix + "(?![\\\\d.])", "iu"
-  ).test(visible);
+  const visibleLower = visible.toLocaleLowerCase("en");
+  const releaseLabel = "common voice scripted speech " + releaseVersion;
+  const releasePosition = visibleLower.indexOf(releaseLabel);
+  const releaseTail = releasePosition < 0 ? "" : visibleLower.slice(releasePosition + releaseLabel.length);
+  const hasExactScriptedRelease = releasePosition >= 0 && (
+    /^[\\s-]/u.test(releaseTail) ||
+    (/^\\d+$/u.test(releaseVersion) && /^\\.0(?:[\\s-]|$)/u.test(releaseTail))
+  );
   const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
   const prohibitsSpeakerIdentification =
     /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
