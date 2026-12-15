@@ -31,7 +31,8 @@ import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-
 import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
- selectRuntime30SpecialistSingleSourceBaselineDocuments
+ selectRuntime30SpecialistSingleSourceBaselineDocuments,
+ selectRuntime30SpecialistProfilesUsingInternalHoldout
 } from "./runtime30-specialist-distributional-evaluation.mjs";
 import {
  measureRuntime30NeuralParameterDelta,
@@ -2650,7 +2651,8 @@ const neuralTrainingExamplesByLanguage=new Map();
  variantNeuralHoldoutDocuments.length=0;
  const specialistOutcome=await specialistCorpusCheckpointPromise;
  if(specialistOutcome.error)throw specialistOutcome.error;
- const specialistCorpusCheckpoint=specialistOutcome.checkpoint;
+ let specialistCorpusCheckpoint=specialistOutcome.checkpoint;
+ let specialistInternalHoldoutSelection=null;
  let specialistEvaluationBaselineCheckpoint=null;
  let specialistEvaluationBaselineKind=null;
  let specialistEvaluationBaselineSources=[];
@@ -2670,6 +2672,63 @@ const neuralTrainingExamplesByLanguage=new Map();
    documentCount:specialistEvaluationBaselineCheckpoint.documentsTrained,
    sourceCount:specialistEvaluationBaselineSources.length,
    checkpointSchema:specialistEvaluationBaselineCheckpoint.schema
+  }));
+ }
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"&&specialistEvaluationBaselineCheckpoint){
+  const baselineSourceKeys=new Set(specialistEvaluationBaselineSources.map(item=>{
+   const separator=item.sourceId.indexOf("@");
+   const baseId=separator>0?item.sourceId.slice(0,separator):item.sourceId;
+   return item.languageTag+"\\u0000"+baseId;
+  }));
+  const candidateTrainingSourceVersions=[...specialistTrainingSourceIdsThisCycle].sort();
+  const candidateSourceSet=new Set(candidateTrainingSourceVersions);
+  const specialistInternalHoldoutDocuments=[];
+  for(const [languageTag,entries] of holdoutSamples){
+   for(const entry of entries){
+    if(!candidateSourceSet.has(entry.sourceId))continue;
+    const separator=entry.sourceId.indexOf("@");
+    const baseId=separator>0?entry.sourceId.slice(0,separator):entry.sourceId;
+    if(baselineSourceKeys.has(languageTag+"\\u0000"+baseId))continue;
+    specialistInternalHoldoutDocuments.push({
+     sourceId:entry.sourceId,
+     languageTag,
+     text:entry.text
+    });
+   }
+  }
+  specialistInternalHoldoutSelection=selectRuntime30SpecialistProfilesUsingInternalHoldout({
+   baselineCheckpoint:specialistEvaluationBaselineCheckpoint,
+   candidateCheckpoint:specialistCorpusCheckpoint,
+   internalHoldoutDocuments:specialistInternalHoldoutDocuments,
+   baselineTrainingSources:specialistEvaluationBaselineSources,
+   candidateTrainingSourceVersions
+  });
+  specialistCorpusCheckpoint=specialistInternalHoldoutSelection.checkpoint;
+  const retainedLanguages=new Set(specialistInternalHoldoutSelection.retainedLanguageTags);
+  const sourceLanguageByVersion=new Map();
+  for(const document of specialistTrainingDocuments){
+   if(!candidateSourceSet.has(document.sourceId))continue;
+   const prior=sourceLanguageByVersion.get(document.sourceId);
+   if(prior!==undefined&&prior!==document.languageTag){
+    fail("Specialist candidate training source maps to multiple languages.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISMATCH");
+   }
+   sourceLanguageByVersion.set(document.sourceId,document.languageTag);
+  }
+  specialistTrainingSourceIdsThisCycle=new Set(candidateTrainingSourceVersions.filter(sourceVersionId=>
+   retainedLanguages.has(sourceLanguageByVersion.get(sourceVersionId))
+  ));
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-internal-holdout-selection-completed",
+   selectionKind:specialistInternalHoldoutSelection.selectionKind,
+   selectionScope:specialistInternalHoldoutSelection.selectionScope,
+   independentHoldoutUsedForSelection:specialistInternalHoldoutSelection.independentHoldoutUsedForSelection,
+   promotionEligible:specialistInternalHoldoutSelection.promotionEligible,
+   minimumHoldoutSources:specialistInternalHoldoutSelection.minimumHoldoutSources,
+   internalHoldoutSourceCount:specialistInternalHoldoutSelection.internalHoldoutSourceCount,
+   retainedLanguageTags:specialistInternalHoldoutSelection.retainedLanguageTags,
+   rejectedLanguageTags:specialistInternalHoldoutSelection.rejectedLanguageTags,
+   unchangedLanguageTags:specialistInternalHoldoutSelection.unchangedLanguageTags,
+   perLanguage:specialistInternalHoldoutSelection.perLanguage
   }));
  }
  const statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
@@ -3442,6 +3501,18 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralEpochSelectionSummary,
   specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics,
+  specialistInternalHoldoutSelection:specialistInternalHoldoutSelection?Object.freeze({
+   selectionKind:specialistInternalHoldoutSelection.selectionKind,
+   selectionScope:specialistInternalHoldoutSelection.selectionScope,
+   independentHoldoutUsedForSelection:specialistInternalHoldoutSelection.independentHoldoutUsedForSelection,
+   promotionEligible:specialistInternalHoldoutSelection.promotionEligible,
+   minimumHoldoutSources:specialistInternalHoldoutSelection.minimumHoldoutSources,
+   internalHoldoutSourceCount:specialistInternalHoldoutSelection.internalHoldoutSourceCount,
+   retainedLanguageTags:specialistInternalHoldoutSelection.retainedLanguageTags,
+   rejectedLanguageTags:specialistInternalHoldoutSelection.rejectedLanguageTags,
+   unchangedLanguageTags:specialistInternalHoldoutSelection.unchangedLanguageTags,
+   perLanguage:specialistInternalHoldoutSelection.perLanguage
+  }):null,
   specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:sourceRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
   totalRawSourceBytes:sourceRows.reduce((sum,row)=>sum+row.rawSourceBytes,0),
@@ -3655,6 +3726,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],
   specialistIndependentSourceDiagnosticsSummary:report.specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics:report.specialistIndependentSourceDiagnostics,
+  specialistInternalHoldoutSelection:report.specialistInternalHoldoutSelection,
   specialistTrainingDocumentsUsedThisCycle:report.specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:report.totalSampledCodePoints,
   profileSha256,
