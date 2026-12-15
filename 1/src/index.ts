@@ -1187,6 +1187,7 @@ export {
   analyzeLanguageSemanticContext,
   loadApprovedLanguageSemanticContextFromPackage,
   combineApprovedLanguageSemanticContextEntries,
+  selectApprovedLanguageSemanticContextEntriesForExactLocale,
   LANGUAGE_SEMANTIC_CONTEXT_SCHEMA_VERSION,
   LANGUAGE_SEMANTIC_CONTEXT_ENGINE_VERSION,
   MAX_LANGUAGE_SEMANTIC_CONTEXT_ENTRIES,
