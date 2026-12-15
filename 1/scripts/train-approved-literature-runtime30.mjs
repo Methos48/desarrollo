@@ -122,6 +122,70 @@ export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBud
 // source works and contiguous blocks. Complete-work holdouts remain disjoint.
 // This is still next-codepoint prediction, not semantic-comprehension certification.
 export const RUNTIME30_NEURAL_MAX_VOCABULARY=8192;
+export const RUNTIME30_NEURAL_VOCABULARY_EXPANSION_FOCUS_LANGUAGES=Object.freeze(["zh","ja","ko"]);
+/**
+ * Inspect only newly approved training-partition documents for code points
+ * absent from the accepted checkpoint vocabulary. A bounded trigger can request
+ * a neural-only rebuild while keeping the previous checkpoint as evaluation baseline.
+ * Holdout documents are deliberately not accepted by this function.
+ */
+export function inspectRuntime30NovelNeuralVocabulary({
+ existingVocabulary,
+ trainingDocuments,
+ maxVocabulary=RUNTIME30_NEURAL_MAX_VOCABULARY,
+ minimumNovelCodePointsPerFocusLanguage=8,
+ minimumNovelCodePointsTotal=32
+}={}) {
+ const invalid=message=>fail(message,"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID");
+ if(!Array.isArray(existingVocabulary)||existingVocabulary.some(token=>typeof token!=="string"||token.length===0)||
+    new Set(existingVocabulary).size!==existingVocabulary.length){
+  invalid("Neural vocabulary expansion requires a unique, non-empty checkpoint vocabulary.");
+ }
+ if(!Array.isArray(trainingDocuments)||
+    !Number.isSafeInteger(maxVocabulary)||maxVocabulary<existingVocabulary.length||maxVocabulary>RUNTIME30_NEURAL_MAX_VOCABULARY||
+    !Number.isSafeInteger(minimumNovelCodePointsPerFocusLanguage)||minimumNovelCodePointsPerFocusLanguage<1||
+    !Number.isSafeInteger(minimumNovelCodePointsTotal)||minimumNovelCodePointsTotal<1){
+  invalid("Neural vocabulary expansion audit has invalid training documents or bounded thresholds.");
+ }
+ const known=new Set(existingVocabulary.filter(token=>token!=="<unk>"));
+ const novelByLanguage=new Map(EXPECTED_LANGUAGES.map(tag=>[tag,new Set()]));
+ for(const document of trainingDocuments){
+  if(!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0||
+     !EXPECTED_LANGUAGES.includes(document.languageTag)||typeof document.text!=="string"||document.text.length===0){
+   invalid("Neural vocabulary expansion may inspect only identified, non-empty base-language training documents.");
+  }
+  for(const point of normalizeUnicodeCanonical(document.text)){
+   if(!known.has(point))novelByLanguage.get(document.languageTag).add(point);
+  }
+ }
+ const perLanguage=Object.freeze(EXPECTED_LANGUAGES.map(languageTag=>Object.freeze({
+  languageTag,
+  novelDistinctCodePoints:novelByLanguage.get(languageTag).size,
+  expansionFocus:RUNTIME30_NEURAL_VOCABULARY_EXPANSION_FOCUS_LANGUAGES.includes(languageTag)
+ })));
+ const totalNovelDistinctCodePoints=perLanguage.reduce((sum,row)=>sum+row.novelDistinctCodePoints,0);
+ const focusLanguageTags=perLanguage.filter(row=>
+  row.expansionFocus&&row.novelDistinctCodePoints>=minimumNovelCodePointsPerFocusLanguage
+ ).map(row=>row.languageTag);
+ const capacityAvailable=existingVocabulary.length<maxVocabulary;
+ const thresholdReached=totalNovelDistinctCodePoints>=minimumNovelCodePointsTotal||focusLanguageTags.length>0;
+ const required=capacityAvailable&&thresholdReached;
+ return Object.freeze({
+  required,
+  reason:!capacityAvailable?"vocabulary-capacity-already-full":
+   required?"new-training-source-inventory-requires-vocabulary-expansion":
+   "insufficient-novel-training-codepoints",
+  existingVocabularySize:existingVocabulary.length,
+  maxVocabulary,
+  remainingVocabularySlots:Math.max(0,maxVocabulary-existingVocabulary.length),
+  totalNovelDistinctCodePoints,
+  minimumNovelCodePointsTotal,
+  minimumNovelCodePointsPerFocusLanguage,
+  focusLanguageTags:Object.freeze(focusLanguageTags),
+  perLanguage
+ });
+}
+
 // This full-retrain cycle supersedes the old full-softmax pass: each target updates
 // its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
 const NEURAL_NEGATIVE_SAMPLES=256;
@@ -1613,6 +1677,31 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  }
  if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
  const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
+ // Detect new code points only in the approved training partition. This avoids
+ // using any holdout for model selection and upgrades a frozen checkpoint vocabulary
+ // when new high-deficiency CJK source material actually contributes new characters.
+ const neuralVocabularyExpansionAudit=baselineNeuralCheckpoint
+  ?inspectRuntime30NovelNeuralVocabulary({
+    existingVocabulary:baselineNeuralCheckpoint.vocabulary,
+    trainingDocuments:neuralTrainingDocuments.filter(document=>!baselineTrainedSourceIds.has(document.sourceId)),
+    maxVocabulary:RUNTIME30_NEURAL_MAX_VOCABULARY
+   })
+  :null;
+ const automaticNeuralVocabularyExpansionRebuild=neuralVocabularyExpansionAudit?.required===true;
+ if(automaticNeuralVocabularyExpansionRebuild){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-vocabulary-expansion-rebuild-required",
+   reason:neuralVocabularyExpansionAudit.reason,
+   trainingPartitionOnly:true,
+   holdoutUsedForSelection:false,
+   existingVocabularySize:neuralVocabularyExpansionAudit.existingVocabularySize,
+   maximumVocabulary:neuralVocabularyExpansionAudit.maxVocabulary,
+   remainingVocabularySlots:neuralVocabularyExpansionAudit.remainingVocabularySlots,
+   totalNovelDistinctCodePoints:neuralVocabularyExpansionAudit.totalNovelDistinctCodePoints,
+   focusLanguageTags:neuralVocabularyExpansionAudit.focusLanguageTags,
+   perLanguage:neuralVocabularyExpansionAudit.perLanguage.filter(row=>row.novelDistinctCodePoints>0)
+  }));
+ }
  // A legacy neural schema requires a fresh neural checkpoint, not a forced
  // rebuild of unrelated statistical and specialist engines. Keep the prior
  // bundle available so unchanged engines can be reused with exact provenance;
@@ -1622,7 +1711,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  );
  const forceFullRetrain=explicitForceFullRetrain;
  const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||
-  resolveRuntime30ForceNeuralRetrain()||neuralSchemaRequiresFullRebuild;
+  resolveRuntime30ForceNeuralRetrain()||neuralSchemaRequiresFullRebuild||
+  automaticNeuralVocabularyExpansionRebuild;
  if(neuralSchemaRequiresFullRebuild&&!explicitForceFullRetrain){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-legacy-schema-forced-neural-rebuild",
@@ -3799,6 +3889,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralNegativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
   neuralOutputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
   neuralVocabularyLimit:neuralVocabularyLimit,
+  neuralVocabularyExpansionAudit,
+  automaticNeuralVocabularyExpansionRebuild,
    neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
