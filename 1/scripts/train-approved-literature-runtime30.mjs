@@ -28,6 +28,7 @@ import {
 } from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "./runtime30-neural-adapter-selection.mjs";
+import { selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
  selectRuntime30SpecialistSingleSourceBaselineDocuments
@@ -1349,6 +1350,124 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   trainingSourceCount:sourceRows.length-independentHoldoutSelection.sourceCount,
   selection:independentHoldoutSelection.perLanguage
  }));
+ // Calibrate each incremental statistical-language update on withheld segments from
+ // newly acquired works only. These segments are disjoint from the old checkpoint
+ // provenance and candidate training text. Rejected source versions are removed
+ // consistently from all engines and from the shared checkpoint source ledger.
+ const statisticallyRejectedSourceVersions=new Set();
+ const statisticalUpdateSelection=[];
+ if(previousStatisticalProfile&&!options.forceFullRetrain&&!resolveRuntime30ForceFullRetrain()){
+  const baselineStatisticalSourceVersions=new Set(
+   (previousStatisticalProfile.languages??[]).flatMap(language=>language.sources??[])
+  );
+  const newSourceHoldoutSamples=new Map();
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const entries=holdoutSamples.get(languageBase)??[];
+   const selected=entries.filter(entry=>!baselineStatisticalSourceVersions.has(entry.sourceId));
+   if(selected.length>0){
+    const combined=selected.map(entry=>entry.text).join("\n");
+    const sample=takeRuntime30UnicodePrefix(combined,4000);
+    if(sample.length>0)newSourceHoldoutSamples.set(languageBase,sample);
+   }
+  }
+  const newDocumentsByLanguage=new Map();
+  for(const document of specialistTrainingDocuments){
+   if(baselineStatisticalSourceVersions.has(document.sourceId))continue;
+   const rows=newDocumentsByLanguage.get(document.languageTag)??[];
+   rows.push(document);
+   newDocumentsByLanguage.set(document.languageTag,rows);
+  }
+  let calibratedProfile=previousStatisticalProfile;
+  const manifestSeed=sha256("runtime30-statistical-incremental-calibration-v1");
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const documents=newDocumentsByLanguage.get(languageBase)??[];
+   if(documents.length===0)continue;
+   const sourceIds=[...new Set(documents.map(document=>document.sourceId))].sort();
+   if(!newSourceHoldoutSamples.has(languageBase)){
+    for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+    statisticalUpdateSelection.push(Object.freeze({
+     languageBase,sourceCount:sourceIds.length,accepted:false,
+     reason:"new-source-internal-holdout-unavailable",regressions:[]
+    }));
+    continue;
+   }
+   const deltaAccumulator=createCharacterNgramAccumulator();
+   for(const document of documents){
+    const separator=document.sourceId.indexOf("@");
+    const sourceId=separator>0?document.sourceId.slice(0,separator):document.sourceId;
+    const source=allowedSources.get(sourceId);
+    if(!source)fail("Statistical calibration document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+    forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+     addCharacterNgramRecord(deltaAccumulator,{
+      languageBase:source.languageBase,sourceLanguageCode:source.iso6393,
+      text:chunk,source:document.sourceId,license:source.workLicense
+     });
+    });
+   }
+   if(deltaAccumulator.totalRecords<1){
+    for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+    statisticalUpdateSelection.push(Object.freeze({
+     languageBase,sourceCount:sourceIds.length,accepted:false,
+     reason:"new-source-statistical-delta-empty",regressions:[]
+    }));
+    continue;
+   }
+   const deltaManifestSha256=sha256(manifestSeed+"\u0000"+languageBase+"\u0000"+sourceIds.join("\u0000"));
+   const deltaProfile=finalizeCharacterNgramModel(deltaAccumulator,{
+    alpha:calibratedProfile.smoothing.alpha,manifestSha256:deltaManifestSha256
+   });
+   const candidateProfile=mergeCharacterNgramModels(calibratedProfile,deltaProfile,{
+    manifestSha256:deltaManifestSha256
+   });
+   const baselineInternal=evaluateRuntime30StatisticalIndependentHoldout(
+    calibratedProfile,newSourceHoldoutSamples,[]
+   );
+   const candidateInternal=evaluateRuntime30StatisticalIndependentHoldout(
+    candidateProfile,newSourceHoldoutSamples,[]
+   );
+   const selection=selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+    baselineInternal,candidateInternal
+   );
+   if(selection.accepted)calibratedProfile=candidateProfile;
+   else for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+   statisticalUpdateSelection.push(Object.freeze({
+    languageBase,sourceCount:sourceIds.length,accepted:selection.accepted,
+    reason:selection.reason,improvedMetrics:selection.improvedMetrics,
+    regressions:selection.regressions
+   }));
+  }
+  if(statisticallyRejectedSourceVersions.size>0){
+   const retain=document=>!statisticallyRejectedSourceVersions.has(document.sourceId);
+   neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retain));
+   specialistTrainingDocuments.splice(0,specialistTrainingDocuments.length,...specialistTrainingDocuments.filter(retain));
+   neuralHoldoutDocuments.splice(0,neuralHoldoutDocuments.length,...neuralHoldoutDocuments.filter(retain));
+   variantSpecialistTrainingDocuments.splice(0,variantSpecialistTrainingDocuments.length,...variantSpecialistTrainingDocuments.filter(retain));
+   variantNeuralTrainingDocuments.splice(0,variantNeuralTrainingDocuments.length,...variantNeuralTrainingDocuments.filter(retain));
+   variantNeuralHoldoutDocuments.splice(0,variantNeuralHoldoutDocuments.length,...variantNeuralHoldoutDocuments.filter(retain));
+   for(const row of sourceRows){
+    if(statisticallyRejectedSourceVersions.has(createRuntime30TrainingSourceVersionId(row))){
+     row.trainingCodePoints=0;
+     row.statisticalUpdateSelection="rejected-internal-holdout-regression-or-unavailable";
+    }
+   }
+   for(const [languageBase,entries] of holdoutSamples){
+    const retained=entries.filter(entry=>!statisticallyRejectedSourceVersions.has(entry.sourceId));
+    if(retained.length===0)holdoutSamples.delete(languageBase);
+    else holdoutSamples.set(languageBase,retained);
+   }
+  }
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-incremental-source-selection",
+   calibrationKind:"new-source-within-work-holdout",
+   baselineCheckpointUsed:true,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languageUpdatesConsidered:statisticalUpdateSelection.length,
+   retainedLanguageTags:statisticalUpdateSelection.filter(item=>item.accepted).map(item=>item.languageBase),
+   rejectedLanguageTags:statisticalUpdateSelection.filter(item=>!item.accepted).map(item=>item.languageBase),
+   rejectedSourceVersionCount:statisticallyRejectedSourceVersions.size,
+   selections:Object.freeze(statisticalUpdateSelection)
+  }));
+ }
  const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
  const trainingSourcesPerLanguage=countRuntime30TrainingSourcesPerLanguage(trainingSourceRows,EXPECTED_LANGUAGES);
  const trainingSourceDiversityCount=Object.values(trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0);

@@ -1948,3 +1948,67 @@ test("pre/post holdout comparison rejects duplicate, missing and invalid metric 
  ),/duplicate|missing|non-numeric/);
  assert.throws(()=>compareRuntime30PerLanguageMetrics([],[],"score","sideways"),/valid direction/);
 });
+
+const { selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression } =
+  await import("../scripts/runtime30-statistical-adapter-selection.mjs");
+
+test("statistical incremental update selection retains only internal-holdout improvements without regressions", () => {
+  const baseline = { perLanguage: [
+    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.4,
+      expectedLanguageScore: -5, expectedLanguageScoreGap: 0.3 },
+    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
+      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
+  ] };
+  const candidate = { perLanguage: [
+    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.42,
+      expectedLanguageScore: -4.9, expectedLanguageScoreGap: 0.32 },
+    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
+      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
+  ] };
+  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
+  assert.equal(selected.accepted, true);
+  assert.equal(selected.reason, "internal-holdout-improved-without-regression");
+  assert.equal(selected.regressions.length, 0);
+  assert.ok(selected.improvedMetrics > 0);
+});
+
+test("statistical incremental update selection rejects score regressions even when Top-1 is unchanged", () => {
+  const baseline = { perLanguage: [
+    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.4,
+      expectedLanguageScore: -5, expectedLanguageScoreGap: 0.3 },
+    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
+      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
+  ] };
+  const candidate = { perLanguage: [
+    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.35,
+      expectedLanguageScore: -5.1, expectedLanguageScoreGap: 0.25 },
+    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
+      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
+  ] };
+  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
+  assert.equal(selected.accepted, false);
+  assert.equal(selected.reason, "internal-holdout-regression");
+  assert.ok(selected.regressions.length >= 1);
+});
+
+test("statistical incremental update selection rejects a flat candidate instead of counting parameter changes as learning", () => {
+  const rows = [{ languageBase: "en", correctTop1: true, correctTop3: true,
+    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 }];
+  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+    { perLanguage: rows }, { perLanguage: rows.map(row => ({ ...row })) });
+  assert.equal(selected.accepted, false);
+  assert.equal(selected.reason, "no-measurable-internal-holdout-improvement");
+});
+
+test("statistical incremental update selection rejects mismatched or malformed holdout comparisons", () => {
+  const row = { languageBase: "en", correctTop1: true, correctTop3: true,
+    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 };
+  assert.throws(
+    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+      { perLanguage: [row] }, { perLanguage: [{ ...row, languageBase: "es" }] }),
+    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
+  assert.throws(
+    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+      { perLanguage: [row] }, { perLanguage: [{ ...row, expectedLanguageScore: NaN }] }),
+    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
+});
