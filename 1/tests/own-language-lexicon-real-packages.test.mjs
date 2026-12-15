@@ -13,12 +13,40 @@ const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru","ro"]);
 const RUNTIME30_SAMPLES=Object.freeze({
- bn:"বাড়ি নদী আলো",hi:"घर नदी रोशनी",ta:"வீடு ஆறு ஒளி",th:"บ้าน แม่น้ำ แสง",ur:"گھر دریا روشنی",ar:"مسكن نهر ضوء",fa:"خانه رودخانه نور",
- id:"tempat tinggal air pohon sungai buku",vi:"nơi ở nước cây sông sách",nl:"thuis water boom rivier boek",pl:"miejsce zamieszkania woda drzewo rzeka książka",ru:"жилище вода дерево река книга",ro:"cămin apă copac râu carte"
+ en:"house water tree river book",
+ zh:"家 水 树 河流 书",
+ es:"casa agua árbol río libro",
+ fr:"maison eau arbre rivière livre",
+ de:"Haus Wasser Baum Fluss Buch",
+ ru:"дом вода дерево река книга",
+ ja:"いえ みず 木 川 本",
+ pt:"casa água árvore rio livro",
+ it:"casa acqua albero fiume libro",
+ ar:"منزل ماء شجرة نهر كتاب",
+ ko:"집 물 나무 강 책",
+ nl:"huis water boom rivier boek",
+ hi:"घर पानी पेड़ नदी किताब",
+ bn:"বাড়ি পানি গাছ নদী বই",
+ ur:"گھر پانی درخت دریا کتاب",
+ tr:"ev su ağaç nehir kitap",
+ pl:"dom woda drzewo rzeka książka",
+ sv:"hem vatten träd flod bok",
+ fa:"خانه آب درخت رودخانه کتاب",
+ id:"rumah air pohon sungai buku",
+ vi:"nhà nước cây sông sách",
+ el:"σπίτι νερό δέντρο ποτάμι βιβλίο",
+ he:"בית מים עץ נהר ספר",
+ uk:"дім вода дерево річка книга",
+ ro:"casă apă copac râu carte",
+ cs:"dům voda strom řeka kniha",
+ th:"บ้าน น้ำ ต้นไม้ แม่น้ำ หนังสือ",
+ da:"hjem vand træ flod bog",
+ no:"hjem vann tre elv bok",
+ ta:"வீடு நீர் மரம் ஆறு புத்தகம்"
 });
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
+test("valida los 30 paquetes, carga trece léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
@@ -75,7 +103,8 @@ test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene b
    lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:AI_REVIEWED_LANGUAGES.has(item.baseLanguage)?runtimeAssets:[]}]
   });
   assert.ok(runtimeResult.document,"runtime document "+item.baseLanguage);
-  assert.equal(runtimeResult.document.source.reconstructionExact,true,"exact reconstruction "+item.baseLanguage);
+  assert.equal(runtimeResult.document.source?.reconstructionExact,true,
+   "exact reconstruction "+item.baseLanguage+" "+JSON.stringify(runtimeResult.document.error??runtimeResult.document));
   assert.equal(runtimeResult.lexiconCoverage.declaredVariantCount,1,"declared locale "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.suppliedPackageCount,1,"supplied package "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.languageTag,item.baseLanguage,"exact locale isolation "+item.baseLanguage);
