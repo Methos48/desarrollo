@@ -70,6 +70,28 @@ const base = () => {
   };
 };
 
+
+test("renders diagnostic corpus quality without treating editorial warnings as authorization failures",()=>{
+  const result=base();
+  result.sourceRegistryQualityDiagnostics={
+    sourceCount:106,wordCountMetadataSourceCount:75,missingWordCountMetadataSourceCount:31,
+    below500WordCount:11,below1500WordCount:15,
+    qualityMarkerCounts:{
+      unspecified:62,
+      "manifest-length-candidate":11,
+      "machine-ocr-two-engine-97-percent-unproofread":1,
+      "mixed-hanja-hangul-source-review-required":1
+    },
+    thresholdsAreDiagnosticOnly:true,changesAuthorization:false
+  };
+  const markdown=renderRuntime30TrainingSummary(result);
+  assert.match(markdown,/Calidad editorial y trazabilidad del corpus/u);
+  assert.match(markdown,/Obras MCM autorizadas: 106; con recuento de palabras: 75; sin recuento: 31/u);
+  assert.match(markdown,/Obras por debajo de 500 palabras: 11; por debajo de 1\.500: 15/u);
+  assert.match(markdown,/machine-ocr-two-engine-97-percent-unproofread=1/u);
+  assert.match(markdown,/no implican revisión humana o calidad Gold/u);
+});
+
 test("renders 30 language rows and distinguishes available training data from neural delta",()=>{
   const result=base();
   const markdown=renderRuntime30TrainingSummary(result);
