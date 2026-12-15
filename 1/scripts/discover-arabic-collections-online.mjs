@@ -155,7 +155,8 @@ function normalizeAcoSearchRecord(collection, document, expectedPartnerCode) {
   if (!document || document.bundle !== "dlts_book") return null;
   const collectionCodes = Array.isArray(document.sm_collection_code)
     ? document.sm_collection_code : [];
-  if (!collectionCodes.includes("aco")) return null;
+  const languageCode = firstSearchField(document.sm_language_code);
+  if (!collectionCodes.includes("aco") || languageCode !== "ara") return null;
   const partnerCode = firstSearchField(document.sm_collection_partner_code) ??
     firstSearchField(document.zm_partner?.map(partner => partner?.code));
   const partnerName = firstSearchField(document.sm_collection_partner_label) ??
@@ -187,7 +188,8 @@ function normalizeAcoSearchRecord(collection, document, expectedPartnerCode) {
     partners: [{ code: partnerCode, name: partnerName }],
     uri: API_ORIGIN + "/viewer/api/v1/collections/aco:" + partnerCode,
   };
-  return normalizeAcoBookCandidate(partnerCollection, item);
+  const candidate = normalizeAcoBookCandidate(partnerCollection, item);
+  return candidate ? Object.freeze({ ...candidate, sourceLanguageCode: languageCode }) : null;
 }
 
 async function fetchJson(fetchImpl, url, label, options = {}) {
@@ -327,7 +329,7 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
   let searchReportedBookCount = 0;
   const searchAudits = [];
   if (apiItemCount === 0) {
-    for (const collection of collections) {
+    for (const [collectionIndex, collection] of collections.entries()) {
       if (candidates.length >= maxItems) {
         truncated = true;
         break;
@@ -337,15 +339,17 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
       if (typeof partnerCode !== "string" || !/^[a-z0-9-]+$/u.test(partnerCode)) {
         fail("La colección ACO no contiene un código de socio válido para búsqueda Solr.", "ACO_SEARCH_PARTNER_INVALID");
       }
+      const partnerDocBudget = Math.floor(maxItems / collections.length) +
+        (collectionIndex < maxItems % collections.length ? 1 : 0);
       let expectedTotal = null;
       let pageCount = 0;
       let scanned = 0;
       for (let start = 0; ; start += pageSize) {
-        if (candidates.length >= maxItems) {
+        if (scanned >= partnerDocBudget || candidates.length >= maxItems) {
           truncated = true;
           break;
         }
-        const rows = Math.min(pageSize, maxItems - candidates.length);
+        const rows = Math.min(pageSize, partnerDocBudget - scanned);
         const url = buildAcoSearchPageUrl(partnerCode, rows, start);
         const payload = await fetchJson(fetchImpl, url, "ACO Solr search " + partnerCode + " page " + start);
         const response = payload?.response ?? payload;
@@ -386,8 +390,8 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
           candidates.push(candidate);
         }
         if (start + response.docs.length >= expectedTotal) break;
-        if (candidates.length >= maxItems) {
-          truncated = true;
+        if (scanned >= partnerDocBudget) {
+          if (scanned < expectedTotal) truncated = true;
           break;
         }
       }

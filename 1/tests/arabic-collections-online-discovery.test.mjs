@@ -159,6 +159,47 @@ test("rejects unstable page totals instead of silently treating a partial catalo
   );
 });
 
+
+test("Solr discovery validates Arabic language at record level and spreads the bounded sample across partners", async () => {
+  const aub = {
+    title:"Arabic Collections Online",code:"aco",
+    partners:[{name:"American University of Beirut",code:"aub"}],
+    uri:"https://sites.dlib.nyu.edu/viewer/api/v1/collections/aco:aub",
+  };
+  const nyuBook = id => ({
+    bundle:"dlts_book",ss_book_identifier:"nyu_aco"+id,ss_title_long:"Arabic NYU "+id,
+    sm_collection_code:["aco"],sm_collection_partner_code:["nyu"],
+    sm_collection_partner_label:["New York University Libraries"],sm_language_code:["ara"],
+    ss_manifest:"https://sites.dlib.nyu.edu/viewer/api/presentation/books/nyu_aco"+id+"/manifest.json",
+  });
+  const aubBook = id => ({
+    bundle:"dlts_book",ss_book_identifier:"aub_aco"+id,ss_title_long:"Arabic AUB "+id,
+    sm_collection_code:["aco"],sm_collection_partner_code:["aub"],
+    sm_collection_partner_label:["American University of Beirut"],sm_language_code:["ara"],
+    ss_manifest:"https://sites.dlib.nyu.edu/viewer/api/presentation/books/aub_aco"+id+"/manifest.json",
+  });
+  const fetchImpl = mockFetch([
+    response([collection,aub],0,2),
+    response([],0,0),
+    response([],0,0),
+    {numFound:10,start:0,docs:[nyuBook("000511"),{...nyuBook("000512"),sm_language_code:["fra"]}]},
+    {numFound:10,start:0,docs:[aubBook("000611"),aubBook("000612")]},
+  ]);
+  const result = await discoverArabicCollectionsOnline({
+    pageSize:25,maxItems:4,capturedAtUtc:"2026-12-15T00:00:00.000Z",
+  },{fetchImpl});
+  assert.equal(result.candidateCount,3);
+  assert.equal(result.searchAudits.length,2);
+  assert.deepEqual(result.searchAudits.map(item=>item.partnerCode),["nyu","aub"]);
+  assert.deepEqual(result.candidates.map(item=>item.sourceLanguageCode),["ara","ara","ara"]);
+  assert.deepEqual(result.candidates.map(item=>item.provider),[
+    "American University of Beirut","American University of Beirut","New York University Libraries"
+  ]);
+  assert.equal(result.candidates.some(item=>item.title==="Arabic NYU 000512"),false);
+  assert.equal(result.acquisitionPerformed,false);
+  assert.equal(result.trainingPerformed,false);
+});
+
 test("rejects an empty collection and empty Solr search result rather than producing a false success", async () => {
   const fetchImpl = mockFetch([
     response([collection], 0, 1),
