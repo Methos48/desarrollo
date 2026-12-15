@@ -3498,6 +3498,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   newlyTrainedSourceIds.add(sourceId);
  }
  if(engineTrainingExecuted.specialist)for(const sourceId of specialistTrainingSourceIdsThisCycle)newlyTrainedSourceIds.add(sourceId);
+ const worksTrained=new Set(trainingSourceRows.map(row=>row.sourceId)).size;
  const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
  const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
   ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
@@ -3651,7 +3652,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   worksAcquiredAndValidated:sourceRows.length,
   trainingSourceCount:trainingSourceRows.length,
   trainingSourceDiversityCount,
-  worksTrained:worksTrainedThisCycle,
+  worksTrained,
   worksTrainedThisCycle,
   sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
   trainingSourcesPerLanguage,
