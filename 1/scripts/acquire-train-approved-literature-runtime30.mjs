@@ -535,24 +535,31 @@ export function resolveRuntime30SourceVersion(source,rawSha256){
 }
 function nameTokens(value){return String(value).normalize("NFC").toLocaleLowerCase("und").match(/[\p{L}\p{M}\p{N}]+/gu)??[];}
 export function authorIdentityMatches(pageText,expectedAuthor){
- const observed=nameTokens(pageText),expected=nameTokens(expectedAuthor),used=new Set();
- if(expected.length===0)return false;
- // Match complete tokens before initials, and accept an initial on either
- // side: Gutenberg text headers often abbreviate a full allowlist name
- // (for example, "I. L. Caragiale" vs "Ion Luca Caragiale").
- // Every observed token is consumed at most once, so repeated initials
- // cannot be satisfied by reusing one name token.
- const ordered=[...expected].sort((left,right)=>right.length-left.length);
- for(const token of ordered){
-  const match=observed.findIndex((candidate,index)=>!used.has(index)&&(
-   candidate===token||
-   (token.length===1&&candidate.startsWith(token))||
-   (candidate.length===1&&token.startsWith(candidate))
-  ));
-  if(match<0)return false;
-  used.add(match);
- }
- return true;
+ const observed=nameTokens(pageText);
+ if(observed.length===0)return false;
+ // Parentheses in bibliographic identities may contain aliases or life dates,
+ // not additional mandatory name tokens. Require every token in one complete
+ // identity form: the primary name, the parenthetical alias, or the full form.
+ const expectedVariants=[
+  nameTokens(expectedAuthor),
+  nameTokens(String(expectedAuthor).replace(/\\([^()]*\\)/gu," ")),
+  nameTokens(String(expectedAuthor).replace(/\\(([^()]*)\\)/gu," $1 "))
+ ].filter(tokens=>tokens.length>0);
+ const matchesIdentity=expected=>{
+  const used=new Set();
+  const ordered=[...expected].sort((left,right)=>right.length-left.length);
+  for(const token of ordered){
+   const match=observed.findIndex((candidate,index)=>!used.has(index)&&(
+    candidate===token||
+    (token.length===1&&candidate.startsWith(token))||
+    (candidate.length===1&&token.startsWith(candidate))
+   ));
+   if(match<0)return false;
+   used.add(match);
+  }
+  return true;
+ };
+ return expectedVariants.some(matchesIdentity);
 }
 export function parseOptions(args){
  const values=new Map();
