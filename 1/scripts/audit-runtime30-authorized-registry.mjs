@@ -168,6 +168,59 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (registry.sources.length === 0) errors.push("Allowlist is empty.");
   const languagesBelowFourSources = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] > 0 && perLanguage[code] < 4);
   if (languagesBelowFourSources.length) warnings.push("Low registered-source count (<4; not a quality score) for: " + languagesBelowFourSources.map(code => code + "=" + perLanguage[code]).join(", ") + ". Prioritize independently licensed corpus acquisition for these languages.");
+  // MCM source-quality diagnostics are descriptive only: they do not revoke
+  // owner authorization or silently discard a work. Keep rights eligibility
+  // separate from editorial fitness and expose the exact affected source IDs.
+  const mcmSources = registry.sources.filter(source =>
+    source?.sourceType === "cc0-repository-file" &&
+    source?.sourceRepo === "tideswellgroup/multilingual-classics-markdown"
+  );
+  const mcmWordCountSources = mcmSources.filter(source => Number.isSafeInteger(source.manifestWordCount) && source.manifestWordCount >= 0);
+  const mcmVeryShortSources = mcmWordCountSources.filter(source => source.manifestWordCount < 500);
+  const mcmShortSources = mcmWordCountSources.filter(source => source.manifestWordCount < 1500);
+  const mcmQualityMarkerCounts = Object.create(null);
+  const mcmQualityMarkers = [];
+  for (const source of mcmSources) {
+    const marker = present(source.textQuality) ? source.textQuality : "missing";
+    mcmQualityMarkerCounts[marker] = (mcmQualityMarkerCounts[marker] ?? 0) + 1;
+    if (marker !== "unspecified" && marker !== "missing") {
+      mcmQualityMarkers.push(Object.freeze({
+        sourceId: source.sourceId,
+        languageBase: source.languageBase,
+        manifestWordCount: Number.isSafeInteger(source.manifestWordCount) ? source.manifestWordCount : null,
+        textQuality: marker,
+      }));
+    }
+  }
+  const mcmQualityDiagnostics = Object.freeze({
+    sourceCount: mcmSources.length,
+    wordCountMetadataSourceCount: mcmWordCountSources.length,
+    missingWordCountMetadataSourceCount: mcmSources.length - mcmWordCountSources.length,
+    below500WordCount: mcmVeryShortSources.length,
+    below1500WordCount: mcmShortSources.length,
+    qualityMarkerCounts: Object.freeze({ ...mcmQualityMarkerCounts }),
+    explicitlyMarkedSources: Object.freeze(mcmQualityMarkers),
+    below500WordSources: Object.freeze(mcmVeryShortSources.map(source => Object.freeze({
+      sourceId: source.sourceId, languageBase: source.languageBase, manifestWordCount: source.manifestWordCount,
+    }))),
+    below1500WordSources: Object.freeze(mcmShortSources.map(source => Object.freeze({
+      sourceId: source.sourceId, languageBase: source.languageBase, manifestWordCount: source.manifestWordCount,
+    }))),
+    thresholdsAreDiagnosticOnly: true,
+    changesAuthorization: false,
+  });
+  if (mcmQualityMarkers.length) {
+    warnings.push("MCM per-work editorial quality markers require separate review before treating all authorized texts as equally clean: " +
+      mcmQualityMarkers.map(source => source.sourceId + "=" + source.textQuality).join(", ") + ".");
+  }
+  if (mcmVeryShortSources.length || mcmShortSources.length) {
+    warnings.push("MCM manifest word-count diagnostics: " + mcmVeryShortSources.length + " works below 500 words and " +
+      mcmShortSources.length + " below 1,500 words; thresholds are descriptive only and do not revoke authorization.");
+  }
+  if (mcmSources.length !== mcmWordCountSources.length) {
+    warnings.push("MCM word-count metadata is incomplete for " + (mcmSources.length - mcmWordCountSources.length) +
+      " authorized works; missing counts are not interpreted as zero.");
+  }
   const sourceCount = registry.sources.length;
   const languageCount = RUNTIME30_BASE_LANGUAGES.length - missingLanguages.length;
   return Object.freeze({
@@ -178,6 +231,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
     languageCount,
     missingLanguages:Object.freeze(missingLanguages),
     languagesBelowFourSources:Object.freeze(languagesBelowFourSources),
+    mcmQualityDiagnostics,
     perLanguage:Object.freeze(perLanguage),
   });
 }
