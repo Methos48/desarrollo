@@ -122,10 +122,12 @@ test("rejects item records that do not belong to ACO or point to non-ACO endpoin
     response([collection], 0, 1),
     response([badBook], 0, 1),
   ]);
-  const result = await discoverArabicCollectionsOnline({
-    capturedAtUtc: "2026-12-15T00:00:00.000Z",
-  }, { fetchImpl });
-  assert.equal(result.candidateCount, 0);
+  await assert.rejects(
+    () => discoverArabicCollectionsOnline({
+      capturedAtUtc: "2026-12-15T00:00:00.000Z",
+    }, { fetchImpl }),
+    { code: "ACO_NO_BOOKS_RETURNED" },
+  );
 });
 
 test("parses conservative size limits and keeps candidate inventory outside Git", () => {
