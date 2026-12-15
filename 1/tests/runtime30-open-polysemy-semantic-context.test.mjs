@@ -94,7 +94,7 @@ test("loads the 30 verified semantic packages into the live three-engine special
  assert.equal(completeSet.status,"loaded");
  assert.equal(completeSet.languageCount,30);
  assert.equal(completeSet.entryCount,60);
- const incompleteSet=await loadRuntime30ApprovedSemanticContextPackages(packages.slice(1));
+ const incompleteSet=await loadRuntime30ApprovedSemanticContextPackages(packages.filter(item=>item.languageTag!=="ar"));
  assert.equal(incompleteSet.status,"unavailable");
  assert.deepEqual(incompleteSet.missingLanguages,["ar"]);
  const duplicateSet=await loadRuntime30ApprovedSemanticContextPackages([...packages,packages[0]]);
