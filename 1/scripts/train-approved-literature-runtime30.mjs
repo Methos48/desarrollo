@@ -164,124 +164,55 @@ const sha256=value=>createHash("sha256").update(value).digest("hex");
 export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrainedSourceVersions=new Set(),previouslyTrainedContentHashes=new Set()){
  if(!Array.isArray(sources)||sources.length===0||
     (!(previouslyTrainedSourceVersions instanceof Set)&&!Array.isArray(previouslyTrainedSourceVersions))||
-    (!(previouslyTrainedContentHashes instanceof Set)&&!Array.isArray(previouslyTrainedContentHashes))){
-  fail("Independent holdout selection requires acquired source metadata and an optional set of previous source versions.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
- }
- const previousValues=[...previouslyTrainedSourceVersions];
- if(previousValues.some(value=>typeof value!=="string"||value.trim().length===0))
-  fail("Previous training source versions must be non-empty strings.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
- const previouslyTrainedSourceIds=new Set(previousValues.map(value=>value.split("@",1)[0]));
- const previousContentValues=[...previouslyTrainedContentHashes];
- if(previousContentValues.some(value=>typeof value!=="string"||!/^[a-f0-9]{64}$/iu.test(value)))
-  fail("Previous training content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
- const previouslyTrainedContentSha256=new Set(previousContentValues.map(value=>value.toLowerCase()));
- const baselineAvailable=previouslyTrainedSourceIds.size>0||previouslyTrainedContentSha256.size>0;
- // A complete-work holdout must be an identifiable literary/document work.
- // Sentence collectors and parallel sentence TSVs remain valid CC0 training or
- // auxiliary-domain material, but cannot stand in for an independent whole work.
- // Unknown future source types fail closed until their evaluation scope is reviewed.
- const WHOLE_WORK_SOURCE_TYPES=new Set([
-  "cc0-repository-file",
-  "project-gutenberg",
-  "commons-public-domain-scan",
-  "soranoha-public-domain-plaintext"
- ]);
- const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
- const seen=new Set();
+    (!(previouslyTrainedContentHashes instanceof Set)&&!Array.isArray(previouslyTrainedContentHashes)))
+  fail("Independent holdout selection requires acquired source metadata and optional prior source versions.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const prior=[...previouslyTrainedSourceVersions];
+ if(prior.some(x=>typeof x!=="string"||!x.trim()))fail("Prior source versions must be non-empty strings.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const priorIds=new Set(prior.map(x=>x.split("@",1)[0]));
+ const priorHashes=[...previouslyTrainedContentHashes];
+ if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
+ const baseline=priorIds.size>0||priorContent.size>0;
+ const workTypes=new Set(["cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
+ const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
  for(const source of sources){
-  if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||
-     !EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId)){
-   fail("Independent holdout selection received duplicate, missing or unsupported source metadata.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
-  }
-  if(source.normalizedTextSha256!==undefined&&
-     (typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256))){
-   fail("Independent holdout source content hashes must be valid SHA-256 digests when provided.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
-  }
-  seen.add(source.sourceId);
-  grouped.get(source.languageBase).push(source);
+  if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||!EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId))fail("Holdout source metadata is invalid.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  if(source.normalizedTextSha256!==undefined&&(typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)))fail("Holdout source content hash is invalid.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  seen.add(source.sourceId);grouped.get(source.languageBase).push(source);
  }
- const selected=[],perLanguage=[],missingLanguages=[];
+ const selected=[],perLanguage=[],missing=[];
  for(const languageBase of EXPECTED_LANGUAGES){
-  const acquiredCandidates=grouped.get(languageBase)??[];
-  if(acquiredCandidates.length===0)
-   fail("Independent holdout selection has no acquired source for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
-  const auxiliaryDomainSourceCount=acquiredCandidates.length-
-   acquiredCandidates.filter(source=>WHOLE_WORK_SOURCE_TYPES.has(source.sourceType)).length;
-  const candidates=acquiredCandidates.filter(source=>WHOLE_WORK_SOURCE_TYPES.has(source.sourceType));
-  if(candidates.length===0){
-   missingLanguages.push(languageBase);
-   perLanguage.push(Object.freeze({
-    languageBase,availableSourceCount:0,auxiliaryDomainSourceCount,holdoutSourceId:null,
-    trainingSourceCount:0,independentHoldoutAvailable:false,
-    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null
-   }));
-   continue;
-  }
-  const isBaseLocaleSource=source=>{
-   const locale=source.locale??source.expectedLanguage??source.languageBase;
-   const resolved=resolveLanguageTag(locale);
-   return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;
-  };
-  const baselineUntrainedCandidates=baselineAvailable
-   ?candidates.filter(source=>{
-     if(previouslyTrainedSourceIds.has(source.sourceId))return false;
-     // When the baseline carries content hashes, a candidate without a valid
-     // normalized-text hash cannot be proven disjoint from trained content.
-     // Fail closed: never promote an unverifiable work into the independent holdout.
-     if(previouslyTrainedContentSha256.size>0&&
-        (typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)))return false;
-     return !(typeof source.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(source.normalizedTextSha256.toLowerCase()));
-    })
-   :candidates;
-  // A baseline-backed evaluation must never fall back to a work already used
-  // for training. If every eligible work is contaminated, report unavailable.
-  if(baselineAvailable&&baselineUntrainedCandidates.length===0){
-   missingLanguages.push(languageBase);
-   perLanguage.push(Object.freeze({
-    languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId:null,
-    trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
-    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true
-   }));
-   continue;
-  }
-  const baselineUntrainedBaseLocale=baselineUntrainedCandidates.filter(isBaseLocaleSource);
-  // Prefer unseen base-locale works; otherwise use any unseen complete work.
-  const pool=baselineUntrainedBaseLocale.length>0?baselineUntrainedBaseLocale:baselineUntrainedCandidates;
-  if(candidates.length<2||pool.length===0){
-   missingLanguages.push(languageBase);
-   perLanguage.push(Object.freeze({
-    languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId:null,
-    trainingSourceCount:candidates.length,independentHoldoutAvailable:false,
-    baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null
-   }));
-   continue;
-  }
-  const ranked=pool.map(source=>({sourceId:source.sourceId,rank:sha256(languageBase+":"+source.sourceId)}))
-   .sort((left,right)=>left.rank.localeCompare(right.rank)||left.sourceId.localeCompare(right.sourceId));
-  const holdoutSourceId=ranked[0]?.sourceId;
-  if(!holdoutSourceId)fail("Independent holdout selection could not choose a complete work for "+languageBase+".","INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
-  const selectedSource=candidates.find(source=>source.sourceId===holdoutSourceId);
-  const holdoutSourcePreviouslyTrained=baselineAvailable
-   ?previouslyTrainedSourceIds.has(holdoutSourceId)||
-    (typeof selectedSource?.normalizedTextSha256==="string"&&previouslyTrainedContentSha256.has(selectedSource.normalizedTextSha256.toLowerCase()))
-   :null;
-  selected.push(holdoutSourceId);
-  perLanguage.push(Object.freeze({
-   languageBase,availableSourceCount:candidates.length,auxiliaryDomainSourceCount,holdoutSourceId,
-   trainingSourceCount:candidates.length-1,independentHoldoutAvailable:true,
-   baselineIndependentHoldoutAvailable:baselineAvailable?baselineUntrainedCandidates.length>0:null,
-   holdoutSourcePreviouslyTrained
-  }));
+  const acquired=grouped.get(languageBase)??[];
+  if(!acquired.length)fail("No acquired source for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const works=acquired.filter(x=>workTypes.has(x.sourceType)),aux=acquired.filter(x=>auxTypes.has(x.sourceType));
+  const eligible=[...works,...aux],unsupported=acquired.length-eligible.length;
+  const isBase=x=>{const locale=x.locale??x.expectedLanguage??x.languageBase,resolved=resolveLanguageTag(locale);return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;};
+  const unseen=baseline?eligible.filter(x=>{
+   if(priorIds.has(x.sourceId))return false;
+   if(priorContent.size&&(typeof x.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(x.normalizedTextSha256)))return false;
+   return !(typeof x.normalizedTextSha256==="string"&&priorContent.has(x.normalizedTextSha256.toLowerCase()));
+  }):eligible;
+  const baseWork=unseen.filter(x=>workTypes.has(x.sourceType)&&isBase(x));
+  const baseAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&isBase(x));
+  const regionalWork=unseen.filter(x=>workTypes.has(x.sourceType)&&!isBase(x));
+  const regionalAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x));
+  const countLocale=(arr,source)=>arr.filter(x=>(x.locale??x.expectedLanguage??x.languageBase)===(source.locale??source.expectedLanguage??source.languageBase)).length;
+  let pool=baseWork,kind="whole-work";
+  if(!pool.length){pool=baseAux;kind="auxiliary-sentence-domain";}
+  if(!pool.length){pool=regionalWork.filter(x=>countLocale(regionalWork,x)>=2);kind="whole-work";}
+  if(!pool.length){pool=regionalAux.filter(x=>countLocale(regionalAux,x)>=2);kind="auxiliary-sentence-domain";}
+  const row={languageBase,availableSourceCount:eligible.length,wholeWorkSourceCount:works.length,auxiliaryDomainSourceCount:aux.length,unsupportedSourceTypeCount:unsupported};
+  if(baseline&&!unseen.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true}));continue;}
+  if(eligible.length<2||!pool.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null}));continue;}
+  const chosen=pool.map(source=>({source,rank:sha256(languageBase+":"+source.sourceId)})).sort((a,b)=>a.rank.localeCompare(b.rank)||a.source.sourceId.localeCompare(b.source.sourceId))[0]?.source;
+  if(!chosen)fail("Could not select holdout for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const wasTrained=baseline?priorIds.has(chosen.sourceId)||(typeof chosen.normalizedTextSha256==="string"&&priorContent.has(chosen.normalizedTextSha256.toLowerCase())):null;
+  selected.push(chosen.sourceId);
+  perLanguage.push(Object.freeze({...row,holdoutSourceId:chosen.sourceId,holdoutSourceType:chosen.sourceType,holdoutKind:kind,trainingSourceCount:eligible.length-1,independentHoldoutAvailable:true,baselineIndependentHoldoutAvailable:baseline?unseen.length>0:null,holdoutSourcePreviouslyTrained:wasTrained}));
  }
- const sourceIds=selected.sort();
- return Object.freeze({
-  sourceIds:Object.freeze(sourceIds),
-  sourceCount:sourceIds.length,
-  languagesEvaluated:sourceIds.length,
-  missingLanguages:Object.freeze(missingLanguages.sort()),
-  completeLanguageCoverage:missingLanguages.length===0,
-  perLanguage:Object.freeze(perLanguage)
- });
+ const sourceIds=selected.sort(),wholeWorkLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="whole-work").length,auxiliaryDomainLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="auxiliary-sentence-domain").length;
+ return Object.freeze({sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 /**
@@ -692,6 +623,8 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
   const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
   perLanguage.push(Object.freeze({
    languageBase,sourceId:source?.sourceId??null,
+   holdoutKind:source?.holdoutKind??null,
+   sourceType:source?.independentHoldoutSourceType??source?.sourceType??null,
    codePoints:countUnicodeCodePoints(sample),
    predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
    rankOfExpectedLanguage,top1Score:Number(top.score.toFixed(8)),
@@ -704,11 +637,14 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
  const evaluated=perLanguage.length;
  return Object.freeze({
   status:missingLanguages.length===0?"complete":"partial",
-  scope:"independent-allowlisted-source-works-excluded-from-all-training-engines",
-  method:"one-deterministically-selected-complete-work-per-base-language-after-successful-acquisition",
+  scope:"independent-allowlisted-sources-excluded-from-all-training-engines",
+  method:"prefer exact-base whole works, then exact-base auxiliary sentence-domain sources, then regional works with a same-locale training partner",
   recordsEvaluated:evaluated,languagesEvaluated:evaluated,
   missingLanguages:Object.freeze(missingLanguages),
   completeLanguageCoverage:missingLanguages.length===0,
+  wholeWorkLanguagesEvaluated:perLanguage.filter(row=>row.holdoutKind==="whole-work").length,
+  auxiliaryDomainLanguagesEvaluated:perLanguage.filter(row=>row.holdoutKind==="auxiliary-sentence-domain").length,
+  completeWholeWorkCoverage:perLanguage.length===30&&perLanguage.every(row=>row.holdoutKind==="whole-work"),
   top1Accuracy:Number((correctTop1/Math.max(1,evaluated)).toFixed(6)),
   top3Recall:Number((correctTop3/Math.max(1,evaluated)).toFixed(6)),
   meanTop1ScoreMargin:Number((marginTotal/Math.max(1,evaluated)).toFixed(8)),
@@ -1356,8 +1292,13 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  for(const row of sourceRows){
   const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
   const isIndependentHoldout=independentHoldoutSourceIds.has(row.sourceId);
+  const holdoutMetadata=independentHoldoutSelection.perLanguage.find(item=>item.holdoutSourceId===row.sourceId);
   row.independentHoldout=isIndependentHoldout;
-  row.holdoutKind=isIndependentHoldout?"independent-source-work":"within-source-internal";
+  row.holdoutKind=isIndependentHoldout?(holdoutMetadata?.holdoutKind??"independent-source"):"within-source-internal";
+  if(isIndependentHoldout){
+   row.independentHoldoutSourceType=holdoutMetadata?.holdoutSourceType??row.sourceType;
+   row.independentWholeWorkHoldout=row.holdoutKind==="whole-work";
+  }
   if(!isIndependentHoldout)continue;
   const sample=sourceSamplesBySourceId.get(row.sourceId);
   if(typeof sample!=="string"||sample.length===0)fail("Independent holdout source text was not retained for "+row.languageBase,"INDEPENDENT_HOLDOUT_SAMPLE_MISSING");
@@ -1385,6 +1326,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   sourceCount:independentHoldoutSelection.sourceCount,
   languagesEvaluated:independentHoldoutSelection.languagesEvaluated,
   completeLanguageCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  wholeWorkLanguagesEvaluated:independentHoldoutSelection.wholeWorkLanguagesEvaluated,
+  auxiliaryDomainLanguagesEvaluated:independentHoldoutSelection.auxiliaryDomainLanguagesEvaluated,
+  completeWholeWorkCoverage:independentHoldoutSelection.completeWholeWorkCoverage,
   baselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
   holdoutAlreadyInBaselineLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.holdoutSourcePreviouslyTrained===true).length,
   missingLanguages:independentHoldoutSelection.missingLanguages,
@@ -3493,7 +3437,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    negativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
    outputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
    holdoutEvaluation:neuralHoldoutEvaluation,
-   holdoutScope:"the neural checkpoint has both an interleaved same-work diagnostic and a separately reported complete-work holdout; the latter is excluded from training and must have zero source overlap",
+   holdoutScope:"the neural checkpoint has an interleaved same-work diagnostic and an independent-source holdout; each source is labelled whole-work or auxiliary sentence-domain, excluded from training, and has zero overlap",
    independentSourceHoldoutEvaluation:neuralIndependentHoldoutEvaluation,
    manifestSha256:neuralCheckpoint.manifestSha256,
    checkpointSha256:neuralCheckpointSha256,
@@ -3521,8 +3465,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    "Indonesian text is derived from OCR and has not received independent transcription review.",
    "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
    "The within-work holdout reserves every fourth block across 16 contiguous blocks from training works; it remains an internal diagnostic and is not cross-work generalization.",
-   "A deterministic complete-work holdout reserves one successfully acquired source work per base language with at least two acquired works, excluding it from statistical, neural and specialist training and checkpoint source ledgers. Languages with only one successfully acquired work remain explicitly unevaluated on cross-work holdout; no source is silently reused for both training and independent evaluation.",
-   "Complete-work evaluation measures statistical language-profile ranking and neural next-codepoint prediction on disjoint source IDs; it does not by itself establish morphology, syntax, contextual semantics, pragmatics or human-level comprehension.",
+   "A deterministic independent-source holdout reserves one successfully acquired source per base language, excluding it from all three engines and checkpoint source ledgers. Exact-base complete works are preferred; exact-base auxiliary sentence-domain sources are a separately labelled fallback to preserve regional works for training.",
+   "Independent-source evaluation measures statistical language-profile ranking and neural next-codepoint prediction on disjoint source IDs. Whole-work and auxiliary sentence-domain results are reported separately; neither establishes morphology, syntax, contextual semantics, pragmatics or human-level comprehension.",
    "Exact-locale neural checkpoints are trained separately from the 30-language base checkpoint and are selected by runtime inference only for their exact canonical locale tags, with internal within-work holdout routing probes; they are not independently validated and these probes do not establish linguistic accuracy."
   ]
  };
