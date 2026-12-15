@@ -105,14 +105,15 @@ function resourcesForExactLocale(
   resources: RuntimeResourceOptions,
   languageTag: string
 ): RuntimeResourceOptions {
-  if (resources.approvedSemanticContextEntries === undefined) return resources;
+  const { approvedSemanticContextEntries, ...otherResources } = resources;
+  if (approvedSemanticContextEntries === undefined) return resources;
   const semanticEntries = selectApprovedLanguageSemanticContextEntriesForExactLocale(
-    resources.approvedSemanticContextEntries,
+    approvedSemanticContextEntries,
     languageTag
   );
   return semanticEntries === null
-    ? { ...resources, approvedSemanticContextEntries: undefined }
-    : { ...resources, approvedSemanticContextEntries: semanticEntries };
+    ? otherResources
+    : { ...otherResources, approvedSemanticContextEntries: semanticEntries };
 }
 
 function statusForAnalysis(status: string): Runtime30Evidence["status"] {
