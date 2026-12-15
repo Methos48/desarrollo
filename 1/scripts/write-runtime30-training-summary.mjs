@@ -90,6 +90,23 @@ export function renderRuntime30TrainingSummary(result) {
     throw new Error("El reporte no puede declarar una validación Gold independiente que no esté demostrada.");
   }
 
+  const qualityDiagnostics = isRecord(result.sourceRegistryQualityDiagnostics)
+    ? result.sourceRegistryQualityDiagnostics : null;
+  const qualitySummaryLines = qualityDiagnostics &&
+      ["sourceCount","wordCountMetadataSourceCount","missingWordCountMetadataSourceCount","below500WordCount","below1500WordCount"].every(key=>nonNegativeInteger(qualityDiagnostics[key])) &&
+      isRecord(qualityDiagnostics.qualityMarkerCounts) && qualityDiagnostics.thresholdsAreDiagnosticOnly === true &&
+      qualityDiagnostics.changesAuthorization === false
+    ? [
+        "### Calidad editorial y trazabilidad del corpus",
+        "",
+        "- Obras MCM autorizadas: "+fmt(qualityDiagnostics.sourceCount)+"; con recuento de palabras: "+fmt(qualityDiagnostics.wordCountMetadataSourceCount)+"; sin recuento: "+fmt(qualityDiagnostics.missingWordCountMetadataSourceCount)+".",
+        "- Obras por debajo de 500 palabras: "+fmt(qualityDiagnostics.below500WordCount)+"; por debajo de 1.500: "+fmt(qualityDiagnostics.below1500WordCount)+".",
+        "- Marcadores editoriales: "+Object.entries(qualityDiagnostics.qualityMarkerCounts).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>key+"="+fmt(value)).join(", ")+".",
+        "- Diagnóstico descriptivo: estos recuentos no revocan licencias ni implican revisión humana o calidad Gold.",
+        ""
+      ]
+    : [];
+
   const languageRows = RUNTIME30_SUMMARY_LANGUAGES.map(language=>{
     const neural = neuralByLanguage.get(language);
     return "| " + language +
@@ -311,6 +328,7 @@ export function renderRuntime30TrainingSummary(result) {
     "|---|---|---|---:|---:|",
     engineRows,
     "",
+    ...qualitySummaryLines,
     "### Desglose de datos por idioma",
     "",
     "Los puntos de entrenamiento representan los datos asignados a la partición de entrenamiento en esta adquisición. Los puntos neuronales representan solo el delta usado por la red en este ciclo; cero significa que ese idioma no recibió datos neuronales nuevos, no que se haya entrenado de nuevo.",
