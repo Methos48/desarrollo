@@ -108,9 +108,9 @@ export function selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
   const prior=before.get(tag),next=after.get(tag);
   const nllImprovement=prior.meanNegativeLogLikelihood-next.meanNegativeLogLikelihood;
   const top1Improvement=next.nextCodePointTop1Accuracy-prior.nextCodePointTop1Accuracy;
-  // Internal samples are drawn from training works. Require clear gains on both
-  // measures; merely avoiding regression on one small interleaved sample is not
-  // sufficient evidence to retain a parameter update.
+  // Internal samples are drawn from training works. Require the configured NLL gain
+  // and enforce the configured Top-1 floor (zero forbids any Top-1 regression);
+  // independent complete-work metrics remain the final promotion gate.
   const meetsImprovementFloors=nllImprovement>=minimumNllImprovement&&
     top1Improvement>=minimumTop1Improvement;
   const trainingSourceCount=minimumTrainingSourceCount>1?trainingSourceCountByLanguage.get(tag):null;

@@ -87,3 +87,94 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
     selectionScope: "new-source-within-work-holdout-only",
   });
 }
+
+
+/**
+ * Validate an incremental update by leaving out one entire new source work per fold.
+ * Each fold's candidate is fitted only on the other new works. The final independent
+ * whole-work holdout remains untouched for release acceptance.
+ */
+export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+  languageBase,
+  sourceIds,
+  baselineProfile,
+  buildCandidateProfile,
+  evaluateHoldout,
+  minimumTrainingSources = 1,
+  tolerance = 1e-10,
+} = {}) {
+  const invalid = (message) => {
+    throw Object.assign(new Error(message), { code: "STATISTICAL_CROSS_WORK_SELECTION_INVALID" });
+  };
+  if (typeof languageBase !== "string" || languageBase.length === 0 ||
+      !Array.isArray(sourceIds) || sourceIds.some(id => typeof id !== "string" || id.length === 0) ||
+      new Set(sourceIds).size !== sourceIds.length ||
+      !baselineProfile || typeof buildCandidateProfile !== "function" ||
+      typeof evaluateHoldout !== "function" ||
+      !Number.isSafeInteger(minimumTrainingSources) || minimumTrainingSources < 1 ||
+      minimumTrainingSources > 100 ||
+      !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1e-3) {
+    invalid("Cross-work statistical selection requires unique source works, compatible callbacks and bounded thresholds.");
+  }
+  const orderedSourceIds = [...sourceIds].sort();
+  const selectionScope = "leave-one-source-work-out-cross-validation";
+  const insufficient = (reason) => Object.freeze({
+    accepted: false,
+    reason,
+    languagesCompared: 0,
+    sourceHoldoutsCompared: 0,
+    improvedMetrics: 0,
+    regressions: Object.freeze([]),
+    improvements: Object.freeze([]),
+    selectionScope,
+    minimumTrainingSources,
+  });
+  if (orderedSourceIds.length < minimumTrainingSources + 1) {
+    return insufficient("insufficient-cross-work-training-source-diversity");
+  }
+  const baselineRows = [];
+  const candidateRows = [];
+  const readSingleRow = (rows, sourceId, label) => {
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      invalid(label + " must return exactly one held-out language/source row.");
+    }
+    const row = rows[0];
+    if (!row || row.languageBase !== languageBase || row.sourceId !== sourceId) {
+      invalid(label + " must preserve the exact held-out language and source identity.");
+    }
+    return row;
+  };
+  for (const heldOutSourceId of orderedSourceIds) {
+    const foldTrainingSourceIds = orderedSourceIds.filter(id => id !== heldOutSourceId);
+    if (foldTrainingSourceIds.length < minimumTrainingSources) {
+      return insufficient("insufficient-cross-work-training-source-diversity");
+    }
+    const candidateProfile = buildCandidateProfile(Object.freeze(foldTrainingSourceIds), heldOutSourceId);
+    if (!candidateProfile) {
+      return insufficient("cross-work-candidate-profile-empty");
+    }
+    const baselineRow = readSingleRow(
+      evaluateHoldout(baselineProfile, heldOutSourceId),
+      heldOutSourceId,
+      "Baseline cross-work holdout",
+    );
+    const candidateRow = readSingleRow(
+      evaluateHoldout(candidateProfile, heldOutSourceId),
+      heldOutSourceId,
+      "Candidate cross-work holdout",
+    );
+    baselineRows.push(baselineRow);
+    candidateRows.push(candidateRow);
+  }
+  const selection = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+    { perLanguage: baselineRows },
+    { perLanguage: candidateRows },
+    { tolerance },
+  );
+  return Object.freeze({
+    ...selection,
+    selectionScope,
+    sourceHoldoutsCompared: orderedSourceIds.length,
+    minimumTrainingSources,
+  });
+}

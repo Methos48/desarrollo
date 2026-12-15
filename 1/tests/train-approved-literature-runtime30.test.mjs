@@ -8,6 +8,7 @@ import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRunti
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "../scripts/runtime30-neural-adapter-selection.mjs";
+import { selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
@@ -2055,4 +2056,123 @@ test("statistical incremental update selection rejects mismatched or malformed h
     () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
       { perLanguage: [row] }, { perLanguage: [{ ...row, expectedLanguageScore: NaN }] }),
     { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
+});
+
+
+test("statistical incremental selection uses leave-one-work-out folds with no same-work training leakage", () => {
+  const sourceIds = ["work-es-a", "work-es-b", "work-es-c"];
+  const fittedFolds = [];
+  const baselineProfile = { baseline: true };
+  const metricRow = (sourceId, delta = 0) => ({
+    languageBase: "es",
+    sourceId,
+    correctTop1: true,
+    correctTop3: true,
+    top1ScoreMargin: 0.2 + delta,
+    expectedLanguageScore: -4 + delta,
+    expectedLanguageScoreGap: 0.1 + delta,
+  });
+  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+    languageBase: "es",
+    sourceIds,
+    baselineProfile,
+    minimumTrainingSources: 1,
+    buildCandidateProfile(trainingSourceIds, heldOutSourceId) {
+      assert.equal(trainingSourceIds.includes(heldOutSourceId), false);
+      fittedFolds.push({ heldOutSourceId, trainingSourceIds: [...trainingSourceIds] });
+      return { trainingSourceIds };
+    },
+    evaluateHoldout(profile, sourceId) {
+      return [metricRow(sourceId, profile.baseline ? 0 : 0.02)];
+    },
+  });
+  assert.equal(selection.accepted, true);
+  assert.equal(selection.sourceHoldoutsCompared, 3);
+  assert.equal(selection.selectionScope, "leave-one-source-work-out-cross-validation");
+  assert.deepEqual(fittedFolds.map(fold => fold.heldOutSourceId), [...sourceIds].sort());
+  for (const fold of fittedFolds) {
+    assert.equal(fold.trainingSourceIds.length, 2);
+    assert.equal(fold.trainingSourceIds.includes(fold.heldOutSourceId), false);
+  }
+});
+
+test("statistical cross-work selection rejects any held-out-work regression", () => {
+  const sourceIds = ["work-es-a", "work-es-b", "work-es-c"];
+  const baselineProfile = { baseline: true };
+  const metricRow = (sourceId, delta = 0) => ({
+    languageBase: "es",
+    sourceId,
+    correctTop1: true,
+    correctTop3: true,
+    top1ScoreMargin: 0.2 + delta,
+    expectedLanguageScore: -4 + delta,
+    expectedLanguageScoreGap: 0.1 + delta,
+  });
+  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+    languageBase: "es",
+    sourceIds,
+    baselineProfile,
+    minimumTrainingSources: 1,
+    buildCandidateProfile: trainingSourceIds => ({ trainingSourceIds }),
+    evaluateHoldout(profile, sourceId) {
+      if (profile.baseline) return [metricRow(sourceId)];
+      return [metricRow(sourceId, sourceId === "work-es-c" ? -0.02 : 0.02)];
+    },
+  });
+  assert.equal(selection.accepted, false);
+  assert.equal(selection.reason, "internal-holdout-regression");
+  assert.ok(selection.regressions.length > 0);
+});
+
+test("statistical cross-work selection refuses a single-work update", () => {
+  let buildCount = 0;
+  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+    languageBase: "es",
+    sourceIds: ["work-es-only"],
+    baselineProfile: { baseline: true },
+    buildCandidateProfile() {
+      buildCount += 1;
+      return {};
+    },
+    evaluateHoldout() {
+      return [];
+    },
+  });
+  assert.equal(selection.accepted, false);
+  assert.equal(selection.reason, "insufficient-cross-work-training-source-diversity");
+  assert.equal(buildCount, 0);
+});
+
+test("neural adapter selection accepts an NLL gain with positive Top-1 gain below the old arbitrary floor", () => {
+  const baseline = {
+    schema: "runtime30-position-gated-char-context-v5",
+    embeddingSize: 1,
+    contextWindowSize: 8,
+    languageTags: ["es"],
+    vocabulary: ["a"],
+    languageEmbeddings: [0.1],
+    embeddings: [1],
+    positionEmbeddings: [1],
+    outputWeights: [1],
+    outputBias: [1],
+  };
+  const candidate = { ...baseline, languageEmbeddings: [0.2] };
+  const before = [{ languageTag: "es", meanNegativeLogLikelihood: 3.562081995614001,
+    nextCodePointTop1Accuracy: 0.17881944444444445 }];
+  const after = [{ languageTag: "es", meanNegativeLogLikelihood: 3.4164531837874907,
+    nextCodePointTop1Accuracy: 0.18055555555555555 }];
+  const sourceCounts = [{ languageTag: "es", sourceCount: 6 }];
+  const policy = { minimumNllImprovement: 0.05, minimumTop1Improvement: 0,
+    minimumTrainingSourceCount: 2 };
+  const accepted = selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+    candidate, baseline, ["es"], before, after, policy, sourceCounts);
+  assert.deepEqual(accepted.retainedLanguageTags, ["es"]);
+  assert.ok(accepted.selectionMetrics[0].nllImprovement >= 0.05);
+  assert.ok(accepted.selectionMetrics[0].top1Improvement > 0);
+
+  const regressed = selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
+    candidate, baseline, ["es"], before,
+    [{ ...after[0], nextCodePointTop1Accuracy: before[0].nextCodePointTop1Accuracy - 0.001 }],
+    policy, sourceCounts);
+  assert.deepEqual(regressed.rolledBackLanguageTags, ["es"]);
 });

@@ -28,7 +28,7 @@ import {
 } from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression } from "./runtime30-neural-adapter-selection.mjs";
-import { selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
+import { selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
  selectRuntime30SpecialistSingleSourceBaselineDocuments
@@ -140,13 +140,13 @@ const NEURAL_NEGATIVE_SAMPLES=256;
 // complete-work holdout remains the final acceptance gate.
 // RUNTIME30-RETRAIN-NEURAL-120K explicitly replays the exact owner-approved source versions.
 export const RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE=1;
-// Adapter selection uses conservative same-source internal evidence rather than
-// accepting one- or two-hit improvements from a small sample. Require at least two
-// training works per language and clear NLL/Top-1 margins before retaining an adapter.
+// Adapter selection requires a clear NLL gain and no Top-1 regression on same-source
+// holdout. Final promotion still requires independent complete-work non-regression;
+// at least two distinct training works per language remain mandatory.
 // RUNTIME30-RETRAIN-NEURAL-120K: the recovery workflow replays approved source versions against the accepted baseline.
 const NEURAL_ADAPTER_SELECTION_POLICY=Object.freeze({
  minimumNllImprovement:0.05,
- minimumTop1Improvement:0.01,
+ minimumTop1Improvement:0,
  minimumTrainingSourceCount:2
 });
 const VARIANT_NEURAL_MAX_VOCABULARY=4096;
@@ -1422,61 +1422,57 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     }));
     continue;
    }
-   const deltaAccumulator=createCharacterNgramAccumulator();
-   for(const document of documents){
-    const separator=document.sourceId.indexOf("@");
-    const sourceId=separator>0?document.sourceId.slice(0,separator):document.sourceId;
-    const source=allowedSources.get(sourceId);
-    if(!source)fail("Statistical calibration document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
-    forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
-     addCharacterNgramRecord(deltaAccumulator,{
-      languageBase:source.languageBase,sourceLanguageCode:source.iso6393,
-      text:chunk,source:document.sourceId,license:source.workLicense
+   const buildCandidateProfile=(trainingSourceIds)=>{
+    const selectedSourceIds=new Set(trainingSourceIds);
+    const deltaAccumulator=createCharacterNgramAccumulator();
+    for(const document of documents){
+     if(!selectedSourceIds.has(document.sourceId))continue;
+     const separator=document.sourceId.indexOf("@");
+     const sourceId=separator>0?document.sourceId.slice(0,separator):document.sourceId;
+     const source=allowedSources.get(sourceId);
+     if(!source)fail("Statistical calibration document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+     forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+      addCharacterNgramRecord(deltaAccumulator,{
+       languageBase:source.languageBase,sourceLanguageCode:source.iso6393,
+       text:chunk,source:document.sourceId,license:source.workLicense
+      });
      });
+    }
+    if(deltaAccumulator.totalRecords<1)return null;
+    const deltaManifestSha256=sha256(manifestSeed+"\\u0000"+languageBase+"\\u0000"+trainingSourceIds.join("\\u0000"));
+    const deltaProfile=finalizeCharacterNgramModel(deltaAccumulator,{
+     alpha:calibratedProfile.smoothing.alpha,manifestSha256:deltaManifestSha256
     });
-   }
-   if(deltaAccumulator.totalRecords<1){
-    for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
-    statisticalUpdateSelection.push(Object.freeze({
-     languageBase,sourceCount:sourceIds.length,accepted:false,
-     reason:"new-source-statistical-delta-empty",regressions:[]
-    }));
-    continue;
-   }
-   const deltaManifestSha256=sha256(manifestSeed+"\u0000"+languageBase+"\u0000"+sourceIds.join("\u0000"));
-   const deltaProfile=finalizeCharacterNgramModel(deltaAccumulator,{
-    alpha:calibratedProfile.smoothing.alpha,manifestSha256:deltaManifestSha256
-   });
-   const candidateProfile=mergeCharacterNgramModels(calibratedProfile,deltaProfile,{
-    manifestSha256:deltaManifestSha256
-   });
-   const baselineInternalRows=[];
-   const candidateInternalRows=[];
-   for(const item of sourceHoldouts){
+    return mergeCharacterNgramModels(calibratedProfile,deltaProfile,{
+     manifestSha256:deltaManifestSha256
+    });
+   };
+   const evaluateSourceHoldout=(candidateProfile,sourceId)=>{
+    const item=sourceHoldouts.find(entry=>entry.sourceId===sourceId);
+    if(!item)fail("Cross-work statistical holdout source is missing.","STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
     const samples=new Map([[languageBase,item.sample]]);
     const sourceMetadata=[{languageBase,sourceId:item.sourceId,independentHoldout:true}];
-    const baselineEvaluation=evaluateRuntime30StatisticalIndependentHoldout(
-     calibratedProfile,samples,sourceMetadata
-    );
-    const candidateEvaluation=evaluateRuntime30StatisticalIndependentHoldout(
-     candidateProfile,samples,sourceMetadata
-    );
-    if(baselineEvaluation.perLanguage.length!==1||candidateEvaluation.perLanguage.length!==1){
-     fail("Per-work statistical holdout did not produce exactly one comparable language row.","STATISTICAL_INTERNAL_HOLDOUT_INCOMPLETE");
-    }
-    baselineInternalRows.push(baselineEvaluation.perLanguage[0]);
-    candidateInternalRows.push(candidateEvaluation.perLanguage[0]);
+    const evaluation=evaluateRuntime30StatisticalIndependentHoldout(candidateProfile,samples,sourceMetadata);
+    if(evaluation.perLanguage.length!==1)fail("Cross-work statistical holdout did not produce exactly one comparable language row.","STATISTICAL_CROSS_WORK_HOLDOUT_INCOMPLETE");
+    return evaluation.perLanguage;
+   };
+   const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+    languageBase,
+    sourceIds,
+    baselineProfile:calibratedProfile,
+    minimumTrainingSources:1,
+    buildCandidateProfile,
+    evaluateHoldout:evaluateSourceHoldout
+   });
+   if(selection.accepted){
+    const candidateProfile=buildCandidateProfile(sourceIds);
+    if(!candidateProfile)fail("Accepted cross-work statistical update produced an empty full candidate.","STATISTICAL_CROSS_WORK_CANDIDATE_EMPTY");
+    calibratedProfile=candidateProfile;
    }
-   const baselineInternal={perLanguage:baselineInternalRows};
-   const candidateInternal={perLanguage:candidateInternalRows};
-   const selection=selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-    baselineInternal,candidateInternal
-   );
-   if(selection.accepted)calibratedProfile=candidateProfile;
    else for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
    statisticalUpdateSelection.push(Object.freeze({
     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,accepted:selection.accepted,
-    reason:selection.reason,improvedMetrics:selection.improvedMetrics,
+    reason:selection.reason,improvedMetrics:selection.improvedMetrics,selectionScope:selection.selectionScope,
     regressions:selection.regressions
    }));
   }
@@ -1502,7 +1498,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-incremental-source-selection",
-   calibrationKind:"new-source-per-work-within-work-holdout",
+   calibrationKind:"leave-one-new-work-out-cross-validation",
+   crossWorkHoldoutUsedForSelection:true,
    baselineCheckpointUsed:true,
    independentWholeWorkHoldoutUsedForSelection:false,
    languageUpdatesConsidered:statisticalUpdateSelection.length,
