@@ -1365,9 +1365,15 @@ export type {
 
 export {
   createRuntime30EngineBundle,
+  createRuntime30EngineBundleWithSemanticContextPackages,
+  loadRuntime30ApprovedSemanticContextPackages,
 } from "./runtime30-engine-bundle.js";
 export type {
   Runtime30EngineBundleOptions,
+  Runtime30SemanticContextPackageInput,
+  Runtime30SemanticContextResourceIntegrity,
+  Runtime30SemanticContextPackageSetResult,
+  Runtime30EngineBundleWithSemanticContextPackagesResult,
 } from "./runtime30-engine-bundle.js";
 
 export {
