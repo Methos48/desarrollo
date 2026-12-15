@@ -6,6 +6,8 @@ on:
     paths:
       - "1/scripts/discover-common-voice-cc0-candidates.mjs"
       - "1/scripts/discover-common-voice-spontaneous-cc0-candidates.mjs"
+      - "1/scripts/discover-arabic-collections-online.mjs"
+      - "1/tests/arabic-collections-online-discovery.test.mjs"
       - "1/src/language-catalog.ts"
       - ".github/workflows/runtime30-corpus-discovery.yml"
   workflow_dispatch:
@@ -100,5 +102,67 @@ jobs:
         with:
           name: runtime30-${{ matrix.pipeline }}-cc0-discovery-${{ github.run_id }}
           path: ${{ runner.temp }}/${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 14
+  discover-aco-arabic:
+    name: Arabic Collections Online public-domain metadata candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Verify ACO metadata discovery tests
+        working-directory: 1
+        run: node --test tests/arabic-collections-online-discovery.test.mjs
+      - name: Discover Arabic public-domain book metadata only
+        working-directory: 1
+        env:
+          ACO_CANDIDATE_FILE: ${{ runner.temp }}/runtime30-aco-arabic-candidates.json
+        run: |
+          set -euo pipefail
+          node scripts/discover-arabic-collections-online.mjs --max-items=600 --output="$ACO_CANDIDATE_FILE"
+          node --input-type=module - "$ACO_CANDIDATE_FILE" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const result = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (!["metadata-discovery-complete", "partial-metadata-discovery"].includes(result.status) ||
+              result.schemaVersion !== "runtime30-aco-arabic-candidate-discovery/1.0.0" ||
+              result.projectLanguageBase !== "ar" ||
+              !Array.isArray(result.candidates) ||
+              result.acquisitionPerformed !== false ||
+              result.pdfDownloaded !== false ||
+              result.ocrPerformed !== false ||
+              result.trainingPerformed !== false ||
+              result.trainingAllowlistMutated !== false) {
+            throw new Error("ACO discovery output violates the metadata-only/no-training contract.");
+          }
+          for (const candidate of result.candidates) {
+            if (candidate.trainingAuthorized !== false ||
+                candidate.binarySha256Verified !== false ||
+                !candidate.status.startsWith("candidate-metadata-only")) {
+              throw new Error("ACO candidate was incorrectly promoted beyond metadata discovery.");
+            }
+          }
+          process.stdout.write(JSON.stringify({
+            status: result.status,
+            candidateCount: result.candidateCount,
+            apiItemCount: result.apiItemCount,
+            reportedResourceCount: result.reportedResourceCount,
+            rightsState: "candidate-only-not-authorized",
+            acquisitionPerformed: false,
+            trainingPerformed: false
+          }, null, 2) + "\n");
+          NODE
+          cat "$RUNNER_TEMP/runtime30-aco-arabic-candidates.json" >/dev/null
+      - name: Upload Arabic public-domain metadata candidates
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-aco-arabic-metadata-candidates-${{ github.run_id }}
+          path: ${{ runner.temp }}/runtime30-aco-arabic-candidates.json
           if-no-files-found: error
           retention-days: 14
