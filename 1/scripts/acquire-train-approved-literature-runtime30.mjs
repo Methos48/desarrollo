@@ -1609,8 +1609,15 @@ export function assertRuntime30McmSegmentCodePoints(source,normalizedText){
  }
  return actual;
 }
+export function isRuntime30McmEditorialQualityBlocked(textQuality){
+ if(typeof textQuality!=="string"||!textQuality.trim())return false;
+ return /(?:unproofread|(?:source-)?review-required|needs-review|pending-review)/iu.test(textQuality);
+}
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
+ if(isRuntime30McmEditorialQualityBlocked(source.textQuality)){
+  fail("MCM work has an explicit editorial/source-review hold; legal authorization does not override the quality quarantine.","SOURCE_QUALITY_REVIEW_REQUIRED");
+ }
  const item=proof.manifest.books.find(entry=>entry.path===source.path);
  const manifestTitle=source.repositoryBookTitle??source.title;
  if(!item||item.title!==manifestTitle||item.author!==source.author||item.locale!==source.locale||item.license!=="Public domain in the United States"||item.sacred_text===true)fail("Book does not match the pinned per-work manifest: "+source.sourceId,"SOURCE_MANIFEST_MISMATCH");
