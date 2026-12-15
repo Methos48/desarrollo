@@ -66,9 +66,9 @@ test("automatic training is triggered only by canonical authorized source manife
 
 
 test("code verification coalesces stale main runs without changing training-run preservation",()=>{
-  assert.match(verificationWorkflow,/group:\\s*runtime30-\\$\\{\\{\\s*github\\.workflow\\s*\\}\\}-\\$\\{\\{\\s*github\\.ref\\s*\\}\\}/u);
-  assert.match(verificationWorkflow,/cancel-in-progress:\\s*true/u);
-  assert.match(verificationWorkflow,/paths:[\\s\\S]*"1\\/\\*\\*"/u);
-  assert.match(workflow,/cancel-in-progress:\\s*\\$\\{\\{/u);
-  assert.doesNotMatch(workflow,/cancel-in-progress:\\s*true/u);
+  assert.ok(verificationWorkflow.includes("group: runtime30-${{ github.workflow }}-${{ github.ref }}"));
+  assert.ok(verificationWorkflow.includes("cancel-in-progress: true"));
+  assert.ok(verificationWorkflow.includes('      - "1/**"'));
+  assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name == 'push'"));
+  assert.ok(!workflow.includes("cancel-in-progress: true"));
 });
