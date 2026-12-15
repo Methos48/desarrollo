@@ -89,7 +89,7 @@ test("renders diagnostic corpus quality without treating editorial warnings as a
   assert.match(markdown,/Obras MCM autorizadas: 106; con recuento de palabras: 75; sin recuento: 31/u);
   assert.match(markdown,/Obras por debajo de 500 palabras: 11; por debajo de 1\.500: 15/u);
   assert.match(markdown,/machine-ocr-two-engine-97-percent-unproofread=1/u);
-  assert.match(markdown,/no implican revisión humana o calidad Gold/u);
+  assert.match(markdown,/ni implican revisión humana o calidad Gold/u);
 });
 
 test("renders 30 language rows and distinguishes available training data from neural delta",()=>{
