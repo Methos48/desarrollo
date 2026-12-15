@@ -572,6 +572,20 @@ export function takeRuntime30UnicodePrefix(value,fraction=0.5){
  const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
  return value.slice(0,endUtf16);
 }
+export function takeRuntime30UnicodePrefixByCodePoints(value,maxCodePoints=4000){
+ if(typeof value!=="string"||!Number.isSafeInteger(maxCodePoints)||maxCodePoints<1){
+  fail("A Unicode prefix-by-code-points requires text and a positive integer limit.","RUNTIME30_BOOTSTRAP_PREFIX_INVALID");
+ }
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.graphemeCount===0)return "";
+ const target=Math.min(segmentation.codePointCount,maxCodePoints);
+ let endCluster=0;
+ while(endCluster<segmentation.graphemeCount&&(codePointPrefix[endCluster+1]??0)<=target)endCluster++;
+ // Preserve the first complete grapheme even when it is larger than the requested budget.
+ if(endCluster===0)endCluster=1;
+ const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
+ return value.slice(0,endUtf16);
+}
 const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
  ["Latin",/\p{Script=Latin}/u],["Cyrillic",/\p{Script=Cyrillic}/u],
  ["Han",/\p{Script=Han}/u],["Arabic",/\p{Script=Arabic}/u],
@@ -1366,7 +1380,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const selected=entries.filter(entry=>!baselineStatisticalSourceVersions.has(entry.sourceId));
    if(selected.length>0){
     const combined=selected.map(entry=>entry.text).join("\n");
-    const sample=takeRuntime30UnicodePrefix(combined,4000);
+    const sample=takeRuntime30UnicodePrefixByCodePoints(combined,4000);
     if(sample.length>0)newSourceHoldoutSamples.set(languageBase,sample);
    }
   }
