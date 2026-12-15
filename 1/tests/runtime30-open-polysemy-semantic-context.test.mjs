@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {
  LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSemanticContextFromPackage,
+ analyzeWithRuntime30Engines,
  createRuntime30EngineBundleWithSemanticContextPackages,
  loadRuntime30ApprovedSemanticContextPackages
 } from "../dist/index.js";
@@ -129,6 +130,13 @@ test("loads the 30 verified semantic packages into the live three-engine special
  assert.equal(created.semanticContextLanguageCount,30);
  assert.equal(created.semanticContextEntryCount,60);
  assert.equal(created.semanticContextResourceIntegrity.length,30);
+ for(const item of packages){
+  const resource=item.manifest.resources.find(entry=>entry.family==="semantic-context");
+  const verified=created.semanticContextResourceIntegrity.find(entry=>entry.languageTag===item.languageTag);
+  assert.ok(verified,item.languageTag+": integrity receipt exists");
+  assert.equal(verified.sha256,resource.sha256,item.languageTag+": verified SHA-256 matches manifest");
+  assert.equal(verified.byteLength,resource.byteLength,item.languageTag+": verified byte length matches manifest");
+ }
  const sourceRows=(await readFile(new URL("../data/own-language-packs/drafts/own-original-lexical-polysemy-open-60-v0.1.0.jsonl",import.meta.url),"utf8"))
   .trim().split("\n").map(line=>JSON.parse(line));
  for(const language of LANGUAGE_CATALOG){
@@ -152,5 +160,18 @@ test("loads the 30 verified semantic packages into the live three-engine special
   assert.ok(evidence.provenance.includes(candidate.provenance.aiReviewReferences[0]),language.tag+": primary AI review provenance");
   assert.ok(evidence.provenance.includes(candidate.provenance.aiReviewReferences[1]),language.tag+": adversarial AI review provenance");
  }
+ const bengali=sourceRows.find(item=>item.languageCode==="bn"&&item.senseId==="physical-opening");
+ assert.ok(bengali);
+ const integrated=await analyzeWithRuntime30Engines(created.bundle,{
+  text:bengali.sentence,
+  languageTag:"bn",
+  requestedLayers:["semantics"]
+ });
+ assert.equal(integrated.status,"complete");
+ assert.deepEqual(integrated.executedEngines,["statistical","neural","linguistic-specialist"]);
+ const integratedSemantic=integrated.evidence.find(item=>item.engine==="linguistic-specialist"&&item.layer==="semantics");
+ assert.ok(integratedSemantic);
+ assert.equal(integratedSemantic.status,"candidate");
+ assert.equal(integratedSemantic.payload.occurrences.find(item=>item.surfaceForm===bengali.surfaceForm)?.selectedSenseId,"physical-opening");
 });
 
