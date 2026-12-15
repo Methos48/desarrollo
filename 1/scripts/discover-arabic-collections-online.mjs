@@ -405,7 +405,10 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
         pagesRead: pageCount,
         truncated: scanned < (expectedTotal ?? 0),
       }));
-      if (truncated) break;
+      if (candidates.length >= maxItems) {
+        truncated = true;
+        break;
+      }
     }
   }
 
