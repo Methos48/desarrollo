@@ -2678,17 +2678,29 @@ const neuralTrainingExamplesByLanguage=new Map();
   const baselineSourceKeys=new Set(specialistEvaluationBaselineSources.map(item=>{
    const separator=item.sourceId.indexOf("@");
    const baseId=separator>0?item.sourceId.slice(0,separator):item.sourceId;
-   return item.languageTag+"\\u0000"+baseId;
+   return JSON.stringify([item.languageTag,baseId]);
   }));
-  const candidateTrainingSourceVersions=[...specialistTrainingSourceIdsThisCycle].sort();
+  const sourceLanguageByVersion=new Map();
+  for(const document of specialistTrainingDocuments){
+   if(!specialistTrainingSourceIdsThisCycle.has(document.sourceId))continue;
+   const prior=sourceLanguageByVersion.get(document.sourceId);
+   if(prior!==undefined&&prior!==document.languageTag){
+    fail("Specialist candidate training source maps to multiple languages.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISMATCH");
+   }
+   sourceLanguageByVersion.set(document.sourceId,document.languageTag);
+  }
+  const candidateTrainingSourceVersions=[...specialistTrainingSourceIdsThisCycle].filter(sourceVersionId=>{
+   const languageTag=sourceLanguageByVersion.get(sourceVersionId);
+   if(typeof languageTag!=="string")fail("Specialist training source has no language identity.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISSING");
+   const separator=sourceVersionId.indexOf("@");
+   const baseId=separator>0?sourceVersionId.slice(0,separator):sourceVersionId;
+   return !baselineSourceKeys.has(JSON.stringify([languageTag,baseId]));
+  }).sort();
   const candidateSourceSet=new Set(candidateTrainingSourceVersions);
   const specialistInternalHoldoutDocuments=[];
   for(const [languageTag,entries] of holdoutSamples){
    for(const entry of entries){
     if(!candidateSourceSet.has(entry.sourceId))continue;
-    const separator=entry.sourceId.indexOf("@");
-    const baseId=separator>0?entry.sourceId.slice(0,separator):entry.sourceId;
-    if(baselineSourceKeys.has(languageTag+"\\u0000"+baseId))continue;
     specialistInternalHoldoutDocuments.push({
      sourceId:entry.sourceId,
      languageTag,
@@ -2705,15 +2717,6 @@ const neuralTrainingExamplesByLanguage=new Map();
   });
   specialistCorpusCheckpoint=specialistInternalHoldoutSelection.checkpoint;
   const retainedLanguages=new Set(specialistInternalHoldoutSelection.retainedLanguageTags);
-  const sourceLanguageByVersion=new Map();
-  for(const document of specialistTrainingDocuments){
-   if(!candidateSourceSet.has(document.sourceId))continue;
-   const prior=sourceLanguageByVersion.get(document.sourceId);
-   if(prior!==undefined&&prior!==document.languageTag){
-    fail("Specialist candidate training source maps to multiple languages.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISMATCH");
-   }
-   sourceLanguageByVersion.set(document.sourceId,document.languageTag);
-  }
   specialistTrainingSourceIdsThisCycle=new Set(candidateTrainingSourceVersions.filter(sourceVersionId=>
    retainedLanguages.has(sourceLanguageByVersion.get(sourceVersionId))
   ));
