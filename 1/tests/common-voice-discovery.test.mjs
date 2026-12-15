@@ -14,8 +14,8 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   const summary={
     id:"0000000000000000000000001",
     name:"CV 5 English",
-    shortDescription:"Common Voice English dataset version 5.0",
-    slug:"mcv-en-v5.0",
+    shortDescription:"Common Voice English dataset version 6.0",
+    slug:"mcv-en-v6.0",
     locale:"en",
     licenseAbbreviation:"CC0-1.0",
     license:"Creative Commons Zero v1.0 Universal (CC0-1.0)",
@@ -41,7 +41,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     name:summary.name,
     inLanguage:"en",
     license:"https://spdx.org/licenses/CC0-1.0.html",
-    version:"5.0",
+    version:"6.0",
     "rai:mlTask":"ASR",
     encodingFormat:["audio/mpeg"]
   };
@@ -49,16 +49,16 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   assert.equal(source.verifyCroissant({...croissant,version:"4.0"},detail),false);
   assert.equal(source.verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
 
-  const page="<html><h1>Common Voice Spontaneous Speech 5.0 - English</h1>"+
+  const page="<html><h1>Common Voice Spontaneous Speech 6.0 - English</h1>"+
     "<p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
     "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
     "<p>It is forbidden to re-host or re-share this dataset.</p></html>";
   assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page,summary),true);
-  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page.replace("Spontaneous Speech 5.0","Scripted Speech 5.0"),summary),false);
+  assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page.replace("Spontaneous Speech 6.0","Scripted Speech 6.0"),summary),false);
   assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(page.replace("re-host or re-share","share"),summary),false);
   assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage("<html><script>"+page+"</script></html>",summary),false);
 
-  const rows=[summary,{...summary,id:"0000000000000000000000002",name:"CV 5 French",shortDescription:"Common Voice French dataset version 5.0",slug:"mcv-fr-v5.0",locale:"fr"}];
+  const rows=[summary,{...summary,id:"0000000000000000000000002",name:"CV 5 French",shortDescription:"Common Voice French dataset version 6.0",slug:"mcv-fr-v6.0",locale:"fr"}];
   const fetchImpl=async(input)=>{
     const url=new URL(String(input));
     if(url.pathname==="/api/datasets"){
@@ -71,7 +71,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     if(parts.length===2&&parts[0]==="datasets"){
       const row=rows.find(item=>item.id===parts[1]);
       if(!row)throw new Error("Unknown official spontaneous dataset page.");
-      return new Response("<html><h1>Common Voice Spontaneous Speech 5.0 - "+row.locale+"</h1>"+
+      return new Response("<html><h1>Common Voice Spontaneous Speech 6.0 - "+row.locale+"</h1>"+
         "<p>Dataset ID: "+row.id+"</p><h2>Forbidden Usage</h2>"+
         "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
         "<p>It is forbidden to re-host or re-share this dataset.</p></html>",{status:200,headers:{"content-type":"text/html"}});
@@ -91,7 +91,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
         "@id":"https://mozilladatacollective.com/datasets/"+row.id,
         name:row.name,inLanguage:row.locale,
         license:"https://spdx.org/licenses/CC0-1.0.html",
-        version:"5.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]
+        version:"6.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]
       }),{status:200,headers:{"content-type":"application/json"}});
     }
     throw new Error("Unexpected URL: "+url.href);
@@ -113,7 +113,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     item.rehostingProhibited===true &&
     item.termsAcceptedByThisDiscovery===false &&
     item.downloadPerformed===false &&
-    item.datasetVersion==="5.0" &&
+    item.datasetVersion==="6.0" &&
     item.privacyEvidenceUrl.includes(item.datasetId) &&
     item.requiredReviewBeforeTraining.some(step=>step.includes("overlap"))
   ));
@@ -210,6 +210,15 @@ test("Common Voice v27 public page requires exact identity and both Forbidden Us
   assert.equal(verifyCommonVoicePrivacyPage(valid.replace("identity of speakers","identity of people"),summary),false);
   assert.equal(verifyCommonVoicePrivacyPage(valid.replace(summary.id,"0000000000000000000000002"),summary),false);
   assert.equal(verifyCommonVoicePrivacyPage("<html><script>"+valid+"</script></html>",summary),false);
+  const structured = "<html><script type=\"application/ld+json\">" + JSON.stringify({
+    name:"Common Voice Scripted Speech 28.0 - English",
+    identifier:summary.id,
+    description:"Forbidden Usage. It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets. It is forbidden to re-host or re-share this dataset."
+  }) + "</script></html>";
+  assert.equal(verifyCommonVoicePrivacyPage(structured,{...summary,name:"Common Voice Scripted Speech 28.0 - English",
+    shortDescription:"Common Voice Scripted Speech 28.0",slug:"mcv-en-v28.0"}),true);
+  assert.equal(verifyCommonVoicePrivacyPage(structured.replace("re-host or re-share","redistribute"),{...summary,
+    name:"Common Voice Scripted Speech 28.0 - English",shortDescription:"Common Voice Scripted Speech 28.0",slug:"mcv-en-v28.0"}),false);
 });
 
 test("audits exact-locale dataset metadata concurrently with a strict cap and deterministic order",async()=>{

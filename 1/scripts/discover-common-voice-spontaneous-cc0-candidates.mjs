@@ -11,7 +11,7 @@ export const RUNTIME30_COMMON_VOICE_TARGETS = Object.freeze(
   }))
 );
 const TARGETS = RUNTIME30_COMMON_VOICE_TARGETS;
-const RELEASE_VERSION = "5.0";
+const RELEASE_VERSION = "6.0";
 
 function fail(message, code="MDC_CATALOG_INVALID") {
   throw Object.assign(new Error(message), {code});
@@ -232,7 +232,7 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch,
       datasetId:detail.id,
       slug:detail.slug ?? null,
       name:detail.name,
-      version:"5.0",
+      version:"6.0",
       datasetVersion:metadata.version ?? RELEASE_VERSION,
       licenseAbbreviation:detail.licenseAbbreviation,
       licenseUrl:metadata.license,
@@ -289,7 +289,7 @@ export async function discoverCommonVoiceSpontaneousCandidates({fetchImpl=fetch,
     registryType:"discovery-candidates-not-training-allowlist",
     generatedAt:new Date().toISOString(),
     source:"Mozilla Data Collective public catalog",
-    release:"Common Voice Spontaneous Speech 5.0",
+    release:"Common Voice Spontaneous Speech 6.0",
     licenseRequired:"CC0-1.0",
     targetLanguageCount:TARGETS.length,
     catalogDatasetCount:summaries.length,

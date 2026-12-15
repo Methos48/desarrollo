@@ -188,6 +188,7 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
   let apiItemCount = 0;
   let reportedBookCount = 0;
   let truncated = false;
+  const rejectedRecordSamples = [];
   for (const collection of collections) {
     const partnerName = collection?.partners?.[0]?.name ?? collection?.partners?.[0]?.code ?? "unknown";
     let expectedTotal = null;
@@ -220,7 +221,22 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
       apiItemCount += response.docs.length;
       for (const item of response.docs) {
         const candidate = normalizeAcoBookCandidate(collection, item);
-        if (!candidate || seen.has(candidate.candidateId)) continue;
+        if (!candidate) {
+          if (rejectedRecordSamples.length < 5) {
+            rejectedRecordSamples.push({
+              type: item?.type ?? null,
+              identifier: item?.identifier ?? null,
+              title: item?.title ?? null,
+              keys: item && typeof item === "object" ? Object.keys(item).slice(0, 30) : [],
+              itemUri: item?.uri ?? null,
+              iiifPresentation: item?.iiif?.presentation ?? null,
+              collectionCode: item?.collections?.code ?? null,
+              partnerCodes: Array.isArray(item?.partners) ? item.partners.map(partner => partner?.code ?? null) : [],
+            });
+          }
+          continue;
+        }
+        if (seen.has(candidate.candidateId)) continue;
         seen.add(candidate.candidateId);
         candidates.push(candidate);
       }
@@ -245,7 +261,12 @@ export async function discoverArabicCollectionsOnline(options = {}, dependencies
   }
   candidates.sort((a, b) => a.candidateId.localeCompare(b.candidateId));
   if (apiItemCount === 0 || candidates.length === 0) {
-    fail("La API ACO no devolvió libros; no se generará un inventario vacío como éxito.", "ACO_NO_BOOKS_RETURNED");
+    fail("La API ACO no produjo candidatos normalizables; diagnóstico=" + JSON.stringify({
+      apiItemCount,
+      reportedBookCount,
+      collections: collectionAudits,
+      rejectedRecordSamples,
+    }), "ACO_NO_BOOKS_RETURNED");
   }
   const result = Object.freeze({
     schemaVersion: "runtime30-aco-arabic-candidate-discovery/1.0.0",

@@ -71,6 +71,67 @@ function visibleHtmlText(html) {
     .replace(/\s+/gu, " ")
     .trim();
 }
+function collectStructuredStrings(value, output, depth = 0) {
+  if (depth > 16 || value === null || value === undefined) return;
+  if (typeof value === "string") {
+    output.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectStructuredStrings(item, output, depth + 1);
+    return;
+  }
+  if (typeof value === "object") {
+    for (const item of Object.values(value)) collectStructuredStrings(item, output, depth + 1);
+  }
+}
+function officialDatasetPageEvidenceText(html) {
+  const output = [visibleHtmlText(html)];
+  for (const tag of String(html).matchAll(/<meta\\b[^>]*>/giu)) {
+    const content = /\\bcontent=["']([^"']*)["']/iu.exec(tag[0])?.[1];
+    if (content) output.push(content.replace(/&amp;/giu, "&").replace(/&quot;/giu, '"').replace(/&#39;|&apos;/giu, "'"));
+  }
+  for (const script of String(html).matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/giu)) {
+    const attributes = script[1];
+    const isStructuredData =
+      /\\btype=["']application\\/(?:ld\\+json|json)["']/iu.test(attributes) ||
+      /\\bid=["']__NEXT_DATA__["']/iu.test(attributes);
+    if (!isStructuredData) continue;
+    try {
+      collectStructuredStrings(JSON.parse(script[2].trim()), output);
+    } catch {
+      // Malformed or non-JSON page scripts are never treated as rights evidence.
+    }
+  }
+  return output.join(" ").normalize("NFKC").replace(/\\s+/gu, " ").trim();
+}
+export function auditCommonVoicePrivacyPage(html, summary) {
+  if (!summary || typeof summary.id !== "string" || typeof html !== "string" || html.length === 0) {
+    return Object.freeze({accepted:false,hasExactDatasetIdentity:false,hasExactScriptedRelease:false,
+      hasRestrictionSection:false,prohibitsSpeakerIdentification:false,prohibitsDatasetRedistribution:false});
+  }
+  const releaseVersion = getCommonVoiceScriptedReleaseVersion(summary);
+  const evidence = officialDatasetPageEvidenceText(html);
+  const lower = evidence.toLocaleLowerCase("en");
+  const releaseLabel = releaseVersion ? "common voice scripted speech " + releaseVersion : "";
+  const releasePosition = releaseLabel ? lower.indexOf(releaseLabel) : -1;
+  const releaseTail = releasePosition < 0 ? "" : lower.slice(releasePosition + releaseLabel.length);
+  const hasExactScriptedRelease = releasePosition >= 0 && (
+    /^[\\s-]/u.test(releaseTail) ||
+    (/^\\d+$/u.test(releaseVersion) && /^\\.0(?:[\\s-]|$)/u.test(releaseTail))
+  );
+  const checks = {
+    accepted:false,
+    hasExactDatasetIdentity:evidence.includes(summary.id),
+    hasExactScriptedRelease,
+    hasRestrictionSection:/Forbidden Usage/iu.test(evidence),
+    prohibitsSpeakerIdentification:/it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(evidence),
+    prohibitsDatasetRedistribution:/it is forbidden to re-host or re-share this dataset/iu.test(evidence)
+  };
+  checks.accepted = Object.entries(checks).filter(([key]) => key !== "accepted").every(([, value]) => value);
+  return Object.freeze(checks);
+}
+
 
 function getCommonVoiceScriptedReleaseVersion(record) {
   if (!record || typeof record !== "object") return null;
@@ -103,29 +164,8 @@ export function isCommonVoiceRelease27(record) {
   return getCommonVoiceScriptedReleaseVersion(record) !== null;
 }
 export function verifyCommonVoicePrivacyPage(html, summary) {
-  if (!summary || typeof summary.id !== "string" ||
-      typeof html !== "string" || html.length === 0) return false;
-  const releaseVersion = getCommonVoiceScriptedReleaseVersion(summary);
-  if (!releaseVersion) return false;
-  const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
-  const hasExactDatasetIdentity = visible.includes(summary.id);
-  const visibleLower = visible.toLocaleLowerCase("en");
-  const releaseLabel = "common voice scripted speech " + releaseVersion;
-  const releasePosition = visibleLower.indexOf(releaseLabel);
-  const releaseTail = releasePosition < 0 ? "" : visibleLower.slice(releasePosition + releaseLabel.length);
-  const hasExactScriptedRelease = releasePosition >= 0 && (
-    /^[\\s-]/u.test(releaseTail) ||
-    (/^\\d+$/u.test(releaseVersion) && /^\\.0(?:[\\s-]|$)/u.test(releaseTail))
-  );
-  const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
-  const prohibitsSpeakerIdentification =
-    /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
-  const prohibitsDatasetRedistribution =
-    /it is forbidden to re-host or re-share this dataset/iu.test(visible);
-  return hasExactDatasetIdentity && hasExactScriptedRelease && hasRestrictionSection &&
-    prohibitsSpeakerIdentification && prohibitsDatasetRedistribution;
+  return auditCommonVoicePrivacyPage(html, summary).accepted;
 }
-
 async function mapWithConcurrency(items, concurrency, worker) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4) {
     fail("maxConcurrentMetadataAudits must be an integer between 1 and 4.", "MDC_CONCURRENCY_INVALID");
@@ -241,8 +281,10 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
     if (!verifyDetail(detail,summary)) {
       return {detailRejected:{id:summary.id,summaryName:summary.name,summaryLocale:summary.locale,summaryLicense:summary.licenseAbbreviation,detailName:detail?.name,detailLocale:detail?.locale,detailLicense:detail?.licenseAbbreviation,detailTask:detail?.task}};
     }
-    if (!verifyCommonVoicePrivacyPage(privacyPageHtml,detail)) {
-      return {privacyRejected:{id:summary.id,name:summary.name,locale:summary.locale,reason:"speaker-identification-or-redistribution-restriction-not-verifiable"}};
+    const privacyAudit = auditCommonVoicePrivacyPage(privacyPageHtml, detail);
+    if (!privacyAudit.accepted) {
+      return {privacyRejected:{id:summary.id,name:summary.name,locale:summary.locale,
+        reason:"speaker-identification-or-redistribution-restriction-not-verifiable",checks:privacyAudit}};
     }
     const metadata = await getJson(safeApiUrl(API+"/datasets/"+encodeURIComponent(summary.id)+"/metadata"),fetchImpl);
     if (!verifyCroissant(metadata,detail)) {
