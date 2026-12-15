@@ -18,7 +18,7 @@
     {
       "resourceId": "own-ru-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "23719acb3a3adfc9f546249b83ccd8103f5064039ff5dfb3014ff3721546fbf6",
+      "sha256": "da914fd0bbefe583b53f4be3d191b75d91533868f53e011ed5dfaea57ee03b1c",
       "byteLength": 10211,
       "entriesReviewed": 16,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:core:2026-12-15",
@@ -59,7 +59,7 @@
     {
       "resourceId": "own-ru-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "d3de617361105920b7affac8d97fb6760c223af2a6e501237c415624724cc39d",
+      "sha256": "cd30fd263081b1f46952ca49ce98ab0a271673fcb5a7b54b6fcbf60623980fa5",
       "byteLength": 21455,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:expanded:2026-12-15",
