@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ta",
+  "localeScope": [
+    "ta"
+  ],
+  "reviewedAt": "2026-12-15T07:50:35.925Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed every project-authored entry for lemma plausibility, script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged homographs, polysemy, regional/register variation, semantic overreach and definitions that could mislead disambiguation.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-ta-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "c3bb54703dcfc42a8d3d73b5cd3f75ce855847b3a512780748e7674664012162",
+      "byteLength": 10125,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ta:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ta:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "நீர் is a valid, somewhat formal/literary word for water; தண்ணீர் is widely used in everyday speech.",
+        "நண்பர் is a respectful/polite form for friend; context and honorific usage can affect reference.",
+        "ஆறு means river, but is also the numeral six; sentence context disambiguates it.",
+        "படித்தல் can cover reading or studying; the entry's definition narrows it to interpreting written signs."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-ta-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "24d8617637cd612c3859b740bf695ec3b0c06164427effe0bc8b2a33ce71989c",
+      "byteLength": 20963,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ta:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ta:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "மண் is soil/earth material, not the planet Earth.",
+        "வயல் refers to agricultural land and often a cultivated field/paddy field, not a generic open field.",
+        "வீடு can mean home or house; the two concept entries differ by the dwelling-as-home versus building emphasis."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "This is AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag ta; no regional tag inherits it.",
+    "Coverage is limited to 48 lexicon entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}
