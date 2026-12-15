@@ -4,7 +4,8 @@ import {createHash} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {
  LANGUAGE_CATALOG,analyzeLanguageSemanticContext,loadApprovedLanguageSemanticContextFromPackage,
- createRuntime30EngineBundleWithSemanticContextPackages
+ createRuntime30EngineBundleWithSemanticContextPackages,
+ loadRuntime30ApprovedSemanticContextPackages
 } from "../dist/index.js";
 import {trainRuntime30NeuralModel} from "../dist/runtime30-neural-engine.js";
 import {
@@ -88,6 +89,16 @@ test("loads the 30 verified semantic packages into the live three-engine special
   fa:"fas",id:"ind",vi:"vie",el:"ell",he:"heb",uk:"ukr",ro:"ron",cs:"ces",th:"tha",
   da:"dan",no:"nor",ta:"tam"
  };
+ const completeSet=await loadRuntime30ApprovedSemanticContextPackages(packages);
+ assert.equal(completeSet.status,"loaded");
+ assert.equal(completeSet.languageCount,30);
+ assert.equal(completeSet.entryCount,60);
+ const incompleteSet=await loadRuntime30ApprovedSemanticContextPackages(packages.slice(1));
+ assert.equal(incompleteSet.status,"unavailable");
+ assert.deepEqual(incompleteSet.missingLanguages,["ar"]);
+ const duplicateSet=await loadRuntime30ApprovedSemanticContextPackages([...packages,packages[0]]);
+ assert.equal(duplicateSet.status,"rejected");
+
  const accumulator=createCharacterNgramAccumulator();
  const documents=LANGUAGE_CATALOG.map(language=>({
   sourceId:"semantic-context-bundle-fixture-"+language.tag,
@@ -104,7 +115,7 @@ test("loads the 30 verified semantic packages into the live three-engine special
   });
  }
  const profile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:"c".repeat(64)});
- const profileJson=JSON.stringify(profile,null,2)+"\\n";
+ const profileJson=JSON.stringify(profile,null,2)+"\n";
  const neuralCheckpoint=trainRuntime30NeuralModel(documents,{
   authorizedSourceIds:new Set(documents.map(document=>document.sourceId)),
   manifestSha256:"d".repeat(64),seed:301215,epochs:1,embeddingSize:4,maxVocabulary:512
@@ -119,7 +130,7 @@ test("loads the 30 verified semantic packages into the live three-engine special
  assert.equal(created.semanticContextEntryCount,60);
  assert.equal(created.semanticContextResourceIntegrity.length,30);
  const sourceRows=(await readFile(new URL("../data/own-language-packs/drafts/own-original-lexical-polysemy-open-60-v0.1.0.jsonl",import.meta.url),"utf8"))
-  .trim().split("\\n").map(line=>JSON.parse(line));
+  .trim().split("\n").map(line=>JSON.parse(line));
  for(const language of LANGUAGE_CATALOG){
   const row=sourceRows.find(item=>item.languageCode===language.tag&&item.senseId==="physical-opening");
   assert.ok(row,language.tag+": physical opening sample");
