@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: Common Voice Scripted Speech 27.0
+          - label: Common Voice Scripted Speech CC0 (all verified releases)
             pipeline: scripted
             script: discover-common-voice-cc0-candidates.mjs
             output: runtime30-scripted-cc0-candidates.json

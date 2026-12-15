@@ -160,11 +160,23 @@ test("MDC metadata accepts canonical SPDX CC0 and rejects other rights or releas
     {verified:true,status:"compensated",paymentRequired:true,priceAmountsCents:[250]});
   assert.deepEqual(classifyAccessPricing({pricing:{isPaid:false,basePriceCents:250}}),
     {verified:false,status:"contradictory",paymentRequired:null,priceAmountsCents:[250]});
-  assert.equal(verifySummary({
+  const olderSummary={
     ...summary,name:"CV 26 English",
     shortDescription:"Common Voice English dataset version 26.0",
     slug:"mcv-en-v26.0"
-  }),false);
+  };
+  assert.equal(verifySummary(olderSummary),true);
+  const olderDetail={...olderSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  const olderCroissant={...croissant,name:olderSummary.name,version:"26.0"};
+  assert.equal(verifyCroissant(olderCroissant,olderDetail),true);
+  const newestSummary={
+    ...summary,name:"Common Voice Scripted Speech 28.0 - English",
+    shortDescription:"Common Voice Scripted Speech 28.0",
+    slug:"mcv-en-v28.0"
+  };
+  assert.equal(verifySummary(newestSummary),true);
+  const newestDetail={...newestSummary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
+  assert.equal(verifyCroissant({...croissant,name:newestSummary.name,version:"28.0"},newestDetail),true);
   const detail={...summary,pricing:{isPaid:false,basePriceCents:0,totalPriceCents:0}};
   assert.equal(verifyDetail(detail,summary),true);
   assert.equal(verifyDetail({...detail,pricing:{isPaid:true,basePriceCents:1000}},

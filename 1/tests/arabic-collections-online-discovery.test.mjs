@@ -41,18 +41,15 @@ function mockFetch(sequence) {
   return fetchImpl;
 }
 
-test("builds bounded ACO object-discovery URLs with exact collection, partner and book type filters", () => {
-  const url = new URL(buildAcoObjectsPageUrl("nyu", 25, 50));
+test("builds bounded ACO pagination URLs from the official partner collection URI", () => {
+  const url = new URL(buildAcoObjectsPageUrl(collection.uri, 25, 50));
   assert.equal(url.hostname, "sites.dlib.nyu.edu");
-  assert.equal(url.pathname, "/viewer/api/v1/objects");
-  assert.equal(url.searchParams.get("collection"), "aco");
-  assert.equal(url.searchParams.get("partner"), "nyu");
-  assert.equal(url.searchParams.get("type"), "dlts_book");
+  assert.equal(url.pathname, "/viewer/api/v1/collections/aco:nyu");
   assert.equal(url.searchParams.get("rows"), "25");
   assert.equal(url.searchParams.get("start"), "50");
-  assert.throws(() => buildAcoObjectsPageUrl("nyu?", 25, 0),
+  assert.throws(() => buildAcoObjectsPageUrl("https://evil.example/aco:nyu", 25, 0),
     { code: "ACO_COLLECTION_URL_INVALID" });
-  assert.throws(() => buildAcoObjectsPageUrl("nyu", 101, 0),
+  assert.throws(() => buildAcoObjectsPageUrl(collection.uri, 101, 0),
     { code: "ACO_COLLECTION_URL_INVALID" });
 });
 
@@ -81,6 +78,7 @@ test("discovers ACO book metadata as candidate-only and does not fetch manifests
   assert.equal(result.trainingPerformed, false);
   assert.equal(fetchImpl.calls.length, 2);
   assert.ok(fetchImpl.calls.every(url => new URL(url).hostname === "sites.dlib.nyu.edu"));
+  assert.equal(new URL(fetchImpl.calls[1]).pathname, "/viewer/api/v1/collections/aco:nyu");
 });
 
 test("paginates deterministically and reports a bounded partial discovery without inflating counts", async () => {

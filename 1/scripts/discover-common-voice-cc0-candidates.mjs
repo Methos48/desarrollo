@@ -11,7 +11,6 @@ export const RUNTIME30_COMMON_VOICE_TARGETS = Object.freeze(
   }))
 );
 const TARGETS = RUNTIME30_COMMON_VOICE_TARGETS;
-const RELEASE_VERSION = "27.0";
 
 function fail(message, code="MDC_CATALOG_INVALID") {
   throw Object.assign(new Error(message), {code});
@@ -73,12 +72,46 @@ function visibleHtmlText(html) {
     .trim();
 }
 
+function getCommonVoiceScriptedReleaseVersion(record) {
+  if (!record || typeof record !== "object") return null;
+  const fields = [
+    record.name,
+    record.shortDescription,
+    record.longDescription,
+    record.slug,
+    record.filename,
+    record.citeAs,
+    record.version
+  ].filter(value => typeof value === "string");
+  const identity = fields.some(value => /\bCommon Voice\b/iu.test(value) ||
+    /\bCV(?:\s+Scripted)?(?:\s+Speech)?\s*[- ]?\d+(?:\.\d+)?\b/iu.test(value));
+  if (!identity || fields.some(value => /\bSpontaneous Speech\b/iu.test(value))) return null;
+  const versions = new Set();
+  for (const value of fields) {
+    for (const pattern of [
+      /\bCommon Voice Scripted Speech\s+(\d+(?:\.\d+)?)/giu,
+      /\bCV(?:\s+Scripted)?(?:\s+Speech)?\s*[- ]?(\d+(?:\.\d+)?)/giu,
+      /\bversion\s+(\d+(?:\.\d+)?)/giu,
+      /\bmcv-[a-z0-9-]+-v(\d+(?:\.\d+)?)/giu
+    ]) {
+      for (const match of value.matchAll(pattern)) versions.add(match[1]);
+    }
+  }
+  return versions.size === 1 ? [...versions][0] : null;
+}
+export function isCommonVoiceRelease27(record) {
+  return getCommonVoiceScriptedReleaseVersion(record) !== null;
+}
 export function verifyCommonVoicePrivacyPage(html, summary) {
   if (!summary || typeof summary.id !== "string" ||
       typeof html !== "string" || html.length === 0) return false;
+  const releaseVersion = getCommonVoiceScriptedReleaseVersion(summary);
+  if (!releaseVersion) return false;
   const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
   const hasExactDatasetIdentity = visible.includes(summary.id);
-  const hasExactScriptedRelease = /common voice scripted speech 27\.0/iu.test(visible);
+  const hasExactScriptedRelease = new RegExp(
+    "common voice scripted speech\\s+" + releaseVersion.replace(".", "\\.") + "\\b", "iu"
+  ).test(visible);
   const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
   const prohibitsSpeakerIdentification =
     /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
@@ -164,7 +197,8 @@ export function verifyDetail(detail, summary) {
     detail?.licenseAbbreviation === "CC0-1.0" &&
     detail?.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
     detail?.task === "ASR" &&
-    isCommonVoiceRelease27(detail) &&
+    getCommonVoiceScriptedReleaseVersion(detail) !== null &&
+    getCommonVoiceScriptedReleaseVersion(detail) === getCommonVoiceScriptedReleaseVersion(summary) &&
     detailAccess.verified &&
     (!summaryAccess.verified || summaryAccess.status===detailAccess.status);
 }
@@ -174,8 +208,9 @@ export function verifyCroissant(metadata, detail) {
     metadata?.["@id"] === expectedUrl &&
     metadata?.inLanguage === detail.locale &&
     CC0_URLS.has(metadata?.license) &&
-    typeof metadata?.name === "string" && isCommonVoiceRelease27(metadata) &&
-    String(metadata?.version ?? "") === RELEASE_VERSION &&
+    typeof metadata?.name === "string" &&
+    getCommonVoiceScriptedReleaseVersion(metadata) === getCommonVoiceScriptedReleaseVersion(detail) &&
+    String(metadata?.version ?? "") === getCommonVoiceScriptedReleaseVersion(detail) &&
     metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&
     metadata.encodingFormat.includes("audio/mpeg");
@@ -230,8 +265,8 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
       datasetId:detail.id,
       slug:detail.slug ?? null,
       name:detail.name,
-      version:"27.0",
-      datasetVersion:metadata.version ?? RELEASE_VERSION,
+      version:getCommonVoiceScriptedReleaseVersion(detail),
+      datasetVersion:String(metadata.version),
       licenseAbbreviation:detail.licenseAbbreviation,
       licenseUrl:metadata.license,
       accessPricing:classifyAccessPricing(detail),
@@ -287,7 +322,9 @@ export async function discoverCommonVoiceCandidates({fetchImpl=fetch,maxConcurre
     registryType:"discovery-candidates-not-training-allowlist",
     generatedAt:new Date().toISOString(),
     source:"Mozilla Data Collective public catalog",
-    release:"Common Voice Scripted Speech 27.0",
+    release:"Common Voice Scripted Speech (all matching CC0 releases)",
+    releaseVersions:[...new Set(detailed.map(item=>item.version))].sort((a,b)=>
+      Number(a)-Number(b) || a.localeCompare(b)),
     licenseRequired:"CC0-1.0",
     targetLanguageCount:TARGETS.length,
     catalogDatasetCount:summaries.length,
