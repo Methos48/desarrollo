@@ -136,10 +136,10 @@ test("valida los 30 paquetes, carga trece léxicos revisados por IA y mantiene b
 
 test("AI-internally reviewed low-coverage lexicons preserve explicit sense and form corrections",async()=>{
  const cases=[
-  ["id","id-home-001","tempat tinggal"],["id","id-earth-002","tanah"],["id","id-field-002","ladang"],
+  ["id","id-home-001","hunian"],["id","id-earth-002","tanah"],["id","id-field-002","ladang"],
   ["vi","vi-friend-001","người bạn"],["vi","vi-child-002","đứa trẻ"],["vi","vi-earth-002","đất"],
-  ["pl","pl-hand-002","dłoń"],["pl","pl-home-001","miejsce zamieszkania"],
-  ["ru","ru-hand-002","кисть руки"],["ru","ru-home-001","жилище"],
+  ["pl","pl-hand-002","dłoń"],["pl","pl-home-001","lokum"],
+  ["ru","ru-hand-002","кисть"],["ru","ru-home-001","жилище"],
   ["ro","ro-home-001","cămin"],["ro","ro-earth-002","pământ"],["ro","ro-friend-001","prieten"]
  ];
  for(const [language,entryId,expectedLemma] of cases){
