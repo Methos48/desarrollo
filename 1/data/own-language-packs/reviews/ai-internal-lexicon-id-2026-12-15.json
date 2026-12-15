@@ -18,8 +18,8 @@
     {
       "resourceId": "own-id-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "3cb94cc5bc9e4a3688658e7ba3cc521acd2c8ffc43d20a4c74c65735b74b54b3",
-      "byteLength": 10101,
+      "sha256": "631e5086a157b73e935abf7190bded7fc63f419a931d76f2c1e8a7bde226601c",
+      "byteLength": 11109,
       "entriesReviewed": 16,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",

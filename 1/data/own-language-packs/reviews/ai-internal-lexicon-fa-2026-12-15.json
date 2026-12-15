@@ -18,8 +18,8 @@
     {
       "resourceId": "own-fa-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "57a432c8149515e1fc55901f733c7952657ab17c19198ea4fe29fbcdf2ecd8f6",
-      "byteLength": 10219,
+      "sha256": "147baa5e9dbf8eff9009aebb3cb17e5f4d1cc467f4ce3b94c0a008011f479aa8",
+      "byteLength": 11227,
       "entriesReviewed": 16,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
@@ -64,8 +64,8 @@
     {
       "resourceId": "own-fa-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "82248f17ebcbf05b713cd7728acbd96206152b5816dc5c48fecc15ed47dc5f89",
-      "byteLength": 21413,
+      "sha256": "ba7201eed90ea09d1956142ae6b5a1199326bdcfde6ec3352a2d0c1fcc55cc52",
+      "byteLength": 23429,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",

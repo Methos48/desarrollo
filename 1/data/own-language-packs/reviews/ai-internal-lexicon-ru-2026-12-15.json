@@ -59,8 +59,8 @@
     {
       "resourceId": "own-ru-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "feee6c77e564e3cdb5421c6774df93180093aeecb8a306cb5174ff77132766dc",
-      "byteLength": 21549,
+      "sha256": "14ba64d4c8f3c799400e33579dc85f970fd2aa6c01d8171b7fde7837cbaaf459",
+      "byteLength": 23565,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",

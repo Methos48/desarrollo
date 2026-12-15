@@ -18,8 +18,8 @@
     {
       "resourceId": "own-ro-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "faf3ce26d68abc84bb5ba78c766503fa34f34c9a01b75a3e3dca4d253ea0d4ad",
-      "byteLength": 10494,
+      "sha256": "4999e134d79176899ce7f13d565263073b3533dfcee1ce8f218c91bea9db823f",
+      "byteLength": 11502,
       "entriesReviewed": 16,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
@@ -66,8 +66,8 @@
     {
       "resourceId": "own-ro-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "14e5a804d919e04eec39809c46d84c7140bed2c43e322e1e2f7f08728ef1f9c1",
-      "byteLength": 22684,
+      "sha256": "414c2835a2ca19aa60371f799c18e17b5ca273bd0a367ddc8a11f575af182e77",
+      "byteLength": 24700,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
