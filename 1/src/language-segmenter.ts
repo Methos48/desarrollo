@@ -19,7 +19,7 @@ import {
 } from "./language-punctuation-policy.js";
 
 export const LANGUAGE_SEGMENTATION_SCHEMA_VERSION = "1.1.0" as const;
-export const LANGUAGE_SEGMENTATION_ENGINE_VERSION = "0.4.13" as const;
+export const LANGUAGE_SEGMENTATION_ENGINE_VERSION = "0.4.14" as const;
 export const DEFAULT_LANGUAGE_SEGMENTATION_TEXT_UNITS = 256 * 1024;
 export const MAX_LANGUAGE_SEGMENTATION_TEXT_UNITS = 1024 * 1024;
 export const DEFAULT_LANGUAGE_SEGMENTATION_SEGMENTS = 50_000;

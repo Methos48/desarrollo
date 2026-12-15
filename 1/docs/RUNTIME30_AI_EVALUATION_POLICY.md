@@ -129,7 +129,7 @@ La CI añade regresiones para hash incorrecto, referencias duplicadas, ausencia 
 
 La ruta de carga de paquetes léxicos ya admitía `approved-ai-internal-review`, con dos referencias distintas y atestación de recurso vinculada al SHA-256 del manifiesto. La segmentación de palabras aún rechazaba esas mismas filas, aceptaba únicamente `approved-native-speaker-review` y no permitía el campo `aiReviewReferences`. Esto impedía que el mecanismo de revisión interna llegara a la capa de segmentación.
 
-Se corrigió el contrato del segmentador (engine `0.4.13`): acepta filas aprobadas mediante revisión humana doble o IA interna; para IA exige exactamente dos referencias distintas, ausencia de referencias de revisores humanos, evidencia y fecha UTC canónica. Preserva las referencias en la salida normalizada. El reconocimiento de estructuras anidadas congeladas también incluye `aiReviewReferences`, evitando reutilizar una validación cacheada si esa lista sigue siendo mutable.
+Se corrigió el contrato del segmentador (engine `0.4.14`): acepta filas aprobadas mediante revisión humana doble o IA interna; para IA exige exactamente dos referencias distintas, ausencia de referencias de revisores humanos, evidencia y fecha UTC canónica. Preserva las referencias en la salida normalizada. El reconocimiento de estructuras anidadas congeladas también incluye `aiReviewReferences`, evitando reutilizar una validación cacheada si esa lista sigue siendo mutable.
 
 La verificación del SHA-256 y la coherencia entre atestación del manifiesto y filas sigue siendo responsabilidad del cargador del paquete. La aceptación por IA continúa siendo interna, nunca Gold humano ni certificación independiente. Los recursos que todavía figuren como `pending` no se activan por este cambio.
 
