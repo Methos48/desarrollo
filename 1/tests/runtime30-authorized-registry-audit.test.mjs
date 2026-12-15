@@ -5,13 +5,13 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 205 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 214 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 205);
+  assert.equal(report.sourceCount, 214);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.nl, 9);
@@ -30,13 +30,14 @@ test("the closed owner allowlist has exactly 205 item-level authorized sources a
   assert.equal(report.perLanguage.zh, 12);
   assert.deepEqual(Object.keys(report.perLanguage).sort(), [...RUNTIME30_BASE_LANGUAGES].sort());
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
+  assert.equal(report.perLanguage.ja, 27);
   assert.deepEqual(types, {
     "cc0-repository-file": 106,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 50,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3,
-    "soranoha-public-domain-plaintext": 12
+    "soranoha-public-domain-plaintext": 21
   });
   assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 4);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
@@ -257,7 +258,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("205-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("214-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
@@ -319,4 +320,46 @@ test("Turkish story segments increase the independent work inventory without ali
  const report=auditRuntime30AuthorizedRegistry(registry);
  assert.equal(report.valid,true,report.errors.join("\\n"));
  assert.equal(report.perLanguage.tr,7);
+});
+
+
+test("nine additional Japanese Soranoha works are individually pinned as public domain, with CC-BY catalog metadata excluded from training", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const expected = [
+    "soranoha-ja-002522_000129",
+    "soranoha-ja-050306_000158",
+    "soranoha-ja-000775_000148",
+    "soranoha-ja-001087_000050",
+    "soranoha-ja-000132_000879",
+    "soranoha-ja-057350_000305",
+    "soranoha-ja-000668_000885",
+    "soranoha-ja-055675_000064",
+    "soranoha-ja-043243_000038"
+  ];
+  const rows = registry.sources.filter(source => expected.includes(source.sourceId));
+  assert.equal(rows.length, expected.length);
+  assert.deepEqual(rows.map(source => source.sourceId).sort(), [...expected].sort());
+  assert.equal(new Set(rows.map(source => source.author)).size, 9);
+  for (const source of rows) {
+    assert.equal(source.languageBase, "ja");
+    assert.equal(source.sourceType, "soranoha-public-domain-plaintext");
+    assert.equal(source.workLicense, "Public domain in Japan");
+    assert.equal(source.collectionLicense, "CC0-1.0");
+    assert.equal(source.publicDomainVerified, true);
+    assert.equal(source.rightsJurisdiction, "Japan");
+    assert.equal(source.catalogLicense, "CC-BY-4.0");
+    assert.match(source.metadataAttribution, /catalog metadata only; excluded from training/u);
+    assert.equal(source.sourceRepo, "borh/soranoha-chain");
+    assert.equal(source.sourceCommit, "db0366c8fe211a16fc15053b0a581d456fa1101e");
+    assert.equal(source.releaseId, "c373bb085971c6a88d8aa1c164788c53ebf304ab501a6f5188c3077ac5482916");
+    assert.match(source.blobSha256, /^[a-f0-9]{64}$/u);
+    assert.ok(source.blobBytes >= 4000);
+    assert.ok(source.firstPublicationYear <= 1930);
+    assert.ok(source.authorDeathYear <= 1955);
+    assert.match(source.licenseProofUrl, /docs\/rights\.md$/u);
+    assert.match(source.sourceProofUrl, /releases\/c373bb085971c6a88d8aa1c164788c53ebf304ab501a6f5188c3077ac5482916\.json$/u);
+  }
+  const report = auditRuntime30AuthorizedRegistry(registry);
+  assert.equal(report.valid, true, report.errors.join("\n"));
+  assert.equal(report.perLanguage.ja, 27);
 });
