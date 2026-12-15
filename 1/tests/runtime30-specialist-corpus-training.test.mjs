@@ -464,7 +464,9 @@ function createSpecialistInternalSelectionFixture() {
       internalHoldoutDocuments.push({
         sourceId,languageTag,
         text:Array.from({length:8},() =>
-          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context in work " + work + " holdout."
+          "Shared " + languageTag + " baseline context and grammatical pattern. Novel " +
+          languageTag + " cross-source phrase reveals syntax relations and semantic context in work " +
+          work + " holdout."
         ).join(" ")
       });
     }
@@ -499,7 +501,7 @@ test("specialist selector rolls back a language without safe holdout improvement
   const fixture=createSpecialistInternalSelectionFixture();
   const unrelated=trainRuntime30SpecialistCorpusProfiles([{
     sourceId:"unrelated-es@v1",languageTag:"es",
-    text:Array.from({length:20},()=>"Shared es baseline context and grammatical pattern. unrelated zyxw qqqq vvvv xxxxx zzzzz qqqqq!").join(" ")
+    text:Array.from({length:20},()=>"unrelated zyxw qqqq vvvv xxxxx zzzzz qqqqq!").join(" ")
   }]).languages[0];
   const candidateCheckpoint=Object.freeze({
     ...fixture.candidateCheckpoint,
