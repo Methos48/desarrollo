@@ -1821,7 +1821,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":50,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":12});
+ assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":50,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,50);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");

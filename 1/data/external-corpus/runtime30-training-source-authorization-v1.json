@@ -3,7 +3,7 @@
   "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-15-214",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
   "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-15-214",
-  "sourceRegistryBaselineCommit": "ef9ec8a79a5d054556274801a96131be1af7320c",
+  "sourceRegistryBaselineCommit": "8c72628fbfc00f949e22d1ccf013a72c76d98600",
   "authorizedSourceCount": 214,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
