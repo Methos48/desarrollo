@@ -542,8 +542,8 @@ export function authorIdentityMatches(pageText,expectedAuthor){
  // identity form: the primary name, the parenthetical alias, or the full form.
  const expectedVariants=[
   nameTokens(expectedAuthor),
-  nameTokens(String(expectedAuthor).replace(/\\([^()]*\\)/gu," ")),
-  nameTokens(String(expectedAuthor).replace(/\\(([^()]*)\\)/gu," $1 "))
+  nameTokens(String(expectedAuthor).replace(/\([^()]*\)/gu," ")),
+  nameTokens(String(expectedAuthor).replace(/\(([^()]*)\)/gu," $1 "))
  ].filter(tokens=>tokens.length>0);
  const matchesIdentity=expected=>{
   const used=new Set();
