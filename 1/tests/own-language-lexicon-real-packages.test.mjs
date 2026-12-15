@@ -13,13 +13,13 @@ const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los recursos lexicon reales de los 30 paquetes y no expone sus entradas",async()=>{
+test("valida los 30 paquetes, mantiene bloqueados los borradores y carga el léxico bengalí con revisión IA ligada al hash",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
  assert.equal(registry.packages.length,30);
  assert.deepEqual(registry.packages.map(x=>x.baseLanguage),LANGUAGES);
- let packageCount=0,resourceCount=0,entryCount=0,pendingResourceCount=0,runtimePackageCount=0;
+ let packageCount=0,resourceCount=0,entryCount=0,pendingResourceCount=0,approvedResourceCount=0,approvedEntryCount=0,runtimePackageCount=0;
  for(const item of registry.packages){
   const manifestPath=resolve(DATA_ROOT,item.manifestPath);
   assert.ok(inside(DATA_ROOT,manifestPath));
@@ -31,6 +31,7 @@ test("valida los recursos lexicon reales de los 30 paquetes y no expone sus entr
   const resources=manifest.resources.filter(x=>x.family==="lexicon");
   assert.ok(resources.length>=2,"expected core and expanded lexicon in "+item.baseLanguage);
   const groups=[];
+  const runtimeAssets=[];
   for(const resource of resources){
    assert.equal(resource.format,"jsonl");
    const assetPath=resolve(packageRoot,resource.relativePath);
@@ -39,13 +40,14 @@ test("valida los recursos lexicon reales de los 30 paquetes y no expone sus entr
    assert.ok(info.isFile()&&!info.isSymbolicLink());
    assert.ok(inside(packageRoot,await realpath(assetPath)));
    const bytes=await readFile(assetPath);
+   runtimeAssets.push({resourceId:resource.resourceId,bytes});
    assert.equal(bytes.byteLength,resource.byteLength,"byteLength "+item.baseLanguage+"/"+resource.resourceId);
    assert.equal(createHash("sha256").update(bytes).digest("hex"),resource.sha256,"SHA-256 "+item.baseLanguage+"/"+resource.resourceId);
    const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
    const result=validateLanguageLexiconJsonl({text,baseLanguage:item.baseLanguage,targetVariantTags:resource.variantTags});
    assert.equal(result.status,"valid","lexicon "+item.baseLanguage+"/"+resource.resourceId);
    if(result.status!=="valid")continue;
-   if(resource.review.status==="approved")assert.equal(result.reviewStatus,"approved");
+   if(resource.review.status==="approved"){assert.equal(result.reviewStatus,"approved");approvedResourceCount++;approvedEntryCount+=result.entryCount;}
    if(resource.review.status!=="approved")pendingResourceCount++;
    groups.push({resourceId:resource.resourceId,entries:result.entries});
    resourceCount++;
@@ -59,25 +61,33 @@ test("valida los recursos lexicon reales de los 30 paquetes y no expone sus entr
   const runtimeResult=await processLanguageDocumentWithApprovedLexiconPackages({
    document:{
     projectId:"own-language-packages-runtime-30",
-    documentId:"pending-"+item.baseLanguage,
+    documentId:"lexicon-"+item.baseLanguage,
     revision:1,
     fileName:item.baseLanguage+".txt",
-    bytes:new TextEncoder().encode("Prueba sintética RUNTIME-30 "+item.baseLanguage),
+    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
     languageTag:item.baseLanguage
    },
-   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:[]}]
+   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:item.baseLanguage==="bn"?runtimeAssets:[]}]
   });
   assert.ok(runtimeResult.document,"runtime document "+item.baseLanguage);
   assert.equal(runtimeResult.document.source.reconstructionExact,true,"exact reconstruction "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.declaredVariantCount,1,"declared locale "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.suppliedPackageCount,1,"supplied package "+item.baseLanguage);
-  assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,0,"no pending package loaded "+item.baseLanguage);
-  assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,0,"no pending entry leaked "+item.baseLanguage);
-  assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,false,"pending package remains blocked "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.languageTag,item.baseLanguage,"exact locale isolation "+item.baseLanguage);
-  assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.status,"pending","review gate "+item.baseLanguage);
-  assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.entryCount,0,"zero rows "+item.baseLanguage);
-  assert.equal(runtimeResult.status,"partial","runtime reports blocked lexicon "+item.baseLanguage);
+  if(item.baseLanguage==="bn"){
+   assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,1,"AI-reviewed Bengali package loaded");
+   assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,48,"all reviewed Bengali lexicon rows loaded");
+   assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,true,"Bengali package passes hash-bound AI review");
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.status,"loaded","Bengali lexicon active in runtime");
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.entryCount,48,"Bengali exact-locale entry count");
+  }else{
+   assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,0,"no pending package loaded "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,0,"no pending entry leaked "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,false,"pending package remains blocked "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.status,"pending","review gate "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.entryCount,0,"zero rows "+item.baseLanguage);
+   assert.equal(runtimeResult.status,"partial","runtime reports blocked lexicon "+item.baseLanguage);
+  }
   runtimePackageCount++;
   packageCount++;
  }
@@ -85,5 +95,7 @@ test("valida los recursos lexicon reales de los 30 paquetes y no expone sus entr
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(pendingResourceCount>0,true);
+ assert.equal(approvedResourceCount,2,"only the two Bengali lexicon resources have AI-internal review");
+ assert.equal(approvedEntryCount,48,"AI review covers exactly 48 Bengali entries");
+ assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
 });
