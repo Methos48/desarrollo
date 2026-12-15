@@ -581,8 +581,15 @@ export function takeRuntime30UnicodePrefixByCodePoints(value,maxCodePoints=4000)
  const target=Math.min(segmentation.codePointCount,maxCodePoints);
  let endCluster=0;
  while(endCluster<segmentation.graphemeCount&&(codePointPrefix[endCluster+1]??0)<=target)endCluster++;
- // Preserve the first complete grapheme even when it is larger than the requested budget.
- if(endCluster===0)endCluster=1;
+ // Never exceed the code-point budget by cutting or silently expanding a grapheme.
+ if(endCluster===0){
+  const firstGraphemeCodePoints=codePointPrefix[1]??segmentation.codePointCount;
+  if(firstGraphemeCodePoints>target){
+   fail("The first complete grapheme exceeds the requested Unicode prefix budget.",
+    "RUNTIME30_BOOTSTRAP_PREFIX_GRAPHEME_EXCEEDS_BUDGET");
+  }
+  endCluster=1;
+ }
  const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
  return value.slice(0,endUtf16);
 }
