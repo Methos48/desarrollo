@@ -13,7 +13,7 @@ const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los 30 paquetes, mantiene bloqueados los borradores y carga el léxico bengalí con revisión IA ligada al hash",async()=>{
+test("valida los 30 paquetes, carga los léxicos bengalí e hindi revisados por IA y mantiene bloqueados los demás borradores",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
@@ -64,22 +64,22 @@ test("valida los 30 paquetes, mantiene bloqueados los borradores y carga el léx
     documentId:"lexicon-"+item.baseLanguage,
     revision:1,
     fileName:item.baseLanguage+".txt",
-    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
+    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":item.baseLanguage==="hi"?"घर नदी रोशनी":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
     languageTag:item.baseLanguage
    },
-   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:item.baseLanguage==="bn"?runtimeAssets:[]}]
+   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:["bn","hi"].includes(item.baseLanguage)?runtimeAssets:[]}]
   });
   assert.ok(runtimeResult.document,"runtime document "+item.baseLanguage);
   assert.equal(runtimeResult.document.source.reconstructionExact,true,"exact reconstruction "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.declaredVariantCount,1,"declared locale "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.suppliedPackageCount,1,"supplied package "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.languageTag,item.baseLanguage,"exact locale isolation "+item.baseLanguage);
-  if(item.baseLanguage==="bn"){
-   assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,1,"AI-reviewed Bengali package loaded");
-   assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,48,"all reviewed Bengali lexicon rows loaded");
-   assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,true,"Bengali package passes hash-bound AI review");
-   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.status,"loaded","Bengali lexicon active in runtime");
-   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.entryCount,48,"Bengali exact-locale entry count");
+  if(["bn","hi"].includes(item.baseLanguage)){
+   assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,1,"AI-reviewed exact-base package loaded "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,48,"all reviewed lexicon rows loaded "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,true,"package passes hash-bound AI review "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.status,"loaded","lexicon active in runtime "+item.baseLanguage);
+   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.entryCount,48,"exact-base locale entry count "+item.baseLanguage);
   }else{
    assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,0,"no pending package loaded "+item.baseLanguage);
    assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,0,"no pending entry leaked "+item.baseLanguage);
@@ -95,7 +95,7 @@ test("valida los 30 paquetes, mantiene bloqueados los borradores y carga el léx
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,2,"only the two Bengali lexicon resources have AI-internal review");
- assert.equal(approvedEntryCount,48,"AI review covers exactly 48 Bengali entries");
+ assert.equal(approvedResourceCount,4,"only the two Bengali and two Hindi lexicon resources have AI-internal review");
+ assert.equal(approvedEntryCount,96,"AI review covers exactly 96 Bengali and Hindi entries");
  assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
 });
