@@ -209,12 +209,15 @@ function getCommonVoiceScriptedReleaseVersion(record) {
       /\bversion\s+(\d+(?:\.\d+)?)/giu,
       /\bmcv-[a-z0-9-]+-v(\d+(?:\.\d+)?)/giu
     ]) {
-      for (const match of value.matchAll(pattern)) versions.add(match[1]);
+      for (const match of value.matchAll(pattern)) {
+        const release = match[1];
+        versions.add(release.includes(".") ? release : release + ".0");
+      }
     }
   }
   return versions.size === 1 ? String(Number([...versions][0])) : null;
 }
-export function isCommonVoiceRelease27(record) {
+export function isCommonVoiceScriptedRelease(record) {
   return getCommonVoiceScriptedReleaseVersion(record) !== null;
 }
 export function verifyCommonVoicePrivacyPage(html, summary) {
@@ -265,7 +268,7 @@ export function classifyAccessPricing(record) {
 
 export function verifySummary(item) {
   return item && typeof item.id === "string" &&
-    typeof item.name === "string" && isCommonVoiceRelease27(item) &&
+    typeof item.name === "string" && isCommonVoiceScriptedRelease(item) &&
     typeof item.locale === "string" &&
     item.licenseAbbreviation === "CC0-1.0" &&
     item.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&

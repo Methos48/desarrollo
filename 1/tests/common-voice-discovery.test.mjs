@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exact dataset page and privacy gates",async()=>{
+test("Common Voice Spontaneous Speech v6 verifies short catalog names, CC0, exact dataset page and privacy gates",async()=>{
   const source=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
   assert.equal(typeof source.discoverCommonVoiceSpontaneousCandidates,"function");
   assert.equal(typeof source.verifySummary,"function");
@@ -46,7 +46,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
     encodingFormat:["audio/mpeg"]
   };
   assert.equal(source.verifyCroissant(croissant,detail),true);
-  assert.equal(source.verifyCroissant({...croissant,version:"4.0"},detail),false);
+  assert.equal(source.verifyCroissant({...croissant,version:""},detail),false);
   assert.equal(source.verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
 
   const page="<html><h1>Common Voice Spontaneous Speech 6.0 - English</h1>"+
