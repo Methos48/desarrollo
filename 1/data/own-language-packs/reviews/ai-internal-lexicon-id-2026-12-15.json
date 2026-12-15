@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "id",
+  "localeScope": [
+    "id"
+  ],
+  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed each project-authored lemma, script/diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
+    "adversarialPass": "Rechecked ambiguous senses, homographs, register, gender/number, inflection/aspect, regional scope and possible definition overreach; corrected explicitly recorded draft issues before hashing.",
+    "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-id-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "fbd1fa208ba33b03c033738befb7e7f655476c439e914130296369b62753fd97",
+      "byteLength": 10014,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "tempat tinggal se usa como expresión nominal de residencia; rumah se conserva para la vivienda o casa física.",
+        "menulis y membaca son formas verbales activas habituales, con morfología derivativa productiva."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-id-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "cca230b223b5c1edb246604139e86f1cb5c990d00da2d0cb216520e770a3fe7e",
+      "byteLength": 20660,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:id:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "tanah se limita al suelo o terreno y no se confunde con Bumi como nombre del planeta.",
+        "ladang se restringe a terreno agrícola; jalan puede significar camino, vía o manera según el contexto.",
+        "jantung se limita al órgano anatómico y no a los usos figurados de corazón."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag id; no regional tag inherits it.",
+    "Coverage is limited to 48 original lexicon entries and does not establish general morphology, syntax, semantics, pragmatics or comprehension."
+  ]
+}

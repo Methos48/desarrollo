@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "pl",
+  "localeScope": [
+    "pl"
+  ],
+  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed each project-authored lemma, script/diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
+    "adversarialPass": "Rechecked ambiguous senses, homographs, register, gender/number, inflection/aspect, regional scope and possible definition overreach; corrected explicitly recorded draft issues before hashing.",
+    "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-pl-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
+      "byteLength": 10132,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "miejsce zamieszkania expresa el lugar de residencia y se diferencia de dom como edificio.",
+        "przyjaciel es masculino; la forma femenina común es przyjaciółka."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-pl-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "ce40310724d0f32b868cf83aa4eb7a4b55ffb7cc1fe3bd1c121c5d0a35aee356",
+      "byteLength": 21045,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "dłoń se usa para la mano distal y evita la extensión de ręka a brazo completo.",
+        "ziemia, pole y liść tienen varios sentidos; las definiciones restringen planeta/suelo, campo físico y hoja vegetal respectivamente.",
+        "chodzić y przychodzić son formas imperfectivas; aspecto y dirección requieren contexto."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag pl; no regional tag inherits it.",
+    "Coverage is limited to 48 original lexicon entries and does not establish general morphology, syntax, semantics, pragmatics or comprehension."
+  ]
+}

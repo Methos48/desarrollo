@@ -11,6 +11,11 @@ import {validateLanguageLexiconJsonl,validateLanguageLexiconCollection} from "..
 const AREA_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru"]);
+const RUNTIME30_SAMPLES=Object.freeze({
+ bn:"বাড়ি নদী আলো",hi:"घर नदी रोशनी",ta:"வீடு ஆறு ஒளி",th:"บ้าน แม่น้ำ แสง",ur:"گھر دریا روشنی",ar:"مسكن نهر ضوء",fa:"خانه رودخانه نور",
+ id:"tempat tinggal air pohon sungai buku",vi:"nơi ở nước cây sông sách",nl:"thuis water boom rivier boek",pl:"miejsce zamieszkania woda drzewo rzeka książka",ru:"жилище вода дерево река книга"
+});
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
 test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
@@ -64,17 +69,17 @@ test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene b
     documentId:"lexicon-"+item.baseLanguage,
     revision:1,
     fileName:item.baseLanguage+".txt",
-    bytes:new TextEncoder().encode(item.baseLanguage==="bn"?"বাড়ি নদী আলো":item.baseLanguage==="hi"?"घर नदी रोशनी":item.baseLanguage==="ta"?"வீடு ஆறு ஒளி":item.baseLanguage==="th"?"บ้าน แม่น้ำ แสง":item.baseLanguage==="ur"?"گھر دریا روشنی":item.baseLanguage==="ar"?"مسكن نهر ضوء":item.baseLanguage==="fa"?"خانه رودخانه نور":"Prueba sintética RUNTIME-30 "+item.baseLanguage),
+    bytes:new TextEncoder().encode((RUNTIME30_SAMPLES[item.baseLanguage]??("Prueba sintética RUNTIME-30 "+item.baseLanguage))),
     languageTag:item.baseLanguage
    },
-   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:["bn","hi","ta","th","ur","ar","fa"].includes(item.baseLanguage)?runtimeAssets:[]}]
+   lexiconPackages:[{languageTag:item.baseLanguage,manifest,assets:AI_REVIEWED_LANGUAGES.has(item.baseLanguage)?runtimeAssets:[]}]
   });
   assert.ok(runtimeResult.document,"runtime document "+item.baseLanguage);
   assert.equal(runtimeResult.document.source.reconstructionExact,true,"exact reconstruction "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.declaredVariantCount,1,"declared locale "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.suppliedPackageCount,1,"supplied package "+item.baseLanguage);
   assert.equal(runtimeResult.lexiconCoverage.byVariant[0]?.languageTag,item.baseLanguage,"exact locale isolation "+item.baseLanguage);
-  if(["bn","hi","ta","th","ur","ar","fa"].includes(item.baseLanguage)){
+  if(AI_REVIEWED_LANGUAGES.has(item.baseLanguage)){
    assert.equal(runtimeResult.lexiconCoverage.loadedPackageCount,1,"AI-reviewed exact-base package loaded "+item.baseLanguage);
    assert.equal(runtimeResult.lexiconCoverage.loadedEntryCount,48,"all reviewed lexicon rows loaded "+item.baseLanguage);
    assert.equal(runtimeResult.lexiconCoverage.allSuppliedPackagesLoaded,true,"package passes hash-bound AI review "+item.baseLanguage);
@@ -95,7 +100,29 @@ test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene b
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,14,"only the two lexicon resources for bn, hi, ta, th, ur, ar and fa have AI-internal review");
- assert.equal(approvedEntryCount,336,"AI review covers exactly 336 entries across bn, hi, ta, th, ur, ar and fa");
+ assert.equal(approvedResourceCount,24,"only the two exact-base lexicon resources for the 12 AI-internally reviewed languages are active");
+ assert.equal(approvedEntryCount,576,"AI review covers exactly 576 entries across 12 exact-base languages");
  assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
+});
+
+test("AI-internally reviewed low-coverage lexicons preserve explicit sense and form corrections",async()=>{
+ const cases=[
+  ["id","id-home-001","tempat tinggal"],["id","id-earth-002","tanah"],["id","id-field-002","ladang"],
+  ["vi","vi-friend-001","người bạn"],["vi","vi-child-002","đứa trẻ"],["vi","vi-earth-002","đất"],
+  ["pl","pl-hand-002","dłoń"],["pl","pl-home-001","miejsce zamieszkania"],
+  ["ru","ru-hand-002","кисть руки"],["ru","ru-home-001","жилище"]
+ ];
+ for(const [language,entryId,expectedLemma] of cases){
+  const packagePath=resolve(DATA_ROOT,"packages",language,"resources");
+  const files=["own-core-lexicon-0.1.0.jsonl","own-expanded-lexicon-0.2.0.jsonl"];
+  let found=null;
+  for(const file of files){
+   const rows=(await readFile(resolve(packagePath,file),"utf8")).trim().split(/\r?\n/u).map(line=>JSON.parse(line));
+   found=rows.find(row=>row.entryId===entryId)??found;
+  }
+  assert.ok(found,language+" "+entryId+" exists");
+  assert.equal(found.lemma,expectedLemma,language+" "+entryId+" reviewed lemma");
+  assert.equal(found.reviewStatus,"approved-ai-internal-review",language+" "+entryId+" approval mode");
+  assert.equal(found.reviewEvidenceReference,"runtime30-ai-lexicon-review-evidence:"+language+":2026-12-15");
+ }
 });

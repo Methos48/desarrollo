@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-nl-linguistic-data",
-  "packageVersion": "0.0.4",
+  "packageVersion": "0.0.5",
   "baseLanguage": "nl",
   "displayName": "Neerlandés — paquete de datos propios",
   "targetVariantTags": [
@@ -17,8 +17,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6063,
-      "sha256": "10a5c67f39bad7bf2db88f7dbfe4838aba7d1228ab2eb3f4023186ace0ca3609",
+      "byteLength": 10086,
+      "sha256": "4539196024f87a049682b130d51ed7cc23b55e6758c52a24ce6e07eea2fea061",
       "languageTag": "nl",
       "variantTags": [
         "nl"
@@ -35,9 +35,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:nl:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:nl:core:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:nl:core:2026-12-15",
+          "reviewedResourceSha256": "4539196024f87a049682b130d51ed7cc23b55e6758c52a24ce6e07eea2fea061",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -45,8 +55,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12699,
-      "sha256": "ee81cbc26bde685fedeaca3eac75a690ec863b68661a955f015c4dae16b7c079",
+      "byteLength": 20979,
+      "sha256": "6eb3cf4ad0fe120822eb75e9e54985dc803edb0a9fd7d22bea1a4a547ca8f431",
       "languageTag": "nl",
       "variantTags": [
         "nl"
@@ -63,9 +73,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:nl:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:nl:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:nl:expanded:2026-12-15",
+          "reviewedResourceSha256": "6eb3cf4ad0fe120822eb75e9e54985dc803edb0a9fd7d22bea1a4a547ca8f431",
+          "blockingFindingCount": 0
+        }
       }
     },
     {

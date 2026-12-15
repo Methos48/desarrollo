@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-pl-linguistic-data",
-  "packageVersion": "0.0.4",
+  "packageVersion": "0.0.5",
   "baseLanguage": "pl",
   "displayName": "Polaco — paquete de datos propios",
   "targetVariantTags": [
@@ -16,8 +16,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6076,
-      "sha256": "727a9f31901a0f3b034d13edfd61d77c4ccc1374dc5cc7a2c472fccd83a2ec28",
+      "byteLength": 10132,
+      "sha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
       "languageTag": "pl",
       "variantTags": [
         "pl"
@@ -34,9 +34,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:pl:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:2026-12-15",
+          "reviewedResourceSha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -44,8 +54,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12748,
-      "sha256": "a651a2a4d03538c363d749ce8bf8f46b3509cddf838f54d42a07927d142912bb",
+      "byteLength": 21045,
+      "sha256": "ce40310724d0f32b868cf83aa4eb7a4b55ffb7cc1fe3bd1c121c5d0a35aee356",
       "languageTag": "pl",
       "variantTags": [
         "pl"
@@ -62,9 +72,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:pl:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:expanded:2026-12-15",
+          "reviewedResourceSha256": "ce40310724d0f32b868cf83aa4eb7a4b55ffb7cc1fe3bd1c121c5d0a35aee356",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
