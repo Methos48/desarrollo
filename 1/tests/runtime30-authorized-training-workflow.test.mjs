@@ -40,14 +40,22 @@ test("retraining remains an explicit opt-in and strict acceptance gates stay ena
   assert.match(workflow, /RUNTIME30_REQUIRE_NEW_LEARNING:\s*"true"/u);
 });
 
-test("expensive training requires an explicit source-training or retraining marker on push", () => {
-  const jobCondition = /\\n    if: \\$\\{\\{([\\s\\S]*?)\\}\\}/u.exec(workflow)?.[1] ?? "";
+test("automatic training is triggered only by canonical authorized source manifests", () => {
+  const pushStart = workflow.indexOf("  push:\n");
+  const dispatchStart = workflow.indexOf("  workflow_dispatch:\n", pushStart);
+  assert.notEqual(pushStart, -1);
+  assert.notEqual(dispatchStart, -1);
+  const pushConfig = workflow.slice(pushStart, dispatchStart);
 
-  assert.match(jobCondition, /github\\.event_name == 'workflow_dispatch'/u);
-  assert.match(jobCondition, /github\\.event_name == 'push'/u);
-  assert.match(jobCondition, /RUNTIME30-TRAIN-APPROVED-SOURCES/u);
-  assert.match(jobCondition, /RUNTIME30-FULL-RETRAIN/u);
-  assert.match(jobCondition, /RUNTIME30-RETRAIN-NEURAL/u);
-  assert.match(jobCondition, /RUNTIME30-UNBLOCK-STALE-RUN/u);
-  assert.doesNotMatch(jobCondition, /!startsWith\\(github\\.event\\.head_commit\\.message/u);
+  assert.match(pushConfig, /branches:\s*\[main\]/u);
+  assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
+  assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
+  assert.doesNotMatch(pushConfig, /1\/(?:src|scripts|tests)\//u);
+  assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
+
+  const jobStart = workflow.indexOf("\njobs:\n");
+  const stepsStart = workflow.indexOf("\n    steps:\n", jobStart);
+  const jobHeader = workflow.slice(jobStart, stepsStart);
+  assert.doesNotMatch(jobHeader, /^\s+if:/mu);
+  assert.match(workflow, /  workflow_dispatch:\n/u);
 });
