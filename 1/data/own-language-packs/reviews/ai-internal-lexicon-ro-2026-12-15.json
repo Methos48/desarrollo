@@ -6,23 +6,23 @@
   "localeScope": [
     "ro"
   ],
-  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewedAt": "2026-12-15T09:14:51.895Z",
   "reviewMode": "ai-internal",
   "methodology": {
-    "primaryPass": "Reviewed each project-authored Romanian lemma, diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
-    "adversarialPass": "Rechecked homonyms, polysemy, register, gender, verb citation forms, regional scope and possible definition overreach; corrected the identified ambiguities before hashing.",
+    "primaryPass": "Re-reviewed the corrected entries for script and diacritic integrity, lexical form, grammatical category, concept mapping, Spanish gloss, definition scope and compatibility with the production word-level segmenter; unchanged entries retain their prior review and byte identity.",
+    "adversarialPass": "An adversarial pass checked ambiguity, register, inflection, lemma collisions across core/expanded resources, Unicode orthography and exact single-token boundaries; corrections were tested against all entries in the affected language packages.",
     "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
-    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+    "sourcePolicy": "Project-original lexicon resources only. Dictionary references were consulted to verify specific lemma forms; no third-party corpus, dictionary text or wordlist was copied or incorporated."
   },
   "resources": [
     {
       "resourceId": "own-ro-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "950b73a5b56c46491a17dfba449da33b74c91bbd99a780a18d19176be27ef8ff",
-      "byteLength": 10131,
+      "sha256": "faf3ce26d68abc84bb5ba78c766503fa34f34c9a01b75a3e3dca4d253ea0d4ad",
+      "byteLength": 10494,
       "entriesReviewed": 16,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -31,7 +31,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition scope"
+          "definition scope",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -45,14 +47,18 @@
           "verb infinitive and inflection",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
       "nonBlockingNotes": [
         "cămin expresa hogar o residencia y se diferencia de casă como edificio físico.",
         "prieten es masculino; prietenă es la forma femenina común.",
-        "Las formas verbales con a se registran como infinitivos; el uso en oración requiere conjugación y concordancia."
+        "Las formas verbales con a se registran como infinitivos; el uso en oración requiere conjugación y concordancia.",
+        "Se usa el infinitivo corto como lema operativo de una sola palabra; la forma de cita rumana conserva la partícula separada a (por ejemplo, a scrie y a citi)."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"
@@ -60,11 +66,11 @@
     {
       "resourceId": "own-ro-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "573912e1401e67d1f25d5487b7e823273ed4c7271c6a6a80fa834ff47b5584fa",
-      "byteLength": 21322,
+      "sha256": "14e5a804d919e04eec39809c46d84c7140bed2c43e322e1e2f7f08728ef1f9c1",
+      "byteLength": 22684,
       "entriesReviewed": 32,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -73,7 +79,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition scope"
+          "definition scope",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -87,7 +95,10 @@
           "verb infinitive and inflection",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
@@ -95,7 +106,8 @@
         "pământ se limita al suelo o terreno; Pământ con mayúscula nombra el planeta.",
         "câmp se restringe a terreno físico/agrícola; no incluye usos científicos o figurados.",
         "ochi puede significar ojo y otros sentidos; cer puede ser sustantivo o forma verbal. Las definiciones fijan aquí las lecturas nominales.",
-        "mare como sustantivo es mar, pero también es adjetivo; aquí se limita a la extensión de agua salada."
+        "mare como sustantivo es mar, pero también es adjetivo; aquí se limita a la extensión de agua salada.",
+        "Los verbos se almacenan con su infinitivo corto unitario; la forma de cita completa usa a como partícula separada. El lema da se restringe al sentido verbal dar por categoría y contexto."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"

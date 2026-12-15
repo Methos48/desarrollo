@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-ru-linguistic-data",
-  "packageVersion": "0.0.5",
+  "packageVersion": "0.0.6",
   "baseLanguage": "ru",
   "displayName": "Ruso — paquete de datos propios",
   "targetVariantTags": [
@@ -55,8 +55,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 21455,
-      "sha256": "cd30fd263081b1f46952ca49ce98ab0a271673fcb5a7b54b6fcbf60623980fa5",
+      "byteLength": 21549,
+      "sha256": "feee6c77e564e3cdb5421c6774df93180093aeecb8a306cb5174ff77132766dc",
       "languageTag": "ru",
       "variantTags": [
         "ru"
@@ -76,14 +76,14 @@
         "status": "approved",
         "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ru:2026-12-15",
-        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ru:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:31.896Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
-          "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:expanded:2026-12-15",
-          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ru:expanded:2026-12-15",
-          "reviewedResourceSha256": "cd30fd263081b1f46952ca49ce98ab0a271673fcb5a7b54b6fcbf60623980fa5",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "feee6c77e564e3cdb5421c6774df93180093aeecb8a306cb5174ff77132766dc",
           "blockingFindingCount": 0
         }
       }

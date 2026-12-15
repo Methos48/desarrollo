@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-id-linguistic-data",
-  "packageVersion": "0.0.5",
+  "packageVersion": "0.0.6",
   "baseLanguage": "id",
   "displayName": "Indonesio — paquete de datos propios",
   "targetVariantTags": [
@@ -16,8 +16,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 10014,
-      "sha256": "fbd1fa208ba33b03c033738befb7e7f655476c439e914130296369b62753fd97",
+      "byteLength": 10101,
+      "sha256": "3cb94cc5bc9e4a3688658e7ba3cc521acd2c8ffc43d20a4c74c65735b74b54b3",
       "languageTag": "id",
       "variantTags": [
         "id"
@@ -37,14 +37,14 @@
         "status": "approved",
         "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "runtime30-ai-lexicon-review-evidence:id:2026-12-15",
-        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:id:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:31.896Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
-          "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:2026-12-15",
-          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:2026-12-15",
-          "reviewedResourceSha256": "fbd1fa208ba33b03c033738befb7e7f655476c439e914130296369b62753fd97",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "3cb94cc5bc9e4a3688658e7ba3cc521acd2c8ffc43d20a4c74c65735b74b54b3",
           "blockingFindingCount": 0
         }
       }

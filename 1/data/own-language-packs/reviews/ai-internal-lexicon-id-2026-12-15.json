@@ -6,23 +6,23 @@
   "localeScope": [
     "id"
   ],
-  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewedAt": "2026-12-15T09:14:31.896Z",
   "reviewMode": "ai-internal",
   "methodology": {
-    "primaryPass": "Reviewed each project-authored lemma, script/diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
-    "adversarialPass": "Rechecked ambiguous senses, homographs, register, gender/number, inflection/aspect, regional scope and possible definition overreach; corrected explicitly recorded draft issues before hashing.",
+    "primaryPass": "Re-reviewed the corrected entries for script integrity, lexical form, grammatical category, concept mapping, Spanish gloss, definition scope and compatibility with the production word-level segmenter; unchanged entries retain their prior review and byte identity.",
+    "adversarialPass": "An adversarial pass checked ambiguity, register, inflection, lemma collisions across core/expanded resources, Unicode orthography and exact single-token boundaries; corrections were tested against all entries in the affected language packages.",
     "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
-    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+    "sourcePolicy": "Project-original lexicon resources only. Dictionary references were consulted to verify specific lemma forms; no third-party corpus, dictionary text or wordlist was copied or incorporated."
   },
   "resources": [
     {
       "resourceId": "own-id-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "fbd1fa208ba33b03c033738befb7e7f655476c439e914130296369b62753fd97",
-      "byteLength": 10014,
+      "sha256": "3cb94cc5bc9e4a3688658e7ba3cc521acd2c8ffc43d20a4c74c65735b74b54b3",
+      "byteLength": 10101,
       "entriesReviewed": 16,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -31,7 +31,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition scope"
+          "definition scope",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -45,13 +47,17 @@
           "inflection/aspect",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
       "nonBlockingNotes": [
         "tempat tinggal se usa como expresión nominal de residencia; rumah se conserva para la vivienda o casa física.",
-        "menulis y membaca son formas verbales activas habituales, con morfología derivativa productiva."
+        "menulis y membaca son formas verbales activas habituales, con morfología derivativa productiva.",
+        "hunian es el sustantivo para lugar de residencia o morada; no implica propiedad."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"

@@ -6,23 +6,23 @@
   "localeScope": [
     "fa"
   ],
-  "reviewedAt": "2026-12-15T07:53:35.033Z",
+  "reviewedAt": "2026-12-15T09:14:31.896Z",
   "reviewMode": "ai-internal",
   "methodology": {
-    "primaryPass": "Reviewed every project-authored entry for lemma plausibility, script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
-    "adversarialPass": "Challenged polysemy, homographs, register, regional variation, semantic overreach and definitions that could mislead disambiguation.",
+    "primaryPass": "Re-reviewed the corrected entries for script integrity, lexical form, grammatical category, concept mapping, Spanish gloss, definition scope and compatibility with the production word-level segmenter; unchanged entries retain their prior review and byte identity.",
+    "adversarialPass": "An adversarial pass checked ambiguity, register, inflection, lemma collisions across core/expanded resources, Unicode orthography and exact single-token boundaries; corrections were tested against all entries in the affected language packages.",
     "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
-    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+    "sourcePolicy": "Project-original lexicon resources only. Dictionary references were consulted to verify specific lemma forms; no third-party corpus, dictionary text or wordlist was copied or incorporated."
   },
   "resources": [
     {
       "resourceId": "own-fa-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "a7f3fcec437cad16169e4067b37bb20d16b3ef97a40077c82cfc1e2045252c2b",
-      "byteLength": 10012,
+      "sha256": "57a432c8149515e1fc55901f733c7952657ab17c19198ea4fe29fbcdf2ecd8f6",
+      "byteLength": 10219,
       "entriesReviewed": 16,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:core:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:core:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:core:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -31,7 +31,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition"
+          "definition",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -43,14 +45,18 @@
           "register",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
       "nonBlockingNotes": [
         "رودخانه is the ordinary compound term for a river; رود is a shorter/literary related form.",
         "حافظه refers to the memory faculty/storage; خاطره more often denotes a recollection or remembered event.",
-        "صدا can mean sound or voice; this entry scopes it to human vocal sound."
+        "صدا can mean sound or voice; this entry scopes it to human vocal sound.",
+        "منزل se usa como hogar o residencia y se diferencia de خانه como vivienda/casa física."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"
@@ -58,11 +64,11 @@
     {
       "resourceId": "own-fa-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "dad2122113b6e8a24ec259ea57ffe8bc3d9348f58aa1f3736f5008c4894c0f18",
-      "byteLength": 20794,
+      "sha256": "82248f17ebcbf05b713cd7728acbd96206152b5816dc5c48fecc15ed47dc5f89",
+      "byteLength": 21413,
       "entriesReviewed": 32,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:expanded:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:expanded:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fa:expanded:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -71,7 +77,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition"
+          "definition",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -83,7 +91,10 @@
           "register",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
@@ -94,7 +105,8 @@
         "گل can mean flower and also mud/clay in other contexts; the entry is scoped to a flower.",
         "دانه can mean seed or grain; the definition scopes it to a botanical seed.",
         "قلب is the anatomical heart here; figurative meanings are excluded.",
-        "خانه is used for home and house; the two concepts differ in contextual definition."
+        "خانه is used for home and house; the two concepts differ in contextual definition.",
+        "Se usan گفتن, شنیدن y اندیشیدن como verbos unitarios; گامیدن es una forma verbal clásica/literaria documentada para caminar o recorrer."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"

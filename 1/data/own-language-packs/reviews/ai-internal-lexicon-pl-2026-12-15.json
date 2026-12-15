@@ -6,23 +6,23 @@
   "localeScope": [
     "pl"
   ],
-  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewedAt": "2026-12-15T09:14:51.895Z",
   "reviewMode": "ai-internal",
   "methodology": {
-    "primaryPass": "Reviewed each project-authored lemma, script/diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
-    "adversarialPass": "Rechecked ambiguous senses, homographs, register, gender/number, inflection/aspect, regional scope and possible definition overreach; corrected explicitly recorded draft issues before hashing.",
+    "primaryPass": "Re-reviewed the corrected entries for script and diacritic integrity, lexical form, grammatical category, concept mapping, Spanish gloss, definition scope and compatibility with the production word-level segmenter; unchanged entries retain their prior review and byte identity.",
+    "adversarialPass": "An adversarial pass checked ambiguity, register, inflection, lemma collisions across core/expanded resources, Unicode orthography and exact single-token boundaries; corrections were tested against all entries in the affected language packages.",
     "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
-    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+    "sourcePolicy": "Project-original lexicon resources only. Dictionary references were consulted to verify specific lemma forms; no third-party corpus, dictionary text or wordlist was copied or incorporated."
   },
   "resources": [
     {
       "resourceId": "own-pl-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
-      "byteLength": 10132,
+      "sha256": "8f2a2b5e168082ffe310c4f2f9c943dfa8337bf1ec0c69d7650ef77b610184e1",
+      "byteLength": 10305,
       "entriesReviewed": 16,
-      "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:2026-12-15",
-      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:2026-12-15",
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:word-unit-correction:2026-12-15",
       "primaryPass": {
         "status": "passed",
         "checks": [
@@ -31,7 +31,9 @@
           "part-of-speech",
           "concept mapping",
           "Spanish gloss",
-          "definition scope"
+          "definition scope",
+          "runtime word granularity",
+          "single-token lexical form"
         ],
         "blockingFindings": []
       },
@@ -45,13 +47,17 @@
           "inflection/aspect",
           "regional variation",
           "semantic scope",
-          "definition overreach"
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
         ],
         "blockingFindings": []
       },
       "nonBlockingNotes": [
         "miejsce zamieszkania expresa el lugar de residencia y se diferencia de dom como edificio.",
-        "przyjaciel es masculino; la forma femenina común es przyjaciółka."
+        "przyjaciel es masculino; la forma femenina común es przyjaciółka.",
+        "lokum designa el lugar donde alguien vive; su registro es marcado y no implica propiedad. Se diferencia de dom como casa o edificio."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"

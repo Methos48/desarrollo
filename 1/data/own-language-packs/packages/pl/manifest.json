@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-pl-linguistic-data",
-  "packageVersion": "0.0.5",
+  "packageVersion": "0.0.6",
   "baseLanguage": "pl",
   "displayName": "Polaco — paquete de datos propios",
   "targetVariantTags": [
@@ -16,8 +16,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 10132,
-      "sha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
+      "byteLength": 10305,
+      "sha256": "8f2a2b5e168082ffe310c4f2f9c943dfa8337bf1ec0c69d7650ef77b610184e1",
       "languageTag": "pl",
       "variantTags": [
         "pl"
@@ -37,14 +37,14 @@
         "status": "approved",
         "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "runtime30-ai-lexicon-review-evidence:pl:2026-12-15",
-        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:pl:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:51.895Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
-          "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:2026-12-15",
-          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:2026-12-15",
-          "reviewedResourceSha256": "41ca16b71c92b9ef0a4321f4b385e3db6c04693fc941ccc50d147d69cdbb0e05",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:pl:core:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:pl:core:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "8f2a2b5e168082ffe310c4f2f9c943dfa8337bf1ec0c69d7650ef77b610184e1",
           "blockingFindingCount": 0
         }
       }
