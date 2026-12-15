@@ -8,7 +8,7 @@ import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRunti
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
-import { selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "../scripts/runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
@@ -2023,6 +2023,112 @@ test("statistical cross-work selection rejects a single source family before fit
  assert.equal(selection.accepted,false);assert.equal(selection.reason,"insufficient-cross-source-family-diversity");
  assert.equal(selection.sourceFamilyCount,1);assert.equal(selection.minimumSourceFamilies,2);
 });
+
+test("single-family batches qualify only with five independent public-domain works by five named authors",()=>{
+ const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
+ const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
+ const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
+  sourceId:sourceVersionId.split("@",1)[0],
+  sourceType:"project-gutenberg",
+  author:authors[index],
+  workLicense:"Public domain in the USA",
+  rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(1000+index)
+ }));
+ const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
+ const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
+ assert.equal(policy.accepted,true);
+ assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
+ assert.equal(policy.sourceFamilyCount,1);
+ assert.equal(policy.distinctAuthorCount,5);
+ assert.equal(policy.minimumDistinctAuthors,5);
+ assert.equal(policy.minimumTrainingSources,4);
+});
+
+test("single-family fallback rejects too few works, repeated authors, anonymous works and non-public-domain material",()=>{
+ const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
+ const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
+ const base=sourceIds.map((sourceVersionId,index)=>({
+  sourceId:sourceVersionId.split("@",1)[0],
+  sourceType:"project-gutenberg",
+  author:["Author A","Author B","Author C","Author D","Author E","Author B"][index],
+  workLicense:"Public domain in the USA",
+  rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(2000+index)
+ }));
+ const repeatedAuthors=base.map(source=>({...source,author:"Author A"}));
+ const anonymous=base.map((source,index)=>index===5?{...source,author:"Anonymous"}:source);
+ const restricted=base.map((source,index)=>index===5?{...source,workLicense:"CC-BY-SA-4.0"}:source);
+ const tooFew=sourceIds.slice(0,4);
+ for(const result of [
+  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds:tooFew,sourceFamilyKeys:sourceFamilyKeys.slice(0,4),sourceMetadata:base.slice(0,4)}),
+  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:repeatedAuthors}),
+  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:anonymous}),
+  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:restricted})
+ ]){
+  assert.equal(result.accepted,false);
+  assert.equal(result.minimumSourceFamilies,2);
+ }
+});
+
+test("single-family multi-author fallback still cross-validates every work and requires four other training works",()=>{
+ const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
+ const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
+ const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
+ const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
+  sourceId:sourceVersionId.split("@",1)[0],sourceType:"project-gutenberg",author:authors[index],
+  workLicense:"Public domain in the USA",rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(3000+index)
+ }));
+ const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
+ const foldSizes=[];
+ const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+  languageBase:"es",sourceIds,sourceFamilyKeys,
+  minimumSourceFamilies:policy.minimumSourceFamilies,
+  minimumTrainingSources:policy.minimumTrainingSources,
+  baselineProfile:{kind:"baseline"},
+  buildCandidateProfile:(trainingIds,heldOutSourceId)=>{
+   assert.equal(trainingIds.includes(heldOutSourceId),false);
+   foldSizes.push(trainingIds.length);
+   return {kind:"candidate"};
+  },
+  evaluateHoldout:(profile,sourceId)=>[{
+   languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
+   top1ScoreMargin:profile.kind==="candidate"?0.31:0.30,
+   expectedLanguageScore:profile.kind==="candidate"?-4.9:-5.0,
+   expectedLanguageScoreGap:profile.kind==="candidate"?0.21:0.20
+  }]
+ });
+ assert.equal(selection.accepted,true);
+ assert.equal(selection.sourceHoldoutsCompared,6);
+ assert.equal(selection.regressions.length,0);
+ assert.deepEqual(foldSizes,[5,5,5,5,5,5]);
+});
+
+test("single-family multi-author fallback rejects even one work-level metric regression",()=>{
+ const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
+ const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
+ const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
+ const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
+  sourceId:sourceVersionId.split("@",1)[0],sourceType:"project-gutenberg",author:authors[index],
+  workLicense:"Public domain in the USA",rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(4000+index)
+ }));
+ const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
+ const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+  languageBase:"es",sourceIds,sourceFamilyKeys,
+  minimumSourceFamilies:policy.minimumSourceFamilies,
+  minimumTrainingSources:policy.minimumTrainingSources,
+  baselineProfile:{kind:"baseline"},
+  buildCandidateProfile:()=>({kind:"candidate"}),
+  evaluateHoldout:(profile,sourceId)=>[{
+   languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
+   top1ScoreMargin:profile.kind==="candidate"&&sourceId==="work-f@v1"?0.29:0.31,
+   expectedLanguageScore:profile.kind==="candidate"?-4.9:-5.0,
+   expectedLanguageScoreGap:profile.kind==="candidate"?0.21:0.20
+  }]
+ });
+ assert.equal(selection.accepted,false);
+ assert.equal(selection.reason,"internal-holdout-regression");
+ assert.ok(selection.regressions.some(row=>row.sourceId==="work-f@v1"));
+});
+
 
 test("pre/post holdout comparison reports balanced per-language improvements and regressions",()=>{
  const before=[
