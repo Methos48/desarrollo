@@ -233,6 +233,20 @@ test("prefers a newly acquired Romanian work for the independent holdout when Co
  assert.ok(romanian.holdoutSourceId.startsWith("project-gutenberg-ro-"));
  assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
 });
+test("reserves a newly unseen Chinese work when same-locale companion works are already in the baseline",()=>{
+ const chinese=registry.sources.filter(source=>source.languageBase==="zh");
+ const candidate=chinese.find(source=>source.locale==="zh-Hant"&&source.sourceType==="cc0-repository-file");
+ assert.ok(candidate,"the test needs a Chinese regional work");
+ const prior=new Set(chinese.filter(source=>source.sourceId!==candidate.sourceId)
+  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,prior);
+ const chineseHoldout=selection.perLanguage.find(item=>item.languageBase==="zh");
+ assert.equal(chineseHoldout.independentHoldoutAvailable,true);
+ assert.equal(chineseHoldout.holdoutSourceId,candidate.sourceId);
+ assert.equal(chineseHoldout.holdoutSourcePreviouslyTrained,false);
+ assert.equal(chineseHoldout.holdoutKind,"whole-work");
+ assert.equal(chineseHoldout.trainingSourceCount,chineseHoldout.availableSourceCount-1);
+});
 test("excludes new source IDs whose normalized content duplicates a previously trained work",()=>{
  const candidateSources=registry.sources.map(source=>({
   ...source,normalizedTextSha256:source.normalizedTextSha256??hash(source.sourceId)

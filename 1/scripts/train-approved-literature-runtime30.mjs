@@ -195,13 +195,18 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   }):eligible;
   const baseWork=unseen.filter(x=>workTypes.has(x.sourceType)&&isBase(x));
   const baseAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&isBase(x));
-  const regionalWork=unseen.filter(x=>workTypes.has(x.sourceType)&&!isBase(x));
-  const regionalAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x));
   const countLocale=(arr,source)=>arr.filter(x=>(x.locale??x.expectedLanguage??x.languageBase)===(source.locale??source.expectedLanguage??source.languageBase)).length;
+  // A new regional work can be held out on resume when its same-locale
+  // companion is already present in the baseline checkpoint. Count partners
+  // across all acquired works, not only the not-yet-trained candidates.
+  const allRegionalWork=eligible.filter(x=>workTypes.has(x.sourceType)&&!isBase(x));
+  const allRegionalAux=eligible.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x));
+  const regionalWork=unseen.filter(x=>workTypes.has(x.sourceType)&&!isBase(x)&&countLocale(allRegionalWork,x)>=2);
+  const regionalAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x)&&countLocale(allRegionalAux,x)>=2);
   let pool=baseWork,kind="whole-work";
   if(!pool.length){pool=baseAux;kind="auxiliary-sentence-domain";}
-  if(!pool.length){pool=regionalWork.filter(x=>countLocale(regionalWork,x)>=2);kind="whole-work";}
-  if(!pool.length){pool=regionalAux.filter(x=>countLocale(regionalAux,x)>=2);kind="auxiliary-sentence-domain";}
+  if(!pool.length){pool=regionalWork;kind="whole-work";}
+  if(!pool.length){pool=regionalAux;kind="auxiliary-sentence-domain";}
   const row={languageBase,availableSourceCount:eligible.length,wholeWorkSourceCount:works.length,auxiliaryDomainSourceCount:aux.length,unsupportedSourceTypeCount:unsupported};
   if(baseline&&!unseen.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true}));continue;}
   if(eligible.length<2||!pool.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null}));continue;}
