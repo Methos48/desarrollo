@@ -28,7 +28,7 @@ import {
 } from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry } from "./audit-runtime30-authorized-registry.mjs";
 import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
-import { selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
  selectRuntime30SpecialistSingleSourceBaselineDocuments
@@ -1428,13 +1428,33 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     return source.sourceType+":"+String(source.sourceRepo??"unknown");
    });
    const distinctSourceFamilyKeys=[...new Set(sourceFamilyKeys)].sort();
-   if(distinctSourceFamilyKeys.length<2){
+   const sourceMetadata=sourceIds.map(sourceVersionId=>{
+    const separator=sourceVersionId.indexOf("@");
+    const sourceId=separator>0?sourceVersionId.slice(0,separator):sourceVersionId;
+    const source=allowedSources.get(sourceId);
+    if(!source)fail("Statistical diversity policy source is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+    return source;
+   });
+   const diversityPolicy=resolveRuntime30StatisticalSourceDiversityPolicy({
+    sourceIds,sourceFamilyKeys,sourceMetadata,
+    minimumSourceFamilies:2,
+    minimumSingleFamilyWorks:5,
+    minimumSingleFamilyAuthors:5,
+    minimumSingleFamilyTrainingSources:4
+   });
+   if(!diversityPolicy.accepted){
     for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
     statisticalUpdateSelection.push(Object.freeze({
      languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,
-     accepted:false,reason:"insufficient-cross-source-family-diversity",improvedMetrics:0,
-     selectionScope:"source-family-diversity-gate",sourceFamilyCount:distinctSourceFamilyKeys.length,
-     sourceFamilyKeys:Object.freeze(distinctSourceFamilyKeys),minimumSourceFamilies:2,regressions:[]
+     accepted:false,reason:diversityPolicy.reason,improvedMetrics:0,
+     selectionScope:"source-diversity-gate",sourceFamilyPolicy:diversityPolicy.policy,
+     sourceFamilyCount:diversityPolicy.sourceFamilyCount,
+     sourceFamilyKeys:Object.freeze(distinctSourceFamilyKeys),
+     minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
+     minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+     distinctAuthorCount:diversityPolicy.distinctAuthorCount,
+     minimumDistinctAuthors:diversityPolicy.minimumDistinctAuthors,
+     regressions:[]
     }));
     continue;
    }
@@ -1476,8 +1496,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     languageBase,
     sourceIds,
     baselineProfile:calibratedProfile,
-    minimumTrainingSources:1,
-    minimumSourceFamilies:2,
+    minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+    minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
     sourceFamilyKeys,
     buildCandidateProfile,
     evaluateHoldout:evaluateSourceHoldout
@@ -1492,6 +1512,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,accepted:selection.accepted,
     reason:selection.reason,improvedMetrics:selection.improvedMetrics,selectionScope:selection.selectionScope,
     sourceFamilyCount:selection.sourceFamilyCount,minimumSourceFamilies:selection.minimumSourceFamilies,
+    sourceFamilyPolicy:diversityPolicy.policy,
+    minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+    distinctAuthorCount:diversityPolicy.distinctAuthorCount,
+    minimumDistinctAuthors:diversityPolicy.minimumDistinctAuthors,
     sourceFamilyKeys:Object.freeze(distinctSourceFamilyKeys),regressions:selection.regressions
    }));
   }
@@ -1517,9 +1541,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   }
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-incremental-source-selection",
-   calibrationKind:"leave-one-new-work-out-cross-validation-with-source-family-floor",
+   calibrationKind:"leave-one-new-work-out-cross-validation-with-source-family-or-five-author-multi-work-floor",
    crossWorkHoldoutUsedForSelection:true,
    minimumDistinctSourceFamilies:2,
+   singleFamilyMultiAuthorFallbackLanguages:statisticalUpdateSelection
+    .filter(item=>item.sourceFamilyPolicy==="single-family-multi-author-whole-work-cross-validation")
+    .map(item=>item.languageBase),
    baselineCheckpointUsed:true,
    independentWholeWorkHoldoutUsedForSelection:false,
    languageUpdatesConsidered:statisticalUpdateSelection.length,
