@@ -127,7 +127,7 @@ const NEURAL_NEGATIVE_SAMPLES=256;
 // Controlled capacity rebuild, triggered by RUNTIME30-FULL-RETRAIN-120K:
 // start fresh neural and statistical/specialist parameters from the exact acquired
 // training partition after reserving one complete authorized work per language. With
-// all 193 allowlisted sources acquired, up to 163 works remain for training; actual
+// all 200 allowlisted sources acquired, up to 170 source rows remain for training; actual
 // counts are determined by acquisition success and the 1,000-code-point diversity gate.
 // Use 32-dimensional embeddings and an 8,192-entry vocabulary. Keep the prior checkpoint only for pre/post
 // comparison. The 30 complete-work holdouts and all per-language no-regression
@@ -1153,7 +1153,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    .filter(value=>typeof value==="string"&&/^[a-f0-9]{64}$/iu.test(value))
    .map(value=>value.toLowerCase())
  );
- if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-14-193"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==193)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
+ if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!=="RUNTIME-30-LITERATURE-TRAINING-2026-12-15-200"||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==200)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
  const sourceIds=ownerRegistry.sources.map(source=>source.sourceId);
  const sourceLanguages=ownerRegistry.sources.map(source=>source.languageBase);
  const allowedSources=new Map(ownerRegistry.sources.map(source=>[source.sourceId,source]));
@@ -3304,7 +3304,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
-  registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-14-193",
+  registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-15-200",
   acquisitionExecuted:true,
   trainingPipelineExecuted:true,
   trainingExecuted,

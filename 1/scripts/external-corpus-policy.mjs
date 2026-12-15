@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 193-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 200-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -367,6 +367,55 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1981-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/27768/pg27768.txt"
   }],
+  ["project-gutenberg-ru-duhovnye-ody-14741", {
+    ebookId:14741,title:"Духовные оды",author:"Gavriil Romanovich Derzhavin",
+    expectedLanguage:"Russian",authorDeathYear:1816,
+    releaseDate:"2005-01-20",lastUpdateDate:"2020-12-19",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1887-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/14741/pg14741.txt"
+  }],
+  ["project-gutenberg-ru-krasavitse-tabak-5316", {
+    ebookId:5316,title:"Красавице, которая нюхала табак",author:"Aleksandr Sergeevich Pushkin",
+    expectedLanguage:"Russian",authorDeathYear:1837,
+    releaseDate:"2004-03-01",lastUpdateDate:"2020-12-28",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1908-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/5316/pg5316.txt"
+  }],
+  ["project-gutenberg-pl-jeden-miesiac-28014", {
+    ebookId:28014,title:"Jeden miesiąc życia: utwory prozą",author:"Ludwik Bruner",
+    expectedLanguage:"Polish",authorDeathYear:1913,
+    releaseDate:"2009-02-07",lastUpdateDate:"2021-01-04",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1984-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/28014/pg28014.txt"
+  }],
+  ["project-gutenberg-pl-moja-beatrice-27871", {
+    ebookId:27871,title:"Moja Beatrice",author:"Zygmunt Krasiński",
+    expectedLanguage:"Polish",authorDeathYear:1859,
+    releaseDate:"2009-01-22",lastUpdateDate:"2021-01-04",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1930-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/27871/pg27871.txt"
+  }],
+  ["project-gutenberg-pl-pobudka-27928", {
+    ebookId:27928,title:"Pobudka: zbiorek poezji",author:"Adam Asnyk",
+    expectedLanguage:"Polish",authorDeathYear:1897,
+    releaseDate:"2009-01-29",lastUpdateDate:"2021-01-25",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1968-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/27928/pg27928.txt"
+  }],
+  ["project-gutenberg-pl-threny-27208", {
+    ebookId:27208,title:"Threny",author:"Jan Kochanowski",
+    expectedLanguage:"Polish",authorDeathYear:1584,
+    releaseDate:"2008-11-09",lastUpdateDate:"2021-01-04",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1655-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/27208/pg27208.txt"
+  }],
+  ["project-gutenberg-pl-wieslaw-27835", {
+    ebookId:27835,title:"Wiesław",author:"Kazimierz Brodziński",
+    expectedLanguage:"Polish",authorDeathYear:1835,
+    releaseDate:"2009-01-19",lastUpdateDate:"2021-01-04",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1906-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/27835/pg27835.txt"
+  }],
 ]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
@@ -409,7 +458,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its 193 owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 193-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 200-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -419,7 +468,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 193 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 200 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
