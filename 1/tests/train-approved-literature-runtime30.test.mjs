@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
@@ -2433,4 +2433,29 @@ test("neural vocabulary expansion rejects malformed or non-base-language documen
   existingVocabulary:["<unk>","a"],
   trainingDocuments:[{sourceId:"bad",languageTag:"ja-JP",text:"漢字"}]
  }),{code:"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID"});
+});
+
+
+test("neural vocabulary novelty uses exact source versions, not only stable work IDs",()=>{
+ const documents=[
+  {sourceId:"project-gutenberg-zh-work@old-hash",languageTag:"zh",text:"已训练字符"},
+  {sourceId:"project-gutenberg-zh-work@new-hash",languageTag:"zh",text:"新版本增加了汉字"},
+  {sourceId:"new-japanese-work@v1",languageTag:"ja",text:"新しい漢字"}
+ ];
+ const unseen=selectRuntime30UnseenNeuralTrainingDocuments(documents,
+  new Set(["project-gutenberg-zh-work@old-hash"]));
+ assert.deepEqual(unseen.map(document=>document.sourceId),[
+  "project-gutenberg-zh-work@new-hash",
+  "new-japanese-work@v1"
+ ]);
+});
+
+test("neural vocabulary novelty excludes exact checkpoint source versions",()=>{
+ const documents=[
+  {sourceId:"old-source@same-version",languageTag:"es",text:"material repetido"},
+  {sourceId:"new-source@v1",languageTag:"es",text:"material nuevo"}
+ ];
+ const unseen=selectRuntime30UnseenNeuralTrainingDocuments(documents,
+  new Set(["old-source@same-version"]));
+ assert.deepEqual(unseen.map(document=>document.sourceId),["new-source@v1"]);
 });
