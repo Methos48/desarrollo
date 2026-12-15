@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ro",
+  "localeScope": [
+    "ro"
+  ],
+  "reviewedAt": "2026-12-15T08:23:09.768Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed each project-authored Romanian lemma, diacritic form, grammatical category, concept mapping, Spanish gloss and definition scope for the exact base-language tag.",
+    "adversarialPass": "Rechecked homonyms, polysemy, register, gender, verb citation forms, regional scope and possible definition overreach; corrected the identified ambiguities before hashing.",
+    "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-ro-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "950b73a5b56c46491a17dfba449da33b74c91bbd99a780a18d19176be27ef8ff",
+      "byteLength": 10131,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script and diacritic integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "verb infinitive and inflection",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "cămin expresa hogar o residencia y se diferencia de casă como edificio físico.",
+        "prieten es masculino; prietenă es la forma femenina común.",
+        "Las formas verbales con a se registran como infinitivos; el uso en oración requiere conjugación y concordancia."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-ro-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "573912e1401e67d1f25d5487b7e823273ed4c7271c6a6a80fa834ff47b5584fa",
+      "byteLength": 21322,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script and diacritic integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "verb infinitive and inflection",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "pământ se limita al suelo o terreno; Pământ con mayúscula nombra el planeta.",
+        "câmp se restringe a terreno físico/agrícola; no incluye usos científicos o figurados.",
+        "ochi puede significar ojo y otros sentidos; cer puede ser sustantivo o forma verbal. Las definiciones fijan aquí las lecturas nominales.",
+        "mare como sustantivo es mar, pero también es adjetivo; aquí se limita a la extensión de agua salada."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag ro; no regional tag inherits it.",
+    "Coverage is limited to 48 original lexicon entries and does not establish general morphology, syntax, semantics, pragmatics or comprehension."
+  ]
+}

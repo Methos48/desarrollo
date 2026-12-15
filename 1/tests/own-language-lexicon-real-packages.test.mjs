@@ -11,10 +11,10 @@ import {validateLanguageLexiconJsonl,validateLanguageLexiconCollection} from "..
 const AREA_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru"]);
+const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru","ro"]);
 const RUNTIME30_SAMPLES=Object.freeze({
  bn:"বাড়ি নদী আলো",hi:"घर नदी रोशनी",ta:"வீடு ஆறு ஒளி",th:"บ้าน แม่น้ำ แสง",ur:"گھر دریا روشنی",ar:"مسكن نهر ضوء",fa:"خانه رودخانه نور",
- id:"tempat tinggal air pohon sungai buku",vi:"nơi ở nước cây sông sách",nl:"thuis water boom rivier boek",pl:"miejsce zamieszkania woda drzewo rzeka książka",ru:"жилище вода дерево река книга"
+ id:"tempat tinggal air pohon sungai buku",vi:"nơi ở nước cây sông sách",nl:"thuis water boom rivier boek",pl:"miejsce zamieszkania woda drzewo rzeka książka",ru:"жилище вода дерево река книга",ro:"cămin apă copac râu carte"
 });
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
@@ -100,8 +100,8 @@ test("valida los 30 paquetes, carga siete léxicos revisados por IA y mantiene b
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,24,"only the two exact-base lexicon resources for the 12 AI-internally reviewed languages are active");
- assert.equal(approvedEntryCount,576,"AI review covers exactly 576 entries across 12 exact-base languages");
+ assert.equal(approvedResourceCount,26,"only the two exact-base lexicon resources for the 13 AI-internally reviewed languages are active");
+ assert.equal(approvedEntryCount,624,"AI review covers exactly 624 entries across 13 exact-base languages");
  assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
 });
 
@@ -110,7 +110,8 @@ test("AI-internally reviewed low-coverage lexicons preserve explicit sense and f
   ["id","id-home-001","tempat tinggal"],["id","id-earth-002","tanah"],["id","id-field-002","ladang"],
   ["vi","vi-friend-001","người bạn"],["vi","vi-child-002","đứa trẻ"],["vi","vi-earth-002","đất"],
   ["pl","pl-hand-002","dłoń"],["pl","pl-home-001","miejsce zamieszkania"],
-  ["ru","ru-hand-002","кисть руки"],["ru","ru-home-001","жилище"]
+  ["ru","ru-hand-002","кисть руки"],["ru","ru-home-001","жилище"],
+  ["ro","ro-home-001","cămin"],["ro","ro-earth-002","pământ"],["ro","ro-friend-001","prieten"]
  ];
  for(const [language,entryId,expectedLemma] of cases){
   const packagePath=resolve(DATA_ROOT,"packages",language,"resources");

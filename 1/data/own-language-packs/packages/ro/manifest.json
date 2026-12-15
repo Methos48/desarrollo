@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-ro-linguistic-data",
-  "packageVersion": "0.0.4",
+  "packageVersion": "0.0.5",
   "baseLanguage": "ro",
   "displayName": "Rumano — paquete de datos propios",
   "targetVariantTags": [
@@ -17,8 +17,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6076,
-      "sha256": "42d7b8ebb9954db9189a09f49ddf141a0eb6c799533847fb9f131f3bd2404002",
+      "byteLength": 10131,
+      "sha256": "950b73a5b56c46491a17dfba449da33b74c91bbd99a780a18d19176be27ef8ff",
       "languageTag": "ro",
       "variantTags": [
         "ro"
@@ -35,9 +35,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ro:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:2026-12-15",
+          "reviewedResourceSha256": "950b73a5b56c46491a17dfba449da33b74c91bbd99a780a18d19176be27ef8ff",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -45,8 +55,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12737,
-      "sha256": "4737100c04a37bbd3de91c52b8c9c2726bab8fdf001bccf763106f53695968f0",
+      "byteLength": 21322,
+      "sha256": "573912e1401e67d1f25d5487b7e823273ed4c7271c6a6a80fa834ff47b5584fa",
       "languageTag": "ro",
       "variantTags": [
         "ro"
@@ -63,9 +73,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ro:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:2026-12-15",
+          "reviewedResourceSha256": "573912e1401e67d1f25d5487b7e823273ed4c7271c6a6a80fa834ff47b5584fa",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
