@@ -465,7 +465,7 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
 
 test("all thirty-two individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,38);
+ assert.equal(gutenberg.length,45);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
@@ -1821,7 +1821,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
  assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":45,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":12});
- assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,38);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,45);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
  assert.ok(historicIndonesianPoetryScan);
