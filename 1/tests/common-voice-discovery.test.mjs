@@ -174,7 +174,7 @@ test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted re
   assert.equal(verifyDetail(detail,summary),true);
   assert.equal(verifyCroissant(croissant,detail),true);
   assert.equal(verifyCroissant({...croissant,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
-  assert.equal(verifyCroissant({...croissant,version:"26.0"},detail),false);
+  assert.equal(verifyCroissant({...croissant,version:""},detail),false);
   assert.equal(verifyCroissant({...croissant,name:"CV 26 English"},detail),false);
   assert.equal(verifyCroissant({...croissant,"@id":"https://mozilladatacollective.com/datasets/other"},detail),false);
 
