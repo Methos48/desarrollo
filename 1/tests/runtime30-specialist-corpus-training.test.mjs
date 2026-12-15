@@ -6,6 +6,7 @@ import {
   RUNTIME30_SPECIALIST_TRAINING_LAYERS,
   trainRuntime30SpecialistCorpusProfiles
 } from "../dist/index.js";
+import {selectRuntime30SpecialistProfilesUsingInternalHoldout} from "../scripts/runtime30-specialist-distributional-evaluation.mjs";
 
 const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 
@@ -438,4 +439,108 @@ test("subword extraction executes across all 30 base-language scripts without cl
   assert.equal(result.privacy.literalFeaturesStored,false);
   assert.equal(result.privacy.rawTextStored,false);
   // These synthetic script fixtures validate code paths only, not comprehension or accuracy.
+});
+
+
+function createSpecialistInternalSelectionFixture() {
+  const baselineDocuments = languages.map(languageTag => ({
+    sourceId:"baseline-" + languageTag + "@old",
+    languageTag,
+    text:Array.from({length:8},() =>
+      "Shared " + languageTag + " baseline context and grammatical pattern. Writer links form to stable meaning!"
+    ).join(" ")
+  }));
+  const addedTrainingDocuments = [];
+  const internalHoldoutDocuments = [];
+  for (const languageTag of languages) {
+    for (const work of ["a","b"]) {
+      const sourceId="new-" + work + "-" + languageTag + "@v1";
+      addedTrainingDocuments.push({
+        sourceId,languageTag,
+        text:Array.from({length:8},() =>
+          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context."
+        ).join(" ")
+      });
+      internalHoldoutDocuments.push({
+        sourceId,languageTag,
+        text:Array.from({length:8},() =>
+          "Novel " + languageTag + " cross-source phrase reveals syntax relations and semantic context."
+        ).join(" ")
+      });
+    }
+  }
+  const baselineCheckpoint=trainRuntime30SpecialistCorpusProfiles(baselineDocuments);
+  const candidateCheckpoint=trainRuntime30SpecialistCorpusProfiles([
+    ...baselineDocuments,...addedTrainingDocuments
+  ]);
+  return {
+    baselineCheckpoint,candidateCheckpoint,internalHoldoutDocuments,
+    baselineTrainingSources:baselineDocuments.map(document=>({
+      languageTag:document.languageTag,sourceId:document.sourceId
+    })),
+    candidateTrainingSourceVersions:[
+      ...baselineDocuments.map(document=>document.sourceId),
+      ...addedTrainingDocuments.map(document=>document.sourceId)
+    ]
+  };
+}
+
+test("specialist selector retains only per-language improvements on two new-work internal holdouts",()=>{
+  const fixture=createSpecialistInternalSelectionFixture();
+  const selected=selectRuntime30SpecialistProfilesUsingInternalHoldout(fixture);
+  assert.equal(selected.selectionScope,"per-work-new-source-internal-holdout");
+  assert.equal(selected.independentHoldoutUsedForSelection,false);
+  assert.equal(selected.promotionEligible,false);
+  assert.ok(selected.retainedLanguageTags.includes("en"));
+  assert.equal(selected.perLanguage.find(row=>row.languageTag==="en")?.decision,"retained");
+  assert.equal(selected.checkpoint.languagesTrained,30);
+  assert.equal(selected.checkpoint.documentsTrained,
+    selected.checkpoint.languages.reduce((sum,profile)=>sum+profile.documentCount,0));
+});
+
+test("specialist selector rolls back a regressing language and retains non-regressing peers",()=>{
+  const fixture=createSpecialistInternalSelectionFixture();
+  const unrelated=trainRuntime30SpecialistCorpusProfiles([{
+    sourceId:"unrelated-es@v1",languageTag:"es",
+    text:Array.from({length:20},()=>"zyxw qqqq vvvv xxxxx zzzzz qqqqq!").join(" ")
+  }]).languages[0];
+  const candidateCheckpoint=Object.freeze({
+    ...fixture.candidateCheckpoint,
+    languages:Object.freeze(fixture.candidateCheckpoint.languages.map(profile=>
+      profile.languageTag==="es"?unrelated:profile
+    ))
+  });
+  const selected=selectRuntime30SpecialistProfilesUsingInternalHoldout({
+    ...fixture,candidateCheckpoint
+  });
+  assert.ok(selected.rejectedLanguageTags.includes("es"));
+  assert.ok(selected.retainedLanguageTags.includes("en"));
+  assert.equal(selected.perLanguage.find(row=>row.languageTag==="es")?.reason,"internal-holdout-regression");
+  assert.deepEqual(
+    selected.checkpoint.languages.find(profile=>profile.languageTag==="es")?.layers,
+    fixture.baselineCheckpoint.languages.find(profile=>profile.languageTag==="es")?.layers
+  );
+});
+
+test("specialist selector rejects changed profiles without enough new-work internal holdouts",()=>{
+  const fixture=createSpecialistInternalSelectionFixture();
+  const selected=selectRuntime30SpecialistProfilesUsingInternalHoldout({
+    ...fixture,
+    internalHoldoutDocuments:fixture.internalHoldoutDocuments.filter(document=>document.languageTag!=="en")
+  });
+  assert.ok(selected.rejectedLanguageTags.includes("en"));
+  assert.equal(selected.perLanguage.find(row=>row.languageTag==="en")?.reason,"insufficient-new-work-internal-holdouts");
+});
+
+test("specialist selector refuses overlap between an internal holdout and baseline training source",()=>{
+  const fixture=createSpecialistInternalSelectionFixture();
+  const baselineSource=fixture.baselineTrainingSources[0];
+  const leakingSourceId=baselineSource.sourceId;
+  assert.throws(()=>selectRuntime30SpecialistProfilesUsingInternalHoldout({
+    ...fixture,
+    candidateTrainingSourceVersions:[...fixture.candidateTrainingSourceVersions,leakingSourceId],
+    internalHoldoutDocuments:[{
+      sourceId:leakingSourceId,languageTag:baselineSource.languageTag,text:"leaking baseline work"
+    }]
+  }),{code:"SPECIALIST_DISTRIBUTIONAL_EVALUATION_INVALID"});
 });
