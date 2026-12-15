@@ -3366,7 +3366,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
   status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
   policyId:EXTERNAL_CORPUS_POLICY_ID,
-  registryId:"RUNTIME-30-LITERATURE-TRAINING-2026-12-15-200",
+  registryId:RUNTIME30_AUTHORIZED_REGISTRY_ID,
   acquisitionExecuted:true,
   trainingPipelineExecuted:true,
   trainingExecuted,
