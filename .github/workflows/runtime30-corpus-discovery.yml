@@ -134,6 +134,8 @@ jobs:
               result.schemaVersion !== "runtime30-aco-arabic-candidate-discovery/1.0.0" ||
               result.projectLanguageBase !== "ar" ||
               !Array.isArray(result.candidates) ||
+              result.candidateCount < 1 ||
+              result.apiItemCount < 1 ||
               result.acquisitionPerformed !== false ||
               result.pdfDownloaded !== false ||
               result.ocrPerformed !== false ||

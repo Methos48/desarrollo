@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAcoCollectionPageUrl,
+  buildAcoObjectsPageUrl,
   discoverArabicCollectionsOnline,
   parseAcoDiscoveryOptions,
 } from "../scripts/discover-arabic-collections-online.mjs";
@@ -41,15 +41,18 @@ function mockFetch(sequence) {
   return fetchImpl;
 }
 
-test("builds only bounded official ACO collection pagination URLs", () => {
-  const url = new URL(buildAcoCollectionPageUrl(collection.uri, 25, 50));
+test("builds bounded ACO object-discovery URLs with exact collection, partner and book type filters", () => {
+  const url = new URL(buildAcoObjectsPageUrl("nyu", 25, 50));
   assert.equal(url.hostname, "sites.dlib.nyu.edu");
-  assert.equal(url.pathname, "/viewer/api/v1/collections/aco:nyu");
+  assert.equal(url.pathname, "/viewer/api/v1/objects");
+  assert.equal(url.searchParams.get("collection"), "aco");
+  assert.equal(url.searchParams.get("partner"), "nyu");
+  assert.equal(url.searchParams.get("type"), "dlts_book");
   assert.equal(url.searchParams.get("rows"), "25");
   assert.equal(url.searchParams.get("start"), "50");
-  assert.throws(() => buildAcoCollectionPageUrl("https://evil.example/aco", 25, 0),
+  assert.throws(() => buildAcoObjectsPageUrl("nyu?", 25, 0),
     { code: "ACO_COLLECTION_URL_INVALID" });
-  assert.throws(() => buildAcoCollectionPageUrl(collection.uri, 101, 0),
+  assert.throws(() => buildAcoObjectsPageUrl("nyu", 101, 0),
     { code: "ACO_COLLECTION_URL_INVALID" });
 });
 
