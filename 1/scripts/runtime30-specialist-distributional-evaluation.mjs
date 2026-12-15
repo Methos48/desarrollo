@@ -357,7 +357,17 @@ export function selectRuntime30SpecialistProfilesUsingInternalHoldout({
       if (metric.delta < -tolerance) regressions.push(metric.name);
       else if (metric.delta > tolerance) improvements.push(metric.name);
     }
-    const accepted = regressions.length===0 && improvements.length>0;
+    const perWorkRegressions = perWork.flatMap(work => {
+      const rows = [];
+      if (work.featureCoverageDelta < -tolerance) {
+        rows.push(Object.freeze({sourceId:work.sourceId,metric:"featureCoverage",delta:work.featureCoverageDelta}));
+      }
+      if (work.crossSourceFeatureCoverageDelta < -tolerance) {
+        rows.push(Object.freeze({sourceId:work.sourceId,metric:"crossSourceFeatureCoverage",delta:work.crossSourceFeatureCoverageDelta}));
+      }
+      return rows;
+    });
+    const accepted = regressions.length===0 && perWorkRegressions.length===0 && improvements.length>0;
     if (accepted) {
       selectedProfiles.set(tag,candidateProfile);
       retainedLanguageTags.push(tag);
@@ -367,13 +377,15 @@ export function selectRuntime30SpecialistProfilesUsingInternalHoldout({
     }
     perLanguage.push(Object.freeze({
       languageTag:tag,decision:accepted?"retained":"rejected",
-      reason:regressions.length>0?"internal-holdout-regression":
+      reason:regressions.length>0||perWorkRegressions.length>0?"internal-holdout-regression":
         improvements.length===0?"no-measurable-internal-holdout-improvement":
         "internal-holdout-improved-without-regression",
       holdoutSourceCount:count,minimumHoldoutSources,
       beforeFeatureCoverage,afterFeatureCoverage,featureCoverageDelta,
       beforeCrossSourceFeatureCoverage,afterCrossSourceFeatureCoverage,crossSourceFeatureCoverageDelta,
-      regressions:Object.freeze(regressions),improvements:Object.freeze(improvements),
+      regressions:Object.freeze(regressions),
+      perWorkRegressions:Object.freeze(perWorkRegressions),
+      improvements:Object.freeze(improvements),
       perWork:Object.freeze(perWork)
     }));
   }
