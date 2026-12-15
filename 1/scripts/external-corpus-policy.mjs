@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 205-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 214-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -32,7 +32,16 @@ const SORANOHA_WORKS = new Map([
   ["soranoha-ja-004565_000050",Object.freeze({slug:"004565_000050",title:"日本橋",author:"泉 鏡花",authorDeathYear:1939,firstPublicationYear:1914,blobSha256:"404d1d5fd445203715af94ffa7cd65b9df3ea06859eff72934a9d96c933b6566",blobBytes:268133})],
   ["soranoha-ja-051307_000885",Object.freeze({slug:"051307_000885",title:"みだれ髪",author:"与謝野 晶子",authorDeathYear:1942,firstPublicationYear:1901,blobSha256:"71dbac9a9753212ae63858323d82eb1f06d0ba836e31067db5d9bab3022435c9",blobBytes:32514})],
   ["soranoha-ja-001502_000158",Object.freeze({slug:"001502_000158",title:"破戒",author:"島崎 藤村",authorDeathYear:1943,firstPublicationYear:1906,blobSha256:"8469c6d6b5587f7efd99d8f820b3981c040bda8081af5584632a73d172076748",blobBytes:609981})],
-  ["soranoha-ja-001409_000038",Object.freeze({slug:"001409_000038",title:"忘れえぬ人々",author:"国木田 独歩",authorDeathYear:1908,firstPublicationYear:1898,blobSha256:"8e7228978db7aaa080c776608bb05ff5709375b9d88ba10947b788e6a29e10bf",blobBytes:28202})]
+  ["soranoha-ja-001409_000038",Object.freeze({slug:"001409_000038",title:"忘れえぬ人々",author:"国木田 独歩",authorDeathYear:1908,firstPublicationYear:1898,blobSha256:"8e7228978db7aaa080c776608bb05ff5709375b9d88ba10947b788e6a29e10bf",blobBytes:28202})],
+  ["soranoha-ja-002522_000129",Object.freeze({slug:"002522_000129",title:"青年",author:"森 鴎外",authorDeathYear:1922,firstPublicationYear:1910,blobSha256:"342e7a93f4d7b613069ca76360d89265425916567ee2b488e4edc336102be389",blobBytes:367461})],
+  ["soranoha-ja-050306_000158",Object.freeze({slug:"050306_000158",title:"桜の実の熟する時",author:"島崎 藤村",authorDeathYear:1943,firstPublicationYear:1913,blobSha256:"5f7ffe4fd87ae5484de7aaca0796b70546ecf40c1738ccea16ad2bfb2791fb7a",blobBytes:334347})],
+  ["soranoha-ja-000775_000148",Object.freeze({slug:"000775_000148",title:"行人",author:"夏目 漱石",authorDeathYear:1916,firstPublicationYear:1912,blobSha256:"d5ec9734e0bc924d8ceae48d49284680700e52f99a316ce4070326f28de46cf4",blobBytes:676714})],
+  ["soranoha-ja-001087_000050",Object.freeze({slug:"001087_000050",title:"婦系図",author:"泉 鏡花",authorDeathYear:1939,firstPublicationYear:1907,blobSha256:"71ea769c21a7ae0e605bc2d93f9cbf732053179e8e62ece10cd0705513c9f9c2",blobBytes:521933})],
+  ["soranoha-ja-000132_000879",Object.freeze({slug:"000132_000879",title:"路上",author:"芥川 竜之介",authorDeathYear:1927,firstPublicationYear:1919,blobSha256:"9af824af6ab2695328f4c91492fbdb8578b590f268d2ebefe65c787d500135e8",blobBytes:130893})],
+  ["soranoha-ja-057350_000305",Object.freeze({slug:"057350_000305",title:"俳諧大要",author:"正岡 子規",authorDeathYear:1902,firstPublicationYear:1895,blobSha256:"356978748cd146cbb3ca20676614a6955aa0c3e3ba51be007e80ddba5952fde6",blobBytes:135776})],
+  ["soranoha-ja-000668_000885",Object.freeze({slug:"000668_000885",title:"私の生ひ立ち",author:"与謝野 晶子",authorDeathYear:1942,firstPublicationYear:1915,blobSha256:"40a0e06f94995207f9eab1d7b0c2e2555df671f2d97931ccc8f736ba36ced733",blobBytes:101659})],
+  ["soranoha-ja-055675_000064",Object.freeze({slug:"055675_000064",title:"われから",author:"樋口 一葉",authorDeathYear:1896,firstPublicationYear:1896,blobSha256:"1b5af9b5ac29dbefa5051bead4e57e32de2401dbdfe9ef219d8e5f84c36ae624",blobBytes:67142})],
+  ["soranoha-ja-043243_000038",Object.freeze({slug:"043243_000038",title:"女難",author:"国木田 独歩",authorDeathYear:1908,firstPublicationYear:1903,blobSha256:"417dd20b166ec905089c9aac3148ef296c981b098ad30a763b069785def804bb",blobBytes:68215})]
 ]);
 
 const MCM_TURKISH_STORY_SEGMENTS = new Map([
@@ -488,7 +497,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 205-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 214-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -498,7 +507,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 205 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 214 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

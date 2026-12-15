@@ -355,7 +355,16 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   "soranoha-ja-004565_000050",
   "soranoha-ja-051307_000885",
   "soranoha-ja-001502_000158",
-  "soranoha-ja-001409_000038"
+  "soranoha-ja-001409_000038",
+  "soranoha-ja-002522_000129",
+  "soranoha-ja-050306_000158",
+  "soranoha-ja-000775_000148",
+  "soranoha-ja-001087_000050",
+  "soranoha-ja-000132_000879",
+  "soranoha-ja-057350_000305",
+  "soranoha-ja-000668_000885",
+  "soranoha-ja-055675_000064",
+  "soranoha-ja-043243_000038"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);

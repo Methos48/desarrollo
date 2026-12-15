@@ -158,7 +158,11 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(types["commons-public-domain-scan"], 3);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
-  assert.equal(types["soranoha-public-domain-plaintext"], 12);
+  assert.equal(types["soranoha-public-domain-plaintext"], 21);
+   assert.equal(registry.sources.filter(item => item.languageBase === "ja").length, 27);
+   for (const source of registry.sources.filter(item => item.sourceType === "soranoha-public-domain-plaintext")) {
+     assert.equal(assertApprovedTestValidationSource(source), true, source.sourceId);
+   }
   assert.equal(registry.sources.filter(item => item.languageBase === "zh").length, 12);
   const macocu = registry.sources.filter(item => item.sourceType === "macocu-parallel-sentence-tsv");
   assert.deepEqual(macocu.map(item => item.languageBase).sort(), ["el","tr","uk"]);
