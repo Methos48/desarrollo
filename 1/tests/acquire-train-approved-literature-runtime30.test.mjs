@@ -1871,7 +1871,7 @@ test("Project Gutenberg author evidence accepts abbreviated names and parentheti
  assert.equal(authorIdentityMatches("I. M. Caragiale","Ion Luca Caragiale"),false,
   "an incorrect initial must not satisfy the expanded allowlist identity");
  assert.equal(authorIdentityMatches("Hjortø, Knud, 1869-1931","Knud Hjortø"),true);
- assert.equal(authorIdentityMatches("Verne, Jules, 1828-1928","Jules Verne"),true);
+ assert.equal(authorIdentityMatches("Verne, Jules, 1828-1905","Jules Verne"),true);
  assert.equal(authorIdentityMatches("Cervantes Saavedra, Miguel de, 1547-1616","Miguel de Cervantes Saavedra"),true);
  assert.equal(authorIdentityMatches("Assis, Machado de, 1839-1908","Machado de Assis"),true);
  assert.equal(authorIdentityMatches("Dante Alighieri, 1265-1321","Dante Alighieri"),true);
