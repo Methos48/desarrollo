@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-test("Common Voice spontaneous v5 discovery is metadata-only and CC0-gated",async()=>{
+test("Common Voice spontaneous v6 discovery is metadata-only and CC0-gated",async()=>{
  const source=await import("../scripts/discover-common-voice-spontaneous-cc0-candidates.mjs");
  assert.equal(typeof source.discoverCommonVoiceSpontaneousCandidates,"function");
  assert.equal(typeof source.verifySummary,"function");
@@ -13,6 +13,12 @@ test("Common Voice spontaneous v5 discovery is metadata-only and CC0-gated",asyn
  const metadata={"@type":"sc:Dataset","@id":"https://mozilladatacollective.com/datasets/"+summary.id,name:summary.name,inLanguage:"en",license:"https://spdx.org/licenses/CC0-1.0.html",version:"6.0","rai:mlTask":"ASR",encodingFormat:["audio/mpeg"]};
  assert.equal(source.verifyCroissant(metadata,detail),true);
  assert.equal(source.verifyCroissant({...metadata,license:"https://creativecommons.org/licenses/by/4.0/"},detail),false);
+ const rightsPage="<html><h1>Common Voice Spontaneous Speech 6.0 - English</h1><p>"+summary.id+"</p><h2>Forbidden Usage</h2>"+
+  "<p>It is forbidden to attempt to determine the identity of speakers in the Common Voice datasets.</p>"+
+  "<p>It is forbidden to re-host or re-share this dataset.</p></html>";
+ assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(rightsPage,summary),true);
+ assert.equal(source.verifyCommonVoiceSpontaneousPrivacyPage(rightsPage.replace("6.0","5.0"),summary),false);
+
 });
 
 

@@ -78,7 +78,7 @@ export function verifyCommonVoiceSpontaneousPrivacyPage(html, summary) {
       typeof html !== "string" || html.length === 0) return false;
   const visible = visibleHtmlText(html).normalize("NFKC").replace(/\s+/gu, " ").trim();
   const hasExactDatasetIdentity = visible.includes(summary.id);
-  const hasExactRelease = /common voice spontaneous speech 5\.0/iu.test(visible);
+  const hasExactRelease = /common voice spontaneous speech 6\.0/iu.test(visible);
   const hasRestrictionSection = /Forbidden Usage/iu.test(visible);
   const prohibitsSpeakerIdentification =
     /it is forbidden to attempt to determine the identity of speakers in the common voice datasets/iu.test(visible);
@@ -130,7 +130,7 @@ export function classifyAccessPricing(record) {
   if (free) return Object.freeze({verified:true,status:"free",paymentRequired:false,priceAmountsCents:amounts});
   return Object.freeze({verified:false,status:"unknown",paymentRequired:null,priceAmountsCents:amounts});
 }
-function isCommonVoiceRelease5(record) {
+function isCommonVoiceRelease6(record) {
   if (!record || typeof record !== "object") return false;
   const fields = [
     record.name,
@@ -146,12 +146,12 @@ function isCommonVoiceRelease5(record) {
   const hasCommonVoiceIdentity = fields.some(value =>
     /\bCommon Voice\b/iu.test(value) || /\bCV\b/iu.test(value)
   );
-  const hasExactReleaseVersion = fields.some(value => /\b5\.0\b/iu.test(value));
+  const hasExactReleaseVersion = fields.some(value => /\b6\.0\b/iu.test(value));
   return hasCommonVoiceIdentity && hasExactReleaseVersion;
 }
 export function verifySummary(item) {
   return item && typeof item.id === "string" &&
-    typeof item.name === "string" && isCommonVoiceRelease5(item) &&
+    typeof item.name === "string" && isCommonVoiceRelease6(item) &&
     typeof item.locale === "string" &&
     item.licenseAbbreviation === "CC0-1.0" &&
     item.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
@@ -166,7 +166,7 @@ export function verifyDetail(detail, summary) {
     detail?.licenseAbbreviation === "CC0-1.0" &&
     detail?.license === "Creative Commons Zero v1.0 Universal (CC0-1.0)" &&
     detail?.task === "ASR" &&
-    isCommonVoiceRelease5(detail) &&
+    isCommonVoiceRelease6(detail) &&
     detailAccess.verified &&
     (!summaryAccess.verified || summaryAccess.status===detailAccess.status);
 }
@@ -176,7 +176,7 @@ export function verifyCroissant(metadata, detail) {
     metadata?.["@id"] === expectedUrl &&
     metadata?.inLanguage === detail.locale &&
     CC0_URLS.has(metadata?.license) &&
-    typeof metadata?.name === "string" && isCommonVoiceRelease5(metadata) &&
+    typeof metadata?.name === "string" && isCommonVoiceRelease6(metadata) &&
     String(metadata?.version ?? "") === RELEASE_VERSION &&
     metadata?.["rai:mlTask"] === "ASR" &&
     Array.isArray(metadata?.encodingFormat) &&

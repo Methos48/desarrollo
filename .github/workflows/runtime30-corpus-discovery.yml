@@ -34,7 +34,7 @@ jobs:
             pipeline: scripted
             script: discover-common-voice-cc0-candidates.mjs
             output: runtime30-scripted-cc0-candidates.json
-          - label: Common Voice Spontaneous Speech 5.0
+          - label: Common Voice Spontaneous Speech 6.0
             pipeline: spontaneous
             script: discover-common-voice-spontaneous-cc0-candidates.mjs
             output: runtime30-spontaneous-cc0-candidates.json

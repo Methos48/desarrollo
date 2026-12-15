@@ -85,26 +85,77 @@ function collectStructuredStrings(value, output, depth = 0) {
     for (const item of Object.values(value)) collectStructuredStrings(item, output, depth + 1);
   }
 }
-function officialDatasetPageEvidenceText(html) {
-  const output = [visibleHtmlText(html)];
-  for (const tag of String(html).matchAll(/<meta\\b[^>]*>/giu)) {
-    const content = /\\bcontent=["']([^"']*)["']/iu.exec(tag[0])?.[1];
-    if (content) output.push(content.replace(/&amp;/giu, "&").replace(/&quot;/giu, '"').replace(/&#39;|&apos;/giu, "'"));
-  }
-  for (const script of String(html).matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/giu)) {
-    const attributes = script[1];
-    const isStructuredData =
-      /\\btype=["']application\\/(?:ld\\+json|json)["']/iu.test(attributes) ||
-      /\\bid=["']__NEXT_DATA__["']/iu.test(attributes);
-    if (!isStructuredData) continue;
-    try {
-      collectStructuredStrings(JSON.parse(script[2].trim()), output);
-    } catch {
-      // Malformed or non-JSON page scripts are never treated as rights evidence.
+function readHtmlAttribute(tag, attributeName) {
+  const lower = tag.toLocaleLowerCase("en");
+  const attribute = attributeName.toLocaleLowerCase("en");
+  let cursor = 0;
+  while ((cursor = lower.indexOf(attribute, cursor)) >= 0) {
+    const before = cursor === 0 ? " " : lower[cursor - 1];
+    const afterName = cursor + attribute.length;
+    if (!/[\s<]/u.test(before) && before !== "/" || lower[afterName] !== "=") {
+      cursor = afterName;
+      continue;
     }
+    let valueStart = afterName + 1;
+    while (/\s/u.test(tag[valueStart] ?? "")) valueStart++;
+    const quote = tag[valueStart];
+    if (quote === '"' || quote === "'") {
+      const valueEnd = tag.indexOf(quote, valueStart + 1);
+      return valueEnd < 0 ? null : tag.slice(valueStart + 1, valueEnd);
+    }
+    let valueEnd = valueStart;
+    while (valueEnd < tag.length && !/[\s>]/u.test(tag[valueEnd])) valueEnd++;
+    return tag.slice(valueStart, valueEnd);
   }
-  return output.join(" ").normalize("NFKC").replace(/\\s+/gu, " ").trim();
+  return null;
 }
+function decodeHtmlAttribute(value) {
+  return String(value)
+    .replace(/&amp;/giu, "&")
+    .replace(/&quot;/giu, '"')
+    .replace(/&#39;|&apos;/giu, "'");
+}
+function officialDatasetPageEvidenceText(html) {
+  const source = String(html);
+  const output = [visibleHtmlText(source)];
+  const lower = source.toLocaleLowerCase("en");
+  let cursor = 0;
+  while ((cursor = lower.indexOf("<meta", cursor)) >= 0) {
+    const end = source.indexOf(">", cursor);
+    if (end < 0) break;
+    const tag = source.slice(cursor, end + 1);
+    const content = readHtmlAttribute(tag, "content");
+    if (content !== null) output.push(decodeHtmlAttribute(content));
+    cursor = end + 1;
+  }
+  cursor = 0;
+  while ((cursor = lower.indexOf("<script", cursor)) >= 0) {
+    const openEnd = source.indexOf(">", cursor);
+    if (openEnd < 0) break;
+    const openTag = source.slice(cursor, openEnd + 1);
+    const closeStart = lower.indexOf("</script>", openEnd + 1);
+    if (closeStart < 0) break;
+    const attributes = openTag.toLocaleLowerCase("en");
+    const isStructuredData =
+      attributes.includes('type="application/ld+json"') ||
+      attributes.includes("type='application/ld+json'") ||
+      attributes.includes('type="application/json"') ||
+      attributes.includes("type='application/json'") ||
+      attributes.includes('id="__next_data__"') ||
+      attributes.includes("id='__next_data__'");
+    if (isStructuredData) {
+      const payload = source.slice(openEnd + 1, closeStart).trim();
+      try {
+        collectStructuredStrings(JSON.parse(payload), output);
+      } catch {
+        // Invalid structured-data blocks are excluded from rights evidence.
+      }
+    }
+    cursor = closeStart + 9;
+  }
+  return output.join(" ").normalize("NFKC").replace(/\s+/gu, " ").trim();
+}
+
 export function auditCommonVoicePrivacyPage(html, summary) {
   if (!summary || typeof summary.id !== "string" || typeof html !== "string" || html.length === 0) {
     return Object.freeze({accepted:false,hasExactDatasetIdentity:false,hasExactScriptedRelease:false,
@@ -116,10 +167,13 @@ export function auditCommonVoicePrivacyPage(html, summary) {
   const releaseLabel = releaseVersion ? "common voice scripted speech " + releaseVersion : "";
   const releasePosition = releaseLabel ? lower.indexOf(releaseLabel) : -1;
   const releaseTail = releasePosition < 0 ? "" : lower.slice(releasePosition + releaseLabel.length);
-  const hasExactScriptedRelease = releasePosition >= 0 && (
-    /^[\\s-]/u.test(releaseTail) ||
-    (/^\\d+$/u.test(releaseVersion) && /^\\.0(?:[\\s-]|$)/u.test(releaseTail))
-  );
+  const suffixIsExact =
+    releaseTail.length === 0 ||
+    releaseTail.startsWith(" ") ||
+    releaseTail.startsWith("-") ||
+    (/^\d+$/u.test(releaseVersion) && releaseTail.startsWith(".0") &&
+      (releaseTail.length === 2 || releaseTail[2] === " " || releaseTail[2] === "-"));
+  const hasExactScriptedRelease = releasePosition >= 0 && suffixIsExact;
   const checks = {
     accepted:false,
     hasExactDatasetIdentity:evidence.includes(summary.id),

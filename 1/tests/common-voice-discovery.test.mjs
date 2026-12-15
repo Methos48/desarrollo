@@ -119,7 +119,7 @@ test("Common Voice Spontaneous Speech v5 verifies short catalog names, CC0, exac
   ));
 });
 
-test("Common Voice v27 discovery source is explicitly metadata-only and CC0-gated", async()=>{
+test("Common Voice scripted discovery source (multiple releases) is explicitly metadata-only and CC0-gated", async()=>{
   const source=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   assert.equal(typeof source.discoverCommonVoiceCandidates,"function");
   assert.equal(typeof source.verifySummary,"function");
@@ -198,7 +198,7 @@ test("MDC metadata accepts canonical SPDX CC0 and discovers multiple scripted re
 });
 
 
-test("Common Voice v27 public page requires exact identity and both Forbidden Usage restrictions",async()=>{
+test("Common Voice scripted public page requires exact identity and both Forbidden Usage restrictions",async()=>{
   const {verifyCommonVoicePrivacyPage}=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
   const summary={id:"0000000000000000000000001",name:"CV 27 English"};
   const valid="<html><h1>Common Voice Scripted Speech 27.0 - English</h1><p>Dataset ID: "+summary.id+"</p><h2>Forbidden Usage</h2>"+
