@@ -589,6 +589,28 @@ export async function loadApprovedLanguageSemanticContextFromPackage(
   }
 }
 
+/**
+ * Selects one exact-locale view from a verified collection while preserving
+ * the private verification marker required by semantic analysis. A plain
+ * Array.filter result is deliberately not trusted.
+ */
+export function selectApprovedLanguageSemanticContextEntriesForExactLocale(
+  entries: readonly LanguageSemanticContextEntry[],
+  languageTag: string
+): readonly LanguageSemanticContextEntry[] | null {
+  if (!Array.isArray(entries) || !VERIFIED_COLLECTIONS.has(entries as object) ||
+      typeof languageTag !== "string") return null;
+  const locale = resolveLanguageTag(languageTag);
+  if (locale.status !== "catalogued" || locale.canonicalTag !== languageTag) return null;
+  const selected = entries.filter(entry =>
+    entry.languageTag === locale.baseLanguage && entry.variantTag === locale.canonicalTag
+  );
+  if (selected.length === 0) return null;
+  const frozen = Object.freeze(selected);
+  VERIFIED_COLLECTIONS.add(frozen);
+  return frozen;
+}
+
 /** Combines only immutable collections returned by the verified package loader. */
 export function combineApprovedLanguageSemanticContextEntries(
   collections: readonly (readonly LanguageSemanticContextEntry[])[]
