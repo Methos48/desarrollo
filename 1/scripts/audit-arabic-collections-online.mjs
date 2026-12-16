@@ -118,6 +118,78 @@ function labeledFields(value, prefix) {
     return key && text ? [{ key: prefix + "." + key, value: text }] : [];
   });
 }
+function asArray(value) {
+  if (value == null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+function manifestCanvases(manifest) {
+  if (Array.isArray(manifest.items)) return manifest.items;
+  const seq = Array.isArray(manifest.sequences) ? manifest.sequences[0] : null;
+  return Array.isArray(seq?.canvases) ? seq.canvases : [];
+}
+/**
+ * Inventory IIIF image-resource and ImageService identifiers without resolving
+ * or fetching them. This enables a later, separately authorized page-acquisition
+ * step to pin an exact image source before bytes or OCR are touched.
+ */
+export function collectAcoManifestImageSources(manifest) {
+  const rows = [];
+  const servicesByHost = new Map();
+  const canvases = manifestCanvases(manifest);
+  for (let canvasIndex = 0; canvasIndex < canvases.length; canvasIndex++) {
+    const canvas = canvases[canvasIndex];
+    const annotations = [];
+    if (Array.isArray(canvas?.items)) {
+      for (const page of canvas.items) annotations.push(...asArray(page?.items));
+    }
+    if (Array.isArray(canvas?.images)) annotations.push(...canvas.images);
+    for (const annotation of annotations) {
+      const bodies = asArray(annotation?.body ?? annotation?.resource);
+      for (const body of bodies) {
+        if (!body || typeof body !== "object" || Array.isArray(body)) continue;
+        const serviceItems = asArray(body.service ?? body.services);
+        const serviceIds = [];
+        for (const service of serviceItems) {
+          if (!service || typeof service !== "object" || Array.isArray(service)) continue;
+          const uri = service.id ?? service["@id"];
+          if (typeof uri !== "string" || !uri.trim()) continue;
+          try {
+            const parsed = new URL(uri);
+            const record = Object.freeze({
+              uri,
+              protocol: parsed.protocol,
+              host: parsed.host,
+              path: parsed.pathname,
+              type: typeof (service.type ?? service["@type"]) === "string"
+                ? (service.type ?? service["@type"]) : null,
+            });
+            serviceIds.push(record);
+            servicesByHost.set(parsed.host, (servicesByHost.get(parsed.host) ?? 0) + 1);
+          } catch {
+            serviceIds.push(Object.freeze({ uri, protocol: null, host: null, path: null, type: null }));
+          }
+        }
+        const resourceId = body.id ?? body["@id"] ?? null;
+        rows.push(Object.freeze({
+          canvasIndex,
+          canvasId: canvas?.id ?? canvas?.["@id"] ?? null,
+          bodyId: typeof resourceId === "string" ? resourceId : null,
+          bodyType: typeof (body.type ?? body["@type"]) === "string" ? (body.type ?? body["@type"]) : null,
+          format: typeof body.format === "string" ? body.format : null,
+          width: Number.isSafeInteger(body.width) ? body.width : null,
+          height: Number.isSafeInteger(body.height) ? body.height : null,
+          services: Object.freeze(serviceIds),
+        }));
+      }
+    }
+  }
+  return Object.freeze({
+    imageSourceCount: rows.length,
+    imageServiceCount: rows.reduce((sum, row) => sum + row.services.length, 0),
+    imageServiceHostCounts: Object.freeze(Object.fromEntries([...servicesByHost.entries()].sort(([a],[b]) => a.localeCompare(b)))),
+    imageSources: Object.freeze(rows),
+  });
+}
 function canvasCount(manifest) {
   if (Array.isArray(manifest.items)) return manifest.items.length;
   const seq = Array.isArray(manifest.sequences) ? manifest.sequences[0] : null;
@@ -155,6 +227,7 @@ export async function auditCandidates(input, options = {}, deps = {}) {
         const type = manifest.json.type ?? manifest.json["@type"] ?? null;
         const manifestTypeValid = type === "Manifest" || type === "sc:Manifest";
         const canvases = canvasCount(manifest.json);
+        const imageInventory = collectAcoManifestImageSources(manifest.json);
         const fields = [
           ...labeledFields(item.json.metadata, "item.metadata"),
           ...labeledFields(item.json.description, "item.description"),
@@ -169,6 +242,10 @@ export async function auditCandidates(input, options = {}, deps = {}) {
           manifestVersion: typeof type === "string" ? type : null,
           manifestTitle: labelText(manifest.json.label),
           manifestProvider: labelText(manifest.json.provider ?? manifest.json.attribution),
+          imageSourceCount: imageInventory.imageSourceCount,
+          imageServiceCount: imageInventory.imageServiceCount,
+          imageServiceHostCounts: imageInventory.imageServiceHostCounts,
+          imageSources: imageInventory.imageSources,
           metadataFields: Object.freeze(fields),
           dateStatements: Object.freeze(select(/date|issued|publication/iu)),
           rightsStatements: Object.freeze(select(/rights|license|copyright/iu)),
@@ -192,7 +269,7 @@ export async function auditCandidates(input, options = {}, deps = {}) {
   await Promise.all(workers);
   const verifiedCount = rows.filter(row => row?.metadataAndManifestVerified === true).length;
   return Object.freeze({
-    schemaVersion: "runtime30-aco-item-audit/1.0.0", source: "Arabic Collections Online", capturedAtUtc,
+    schemaVersion: "runtime30-aco-item-audit/1.1.0", source: "Arabic Collections Online", capturedAtUtc,
     candidateCountReceived: input.candidates.length, candidatesAudited: rows.filter(Boolean).length,
     metadataAndManifestVerifiedCount: verifiedCount, candidateAuditFailureCount: rows.length - verifiedCount,
     publicDomainVerifiedCount: 0, trainingAuthorizedCount: 0,
