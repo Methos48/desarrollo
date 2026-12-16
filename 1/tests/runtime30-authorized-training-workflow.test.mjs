@@ -59,8 +59,12 @@ test("automatic training is triggered by authorized manifests and selected engin
   assert.match(pushConfig, /1\/scripts\/runtime30-neural-adapter-selection\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/runtime30-private-checkpoint-store\.mjs/u);
   assert.match(pushConfig, /1\/src\/runtime30-neural-engine\.ts/u);
-  assert.match(pushConfig, /1\/src\/runtime30-language-specialist-engine\.ts/u);
-  assert.match(pushConfig, /1\/src\/runtime30-statistical-engine\.ts/u);
+  assert.match(pushConfig, /1\/src\/runtime30-specialist-corpus-training\.ts/u);
+  assert.match(pushConfig, /1\/src\/runtime30-training-worker\.ts/u);
+  // Evaluation-only changes are covered by runtime30.yml and must not launch a
+  // full corpus acquisition / three-engine training cycle.
+  assert.doesNotMatch(pushConfig, /1\/src\/runtime30-ai-evaluation-ledger\.ts/u);
+  assert.doesNotMatch(pushConfig, /1\/src\/runtime30-live-evaluation\.ts/u);
   assert.doesNotMatch(pushConfig, /1\/tests\//u);
   assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
 
