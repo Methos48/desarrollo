@@ -19,7 +19,8 @@ import {
 } from "./external-corpus-policy.mjs";
 import {
   validateApprovedLiteratureRuntime30,
-  resolveRuntime30SourceVersion
+  resolveRuntime30SourceVersion,
+  isRuntime30McmEditorialQualityBlocked
 } from "./acquire-train-approved-literature-runtime30.mjs";
 import {
   countRuntime30TrainingSourcesPerLanguage,
@@ -448,6 +449,13 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
  // malformed-row quarantine as a general format or integrity bypass.
  if(source.sourceType==="macocu-parallel-sentence-tsv"&&
     item.errorCode==="SOURCE_QUARANTINE_LIMIT_EXCEEDED")return true;
+ // MCM editorial holds are source-local quality quarantines, not training input.
+ // Rights authorization remains unchanged; only explicitly marked works in this
+ // repository may be skipped with this exact quality-review error.
+ if(source.sourceType==="cc0-repository-file"&&
+    source.sourceRepo==="tideswellgroup/multilingual-classics-markdown"&&
+    isRuntime30McmEditorialQualityBlocked(source.textQuality)&&
+    item.errorCode==="SOURCE_QUALITY_REVIEW_REQUIRED")return true;
  // The pinned Turkish MaCoCu source can be byte-correct yet yield no records
  // after the strict direction, PII, paragraph-quality and domain filters.
  // Quarantine only this exact source/version event; never relax those filters
