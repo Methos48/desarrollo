@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-15-214" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-253" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 214 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-15-214" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "8c72628fbfc00f949e22d1ccf013a72c76d98600" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 253 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-253" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "dcf2935a5093a0177b791b0422ea7492e2b1002f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 214 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 253 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 214 ||
-      AUTHORIZED_SOURCE_IDS.size !== 214 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 253 ||
+      AUTHORIZED_SOURCE_IDS.size !== 253 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -99,6 +99,33 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
       if (source.manifestWordCount !== undefined && (!Number.isSafeInteger(source.manifestWordCount) || source.manifestWordCount <= 0)) {
         errors.push(label + " has an invalid manifest word count.");
+      }
+    } else if (source?.sourceType === "cc0-bengali-rabichaya-work") {
+      if (source.workLicense !== "Public domain in the United States" ||
+          source.collectionLicense !== "CC0-1.0" || source.publicDomainVerified !== true ||
+          source.rightsJurisdiction !== "United States" ||
+          source.author !== "Rabindranath Tagore" || source.authorDeathYear !== 1941 ||
+          !Number.isInteger(source.firstPublicationYear) || source.firstPublicationYear >= 1929 ||
+          !["novel","short-story"].includes(source.workType) ||
+          !present(source.workTitleEn) || source.title !== source.workTitleEn ||
+          source.languageBase !== "bn" || source.locale !== "bn" ||
+          source.sourceRepo !== "protibimbo/RabiChaya" ||
+          source.sourceCommit !== "b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad" ||
+          source.path !== "data/train-00000-of-00001.parquet" ||
+          source.sourceUrl !== "https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad/data/train-00000-of-00001.parquet" ||
+          !present(source.licenseProofUrl) || source.licenseProofUrl !== source.sourceProofUrl ||
+          source.expectedParquetSha256 !== "edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e" ||
+          source.expectedXetHash !== "3114b1e3ca095e74930f4405a16c6a2285748651c521deb70d2d127721cc4d6f" ||
+          source.maximumBytes !== 5 * 1024 * 1024 ||
+          source.minimumRecordConfidence !== 75 || source.minimumPageConfidence !== 70) {
+        errors.push(label + " RabiChaya source lacks pinned Parquet integrity, CC0 packaging, pre-1929 public-domain work rights or OCR quality gates.");
+      }
+      for (const key of ["sourceRepo","sourceCommit","path","workTitleEn","sourceUrl","sourceProofUrl","sourceCardUrl","expectedParquetSha256","expectedXetHash"]) {
+        if (!present(source[key])) errors.push(label + " missing RabiChaya provenance field " + key + ".");
+      }
+      if (!/^[a-f0-9]{64}$/u.test(source.expectedParquetSha256 ?? "") ||
+          !/^[a-f0-9]{64}$/u.test(source.expectedXetHash ?? "")) {
+        errors.push(label + " has an invalid RabiChaya content digest.");
       }
     } else if (source?.sourceType === "soranoha-public-domain-plaintext") {
       if (source.workLicense !== "Public domain in Japan" || source.collectionLicense !== "CC0-1.0" ||
