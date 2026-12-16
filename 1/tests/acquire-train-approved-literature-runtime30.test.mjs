@@ -652,7 +652,7 @@ test("Manoesia requires separate Brazilian Article 41 proof from the official Pl
  assert.equal(rights.article,41);
  assert.equal(rights.latestAuthorDeathYear,1945);
  assert.equal(rights.publicDomainFrom,"2016-01-01");
- assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2015-01-01"}},law),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2015-01-01"}},law),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");

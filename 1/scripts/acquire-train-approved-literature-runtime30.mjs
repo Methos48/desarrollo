@@ -153,7 +153,7 @@ async function fetchRuntime30IndonesianLawProofUncached(source,deps={}){
 }
 
 /**
- * Share the exact verified Indonesian Article 58 proof across the three
+ * Share the exact verified Indonesian Article 58 proof across the four
  * Commons scans in one acquisition process. The cache is scoped to the HTTP
  * client, PDF extractor and abort signal; rejected promises are evicted.
  * Per-work author, origin-rights and PDF pin checks still run independently.

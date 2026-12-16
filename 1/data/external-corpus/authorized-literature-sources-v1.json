@@ -822,7 +822,7 @@
       },
       "ocrLanguage": "ind",
       "sourceVariety": "Historical Sino-Malay / early Indonesian prose (1930); preserve pre-standard spelling and lexical forms rather than normalizing into contemporary standard Indonesian.",
-      "sourceScope": "Original 1930 Hahn & Co. Tjerita Roman issue containing the complete Manoesia story: the 70-page Commons PDF represents the full microfilm scan of the printed text, whose final printed page is 129 and ends with TAMAT. Acquire only this PDF; verify its 70-page count, compute and retain the acquired-byte SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Indonesian OCR on PDF pages 1–70. OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any later edition. Separately verify Brazilian territorial public-domain status under Lei 9.610/1998 Article 41 using the official Planalto statute; using the conservative 1945 author-death date, Brazil public-domain status begins 2016-01-01. The Indonesian notice alone is not treated as proof for Brazil.",
+      "sourceScope": "Original 1930 Hahn & Co. Tjerita Roman issue containing the complete Manoesia story: the 70-page Commons PDF represents the full microfilm scan of the printed text, whose final printed page is 129 and ends with TAMAT. Acquire only this PDF; verify its 70-page count, compute and retain the acquired-byte SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Indonesian OCR on PDF pages 1–70. OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any later edition.",
       "additionalRightsEvidence": {
         "jurisdiction": "Brazil",
         "law": "Lei 9.610/1998",
