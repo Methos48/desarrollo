@@ -180,13 +180,15 @@ test("Arabic scan rights require the exact Commons edition, author dates and Leb
  assert.ok(source);
  assert.equal(assertApprovedTestValidationSource(source),true);
  const rights="File:Qaṭf al-zuhūr fī tārīkh al-duhūr (1885).pdf Arabic: قطف الزهور في تاريخ الدهور Yuḥannā Abkāriyūs (1832–1889) Beirut 1885 20.03 MB 728 pages Public domain in its country of origin Public Domain Mark 1.0 free of known restrictions under copyright law.";
- const author="Yuḥannā Abkāriyūs (Q117478870), 1832–1889. native language Arabic. notable work: Qaṭf al-zuhūr fī tārīkh al-duhūr.";
+ const author="Yuḥannā Abkāriyūs (Q117478870), 1832–1889. يوحنا بن يعقوب أَبْكَارُيُوس الأرمني (Arabic). native language Arabic. notable work: Qaṭf al-zuhūr fī tārīkh al-duhūr.";
  const law="Law No. 75 of April 3, 1999. Chapter VIII Terms of Protection. 49. The term of protection granted under this Law to the economic rights of the author, shall be the life of the author and 50 years after his death, to be computed from the end of the year in which death has occurred.";
  const proof=verifyRuntime30ArabicRightsEvidence(source,rights,author,law,{currentYear:2026});
  assert.equal(proof.jurisdiction,"Lebanon");
  assert.equal(proof.publicDomainFrom,"1940-01-01");
  assert.equal(proof.rightsBasis,"lebanon-law-75-1999-article-49-life-plus-50");
  assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author.replace("1889","1895"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author.replace(source.authorNative,"nombre ausente"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author.replace("Qaṭf al-zuhūr fī tārīkh al-duhūr","otra obra"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights.replace("Public Domain Mark 1.0","license unknown"),author,law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author,law.replace("50 years","70 years"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });

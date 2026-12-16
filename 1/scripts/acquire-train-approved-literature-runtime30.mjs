@@ -2649,9 +2649,10 @@ export function verifyRuntime30ArabicRightsEvidence(source,rightsText,authorText
   /728 pages/iu.test(rights)&&/20\.03 MB/iu.test(rights)&&
   /public domain/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&
   /free of known restrictions under copyright law/iu.test(rights);
+ const wikidataWorkTitle=source.titleLatin.replace(/\\s*\\(\\d{4}\\)$/u,"");
  const authorIdentity=author.includes(source.author)&&author.includes(source.authorNative)&&
   author.includes(String(source.authorBirthYear))&&author.includes(String(source.authorDeathYear))&&
-  /Arabic/iu.test(author)&&author.includes("Qaṭf al-zuhūr fī tārīkh al-duhūr");
+  /Arabic/iu.test(author)&&author.includes(wikidataWorkTitle);
  const lebanonTerm=/49\.\s*The term of protection granted under this Law/iu.test(law)&&
   /life of the author/iu.test(law)&&/50 years after his death/iu.test(law)&&
   /end of the year in which (?:the )?death (?:has )?occurred/iu.test(law);
