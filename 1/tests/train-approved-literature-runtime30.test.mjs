@@ -4,8 +4,9 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
 import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
@@ -2641,4 +2642,42 @@ test("statistical full-profile selection rolls back only target or competing lan
  assert.equal(selected.evaluation.perLanguage.find(row=>row.languageBase==="no").expectedLanguageScoreGap,0.1);
  assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
  assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
+});
+
+test("within-work statistical holdout reports expected-language score minus the strongest alternative",()=>{
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const textByLanguage=new Map(tags.map(tag=>[tag,(" "+tag.toUpperCase()+" "+tag+" ").repeat(80)]));
+ const accumulator=createCharacterNgramAccumulator();
+ for(const languageBase of tags){
+  addCharacterNgramRecord(accumulator,{
+   languageBase,
+   sourceLanguageCode:languageBase+"x",
+   text:textByLanguage.get(languageBase),
+   source:"training-"+languageBase,
+   license:"CC0-1.0"
+  });
+ }
+ const profile=finalizeCharacterNgramModel(accumulator,{manifestSha256:hash("internal-holdout-profile")});
+ const holdoutSamples=new Map(tags.map(languageBase=>[
+  languageBase,
+  Array.from({length:4},()=>({
+   sourceId:"internal-work-"+languageBase,
+   text:languageBase==="en"?textByLanguage.get("ja"):textByLanguage.get(languageBase)
+  }))
+ ]));
+ const evaluation=evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples);
+ assert.equal(evaluation.languagesEvaluated,30);
+ const english=evaluation.perLanguage.find(row=>row.languageBase==="en");
+ const ranked=scoreTextWithCharacterNgramProfiles(profile,textByLanguage.get("ja"))
+  .filter(candidate=>Number.isFinite(candidate.score))
+  .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+ const expected=ranked.find(candidate=>candidate.languageBase==="en");
+ const alternative=ranked.find(candidate=>candidate.languageBase!=="en");
+ assert.equal(english.predictedTop1,"ja");
+ assert.equal(english.rankedTop1,"ja");
+ assert.equal(english.expectedLanguageScoreGap,Number((expected.score-alternative.score).toFixed(8)));
+ assert.ok(english.expectedLanguageScoreGap<0,
+  "a sample more likely under another language must have a negative expected-language gap");
+ assert.equal(evaluation.independentGoldValidation,false);
+ assert.equal(evaluation.languageAssignmentCount,0);
 });
