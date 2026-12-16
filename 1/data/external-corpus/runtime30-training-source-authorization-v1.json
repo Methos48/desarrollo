@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-259",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-260",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-259",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-260",
   "sourceRegistryBaselineCommit": "baf3935485633cda4aac33fd12ace10ef662c35b",
-  "authorizedSourceCount": 259,
+  "authorizedSourceCount": 260,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -37,6 +37,7 @@
     "common-voice-sentence-collector-ur",
     "common-voice-sentence-collector-vi",
     "common-voice-sentence-collector-zh-cn",
+    "commons-ar-qatf-alzuhur-1885",
     "commons-hi-hindi-sahitya-ka-itihas-1929",
     "commons-id-azab-dan-sengsara-1936",
     "commons-id-sair-rempah-rempah-1918",

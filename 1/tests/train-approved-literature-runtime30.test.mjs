@@ -172,7 +172,7 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
@@ -311,6 +311,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "commons-ur-asbab-e-baghawat-e-hind-1864",
   "commons-vi-co-nhan-dam-luan-1929",
   "commons-ta-panchathanthiram-1898",
+  "commons-ar-qatf-alzuhur-1885",
   "dracor-ro-carlanii-1849",
   "project-gutenberg-fa-five-selected-short-stories-46740",
   "project-gutenberg-nl-hilda-van-suylenburg-65536",
@@ -1555,9 +1556,10 @@ test("accepts OCR timeouts only for allowlisted public-domain scans in their exa
  const scans=[
   registry.sources.find(source=>source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id"),
   registry.sources.find(source=>source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"),
-  registry.sources.find(source=>source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")
+  registry.sources.find(source=>source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"),
+  registry.sources.find(source=>source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar")
  ];
- const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan"].includes(source.sourceType));
+ const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan"].includes(source.sourceType));
  assert.ok(scans.every(Boolean));assert.ok(text);
  for(const scan of scans){
   assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:scan.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),true);
@@ -1805,6 +1807,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-urdu-public-domain-scan",
   "commons-vietnamese-public-domain-scan",
   "commons-tamil-public-domain-scan",
+  "commons-arabic-public-domain-scan",
   "common-voice-sentence-collector",
   "macocu-parallel-sentence-tsv",
   "project-gutenberg",

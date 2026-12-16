@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 259-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 260-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -559,6 +559,35 @@ const URDU_SCANS = new Map([
   sourceScope:"Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained.",publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."
  })]
 ]);
+const ARABIC_SCANS = new Map([
+ ["commons-ar-qatf-alzuhur-1885",Object.freeze({
+  title:"قطف الزهور في تاريخ الدهور",
+  titleLatin:"Qaṭf al-zuhūr fī tārīkh al-duhūr (1885)",
+  author:"Yuḥannā Abkāriyūs",
+  authorNative:"يوحنا بن يعقوب أَبْكَارُيُوس الأرمني",
+  authorBirthYear:1832,
+  authorDeathYear:1889,
+  publicationYear:1885,
+  publicationPlace:"Beirut, Ottoman Empire (present-day Lebanon)",
+  publicDomainFrom:"1940-01-01",
+  workLicense:"Public domain in Lebanon",
+  rightsJurisdiction:"Lebanon",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/0/02/Qa%E1%B9%ADf_al-zuh%C5%ABr_f%C4%AB_t%C4%81r%C4%ABkh_al-duh%C5%ABr_%281885%29.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Qa%E1%B9%ADf_al-zuh%C5%ABr_f%C4%AB_t%C4%81r%C4%ABkh_al-duh%C5%ABr_%281885%29.pdf",
+  authorProofUrl:"https://www.wikidata.org/wiki/Q117478870",
+  lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/2786",
+  expectedFileSha1:null,
+  expectedFileBytes:null,
+  expectedPageCount:728,
+  maxBytes:26214400,
+  pdfPageRange:{"from":31,"to":191},
+  ocrLanguage:"ara",
+  ocrDpi:150,
+  sourceVariety:"Late nineteenth-century Beirut Arabic historical prose; preserve original Arabic orthography and lexical forms from the 1885 edition; do not normalize or modernize the text into contemporary Modern Standard Arabic.",
+  sourceScope:"Original 728-page Commons scan of the Arabic book قطف الزهور في تاريخ الدهور, published in Beirut in 1885. The Commons file description notes missing page images at PDF pages 20–30 and 192–194; OCR is therefore restricted to the complete contiguous range PDF pages 31–191. The PDF binary is hashed at acquisition and is not assigned an invented preverified SHA-1/byte-size pin. Only this original PDF is acquired; no Wikisource transcription or hosted page text is acquired or trained. Tesseract Arabic OCR is unreviewed, transient and quality-gated.",
+  publicDomainProofBasis:"Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work.",
+ })]
+]);
 const TAMIL_SCANS = new Map([
  ["commons-ta-panchathanthiram-1898",Object.freeze({
   title:"பஞ்சதந்திரம்",
@@ -644,7 +673,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 256-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 260-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -654,7 +683,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 257 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 260 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -929,6 +958,23 @@ export function assertApprovedTestValidationSource(source) {
         source.maxBytes !== approved.maxBytes || source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
         source.sourceVariety !== approved.sourceVariety || source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Tamil scan differs from its exact Commons PDF, author/death year, conservative India Section 24 and Brazil Article 41 rights basis, page range or SHA-1/size pins.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-arabic-public-domain-scan") {
+    const approved = ARABIC_SCANS.get(id);
+    if (!approved || source.languageBase !== "ar" || source.languageName !== "Arabic" || source.iso6393 !== "ara" || source.locale !== "ar" ||
+        source.title !== approved.title || source.titleLatin !== approved.titleLatin || source.author !== approved.author || source.authorNative !== approved.authorNative ||
+        source.authorBirthYear !== approved.authorBirthYear || source.authorDeathYear !== approved.authorDeathYear || source.publicationYear !== approved.publicationYear ||
+        source.publicationPlace !== approved.publicationPlace || source.publicDomainFrom !== approved.publicDomainFrom ||
+        source.workLicense !== approved.workLicense || source.rightsJurisdiction !== approved.rightsJurisdiction || source.publicDomainVerified !== true ||
+        source.publicDomainProofBasis !== approved.publicDomainProofBasis || source.sourceUrl !== approved.sourceUrl ||
+        source.rightsProofUrl !== approved.rightsProofUrl || source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
+        source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== approved.expectedPageCount ||
+        source.maxBytes !== approved.maxBytes || source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to ||
+        source.ocrLanguage !== approved.ocrLanguage || source.ocrDpi !== approved.ocrDpi ||
+        source.sourceVariety !== approved.sourceVariety || source.sourceScope !== approved.sourceScope) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Arabic scan differs from the exact Commons/Wikidata record, Lebanon Article 49 term, PDF page range or source-variety scope.");
     }
     return true;
   }

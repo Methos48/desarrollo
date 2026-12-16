@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-259" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-260" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 259 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-259" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 260 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-260" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "baf3935485633cda4aac33fd12ace10ef662c35b" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 259 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 260 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 259 ||
-      AUTHORIZED_SOURCE_IDS.size !== 259 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 260 ||
+      AUTHORIZED_SOURCE_IDS.size !== 260 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -238,6 +238,27 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 6469148) {
         errors.push(label + " has invalid Tamil Commons PDF integrity pins.");
       }
+    } else if (source?.sourceType === "commons-arabic-public-domain-scan") {
+      if (source.languageBase !== "ar" || source.languageName !== "Arabic" || source.iso6393 !== "ara" || source.locale !== "ar" ||
+          source.title !== "قطف الزهور في تاريخ الدهور" || source.titleLatin !== "Qaṭf al-zuhūr fī tārīkh al-duhūr (1885)" ||
+          source.author !== "Yuḥannā Abkāriyūs" || source.authorNative !== "يوحنا بن يعقوب أَبْكَارُيُوس الأرمني" ||
+          source.authorBirthYear !== 1832 || source.authorDeathYear !== 1889 || source.publicationYear !== 1885 ||
+          source.publicationPlace !== "Beirut, Ottoman Empire (present-day Lebanon)" || source.publicDomainFrom !== "1940-01-01" ||
+          source.workLicense !== "Public domain in Lebanon" || source.rightsJurisdiction !== "Lebanon" || source.publicDomainVerified !== true ||
+          source.publicDomainProofBasis !== "Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work." ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/0/02/Qa%E1%B9%ADf_al-zuh%C5%ABr_f%C4%AB_t%C4%81r%C4%ABkh_al-duh%C5%ABr_%281885%29.pdf" || source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Qa%E1%B9%ADf_al-zuh%C5%ABr_f%C4%AB_t%C4%81r%C4%ABkh_al-duh%C5%ABr_%281885%29.pdf" ||
+          source.authorProofUrl !== "https://www.wikidata.org/wiki/Q117478870" || source.lawProofUrl !== "https://www.wipo.int/wipolex/en/legislation/details/2786" ||
+          source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== 728 || source.maxBytes !== 26214400 ||
+          source.ocrLanguage !== "ara" || source.ocrDpi !== 150 || source.pdfPageRange?.from !== 31 || source.pdfPageRange?.to !== 191 ||
+          source.sourceVariety !== "Late nineteenth-century Beirut Arabic historical prose; preserve original Arabic orthography and lexical forms from the 1885 edition; do not normalize or modernize the text into contemporary Modern Standard Arabic." || source.sourceScope !== "Original 728-page Commons scan of the Arabic book قطف الزهور في تاريخ الدهور, published in Beirut in 1885. The Commons file description notes missing page images at PDF pages 20–30 and 192–194; OCR is therefore restricted to the complete contiguous range PDF pages 31–191. The PDF binary is hashed at acquisition and is not assigned an invented preverified SHA-1/byte-size pin. Only this original PDF is acquired; no Wikisource transcription or hosted page text is acquired or trained. Tesseract Arabic OCR is unreviewed, transient and quality-gated.") {
+        errors.push(label + " Arabic scan lacks its exact Commons/Wikidata/Lebanon Article 49 evidence, dates, OCR page range or source-variety record.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","sourceScope","sourceVariety"]) {
+        if (!present(source[key])) errors.push(label + " missing Arabic scan provenance field " + key + ".");
+      }
+      if (source.expectedFileSha1 !== null || source.expectedFileBytes !== null || !Number.isSafeInteger(source.maxBytes) || source.maxBytes !== 26214400) {
+        errors.push(label + " has invalid Arabic Commons PDF download/integrity constraints.");
+      }
     } else if (source?.sourceType === "commons-vietnamese-public-domain-scan") {
       if (source.languageBase !== "vi" || source.languageName !== "Vietnamese" || source.iso6393 !== "vie" ||
           source.locale !== "vi" || source.title !== "Cổ nhân đàm luận" || source.author !== "Trần Trung Viên" ||
@@ -294,7 +315,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 256-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 260-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

@@ -557,7 +557,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
       (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
       (source.sourceType==="commons-vietnamese-public-domain-scan"&&source.languageBase==="vi")||
-      (source.sourceType==="commons-tamil-public-domain-scan"&&source.languageBase==="ta"));
+      (source.sourceType==="commons-tamil-public-domain-scan"&&source.languageBase==="ta")||
+      (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
@@ -602,7 +603,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       source.languageBase==="vi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
      const rejectedTamilOcrQuality=source.sourceType==="commons-tamil-public-domain-scan"&&
       source.languageBase==="ta"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality){
+     const rejectedArabicOcrQuality=source.sourceType==="commons-arabic-public-domain-scan"&&
+      source.languageBase==="ar"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
@@ -2632,6 +2635,105 @@ async function acquireTamil(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+/** Verify the exact 1885 Commons scan, Wikidata author identity and Lebanon Article 49 term. */
+export function verifyRuntime30ArabicRightsEvidence(source,rightsText,authorText,lawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-arabic-public-domain-scan"||source?.languageBase!=="ar"||
+    source?.rightsJurisdiction!=="Lebanon"||typeof rightsText!=="string"||
+    typeof authorText!=="string"||typeof lawText!=="string"){
+  fail("Arabic public-domain verification requires the exact Commons scan, author record and Lebanese Article 49 statute.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
+ const fileIdentity=rights.includes(source.title)&&rights.includes(source.titleLatin)&&
+  rights.includes(source.author)&&rights.includes("Beirut")&&rights.includes(String(source.publicationYear))&&
+  /728 pages/iu.test(rights)&&/20\.03 MB/iu.test(rights)&&
+  /public domain/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&
+  /free of known restrictions under copyright law/iu.test(rights);
+ const authorIdentity=author.includes(source.author)&&author.includes(source.authorNative)&&
+  author.includes(String(source.authorBirthYear))&&author.includes(String(source.authorDeathYear))&&
+  /Arabic/iu.test(author)&&author.includes("Qaṭf al-zuhūr fī tārīkh al-duhūr");
+ const lebanonTerm=/49\.\s*The term of protection granted under this Law/iu.test(law)&&
+  /life of the author/iu.test(law)&&/50 years after his death/iu.test(law)&&
+  /end of the year in which (?:the )?death (?:has )?occurred/iu.test(law);
+ const publicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+51:NaN;
+ const expectedPublicDomainFrom=Number.isSafeInteger(publicDomainYear)?publicDomainYear+"-01-01":null;
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!authorIdentity||!lebanonTerm||source.publicationYear>source.authorDeathYear||
+    source.authorBirthYear>=source.authorDeathYear||expectedPublicDomainFrom!==source.publicDomainFrom||
+    !Number.isSafeInteger(publicDomainYear)||publicDomainYear>currentYear||
+    source.publicDomainProofBasis!=="Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work."){
+  fail("Arabic scan lacks the exact Commons edition, author/date evidence, Public Domain Mark or Lebanon Article 49 life-plus-50 proof.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({jurisdiction:"Lebanon",rightsBasis:"lebanon-law-75-1999-article-49-life-plus-50",
+  authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,
+  firstPublicationYear:source.publicationYear,publicDomainFrom:expectedPublicDomainFrom,expectedPageCount:source.expectedPageCount});
+}
+export function verifyRuntime30ArabicPdfHeader(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length<1024){
+  fail("Arabic PDF verification requires a source record and a non-empty PDF binary.","SOURCE_SCAN_INVALID");
+ }
+ if(bytes.length>source.maxBytes||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-"){
+  fail("Arabic Commons scan exceeds its size ceiling or is not a PDF.","SOURCE_SCAN_INVALID");
+ }
+ return true;
+}
+async function acquireArabic(source,deps){
+ assertApprovedTestValidationSource(source);
+ const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acquisition acceptance */}};
+ const [rightsPage,authorPage,lawPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Arabic Commons public-domain proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Arabic author identity proof",1_500_000,deps),
+  getText(source.lawProofUrl,"Lebanon Copyright Law No. 75/1999 Article 49",1_500_000,deps)
+ ]);
+ verifyRuntime30ArabicRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ reportProgress({event:"arabic-scan-download-started",maximumBytes:source.maxBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ reportProgress({event:"arabic-scan-download-completed",downloadedBytes:pdf.length});
+ verifyRuntime30ArabicPdfHeader(source,pdf);
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-ar-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
+    fail("Arabic scan page count differs from its 728-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"arabic-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   reportProgress({event:"arabic-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)
+    fail("Arabic OCR rendering did not produce every pinned contiguous page.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"arabic-ocr-render-completed",renderedPages:images.length});
+   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
+    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+    return page.stdout;
+   },{signal:deps.signal,pageFrom:source.pdfPageRange.from,
+    onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"arabic-ocr-page-started",pageNumber,completedPages,totalPages}),
+    onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"arabic-ocr-page-completed",pageNumber,completedPages,totalPages})
+   });
+   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length,letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
+   const arabicLetters=letters.filter(character=>/\p{Script=Arabic}/u.test(character));
+   if(codePoints<MIN||arabicLetters.length<MIN||letters.length===0||arabicLetters.length/letters.length<0.85||text.includes("\uFFFD"))
+    fail("Arabic OCR did not produce sufficient clean Arabic-script text.","SOURCE_LANGUAGE_MISMATCH");
+   reportProgress({event:"arabic-ocr-text-validated",codePoints,arabicScriptLetterCount:arabicLetters.length,letterCount:letters.length});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:"Public domain in Lebanon",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
+    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
+     pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,
+     arabicScriptLetterCount:arabicLetters.length,letterCount:letters.length,
+     unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}
+   };
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
+}
 /** Verify the exact Commons scan, author date and Vietnam Article 27 term. */
 export function verifyRuntime30VietnameseRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);
@@ -2747,6 +2849,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
  if(source.sourceType==="commons-hindi-public-domain-scan")return acquireHindi(source,deps);
  if(source.sourceType==="commons-urdu-public-domain-scan")return acquireUrdu(source,deps);
+ if(source.sourceType==="commons-arabic-public-domain-scan")return acquireArabic(source,deps);
  if(source.sourceType==="commons-vietnamese-public-domain-scan")return acquireVietnamese(source,deps);
  if(source.sourceType==="commons-tamil-public-domain-scan")return acquireTamil(source,deps);
  if(source.sourceType==="macocu-parallel-sentence-tsv"){

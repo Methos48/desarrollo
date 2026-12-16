@@ -48,6 +48,8 @@ test("retraining remains an explicit opt-in and strict acceptance gates stay ena
   assert.match(workflow, /grep -Fx vie/u);
   assert.match(workflow, /tesseract-ocr-tam/u);
   assert.match(workflow, /grep -Fx tam/u);
+  assert.match(workflow, /tesseract-ocr-ara/u);
+  assert.match(workflow, /grep -Fx ara/u);
 });
 
 test("automatic training is triggered by authorized manifests and selected engine pipeline changes", () => {
