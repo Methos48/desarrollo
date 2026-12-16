@@ -573,6 +573,7 @@ const VIETNAMESE_SCANS = new Map([
   sourceScope:"Original National Library of Vietnam scan of Cổ nhân đàm luận, published December 1929; OCR only PDF pages 6–69 (printed text body, excluding cover/title/contents and back matter); Tesseract Vietnamese OCR is unreviewed and transient; preserve historical orthography as a separate variety.",
   publicDomainProofBasis:"Vietnam Law No. 50/2005/QH11 Article 27(2)(b), as amended by Law No. 36/2009/QH12: ordinary literary works are protected for the author's life and fifty years after death; Trần Trung Viên died in 1946; the term expired on 31 December 1996; public domain in Vietnam from 1997-01-01. The Commons scan identifies the original December 1929 National Library of Vietnam edition and marks the work public domain in Vietnam."
  })]
+]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
