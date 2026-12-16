@@ -706,7 +706,8 @@ const INDONESIAN_SCANS = new Map([
     sourceVariety:"Historical Sino-Malay / early Indonesian prose (1930); preserve pre-standard spelling and lexical forms rather than normalizing into contemporary standard Indonesian.",
     sourceScope:"Original 1930 Hahn & Co. Tjerita Roman issue containing the complete Manoesia story: the 70-page Commons PDF represents the full microfilm scan of the printed text, whose final printed page is 129 and ends with TAMAT. Acquire only this PDF; verify its 70-page count, compute and retain the acquired-byte SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Indonesian OCR on PDF pages 1–70. OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any later edition.",
     publicDomainProofBasis:"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58",
-    publicDomainFrom:"2016-01-01",publicDomainVerified:true
+    publicDomainFrom:"2016-01-01",publicDomainVerified:true,
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2016-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}
   }],
 ]);
 
@@ -1083,7 +1084,13 @@ export function assertApprovedTestValidationSource(source) {
         (source.expectedPageCount ?? null) !== (approved.expectedPageCount ?? null) ||
         (source.sourceScope ?? null) !== (approved.sourceScope ?? null) ||
         (source.publicDomainFrom ?? null) !== (approved.publicDomainFrom ?? null) ||
-        (source.publicDomainVerified ?? null) !== (approved.publicDomainVerified ?? null)) {
+        (source.publicDomainVerified ?? null) !== (approved.publicDomainVerified ?? null) ||
+        (source.additionalRightsEvidence?.jurisdiction ?? null) !== (approved.additionalRightsEvidence?.jurisdiction ?? null) ||
+        (source.additionalRightsEvidence?.law ?? null) !== (approved.additionalRightsEvidence?.law ?? null) ||
+        (source.additionalRightsEvidence?.article ?? null) !== (approved.additionalRightsEvidence?.article ?? null) ||
+        (source.additionalRightsEvidence?.termYears ?? null) !== (approved.additionalRightsEvidence?.termYears ?? null) ||
+        (source.additionalRightsEvidence?.publicDomainFrom ?? null) !== (approved.additionalRightsEvidence?.publicDomainFrom ?? null) ||
+        (source.additionalRightsEvidence?.proofUrl ?? null) !== (approved.additionalRightsEvidence?.proofUrl ?? null)) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its pinned file, OCR range and individually verified rights record.");
     }
     return true;

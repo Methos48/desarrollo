@@ -548,14 +548,14 @@
       "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
       "authorProofUrl": "https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
       "indonesiaRightsProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
-      "brazilRightsProofUrl": "https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-normaatualizada-pl.html",
+      "brazilRightsProofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
       "packageLicense": "Public domain claim for the underlying 1930 work in Indonesia; not CC0",
-      "underlyingTextRights": "Wikimedia Commons explicitly marks the original 1930 written work public domain in Indonesia under Article 58 of Law No. 28/2014. The Wikisource author record gives Liem Khing Hoo's death as 4 April 1945, while Leiden's microform metadata reports circa 1900–1942. The authorization uses the later, conservative 1945 death year: the life-plus-70-year term ended 31 December 2015 and the work has been public domain in Indonesia since 1 January 2016. Scope is limited to the original 1930 work in Indonesia; no later editions or transcriptions are included.",
+      "underlyingTextRights": "Wikimedia Commons explicitly marks the original 1930 written work public domain in Indonesia under Article 58 of Law No. 28/2014. The Wikisource author record gives Liem Khing Hoo's death as 4 April 1945, while Leiden's microform metadata reports circa 1900–1942. The authorization uses the later, conservative 1945 death year: the life-plus-70-year term ended 31 December 2015 and the work has been public domain in Indonesia since 1 January 2016. Scope is limited to the original 1930 work in Indonesia; no later editions or transcriptions are included. Brazil: Lei 9.610/1998 Article 41 provides 70 years counted from 1 January following death; using the conservative 1945 death date, the Brazilian public-domain start is 2016-01-01. The official Planalto statute must be fetched and verified before acquisition.",
       "authorDateEvidenceConflict": {
         "wikisource": "1905-04-25 to 1945-04-04",
         "leidenEmbeddedMetadata": "circa 1900-1942"
       },
-      "rightsAssessment": "Approved for controlled acquisition in Indonesia under Article 58; use the conservative 1945 author-death date and 2016-01-01 public-domain start. The conflicting Leiden circa-1942 metadata is retained; both reported death years place the work in the public domain by 2026.",
+      "rightsAssessment": "Approved for controlled acquisition only after separate verification under Indonesian Article 58 and Brazilian Lei 9.610/1998 Article 41. Using the conservative 1945 author-death date, both life-plus-70-year terms ended 31 December 2015 and the work became public domain on 1 January 2016. The conflicting Leiden circa-1942 metadata remains recorded.",
       "binaryIntegrity": {
         "expectedBytes": null,
         "exactBytesVerified": false,
@@ -572,7 +572,8 @@
         "The Commons file page identifies Manoesia, author Liem Khing Hoo, publication year 1930, the Leiden Digital Collections source and an explicit Public Domain in Indonesia statement under Article 58.",
         "The parsed PDF content identifies the original 1930 Tjerita Roman issue, contains the complete 129-printed-page story and ends with TAMAT; the Commons PDF itself is 70 pages and approximately 13.54 MB.",
         "The author-date discrepancy (Leiden circa 1900–1942 versus Wikisource 1905–1945) remains recorded. The later 1945 date is used for the statutory calculation, so the public-domain start is conservatively 2016-01-01.",
-        "This authorization permits controlled acquisition only. It is not evidence of a completed download, a verified file hash, successful OCR, training, parameter changes or learning. The acquisition pipeline must compute the PDF and OCR-text hashes, verify page count/language/quality, and maintain whole-work holdout separation."
+        "This authorization permits controlled acquisition only. It is not evidence of a completed download, a verified file hash, successful OCR, training, parameter changes or learning. The acquisition pipeline must compute the PDF and OCR-text hashes, verify page count/language/quality, and maintain whole-work holdout separation.",
+        "Brazilian rights are a separate acquisition gate: fetch official Planalto Lei 9.610/1998, validate Articles 41 and 42, and retain statute SHA-256, provider and retrieval provenance. Article 41 with author death in 1945 yields 2016-01-01."
       ],
       "authorizationSourceId": "commons-id-manoesia-1930"
     },

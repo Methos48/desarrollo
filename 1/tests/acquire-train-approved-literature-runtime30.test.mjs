@@ -625,6 +625,35 @@ test("Manoesia is rights-checked against Indonesia Article 58 and its exact 70-p
  assert.throws(()=>verifyRuntime30IndonesianPageCount(source,69),{code:"SOURCE_SCAN_INCOMPLETE"});
  assert.throws(()=>verifyRuntime30IndonesianPageCount(source,71),{code:"SOURCE_SCAN_INCOMPLETE"});
 });
+test("Manoesia requires separate Brazilian Article 41 proof from the official Planalto statute",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-id-manoesia-1930");
+ assert.ok(source);
+ assert.deepEqual(source.additionalRightsEvidence,{
+  jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,
+  publicDomainFrom:"2016-01-01",
+  proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+ });
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join(" ");
+ const calls=[];
+ const proof=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ });
+ assert.deepEqual(calls,[source.additionalRightsEvidence.proofUrl]);
+ assert.equal(proof.proofProvider,"planalto");
+ const rights=validateRuntime30BrazilianGutenbergRights(source,proof.text);
+ assert.equal(rights.article,41);
+ assert.equal(rights.latestAuthorDeathYear,1945);
+ assert.equal(rights.publicDomainFrom,"2016-01-01");
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2015-01-01"}},law),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
 test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
  let calls=0;

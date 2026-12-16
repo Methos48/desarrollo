@@ -2278,6 +2278,16 @@ async function acquireIndonesian(source,deps){
  verifyRuntime30IndonesianRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text,{
   officialIndonesianPdf:lawPage.proofProvider==="indonesia-bpk-official-pdf"
  });
+ const brazilianLawPage=source.additionalRightsEvidence
+  ? await getCachedBrazilianRightsProof(source,deps)
+  : null;
+ const brazilianRightsEvidence=brazilianLawPage
+  ? validateRuntime30BrazilianGutenbergRights(source,brazilianLawPage.text)
+  : null;
+ if(brazilianRightsEvidence){
+  reportProgress({event:"indonesian-brazil-territorial-rights-verified",article:41,
+   jurisdiction:"Brazil",publicDomainFrom:brazilianRightsEvidence.publicDomainFrom});
+ }
  const maximumBytes=source.maxBytes??15*1024*1024;
  reportProgress({event:"indonesian-scan-download-started",maximumBytes});
  const pdf=await getBytes(source.sourceUrl,source.sourceId,maximumBytes,deps);
@@ -2320,7 +2330,9 @@ async function acquireIndonesian(source,deps){
    if(ocrCodePoints<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");
    reportProgress({event:"indonesian-ocr-text-validated",codePoints:ocrCodePoints,minimumCodePoints:MIN});
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100000,signal:deps.signal});
-   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,lawProofUrl:lawPage.sourceUrl,lawProofSha256:hash(lawPage.bytes),lawProofProvider:lawPage.proofProvider,lawProofFallbackReason:lawPage.proofFallbackReason??null,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,license:"Public domain in Indonesia",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,lawProofUrl:lawPage.sourceUrl,lawProofSha256:hash(lawPage.bytes),lawProofProvider:lawPage.proofProvider,lawProofFallbackReason:lawPage.proofFallbackReason??null,
+    ...(brazilianLawPage?{additionalRightsEvidence:{...source.additionalRightsEvidence,...brazilianRightsEvidence,proofSha256:hash(brazilianLawPage.bytes),retrievedProofSourceUrl:brazilianLawPage.sourceUrl,proofProvider:brazilianLawPage.proofProvider,proofFallbackReason:brazilianLawPage.proofFallbackReason??null}}:{}),
+    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,sourceVariety:source.sourceVariety??null,unreviewed:true}};
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
