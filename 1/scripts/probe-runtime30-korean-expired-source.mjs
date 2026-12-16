@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { resolveRuntime30ContentDispositionFilename } from "./runtime30-content-disposition-filename.mjs";
 
 const WORK_ID = "9002094";
 const METADATA_URL =
@@ -17,22 +18,6 @@ const RECEIPT_PATH = path.join(
   process.env.RUNNER_TEMP ?? os.tmpdir(),
   "runtime30-ko-source-preflight.json",
 );
-
-/** Resolve the exact filename from RFC 6266 Content-Disposition headers. */
-export function resolveKoreanPreflightDispositionFilename(value) {
-  if (typeof value !== "string" || value.length === 0) return null;
-  const extended = /(?:^|;)\s*filename\*\s*=\s*(?:"([^"]*)"|([^;]*))/iu.exec(value);
-  if (extended) {
-    const encoded = (extended[1] ?? extended[2] ?? "").trim().replace(/^UTF-8''/iu, "");
-    try {
-      return decodeURIComponent(encoded);
-    } catch {
-      return null;
-    }
-  }
-  const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]*)"|([^;]*))/iu.exec(value);
-  return (plain?.[1] ?? plain?.[2] ?? "").trim() || null;
-}
 
 async function fetchOfficial(url) {
   return fetch(url, {
@@ -114,7 +99,7 @@ async function main() {
     }
     const contentDisposition = response.headers.get("content-disposition");
     const contentDispositionFilename =
-      resolveKoreanPreflightDispositionFilename(contentDisposition);
+      resolveRuntime30ContentDispositionFilename(contentDisposition);
     if (contentDispositionFilename !== FILE_NAME) {
       attempts.push({
         fileSn,

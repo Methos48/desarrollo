@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { resolveRuntime30ContentDispositionFilename } from "../scripts/runtime30-content-disposition-filename.mjs";
 
 const workflow = await readFile(
   new URL("../../.github/workflows/runtime30-authorized-training.yml", import.meta.url),
