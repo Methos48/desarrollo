@@ -1,6 +1,6 @@
 {
   "schemaVersion": "external-corpus-candidate-review/1.0.0",
-  "reviewedAt": "2026-12-12",
+  "reviewedAt": "2026-12-16",
   "purpose": "training-only",
   "status": "candidate-metadata-only-no-acquisition",
   "rules": [
@@ -10,7 +10,9 @@
     "Do not put corpus archives, extracts, manifests containing private data, or derived training data in Git.",
     "HPLT v3.0 is a newer candidate for Tamil and Urdu than v2.0, but its CC0 grant covers packaging only; it does not establish rights to the source texts. Keep both target-language candidates blocked until source-level rights and privacy filters are demonstrated.",
     "HPLT v3 Norwegian Bokmål, Norwegian Nynorsk, Swedish and separate simplified/traditional Mandarin packages are candidate metadata only; never merge language varieties or script-specific datasets into a base-language package without an explicit reviewed mapping.",
-    "The LibriVox-Indonesia CC0 release is a text-transcript candidate for Indonesian only: acquire and parse manifest.tsv, retain only Indonesian rows, ignore audio and other Indonesian archipelago languages, verify archive and manifest hashes, and keep it out of the training allowlist until the dedicated text-only adapter and regression tests are implemented."
+    "The LibriVox-Indonesia CC0 release is a text-transcript candidate for Indonesian only: acquire and parse manifest.tsv, retain only Indonesian rows, ignore audio and other Indonesian archipelago languages, verify archive and manifest hashes, and keep it out of the training allowlist until the dedicated text-only adapter and regression tests are implemented.",
+    "NBdigital filenames expose a single ISO 639-3 language code and OCR confidence; reject mixed/undetermined language codes, keep nob as nb-NO and nno as nn-NO, and require an explicit OCR-confidence floor plus per-file hashes before acquisition.",
+    "NBdigital and Nynorsk municipal-document collections are candidate-only until archive bytes are pinned, individual files are hash-verified, OCR/text quality is reviewed, and source-specific rights/privacy checks pass."
   ],
   "candidates": [
     {
@@ -570,6 +572,159 @@
         "The author death year differs across public metadata (Wikisource 1945; Leiden embedded metadata circa 1942). Both dates would yield expired life-plus-70 terms by 2026, but the discrepancy must be resolved and documented before source authorization.",
         "A browser/container retrieval of the exact binary was unavailable during this review. No SHA-1, SHA-256, byte count, page screenshot, OCR quality, PII scan, or source-text coverage has been verified.",
         "Do not add this work to the active registry, do not count it as acquired/trained, and do not use it as an evaluation holdout until the exact bytes are pinned, all 70 pages or a justified page range are inspected, OCR is audited for Indonesian language/script and privacy, and the work is assigned wholly to either training or holdout."
+      ]
+    },
+    {
+      "candidateId": "nbdigital-public-domain-texts-bokmal",
+      "source": "National Library of Norway / Språkbanken NBdigital",
+      "sourceVersion": "Public Domain Texts from NBdigital v1; README 2015-05-26; resource catalogue last updated 2023-07-06",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nb-NO",
+      "languageCode": "nob",
+      "language": "Norwegian Bokmål",
+      "url": "https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-34/",
+      "format": "GTAR-compressed archive containing UTF-8 .txt and .html per-work files",
+      "txtArchiveUrl": "https://www.nb.no/sbfil/tekst/20150526_nbdig_txt01.tar.gz",
+      "htmlArchiveUrl": "https://www.nb.no/sbfil/tekst/20150526_nbdig_html01.tar.gz",
+      "readmeUrl": "https://www.nb.no/sbfil/dok/20150526_nbdig_lesmeg.txt",
+      "persistentIdentifier": "hdl:21.11146/34",
+      "packageLicense": "CC0-1.0",
+      "underlyingTextRights": "The National Library describes the collection as texts no longer subject to copyright restrictions and the resource catalogue labels it CC Zero. The README documents per-work identifiers, year, ISO 639-3 language code, OCR confidence, author and title. No archive bytes, per-work SHA-256 values, or text quality have yet been verified by RUNTIME-30; keep candidate-only until exact files are pinned and audited.",
+      "providerCounts": {
+        "languageCode": "nob",
+        "documents": "13,708 (README language table; provider notes the automatically generated language table may contain errors)",
+        "allLanguagesDocuments": 26344,
+        "authorsAndOtherProducers": 10756,
+        "txtArchiveSize": "2.7 GB",
+        "htmlArchiveSize": "2.8 GB"
+      },
+      "filenameMetadata": [
+        "NBdigital identifier/URN",
+        "publication year",
+        "ISO 639-3 language code",
+        "OCR confidence",
+        "ASCII author slug",
+        "ASCII title slug"
+      ],
+      "plannedFilter": {
+        "exactLanguageCode": "nob",
+        "targetLocale": "nb-NO",
+        "minimumOcrConfidence": 0.95,
+        "rejectMixedOrUndeterminedCodes": true,
+        "requirePerFileSha256": true,
+        "keepWholeWorksTogetherForHoldout": true
+      },
+      "status": "candidate-quarantined-pending-archive-hash-item-verification-and-ocr-audit",
+      "notes": [
+        "The archive contains Norwegian Bokmål and Nynorsk as distinct ISO 639-3 codes; only nob rows may enter this Bokmål candidate.",
+        "The filename example publishes OCR confidence as an integer thousandth (e.g. 876 means 0.876); the HTML file additionally contains precise OCR confidence and Unicode author/title metadata.",
+        "Do not count provider inventory counts as acquired or training-approved records.",
+        "Do not automatically merge this corpus with Nynorsk or generic nor-language records."
+      ]
+    },
+    {
+      "candidateId": "nbdigital-public-domain-texts-nynorsk",
+      "source": "National Library of Norway / Språkbanken NBdigital",
+      "sourceVersion": "Public Domain Texts from NBdigital v1; README 2015-05-26; resource catalogue last updated 2023-07-06",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nn-NO",
+      "languageCode": "nno",
+      "language": "Norwegian Nynorsk",
+      "url": "https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-34/",
+      "format": "GTAR-compressed archive containing UTF-8 .txt and .html per-work files",
+      "txtArchiveUrl": "https://www.nb.no/sbfil/tekst/20150526_nbdig_txt01.tar.gz",
+      "htmlArchiveUrl": "https://www.nb.no/sbfil/tekst/20150526_nbdig_html01.tar.gz",
+      "readmeUrl": "https://www.nb.no/sbfil/dok/20150526_nbdig_lesmeg.txt",
+      "persistentIdentifier": "hdl:21.11146/34",
+      "packageLicense": "CC0-1.0",
+      "underlyingTextRights": "The National Library describes the collection as texts no longer subject to copyright restrictions and the resource catalogue labels it CC Zero. The README documents per-work identifiers, year, ISO 639-3 language code, OCR confidence, author and title. No archive bytes, per-work SHA-256 values, or text quality have yet been verified by RUNTIME-30; keep candidate-only until exact files are pinned and audited.",
+      "providerCounts": {
+        "languageCode": "nno",
+        "documents": "977 (README language table; provider notes the automatically generated language table may contain errors)",
+        "allLanguagesDocuments": 26344,
+        "authorsAndOtherProducers": 10756,
+        "txtArchiveSize": "2.7 GB",
+        "htmlArchiveSize": "2.8 GB"
+      },
+      "filenameMetadata": [
+        "NBdigital identifier/URN",
+        "publication year",
+        "ISO 639-3 language code",
+        "OCR confidence",
+        "ASCII author slug",
+        "ASCII title slug"
+      ],
+      "plannedFilter": {
+        "exactLanguageCode": "nno",
+        "targetLocale": "nn-NO",
+        "minimumOcrConfidence": 0.95,
+        "rejectMixedOrUndeterminedCodes": true,
+        "requirePerFileSha256": true,
+        "keepWholeWorksTogetherForHoldout": true
+      },
+      "status": "candidate-quarantined-pending-archive-hash-item-verification-and-ocr-audit",
+      "notes": [
+        "Only nno rows may enter this Nynorsk candidate; Bokmål nob records remain assigned to nb-NO.",
+        "The filename confidence is a coarse thousandth; prefer precise HTML metadata when the HTML representation is separately acquired and hash-verified.",
+        "Do not count provider inventory counts as acquired or training-approved records.",
+        "Do not map generic nor, mul or und records into either Bokmål or Nynorsk."
+      ]
+    },
+    {
+      "candidateId": "nbdigital-nynorsk-legal-documents",
+      "source": "National Library of Norway / Språkbanken / Veidemann and Web Archive",
+      "sourceVersion": "Legal Documents from Norwegian Nynorsk Municipalities; resource catalogue created 2020-12-04 and updated 2023-08-07",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nn-NO",
+      "language": "Norwegian Nynorsk (with Bokmål also present)",
+      "url": "https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-60/",
+      "format": "JSON corpus of OCR'd PDF pages keyed by Web Archive URNs; source URL list",
+      "archiveUrl": "https://www.nb.no/sbfil/tekst/sakspapir_nno/sakspapir_nno_01.tar.gz",
+      "persistentIdentifier": "hdl:21.11146/60",
+      "packageLicense": "CC0-1.0",
+      "underlyingTextRights": "The National Library catalogue labels the collection CC Zero and describes public legal documents from municipalities. It was web-crawled and OCR-processed; require per-document provenance, privacy screening (meeting minutes/legal documents may contain personal information), source-URL/takedown review and exact bytes/hashes before acquisition.",
+      "providerCounts": {
+        "documents": "about 50,000",
+        "totalWords": "about 127 million",
+        "nynorskWords": "about 88.5 million",
+        "firstArchivePartSize": "266.1 MB",
+        "languageClassification": "per document; remainder is mostly Bokmål"
+      },
+      "status": "candidate-quarantined-pending-item-level-provenance-privacy-and-hash-audit",
+      "notes": [
+        "Potential high-value Nynorsk corpus due to its stated 88.5 million Nynorsk words.",
+        "Provider explicitly notes both Nynorsk and Bokmål are present; retain only individual documents classified as Nynorsk after independent validation.",
+        "Do not ingest raw mixed-language documents into the Nynorsk profile.",
+        "Never use these web-crawled legal documents as gold evaluation without separate human review."
+      ]
+    },
+    {
+      "candidateId": "nbdigital-tagged-bokmal-morphosyntax",
+      "source": "National Library of Norway / Språkbanken / NBdigital",
+      "sourceVersion": "Tagged Norwegian Bokmål texts from NBdigital; resource catalogue last updated 2023-08-07",
+      "projectLanguageBase": "no",
+      "sourceLocale": "nb-NO",
+      "languageCode": "nob",
+      "language": "Norwegian Bokmål",
+      "url": "https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-43/",
+      "format": "Tar.gz containing one XML file per text/book with automatic morphological tags and syntactic disambiguation",
+      "archiveUrl": "https://www.nb.no/sbfil/tekst/20160229_posdata-nob-free.tar.gz",
+      "documentationUrl": "https://www.nb.no/sbfil/dok/20160229_nbdig_pos.pdf",
+      "persistentIdentifier": "hdl:21.11146/43",
+      "packageLicense": "CC0-1.0",
+      "underlyingTextRights": "The National Library resource catalogue labels the tagged Bokmål texts CC Zero and describes the underlying works as public-domain texts. The tags are automatic (Oslo-Bergen tagger), not human gold; the provider cautions that OCR errors lower effective accuracy, with average OCR word confidence around 90%. Keep candidate-only until archive bytes and per-work provenance are pinned, OCR/language quality is audited and the tagger's errors are measured on a separate reference set.",
+      "providerCounts": {
+        "texts": 4807,
+        "publicationPeriod": "after 1960",
+        "tagger": "Oslo-Bergen tagger with statistical syntactic disambiguation",
+        "theoreticalTaggerAccuracy": "about 96.5%; not a measured project accuracy",
+        "averageOcrWordConfidence": "about 90%"
+      },
+      "status": "candidate-quarantined-pending-archive-hash-ocr-and-automatic-label-audit",
+      "notes": [
+        "Potentially useful as weak supervision for Bokmål morphology/syntax only.",
+        "Never present auto-generated tags as gold or human-reviewed validation.",
+        "The published archive and documentation have not been downloaded or hashed by RUNTIME-30."
       ]
     }
   ]

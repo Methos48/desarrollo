@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 21);
+  assert.equal(registry.candidates.length, 25);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -199,4 +199,44 @@ test("LibriVox-Indonesia is recorded as a CC0 Indonesian transcript candidate bu
   assert.match(candidate.textScope, /Indonesian language rows only/u);
   assert.match(candidate.textScope, /no audio/u);
   assert.match(candidate.underlyingTextRights, /public-domain work/u);
+});
+
+test("NBdigital Bokmal and Nynorsk collections remain separate CC0 candidates until item hashes and OCR are checked",async()=>{
+ const {candidates}=await loadCandidates();
+ const bokmal=candidates.find(item=>item.candidateId==="nbdigital-public-domain-texts-bokmal");
+ const nynorsk=candidates.find(item=>item.candidateId==="nbdigital-public-domain-texts-nynorsk");
+ assert.ok(bokmal&&nynorsk);
+ assert.equal(bokmal.projectLanguageBase,"no");
+ assert.equal(nynorsk.projectLanguageBase,"no");
+ assert.equal(bokmal.sourceLocale,"nb-NO");
+ assert.equal(nynorsk.sourceLocale,"nn-NO");
+ assert.equal(bokmal.languageCode,"nob");
+ assert.equal(nynorsk.languageCode,"nno");
+ assert.equal(bokmal.providerCounts.documents,"13,708 (README language table; provider notes the automatically generated language table may contain errors)");
+ assert.equal(nynorsk.providerCounts.documents,"977 (README language table; provider notes the automatically generated language table may contain errors)");
+ for(const candidate of [bokmal,nynorsk]){
+  assert.equal(candidate.packageLicense,"CC0-1.0");
+  assert.equal(candidate.persistentIdentifier,"hdl:21.11146/34");
+  assert.match(candidate.status,/candidate-quarantined/u);
+  assert.equal(candidate.plannedFilter.minimumOcrConfidence,0.95);
+  assert.equal(candidate.plannedFilter.requirePerFileSha256,true);
+  assert.match(candidate.underlyingTextRights,/No archive bytes, per-work SHA-256 values/u);
+ }
+});
+
+test("NBdigital Nynorsk legal documents and tagged Bokmal remain weakly supervised candidates, not gold",async()=>{
+ const {candidates}=await loadCandidates();
+ const nynorsk=candidates.find(item=>item.candidateId==="nbdigital-nynorsk-legal-documents");
+ const tagged=candidates.find(item=>item.candidateId==="nbdigital-tagged-bokmal-morphosyntax");
+ assert.ok(nynorsk&&tagged);
+ assert.equal(nynorsk.sourceLocale,"nn-NO");
+ assert.equal(nynorsk.packageLicense,"CC0-1.0");
+ assert.equal(nynorsk.providerCounts.nynorskWords,"about 88.5 million");
+ assert.match(nynorsk.status,/candidate-quarantined/u);
+ assert.match(nynorsk.underlyingTextRights,/privacy screening/u);
+ assert.equal(tagged.sourceLocale,"nb-NO");
+ assert.equal(tagged.providerCounts.texts,4807);
+ assert.equal(tagged.packageLicense,"CC0-1.0");
+ assert.match(tagged.status,/candidate-quarantined/u);
+ assert.match(tagged.underlyingTextRights,/not human gold/u);
 });

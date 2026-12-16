@@ -2942,3 +2942,87 @@ test("Soranoha acquisition rejects a translation or a multi-contributor record",
   rightsText:"The underlying works CC0 CC BY"};
  await assert.rejects(()=>acquireRuntime30SoranohaWork(source,proof,{fetchImpl:async()=>{throw new Error("must not download rejected work");}}),{code:"SOURCE_AUTHORSHIP_INVALID"});
 });
+
+import {
+ parseRuntime30NbdigitalFilename,
+ selectRuntime30NbdigitalFilename,
+ RUNTIME30_NBDIGITAL_DEFAULT_MINIMUM_OCR_CONFIDENCE
+} from "../scripts/nbdigital-public-domain-selector.mjs";
+
+test("NBdigital filename parser separates Bokmal and Nynorsk and preserves source provenance",()=>{
+ assert.equal(RUNTIME30_NBDIGITAL_DEFAULT_MINIMUM_OCR_CONFIDENCE,0.95);
+ const bokmal=parseRuntime30NbdigitalFilename(
+  "digibok_2009032603016-1898-nob-980-Ibsen_Henrik-Brand_et_dramatisk_digt.txt"
+ );
+ assert.equal(bokmal.status,"parsed");
+ assert.equal(bokmal.languageBase,"no");
+ assert.equal(bokmal.locale,"nb-NO");
+ assert.equal(bokmal.exactRegionalVariant,true);
+ assert.equal(bokmal.publicationYear,1898);
+ assert.equal(bokmal.ocrConfidence,0.98);
+ assert.equal(bokmal.sourceUrn,"https://urn.nb.no/URN:NBN:no-nb_digibok_2009032603016");
+
+ const nynorsk=parseRuntime30NbdigitalFilename(
+  "digibok_2009032603017-1901-nno-990-Garborg_Arne-Hjaa_ho_mor.txt"
+ );
+ assert.equal(nynorsk.status,"parsed");
+ assert.equal(nynorsk.languageBase,"no");
+ assert.equal(nynorsk.locale,"nn-NO");
+ assert.equal(nynorsk.exactRegionalVariant,true);
+ assert.equal(nynorsk.ocrConfidence,0.99);
+ assert.equal(nynorsk.authorSlug,"Garborg_Arne");
+});
+
+test("NBdigital selector excludes low OCR, mixed languages, unknown and ambiguous Norwegian",()=>{
+ const lowOcr=selectRuntime30NbdigitalFilename(
+  "digibok_2009032603016-1898-nob-876-Ibsen_Henrik-Brand_et_dramatisk_digt.txt"
+ );
+ assert.equal(lowOcr.status,"excluded");
+ assert.equal(lowOcr.reason,"OCR_CONFIDENCE_BELOW_MINIMUM");
+ assert.equal(lowOcr.ocrConfidence,0.876);
+
+ for(const languageCode of ["mul","und","nor","zxx"]){
+  const parsed=parseRuntime30NbdigitalFilename(
+   "digibok_2009032603016-1898-"+languageCode+"-990-Ibsen_Henrik-Brand.txt"
+  );
+  assert.notEqual(parsed.status,"parsed",languageCode+" must never be merged into a target profile");
+ }
+ assert.equal(parseRuntime30NbdigitalFilename(
+  "digibok_2009032603016-1898-nob-eng-990-Ibsen_Henrik-Brand.txt"
+ ).status,"invalid","mixed language codes do not match the single-code filename field");
+ const accepted=selectRuntime30NbdigitalFilename(
+  "digibok_2009032603016-1898-eng-950-Shakespeare_Henry-Hamlet.html"
+ );
+ assert.equal(accepted.status,"candidate-for-item-review");
+ assert.equal(accepted.languageBase,"en");
+ assert.equal(accepted.acquisitionAuthorized,false);
+ assert.equal(accepted.trainingAuthorized,false);
+ assert.equal(accepted.sha256Verified,false);
+});
+
+test("NBdigital filename parser rejects path traversal, malformed ids and impossible confidence values",()=>{
+ assert.equal(parseRuntime30NbdigitalFilename("../digibok_2009032603016-1898-nob-990-a-title.txt").status,"invalid");
+ assert.equal(parseRuntime30NbdigitalFilename("digibok_2009032603016-1898-nob-1001-a-title.txt").reason,"OCR_CONFIDENCE_OUT_OF_RANGE");
+ assert.equal(parseRuntime30NbdigitalFilename("digibok_2009032603016-1898-nob-990-a-.txt").reason,"TITLE_SLUG_MISSING");
+ assert.equal(parseRuntime30NbdigitalFilename("digibok_2009032603016-1898-nob-990--Title.txt").authorSlug,"");
+ assert.throws(()=>selectRuntime30NbdigitalFilename("bad",{minimumOcrConfidence:1.1}),RangeError);
+});
+
+test("NBdigital filename mappings cover only explicit ISO single-language codes",()=>{
+ const cases=[
+  ["nob","no","nb-NO"],["nno","no","nn-NO"],["eng","en","en"],
+  ["dan","da","da"],["deu","de","de"],["ger","de","de"],["fre","fr","fr"],["dut","nl","nl"],
+  ["ita","it","it"],["rus","ru","ru"],["ces","cs","cs"],["cze","cs","cs"],["gre","el","el"],
+  ["spa","es","es"],["pol","pl","pl"],["ara","ar","ar"],["por","pt","pt"],
+  ["tur","tr","tr"],["jpn","ja","ja"],["kor","ko","ko"],["ind","id","id"],
+  ["vie","vi","vi"],["tha","th","th"],["tam","ta","ta"],["hin","hi","hi"],
+  ["ben","bn","bn"],["urd","ur","ur"],["fas","fa","fa"],["ukr","uk","uk"],
+  ["ron","ro","ro"],["zho","zh","zh"],["heb","he","he"]
+ ];
+ for(const [code,base,locale] of cases){
+  const parsed=parseRuntime30NbdigitalFilename("digibok_2009032603016-1898-"+code+"-999-a-title.txt");
+  assert.equal(parsed.status,"parsed",code);
+  assert.equal(parsed.languageBase,base,code);
+  assert.equal(parsed.locale,locale,code);
+ }
+});
