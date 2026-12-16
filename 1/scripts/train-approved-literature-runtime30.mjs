@@ -771,7 +771,7 @@ function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
  let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
  for(const languageBase of EXPECTED_LANGUAGES){
   const heldOutEntries=holdoutSamples.get(languageBase);
-  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0)){
+  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.length%4!==0||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0)){
    fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
   }
   const weightedScores=new Map();
@@ -806,7 +806,7 @@ function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
   const confusionKey=languageBase+"->"+top.languageBase;
   confusionCounts.set(confusionKey,(confusionCounts.get(confusionKey)??0)+1);
   perLanguage.push(Object.freeze({
-   languageBase,predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
+   languageBase,predictedTop1:top.languageBase,rankedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
    rankOfExpectedLanguage:ranked.findIndex(candidate=>candidate.languageBase===languageBase)+1,
    top1Score:Number(top.score.toFixed(8)),runnerUpScore:Number(runnerUp.score.toFixed(8)),
    top1ScoreMargin:Number(top1Margin.toFixed(8)),
