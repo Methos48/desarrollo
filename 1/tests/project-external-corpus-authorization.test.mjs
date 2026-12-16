@@ -121,7 +121,12 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
   assert.equal(evidence.law,"Lei 9.610/1998",source.sourceId);
   assert.equal(evidence.article,source.authorDeathYears?.length>1?42:41,source.sourceId);
   assert.equal(evidence.termYears,70,source.sourceId);
-  assert.equal(evidence.publicDomainFrom,(source.creatorDeathYear??source.authorDeathYear)+71+"-01-01",source.sourceId);
+  const primaryDeathYear=source.authorDeathYears?.length>0
+   ?Math.max(...source.authorDeathYears.map(item=>item.deathYear))
+   :(source.creatorDeathYear??source.authorDeathYear);
+  const latestRightsholderDeathYear=Math.max(primaryDeathYear,
+   ...(source.additionalRightsHolders??[]).map(item=>item.deathYear));
+  assert.equal(evidence.publicDomainFrom,latestRightsholderDeathYear+71+"-01-01",source.sourceId);
   assert.equal(evidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",source.sourceId);
  }
 });
@@ -158,6 +163,22 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
  assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
+test("Romanian Gutenberg translation has a separately expired Article 41 right and no assumed translator grant",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-tara-mea-65565");
+ assert.ok(source);
+ assert.equal(source.authorDeathYear,1938);
+ assert.equal(source.translator,"Nicolae Iorga");
+ assert.deepEqual(source.additionalRightsHolders,[{name:"Nicolae Iorga",role:"translator",deathYear:1940}]);
+ assert.equal(source.translatorGrantStatement,undefined);
+ assert.equal(source.additionalRightsEvidence.article,41);
+ assert.equal(source.additionalRightsEvidence.publicDomainFrom,"2011-01-01");
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ assert.throws(()=>assertApprovedTestValidationSource({
+  ...source,additionalRightsHolders:[{name:"Nicolae Iorga",role:"translator",deathYear:1941}]
+ }),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
 test("Persian Gutenberg training authorization pins the exact translator and public-domain grant",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-fa-five-selected-short-stories-46740");
@@ -188,7 +209,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 107);
-  assert.equal(types["project-gutenberg"], 51);
+  assert.equal(types["project-gutenberg"], 52);
   assert.equal(types["commons-public-domain-scan"], 4);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);

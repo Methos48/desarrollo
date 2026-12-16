@@ -702,7 +702,7 @@ test("Brazilian territorial proof uses the pinned creator death year for an indi
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
   "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
- ].join("\\n");
+ ].join("\n");
  assert.deepEqual(validateRuntime30BrazilianGutenbergRights(compiler,law),{
   article:41,latestAuthorDeathYear:1905,publicDomainFrom:"1976-01-01"
  });
@@ -717,7 +717,7 @@ test("Brazilian Article 41 expires an independently protected translator term se
   "Art. 7. As traduções e outras transformações de obras originais são obras derivadas.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
   "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
- ].join("\\n");
+ ].join("\n");
  assert.deepEqual(validateRuntime30BrazilianGutenbergRights(source,law),{
   article:41,
   latestAuthorDeathYear:1938,
@@ -743,7 +743,7 @@ test("Țara mea Gutenberg acquisition verifies both author and translator rights
   "Art. 7. As traduções e outras transformações de obras originais são obras derivadas.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
   "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
- ].join("\\n");
+ ].join("\n");
  const textBody="Fragment românesc folosit numai pentru testarea achiziției autorizate.";
  const book=[
   "The Project Gutenberg eBook of "+source.title,
@@ -763,7 +763,7 @@ test("Țara mea Gutenberg acquisition verifies both author and translator rights
   "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***",
   textBody,
   "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***"
- ].join("\\n");
+ ].join("\n");
  const lawBytes=new TextEncoder().encode(law),bookBytes=new TextEncoder().encode(book);
  const fetchImpl=async url=>{
   const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
@@ -2272,7 +2272,7 @@ test("divides each language's corpus budget across its authorized sources",()=>{
 test("36k default acquisition budget keeps training minimum after the observed Gutenberg source outage",async()=>{
  const languageCounts=new Map();
  for(const source of registry.sources)languageCounts.set(source.languageBase,(languageCounts.get(source.languageBase)??0)+1);
- const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:6,perSource:6000,training:4500},ro:{sources:5,perSource:7200,training:5400}};
+ const expected={da:{sources:6,perSource:6000,training:4500},el:{sources:6,perSource:6000,training:4500},ro:{sources:6,perSource:6000,training:4500}};
  for(const [language,values] of Object.entries(expected)){
   assert.equal(languageCounts.get(language),values.sources,language+" source registry count changed");
   const perSource=resolveRuntime30BalancedSourceSampleBudget(36000,languageCounts.get(language));
@@ -2469,7 +2469,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":52,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,52);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
