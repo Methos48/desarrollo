@@ -1658,6 +1658,213 @@ async function acquireCommonVoiceSentenceCollector(source,proof,deps){
   ocr:null
  };
 }
+
+const RABI_CHAYA_EXCLUDED_WORKS=new Map([
+ ["Jogajog",{firstPublicationYear:1929,unitType:"chapter"}],
+ ["Shesher Kabita",{firstPublicationYear:1929,unitType:"chapter"}],
+ ["Dui Bon",{firstPublicationYear:1932,unitType:"chapter"}],
+ ["Malancha",{firstPublicationYear:1934,unitType:"chapter"}],
+ ["Char Adhyay",{firstPublicationYear:1934,unitType:"chapter"}],
+ ["Kabuliwala",{firstPublicationYear:1892,unitType:"story"}],
+ ["Dan-Pratidan",{firstPublicationYear:1892,unitType:"story"}]
+]);
+const RABI_CHAYA_PARQUET_COLUMNS=Object.freeze([
+ "id","text","work_en","work_id","unit_type","unit_index","first_published",
+ "ia_identifier","source_url","source_pdf","author_en","author_bn",
+ "conf_mean","conf_p10","low_conf_word_frac","pages"
+]);
+function validateRuntime30RabiChayaRows(rows){
+ if(!Array.isArray(rows)||rows.length!==348){
+  fail("RabiChaya Parquet must contain exactly 348 pinned chapter/story records.","SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ const ids=new Set(),workTitles=new Map();
+ for(const row of rows){
+  if(!row||typeof row!=="object"||typeof row.id!=="string"||!row.id||
+     ids.has(row.id)||typeof row.text!=="string"||typeof row.work_en!=="string"||
+     typeof row.work_id!=="string"||!row.work_id||
+     row.author_en!=="Rabindranath Tagore"||
+     !Number.isSafeInteger(row.first_published)||!Number.isSafeInteger(row.unit_index)||
+     !["chapter","story"].includes(row.unit_type)||!Array.isArray(row.pages)){
+   fail("RabiChaya row is missing a required stable ID, Tagore work identity, date, chapter order, text or OCR page map.","SOURCE_PARQUET_SCHEMA_INVALID");
+  }
+  ids.add(row.id);
+  const title=row.work_en;
+  const excluded=RABI_CHAYA_EXCLUDED_WORKS.get(title);
+  if(excluded){
+   if(row.first_published!==excluded.firstPublicationYear||row.unit_type!==excluded.unitType){
+    fail("RabiChaya excluded-work metadata contradicts the pinned card: "+title,"SOURCE_METADATA_MISMATCH");
+   }
+  }else if(row.first_published>=1929){
+   fail("RabiChaya contains a work outside the pre-1929 training scope: "+title,"SOURCE_LICENSE_DENIED");
+  }
+  const expectedIa=row.unit_type==="chapter"?"in.ernet.dli.2015.455797":"in.ernet.dli.2015.300327";
+  const expectedPdf=row.unit_type==="chapter"?"Upanyas-Samagra.pdf":"Galpoguchcha.pdf";
+  if(row.ia_identifier!==expectedIa||row.source_pdf!==expectedPdf||
+     typeof row.source_url!=="string"||!/^https:\/\/(?:www\.)?archive\.org\//u.test(row.source_url)||
+     !row.source_url.includes(expectedIa)){
+   fail("RabiChaya work is not tied to its pinned Internet Archive scan family.","SOURCE_PROVENANCE_INVALID");
+  }
+  const existing=workTitles.get(title);
+  if(existing&&(existing.workId!==row.work_id||existing.firstPublicationYear!==row.first_published||existing.unitType!==row.unit_type)){
+   fail("RabiChaya work identity changes between rows: "+title,"SOURCE_METADATA_MISMATCH");
+  }
+  if(!existing)workTitles.set(title,{workId:row.work_id,firstPublicationYear:row.first_published,unitType:row.unit_type,recordIds:new Set()});
+  const record=workTitles.get(title);
+  if(record.recordIds.has(row.id))fail("RabiChaya work contains duplicate record IDs: "+title,"SOURCE_DUPLICATE_RECORD");
+  record.recordIds.add(row.id);
+ }
+ if(workTitles.size!==46)fail("RabiChaya Parquet must contain the 46 independently identified published works.","SOURCE_PARQUET_SCHEMA_INVALID");
+ for(const title of RABI_CHAYA_EXCLUDED_WORKS.keys()){
+  if(!workTitles.has(title))fail("RabiChaya is missing an excluded work required by its rights/quality policy: "+title,"SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ return workTitles;
+}
+
+/** Verify exact dataset-card rights evidence before accepting this pinned source. */
+export function verifyRuntime30RabiChayaRightsProof(proof,source){
+ assertApprovedTestValidationSource(source);
+ const text=typeof proof==="string"?proof:String(proof?.text??"");
+ const url=proof?.sourceUrl??source.licenseProofUrl;
+ const required=[
+  "RabiChaya — Rabindranath Tagore Bengali Prose Corpus",
+  "license: cc0-1.0",
+  "Rabindranath Tagore (1861-1941)",
+  "The author died in 1941",
+  "Every Galpaguchchha story and the remaining eight novels are pre-1929 and unaffected."
+ ];
+ if(url!==RABI_CHAYA_README_URL||required.some(fragment=>!text.includes(fragment))||
+    !text.includes("| "+source.workTitleEn+" | "+source.firstPublicationYear+" |")){
+  fail("RabiChaya pinned dataset card does not prove CC0 collection rights, Tagore authorship, pre-1929 work date and exact title.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({
+  sourceUrl:url,
+  sha256:typeof proof?.sha256==="string"?proof.sha256:null,
+  collectionLicense:"CC0-1.0",
+  author:"Rabindranath Tagore",
+  authorDeathYear:1941,
+  workLicense:"Public domain in the United States",
+  firstPublicationYear:source.firstPublicationYear
+ });
+}
+async function fetchRuntime30RabiChayaRightsProof(deps={}){
+ const proof=await getText(RABI_CHAYA_README_URL,"RabiChaya pinned dataset card",512*1024,deps);
+ const markerSource={
+  sourceId:"rabi-chaya-bn-gora",languageBase:"bn",languageName:"Bengali",iso6393:"ben",
+  locale:"bn",title:"Gora",workTitleEn:"Gora",workType:"novel",firstPublicationYear:1910,
+  author:"Rabindranath Tagore",authorDeathYear:1941,sourceType:"cc0-bengali-rabichaya-work",
+  sourceRepo:RABI_CHAYA_REPOSITORY,sourceCommit:RABI_CHAYA_COMMIT,path:RABI_CHAYA_PARQUET_PATH,
+  sourceUrl:RABI_CHAYA_PARQUET_URL,sourceProofUrl:RABI_CHAYA_README_URL,licenseProofUrl:RABI_CHAYA_README_URL,
+  sourceCardUrl:"https://huggingface.co/datasets/protibimbo/RabiChaya/blob/"+RABI_CHAYA_COMMIT+"/README.md",
+  workLicense:"Public domain in the United States",collectionLicense:"CC0-1.0",publicDomainVerified:true,
+  rightsJurisdiction:"United States",expectedParquetSha256:RABI_CHAYA_PARQUET_SHA256,
+  expectedXetHash:RABI_CHAYA_XET_HASH,maximumBytes:5*1024*1024,minimumRecordConfidence:75,minimumPageConfidence:70
+ };
+ verifyRuntime30RabiChayaRightsProof({
+  text:proof.text,sourceUrl:proof.sourceUrl,sha256:hash(proof.bytes)
+ },markerSource);
+ return Object.freeze({text:proof.text,sourceUrl:proof.sourceUrl,sha256:hash(proof.bytes)});
+}
+
+/** Select one exact work only; record/page OCR quality filters never alter another work. */
+export function buildRuntime30RabiChayaWorkText(source,rows){
+ assertApprovedTestValidationSource(source);
+ const workTitles=validateRuntime30RabiChayaRows(rows);
+ const metadata=workTitles.get(source.workTitleEn);
+ if(!metadata||metadata.firstPublicationYear!==source.firstPublicationYear||
+    metadata.unitType!==(source.workType==="novel"?"chapter":"story")){
+  fail("RabiChaya Parquet does not match the individually allowlisted work title, publication year and work type.","SOURCE_METADATA_MISMATCH");
+ }
+ const workRows=rows.filter(row=>row.work_en===source.workTitleEn)
+  .sort((left,right)=>left.unit_index-right.unit_index||left.id.localeCompare(right.id));
+ if(workRows.length!==metadata.recordIds.size||workRows.length===0||
+    new Set(workRows.map(row=>row.unit_index)).size!==workRows.length){
+  fail("RabiChaya work chapter/story records are incomplete or duplicated.","SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ const accepted=[],filteredLowConfidence=[];
+ for(const row of workRows){
+  if(!Number.isFinite(row.conf_mean)||row.conf_mean<source.minimumRecordConfidence){
+   filteredLowConfidence.push(row.id);
+   continue;
+  }
+  const original=row.text;
+  if(original!==original.normalize("NFC")||!/\p{Script=Bengali}/u.test(original)){
+   fail("RabiChaya record is not NFC Bengali prose.","SOURCE_ENCODING_INVALID");
+  }
+  let previousEnd=0;
+  let retainedPageText="";
+  for(const page of row.pages){
+   if(!page||!Number.isSafeInteger(page.char_start)||!Number.isSafeInteger(page.char_end)||
+      page.char_start!==previousEnd||page.char_end<page.char_start||page.char_end>original.length){
+    fail("RabiChaya OCR page spans do not tile the source record exactly.","SOURCE_OCR_SPAN_INVALID");
+   }
+   if(Number.isFinite(page.conf_mean)&&page.conf_mean>=source.minimumPageConfidence){
+    retainedPageText+=original.slice(page.char_start,page.char_end);
+   }
+   previousEnd=page.char_end;
+  }
+  if(previousEnd!==original.length)fail("RabiChaya OCR page spans do not cover the full source record.","SOURCE_OCR_SPAN_INVALID");
+  if(retainedPageText.trim()&&/\p{Script=Bengali}/u.test(retainedPageText))accepted.push(retainedPageText);
+  else filteredLowConfidence.push(row.id);
+ }
+ const text=accepted.join("").normalize("NFC").trim();
+ const codePoints=codePointLength(text);
+ if(codePoints<MIN)fail("RabiChaya work does not retain the minimum amount of high-confidence Bengali prose after OCR filtering.","SOURCE_TEXT_TOO_SHORT");
+ return Object.freeze({
+  text,sourceWorkId:metadata.workId,sourceRecordCount:workRows.length,
+  retainedRecordCount:accepted.length,filteredRecordIds:Object.freeze(filteredLowConfidence),
+  filteredRecordCount:filteredLowConfidence.length,sampledCodePoints:codePoints,
+  sourceUrl:RABI_CHAYA_PARQUET_URL,license:"Public domain in the United States"
+ });
+}
+export async function acquireRuntime30RabiChayaWork(source,proof,deps={}){
+ assertApprovedTestValidationSource(source);
+ const rights=verifyRuntime30RabiChayaRightsProof(proof,source);
+ const fetchImpl=deps.fetchImpl??fetch;
+ let bySignal=rabiChayaRowsCache.get(fetchImpl);
+ if(!bySignal){bySignal=new Map();rabiChayaRowsCache.set(fetchImpl,bySignal);}
+ const signalKey=deps.signal??RABI_CHAYA_DEFAULT_SIGNAL;
+ let promise=bySignal.get(signalKey);
+ if(!promise){
+  promise=(async()=>{
+   const bytes=await getBytes(source.sourceUrl,source.sourceId+" pinned RabiChaya Parquet",source.maximumBytes,deps);
+   const rawSha256=hash(bytes);
+   if(rawSha256!==source.expectedParquetSha256)fail("RabiChaya Parquet bytes do not match the pinned SHA-256.","SOURCE_HASH_MISMATCH");
+   let rows;
+   if(typeof deps.parquetReadObjectsImpl==="function"){
+    rows=await deps.parquetReadObjectsImpl(bytes,RABI_CHAYA_PARQUET_COLUMNS);
+   }else{
+    const [{parquetReadObjects},{compressors}]=await Promise.all([
+     import("hyparquet"),import("hyparquet-compressors")
+    ]);
+    rows=await parquetReadObjects({file:bytes,columns:[...RABI_CHAYA_PARQUET_COLUMNS],compressors});
+   }
+   validateRuntime30RabiChayaRows(rows);
+   return Object.freeze({bytes,rawSha256,rows});
+  })();
+  bySignal.set(signalKey,promise);
+  void promise.catch(()=>{if(bySignal.get(signalKey)===promise)bySignal.delete(signalKey);});
+ }
+ const parquet=await promise;
+ const selected=buildRuntime30RabiChayaWorkText(source,parquet.rows);
+ const textSha256=hash(new TextEncoder().encode(selected.text));
+ return {
+  text:selected.text,rawSha256:parquet.rawSha256,textSha256,rawBytes:parquet.bytes.length,
+  license:"Public domain in the United States",sourceUrl:selected.sourceUrl,
+  proofUrl:source.licenseProofUrl,sourceProofUrl:source.sourceProofUrl,
+  sourceCommit:source.sourceCommit,sourcePath:source.path,sourceBlobSha256:parquet.rawSha256,
+  sourceXetHash:source.expectedXetHash,
+  sourceVersion:"rabi-chaya:"+source.sourceCommit+":"+source.path+"#work:"+
+   encodeURIComponent(source.workTitleEn)+":"+textSha256,
+  acquiredAtUtc:new Date().toISOString(),
+  ocr:{engine:"Tesseract (upstream hOCR)",unreviewed:true,sourceWorkId:selected.sourceWorkId,
+   firstPublicationYear:source.firstPublicationYear,sourceRecordCount:selected.sourceRecordCount,
+   retainedRecordCount:selected.retainedRecordCount,filteredRecordCount:selected.filteredRecordCount,
+   minimumRecordConfidence:source.minimumRecordConfidence,minimumPageConfidence:source.minimumPageConfidence},
+  rights:{author:"Rabindranath Tagore",authorDeathYear:1941,firstPublicationYear:source.firstPublicationYear,
+   jurisdiction:"United States",collectionLicense:"CC0-1.0",datasetCardSha256:rights.sha256}
+ };
+}
+
 // RUNTIME30-FULL-RETRAIN-120K: corrected raw MCM story segmentation has a dedicated regression; rebuild all engines from the validated source partition at the maximum per-language budget.
 export function extractRuntime30McmStorySegment(markdown,heading){
  if(typeof markdown!=="string"||typeof heading!=="string"||!heading.trim()){
