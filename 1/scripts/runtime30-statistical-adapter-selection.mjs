@@ -90,6 +90,180 @@ export function selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression
 
 
 /**
+ * Select a full statistical candidate against a training-only internal holdout.
+ * Languages whose own target score regresses are restored to the baseline profile.
+ * If another language's profile becomes an over-strong competitor, that competitor
+ * is restored instead. The final whole-work holdout is deliberately not consumed
+ * by this selector; it remains untouched for release acceptance.
+ */
+export function selectRuntime30StatisticalProfileUsingInternalHoldout({
+  candidateProfile,
+  baselineProfile,
+  baselineEvaluation,
+  candidateEvaluation,
+  evaluateProfile,
+  manifestSha256For,
+  tolerance = 1e-10,
+} = {}) {
+  const invalid = (message) => {
+    throw Object.assign(new Error(message), { code: "STATISTICAL_PROFILE_SELECTION_INVALID" });
+  };
+  if (!candidateProfile || !baselineProfile ||
+      candidateProfile.schemaVersion !== baselineProfile.schemaVersion ||
+      candidateProfile.modelType !== baselineProfile.modelType ||
+      candidateProfile.normalization !== baselineProfile.normalization ||
+      candidateProfile.tokenization !== baselineProfile.tokenization ||
+      candidateProfile.smoothing?.method !== baselineProfile.smoothing?.method ||
+      candidateProfile.smoothing?.alpha !== baselineProfile.smoothing?.alpha ||
+      !Array.isArray(candidateProfile.languages) ||
+      !Array.isArray(baselineProfile.languages) ||
+      typeof evaluateProfile !== "function" ||
+      typeof manifestSha256For !== "function" ||
+      !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1e-3) {
+    invalid("Internal-holdout profile selection requires compatible baseline/candidate profiles and bounded callbacks.");
+  }
+  const readProfiles = (profile, label) => {
+    const map = new Map();
+    for (const language of profile.languages) {
+      if (!language || typeof language.languageBase !== "string" ||
+          !Number.isSafeInteger(language.recordCount) || language.recordCount < 1 ||
+          map.has(language.languageBase)) {
+        invalid(label + " contains an invalid or duplicate language profile.");
+      }
+      map.set(language.languageBase, language);
+    }
+    return map;
+  };
+  const candidateLanguages = readProfiles(candidateProfile, "Candidate profile");
+  const baselineLanguages = readProfiles(baselineProfile, "Baseline profile");
+  if (candidateLanguages.size === 0 ||
+      candidateLanguages.size !== baselineLanguages.size ||
+      [...candidateLanguages.keys()].some(tag => !baselineLanguages.has(tag))) {
+    invalid("Baseline and candidate profiles must contain exactly the same language set.");
+  }
+  if (typeof baselineProfile.manifestSha256 !== "string" ||
+      !/^[a-f0-9]{64}$/u.test(baselineProfile.manifestSha256) ||
+      typeof candidateProfile.manifestSha256 !== "string" ||
+      !/^[a-f0-9]{64}$/u.test(candidateProfile.manifestSha256)) {
+    invalid("Baseline and candidate profiles require verified manifest SHA-256 values.");
+  }
+  const readEvaluation = (evaluation, label) => {
+    const rows = evaluation?.perLanguage;
+    if (!Array.isArray(rows) || rows.length !== candidateLanguages.size) {
+      invalid(label + " must evaluate every profiled language exactly once.");
+    }
+    const map = new Map();
+    for (const row of rows) {
+      if (!row || typeof row.languageBase !== "string" ||
+          !candidateLanguages.has(row.languageBase) || map.has(row.languageBase) ||
+          typeof row.correctTop1 !== "boolean" || typeof row.correctTop3 !== "boolean" ||
+          !Number.isFinite(row.top1ScoreMargin) ||
+          !Number.isFinite(row.expectedLanguageScore) ||
+          !Number.isFinite(row.expectedLanguageScoreGap) ||
+          (row.predictedTop1 !== undefined && !candidateLanguages.has(row.predictedTop1))) {
+        invalid(label + " contains a missing, duplicate or malformed language evaluation.");
+      }
+      map.set(row.languageBase, row);
+    }
+    return map;
+  };
+  const baselineRows = readEvaluation(baselineEvaluation, "Baseline internal holdout");
+  let selectedProfile = candidateProfile;
+  let selectedEvaluation = candidateEvaluation;
+  let selectedRows = readEvaluation(candidateEvaluation, "Candidate internal holdout");
+  const rolledBack = new Set();
+  const rollbackHistory = [];
+  const metricKeys = ["correctTop1", "correctTop3", "top1ScoreMargin", "expectedLanguageScore", "expectedLanguageScoreGap"];
+  const findRegressions = () => {
+    const regressions = [];
+    for (const languageBase of candidateLanguages.keys()) {
+      const before = baselineRows.get(languageBase);
+      const after = selectedRows.get(languageBase);
+      for (const metric of metricKeys) {
+        const beforeValue = before[metric];
+        const afterValue = after[metric];
+        const delta = Number(afterValue) - Number(beforeValue);
+        const degraded = metric === "correctTop1" || metric === "correctTop3"
+          ? delta < 0
+          : delta < -tolerance;
+        if (degraded) {
+          regressions.push(Object.freeze({
+            languageBase,
+            predictedTop1:after.predictedTop1 ?? languageBase,
+            metric,
+            before:beforeValue,
+            after:afterValue,
+            delta,
+          }));
+        }
+      }
+    }
+    return regressions;
+  };
+  let regressions = findRegressions();
+  let iterations = 0;
+  while (regressions.length > 0 && iterations < candidateLanguages.size) {
+    const proposed = new Set();
+    for (const regression of regressions) {
+      if (regression.metric === "expectedLanguageScore") {
+        proposed.add(regression.languageBase);
+      } else {
+        proposed.add(regression.predictedTop1);
+      }
+    }
+    let added = [...proposed].filter(tag => !rolledBack.has(tag));
+    if (added.length === 0) {
+      added = [...candidateLanguages.keys()].filter(tag => !rolledBack.has(tag));
+    }
+    if (added.length === 0) break;
+    for (const tag of added) rolledBack.add(tag);
+    const languages = [...candidateLanguages.keys()]
+      .sort((a,b)=>a<b?-1:a>b?1:0)
+      .map(tag => rolledBack.has(tag) ? baselineLanguages.get(tag) : candidateLanguages.get(tag));
+    const totalRecords = languages.reduce((sum, language) => sum + language.recordCount, 0);
+    const manifestSha256 = manifestSha256For(Object.freeze([...rolledBack].sort()));
+    if (typeof manifestSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(manifestSha256)) {
+      invalid("Selected statistical profile manifest must be a SHA-256 digest.");
+    }
+    selectedProfile = {
+      ...candidateProfile,
+      totalRecords,
+      languageCount:languages.length,
+      manifestSha256,
+      languages,
+    };
+    selectedEvaluation = evaluateProfile(selectedProfile);
+    selectedRows = readEvaluation(selectedEvaluation, "Selected internal holdout");
+    rollbackHistory.push(Object.freeze({
+      iteration:iterations+1,
+      rolledBackLanguageTags:Object.freeze([...added].sort()),
+      regressionCountBeforeSelection:regressions.length,
+    }));
+    iterations++;
+    regressions = findRegressions();
+  }
+  if (regressions.length > 0) {
+    invalid("Per-language rollback could not remove every internal holdout regression: " +
+      JSON.stringify(regressions));
+  }
+  const rolledBackLanguageTags = Object.freeze([...rolledBack].sort());
+  return Object.freeze({
+    profile:selectedProfile,
+    evaluation:selectedEvaluation,
+    accepted:true,
+    status:rolledBack.size===0 ? "full-candidate-retained" : "candidate-selected-with-language-rollback",
+    selectionScope:"same-source-interleaved-internal-holdout-only",
+    independentWholeWorkHoldoutUsedForSelection:false,
+    languagesCompared:candidateLanguages.size,
+    iterations,
+    rolledBackLanguageTags,
+    retainedCandidateLanguageTags:Object.freeze([...candidateLanguages.keys()].filter(tag=>!rolledBack.has(tag)).sort()),
+    rollbackHistory:Object.freeze(rollbackHistory),
+  });
+}
+
+
+/**
  * Validate an incremental update by leaving out one entire new source work per fold.
  * Each fold's candidate is fitted only on the other new works. The final independent
  * whole-work holdout remains untouched for release acceptance.
