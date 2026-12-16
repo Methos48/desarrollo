@@ -95,6 +95,10 @@ const koreanProbeScript = await readFile(
   new URL("../scripts/probe-runtime30-korean-expired-source.mjs", import.meta.url),
   "utf8",
 );
+const koreanDispositionHelper = await readFile(
+  new URL("../scripts/runtime30-content-disposition-filename.mjs", import.meta.url),
+  "utf8",
+);
 
 test("Korean expired-work byte preflight is explicitly gated and never authorizes raw text", () => {
   assert.match(
@@ -121,9 +125,9 @@ test("Korean source preflight verifies exact attachment identity and uploads onl
   assert.match(koreanProbeWorkflow, /path: \$\{\{ runner\.temp \}\}\/runtime30-ko-source-preflight\.json/u);
   assert.match(koreanProbeWorkflow, /retention-days: 7/u);
   assert.match(koreanProbeScript, /resolveKoreanPreflightDispositionFilename/u);
-  assert.ok(koreanProbeScript.includes("filename\\*"), "RFC 5987 filename* must be recognized");
-  assert.ok(koreanProbeScript.includes("filename\\s*"), "quoted/plain filename parameters must be recognized");
-  assert.ok(koreanProbeScript.includes("decodeURIComponent(encoded)"), "percent-encoded Unicode filenames must be decoded");
+  assert.ok(koreanDispositionHelper.includes("filename\\*"), "RFC 5987 filename* must be recognized");
+  assert.ok(koreanDispositionHelper.includes("filename\\s*"), "quoted/plain filename parameters must be recognized");
+  assert.ok(koreanDispositionHelper.includes("decodeURIComponent(payload)"), "percent-encoded Unicode filenames must be decoded");
   assert.match(koreanProbeScript, /contentDispositionFilename !== FILE_NAME/u);
   assert.match(koreanProbeScript, /content-disposition-filename-mismatch/u);
   assert.match(koreanProbeScript, /RECEIPT_PATH/u);
