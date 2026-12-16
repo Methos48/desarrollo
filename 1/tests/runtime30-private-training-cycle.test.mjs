@@ -399,7 +399,7 @@ test("incremental acceptance requires independent gains for every changed langua
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),
     error=>{
       assert.equal(error.code,"PREPOST_QUALITY_GATE_FAILED");
-      assert.match(error.message,/statistical\\.correctTop1/);
+      assert.match(error.message,/statistical\.correctTop1/);
       assert.match(error.message,/"languageTag":"en"/);
       assert.match(error.message,/"delta":-0.01/);
       return true;
@@ -414,7 +414,7 @@ test("incremental acceptance requires independent gains for every changed langua
   assert.throws(()=>assertRuntime30PrePostNonRegression(targetProfileRegression,true),
     error=>{
       assert.equal(error.code,"PREPOST_QUALITY_GATE_FAILED");
-      assert.match(error.message,/statistical\\.expectedLanguageScoreGap/);
+      assert.match(error.message,/statistical\.expectedLanguageScoreGap/);
       assert.match(error.message,/"languageTag":"zh"/);
       assert.match(error.message,/"delta":-0.01/);
       return true;
