@@ -2389,6 +2389,21 @@ test("evenly distributed sampling never duplicates overlapping source windows",(
  assert.equal(selected.endsWith(value.slice(-499)),true);
 });
 
+function createAcquisitionFixtureText(source,points,label){
+ const sentence=label+source.languageBase+" — 真实🙂.";
+ if(source.sourceType!=="common-voice-sentence-collector"){
+  return Array.from((sentence+" ").repeat(points)).slice(0,points).join("");
+ }
+ const records=[];
+ let total=0;
+ for(let index=0;total<points;index++){
+  const record=sentence+" "+index+".";
+  records.push(record);
+  total+=Array.from(record).length+(records.length>1?1:0);
+ }
+ return records.join("\n");
+}
+
 test("short works are accepted when their combined language sample reaches the minimum",async()=>{
  const base=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const english=base.sources.find(source=>source.sourceType==="cc0-repository-file"&&source.languageBase==="en");
@@ -2400,7 +2415,7 @@ test("short works are accepted when their combined language sample reaches the m
   registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
    const points=source.languageBase==="en"?3000:4000;
-   const text=Array.from(("Text "+source.languageBase+" — 真实🙂. ").repeat(points)).slice(0,points).join("");
+   const text=createAcquisitionFixtureText(source,points,"Text ");
    acquiredLengths.set(source.sourceId,Array.from(text).length);
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
   },
@@ -2422,7 +2437,7 @@ test("combined text below the language minimum is rejected after all short works
   registry,allowTestRegistry:true,cc0Proof:{manifest:{books:[]}},
   acquireImpl:async source=>{
    const points=source.languageBase==="en"?1000:4000;
-   const text=Array.from(("Short "+source.languageBase+" 🙂. ").repeat(points)).slice(0,points).join("");
+   const text=createAcquisitionFixtureText(source,points,"Short ");
    return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
   },
   runtimeImpl:(_languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
