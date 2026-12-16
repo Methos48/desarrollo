@@ -1607,6 +1607,36 @@ test("quarantines only checksum-verified MaCoCu malformed-row ceiling failures p
  assert.equal(validateAcquisitionFailureReport([failure,failure],allowed,[]),false,
   "duplicate quarantine events remain invalid");
 });
+test("quarantines only MCM works with an explicit editorial review marker",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const heldSources=registry.sources.filter(source=>
+  source.sourceRepo==="tideswellgroup/multilingual-classics-markdown"&&
+  source.textQuality&&/unproofread|review-required|needs-review|pending-review/iu.test(source.textQuality)
+ );
+ assert.deepEqual(heldSources.map(source=>source.sourceId).sort(),[
+  "mcm-add-es-486a12c2",
+  "mcm-add-ko-0734b2bc"
+ ]);
+ for(const source of heldSources){
+  const failure={sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"};
+  assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
+  assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true);
+  assert.equal(validateAcquisitionFailureReport([failure],allowed,[source.sourceId]),false,
+   "a quarantined MCM work must never enter the acquired training set");
+  assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"en"},allowed),false);
+  assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_FORMAT_INVALID"},allowed),false,
+   "editorial quarantine cannot mask a malformed or integrity-failed source");
+ }
+ const nonMcm=registry.sources.find(source=>
+  source.sourceType==="cc0-repository-file"&&
+  source.sourceRepo!=="tideswellgroup/multilingual-classics-markdown"
+ );
+ assert.ok(nonMcm);
+ assert.equal(isApprovedTransientSourceFailure({
+  sourceId:nonMcm.sourceId,languageBase:nonMcm.languageBase,errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"
+ },allowed),false,"the MCM-specific exception cannot quarantine unrelated sources");
+});
+
 test("rejects permanent source failures even when the source ID is allowlisted",async()=>{
  const root=await temporaryDirectory();
  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
