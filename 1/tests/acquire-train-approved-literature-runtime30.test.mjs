@@ -12,6 +12,106 @@ const runtime30OcrAbortErrorForTest=()=>Object.assign(new Error("test page cance
 
 
 
+
+function createRabiChayaRowsFixture(){
+ const sources=registry.sources.filter(source=>source.sourceType==="cc0-bengali-rabichaya-work");
+ const novelCounts={
+  "Gora":58,"Noukadubi":43,"Chokher Bali":42,"Ghare-Baire":1,
+  "Bouthakuranir Haat":36,"Rajarshi":41,"Prajapatir Nirbandha":13,"Chaturanga":8,
+  "Jogajog":47,"Shesher Kabita":11,"Dui Bon":1,"Malancha":9,"Char Adhyay":5
+ };
+ const excluded=[
+  {title:"Jogajog",year:1929,unitType:"chapter"},
+  {title:"Shesher Kabita",year:1929,unitType:"chapter"},
+  {title:"Dui Bon",year:1932,unitType:"chapter"},
+  {title:"Malancha",year:1934,unitType:"chapter"},
+  {title:"Char Adhyay",year:1934,unitType:"chapter"},
+  {title:"Kabuliwala",year:1892,unitType:"story"},
+  {title:"Dan-Pratidan",year:1892,unitType:"story"}
+ ];
+ const works=[
+  ...sources.map(source=>({
+   title:source.workTitleEn,year:source.firstPublicationYear,
+   unitType:source.workType==="novel"?"chapter":"story"
+  })),
+  ...excluded
+ ];
+ const rows=[];
+ for(const work of works){
+  const count=work.unitType==="chapter"?(novelCounts[work.title]??0):1;
+  assert.ok(count>0,"fixture must include chapter/story record count for "+work.title);
+  const iaIdentifier=work.unitType==="chapter"?"in.ernet.dli.2015.455797":"in.ernet.dli.2015.300327";
+  const sourcePdf=work.unitType==="chapter"?"Upanyas-Samagra.pdf":"Galpoguchcha.pdf";
+  const workId=work.title.toLowerCase().replace(/[^a-z0-9]+/gu,"-").replace(/^-+|-+$/gu,"");
+  for(let unitIndex=1;unitIndex<=count;unitIndex++){
+   const text=("বাংলা😀বাক্য—").repeat(28);
+   const pages=[{
+    page_index:unitIndex,printed_page:unitIndex,char_start:0,
+    char_end:Array.from(text).length,
+    conf_mean:work.title==="Gora"&&unitIndex===2?65:85,
+    low_conf_word_frac:0
+   }];
+   rows.push({
+    id:"rabi-chaya/"+workId+"/"+String(unitIndex),
+    text,work_en:work.title,work_id:workId,unit_type:work.unitType,
+    unit_index:unitIndex,first_published:work.year,
+    ia_identifier:iaIdentifier,
+    source_url:"https://archive.org/download/"+iaIdentifier+"/"+sourcePdf,
+    source_pdf:sourcePdf,author_en:"Rabindranath Tagore",author_bn:"রবীন্দ্রনাথ ঠাকুর",
+    conf_mean:work.title==="Gora"&&unitIndex===1?60:85,
+    conf_p10:75,low_conf_word_frac:0,pages
+   });
+  }
+ }
+ assert.equal(works.length,46);
+ assert.equal(rows.length,348);
+ return rows;
+}
+
+test("RabiChaya rights proof requires the pinned card, CC0 collection, Tagore life dates and exact work date",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="rabi-chaya-bn-gora");
+ assert.ok(source);
+ const readme=[
+  "RabiChaya — Rabindranath Tagore Bengali Prose Corpus",
+  "license: cc0-1.0",
+  "Rabindranath Tagore (1861-1941)",
+  "The author died in 1941",
+  "Every Galpaguchchha story and the remaining eight novels are pre-1929 and unaffected.",
+  "| Gora | 1910 |"
+ ].join("\n");
+ const result=verifyRuntime30RabiChayaRightsProof({
+  text:readme,sourceUrl:source.licenseProofUrl,sha256:"a".repeat(64)
+ },source);
+ assert.equal(result.collectionLicense,"CC0-1.0");
+ assert.equal(result.workLicense,"Public domain in the United States");
+ assert.equal(result.firstPublicationYear,1910);
+ assert.throws(()=>verifyRuntime30RabiChayaRightsProof({
+  text:readme,sourceUrl:"https://example.invalid/card",sha256:"a".repeat(64)
+ },source),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("RabiChaya isolates a pre-1929 Bengali work and filters record/page OCR quality without leaking another work",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="rabi-chaya-bn-gora");
+ const rows=createRabiChayaRowsFixture();
+ const result=buildRuntime30RabiChayaWorkText(source,rows);
+ assert.equal(result.sourceWorkId,"gora");
+ assert.equal(result.sourceRecordCount,58);
+ assert.equal(result.retainedRecordCount,56);
+ assert.equal(result.filteredRecordCount,2);
+ assert.equal(result.filteredRecordIds.length,2);
+ assert.ok(result.text.includes("বাংলা"));
+ assert.ok(result.text.includes("😀"));
+ assert.ok(result.sampledCodePoints>4000);
+ assert.equal(result.text,result.text.normalize("NFC"));
+ assert.equal(result.sourceUrl,source.sourceUrl);
+ assert.equal(result.license,"Public domain in the United States");
+ const wrongSource={...source,workTitleEn:"Jogajog",title:"Jogajog",firstPublicationYear:1929};
+ assert.throws(()=>buildRuntime30RabiChayaWorkText(wrongSource,rows),{code:"SOURCE_NOT_ALLOWLISTED"});
+ const wrongProvenance=rows.map(row=>({...row}));
+ wrongProvenance[0].ia_identifier="unverified-archive-item";
+ assert.throws(()=>buildRuntime30RabiChayaWorkText(source,wrongProvenance),{code:"SOURCE_PROVENANCE_INVALID"});
+});
+
 test("MCM editorial quality review markers quarantine acquisition without revoking rights authorization",async()=>{
  assert.equal(isRuntime30McmEditorialQualityBlocked("machine-ocr-two-engine-97-percent-unproofread"),true);
  assert.equal(isRuntime30McmEditorialQualityBlocked("mixed-hanja-hangul-source-review-required"),true);
