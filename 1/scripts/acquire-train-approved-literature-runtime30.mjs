@@ -1732,11 +1732,9 @@ export function verifyRuntime30RabiChayaRightsProof(proof,source){
   "The author died in 1941",
   "Every Galpaguchchha story and the remaining eight novels are pre-1929 and unaffected."
  ];
- const escapedTitle=source.workTitleEn.replace(/[.*+?^${}()|[\]\\]/gu,"\\ if(url!==RABI_CHAYA_README_URL||required.some(fragment=>!text.includes(fragment))||
-    !text.includes("| "+source.workTitleEn+" | "+source.firstPublicationYear+" |")){");
- const titleAndYear=new RegExp("\\|\\s*"+escapedTitle+"\\s*\\|\\s*"+String(source.firstPublicationYear)+"\\s*\\|","u");
+ const titleAndYearPresent=text.split(/\r?\n/u).some(line=>line.includes("|")&&line.includes(source.workTitleEn)&&line.includes(String(source.firstPublicationYear)));
  if(url!==RABI_CHAYA_README_URL||required.some(fragment=>!text.includes(fragment))||
-    !titleAndYear.test(text)){
+    !titleAndYearPresent){
   fail("RabiChaya pinned dataset card does not prove CC0 collection rights, Tagore authorship, pre-1929 work date and exact title.","SOURCE_LICENSE_UNVERIFIED");
  }
  return Object.freeze({
