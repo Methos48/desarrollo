@@ -1732,8 +1732,11 @@ export function verifyRuntime30RabiChayaRightsProof(proof,source){
   "The author died in 1941",
   "Every Galpaguchchha story and the remaining eight novels are pre-1929 and unaffected."
  ];
+ const escapedTitle=source.workTitleEn.replace(/[.*+?^${}()|[\]\\]/gu,"\\ if(url!==RABI_CHAYA_README_URL||required.some(fragment=>!text.includes(fragment))||
+    !text.includes("| "+source.workTitleEn+" | "+source.firstPublicationYear+" |")){");
+ const titleAndYear=new RegExp("\\|\\s*"+escapedTitle+"\\s*\\|\\s*"+String(source.firstPublicationYear)+"\\s*\\|","u");
  if(url!==RABI_CHAYA_README_URL||required.some(fragment=>!text.includes(fragment))||
-    !text.includes("| "+source.workTitleEn+" | "+source.firstPublicationYear+" |")){
+    !titleAndYear.test(text)){
   fail("RabiChaya pinned dataset card does not prove CC0 collection rights, Tagore authorship, pre-1929 work date and exact title.","SOURCE_LICENSE_UNVERIFIED");
  }
  return Object.freeze({
@@ -1762,7 +1765,7 @@ async function fetchRuntime30RabiChayaRightsProof(deps={}){
  verifyRuntime30RabiChayaRightsProof({
   text:proof.text,sourceUrl:proof.sourceUrl,sha256:hash(proof.bytes)
  },markerSource);
- return Object.freeze({text:proof.text,sourceUrl:proof.sourceUrl,sha256:hash(proof.bytes)});
+ return Object.freeze({text:proof.text,sourceUrl:RABI_CHAYA_README_URL,sha256:hash(proof.bytes)});
 }
 
 /** Select one exact work only; record/page OCR quality filters never alter another work. */
