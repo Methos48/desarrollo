@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 214 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 253 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 214);
+  assert.equal(report.sourceCount, 253);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.bn, 43);
   assert.equal(report.perLanguage.nl, 9);
   assert.equal(report.perLanguage.ru, 6);
   assert.equal(report.perLanguage.pl, 9);
@@ -49,8 +50,15 @@ test("the closed owner allowlist has exactly 214 item-level authorized sources a
     "project-gutenberg": 50,
     "commons-public-domain-scan": 3,
     "macocu-parallel-sentence-tsv": 3,
-    "soranoha-public-domain-plaintext": 21
+    "soranoha-public-domain-plaintext": 21,
+    "cc0-bengali-rabichaya-work": 39
   });
+  const rabichaya=registry.sources.filter(source=>source.sourceType==="cc0-bengali-rabichaya-work");
+  assert.equal(rabichaya.length,39);
+  assert.equal(rabichaya.every(source=>source.languageBase==="bn"&&source.firstPublicationYear<1929&&source.authorDeathYear===1941),true);
+  assert.equal(rabichaya.every(source=>source.workLicense==="Public domain in the United States"&&source.collectionLicense==="CC0-1.0"&&source.publicDomainVerified===true),true);
+  assert.equal(rabichaya.every(source=>source.expectedParquetSha256==="edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e"),true);
+  assert.equal(rabichaya.some(source=>["Jogajog","Shesher Kabita","Dui Bon","Malancha","Char Adhyay","Kabuliwala","Dan-Pratidan"].includes(source.workTitleEn)),false);
   assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 4);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
