@@ -650,9 +650,62 @@ test("Gutenberg rsync listing accepts only text filenames for the pinned ebook I
  assert.throws(()=>resolveRuntime30GutenbergRsyncDirectory(source,"unlisted"),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Persian Project Gutenberg translation requires its exact translator public-domain grant before training",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-fa-five-selected-short-stories-46740");
+ assert.ok(source);
+ assert.equal(source.languageBase,"fa");
+ assert.equal(source.authorDeathYear,1930);
+ assert.equal(source.translator,"Siaavash M. Malekei");
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\\n");
+ const book=[
+  "Title: "+source.title,
+  "Author: "+source.author,
+  "Translator: "+source.translator,
+  "Language: "+source.expectedLanguage,
+  "[eBook #"+source.ebookId+"]",
+  "The Project Gutenberg eBook of "+source.title,
+  "This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost.",
+  "Project Gutenberg License",
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  source.translatorGrantStatement,
+  "Based on Project Gutenberg English-language texts.",
+  "نمونهٔ فارسی مستقل برای آزمون acquisition.",
+  "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***"
+ ].join("\\n");
+ const parsed=verifyRuntime30GutenbergTextHeader(source,book);
+ assert.deepEqual(parsed,{
+  title:source.title,author:source.author,language:source.expectedLanguage,
+  ebookId:source.ebookId,translator:source.translator,translatorPublicDomainGrantVerified:true
+ });
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,book.replace(source.translatorGrantStatement,"")),
+  {code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30GutenbergTextHeader(source,book.replace("Translator: "+source.translator,"Translator: Other translator")),
+  {code:"SOURCE_METADATA_MISMATCH"});
+
+ const lawBytes=new TextEncoder().encode(law),bookBytes=new TextEncoder().encode(book);
+ const fetchImpl=async url=>{
+  const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
+  return {ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ };
+ const acquired=await acquireRuntime30GutenbergWork(source,{fetchImpl,enableOfficialRsyncFallback:false});
+ assert.equal(acquired.license,"Public domain in the USA");
+ assert.equal(acquired.text,"نمونهٔ فارسی مستقل برای آزمون acquisition.");
+ assert.equal(acquired.text.includes(source.translatorGrantStatement),false);
+ assert.match(acquired.rawSha256,/^[0-9a-f]{64}$/u);
+ assert.match(acquired.textSha256,/^[0-9a-f]{64}$/u);
+ assert.equal(acquired.additionalRightsEvidence.article,41);
+ assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"2001-01-01");
+});
+
 test("all individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,50);
+ assert.equal(gutenberg.length,51);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),

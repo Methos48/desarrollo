@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-254",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-255",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-254",
-  "sourceRegistryBaselineCommit": "dcf2935a5093a0177b791b0422ea7492e2b1002f",
-  "authorizedSourceCount": 254,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-255",
+  "sourceRegistryBaselineCommit": "0ac8a1671b32ff4cc84b8fd8c7057a60bb20aa52",
+  "authorizedSourceCount": 255,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -168,6 +168,7 @@
     "project-gutenberg-es-la-regenta-17073",
     "project-gutenberg-es-niebla-49836",
     "project-gutenberg-es-tradiciones-peruanas-21282",
+    "project-gutenberg-fa-five-selected-short-stories-46740",
     "project-gutenberg-fr-voyage-centre-terre-4791",
     "project-gutenberg-he-bet-nekhot-ha-alakhot-43740",
     "project-gutenberg-he-hazofe-lebeit-israel-45252",

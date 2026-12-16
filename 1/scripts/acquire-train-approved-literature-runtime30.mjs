@@ -1014,6 +1014,7 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
  const title=field("Title");
  const author=(creatorMatch?.[1]??"").replace(/\r?\n[ \t]+/gu," ").trim();
  const language=field("Language");
+ const translator=field("Translator");
  const ebookNumber=/\[eBook\s*#(\d+)\]/iu.exec(header)?.[1]??"";
  const normalize=value=>String(value).normalize("NFC").replace(/\s+/gu," ").trim().toLocaleLowerCase("und");
  if(normalize(title)!==normalize(source.title)||
@@ -1022,11 +1023,24 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
     Number(ebookNumber)!==source.ebookId){
   fail("Mirrored Project Gutenberg text header does not match the exact authorized title, creator field, language and ebook ID.","SOURCE_METADATA_MISMATCH");
  }
+ if(source.translator!==undefined&&normalize(translator)!==normalize(source.translator)){
+  fail("Mirrored Project Gutenberg text header does not identify the exact authorized translator.","SOURCE_METADATA_MISMATCH");
+ }
+ if(source.translatorGrantStatement!==undefined){
+  const grantWindow=text.slice(start.index+start[0].length,Math.min(text.length,start.index+start[0].length+4000));
+  if(!source.translator||!normalize(grantWindow).includes(normalize(source.translatorGrantStatement))){
+   fail("Mirrored Project Gutenberg text is missing the exact translator's public-domain grant.","SOURCE_LICENSE_UNVERIFIED");
+  }
+ }
  if(!/This eBook is for the use of anyone anywhere in the United States/iu.test(header)||
     !/Project Gutenberg License/iu.test(header)){
   fail("Mirrored Project Gutenberg text is missing the expected rights/redistribution notice.","SOURCE_LICENSE_UNVERIFIED");
  }
- return Object.freeze({title,author,language,ebookId:Number(ebookNumber)});
+ return Object.freeze({
+  title,author,language,ebookId:Number(ebookNumber),
+  ...(source.translator===undefined?{}:{translator}),
+  ...(source.translatorGrantStatement===undefined?{}:{translatorPublicDomainGrantVerified:true})
+ });
 }
 
 function safeUrl(value){
@@ -2154,7 +2168,15 @@ async function acquireGutenbergInSequence(source,deps){
  const law=await getCachedBrazilianRightsProof(source,deps);
  const evidence=validateRuntime30BrazilianGutenbergRights(source,law.text);
  const file=await fetchRuntime30GutenbergSource(source,deps);
- const text=stripProjectGutenberg(file.text);
+ let text=stripProjectGutenberg(file.text);
+ if(source.translatorGrantStatement!==undefined){
+  if(!text.startsWith(source.translatorGrantStatement)){
+   fail("Translator public-domain grant must precede the acquired work text.","SOURCE_LICENSE_UNVERIFIED");
+  }
+  text=text.slice(source.translatorGrantStatement.length)
+   .replace(/^\s*Based on Project Gutenberg English-language texts\.\s*/u,"")
+   .trim();
+ }
  return {
   text,rawSha256:hash(file.bytes),textSha256:hash(new TextEncoder().encode(text)),rawBytes:file.bytes.length,
   license:"Public domain in the USA",sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,acquisitionFallbackReason:file.acquisitionFallbackReason,proofUrl:source.rightsProofUrl,

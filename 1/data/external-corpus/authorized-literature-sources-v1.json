@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-254",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-255",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 254 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 255 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -6201,6 +6201,35 @@
       "publicDomainProofBasis": "Romanian Copyright Law No. 8/1996 Articles 25 and 32: life plus 70 years, calculated from 1 January of the following year; Constantin Negruzzi died 1868-08-24; protection term ran from 1869 through 1938.",
       "sourceScope": "one complete Romanian stage play; pinned TEI body only; repository and transcription CC0; original printed work independently marked public domain; author and term verified under Romanian law",
       "textQuality": "complete-pinned-TEI; no OCR; source body extracted without editorial additions"
+    },
+    {
+      "languageBase": "fa",
+      "languageName": "Persian",
+      "iso6393": "fas",
+      "sourceId": "project-gutenberg-fa-five-selected-short-stories-46740",
+      "sourceType": "project-gutenberg",
+      "locale": "fa",
+      "title": "Five Selected Short Stories",
+      "author": "D. H. Lawrence",
+      "authorDeathYear": 1930,
+      "translator": "Siaavash M. Malekei",
+      "translatorGrantStatement": "Granted to the public domain by the translator, Siaavash M. Malekei.",
+      "ebookId": 46740,
+      "expectedLanguage": "Farsi",
+      "releaseDate": "2014-08-31",
+      "lastUpdateDate": "2020-06-25",
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/46740/pg46740.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/46740",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "2001-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     }
   ],
   "trainingAllowed": true,
