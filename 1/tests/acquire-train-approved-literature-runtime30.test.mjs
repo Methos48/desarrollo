@@ -2361,6 +2361,34 @@ test("quarantines a MaCoCu source with an insufficient filtered sample without c
  }),{code:"SOURCE_TEXT_TOO_SHORT"});
 });
 
+test("quarantines explicitly unproofread MCM work without aborting independent source acquisition",async()=>{
+ const sources=[
+  {sourceId:"mcm-spanish-unproofread",languageBase:"es",sourceType:"cc0-repository-file",textQuality:"machine-ocr-two-engine-97-percent-unproofread"},
+  {sourceId:"es-approved-work",languageBase:"es",sourceType:"cc0-repository-file"},
+  {sourceId:"id-approved-scan",languageBase:"id",sourceType:"commons-public-domain-scan"}
+ ];
+ const result=await mapSourcesWithConcurrency(sources,3,async source=>{
+  if(source.sourceId==="mcm-spanish-unproofread"){
+   assert.ok(isRuntime30McmEditorialQualityBlocked(source.textQuality));
+   throw Object.assign(new Error("MCM text remains explicitly unproofread"),{code:"SOURCE_QUALITY_REVIEW_REQUIRED"});
+  }
+  return source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"es-approved-work","id-approved-scan"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"mcm-spanish-unproofread",
+  languageBase:"es",
+  errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"
+ }]);
+ // The same error code must remain fatal unless the source itself carries the
+ // narrow MCM editorial-quality quarantine metadata.
+ await assert.rejects(()=>mapSourcesWithConcurrency([
+  {sourceId:"unclassified-quality-error",languageBase:"en",sourceType:"cc0-repository-file",textQuality:"verified"}
+ ],1,async()=>{
+  throw Object.assign(new Error("unclassified quality failure"),{code:"SOURCE_QUALITY_REVIEW_REQUIRED"});
+ }),{code:"SOURCE_QUALITY_REVIEW_REQUIRED"});
+});
+
 test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
  const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
  let attempts=0;

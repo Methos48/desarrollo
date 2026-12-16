@@ -494,7 +494,12 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      // wrong-width-row ceiling. Reject only that source after checksum
      // verification; do not cancel independent language data.
      const exceededMaCoCuQuarantineLimit=source.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_QUARANTINE_LIMIT_EXCEEDED";
-      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit){
+     // A pinned MCM work explicitly marked unproofread/review-required is a
+     // source-local quality quarantine. Reject that work, not every independent
+     // language acquisition already running in this bounded batch.
+     const rejectedMcmEditorialQuality=source.sourceType==="cc0-repository-file"&&
+      isRuntime30McmEditorialQualityBlocked(source.textQuality)&&code==="SOURCE_QUALITY_REVIEW_REQUIRED";
+      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
