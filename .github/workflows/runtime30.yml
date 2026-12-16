@@ -50,6 +50,10 @@ jobs:
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
+      - name: Probe Korean expired-work source bytes (explicit marker only)
+        if: github.event_name == 'push' && matrix.name == 'Statistical, neural, specialist and checkpoint engines' && contains(github.event.head_commit.message, 'RUNTIME30-PROBE-KO-SHAREDMADANG')
+        working-directory: 1
+        run: node scripts/probe-runtime30-korean-expired-source.mjs
       - name: Run parallel verification suite
         working-directory: 1
         env:

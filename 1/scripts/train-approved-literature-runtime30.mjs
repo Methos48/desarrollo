@@ -2258,7 +2258,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    // Previous independent holdout scores identify these as the weakest
    // next-codepoint predictors. Weighting affects training exposure only;
    // holdout sampling remains separately balanced and source-disjoint.
-   languageWeights:{ja:2,th:2,zh:2,ko:2}
+   languageWeights:{ja:2,th:2,zh:2,tr:2}
   })
   :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
  const selectedNeuralDocuments=sampledNeural.documents;
