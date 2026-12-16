@@ -3129,15 +3129,15 @@ const neuralTrainingExamplesByLanguage=new Map();
  const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
  const specialistIndependentSourceDiagnostics=[];
  const specialistDiagnosticTrainingSourceIds=new Set(trainingSourceRows.map(row=>row.sourceId));
- const specialistDiagnosticBundle=createRuntime30EngineBundle({
-  statistical:{profileJson,profileSha256,projectId:"runtime30-specialist-independent-diagnostic",documentId:"runtime30-independent-specialist",revision:1},
-  neuralCheckpoint,
-  ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
-  specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
-  specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
-   ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
- });
  for(const languageBase of EXPECTED_LANGUAGES){
+  const specialistDiagnosticBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-specialist-independent-diagnostic",documentId:"runtime30-independent-specialist-"+languageBase,revision:1},
+   neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+   ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
+  });
   const source=independentHoldoutSourceByLanguage.get(languageBase);
   const sample=independentHoldoutSamples.get(languageBase);
   if(!source||typeof sample!=="string"||sample.length===0){
