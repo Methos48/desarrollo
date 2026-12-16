@@ -2366,7 +2366,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(vietnamese.expectedFileSha1,"b386e774482367f569540b43fc142a1f63d514a4");
  assert.equal(vietnamese.expectedFileBytes,2868273);
  assert.equal(vietnamese.sourceVariety.includes("Historical Vietnamese"),true);
- assert.equal(registry.sources.filter(source=>source.languageBase==="ar").length,5);
+ assert.equal(registry.sources.filter(source=>source.languageBase==="ar").length,6);
  const arabic=registry.sources.find(source=>source.sourceId==="commons-ar-qatf-alzuhur-1885");
  assert.ok(arabic);
  assert.equal(assertApprovedTestValidationSource(arabic),true);
@@ -2396,7 +2396,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":1,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,51);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -3615,4 +3615,28 @@ test("Deewan-e-muneer verifies the complete 1847 Urdu edition and dual India/Bra
  assert.equal(brazil.latestAuthorDeathYear,1880);
  assert.equal(brazil.publicDomainFrom,"1951-01-01");
  assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"1950-01-01"}},brazilLaw),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+test("Bughyat al-multamis verifies separate medieval authorship, Spanish editor rights and Brazilian Article 41",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ar-bughyat-al-multamis-1884");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["Bughyat al-multamis","Dabb, Amad ibn Yahy, d. 1202 or 3","Codera y Zaidín, Francisco, 1836-1917",
+  "Ribera, Julián, 1858-1934","1884","28.65 MB","672 pages","Public domain in its country of origin",
+  "Public Domain Mark 1.0","free of known restrictions under copyright law"].join(" ");
+ const author="Ḍabbī, Abū Jaʿfar, 13th cent.; Ibn ʿAmīrah, Aḥmad ibn Yaḥyá, d. 1202 or 3; ابن عميرة, احمد بن يحيى.";
+ const edition="Bughyat al-multamis fi tarikh rijal ahl al-Andalus; by Ibn ʿUmaira al-Dhabbi; edited by F. Codera and J. Ribera; Text in Arabic, introduction in Latin; printed in Madrid, 1884.";
+ const codera="Codera Zaidin, Francisco (1836–1917); Fechas de existencia 1836-06-23 - 1917-11-06.";
+ const ribera="Ribera, Julián (1858–1934); Fechas de existencia 1858-02-19 - 1934-05-02.";
+ const spainLaw="Artículo 6. La propiedad intelectual corresponde a los autores durante su vida, y se trasmite a sus herederos testamentarios o legatarios por el término de ochenta años.";
+ const transitional="Disposición transitoria cuarta. Autores fallecidos antes del 7 de diciembre de 1987. Los derechos de explotación de las obras creadas por autores fallecidos antes del 7 de diciembre de 1987 tendrán la duración prevista en la Ley de 10 de enero de 1879 sobre Propiedad Intelectual.";
+ const proof=verifyRuntime30ArabicRightsEvidence(source,rights,author,spainLaw,{currentYear:2026,editionText:edition,
+  additionalAuthorTexts:[codera,ribera],spainTransitionalLawText:transitional});
+ assert.equal(proof.jurisdiction,"Spain");assert.equal(proof.originalAuthorDeathYear,1203);
+ assert.equal(proof.latestEditorDeathYear,1934);assert.equal(proof.publicDomainFrom,"2015-01-01");
+ const brazilLaw="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998. Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil. Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.article,41);assert.equal(brazil.latestAuthorDeathYear,1934);assert.equal(brazil.publicDomainFrom,"2005-01-01");
+ assert.throws(()=>assertApprovedTestValidationSource({...source,creatorDeathYear:1935}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author,spainLaw,{currentYear:2026,editionText:edition,
+  additionalAuthorTexts:[codera,"Ribera, Julián (1858–1935)"],spainTransitionalLawText:transitional}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });

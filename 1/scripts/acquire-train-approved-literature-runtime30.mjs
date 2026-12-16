@@ -282,7 +282,7 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
  const expectedArticle=indivisible?42:41;
  const latestAuthorDeathYear=indivisible
   ?Math.max(...authorDeathYears.map(item=>item.deathYear))
-  :source.creatorMetadataField==="Compiler"
+  :["Compiler","Editor"].includes(source.creatorMetadataField)
    ?source.creatorDeathYear
    :source.authorDeathYear;
  if(!Number.isInteger(latestAuthorDeathYear)||latestAuthorDeathYear<1||latestAuthorDeathYear>9999||
@@ -476,7 +476,7 @@ const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
 
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","ci.nii.ac.jp","pares.cultura.gob.es","boe.es","www.boe.es","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -2777,35 +2777,43 @@ async function acquireThai(source,deps){
 export function verifyRuntime30ArabicRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);
  if(source?.sourceType!=="commons-arabic-public-domain-scan"||source?.languageBase!=="ar"||
-    source?.rightsJurisdiction!=="Lebanon"||typeof rightsText!=="string"||
-    typeof authorText!=="string"||typeof lawText!=="string"){
-  fail("Arabic public-domain verification requires the exact Commons scan, author record and Lebanese Article 49 statute.","SOURCE_LICENSE_UNVERIFIED");
- }
+    typeof rightsText!=="string"||typeof authorText!=="string"||typeof lawText!=="string")
+  fail("Arabic rights verification requires an allowlisted scan and official proofs.","SOURCE_LICENSE_UNVERIFIED");
  const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
- const fileIdentity=rights.includes(source.title)&&rights.includes(source.titleLatin)&&
-  rights.includes(source.author)&&rights.includes("Beirut")&&rights.includes(String(source.publicationYear))&&
-  /728 pages/iu.test(rights)&&/20\.03 MB/iu.test(rights)&&
-  /public domain/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&
-  /free of known restrictions under copyright law/iu.test(rights);
-  const wikidataWorkTitle=source.titleLatin.replace(" (1885)","");
- const authorIdentity=author.includes(source.author)&&author.includes(source.authorNative)&&
-  author.includes(String(source.authorBirthYear))&&author.includes(String(source.authorDeathYear))&&
-  /Arabic/iu.test(author)&&author.includes(wikidataWorkTitle);
- const lebanonTerm=/49\.\s*The term of protection granted under this Law/iu.test(law)&&
-  /life of the author/iu.test(law)&&/50 years after his death/iu.test(law)&&
-  /end of the year in which (?:the )?death (?:has )?occurred/iu.test(law);
- const publicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+51:NaN;
- const expectedPublicDomainFrom=Number.isSafeInteger(publicDomainYear)?publicDomainYear+"-01-01":null;
- const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
- if(!fileIdentity||!authorIdentity||!lebanonTerm||source.publicationYear>source.authorDeathYear||
-    source.authorBirthYear>=source.authorDeathYear||expectedPublicDomainFrom!==source.publicDomainFrom||
-    !Number.isSafeInteger(publicDomainYear)||publicDomainYear>currentYear||
-    source.publicDomainProofBasis!=="Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work."){
-  fail("Arabic scan lacks the exact Commons edition, author/date evidence, Public Domain Mark or Lebanon Article 49 life-plus-50 proof.","SOURCE_LICENSE_UNVERIFIED");
+ if(source.rightsJurisdiction==="Lebanon"){
+  const fileIdentity=rights.includes(source.title)&&rights.includes(source.titleLatin)&&rights.includes(source.author)&&rights.includes("Beirut")&&
+   rights.includes(String(source.publicationYear))&&/728 pages/iu.test(rights)&&/20\.03 MB/iu.test(rights)&&/public domain/iu.test(rights)&&
+   /Public Domain Mark 1\.0/iu.test(rights)&&/free of known restrictions under copyright law/iu.test(rights);
+  const workTitle=source.titleLatin.replace(" (1885)","");
+  const authorIdentity=author.includes(source.author)&&author.includes(source.authorNative)&&author.includes(String(source.authorBirthYear))&&
+   author.includes(String(source.authorDeathYear))&&/Arabic/iu.test(author)&&author.includes(workTitle);
+  const term=/49\.\s*The term of protection granted under this Law/iu.test(law)&&/life of the author/iu.test(law)&&
+   /50 years after his death/iu.test(law)&&/end of the year in which (?:the )?death (?:has )?occurred/iu.test(law);
+  const year=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+51:NaN,pd=Number.isSafeInteger(year)?year+"-01-01":null;
+  const now=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+  if(!fileIdentity||!authorIdentity||!term||source.publicationYear>source.authorDeathYear||source.authorBirthYear>=source.authorDeathYear||pd!==source.publicDomainFrom||!Number.isSafeInteger(year)||year>now)
+   fail("Arabic scan lacks Commons, author and Lebanon Article 49 proof.","SOURCE_LICENSE_UNVERIFIED");
+  return Object.freeze({jurisdiction:"Lebanon",rightsBasis:"lebanon-law-75-1999-article-49-life-plus-50",authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,firstPublicationYear:source.publicationYear,publicDomainFrom:pd,expectedPageCount:source.expectedPageCount});
  }
- return Object.freeze({jurisdiction:"Lebanon",rightsBasis:"lebanon-law-75-1999-article-49-life-plus-50",
-  authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,
-  firstPublicationYear:source.publicationYear,publicDomainFrom:expectedPublicDomainFrom,expectedPageCount:source.expectedPageCount});
+ if(source.rightsJurisdiction==="Spain"){
+  const edition=htmlText(options.editionText??""),transitional=htmlText(options.spainTransitionalLawText??"");
+  const extra=Array.isArray(source.additionalAuthorProofs)?source.additionalAuthorProofs:[],extraTexts=Array.isArray(options.additionalAuthorTexts)?options.additionalAuthorTexts:[];
+  const commons=rights.includes(source.title)&&rights.includes(source.author)&&rights.includes(String(source.publicationYear))&&rights.includes("28.65 MB")&&
+   /672 pages/iu.test(rights)&&/public domain in its country of origin/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&
+   /free of known restrictions under copyright law/iu.test(rights)&&/Codera/iu.test(rights)&&/Ribera/iu.test(rights);
+  const colophon=edition.includes(source.title)&&edition.includes("Madrid")&&edition.includes("1884")&&/Text in Arabic/iu.test(edition)&&/edited by F\. Codera and J\. Ribera/iu.test(edition);
+  const originalAuthor=authorIdentityMatches(author,source.authorProofIdentity)&&author.includes(source.authorNative)&&/d\.\s*1202\s+or\s+3/iu.test(author);
+  const editorsVerified=extra.length===2&&extraTexts.length===2&&extra.every((p,i)=>authorIdentityMatches(extraTexts[i],p.author)&&extraTexts[i].includes(String(p.birthYear))&&extraTexts[i].includes(String(p.deathYear)));
+  const article6=/ART[IÍ]CULO\s+6/iu.test(law)&&/durante su vida/iu.test(law)&&/ochenta años/iu.test(law);
+  const transition=/DISPOSICI[ÓO]N\s+TRANSITORIA\s+CUARTA/iu.test(transitional)&&/autores fallecidos antes del 7 de diciembre de 1987/iu.test(transitional)&&/duración prevista en la Ley de 10 de enero de 1879/iu.test(transitional);
+  const latest=Math.max(...extra.map(p=>p.deathYear)),year=Number.isSafeInteger(latest)?latest+81:NaN,pd=Number.isSafeInteger(year)?year+"-01-01":null;
+  const now=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+  if(!commons||!colophon||!originalAuthor||!editorsVerified||!article6||!transition||!Number.isSafeInteger(latest)||
+    source.creatorMetadataField!=="Editor"||source.creatorDeathYear!==latest||pd!==source.publicDomainFrom||!Number.isSafeInteger(year)||year>now)
+   fail("Arabic Spanish edition lacks exact Commons, Madrid colophon, editor lives or Spain transitional-law proof.","SOURCE_LICENSE_UNVERIFIED");
+  return Object.freeze({jurisdiction:"Spain",rightsBasis:"spain-1879-law-article6-life-plus-80-rdl1996-transitional4",originalAuthorDeathYear:source.authorDeathYear,latestEditorDeathYear:latest,firstPublicationYear:source.publicationYear,publicDomainFrom:pd,expectedPageCount:source.expectedPageCount});
+ }
+ fail("Arabic scan has no registered territorial rights verifier.","SOURCE_LICENSE_UNVERIFIED");
 }
 export function verifyRuntime30ArabicPdfHeader(source,bytes){
  if(!source||!(bytes instanceof Uint8Array)||bytes.length<1024){
@@ -2818,13 +2826,24 @@ export function verifyRuntime30ArabicPdfHeader(source,bytes){
 }
 async function acquireArabic(source,deps){
  assertApprovedTestValidationSource(source);
- const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acquisition acceptance */}};
- const [rightsPage,authorPage,lawPage]=await Promise.all([
-  getText(source.rightsProofUrl,"Arabic Commons public-domain proof",2_000_000,deps),
-  getText(source.authorProofUrl,"Arabic author identity proof",1_500_000,deps),
-  getText(source.lawProofUrl,"Lebanon Copyright Law No. 75/1999 Article 49",1_500_000,deps)
+ const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acceptance */}};
+ const extra=Array.isArray(source.additionalAuthorProofs)?source.additionalAuthorProofs:[];
+ const [rightsPage,authorPage,lawPage,editionPage,extraPages,transitionPage,brazilPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Arabic Commons rights proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Arabic original-author authority proof",1_500_000,deps),
+  getText(source.lawProofUrl,"Spanish source-country copyright law",1_500_000,deps),
+  source.editionProofUrl?getText(source.editionProofUrl,"Arabic edition colophon",1_500_000,deps):Promise.resolve(null),
+  Promise.all(extra.map(p=>getText(p.proofUrl,"Arabic editor identity and life dates",1_000_000,deps))),
+  source.spainTransitionalLawProofUrl?getText(source.spainTransitionalLawProofUrl,"Spain RDL 1/1996 transitional provision",1_500_000,deps):Promise.resolve(null),
+  source.additionalRightsEvidence?getCachedBrazilianRightsProof(source,deps):Promise.resolve(null)
  ]);
- verifyRuntime30ArabicRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ verifyRuntime30ArabicRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text,{
+  currentYear:new Date().getUTCFullYear(),editionText:editionPage?.text,additionalAuthorTexts:extraPages.map(p=>p.text),
+  spainTransitionalLawText:transitionPage?.text
+ });
+ const brazilianRights=brazilPage?validateRuntime30BrazilianGutenbergRights(source,brazilPage.text):null;
+ if(source.additionalRightsEvidence&&!brazilianRights)fail("Arabic scan requires Brazilian Article 41 proof.","SOURCE_LICENSE_UNVERIFIED");
+ if(brazilianRights)reportProgress({event:"arabic-brazil-rights-verified",article:41,publicDomainFrom:brazilianRights.publicDomainFrom});
  reportProgress({event:"arabic-scan-download-started",maximumBytes:source.maxBytes});
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
  reportProgress({event:"arabic-scan-download-completed",downloadedBytes:pdf.length});
@@ -2838,41 +2857,47 @@ async function acquireArabic(source,deps){
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
-    fail("Arabic scan page count differs from its 728-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
+    fail("Arabic PDF page count differs from the exact 672-page scan.","SOURCE_SCAN_INCOMPLETE");
    reportProgress({event:"arabic-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
    reportProgress({event:"arabic-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
    await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
-   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)
-    fail("Arabic OCR rendering did not produce every pinned contiguous page.","SOURCE_SCAN_INCOMPLETE");
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("Arabic OCR render is incomplete.","SOURCE_SCAN_INCOMPLETE");
    reportProgress({event:"arabic-ocr-render-completed",renderedPages:images.length});
-   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
-    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
-    return page.stdout;
+   const pages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
+    const output=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+    return output.stdout;
    },{signal:deps.signal,pageFrom:source.pdfPageRange.from,
     onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"arabic-ocr-page-started",pageNumber,completedPages,totalPages}),
-    onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"arabic-ocr-page-completed",pageNumber,completedPages,totalPages})
-   });
-   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
-   const codePoints=Array.from(text).length,letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
-   const arabicLetters=letters.filter(character=>/\p{Script=Arabic}/u.test(character));
+    onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"arabic-ocr-page-completed",pageNumber,completedPages,totalPages})});
+   const text=pages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length,letters=Array.from(text).filter(ch=>/\p{L}/u.test(ch));
+   const arabicLetters=letters.filter(ch=>/\p{Script=Arabic}/u.test(ch));
    if(codePoints<MIN||arabicLetters.length<MIN||letters.length===0||arabicLetters.length/letters.length<0.85||text.includes("\uFFFD"))
     fail("Arabic OCR did not produce sufficient clean Arabic-script text.","SOURCE_LANGUAGE_MISMATCH");
    reportProgress({event:"arabic-ocr-text-validated",codePoints,arabicScriptLetterCount:arabicLetters.length,letterCount:letters.length});
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
-   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in Lebanon",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
-    authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
+   return {
+    text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:brazilianRights?"Public domain in Spain and Brazil":"Public domain in "+source.rightsJurisdiction,
+    sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    ...(editionPage?{editionProofSha256:hash(editionPage.bytes)}:{}),
+    ...(transitionPage?{transitionalLawProofSha256:hash(transitionPage.bytes)}:{}),
+    ...(extraPages.length?{additionalAuthorProofSha256s:extraPages.map(p=>hash(p.bytes))}:{}),
+    ...(brazilPage?{additionalRightsEvidence:{...source.additionalRightsEvidence,...brazilianRights,
+     proofSha256:hash(brazilPage.bytes),retrievedProofSourceUrl:brazilPage.sourceUrl,proofProvider:brazilPage.proofProvider,
+     proofFallbackReason:brazilPage.proofFallbackReason??null}}:{}),
     acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
     ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
      pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,
-     arabicScriptLetterCount:arabicLetters.length,letterCount:letters.length,
-     unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}
+     arabicScriptLetterCount:arabicLetters.length,letterCount:letters.length,unreviewed:true,
+     qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}
    };
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+
 /** Verify the exact Commons scan, author date and Vietnam Article 27 term. */
 export function verifyRuntime30VietnameseRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);

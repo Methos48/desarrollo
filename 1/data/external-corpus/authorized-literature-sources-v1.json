@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-263",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-264",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 263 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 264 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -6485,6 +6485,74 @@
       "ocrDpi": 150,
       "sourceVariety": "Late nineteenth-century Beirut Arabic historical prose; preserve original Arabic orthography and lexical forms from the 1885 edition; do not normalize or modernize the text into contemporary Modern Standard Arabic.",
       "sourceScope": "Original 728-page Commons scan of the Arabic book قطف الزهور في تاريخ الدهور, published in Beirut in 1885. The Commons file description notes missing page images at PDF pages 20–30 and 192–194; OCR is therefore restricted to the complete contiguous range PDF pages 31–191. The PDF binary is hashed at acquisition and is not assigned an invented preverified SHA-1/byte-size pin. Only this original PDF is acquired; no Wikisource transcription or hosted page text is acquired or trained. Tesseract Arabic OCR is unreviewed, transient and quality-gated."
+    },
+    {
+      "languageBase": "ar",
+      "languageName": "Arabic",
+      "iso6393": "ara",
+      "locale": "ar",
+      "sourceId": "commons-ar-bughyat-al-multamis-1884",
+      "sourceType": "commons-arabic-public-domain-scan",
+      "title": "Bughyat al-multamis",
+      "titleLatin": "Bughyat al-multamis",
+      "titleNative": "بغية الملتمس في تاريخ رجال أهل الأندلس",
+      "author": "Dabb, Amad ibn Yahy",
+      "authorProofIdentity": "Ibn ʿAmīrah, Aḥmad ibn Yaḥyá",
+      "authorNative": "ابن عميرة, احمد بن يحيى",
+      "authorBirthYear": null,
+      "authorDeathYear": 1203,
+      "publicationYear": 1884,
+      "publicationPlace": "Madrid, Spain (added-title-page colophon; CiNii catalogue field shows [Madrid?])",
+      "publisher": "Printed in Madrid by J. de Rojas per the colophon; Maktabat al-mathná, Baghdad, is recorded on the back cover as an ordering/distribution imprint",
+      "additionalAuthorProofs": [
+        {
+          "author": "Codera Zaidin, Francisco",
+          "birthYear": 1836,
+          "deathYear": 1917,
+          "role": "editor",
+          "proofUrl": "https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/157748"
+        },
+        {
+          "author": "Ribera, Julián",
+          "birthYear": 1858,
+          "deathYear": 1934,
+          "role": "editor",
+          "proofUrl": "https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/160986"
+        }
+      ],
+      "creatorMetadataField": "Editor",
+      "creatorDeathYear": 1934,
+      "publicDomainFrom": "2015-01-01",
+      "workLicense": "Public domain in Spain",
+      "rightsJurisdiction": "Spain",
+      "publicDomainVerified": true,
+      "publicDomainProofBasis": "The original medieval work is attributed to al-Ḍabbī (d. 1202/1203). The 1884 Madrid printing is evidenced by the added title-page colophon recorded by the National Institute of Informatics (CiNii); its catalogue's normalized publication-year field shows 1885? and the Commons publisher metadata names the Baghdad Maktabat al-mathná distribution imprint, so both metadata discrepancies are retained. Spain Law of 10 January 1879, Article 6, granted authors life plus eighty years; Royal Legislative Decree 1/1996, Transitional Provision Fourth, retains that term for authors who died before 7 December 1987. The latest named editor, Julián Ribera (1858–1934), died before that cutoff; the eighty-year term expired no later than the end of 2014 and the edition is treated conservatively as public domain in Spain from 2015-01-01. Brazilian Law 9.610/1998 Article 41 separately gives the editor's authored contribution seventy years counted from 1 January following death; the latest editor died in 1934, so that contribution is public domain in Brazil from 2005-01-01. The editorial contribution is not conflated with the medieval author's life dates. Wikimedia Commons marks the exact 672-page Arabic scan Public Domain Mark 1.0 and free of known restrictions.",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Bughyat_al-multamis_%28IA_bughyatalmultami00dabbuoft%29.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Bughyat_al-multamis_(IA_bughyatalmultami00dabbuoft).pdf",
+      "authorProofUrl": "https://ci.nii.ac.jp/author/DA07307147",
+      "editionProofUrl": "https://ci.nii.ac.jp/ncid/BA27137076",
+      "lawProofUrl": "https://www.boe.es/buscar/doc.php?id=BOE-A-1879-40001&lang=es",
+      "spainTransitionalLawProofUrl": "https://boe.es/buscar/act.php?id=BOE-A-1996-8930",
+      "expectedFileSha1": null,
+      "expectedFileBytes": null,
+      "expectedPageCount": 672,
+      "maxBytes": 41943040,
+      "pdfPageRange": {
+        "from": 1,
+        "to": 672
+      },
+      "ocrLanguage": "ara",
+      "ocrDpi": 150,
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "2005-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      },
+      "sourceVariety": "Classical Andalusian Arabic biographical dictionary (ṭabaqāt/rijāl prose), based on the medieval work attributed to Aḥmad ibn Yaḥyá al-Ḍabbī (d. 1202/1203), in the 1884 Madrid critical edition by Francisco Codera and Julián Ribera. Preserve classical Arabic morphology, names, nisbas, historical orthography and biographical formulae; do not normalize to contemporary Modern Standard Arabic.",
+      "sourceScope": "Complete original 672-page Commons PDF scan of Bughyat al-multamis, an Arabic biographical dictionary attributed to al-Ḍabbī and edited by Francisco Codera and Julián Ribera. Commons records the language as Arabic, the edition as 1884, and lists the medieval author plus both editors; its PDF scan is 672 pages and 28.65 MB. The CiNii National Institute of Informatics catalogue identifies the Arabic text and editors and records an added-title-page colophon stating it was printed in Madrid in 1884; its normalized publication-year field shows 1885? and the Commons publisher field lists Maktabat al-mathná, Baghdad, which appears on the back cover as an ordering/distribution imprint. These metadata differences are retained. Acquire only this exact Commons PDF; enforce the 40 MiB ceiling, require pdfinfo to report exactly 672 pages, compute acquired-PDF SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Arabic OCR on pages 1–672. Commons does not publish a preverified binary SHA-1/byte-size pin, so do not invent one. OCR remains unreviewed, transient and quality-gated. Do not acquire Wikisource transcriptions, later editions, translations or hosted full text."
     },
     {
       "languageBase": "th",

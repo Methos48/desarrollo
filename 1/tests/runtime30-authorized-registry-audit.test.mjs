@@ -5,17 +5,17 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 263 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 264 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 263);
+  assert.equal(report.sourceCount, 264);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 5);
   assert.equal(report.perLanguage.ur, 6);
-  assert.equal(report.perLanguage.ar, 5);
+  assert.equal(report.perLanguage.ar, 6);
   assert.equal(report.perLanguage.vi, 5);
   assert.equal(report.perLanguage.ta, 5);
   assert.equal(report.perLanguage.th, 5);
@@ -68,7 +68,7 @@ test("the closed owner allowlist has exactly 263 item-level authorized sources a
     "commons-urdu-public-domain-scan": 2,
     "commons-vietnamese-public-domain-scan": 1,
     "commons-tamil-public-domain-scan": 1,
-    "commons-arabic-public-domain-scan": 1,
+    "commons-arabic-public-domain-scan": 2,
     "commons-thai-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
@@ -360,7 +360,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("263-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("264-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

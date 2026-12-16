@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 26);
+  assert.equal(registry.candidates.length, 27);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -258,5 +258,21 @@ test("Deewan-e-muneer is an individually rights-verified Urdu scan, not unreview
  assert.equal(item.pageCount,332);
  assert.equal(item.status,"approved-for-controlled-acquisition-pending-download-and-ocr");
  assert.match(item.underlyingTextRights,/Section 22/iu);
+ assert.match(item.underlyingTextRights,/Article 41/iu);
+});
+
+test("Bughyat al-multamis is a controlled-acquisition Arabic scan with separately proven Spain and Brazil terms",async()=>{
+ const {candidates}=await loadCandidates();
+ const item=candidates.find(candidate=>candidate.candidateId==="commons-ar-bughyat-al-multamis-1884");
+ assert.ok(item);
+ assert.equal(item.projectLanguageBase,"ar");
+ assert.equal(item.publicationYear,1884);
+ assert.deepEqual(item.editorDeathYears,[1917,1934]);
+ assert.equal(item.publicDomainFromSpain,"2015-01-01");
+ assert.equal(item.publicDomainFromBrazil,"2005-01-01");
+ assert.equal(item.pageCount,672);
+ assert.equal(item.sha1,null);
+ assert.equal(item.status,"approved-for-controlled-acquisition-pending-download-and-ocr");
+ assert.match(item.underlyingTextRights,/Article 6/iu);
  assert.match(item.underlyingTextRights,/Article 41/iu);
 });

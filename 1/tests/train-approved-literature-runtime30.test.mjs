@@ -323,6 +323,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "commons-vi-co-nhan-dam-luan-1929",
   "commons-ta-panchathanthiram-1898",
   "commons-ar-qatf-alzuhur-1885",
+  "commons-ar-bughyat-al-multamis-1884",
   "commons-id-manoesia-1930",
   "commons-ur-deewan-e-muneer-1847",
   "commons-th-private-international-law-1936",
@@ -397,7 +398,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,194);
+ assert.equal(priorRegistry.length,193);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));

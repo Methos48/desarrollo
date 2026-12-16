@@ -48,6 +48,45 @@
       ]
     },
     {
+      "candidateId": "commons-ar-bughyat-al-multamis-1884",
+      "source": "Wikimedia Commons / Internet Archive / Robarts Library, University of Toronto",
+      "sourceVersion": "Commons file revision 2026-07-03; Internet Archive item bughyatalmultami00dabbuoft; OCLC 697902112; CiNii BA27137076",
+      "projectLanguageBase": "ar",
+      "sourceLocale": "ar",
+      "language": "Arabic",
+      "packageLicense": "Public Domain Mark 1.0 (public-domain scan; not a CC0 content grant)",
+      "underlyingTextRights": "The medieval work is attributed to al-Ḍabbī (d. 1202/1203). Commons lists critical editors Francisco Codera (1836–1917) and Julián Ribera (1858–1934). The 1884 Madrid printing is evidenced by the added title-page colophon in the CiNii catalogue; its normalized publication-year field shows 1885? and the back cover identifies a Baghdad ordering/distribution imprint, so both metadata discrepancies are retained. Under Spain Law of 10 January 1879 Article 6 and RDL 1/1996 Transitional Provision Fourth, the latest editor's life-plus-80 term expired no later than end 2014; treated as public domain in Spain from 2015-01-01. Brazil Lei 9.610/1998 Article 41 yields public domain for the editor's authored contribution from 2005-01-01. Commons applies PDM 1.0 and states the scan is free of known restrictions.",
+      "sourceFamilies": [
+        "Commons public-domain scan",
+        "Internet Archive full-work scan"
+      ],
+      "format": "672-page PDF scan, 28.65 MB",
+      "publicationYear": 1884,
+      "authorDeathYear": 1203,
+      "editorDeathYears": [
+        1917,
+        1934
+      ],
+      "publicDomainFromSpain": "2015-01-01",
+      "publicDomainFromBrazil": "2005-01-01",
+      "url": "https://commons.wikimedia.org/wiki/File:Bughyat_al-multamis_(IA_bughyatalmultami00dabbuoft).pdf",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Bughyat_al-multamis_%28IA_bughyatalmultami00dabbuoft%29.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Bughyat_al-multamis_(IA_bughyatalmultami00dabbuoft).pdf",
+      "authorProofUrl": "https://ci.nii.ac.jp/author/DA07307147",
+      "editionProofUrl": "https://ci.nii.ac.jp/ncid/BA27137076",
+      "sha1": null,
+      "bytes": null,
+      "pageCount": 672,
+      "status": "approved-for-controlled-acquisition-pending-download-and-ocr",
+      "notes": [
+        "Commons identifies Arabic text, 1884 date, medieval author, both editors, 672 pages, 28.65 MB, Public Domain Mark 1.0 and no known copyright restrictions.",
+        "CiNii BA27137076 records Arabic text and an added-title-page colophon stating it was printed in Madrid in 1884; its normalized publication-year field shows 1885? and the back-cover order address names Maktabat al-mathná in Baghdad.",
+        "Spain BOE Law of 10 January 1879 Article 6 and RDL 1/1996 Transitional Provision Fourth establish the applicable eighty-year term for authors who died before 7 December 1987; Ribera died in 1934, giving a conservative public-domain start of 2015-01-01.",
+        "Brazilian Lei 9.610/1998 Article 41 gives the latest editor's authored contribution a seventy-year term; Ribera died in 1934, public domain in Brazil from 2005-01-01.",
+        "Acquire only the exact Commons PDF, enforce 672 pages and a 40 MiB ceiling, compute raw and OCR SHA-256 values in the private ledger, and run fresh Arabic OCR. No preverified binary SHA-1 is claimed."
+      ]
+    },
+    {
       "candidateId": "commons-ur-deewan-e-muneer-1847",
       "source": "Wikimedia Commons / Digital Library of India / Internet Archive",
       "sourceVersion": "Commons file revision 2021-06-17; DLI item in.ernet.dli.2015.398193",

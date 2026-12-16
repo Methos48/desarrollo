@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-263",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-264",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-263",
-  "sourceRegistryBaselineCommit": "d61c51c45473442ceef84a207cb4daf11876ec16",
-  "authorizedSourceCount": 263,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-264",
+  "sourceRegistryBaselineCommit": "2c287046fbe415f4241a1052559e5929add343c1",
+  "authorizedSourceCount": 264,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -37,6 +37,7 @@
     "common-voice-sentence-collector-ur",
     "common-voice-sentence-collector-vi",
     "common-voice-sentence-collector-zh-cn",
+    "commons-ar-bughyat-al-multamis-1884",
     "commons-ar-qatf-alzuhur-1885",
     "commons-hi-hindi-sahitya-ka-itihas-1929",
     "commons-id-azab-dan-sengsara-1936",

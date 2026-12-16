@@ -598,6 +598,25 @@ const ARABIC_SCANS = new Map([
   sourceVariety:"Late nineteenth-century Beirut Arabic historical prose; preserve original Arabic orthography and lexical forms from the 1885 edition; do not normalize or modernize the text into contemporary Modern Standard Arabic.",
   sourceScope:"Original 728-page Commons scan of the Arabic book قطف الزهور في تاريخ الدهور, published in Beirut in 1885. The Commons file description notes missing page images at PDF pages 20–30 and 192–194; OCR is therefore restricted to the complete contiguous range PDF pages 31–191. The PDF binary is hashed at acquisition and is not assigned an invented preverified SHA-1/byte-size pin. Only this original PDF is acquired; no Wikisource transcription or hosted page text is acquired or trained. Tesseract Arabic OCR is unreviewed, transient and quality-gated.",
   publicDomainProofBasis:"Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work.",
+ })],
+ ["commons-ar-bughyat-al-multamis-1884",Object.freeze({
+  title:"Bughyat al-multamis",titleLatin:"Bughyat al-multamis",titleNative:"بغية الملتمس في تاريخ رجال أهل الأندلس",
+  author:"Dabb, Amad ibn Yahy",authorProofIdentity:"Ibn ʿAmīrah, Aḥmad ibn Yaḥyá",authorNative:"ابن عميرة, احمد بن يحيى",
+  authorBirthYear:null,authorDeathYear:1203,publicationYear:1884,publicationPlace:"Madrid, Spain (added-title-page colophon; CiNii catalogue field shows [Madrid?])",
+  publisher:"Printed in Madrid by J. de Rojas per the colophon; Maktabat al-mathná, Baghdad, is recorded on the back cover as an ordering/distribution imprint",
+  additionalAuthorProofs:Object.freeze([
+   Object.freeze({author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/157748"}),
+   Object.freeze({author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/160986"})
+  ]),
+  creatorMetadataField:"Editor",creatorDeathYear:1934,
+  publicDomainFrom:"2015-01-01",workLicense:"Public domain in Spain",rightsJurisdiction:"Spain",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/d/d0/Bughyat_al-multamis_%28IA_bughyatalmultami00dabbuoft%29.pdf",rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Bughyat_al-multamis_(IA_bughyatalmultami00dabbuoft).pdf",
+  authorProofUrl:"https://ci.nii.ac.jp/author/DA07307147",editionProofUrl:"https://ci.nii.ac.jp/ncid/BA27137076",
+  lawProofUrl:"https://www.boe.es/buscar/doc.php?id=BOE-A-1879-40001&lang=es",spainTransitionalLawProofUrl:"https://boe.es/buscar/act.php?id=BOE-A-1996-8930",
+  expectedFileSha1:null,expectedFileBytes:null,expectedPageCount:672,maxBytes:41943040,
+  pdfPageRange:Object.freeze({from:1,to:672}),ocrLanguage:"ara",ocrDpi:150,
+  additionalRightsEvidence:Object.freeze({"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2005-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  sourceVariety:"Classical Andalusian Arabic biographical dictionary (ṭabaqāt/rijāl prose), based on the medieval work attributed to Aḥmad ibn Yaḥyá al-Ḍabbī (d. 1202/1203), in the 1884 Madrid critical edition by Francisco Codera and Julián Ribera. Preserve classical Arabic morphology, names, nisbas, historical orthography and biographical formulae; do not normalize to contemporary Modern Standard Arabic.",sourceScope:"Complete original 672-page Commons PDF scan of Bughyat al-multamis, an Arabic biographical dictionary attributed to al-Ḍabbī and edited by Francisco Codera and Julián Ribera. Commons records the language as Arabic, the edition as 1884, and lists the medieval author plus both editors; its PDF scan is 672 pages and 28.65 MB. The CiNii National Institute of Informatics catalogue identifies the Arabic text and editors and records an added-title-page colophon stating it was printed in Madrid in 1884; its normalized publication-year field shows 1885? and the Commons publisher field lists Maktabat al-mathná, Baghdad, which appears on the back cover as an ordering/distribution imprint. These metadata differences are retained. Acquire only this exact Commons PDF; enforce the 40 MiB ceiling, require pdfinfo to report exactly 672 pages, compute acquired-PDF SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Arabic OCR on pages 1–672. Commons does not publish a preverified binary SHA-1/byte-size pin, so do not invent one. OCR remains unreviewed, transient and quality-gated. Do not acquire Wikisource transcriptions, later editions, translations or hosted full text.",publicDomainProofBasis:"The original medieval work is attributed to al-Ḍabbī (d. 1202/1203). The 1884 Madrid printing is evidenced by the added title-page colophon recorded by the National Institute of Informatics (CiNii); its catalogue's normalized publication-year field shows 1885? and the Commons publisher metadata names the Baghdad Maktabat al-mathná distribution imprint, so both metadata discrepancies are retained. Spain Law of 10 January 1879, Article 6, granted authors life plus eighty years; Royal Legislative Decree 1/1996, Transitional Provision Fourth, retains that term for authors who died before 7 December 1987. The latest named editor, Julián Ribera (1858–1934), died before that cutoff; the eighty-year term expired no later than the end of 2014 and the edition is treated conservatively as public domain in Spain from 2015-01-01. Brazilian Law 9.610/1998 Article 41 separately gives the editor's authored contribution seventy years counted from 1 January following death; the latest editor died in 1934, so that contribution is public domain in Brazil from 2005-01-01. The editorial contribution is not conflated with the medieval author's life dates. Wikimedia Commons marks the exact 672-page Arabic scan Public Domain Mark 1.0 and free of known restrictions."
  })]
 ]);
 const THAI_SCANS = new Map([
@@ -1044,20 +1063,30 @@ export function assertApprovedTestValidationSource(source) {
     return true;
   }
   if (source.sourceType === "commons-arabic-public-domain-scan") {
-    const approved = ARABIC_SCANS.get(id);
-    if (!approved || source.languageBase !== "ar" || source.languageName !== "Arabic" || source.iso6393 !== "ara" || source.locale !== "ar" ||
-        source.title !== approved.title || source.titleLatin !== approved.titleLatin || source.author !== approved.author || source.authorNative !== approved.authorNative ||
-        source.authorBirthYear !== approved.authorBirthYear || source.authorDeathYear !== approved.authorDeathYear || source.publicationYear !== approved.publicationYear ||
-        source.publicationPlace !== approved.publicationPlace || source.publicDomainFrom !== approved.publicDomainFrom ||
-        source.workLicense !== approved.workLicense || source.rightsJurisdiction !== approved.rightsJurisdiction || source.publicDomainVerified !== true ||
-        source.publicDomainProofBasis !== approved.publicDomainProofBasis || source.sourceUrl !== approved.sourceUrl ||
-        source.rightsProofUrl !== approved.rightsProofUrl || source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
-        source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== approved.expectedPageCount ||
-        source.maxBytes !== approved.maxBytes || source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to ||
-        source.ocrLanguage !== approved.ocrLanguage || source.ocrDpi !== approved.ocrDpi ||
-        source.sourceVariety !== approved.sourceVariety || source.sourceScope !== approved.sourceScope) {
-      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Arabic scan differs from the exact Commons/Wikidata record, Lebanon Article 49 term, PDF page range or source-variety scope.");
-    }
+    const approved=ARABIC_SCANS.get(id);
+    const shared=approved&&source.languageBase==="ar"&&source.languageName==="Arabic"&&source.iso6393==="ara"&&source.locale==="ar"&&
+      source.title===approved.title&&source.titleLatin===approved.titleLatin&&(source.titleNative??null)===(approved.titleNative??null)&&
+      source.author===approved.author&&source.authorNative===approved.authorNative&&(source.authorProofIdentity??null)===(approved.authorProofIdentity??null)&&
+      source.authorBirthYear===approved.authorBirthYear&&source.authorDeathYear===approved.authorDeathYear&&source.publicationYear===approved.publicationYear&&
+      source.publicationPlace===approved.publicationPlace&&(source.publisher??null)===(approved.publisher??null)&&
+      source.publicDomainFrom===approved.publicDomainFrom&&source.workLicense===approved.workLicense&&source.rightsJurisdiction===approved.rightsJurisdiction&&
+      source.publicDomainVerified===true&&source.publicDomainProofBasis===approved.publicDomainProofBasis&&
+      source.sourceUrl===approved.sourceUrl&&source.rightsProofUrl===approved.rightsProofUrl&&source.authorProofUrl===approved.authorProofUrl&&
+      source.lawProofUrl===approved.lawProofUrl&&(source.editionProofUrl??null)===(approved.editionProofUrl??null)&&
+      (source.spainTransitionalLawProofUrl??null)===(approved.spainTransitionalLawProofUrl??null)&&
+      (source.creatorMetadataField??null)===(approved.creatorMetadataField??null)&&(source.creatorDeathYear??null)===(approved.creatorDeathYear??null)&&
+      JSON.stringify(source.additionalAuthorProofs??null)===JSON.stringify(approved.additionalAuthorProofs??null)&&
+      JSON.stringify(source.additionalRightsEvidence??null)===JSON.stringify(approved.additionalRightsEvidence??null)&&
+      source.expectedFileSha1===approved.expectedFileSha1&&source.expectedFileBytes===approved.expectedFileBytes&&
+      source.expectedPageCount===approved.expectedPageCount&&source.maxBytes===approved.maxBytes&&
+      source.pdfPageRange?.from===approved.pdfPageRange.from&&source.pdfPageRange?.to===approved.pdfPageRange.to&&
+      source.ocrLanguage===approved.ocrLanguage&&source.ocrDpi===approved.ocrDpi&&source.sourceVariety===approved.sourceVariety&&source.sourceScope===approved.sourceScope;
+    const lebanon=id==="commons-ar-qatf-alzuhur-1885"&&source.rightsJurisdiction==="Lebanon"&&source.expectedPageCount===728&&
+      source.pdfPageRange?.from===31&&source.pdfPageRange?.to===191&&source.maxBytes===26214400&&source.publicDomainFrom==="1940-01-01";
+    const spain=id==="commons-ar-bughyat-al-multamis-1884"&&source.rightsJurisdiction==="Spain"&&source.expectedPageCount===672&&
+      source.pdfPageRange?.from===1&&source.pdfPageRange?.to===672&&source.maxBytes===41943040&&source.publicDomainFrom==="2015-01-01"&&
+      source.additionalRightsEvidence?.jurisdiction==="Brazil"&&source.additionalRightsEvidence?.article===41&&source.additionalRightsEvidence?.publicDomainFrom==="2005-01-01";
+    if(!shared||(!lebanon&&!spain))rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Arabic scan differs from its individually pinned Commons, source-country, editor, Brazil, page or OCR metadata.");
     return true;
   }
   if (source.sourceType === "commons-vietnamese-public-domain-scan") {
