@@ -1975,9 +1975,11 @@ function runtime30DracorLicenseMatches(block,expectedText,expectedTarget) {
 /** Parse only the TEI body after verifying work identity, publication date and the two rights layers. */
 export function parseRuntime30DracorTeiDocument(source,xml,repositoryLicenseText) {
  assertApprovedTestValidationSource(source);
- if(typeof xml!=="string"||xml.length===0||typeof repositoryLicenseText!=="string"||
-    !repositoryLicenseText.includes("CC0 1.0 Universal Public Domain Dedication")) {
-  fail("Pinned DraCor TEI or the independent repository CC0 licence text is missing.","SOURCE_LICENSE_UNVERIFIED");
+ const hasCanonicalCc0LegalHeader=typeof repositoryLicenseText==="string"&&
+  /^Creative Commons Legal Code\\r?\\n\\r?\\nCC0 1\\.0 Universal\\r?\\n\\r?\\n/u.test(repositoryLicenseText)&&
+  /(?:^|\\r?\\n)\\r?\\nStatement of Purpose(?:\\r?\\n|$)/u.test(repositoryLicenseText);
+ if(typeof xml!=="string"||xml.length===0||!hasCanonicalCc0LegalHeader) {
+  fail("Pinned DraCor TEI or the canonical CC0 1.0 legal-code header is missing.","SOURCE_LICENSE_UNVERIFIED");
  }
  const textElement=/<text(?:\s[^>]*)?>/iu.exec(xml);
  if(!textElement)fail("Pinned Romanian DraCor TEI has no exact <text> element.","SOURCE_TEI_INVALID");
