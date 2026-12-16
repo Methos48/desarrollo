@@ -2485,7 +2485,7 @@ test("statistical source rejection does not erase the same source from neural or
   independentHoldoutSourceVersions:new Set()
  });
  assert.deepEqual(partition.statisticalSourceVersionIds,[versions[0]]);
- assert.deepEqual(partition.neuralSourceVersionIds,[versions[0],versions[1]]);
+ assert.deepEqual(partition.neuralSourceVersionIds,[versions[0],versions[1]].sort());
  assert.deepEqual(partition.specialistSourceVersionIds,[...versions].sort());
  assert.equal(partition.trainingSourceRows.length,3);
  assert.deepEqual(partition.sourceVersionIds,[...versions].sort());

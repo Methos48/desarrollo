@@ -1487,6 +1487,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   row.holdoutCodePoints=row.sampledCodePoints;
  }
  const retainTrainingSource=document=>!independentHoldoutSourceVersions.has(document.sourceId);
+ statisticalTrainingDocuments.splice(0,statisticalTrainingDocuments.length,...statisticalTrainingDocuments.filter(retainTrainingSource));
  neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retainTrainingSource));
  specialistTrainingDocuments.splice(0,specialistTrainingDocuments.length,...specialistTrainingDocuments.filter(retainTrainingSource));
  variantSpecialistTrainingDocuments.splice(0,variantSpecialistTrainingDocuments.length,...variantSpecialistTrainingDocuments.filter(retainTrainingSource));
