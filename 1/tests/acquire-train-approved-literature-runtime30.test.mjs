@@ -542,9 +542,9 @@ test("Indonesian WIPO Lex success still requires Article 58 and the author-death
  assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
 });
 
-test("one exact Indonesian Article 58 proof is shared by all three works without sharing their individual rights checks",async()=>{
+test("one exact Indonesian Article 58 proof is shared by all four works without sharing their individual rights checks",async()=>{
  const sources=registry.sources.filter(item=>item.sourceType==="commons-public-domain-scan");
- assert.equal(sources.length,3);
+ assert.equal(sources.length,4);
  assert.ok(sources.every(item=>item.lawProofUrl===sources[0].lawProofUrl));
  const calls=[],events=[];
  let extractionCount=0;
