@@ -817,6 +817,65 @@ export function createRuntime30TrainingSourceVersionId(source){
  return source.sourceId+"@"+sha256(JSON.stringify(identity)).slice(0,32);
 }
 
+export function buildRuntime30EngineSourcePartition({
+ sourceRows,
+ statisticalDocuments,
+ neuralDocuments,
+ specialistDocuments,
+ variantNeuralDocuments=[],
+ variantSpecialistDocuments=[],
+ independentHoldoutSourceVersions=new Set()
+}={}){
+ if(!Array.isArray(sourceRows)||!Array.isArray(statisticalDocuments)||
+    !Array.isArray(neuralDocuments)||!Array.isArray(specialistDocuments)||
+    !Array.isArray(variantNeuralDocuments)||!Array.isArray(variantSpecialistDocuments)||
+    !(independentHoldoutSourceVersions instanceof Set)){
+  fail("Engine-specific source partition requires source rows, document arrays and the independent holdout set.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+ }
+ const rowsByVersion=new Map();
+ for(const row of sourceRows){
+  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
+  if(rowsByVersion.has(sourceVersionId)){
+   fail("Source ledger contains a duplicate immutable source version.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+  }
+  rowsByVersion.set(sourceVersionId,row);
+ }
+ const collect=(documents,label)=>{
+  const versions=new Set();
+  for(const document of documents){
+   if(!document||typeof document.sourceId!=="string"||document.sourceId.length===0){
+    fail(label+" contains a missing source-version identity.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+   }
+   versions.add(document.sourceId);
+  }
+  return versions;
+ };
+ const statistical=collect(statisticalDocuments,"Statistical documents");
+ const neural=collect([...neuralDocuments,...variantNeuralDocuments],"Neural documents");
+ const specialist=collect([...specialistDocuments,...variantSpecialistDocuments],"Specialist documents");
+ const used=new Set([...statistical,...neural,...specialist]);
+ const heldoutLeaks=[...used].filter(sourceVersionId=>independentHoldoutSourceVersions.has(sourceVersionId));
+ if(heldoutLeaks.length>0){
+  fail("A complete-work holdout source entered one or more engine-specific training partitions.","INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE");
+ }
+ const missingSourceRows=[...used].filter(sourceVersionId=>!rowsByVersion.has(sourceVersionId));
+ if(missingSourceRows.length>0){
+  fail("An engine training source is missing its authorized source-ledger row.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+ }
+ const ordered=set=>Object.freeze([...set].sort());
+ const same=(left,right)=>left.size===right.size&&[...left].every(value=>right.has(value));
+ const trainingSourceRows=Object.freeze([...used].sort().map(sourceVersionId=>rowsByVersion.get(sourceVersionId)));
+ return Object.freeze({
+  trainingSourceRows,
+  sourceVersionIds:ordered(used),
+  statisticalSourceVersionIds:ordered(statistical),
+  neuralSourceVersionIds:ordered(neural),
+  specialistSourceVersionIds:ordered(specialist),
+  heldoutTrainingLeakCount:0,
+  engineTrainingSourceSetsIdentical:same(statistical,neural)&&same(neural,specialist),
+  engineTrainingSourceSetsIndependent:true
+ });
+}
 export function migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle){
  const unchanged=Object.freeze({bundle,migrated:false,remappedCount:0,status:"not-needed"});
  if(!bundle||bundle.schema!=="runtime30-private-checkpoint-bundle/1"||
