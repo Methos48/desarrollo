@@ -44,7 +44,7 @@ test("retraining remains an explicit opt-in and strict acceptance gates stay ena
   assert.match(workflow, /RUNTIME30_REQUIRE_NEW_LEARNING:\s*"true"/u);
 });
 
-test("automatic training is triggered only by canonical authorized source manifests", () => {
+test("automatic training is triggered by authorized manifests and selected engine pipeline changes", () => {
   const pushStart = workflow.indexOf("  push:\n");
   const dispatchStart = workflow.indexOf("  workflow_dispatch:\n", pushStart);
   assert.notEqual(pushStart, -1);
@@ -54,7 +54,15 @@ test("automatic training is triggered only by canonical authorized source manife
   assert.match(pushConfig, /branches:\s*\[main\]/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
-  assert.doesNotMatch(pushConfig, /1\/(?:src|scripts|tests)\//u);
+  assert.match(pushConfig, /1\/scripts\/train-approved-literature-runtime30\.mjs/u);
+  assert.match(pushConfig, /1\/scripts\/runtime30-statistical-adapter-selection\.mjs/u);
+  assert.match(pushConfig, /1\/scripts\/runtime30-neural-adapter-selection\.mjs/u);
+  assert.match(pushConfig, /1\/scripts\/runtime30-private-checkpoint-store\.mjs/u);
+  assert.match(pushConfig, /1\/src\/runtime30-neural-engine\.ts/u);
+  assert.match(pushConfig, /1\/src\/runtime30-language-specialist-engine\.ts/u);
+  assert.match(pushConfig, /1\/src\/runtime30-statistical-engine\.ts/u);
+  assert.match(pushConfig, /\.github\/workflows\/runtime30-authorized-training\.yml/u);
+  assert.doesNotMatch(pushConfig, /1\/tests\//u);
   assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
 
   const jobStart = workflow.indexOf("\njobs:\n");

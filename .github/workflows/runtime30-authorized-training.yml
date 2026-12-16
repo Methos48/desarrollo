@@ -17,6 +17,7 @@ on:
       - "1/scripts/runtime30-statistical-adapter-selection.mjs"
       - "1/scripts/runtime30-training-source-diversity.mjs"
       - "1/scripts/train-approved-literature-runtime30.mjs"
+      - "1/tests/runtime30-authorized-training-workflow.test.mjs"
       - "1/scripts/train-encrypted-approved-literature-runtime30.mjs"
       - "1/src/runtime30-engine-bundle.ts"
       - "1/src/runtime30-language-specialist-engine.ts"
