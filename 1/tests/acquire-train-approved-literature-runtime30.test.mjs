@@ -3016,6 +3016,40 @@ test("quarantines explicitly unproofread MCM work without aborting independent s
  }),{code:"SOURCE_QUALITY_REVIEW_REQUIRED"});
 });
 
+test("coverage-prioritized queue unwraps reviewed MCM metadata before quarantining",async()=>{
+ const sources=[
+  {sourceId:"mcm-add-ko-0734b2bc",languageBase:"ko",sourceType:"cc0-repository-file",textQuality:"mixed-hanja-hangul-source-review-required"},
+  {sourceId:"ko-approved-independent-work",languageBase:"ko",sourceType:"cc0-repository-file",textQuality:"reviewed"}
+ ];
+ const queue=createRuntime30CoveragePrioritizedAcquisitionQueue(sources);
+ const result=await mapSourcesWithConcurrency(queue,2,async item=>{
+  if(item.source.sourceId==="mcm-add-ko-0734b2bc"){
+   assert.equal(isRuntime30McmEditorialQualityBlocked(item.source.textQuality),true);
+   throw Object.assign(new Error("Editorial review is still required."),{code:"SOURCE_QUALITY_REVIEW_REQUIRED"});
+  }
+  return item.source.sourceId;
+ });
+ assert.deepEqual(result.results,[undefined,"ko-approved-independent-work"]);
+ assert.deepEqual(result.failures,[{
+  sourceId:"mcm-add-ko-0734b2bc",languageBase:"ko",errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"
+ }]);
+});
+
+test("coverage-prioritized queue applies the MaCoCu-specific source retry budget from the wrapped source",async()=>{
+ const source={sourceId:"macocu-prioritized-retry",languageBase:"uk",sourceType:"macocu-parallel-sentence-tsv"};
+ const queue=createRuntime30CoveragePrioritizedAcquisitionQueue([source]);
+ let attempts=0;
+ const result=await mapSourcesWithConcurrency(queue,1,async item=>{
+  assert.equal(item.source.sourceType,"macocu-parallel-sentence-tsv");
+  attempts++;
+  if(attempts<3)throw Object.assign(new Error("temporary MaCoCu rate limit"),{code:"SOURCE_HTTP_429"});
+  return item.source.sourceId;
+ },undefined,{maxSourceRetries:1,maxMacocuSourceRetries:2,retryDelayMs:0});
+ assert.equal(attempts,3);
+ assert.deepEqual(result.results,[source.sourceId]);
+ assert.deepEqual(result.failures,[]);
+});
+
 test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
  const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
  let attempts=0;
