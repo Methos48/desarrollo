@@ -2,16 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../scripts/audit-runtime30-authorized-registry.mjs";
+import { assertApprovedTestValidationSource } from "../scripts/external-corpus-policy.mjs";
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 266 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 267 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 266);
+  assert.equal(report.sourceCount, 267);
+  assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 5);
   assert.equal(report.perLanguage.it, 6);
@@ -73,8 +75,15 @@ test("the closed owner allowlist has exactly 266 item-level authorized sources a
     "commons-thai-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
-    "cc0-bengali-rabichaya-work": 39
+    "cc0-bengali-rabichaya-work": 39,
+    "korean-expired-work-plaintext": 1
   });
+  const korean=registry.sources.find(source=>source.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+  assert.ok(korean);
+  assert.equal(korean.sourceType,"korean-expired-work-plaintext");
+  assert.equal(korean.expectedFileBytes,25250);
+  assert.equal(korean.expectedFileSha256,"b2263f2ada96cd4d45f557ac1c58190e692f39f996b9f7e14f77fbf6dff5fb45");
+  assert.equal(assertApprovedTestValidationSource(korean),true);
   const thai=registry.sources.find(source=>source.sourceId==="commons-th-private-international-law-1936");
   assert.ok(thai);
   assert.equal(thai.workLicense,"Public domain in Thailand");
@@ -384,7 +393,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("266-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("267-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

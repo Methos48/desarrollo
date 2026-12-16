@@ -8,6 +8,7 @@ import {promisify} from "node:util";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {LANGUAGE_CATALOG,processLanguageDocument} from "../dist/index.js";
 import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./external-corpus-policy.mjs";
+import {resolveRuntime30ContentDispositionFilename} from "./runtime30-content-disposition-filename.mjs";
 import {acquireRuntime30MaCoCuParallelCorpus,verifyRuntime30MaCoCuRightsProof} from "./runtime30-macocu-ingest.mjs";
 import {auditRuntime30AuthorizedRegistry,RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "./audit-runtime30-authorized-registry.mjs";
 
@@ -1257,6 +1258,12 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
   }
   safeUrl(response.url||requestUrl);
   if(new URL(response.url||requestUrl).href!==new URL(requestUrl).href)fail(label+" final response URL differs from the validated redirect chain.","SOURCE_REDIRECT_INVALID");
+  if(typeof deps.validateResponse==="function"){
+   const accepted=await deps.validateResponse(Object.freeze({
+    status:response.status,url:response.url||requestUrl,headers:response.headers
+   }));
+   if(accepted!==true)fail(label+" response metadata was not explicitly accepted.","SOURCE_RESPONSE_VALIDATION_FAILED");
+  }
   let bytes;
   try{bytes=new Uint8Array(await response.arrayBuffer());}
   catch(error){
@@ -3047,7 +3054,131 @@ async function acquireVietnamese(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+
+/** Verify exact KCC work metadata, author dates and the two territorial term rules. */
+export function verifyRuntime30KoreanRightsEvidence(source,metadataHtml,authorHtml,ltiAuthorHtml,koreanLawText,brazilLawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="korean-expired-work-plaintext"||
+    [metadataHtml,authorHtml,ltiAuthorHtml,koreanLawText,brazilLawText].some(value=>typeof value!=="string")){
+  fail("Korean expired-work rights verification requires the exact KCC work/author records, LTI identity and Korean/Brazilian statutes.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const metadata=htmlText(metadataHtml),author=htmlText(authorHtml),ltiAuthor=htmlText(ltiAuthorHtml);
+ const koreanLaw=htmlText(koreanLawText),brazilLaw=htmlText(brazilLawText);
+ const workRecord=metadata.includes("9002094")&&metadata.includes(source.title)&&
+  (metadata.includes("만료 저작물")||metadata.includes("자유이용 만료"));
+ const authorRecord=author.includes(source.author)&& /1900[.\s년/-]+0?8[.\s월/-]+0?9/u.test(author)&&
+  /1943[.\s년/-]+0?4[.\s월/-]+25/u.test(author);
+ const independentAuthorRecord=ltiAuthor.includes("Hyun Jin-geon")&&/1900/u.test(ltiAuthor)&&/1943/u.test(ltiAuthor);
+ const koreanArticle39=/Article\s+39/iu.test(koreanLaw)&&
+  /lifetime of an author/iu.test(koreanLaw)&&
+  /70 years after the death of the author/iu.test(koreanLaw);
+ const koreanArticle44=/Article\s+44/iu.test(koreanLaw)&&
+  /commence from the next year of the death of the author/iu.test(koreanLaw);
+ const brazilArticle41=/Art\.\s*41/iu.test(brazilLaw)&&
+  /setenta anos/iu.test(brazilLaw)&&
+  /1º de janeiro do ano subseq[uü]ente ao de seu falecimento/iu.test(brazilLaw);
+ const expiryYear=source.authorDeathYear+70;
+ const termExpiryDate=expiryYear+"-12-31";
+ const publicDomainFrom=(expiryYear+1)+"-01-01";
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!workRecord||!authorRecord||!independentAuthorRecord||!koreanArticle39||!koreanArticle44||!brazilArticle41||
+    source.authorBirthDate!=="1900-08-09"||source.authorDeathDate!=="1943-04-25"||
+    source.expectedTermExpiryDate!==termExpiryDate||source.publicDomainFrom!==publicDomainFrom||
+    !Number.isSafeInteger(expiryYear)||expiryYear>=currentYear){
+  fail("Korean source failed exact KCC work/author identity, independent LTI identity, Korean Articles 39/44 or Brazilian Article 41 verification.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({
+  jurisdiction:"South Korea and Brazil",
+  rightsBasis:"south-korea-copyright-act-articles-39-and-44-life-plus-70; brazil-law-9610-article-41-life-plus-70-from-january-1",
+  authorBirthDate:source.authorBirthDate,authorDeathDate:source.authorDeathDate,
+  termExpiryDate,publicDomainFrom,kccWorkId:source.kccWorkId,
+  verifiedProofs:Object.freeze({kccWork:true,kccAuthor:true,ltiAuthor:true,koreanArticle39:true,koreanArticle44:true,brazilArticle41:true})
+ });
+}
+
+/** Verify the exact transient UTF-8 text payload against binary and script-count pins. */
+export function verifyRuntime30KoreanPlaintext(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length!==source.expectedFileBytes||bytes.length>source.maxBytes){
+  fail("Korean KCC attachment byte length is outside its exact pinned bounds.","SOURCE_SIZE_INVALID");
+ }
+ const digest=hash(bytes);
+ if(digest!==source.expectedFileSha256)fail("Korean KCC attachment SHA-256 differs from the preflight pin.","SOURCE_HASH_MISMATCH");
+ let text;
+ try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes).replace(/^\uFEFF/u,"");}
+ catch{fail("Korean KCC attachment is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+ let codePoints=0,hangulCodePoints=0,hanjaCodePoints=0,lettersAndNumbers=0;
+ for(const character of text){
+  codePoints++;
+  if(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/u.test(character))hangulCodePoints++;
+  if(/[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/u.test(character))hanjaCodePoints++;
+  if(/[\p{L}\p{N}]/u.test(character))lettersAndNumbers++;
+ }
+ if(!text.includes(source.title)||!text.includes(source.author)||text.includes("\uFFFD")||
+    codePoints!==source.expectedCodePoints||hangulCodePoints!==source.expectedHangulCodePoints||
+    hanjaCodePoints!==source.expectedHanjaCodePoints||codePoints<4000||lettersAndNumbers===0||
+    hangulCodePoints/lettersAndNumbers<0.98){
+  fail("Korean KCC text content, UTF-8 encoding or Hangul-dominant Unicode quality differs from the preflight pins.","SOURCE_LANGUAGE_MISMATCH");
+ }
+ return Object.freeze({
+  text,codePoints,hangulCodePoints,hanjaCodePoints,lettersAndNumbers,
+  hangulShareOfLettersAndNumbers:Number((hangulCodePoints/lettersAndNumbers).toFixed(6)),
+  rawSha256:digest,textSha256:hash(new TextEncoder().encode(text)),rawBytes:bytes.length
+ });
+}
+
+async function acquireKoreanExpiredWork(source,deps){
+ assertApprovedTestValidationSource(source);
+ const emit=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress cannot change acceptance */}};
+ const [metadataPage,authorPage,ltiAuthorPage,koreanLawPage,brazilLawPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Korean Copyright Commission expired-work record",2_000_000,deps),
+  getText(source.authorProofUrl,"Korean Copyright Commission author identity",1_500_000,deps),
+  getText(source.secondaryAuthorProofUrl,"LTI Korea independent author identity",1_500_000,deps),
+  getText(source.lawProofUrl,"South Korea Copyright Act Articles 39 and 44",1_500_000,deps),
+  getText(source.brazilLawProofUrl,"Brazil Law No. 9.610/1998 Article 41",1_500_000,deps)
+ ]);
+ const rights=verifyRuntime30KoreanRightsEvidence(source,
+  metadataPage.text,authorPage.text,ltiAuthorPage.text,koreanLawPage.text,brazilLawPage.text);
+ emit({event:"korean-expired-work-rights-verified",jurisdiction:rights.jurisdiction,
+  publicDomainFrom:rights.publicDomainFrom,termExpiryDate:rights.termExpiryDate,
+  verifiedProofs:rights.verifiedProofs});
+ let contentDispositionFilename=null;
+ const bytes=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  ...deps,
+  validateResponse:({headers,status})=>{
+   contentDispositionFilename=resolveRuntime30ContentDispositionFilename(
+    headers?.get?.("content-disposition")??null);
+   if(status!==200||contentDispositionFilename!==source.expectedFileName){
+    fail("Korean official download did not return the exact Commission TXT attachment filename.","SOURCE_ATTACHMENT_IDENTITY_MISMATCH");
+   }
+   return true;
+  }
+ });
+ const verified=verifyRuntime30KoreanPlaintext(source,bytes);
+ emit({event:"korean-expired-work-bytes-verified",rawBytes:verified.rawBytes,
+  rawSha256:verified.rawSha256,codePoints:verified.codePoints,hangulCodePoints:verified.hangulCodePoints,
+  hanjaCodePoints:verified.hanjaCodePoints,contentDispositionFilename,textPersisted:false});
+ return Object.freeze({
+  text:verified.text,rawSha256:verified.rawSha256,textSha256:verified.textSha256,rawBytes:verified.rawBytes,
+  license:source.workLicense,sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+  sourceProofUrl:source.rightsProofUrl,authorProofUrl:source.authorProofUrl,
+  secondaryAuthorProofUrl:source.secondaryAuthorProofUrl,lawProofUrl:source.lawProofUrl,
+  brazilLawProofUrl:source.brazilLawProofUrl,
+  rightsProofSha256:hash(metadataPage.bytes),authorProofSha256:hash(authorPage.bytes),
+  secondaryAuthorProofSha256:hash(ltiAuthorPage.bytes),lawProofSha256:hash(koreanLawPage.bytes),
+  brazilLawProofSha256:hash(brazilLawPage.bytes),rightsJurisdiction:source.rightsJurisdiction,
+  publicDomainFrom:rights.publicDomainFrom,
+  additionalRightsEvidence:Object.freeze({
+   jurisdiction:"Brazil",law:"Law No. 9.610/1998",article:41,termYears:70,
+   termExpiryDate:rights.termExpiryDate,publicDomainFrom:rights.publicDomainFrom,
+   proofUrl:source.brazilLawProofUrl,proofSha256:hash(brazilLawPage.bytes)
+  }),
+  acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
+  contentDispositionFilename,textPersisted:false
+ });
+}
+
 async function acquire(source,proof,deps){
+ if(source.sourceType==="korean-expired-work-plaintext")return acquireKoreanExpiredWork(source,deps);
  if(source.sourceType==="cc0-bengali-rabichaya-work")return acquireRuntime30RabiChayaWork(source,proof.rabiChaya,deps);
  if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
  if(source.sourceType==="cc0-repository-file")return acquireCc0(source,proof,deps);

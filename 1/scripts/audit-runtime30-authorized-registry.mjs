@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID } from "./external-corpus-policy.mjs";
+import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID, RUNTIME30_KCC_KOREAN_EXPIRED_WORK } from "./external-corpus-policy.mjs";
 
 export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-266" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-267" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 266 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-266" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "e1540d65697318efe29e3990fda2378b09b3d29c" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 267 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-267" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "51f2e0cb2647f0239ce9c5fdc68d2af0af20aa5f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 266 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 267 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 266 ||
-      AUTHORIZED_SOURCE_IDS.size !== 266 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 267 ||
+      AUTHORIZED_SOURCE_IDS.size !== 267 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -224,6 +224,10 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           !present(source.sourceScope)) {
         errors.push(label + " Urdu scan lacks its exact owner-approved public-domain, source, OCR or binary-integrity metadata.");
       }
+    } else if (source?.sourceType === RUNTIME30_KCC_KOREAN_EXPIRED_WORK.sourceType) {
+      if (Object.entries(RUNTIME30_KCC_KOREAN_EXPIRED_WORK).some(([key,value]) => source[key] !== value)) {
+        errors.push(label + " Korean KCC work/author records, Korean and Brazilian terms or pinned UTF-8 attachment metadata differ from the individually authorized item.");
+      }
     } else if (source?.sourceType === "commons-thai-public-domain-scan") {
       if (source.languageBase !== "th" || source.languageName !== "Thai" || source.iso6393 !== "tha" || source.locale !== "th" ||
           source.title !== "กฎหมายระหว่างประเทศแผนกคดีบุคคล" || source.titleEnglish !== "Private International Law" ||
@@ -369,7 +373,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 266-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 267-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

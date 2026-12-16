@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 263-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 267-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -8,6 +8,46 @@ export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
 // Never couple that frozen deny-policy ID to the newer literature-training permission.
 export const TATOEBA_REFERENCE_ONLY_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-05";
 export const LEGACY_REFERENCE_ONLY_POLICY_ID = "OWNER-COPYRIGHT-REFERENCE-ONLY-2026-12-03";
+
+export const RUNTIME30_KCC_KOREAN_EXPIRED_WORK = Object.freeze({
+  "sourceId": "kcc-ko-un-su-joeun-nal-1924",
+  "sourceType": "korean-expired-work-plaintext",
+  "languageBase": "ko",
+  "languageName": "Korean",
+  "iso6393": "kor",
+  "locale": "ko",
+  "title": "운수 좋은 날",
+  "author": "현진건",
+  "authorBirthYear": 1900,
+  "authorBirthDate": "1900-08-09",
+  "authorDeathYear": 1943,
+  "authorDeathDate": "1943-04-25",
+  "publicationYear": 1924,
+  "firstPublicationDate": "1924-06",
+  "kccWorkId": "9002094",
+  "workLicense": "Public domain in South Korea and Brazil",
+  "rightsJurisdiction": "South Korea and Brazil",
+  "publicDomainVerified": true,
+  "publicDomainFrom": "2014-01-01",
+  "expectedTermExpiryDate": "2013-12-31",
+  "publicDomainProofBasis": "South Korea Copyright Act Articles 39 and 44: economic rights subsist for the author's life and 70 years after death, with the term commencing on 1 January of the year following death. The Korea Copyright Commission author record 2118 records Hyun Jin-geon (현진건), born 1900-08-09 and died 1943-04-25. Brazil Law No. 9.610/1998 Article 41 separately measures 70 years from 1 January of the year following death; the term expires 2013-12-31. The later common territorial public-domain date is 2014-01-01. KCC expired-work record 9002094 identifies the exact June 1924 title and its text attachment.",
+  "sourceUrl": "https://gongu.copyright.or.kr/gongu/wrt/cmmn/wrtFileDownload.do?wrtSn=9002094&fileSn=4&wrtFileTy=01",
+  "rightsProofUrl": "https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200030&wrtSn=9002094",
+  "authorProofUrl": "https://gongu.copyright.or.kr/gongu/authr/authr/viewWrtrPage.do?authrSn=2118&menuNo=200186",
+  "secondaryAuthorProofUrl": "https://library.ltikorea.or.kr/writer/200096?currentLanguageCd=CO-LAN-ENG",
+  "lawProofUrl": "https://www.copyright.or.kr/eng/laws-and-treaties/copyright-law/chapter02/section04.do",
+  "brazilLawProofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+  "expectedFileName": "현진건-운수_좋은_날+B3356-개벽.txt",
+  "expectedFileBytes": 25250,
+  "expectedFileSha256": "b2263f2ada96cd4d45f557ac1c58190e692f39f996b9f7e14f77fbf6dff5fb45",
+  "expectedCodePoints": 10834,
+  "expectedHangulCodePoints": 7038,
+  "expectedHanjaCodePoints": 14,
+  "textEncoding": "utf-8",
+  "maxBytes": 1000000,
+  "sourceVariety": "Early twentieth-century Korean prose in the pre-standardized orthography of the June 1924 Kaebyeok publication; preserve the Hangul/Hanja mixture, original spacing and period-specific lexical forms without modernization.",
+  "sourceScope": "Only Korean Copyright Commission work record 9002094 and its exact fileSn=4 plain-text attachment 현진건-운수_좋은_날+B3356-개벽.txt. Verify exact KCC work and author records, LTI author identity, Korean Copyright Act Articles 39 and 44, Brazilian Law 9.610/1998 Article 41, exact Content-Disposition filename, 25,250-byte size and SHA-256 b2263f2ada96cd4d45f557ac1c58190e692f39f996b9f7e14f77fbf6dff5fb45. UTF-8 payload is transient; never persist, print, upload or commit raw text. Script counts are pinned quality gates; orthography remains historical and subject to editorial review."
+});
 
 const DENIED_LICENSES = new Set([
   "CC-BY-2.0","CC-BY-2.0-FR","CC-BY-3.0","CC-BY-4.0",
@@ -801,6 +841,12 @@ export function assertApprovedTestValidationSource(source) {
       source.sourceType === "librivox-indonesia-metadata") {
     rejectSource(id,"SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING",
       "LibriVox Indonesian transcripts remain quarantined until each transcript is mapped to an individually verified public-domain work, content-level privacy is audited, and holdouts are separated by work.");
+  }
+  if (source.sourceType === RUNTIME30_KCC_KOREAN_EXPIRED_WORK.sourceType) {
+    if (Object.entries(RUNTIME30_KCC_KOREAN_EXPIRED_WORK).some(([key,value]) => source[key] !== value)) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Korean KCC source differs from its exact work/author records, dual-jurisdiction term, attachment identity, SHA-256, byte size or Unicode pins.");
+    }
+    return true;
   }
   if (source.sourceType === "cc0-repository-file" && source.sourceRepo === DRACOR_REPOSITORY) {
     const approved = DRACOR_WORKS.get(id);

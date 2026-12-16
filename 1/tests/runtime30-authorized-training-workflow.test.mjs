@@ -124,7 +124,7 @@ test("Korean source preflight verifies exact attachment identity and uploads onl
   assert.match(koreanProbeWorkflow, /uses: actions\/upload-artifact@v4/u);
   assert.match(koreanProbeWorkflow, /path: \$\{\{ runner\.temp \}\}\/runtime30-ko-source-preflight\.json/u);
   assert.match(koreanProbeWorkflow, /retention-days: 7/u);
-  assert.match(koreanProbeScript, /resolveKoreanPreflightDispositionFilename/u);
+  assert.match(koreanProbeScript, /resolveRuntime30ContentDispositionFilename/u);
   assert.ok(koreanDispositionHelper.includes("filename\\*"), "RFC 5987 filename* must be recognized");
   assert.ok(koreanDispositionHelper.includes("filename\\s*"), "quoted/plain filename parameters must be recognized");
   assert.ok(koreanDispositionHelper.includes("decodeURIComponent(payload)"), "percent-encoded Unicode filenames must be decoded");

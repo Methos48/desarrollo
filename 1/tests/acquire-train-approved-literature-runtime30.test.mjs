@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
+import {resolveRuntime30ContentDispositionFilename} from "../scripts/runtime30-content-disposition-filename.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
@@ -233,6 +234,76 @@ test("Thai PDF validation enforces the PDF header and 12 MiB size ceiling",()=>{
  const invalid=new Uint8Array(1024);
  invalid.set(new TextEncoder().encode("NOTPDF"));
  assert.throws(()=>verifyRuntime30ThaiPdfHeader(source,invalid),{code:"SOURCE_SCAN_INVALID"});
+});
+
+test("Korean KCC expired-work rights require exact work/author records and Korean/Brazilian statutory terms",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+ const metadata="한국저작권위원회 record 9002094 운수 좋은 날 1924.6 만료 저작물";
+ const author="저작자 상세정보 현진건 1900년 8월 9일 출생 1943년 4월 25일 사망";
+ const lti="Hyun Jin-geon (1900 – 1943) Birth 1900 Death 1943";
+ const koreanLaw="Copyright Act Article 39: during the lifetime of an author and for 70 years after the death of the author. Article 44: the term shall commence from the next year of the death of the author.";
+ const brazilLaw="Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.";
+ const proof=verifyRuntime30KoreanRightsEvidence(source,metadata,author,lti,koreanLaw,brazilLaw,{currentYear:2026});
+ assert.equal(proof.jurisdiction,"South Korea and Brazil");
+ assert.equal(proof.termExpiryDate,"2013-12-31");
+ assert.equal(proof.publicDomainFrom,"2014-01-01");
+ assert.throws(()=>verifyRuntime30KoreanRightsEvidence(source,metadata,author,lti,koreanLaw.replace("Article 39","Article 38"),brazilLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30KoreanRightsEvidence(source,metadata,author,lti,koreanLaw,brazilLaw.replace("Art. 41","Art. 40"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30KoreanRightsEvidence(source,metadata.replace("만료 저작물","일반 저작물"),author,lti,koreanLaw,brazilLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Korean KCC plaintext validator pins SHA-256, UTF-8, title, author, size and Hangul/Hanja counts",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+ const prefix=source.title+" "+source.author+" ";
+ const sample=prefix+"가".repeat(source.expectedCodePoints-Array.from(prefix).length);
+ const bytes=new TextEncoder().encode(sample);
+ const hangul=Array.from(sample).filter(character=>/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/u.test(character)).length;
+ const fixture={...source,expectedFileBytes:bytes.length,expectedFileSha256:createHash("sha256").update(bytes).digest("hex"),
+  expectedHangulCodePoints:hangul,expectedHanjaCodePoints:0};
+ const verified=verifyRuntime30KoreanPlaintext(fixture,bytes);
+ assert.equal(verified.codePoints,source.expectedCodePoints);
+ assert.equal(verified.hangulCodePoints,hangul);
+ assert.equal(verified.hanjaCodePoints,0);
+ assert.equal(verified.textSha256,createHash("sha256").update(new TextEncoder().encode(sample)).digest("hex"));
+ assert.throws(()=>verifyRuntime30KoreanPlaintext({...fixture,expectedFileSha256:"0".repeat(64)},bytes),{code:"SOURCE_HASH_MISMATCH"});
+ assert.throws(()=>verifyRuntime30KoreanPlaintext({...fixture,expectedFileBytes:bytes.length+1},bytes),{code:"SOURCE_SIZE_INVALID"});
+ const invalid=new Uint8Array([0xff,0xfe,0xfd]);
+ assert.throws(()=>verifyRuntime30KoreanPlaintext({...fixture,expectedFileBytes:invalid.length,
+  expectedFileSha256:createHash("sha256").update(invalid).digest("hex")},invalid),{code:"SOURCE_ENCODING_INVALID"});
+});
+
+test("Korean KCC safe downloader checks exact Content-Disposition before reading attachment bytes",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+ const bytes=new TextEncoder().encode("preflight-only test bytes");
+ const body=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ const mojibake="attachment; filename=\\"íì§ê±´-ì´ì_ì¢ì_ë +B3356-ê°ë²½.txt\\"";
+ let readBody=false,validated=0;
+ const result=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:name=>name==="content-disposition"?mojibake:null},
+   arrayBuffer:async()=>{readBody=true;return body;}}),
+  validateResponse:({headers,status})=>{
+   validated++;
+   assert.equal(status,200);
+   assert.equal(resolveRuntime30ContentDispositionFilename(headers.get("content-disposition")),source.expectedFileName);
+   return true;
+  }
+ });
+ assert.equal(validated,1);
+ assert.equal(readBody,true);
+ assert.deepEqual([...result],[...bytes]);
+ let rejectedRead=false;
+ await assert.rejects(()=>getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:name=>name==="content-disposition"?"attachment; filename=wrong.txt":null},
+   arrayBuffer:async()=>{rejectedRead=true;return body;}}),
+  validateResponse:({headers})=>{
+   const filename=resolveRuntime30ContentDispositionFilename(headers.get("content-disposition"));
+   if(filename!==source.expectedFileName)throw Object.assign(new Error("wrong attachment"),{code:"SOURCE_ATTACHMENT_IDENTITY_MISMATCH"});
+   return true;
+  }
+ }),{code:"SOURCE_ATTACHMENT_IDENTITY_MISMATCH"});
+ assert.equal(rejectedRead,false);
 });
 
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
@@ -2478,6 +2549,13 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
+ assert.equal(registry.sources.filter(source=>source.languageBase==="ko").length,6);
+ const korean=registry.sources.find(source=>source.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+ assert.ok(korean);
+ assert.equal(assertApprovedTestValidationSource(korean),true);
+ assert.equal(korean.expectedFileBytes,25250);
+ assert.equal(korean.expectedFileSha256,"b2263f2ada96cd4d45f557ac1c58190e692f39f996b9f7e14f77fbf6dff5fb45");
+ assert.throws(()=>assertApprovedTestValidationSource({...korean,expectedFileSha256:"0".repeat(64)}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.equal(registry.sources.filter(source=>source.languageBase==="vi").length,5);
  const vietnamese=registry.sources.find(source=>source.sourceId==="commons-vi-co-nhan-dam-luan-1929");
  assert.ok(vietnamese);
@@ -2516,7 +2594,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"korean-expired-work-plaintext":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,53);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
