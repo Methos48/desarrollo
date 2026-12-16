@@ -158,6 +158,17 @@ test("the three Czech Project Gutenberg additions have item-level U.S. and Brazi
  assert.throws(()=>assertApprovedTestValidationSource({...multi,authorDeathYears:[{author:"Jan Stastný",deathYear:1913}]}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
+test("Persian Gutenberg training authorization pins the exact translator and public-domain grant",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-fa-five-selected-short-stories-46740");
+ assert.ok(source);
+ assert.equal(source.translator,"Siaavash M. Malekei");
+ assert.equal(source.translatorGrantStatement,"Granted to the public domain by the translator, Siaavash M. Malekei.");
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ assert.throws(()=>assertApprovedTestValidationSource({...source,translator:"Different translator"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,translatorGrantStatement:"Different grant"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
 test("the closed training registry contains only the exact owner-authorized sources", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
   const expected = ["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
@@ -177,7 +188,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 107);
-  assert.equal(types["project-gutenberg"], 50);
+  assert.equal(types["project-gutenberg"], 51);
   assert.equal(types["commons-public-domain-scan"], 3);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);

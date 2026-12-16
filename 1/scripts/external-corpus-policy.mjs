@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 254-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 255-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -201,6 +201,15 @@ const COMMON_VOICE_LOCALE_LANGUAGE = new Map([
   ["ta","ta"]
 ]);
 const GUTENBERG = new Map([
+  ["project-gutenberg-fa-five-selected-short-stories-46740", {
+    ebookId:46740,title:"Five Selected Short Stories",author:"D. H. Lawrence",
+    expectedLanguage:"Farsi",authorDeathYear:1930,
+    translator:"Siaavash M. Malekei",
+    translatorGrantStatement:"Granted to the public domain by the translator, Siaavash M. Malekei.",
+    releaseDate:"2014-08-31",lastUpdateDate:"2020-06-25",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2001-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/46740/pg46740.txt"
+  }],
   ["project-gutenberg-fr-voyage-centre-terre-4791", {
     ebookId:4791,title:"Voyage au Centre de la Terre",author:"Jules Verne",
     expectedLanguage:"French",authorDeathYear:1905,
@@ -777,6 +786,8 @@ export function assertApprovedTestValidationSource(source) {
         source.workLicense !== "Public domain in the USA" ||
         source.rightsJurisdiction !== "United States" ||
         source.sourceUrl !== expectedUrl ||
+        (source.translator ?? null) !== (approved.translator ?? null) ||
+        (source.translatorGrantStatement ?? null) !== (approved.translatorGrantStatement ?? null) ||
         source.rightsProofUrl !== "https://www.gutenberg.org/ebooks/" + approved.ebookId ||
         (approved.releaseDate !== undefined && source.releaseDate !== approved.releaseDate) ||
         (approved.lastUpdateDate !== undefined && source.lastUpdateDate !== approved.lastUpdateDate) ||
