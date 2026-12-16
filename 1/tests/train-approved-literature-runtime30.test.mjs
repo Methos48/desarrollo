@@ -1628,8 +1628,7 @@ test("quarantines only MCM works with an explicit editorial review marker",()=>{
    "editorial quarantine cannot mask a malformed or integrity-failed source");
  }
  const nonMcm=registry.sources.find(source=>
-  source.sourceType==="cc0-repository-file"&&
-  source.sourceRepo!=="tideswellgroup/multilingual-classics-markdown"
+  source.sourceType==="common-voice-sentence-collector"
  );
  assert.ok(nonMcm);
  assert.equal(isApprovedTransientSourceFailure({
