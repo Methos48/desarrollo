@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
@@ -104,21 +104,47 @@ test("Hindi PDF acquisition requires the exact pinned SHA-1 and byte count",()=>
  assert.throws(()=>verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
 });
 
-test("quarantines Hindi and Urdu Commons scan OCR timeouts without aborting independent sources",async()=>{
+test("quarantines Hindi, Urdu and Vietnamese Commons scan OCR failures without aborting independent sources",async()=>{
  const sources=[
   {sourceId:"hindi-scan-slow",languageBase:"hi",sourceType:"commons-hindi-public-domain-scan"},
   {sourceId:"urdu-scan-slow",languageBase:"ur",sourceType:"commons-urdu-public-domain-scan"},
+  {sourceId:"vietnamese-scan-slow",languageBase:"vi",sourceType:"commons-vietnamese-public-domain-scan"},
   {sourceId:"en-text",languageBase:"en",sourceType:"cc0-repository-file"},
   {sourceId:"hindi-cv",languageBase:"hi",sourceType:"common-voice-sentence-collector"}
  ];
  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-  if(source.sourceId==="hindi-scan-slow"||source.sourceId==="urdu-scan-slow")throw Object.assign(new Error("Tesseract Indic OCR timeout"),{code:"SOURCE_OCR_TIMEOUT"});
+  if(source.sourceId==="hindi-scan-slow"||source.sourceId==="urdu-scan-slow"||source.sourceId==="vietnamese-scan-slow")throw Object.assign(new Error("Tesseract Indic OCR timeout"),{code:"SOURCE_OCR_TIMEOUT"});
   return source.sourceId;
  },undefined,{maxSourceRetries:0,retryDelayMs:0});
- assert.deepEqual(result.results,[undefined,undefined,"en-text","hindi-cv"]);
- assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"urdu-scan-slow",languageBase:"ur",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+ assert.deepEqual(result.results,[undefined,undefined,undefined,"en-text","hindi-cv"]);
+ assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"urdu-scan-slow",languageBase:"ur",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"vietnamese-scan-slow",languageBase:"vi",errorCode:"SOURCE_OCR_TIMEOUT"}]);
 });
 
+test("Vietnamese scan rights require the exact Commons identity, author death evidence and Article 27 life-plus-50 term",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-vi-co-nhan-dam-luan-1929");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights="File:Conhandamluan.pdf Cổ nhân đàm luận by Trần Trung Viên December 1929 National Library of Vietnam Public domain in Vietnam 2,868,273 byte b386e774482367f569540b43fc142a1f63d514a4 71 pages";
+ const author="Trần Trung Viên (?–1946), Cổ nhân đàm luận (1929).";
+ const law="Article 27. Term of copyright protection. A work not specified at Point a of this Clause shall be protected for the whole life of the author and for fifty years after his/her death. The term of protection shall expire at 24:00 hrs of December 31 of the year of expiration of copyright protection term.";
+ const proof=verifyRuntime30VietnameseRightsEvidence(source,rights,author,law,{currentYear:2026});
+ assert.equal(proof.jurisdiction,"Vietnam");
+ assert.equal(proof.publicDomainFrom,"1997-01-01");
+ assert.equal(proof.rightsBasis,"vietnam-law-2005-article-27-amended-2009-life-plus-50");
+ assert.throws(()=>verifyRuntime30VietnameseRightsEvidence({...source,authorDeathYear:1947},rights,author,law,{currentYear:2026}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>verifyRuntime30VietnameseRightsEvidence(source,rights,author.replace("1946","1950"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30VietnameseRightsEvidence(source,rights,author,law.replace("fifty years","seventy years"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Vietnamese PDF acquisition requires the exact pinned SHA-1 and byte count",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-vi-co-nhan-dam-luan-1929");
+ assert.ok(source);
+ const bytes=new TextEncoder().encode("%PDF-1.7 Vietnamese fixture");
+ const digest=createHash("sha1").update(bytes).digest("hex");
+ assert.equal(verifyRuntime30VietnamesePdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:digest},bytes),true);
+ assert.throws(()=>verifyRuntime30VietnamesePdfPins({...source,expectedFileBytes:bytes.length+1,expectedFileSha1:digest},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+ assert.throws(()=>verifyRuntime30VietnamesePdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+});
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
  const backing=new Uint8Array([99,1,2,3,88]),view=backing.subarray(1,4);
  const result=createRuntime30ParquetArrayBuffer(view);
@@ -2197,8 +2223,16 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(new Set(registry.sources.map(source=>source.sourceId)).size,registry.sources.length);
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
+ assert.equal(registry.sources.filter(source=>source.languageBase==="vi").length,5);
+ const vietnamese=registry.sources.find(source=>source.sourceId==="commons-vi-co-nhan-dam-luan-1929");
+ assert.ok(vietnamese);
+ assert.equal(assertApprovedTestValidationSource(vietnamese),true);
+ assert.deepEqual(vietnamese.pdfPageRange,{from:6,to:69});
+ assert.equal(vietnamese.expectedFileSha1,"b386e774482367f569540b43fc142a1f63d514a4");
+ assert.equal(vietnamese.expectedFileBytes,2868273);
+ assert.equal(vietnamese.sourceVariety.includes("Historical Vietnamese"),true);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"commons-vietnamese-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,51);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
