@@ -1104,7 +1104,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.neuralTrainingBudgetByLanguage.ja>report.neuralTrainingBudgetByLanguage.en);
  assert.ok(report.neuralTrainingBudgetByLanguage.th>report.neuralTrainingBudgetByLanguage.en);
  assert.ok(report.neuralTrainingBudgetByLanguage.zh>report.neuralTrainingBudgetByLanguage.en);
- assert.ok(report.neuralTrainingBudgetByLanguage.ko>report.neuralTrainingBudgetByLanguage.en);
+ assert.ok(report.neuralTrainingBudgetByLanguage.tr>report.neuralTrainingBudgetByLanguage.en);
+ assert.equal(report.neuralTrainingBudgetByLanguage.ko,report.neuralTrainingBudgetByLanguage.en);
  assert.ok(report.sourceLocaleDeclaredLabels.Danish>0);
  assert.ok(report.sourceLocaleDeclaredLabels.Dutch>0);
  assert.equal(report.sourceLocaleCoverage.Danish,undefined);
