@@ -41,7 +41,7 @@ function createRabiChayaRowsFixture(){
   const count=work.unitType==="chapter"?(novelCounts[work.title]??0):1;
   assert.ok(count>0,"fixture must include chapter/story record count for "+work.title);
   const iaIdentifier=work.unitType==="chapter"?"in.ernet.dli.2015.455797":"in.ernet.dli.2015.300327";
-  const sourcePdf=work.unitType==="chapter"?"Upanyas-Samagra.pdf":"Galpoguchcha.pdf";
+  const sourcePdf=work.unitType==="chapter"?"Upanyas-Samagra.pdf":"Galpoguccha.pdf";
   const workId=work.title.toLowerCase().replace(/[^a-z0-9]+/gu,"-").replace(/^-+|-+$/gu,"");
   for(let unitIndex=1;unitIndex<=count;unitIndex++){
    const text=("বাংলা😀বাক্য—").repeat(28);
@@ -140,6 +140,11 @@ test("RabiChaya rights proof requires the pinned card, CC0 collection, Tagore li
 test("RabiChaya isolates a pre-1929 Bengali work and filters record/page OCR quality without leaking another work",()=>{
  const source=registry.sources.find(item=>item.sourceId==="rabi-chaya-bn-gora");
  const rows=createRabiChayaRowsFixture();
+ const storyRecord=rows.find(row=>row.unit_type==="story");
+ assert.ok(storyRecord,"fixture must include a RabiChaya short-story record");
+ assert.equal(storyRecord.ia_identifier,"in.ernet.dli.2015.300327");
+ assert.equal(storyRecord.source_pdf,"Galpoguccha.pdf");
+ assert.match(storyRecord.source_url,/^https:\/\/archive\.org\/download\/in\.ernet\.dli\.2015\.300327\//u);
  const result=buildRuntime30RabiChayaWorkText(source,rows);
  assert.equal(result.sourceWorkId,"gora");
  assert.equal(result.sourceRecordCount,58);
