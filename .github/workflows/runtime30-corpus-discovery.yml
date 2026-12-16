@@ -186,6 +186,9 @@ jobs:
       - name: Install project dependencies
         working-directory: 1
         run: npm install --no-audit --no-fund
+      - name: Build RUNTIME-30
+        working-directory: 1
+        run: npm run build
       - name: Discover regional CC0 metadata only
         working-directory: 1
         env:
