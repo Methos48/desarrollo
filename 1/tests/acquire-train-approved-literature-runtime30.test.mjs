@@ -573,7 +573,7 @@ test("one exact Indonesian Article 58 proof is shared by all four works without 
  assert.equal(extractionCount,1,"the verified statute PDF should be extracted once");
  assert.ok(results.every(result=>result.proofProvider==="indonesia-bpk-official-pdf"));
  assert.ok(events.some(event=>event.event==="indonesian-copyright-proof-fallback-verified"));
- assert.equal(events.filter(event=>event.event==="indonesian-copyright-proof-cache-reused").length,2);
+ assert.equal(events.filter(event=>event.event==="indonesian-copyright-proof-cache-reused").length,sources.length-1);
 });
 
 test("Indonesian PDF pin verification treats null metadata as absent but enforces every supplied pin",()=>{
