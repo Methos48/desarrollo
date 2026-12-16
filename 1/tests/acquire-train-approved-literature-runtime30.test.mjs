@@ -56,8 +56,8 @@ function createRabiChayaRowsFixture(){
     text,work_en:work.title,work_id:workId,unit_type:work.unitType,
     unit_index:unitIndex,first_published:work.year,
     ia_identifier:iaIdentifier,
-    source_url:"https://archive.org/download/"+iaIdentifier+"/"+sourcePdf,
-    source_pdf:sourcePdf,author_en:"Rabindranath Tagore",author_bn:"রবীন্দ্রনাথ ঠাকুর",
+    source_url:"https://archive.org/details/"+iaIdentifier,
+    source_pdf:".rawdata/Tagore/"+sourcePdf,author_en:"Rabindranath Tagore",author_bn:"রবীন্দ্রনাথ ঠাকুর",
     conf_mean:work.title==="Gora"&&unitIndex===1?60:85,
     conf_p10:75,low_conf_word_frac:0,pages
    });
@@ -143,8 +143,11 @@ test("RabiChaya isolates a pre-1929 Bengali work and filters record/page OCR qua
  const storyRecord=rows.find(row=>row.unit_type==="story");
  assert.ok(storyRecord,"fixture must include a RabiChaya short-story record");
  assert.equal(storyRecord.ia_identifier,"in.ernet.dli.2015.300327");
- assert.equal(storyRecord.source_pdf,"Galpoguccha.pdf");
- assert.match(storyRecord.source_url,/^https:\/\/archive\.org\/download\/in\.ernet\.dli\.2015\.300327\//u);
+ assert.equal(storyRecord.source_pdf,".rawdata/Tagore/Galpoguccha.pdf");
+ assert.equal(storyRecord.source_url,"https://archive.org/details/in.ernet.dli.2015.300327");
+ const novelRecord=rows.find(row=>row.work_en==="Gora");
+ assert.equal(novelRecord.source_pdf,".rawdata/Tagore/Upanyas-Samagra.pdf");
+ assert.equal(novelRecord.source_url,"https://archive.org/details/in.ernet.dli.2015.455797");
  const result=buildRuntime30RabiChayaWorkText(source,rows);
  assert.equal(result.sourceWorkId,"gora");
  assert.equal(result.sourceRecordCount,58);
@@ -162,6 +165,9 @@ test("RabiChaya isolates a pre-1929 Bengali work and filters record/page OCR qua
  const wrongProvenance=rows.map(row=>({...row}));
  wrongProvenance[0].ia_identifier="unverified-archive-item";
  assert.throws(()=>buildRuntime30RabiChayaWorkText(source,wrongProvenance),{code:"SOURCE_PROVENANCE_INVALID"});
+ const wrongPdf=rows.map(row=>({...row}));
+ wrongPdf[0].source_pdf=".rawdata/Tagore/Unverified.pdf";
+ assert.throws(()=>buildRuntime30RabiChayaWorkText(source,wrongPdf),{code:"SOURCE_PROVENANCE_INVALID"});
 });
 
 test("MCM editorial quality review markers quarantine acquisition without revoking rights authorization",async()=>{

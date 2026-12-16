@@ -1723,7 +1723,7 @@ function validateRuntime30RabiChayaRows(rows){
   }
   const expectedIa=row.unit_type==="chapter"?"in.ernet.dli.2015.455797":"in.ernet.dli.2015.300327";
   const expectedPdf=row.unit_type==="chapter"?"Upanyas-Samagra.pdf":"Galpoguccha.pdf";
-  if(row.ia_identifier!==expectedIa||row.source_pdf!==expectedPdf||
+  if(row.ia_identifier!==expectedIa||typeof row.source_pdf!=="string"||!row.source_pdf.includes(expectedPdf)||
      typeof row.source_url!=="string"||!/^https:\/\/(?:www\.)?archive\.org\//u.test(row.source_url)||
      !row.source_url.includes(expectedIa)){
    fail("RabiChaya work is not tied to its pinned Internet Archive scan family.","SOURCE_PROVENANCE_INVALID");
