@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 255-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 256-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
