@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 25);
+  assert.equal(registry.candidates.length, 26);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -242,4 +242,21 @@ test("NBdigital Nynorsk legal documents and tagged Bokmal remain weakly supervis
  assert.equal(tagged.packageLicense,"CC0-1.0");
  assert.match(tagged.status,/candidate-quarantined/u);
  assert.match(tagged.underlyingTextRights,/not human gold/u);
+});
+
+test("Deewan-e-muneer is an individually rights-verified Urdu scan, not unreviewed HPLT text",async()=>{
+ const {candidates}=await loadCandidates();
+ const item=candidates.find(candidate=>candidate.candidateId==="commons-ur-deewan-e-muneer-1847");
+ assert.ok(item);
+ assert.equal(item.projectLanguageBase,"ur");
+ assert.equal(item.publicationYear,1847);
+ assert.equal(item.authorDeathYear,1880);
+ assert.equal(item.publicDomainFromIndia,"1941-01-01");
+ assert.equal(item.publicDomainFromBrazil,"1951-01-01");
+ assert.equal(item.sha1,"616c4b92722a9e8a05c0aee4e2734432bedfbd86");
+ assert.equal(item.bytes,37595136);
+ assert.equal(item.pageCount,332);
+ assert.equal(item.status,"approved-for-controlled-acquisition-pending-download-and-ocr");
+ assert.match(item.underlyingTextRights,/Section 22/iu);
+ assert.match(item.underlyingTextRights,/Article 41/iu);
 });

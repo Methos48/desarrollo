@@ -324,6 +324,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "commons-ta-panchathanthiram-1898",
   "commons-ar-qatf-alzuhur-1885",
   "commons-id-manoesia-1930",
+  "commons-ur-deewan-e-muneer-1847",
   "commons-th-private-international-law-1936",
   "dracor-ro-carlanii-1849",
   "project-gutenberg-fa-five-selected-short-stories-46740",

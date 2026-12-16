@@ -3529,10 +3529,10 @@ test("NBdigital filename mappings cover only explicit ISO single-language codes"
  }
 });
 
-test("Urdu Commons scan requires the exact Public Domain Mark, author-death, Indian-law and PDF proofs",()=>{
+test("Urdu Commons scan verifies its exact binary pins, Public Domain Mark, author dates and Section 22 term",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-ur-asbab-e-baghawat-e-hind-1864");
  assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
- const rights=["Asbab-e-Baghawat-e-Hind.pdf","1 January 1864","4,653,472","7ddf4c20cef4620835023515d3014cb39c3a6fc3","65 pages","Public domain in its country of origin","author's life plus 70 years or fewer","free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const rights=["Asbab-e-Baghawat-e-Hind","1864","4,653,472","7ddf4c20cef4620835023515d3014cb39c3a6fc3","65 pages","Public domain in its country of origin","author's life plus 70 years or fewer","free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
  const author="Sir Syed Ahmad Khan was born on October 17, 1817. He died on March 27, 1898.";
  const law="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
  const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,law,{currentYear:2026});
@@ -3543,4 +3543,26 @@ test("Urdu Commons scan requires the exact Public Domain Mark, author-death, Ind
  assert.equal(verifyRuntime30UrduPdfPins({...source,expectedFileBytes:3,expectedFileSha1:sha},bytes),true);
  assert.throws(()=>verifyRuntime30UrduPdfPins({...source,expectedFileBytes:4,expectedFileSha1:sha},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
  assert.throws(()=>verifyRuntime30UrduPdfPins({...source,expectedFileBytes:3,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+});
+
+test("Deewan-e-muneer verifies the complete 1847 Urdu edition and dual India/Brazil public-domain terms",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-deewan-e-muneer-1847");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["Deewan-e-muneer","1847","37,595,136","616c4b92722a9e8a05c0aee4e2734432bedfbd86","332 pages","Public domain in its country of origin","author's life plus 100 years or fewer","free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const author="Muneer Shikohabadi / Syed Ismail Hussain was born in 1814 and died in 1880.";
+ const indiaLaw="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,indiaLaw,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"1941-01-01");
+ assert.equal(proof.verifiedSha1,"616c4b92722a9e8a05c0aee4e2734432bedfbd86");
+ assert.equal(proof.verifiedFileBytes,37595136);
+ const brazilLaw=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join(" ");
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.article,41);
+ assert.equal(brazil.latestAuthorDeathYear,1880);
+ assert.equal(brazil.publicDomainFrom,"1951-01-01");
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"1950-01-01"}},brazilLaw),{code:"SOURCE_NOT_ALLOWLISTED"});
 });

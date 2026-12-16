@@ -476,7 +476,7 @@ const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
 
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -2374,19 +2374,20 @@ export function verifyRuntime30UrduRightsEvidence(source,rightsText,authorText,l
  if(source?.sourceType!=="commons-urdu-public-domain-scan"||source?.languageBase!=="ur"||
     source?.rightsJurisdiction!=="India"||typeof rightsText!=="string"||
     typeof authorText!=="string"||typeof lawText!=="string"){
-  fail("Urdu rights verification requires the exact Commons scan and three proof documents.","SOURCE_LICENSE_UNVERIFIED");
+  fail("Urdu rights verification requires one individually pinned Commons scan and its author/statute proofs.","SOURCE_LICENSE_UNVERIFIED");
  }
  const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
- const fileIdentity=rights.includes(source.title)&&
-  /(?:1 January 1864|1864-01-01)/u.test(rights)&&
+ const fileIdentity=rights.includes(source.title)&&rights.includes(String(source.publicationYear))&&
   rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
-  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&rights.includes("65 pages");
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&
+  new RegExp(String(source.expectedPageCount)+"\\s+pages","iu").test(rights);
  const commonsPdm=/public domain in its country of origin/iu.test(rights)&&
-  /author.{0,2}s life plus 70 years or fewer/iu.test(rights)&&
+  /author.{0,2}s life plus \d+ years or fewer/iu.test(rights)&&
   /free of known restrictions under copyright law/iu.test(rights)&&
   /Creative Commons Public Domain Mark 1\.0/iu.test(rights);
- const authorEvidence=/Sir Syed (?:Ahmad|Ahmed) Khan/iu.test(author)&&/March 27, 1898/iu.test(author);
- const lawEvidence=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
+ const authorEvidence=authorIdentityMatches(author,source.author)&&
+  author.includes(String(source.authorBirthYear))&&author.includes(String(source.authorDeathYear));
+ const lawEvidence=/SECTION\s+22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&
   /beginning of the calendar year next following the year in which the author dies/iu.test(law);
  const termStart=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+61:NaN;
@@ -2394,12 +2395,13 @@ export function verifyRuntime30UrduRightsEvidence(source,rightsText,authorText,l
  const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
  if(!fileIdentity||!commonsPdm||!authorEvidence||!lawEvidence||
     source.publicationYear>source.authorDeathYear||publicDomainFrom!==source.publicDomainFrom||
-    !Number.isSafeInteger(termStart)||termStart>currentYear||source.publicDomainProofBasis!=="India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."){
-  fail("Urdu scan lacks exact 1864 title/file pins, Commons PDM, institutional 1898 death evidence or Indian Section 22 term.","SOURCE_LICENSE_UNVERIFIED");
+    !Number.isSafeInteger(termStart)||termStart>currentYear){
+  fail("Urdu scan lacks exact Commons title/hash/size/pages, author lifetime evidence, Public Domain Mark or India Section 22 term.","SOURCE_LICENSE_UNVERIFIED");
  }
  return Object.freeze({jurisdiction:"India",rightsBasis:"india-copyright-act-1957-section-22-life-plus-60-and-commons-public-domain-mark",
-  authorDeathYear:source.authorDeathYear,publicDomainFrom,firstPublicationYear:source.publicationYear,
-  verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
+  authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,publicDomainFrom,
+  firstPublicationYear:source.publicationYear,verifiedSha1:source.expectedFileSha1,
+  verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
 }
 export function verifyRuntime30UrduPdfPins(source,bytes){
  if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)
@@ -2492,16 +2494,21 @@ async function acquireHindi(source,deps){
 }
 async function acquireUrdu(source,deps){
  assertApprovedTestValidationSource(source);
- const reportProgress=detail=>{
-  try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}
-  catch{/* observers do not change acceptance */}
- };
- const [rightsPage,authorPage,lawPage]=await Promise.all([
+ const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* observers do not change acceptance */}};
+ const [rightsPage,authorPage,lawPage,brazilianLawPage]=await Promise.all([
   getText(source.rightsProofUrl,"Urdu Commons public-domain proof",2_000_000,deps),
   getText(source.authorProofUrl,"Urdu author identity proof",1_500_000,deps),
-  getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps)
+  getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps),
+  source.additionalRightsEvidence?getCachedBrazilianRightsProof(source,deps):Promise.resolve(null)
  ]);
- const rights=verifyRuntime30UrduRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ verifyRuntime30UrduRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ const brazilianRightsEvidence=brazilianLawPage
+  ?validateRuntime30BrazilianGutenbergRights(source,brazilianLawPage.text)
+  :null;
+ if(brazilianRightsEvidence){
+  reportProgress({event:"urdu-brazil-territorial-rights-verified",article:41,
+   jurisdiction:"Brazil",publicDomainFrom:brazilianRightsEvidence.publicDomainFrom});
+ }
  reportProgress({event:"urdu-scan-download-started",maximumBytes:source.maxBytes});
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
  reportProgress({event:"urdu-scan-download-completed",downloadedBytes:pdf.length});
@@ -2516,7 +2523,7 @@ async function acquireUrdu(source,deps){
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to){
-    fail("Urdu scan page count differs from its pinned 808-page PDF or OCR range.","SOURCE_SCAN_INCOMPLETE");
+    fail("Urdu scan page count differs from its pinned Commons PDF or OCR range.","SOURCE_SCAN_INCOMPLETE");
    }
    reportProgress({event:"urdu-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
    reportProgress({event:"urdu-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
@@ -2546,116 +2553,19 @@ async function acquireUrdu(source,deps){
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {
     text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in India",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    license:brazilianRightsEvidence?"Public domain in India and Brazil":"Public domain in India",
+    sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    ...(brazilianLawPage?{additionalRightsEvidence:{...source.additionalRightsEvidence,...brazilianRightsEvidence,
+      proofSha256:hash(brazilianLawPage.bytes),retrievedProofSourceUrl:brazilianLawPage.sourceUrl,
+      proofProvider:brazilianLawPage.proofProvider,proofFallbackReason:brazilianLawPage.proofFallbackReason??null}}:{}),
     acquiredAtUtc:new Date().toISOString(),
     ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
      pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,
      arabicScriptLetterCount:arabicScriptLetters.length,letterCount:letters.length,
-     unreviewed:true,qualityTier:"unreviewed-machine-ocr"}
+     sourceVariety:source.sourceVariety??null,unreviewed:true,qualityTier:"unreviewed-machine-ocr"}
    };
-  }finally{await rm(directory,{recursive:true,force:true});}
- });
-}
-
-/** Verify the Commons scan, posthumous author identity and both territorial copyright terms for Tamil. */
-export function verifyRuntime30TamilRightsEvidence(source,rightsText,authorText,indiaLawText,brazilLawText,options={}){
- assertApprovedTestValidationSource(source);
- if(source?.sourceType!=="commons-tamil-public-domain-scan"||source?.languageBase!=="ta"||source?.rightsJurisdiction!=="India and Brazil"||
-    typeof rightsText!=="string"||typeof authorText!=="string"||typeof indiaLawText!=="string"||typeof brazilLawText!=="string"){
-  fail("Tamil public-domain verification requires the exact Commons scan, author identity and Indian/Brazilian posthumous-work statutes.","SOURCE_LICENSE_UNVERIFIED");
- }
- const rights=htmlText(rightsText),author=htmlText(authorText),indiaLaw=htmlText(indiaLawText),brazilLaw=htmlText(brazilLawText);
- const fileIdentity=rights.includes(source.title)&&rights.includes(source.author)&&rights.includes(String(source.publicationYear))&&
-  rights.includes(String(source.firstPublicationYear))&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
-  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&/124 pages/iu.test(rights)&&
-  /public domain/iu.test(rights)&&/out_of_copyright/iu.test(rights)&&/public domain mark 1\.0/iu.test(rights);
- const authorIdentity=author.includes(source.author)&&author.includes(String(source.authorDeathYear))&&
-  author.includes("Tamil")&&/archive\.org\/details\/in\.ernet\.dli\.2015\.293207/iu.test(author);
- const indiaTerm=/SECTION\s+24/iu.test(indiaLaw)&&/posthumous/iu.test(indiaLaw)&&/sixty years/iu.test(indiaLaw)&&
-  /beginning of the calendar year next following/iu.test(indiaLaw)&&/first published/iu.test(indiaLaw);
- const brazilTerm=/ART\.\s*41/iu.test(brazilLaw)&&/setenta anos/iu.test(brazilLaw)&&
-  /falecimento/iu.test(brazilLaw)&&/obras póstumas/iu.test(brazilLaw);
- const indiaPublicDomainYear=Number.isSafeInteger(source.firstPublicationYear)?source.firstPublicationYear+61:NaN;
- const brazilPublicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+71:NaN;
- const commonPublicDomainYear=Math.max(indiaPublicDomainYear,brazilPublicDomainYear);
- const expectedPublicDomainFrom=Number.isSafeInteger(commonPublicDomainYear)?commonPublicDomainYear+"-01-01":null;
- const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
- if(!fileIdentity||!authorIdentity||!indiaTerm||!brazilTerm||source.publicationYear<source.firstPublicationYear||
-    source.publicationYear>currentYear||source.authorDeathYear>=source.firstPublicationYear||
-    !Number.isSafeInteger(commonPublicDomainYear)||commonPublicDomainYear>currentYear||expectedPublicDomainFrom!==source.publicDomainFrom||
-    source.publicDomainProofBasis!=="India Copyright Act 1957 Section 24: posthumous literary work term is sixty years from the beginning of the calendar year following first publication; the Commons/DLI record carries 1858 as the earliest catalogue citation while the scanned edition's title page bears 1898, so 1858 is used conservatively as the first-publication year; the Indian term expired on 31 December 1918 and the work has been public domain in India since 1919-01-01. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply a seventy-year post-death term to posthumous works; Thandavaraya Mudaliar died in 1850, so the term expired on 31 December 1920 and the work has been public domain in Brazil since 1921-01-01. The later common territorial date is 1921-01-01. Wikimedia Commons identifies this 1898 scan as public domain and carries the Public Domain Mark 1.0; Digital Library of India metadata states Out_of_copyright."){
-  fail("Tamil scan lacks the exact Commons file/rights metadata, author death evidence, India Section 24 posthumous term or Brazil Article 41 posthumous term.","SOURCE_LICENSE_UNVERIFIED");
- }
- return Object.freeze({jurisdiction:"India and Brazil",rightsBasis:"india-copyright-act-1957-section-24-posthumous-plus-brazil-law-9610-1998-article-41",
-  authorDeathYear:source.authorDeathYear,firstPublicationYear:source.firstPublicationYear,editionYear:source.publicationYear,
-  indiaPublicDomainFrom:indiaPublicDomainYear+"-01-01",brazilPublicDomainFrom:brazilPublicDomainYear+"-01-01",
-  publicDomainFrom:expectedPublicDomainFrom,verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
-}
-export function verifyRuntime30TamilPdfPins(source,bytes){
- if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)
-  fail("Tamil PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
- if(!Number.isSafeInteger(source.expectedFileBytes)||bytes.length!==source.expectedFileBytes||
-    typeof source.expectedFileSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1)||
-    createHash("sha1").update(bytes).digest("hex")!==source.expectedFileSha1.toLowerCase()){
-  fail("Tamil Commons PDF differs from its exact byte-size or SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
- }
- return true;
-}
-async function acquireTamil(source,deps){
- assertApprovedTestValidationSource(source);
- const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acquisition acceptance */}};
- const [rightsPage,authorPage,indiaLawPage,brazilLawPage]=await Promise.all([
-  getText(source.rightsProofUrl,"Tamil Commons public-domain proof",2_000_000,deps),
-  getText(source.authorProofUrl,"Tamil author identity proof",1_500_000,deps),
-  getText(source.lawProofUrl,"India Copyright Act Section 24",1_500_000,deps),
-  getText(source.brazilLawProofUrl,"Brazil Copyright Law Article 41",1_500_000,deps)
- ]);
- verifyRuntime30TamilRightsEvidence(source,rightsPage.text,authorPage.text,indiaLawPage.text,brazilLawPage.text);
- reportProgress({event:"tamil-scan-download-started",maximumBytes:source.maxBytes});
- const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
- reportProgress({event:"tamil-scan-download-completed",downloadedBytes:pdf.length});
- if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Tamil source is not a PDF.","SOURCE_SCAN_INVALID");
- verifyRuntime30TamilPdfPins(source,pdf);
- return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
-  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-ta-"));
-  try{
-   await chmod(directory,0o700);
-   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
-   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
-   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
-   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
-   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
-    fail("Tamil scan page count differs from its pinned 124-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
-   reportProgress({event:"tamil-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
-   reportProgress({event:"tamil-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
-   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
-   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
-   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)
-    fail("Tamil OCR rendering did not produce every pinned text page.","SOURCE_SCAN_INCOMPLETE");
-   reportProgress({event:"tamil-ocr-render-completed",renderedPages:images.length});
-   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
-    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
-    return page.stdout;
-   },{signal:deps.signal,pageFrom:source.pdfPageRange.from,
-    onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"tamil-ocr-page-started",pageNumber,completedPages,totalPages}),
-    onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"tamil-ocr-page-completed",pageNumber,completedPages,totalPages})
-   });
-   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
-   const codePoints=Array.from(text).length,letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
-   const tamilLetters=letters.filter(character=>/\p{Script=Tamil}/u.test(character));
-   if(codePoints<MIN||tamilLetters.length<MIN||letters.length===0||tamilLetters.length/letters.length<0.85||text.includes("\uFFFD"))
-    fail("Tamil OCR did not produce sufficient clean Tamil-script text.","SOURCE_LANGUAGE_MISMATCH");
-   reportProgress({event:"tamil-ocr-text-validated",codePoints,tamilLetterCount:tamilLetters.length,letterCount:letters.length});
-   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
-   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in India and Brazil",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
-    authorProofUrl:source.authorProofUrl,indiaLawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
-    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),indiaLawProofSha256:hash(indiaLawPage.bytes),brazilLawProofSha256:hash(brazilLawPage.bytes),
-    acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
-    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,
-     renderedPages:images.length,tamilLetterCount:tamilLetters.length,unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}};
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }

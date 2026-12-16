@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 262-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 263-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -557,6 +557,18 @@ const URDU_SCANS = new Map([
   lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",pdfPageRange:Object.freeze({from:1,to:65}),expectedPageCount:65,
   ocrLanguage:"urd",ocrDpi:150,maxBytes:6000000,expectedFileSha1:"7ddf4c20cef4620835023515d3014cb39c3a6fc3",expectedFileBytes:4653472,
   sourceScope:"Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained.",publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."
+ })],
+ ["commons-ur-deewan-e-muneer-1847",Object.freeze({
+  title:"Deewan-e-muneer",author:"Muneer Shikohabadi (Syed Ismail Hussain)",authorBirthYear:1814,authorDeathYear:1880,
+  publicationYear:1847,publicDomainFrom:"1941-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/0/0e/Deewan-e-muneer_%28IA_in.ernet.dli.2015.398193%29.pdf",rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Deewan-e-muneer_(IA_in.ernet.dli.2015.398193).pdf",
+  authorProofUrl:"https://www.rekhta.org/contributors/muneer-shikohabadi/profile",lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  pdfPageRange:Object.freeze({from:1,to:332}),expectedPageCount:332,
+  ocrLanguage:"urd",ocrDpi:150,maxBytes:41943040,
+  expectedFileSha1:"616c4b92722a9e8a05c0aee4e2734432bedfbd86",expectedFileBytes:37595136,
+  additionalRightsEvidence:Object.freeze({"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1951-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  sourceVariety:"Classical nineteenth-century Urdu ghazal and lyric poetry from the 1847 Deewan-e-Muneer edition; preserve historical Urdu orthography, Nastaliq-era spelling and lexical forms rather than normalizing the text to modern standard Urdu.",sourceScope:"Complete original 332-page Commons/Digital Library of India scan of Deewan-e-muneer, an Urdu poetry collection published in 1847 during Muneer Shikohabadi's lifetime. Acquire only this exact PDF; verify SHA-1 616c4b92722a9e8a05c0aee4e2734432bedfbd86, 37,595,136 bytes and exactly 332 pages; run fresh Tesseract Urdu OCR on PDF pages 1–332. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire Rekhta transcriptions, later editions, translations or hosted full text.",
+  publicDomainProofBasis:"India Copyright Act 1957 Section 22: Deewan-e-muneer was published in 1847 during the lifetime of Muneer Shikohabadi / Syed Ismail Hussain (1814–1880); the sixty-year term counted from 1 January of the following year after his 1880 death expired on 31 December 1940, so the work has been public domain in India since 1941-01-01. Wikimedia Commons identifies the exact 1847 Urdu DLI scan as public domain in its country of origin, marks it with Public Domain Mark 1.0, and states that it is free of known restrictions. Brazilian Lei 9.610/1998 Article 41 separately gives a seventy-year term counted from 1 January following the author's death, making the work public domain in Brazil from 1951-01-01; the official Planalto statute is checked at acquisition."
  })]
 ]);
 const ARABIC_SCANS = new Map([
@@ -730,7 +742,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 262 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 263 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -985,8 +997,15 @@ export function assertApprovedTestValidationSource(source) {
         source.expectedPageCount !== approved.expectedPageCount || source.ocrLanguage !== approved.ocrLanguage ||
         source.ocrDpi !== approved.ocrDpi || source.maxBytes !== approved.maxBytes ||
         source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
-        source.sourceScope !== approved.sourceScope) {
-      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from the exact Commons file, India Section 22 evidence, author, pages, OCR model or integrity pins.");
+        (source.sourceVariety ?? null) !== (approved.sourceVariety ?? null) ||
+        source.sourceScope !== approved.sourceScope ||
+        (source.additionalRightsEvidence?.jurisdiction ?? null) !== (approved.additionalRightsEvidence?.jurisdiction ?? null) ||
+        (source.additionalRightsEvidence?.law ?? null) !== (approved.additionalRightsEvidence?.law ?? null) ||
+        (source.additionalRightsEvidence?.article ?? null) !== (approved.additionalRightsEvidence?.article ?? null) ||
+        (source.additionalRightsEvidence?.termYears ?? null) !== (approved.additionalRightsEvidence?.termYears ?? null) ||
+        (source.additionalRightsEvidence?.publicDomainFrom ?? null) !== (approved.additionalRightsEvidence?.publicDomainFrom ?? null) ||
+        (source.additionalRightsEvidence?.proofUrl ?? null) !== (approved.additionalRightsEvidence?.proofUrl ?? null)) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from its exact Commons item, Indian and supplemental territorial rights, author, page, OCR or integrity pins.");
     }
     return true;
   }
