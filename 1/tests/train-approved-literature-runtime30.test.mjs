@@ -8,7 +8,7 @@ import {trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRunti
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
-import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "../scripts/runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
@@ -2574,4 +2574,71 @@ test("engine partitions reject documents whose language tag does not match their
   specialistDocuments:[doc("es")],
   independentHoldoutSourceVersions:new Set()
  }),{code:"RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH"});
+});
+
+
+test("statistical full-profile selection rolls back only target or competing languages on training-only holdout regressions",()=>{
+ const tags=["en","ja","no"];
+ const makeProfile=(manifestSha256,recordCount)=>({
+  schemaVersion:"test-character-ngram-profile/1",
+  modelType:"test-character-ngram",
+  normalization:"NFC-test",
+  tokenization:"unicode-code-point",
+  smoothing:{method:"additive",alpha:0.1},
+  ngramOrders:[1,2,3],
+  totalRecords:recordCount*tags.length,
+  languageCount:tags.length,
+  manifestSha256,
+  languages:tags.map(languageBase=>({
+   languageBase,recordCount,totalCodePoints:recordCount*100,
+   sourceLanguageCodes:["eng"],sources:["source-"+languageBase],
+   orders:{
+    "1":{order:1,totalNgrams:recordCount*100,vocabularySize:10,countsBySha256:{}},
+    "2":{order:2,totalNgrams:recordCount*99,vocabularySize:20,countsBySha256:{}},
+    "3":{order:3,totalNgrams:recordCount*98,vocabularySize:30,countsBySha256:{}}
+   }
+  }))
+ });
+ const baseline=makeProfile("a".repeat(64),3);
+ const candidate=makeProfile("b".repeat(64),6);
+ const baselineRows=[
+  {languageBase:"en",predictedTop1:"en",correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-2,expectedLanguageScoreGap:0.5},
+  {languageBase:"ja",predictedTop1:"ja",correctTop1:true,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-3,expectedLanguageScoreGap:0.4},
+  {languageBase:"no",predictedTop1:"no",correctTop1:true,correctTop3:true,top1ScoreMargin:0.1,expectedLanguageScore:-4,expectedLanguageScoreGap:0.1}
+ ];
+ const candidateRows=[
+  {...baselineRows[0],top1ScoreMargin:0.4,expectedLanguageScore:-1.9,expectedLanguageScoreGap:0.6},
+  {...baselineRows[1],top1ScoreMargin:0.25,expectedLanguageScore:-3.2,expectedLanguageScoreGap:0.35},
+  {...baselineRows[2],predictedTop1:"ja",correctTop1:false,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-4,expectedLanguageScoreGap:0.05}
+ ];
+ const evaluateProfile=profile=>{
+  const ja=profile.languages.find(row=>row.languageBase==="ja");
+  if(ja.recordCount===3){
+   return {perLanguage:[
+    candidateRows[0],
+    baselineRows[1],
+    baselineRows[2]
+   ]};
+  }
+  return {perLanguage:candidateRows};
+ };
+ const selected=selectRuntime30StatisticalProfileUsingInternalHoldout({
+  candidateProfile:candidate,
+  baselineProfile:baseline,
+  baselineEvaluation:{perLanguage:baselineRows},
+  candidateEvaluation:{perLanguage:candidateRows},
+  evaluateProfile,
+  manifestSha256For:tagsToRollback=>hash("selected-profile:"+tagsToRollback.join("|"))
+ });
+ assert.equal(selected.accepted,true);
+ assert.equal(selected.status,"candidate-selected-with-language-rollback");
+ assert.deepEqual(selected.rolledBackLanguageTags,["ja"],
+  "the target-score regression for Japanese and the Norwegian competitor regression should both be addressed by restoring the Japanese profile");
+ assert.deepEqual(selected.retainedCandidateLanguageTags,["en","no"]);
+ assert.equal(selected.profile.languages.find(row=>row.languageBase==="ja").recordCount,3);
+ assert.equal(selected.profile.languages.find(row=>row.languageBase==="en").recordCount,6);
+ assert.equal(selected.profile.totalRecords,15);
+ assert.equal(selected.evaluation.perLanguage.find(row=>row.languageBase==="no").expectedLanguageScoreGap,0.1);
+ assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
+ assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
 });
