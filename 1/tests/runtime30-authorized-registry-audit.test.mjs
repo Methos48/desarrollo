@@ -5,17 +5,18 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 258 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 259 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 258);
+  assert.equal(report.sourceCount, 259);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.ur, 5);
   assert.equal(report.perLanguage.vi, 5);
+  assert.equal(report.perLanguage.ta, 5);
   assert.equal(report.perLanguage.hi, 5);
   assert.equal(report.perLanguage.fa, 5);
   assert.equal(report.perLanguage.bn, 43);
@@ -64,6 +65,7 @@ test("the closed owner allowlist has exactly 258 item-level authorized sources a
     "commons-hindi-public-domain-scan": 1,
     "commons-urdu-public-domain-scan": 1,
     "commons-vietnamese-public-domain-scan": 1,
+    "commons-tamil-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39
@@ -75,6 +77,12 @@ test("the closed owner allowlist has exactly 258 item-level authorized sources a
   assert.equal(vietnamese.expectedFileBytes,2868273);
   assert.equal(vietnamese.pdfPageRange.from,6);
   assert.equal(vietnamese.pdfPageRange.to,69);
+  const tamil=registry.sources.find(source=>source.sourceId==="commons-ta-panchathanthiram-1898");
+  assert.ok(tamil);
+  assert.equal(tamil.workLicense,"Public domain in India and Brazil");
+  assert.equal(tamil.publicDomainFrom,"1921-01-01");
+  assert.equal(tamil.expectedFileSha1,"25153a9baf850a54ccb343474bd8130c5ef69ff3");
+  assert.equal(tamil.expectedFileBytes,6469148);
   const rabichaya=registry.sources.filter(source=>source.sourceType==="cc0-bengali-rabichaya-work");
   assert.equal(rabichaya.length,39);
   assert.equal(rabichaya.every(source=>source.languageBase==="bn"&&source.firstPublicationYear<1929&&source.authorDeathYear===1941),true);

@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-258" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-259" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 258 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-258" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 259 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-259" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "baf3935485633cda4aac33fd12ace10ef662c35b" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 258 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 259 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 258 ||
-      AUTHORIZED_SOURCE_IDS.size !== 258 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 259 ||
+      AUTHORIZED_SOURCE_IDS.size !== 259 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -217,6 +217,26 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
       if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 4653472) {
         errors.push(label + " has invalid Urdu PDF integrity pins.");
+      }
+    } else if (source?.sourceType === "commons-tamil-public-domain-scan") {
+      if (source.languageBase !== "ta" || source.languageName !== "Tamil" || source.iso6393 !== "tam" || source.locale !== "ta" ||
+          source.title !== "பஞ்சதந்திரம்" || source.author !== "Thandavaraya Mudaliar" || source.authorNative !== "தாண்டவராய முதலியார்" ||
+          source.publicationYear !== 1898 || source.firstPublicationYear !== 1858 || source.catalogueDateCitation !== 1858 || source.authorDeathYear !== 1850 ||
+          source.publicDomainFrom !== "1921-01-01" || source.workLicense !== "Public domain in India and Brazil" || source.rightsJurisdiction !== "India and Brazil" ||
+          source.publicDomainVerified !== true || source.publicDomainProofBasis !== "India Copyright Act 1957 Section 24: posthumous literary work term is sixty years from the beginning of the calendar year following first publication; the Commons/DLI record carries 1858 as the earliest catalogue citation while the scanned edition's title page bears 1898, so 1858 is used conservatively as the first-publication year; the Indian term expired on 31 December 1918 and the work has been public domain in India since 1919-01-01. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply a seventy-year post-death term to posthumous works; Thandavaraya Mudaliar died in 1850, so the term expired on 31 December 1920 and the work has been public domain in Brazil since 1921-01-01. The later common territorial date is 1921-01-01. Wikimedia Commons identifies this 1898 scan as public domain and carries the Public Domain Mark 1.0; Digital Library of India metadata states Out_of_copyright." ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/9/90/%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%BF%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf" || source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf" ||
+          source.authorProofUrl !== "https://www.wikidata.org/wiki/Q31380063" || source.lawProofUrl !== "https://ipindia.gov.in/acts/copyright-act-1957/section-24" || source.brazilLawProofUrl !== "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" ||
+          source.expectedFileSha1 !== "25153a9baf850a54ccb343474bd8130c5ef69ff3" || source.expectedFileBytes !== 6469148 ||
+          source.expectedPageCount !== 124 || source.maxBytes !== 8388608 || source.ocrLanguage !== "tam" || source.ocrDpi !== 150 ||
+          source.pdfPageRange?.from !== 4 || source.pdfPageRange?.to !== 124 ||
+          source.sourceVariety !== "Historical Tamil literary prose from a nineteenth-century print edition; preserve pre-standard spelling, graphemic and orthographic forms as historical Tamil rather than normalizing them into modern standardized Tamil." || source.sourceScope !== "Original 124-page Commons/Digital Library of India scan of பஞ்சதந்திரம். The printed title page shows 1898 while catalogue metadata includes an earlier citation year 1858; the earlier year is used conservatively for India's posthumous-publication term. Acquire only the PDF, verify the exact SHA-1 and byte size, OCR PDF pages 4–124 with Tesseract Tamil, and keep machine OCR unreviewed/transient. No Wikisource transcription or third-party text is acquired or trained.") {
+        errors.push(label + " Tamil scan lacks its exact Commons PDF/author/dual-jurisdiction legal evidence, posthumous publication dates, page range or SHA-1 integrity pins.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","brazilLawProofUrl","expectedFileSha1","sourceScope"]) {
+        if (!present(source[key])) errors.push(label + " missing Tamil scan provenance field " + key + ".");
+      }
+      if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 6469148) {
+        errors.push(label + " has invalid Tamil Commons PDF integrity pins.");
       }
     } else if (source?.sourceType === "commons-vietnamese-public-domain-scan") {
       if (source.languageBase !== "vi" || source.languageName !== "Vietnamese" || source.iso6393 !== "vie" ||
