@@ -2103,9 +2103,9 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    perLanguageCodePoints:Object.freeze(Object.fromEntries(bootstrapStatisticalCodePointsByLanguage))
   }));
  }
- const profileJson=JSON.stringify(profile,null,2)+"\n";
- const profileSha256=sha256(profileJson);
- const profileBytes=Buffer.byteLength(profileJson,"utf8");
+ let profileJson=JSON.stringify(profile,null,2)+"\n";
+ let profileSha256=sha256(profileJson);
+ let profileBytes=Buffer.byteLength(profileJson,"utf8");
  dependencies.onProgress?.(Object.freeze({event:"statistical-profile-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
  // Launch specialist pretraining before neural training. Both workers consume
  // already-acquired, provenance-checked documents and progress independently.
@@ -3031,14 +3031,14 @@ const neuralTrainingExamplesByLanguage=new Map();
    perLanguage:specialistInternalHoldoutSelection.perLanguage
   }));
  }
- const statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
+ let statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
  const neuralParameterDelta=measureRuntime30NeuralParameterDelta(neuralParameterDeltaBaselineCheckpoint,neuralCheckpoint);
  const specialistParameterDelta=measureRuntime30SpecialistParameterDelta(
   baselineCheckpointBundle?.specialistCheckpoint??null,
   specialistCorpusCheckpoint
  );
  dependencies.onProgress?.(Object.freeze({
-  event:"runtime30-parameter-delta-measured",
+  event:"runtime30-parameter-delta-candidate-measured",
   statistical:statisticalParameterDelta,
   neural:neuralParameterDelta,
   specialist:specialistParameterDelta
@@ -3135,80 +3135,10 @@ const neuralTrainingExamplesByLanguage=new Map();
  const variantSpecialistCheckpointBytes=variantSpecialistCheckpointJson?Buffer.byteLength(variantSpecialistCheckpointJson,"utf8"):0;
  if(variantSpecialistCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantNeuralCheckpointPath].includes(variantSpecialistCheckpointPath))fail("Variant specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
  if(variantNeuralCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantSpecialistCheckpointPath].includes(variantNeuralCheckpointPath))fail("Variant neural checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
- const checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
- const checkpointBundleSha256=sha256(checkpointBundleJson);
- const checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
- const perLanguageHoldout=[];
- const confusionCounts=new Map();
- let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
- for(const languageBase of EXPECTED_LANGUAGES){
-  const heldOutEntries=holdoutSamples.get(languageBase);
-  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.length%4!==0||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0))fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
-  const weightedScores=new Map();
-  let totalHoldoutWeight=0;
-  for(const entry of heldOutEntries){
-   const segment=entry.text;
-   const weight=Array.from(segment).length;
-   const segmentScores=scoreTextWithCharacterNgramProfiles(profile,segment)
-    .filter(candidate=>Number.isFinite(candidate.score));
-   if(segmentScores.length!==30)fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
-   for(const candidate of segmentScores){
-    weightedScores.set(candidate.languageBase,(weightedScores.get(candidate.languageBase)??0)+candidate.score*weight);
-   }
-   totalHoldoutWeight+=weight;
-  }
-  const ranked=[...weightedScores.entries()]
-   .map(([languageBase,weightedScore])=>({languageBase,score:weightedScore/totalHoldoutWeight}))
-   .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
-  if(ranked.length!==30||!Number.isFinite(totalHoldoutWeight)||totalHoldoutWeight===0)fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
-  const top=ranked[0],runnerUp=ranked[1],expected=ranked.find(candidate=>candidate.languageBase===languageBase);
-  if(!top||!runnerUp||!expected)fail("Holdout ranking omitted a required language score for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
-  const top1=top.languageBase===languageBase;
-  const top3=ranked.slice(0,3).some(candidate=>candidate.languageBase===languageBase);
-  const top1Margin=top.score-runnerUp.score;
-  const expectedScoreGap=top.score-expected.score;
-  if(!Number.isFinite(top1Margin)||top1Margin<0||!Number.isFinite(expectedScoreGap)||expectedScoreGap<0)
-    fail("Holdout ranking margins are invalid for "+languageBase,"RUNTIME_HOLDOUT_MARGIN_INVALID");
-  if(top1)holdoutTop1Correct++;
-  if(top3)holdoutTop3Correct++;
-  holdoutRecordsScored++;
-  top1MarginTotal+=top1Margin;
-  const confusionKey=languageBase+"->"+top.languageBase;
-  confusionCounts.set(confusionKey,(confusionCounts.get(confusionKey)??0)+1);
-  perLanguageHoldout.push({
-   languageBase,
-   rankedTop1:top.languageBase,
-   correctTop1:top1,
-   correctTop3:top3,
-   rankOfExpectedLanguage:ranked.findIndex(candidate=>candidate.languageBase===languageBase)+1,
-   top1Score:Number(top.score.toFixed(8)),
-   runnerUpScore:Number(runnerUp.score.toFixed(8)),
-   top1ScoreMargin:Number(top1Margin.toFixed(8)),
-   expectedLanguageScore:Number(expected.score.toFixed(8)),
-   expectedLanguageScoreGap:Number(expectedScoreGap.toFixed(8))
-  });
-  holdoutSamples.delete(languageBase);
- }
- const withinWorkHoldoutEvaluation={
-  status:holdoutRecordsScored===30?"complete":"partial",
-  method:"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation",
-  scope:"same-source interleaved internal holdout; not independent external gold",
-  scoreInterpretation:"unnormalized ranking diagnostics; score margins are not calibrated probabilities or confidence",
-  recordsEvaluated:holdoutRecordsScored,
-  languagesEvaluated:perLanguageHoldout.length,
-  top1Accuracy:Number((holdoutTop1Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
-  top3Recall:Number((holdoutTop3Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
-  meanTop1ScoreMargin:Number((top1MarginTotal/Math.max(1,holdoutRecordsScored)).toFixed(8)),
-  confusionPairs:[...confusionCounts.entries()].map(([pair,count])=>{
-   const [expectedLanguage,predictedLanguage]=pair.split("->");
-   return {expectedLanguage,predictedLanguage,count};
-  }).sort((left,right)=>left.expectedLanguage.localeCompare(right.expectedLanguage)||left.predictedLanguage.localeCompare(right.predictedLanguage)),
-  perLanguage:perLanguageHoldout,
-  independentGoldValidation:false,
-  languageAssignmentCount:0,
-  rawTextStored:false,
-  rawTextPrinted:false
- };
+ let checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
+ let checkpointBundleSha256=sha256(checkpointBundleJson);
+ let checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+ let withinWorkHoldoutEvaluation=evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples);
  let statisticalIndependentHoldoutBaselineEvaluation=null,statisticalBaselineUnavailableReason=null;
  if(!baselineStatisticalProfile)statisticalBaselineUnavailableReason="no-previous-statistical-checkpoint";
  else{
