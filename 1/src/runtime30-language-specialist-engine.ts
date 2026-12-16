@@ -134,9 +134,53 @@ function resourcesForExactLocale(
   };
 }
 
-function statusForAnalysis(status: string): Runtime30Evidence["status"] {
-  if (status === "complete" || status === "partial") return "candidate";
-  return "unavailable";
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A completed/partial layer execution is not itself linguistic evidence.
+ * Candidate status requires an actual reviewed match or annotation in that
+ * layer's result; a no-match/empty partial result must remain an abstention.
+ */
+function hasLayerSpecificEvidence(layer: Runtime30Layer, analysis: unknown): boolean {
+  if (!isRecord(analysis)) return false;
+  const rows = (key: string): readonly unknown[] =>
+    Array.isArray(analysis[key]) ? analysis[key] as readonly unknown[] : [];
+  const hasCandidates = (value: unknown): boolean =>
+    isRecord(value) && Array.isArray(value.candidates) && value.candidates.length > 0;
+
+  switch (layer) {
+    case "morphology":
+      return rows("tokens").some(token => isRecord(token) &&
+        (token.status === "analyzed" || token.status === "ambiguous") &&
+        hasCandidates(token));
+    case "syntax":
+      return rows("sentences").some(sentence => hasCandidates(sentence));
+    case "grammatical-relations":
+      return rows("candidates").some(candidate => isRecord(candidate) &&
+        ((Array.isArray(candidate.relations) && candidate.relations.length > 0) ||
+         (candidate.clauseEvidence !== null && candidate.clauseEvidence !== undefined)));
+    case "semantics":
+      return rows("occurrences").some(occurrence => hasCandidates(occurrence));
+    case "semantic-relations":
+      return rows("candidates").some(candidate => isRecord(candidate) &&
+        Array.isArray(candidate.relations) && candidate.relations.length > 0);
+    case "pragmatics":
+      return rows("occurrences").some(occurrence => hasCandidates(occurrence));
+    case "ambiguity":
+      return rows("senseDecisions").length > 0 ||
+        rows("semanticRoleDecisions").length > 0 ||
+        rows("pragmaticDecisions").length > 0 ||
+        rows("findings").some(finding => isRecord(finding) && finding.severity === "conflict");
+    default:
+      return false;
+  }
+}
+
+function statusForAnalysis(layer: Runtime30Layer, analysis: unknown): Runtime30Evidence["status"] {
+  if (isRecord(analysis) && analysis.status === "unavailable") return "unavailable";
+  return hasLayerSpecificEvidence(layer, analysis) ? "candidate" : "abstained";
 }
 
 export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30LinguisticSpecialistEngine {
@@ -248,13 +292,14 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         const semanticProvenance = descriptor.layer === "semantics"
           ? collectSemanticContextProvenance(profile.analysis)
           : [];
+        const evidenceStatus = statusForAnalysis(descriptor.layer, profile.analysis);
         evidence.push({
           evidenceId: "specialist:" + descriptor.layer + ":" + requestSequence + ":" + profile.nodeId + ":" + index + ":" + profile.startUtf16,
           engine: "linguistic-specialist",
           engineVersion: complete.engineVersion,
           languageTag: request.languageTag,
           layer: descriptor.layer,
-          status: statusForAnalysis(profile.analysis.status),
+          status: evidenceStatus,
           span: {start:Math.max(profile.startUtf16,targetStartUtf16)-targetStartUtf16,end:Math.min(profile.endUtf16,targetEndUtf16)-targetStartUtf16},
           payload: profile.analysis,
           scoreMeaning: "resource-backed rule/lexicon analysis status; not a calibrated probability",
@@ -264,7 +309,11 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
             profile.nodeId,
             ...semanticProvenance
           ])],
-          ...(profile.analysis.status === "unavailable" ? {abstentionReason:"No reviewed resource produced an analysis."} : {}),
+          ...(evidenceStatus === "unavailable"
+            ? {abstentionReason:"No reviewed resource produced an analysis."}
+            : evidenceStatus === "abstained"
+              ? {abstentionReason:"The layer ran but produced no matching reviewed annotation for the selected text."}
+              : {}),
         });
       }
     }

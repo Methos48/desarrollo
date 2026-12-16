@@ -111,19 +111,75 @@ test("maps only requested layers from the actual runtime result to candidate evi
   runtime:()=>({
    status:"complete",engineVersion:"test-runtime",
    warnings:[],limitations:[],
-   morphologyProfiles:[{nodeId:"m1",startUtf16:0,endUtf16:3,analysis:{status:"complete",lemma:"run"}}],
-   syntaxProfiles:[{nodeId:"s1",startUtf16:0,endUtf16:9,analysis:{status:"partial",pattern:"SVO"}}],
+   morphologyProfiles:[{nodeId:"m1",startUtf16:0,endUtf16:3,analysis:{
+    status:"complete",lemma:"run",tokens:[{status:"analyzed",candidates:[{lemma:"run"}]}]
+   }}],
+   syntaxProfiles:[{nodeId:"s1",startUtf16:0,endUtf16:9,analysis:{
+    status:"partial",sentences:[{status:"ambiguous",candidates:[{entryId:"reviewed-svo"}]}]
+   }}],
    grammaticalRelationProfiles:[],semanticContextProfiles:[],semanticRelationProfiles:[],
    pragmaticsProfiles:[],interpretationProfiles:[],
   }),
  });
- const result=await engine.analyze({text:"ran quickly",languageTag:"en",requestedLayers:["morphology"]});
- assert.equal(result.evidence.length,1);
- assert.equal(result.evidence[0].layer,"morphology");
- assert.equal(result.evidence[0].status,"candidate");
- assert.deepEqual(result.evidence[0].span,{start:0,end:3});
- assert.equal(result.evidence[0].payload.lemma,"run");
- assert.equal(result.evidence[0].sourceKind,"project-owned");
+ const result=await engine.analyze({text:"ran quickly",languageTag:"en",requestedLayers:["morphology","syntax"]});
+ assert.equal(result.evidence.length,2);
+ const morphology=result.evidence.find(item=>item.layer==="morphology");
+ const syntax=result.evidence.find(item=>item.layer==="syntax");
+ assert.equal(morphology?.status,"candidate");
+ assert.deepEqual(morphology?.span,{start:0,end:3});
+ assert.equal(morphology?.payload.lemma,"run");
+ assert.equal(morphology?.sourceKind,"project-owned");
+ // Partial analysis with an actual ambiguous, reviewed syntax annotation is still evidence.
+ assert.equal(syntax?.status,"candidate");
+ assert.equal(syntax?.payload.sentences[0].candidates.length,1);
+});
+
+test("abstains when partial linguistic layers contain no matching annotations", async () => {
+ const engine = new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:() => ({
+   status:"complete",engineVersion:"partial-no-match-runtime",warnings:[],limitations:[],
+   morphologyProfiles:[{
+    nodeId:"m-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",tokens:[{status:"unmatched",candidates:[]}]}
+   }],
+   syntaxProfiles:[{
+    nodeId:"s-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",sentences:[{status:"unmatched",candidates:[]}]}
+   }],
+   grammaticalRelationProfiles:[{
+    nodeId:"g-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",candidates:[{relations:[],clauseEvidence:null}]}
+   }],
+   semanticContextProfiles:[{
+    nodeId:"sem-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",occurrences:[]}
+   }],
+   semanticRelationProfiles:[{
+    nodeId:"sr-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",candidates:[]}
+   }],
+   pragmaticsProfiles:[{
+    nodeId:"p-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",occurrences:[]}
+   }],
+   interpretationProfiles:[{
+    nodeId:"i-none",startUtf16:0,endUtf16:27,
+    analysis:{status:"partial",senseDecisions:[],semanticRoleDecisions:[],pragmaticDecisions:[],findings:[]}
+   }]
+  })
+ });
+ const layers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","ambiguity"];
+ const result=await engine.analyze({
+  text:"The meeting begins at noon.",
+  languageTag:"en",
+  requestedLayers:layers
+ });
+ assert.equal(result.evidence.length,layers.length);
+ for(const layer of layers){
+  const item=result.evidence.find(evidence=>evidence.layer===layer);
+  assert.equal(item?.status,"abstained",layer);
+  assert.match(item?.abstentionReason??"",/no matching reviewed annotation/u,layer);
+ }
 });
 
 test("preserves runtime rejection as a diagnostic rather than inventing evidence",async()=>{
