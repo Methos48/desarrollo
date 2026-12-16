@@ -846,6 +846,16 @@ export function buildRuntime30EngineSourcePartition({
    if(!document||typeof document.sourceId!=="string"||document.sourceId.length===0){
     fail(label+" contains a missing source-version identity.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
    }
+   const sourceRow=rowsByVersion.get(document.sourceId);
+   if(!sourceRow){
+    fail(label+" references a source version missing from the authorized master ledger.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+   }
+   const resolution=resolveLanguageTag(document.languageTag);
+   if(resolution.status!=="catalogued"||
+      resolution.canonicalTag!==document.languageTag||
+      resolution.baseLanguage!==sourceRow.languageBase){
+    fail(label+" contains a language tag that does not match its authorized source language.","RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH");
+   }
    versions.add(document.sourceId);
   }
   return versions;

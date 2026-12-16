@@ -2506,3 +2506,38 @@ test("statistical source rejection does not erase the same source from neural or
   independentHoldoutSourceVersions:new Set()
  }),{code:"RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH"});
 });
+
+test("engine partitions reject documents whose language tag does not match their authorized source base",()=>{
+ const sourceRows=[{
+  sourceId:"authorized-spanish-work",languageBase:"es",locale:"es-MX",
+  sourceType:"cc0-repository-file",sourceVersion:"immutable-spanish",
+  normalizedTextSha256:"a".repeat(64),workLicense:"CC0-1.0",jurisdiction:"worldwide"
+ }];
+ const sourceVersion=createRuntime30TrainingSourceVersionId(sourceRows[0]);
+ const doc=(languageTag)=>({sourceId:sourceVersion,languageTag,text:"texto de prueba"});
+ const valid=buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:[doc("es")],
+  neuralDocuments:[doc("es")],
+  specialistDocuments:[doc("es")],
+  variantNeuralDocuments:[doc("es-MX")],
+  variantSpecialistDocuments:[doc("es-MX")],
+  independentHoldoutSourceVersions:new Set()
+ });
+ assert.deepEqual(valid.sourceVersionIds,[sourceVersion]);
+ assert.equal(valid.engineTrainingSourceSetsIdentical,true);
+ assert.throws(()=>buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:[doc("en")],
+  neuralDocuments:[doc("es")],
+  specialistDocuments:[doc("es")],
+  independentHoldoutSourceVersions:new Set()
+ }),{code:"RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH"});
+ assert.throws(()=>buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:[doc("es")],
+  neuralDocuments:[doc("es-XX")],
+  specialistDocuments:[doc("es")],
+  independentHoldoutSourceVersions:new Set()
+ }),{code:"RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH"});
+});
