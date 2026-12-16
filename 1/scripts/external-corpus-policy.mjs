@@ -86,6 +86,59 @@ const MCM_TURKISH_STORY_SEGMENTS = new Map([
   })]
 ]);
 
+
+const RABI_CHAYA_REPOSITORY = "protibimbo/RabiChaya";
+const RABI_CHAYA_COMMIT = "b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad";
+const RABI_CHAYA_PARQUET_PATH = "data/train-00000-of-00001.parquet";
+const RABI_CHAYA_PARQUET_SHA256 = "edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e";
+const RABI_CHAYA_XET_HASH = "3114b1e3ca095e74930f4405a16c6a2285748651c521deb70d2d127721cc4d6f";
+const RABI_CHAYA_README_URL = "https://huggingface.co/datasets/protibimbo/RabiChaya/raw/" + RABI_CHAYA_COMMIT + "/README.md";
+const RABI_CHAYA_PARQUET_URL = "https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/" + RABI_CHAYA_COMMIT + "/" + RABI_CHAYA_PARQUET_PATH;
+const RABI_CHAYA_WORKS = new Map([
+  ["rabi-chaya-bn-gora",Object.freeze({title:"Gora",firstPublicationYear:1910,workType:"novel"})],
+  ["rabi-chaya-bn-noukadubi",Object.freeze({title:"Noukadubi",firstPublicationYear:1906,workType:"novel"})],
+  ["rabi-chaya-bn-chokher-bali",Object.freeze({title:"Chokher Bali",firstPublicationYear:1903,workType:"novel"})],
+  ["rabi-chaya-bn-ghare-baire",Object.freeze({title:"Ghare-Baire",firstPublicationYear:1916,workType:"novel"})],
+  ["rabi-chaya-bn-bouthakuranir-haat",Object.freeze({title:"Bouthakuranir Haat",firstPublicationYear:1883,workType:"novel"})],
+  ["rabi-chaya-bn-rajarshi",Object.freeze({title:"Rajarshi",firstPublicationYear:1887,workType:"novel"})],
+  ["rabi-chaya-bn-prajapatir-nirbandha",Object.freeze({title:"Prajapatir Nirbandha",firstPublicationYear:1901,workType:"novel"})],
+  ["rabi-chaya-bn-chaturanga",Object.freeze({title:"Chaturanga",firstPublicationYear:1916,workType:"novel"})],
+  ["rabi-chaya-bn-samapti",Object.freeze({title:"Samapti",firstPublicationYear:1893,workType:"short-story"})],
+  ["rabi-chaya-bn-madhyabartini",Object.freeze({title:"Madhyabartini",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-jibito-o-mrito",Object.freeze({title:"Jibito O Mrito",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-swarnamrigo",Object.freeze({title:"Swarnamrigo",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-shasti",Object.freeze({title:"Shasti",firstPublicationYear:1893,workType:"short-story"})],
+  ["rabi-chaya-bn-ghater-katha",Object.freeze({title:"Ghater Katha",firstPublicationYear:1884,workType:"short-story"})],
+  ["rabi-chaya-bn-jaya-parajaya",Object.freeze({title:"Jaya-Parajaya",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-sampatti-samarpan",Object.freeze({title:"Sampatti-Samarpan",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-muktir-upay",Object.freeze({title:"Muktir Upay",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-dalia",Object.freeze({title:"Dalia",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-ekta-asharhe-galpo",Object.freeze({title:"Ekta Asharhe Galpo",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-asambhab-katha",Object.freeze({title:"Asambhab Katha",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-kankal",Object.freeze({title:"Kankal",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-mahamaya",Object.freeze({title:"Mahamaya",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-khokababur-pratyabartan",Object.freeze({title:"Khokababur Pratyabartan",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-tyag",Object.freeze({title:"Tyag",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-taraprasanner-kirti",Object.freeze({title:"Taraprasanner Kirti",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-chhuti",Object.freeze({title:"Chhuti",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-ekratri",Object.freeze({title:"Ekratri",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-denapaona",Object.freeze({title:"Denapaona",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-subha",Object.freeze({title:"Subha",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-samasyapuran",Object.freeze({title:"Samasyapuran",firstPublicationYear:1893,workType:"short-story"})],
+  ["rabi-chaya-bn-postmaster",Object.freeze({title:"Postmaster",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-khata",Object.freeze({title:"Khata",firstPublicationYear:1893,workType:"short-story"})],
+  ["rabi-chaya-bn-ramkanaiyer-nirbuddhita",Object.freeze({title:"Ramkanaiyer Nirbuddhita",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-byabadhan",Object.freeze({title:"Byabadhan",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-rajpather-katha",Object.freeze({title:"Rajpather Katha",firstPublicationYear:1884,workType:"short-story"})],
+  ["rabi-chaya-bn-sampadak",Object.freeze({title:"Sampadak",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-ritimato-novel",Object.freeze({title:"Ritimato Novel",firstPublicationYear:1892,workType:"short-story"})],
+  ["rabi-chaya-bn-ginni",Object.freeze({title:"Ginni",firstPublicationYear:1891,workType:"short-story"})],
+  ["rabi-chaya-bn-ekti-kshudra-puratan-galpo",Object.freeze({title:"Ekti Kshudra Puratan Galpo",firstPublicationYear:1893,workType:"short-story"})]
+]);
+function rabiChayaSourceId(workTitleEn) {
+  return "rabi-chaya-bn-" + String(workTitleEn ?? "").toLowerCase().replace(/[^a-z0-9]+/gu,"-").replace(/^-+|-+$/gu,"");
+}
+
 const COMMON_VOICE_REPOSITORY = "common-voice/common-voice";
 const COMMON_VOICE_COMMIT = "f7f266927a264bdaa0b4c9e495f8ab0bb4aba4b8";
 const MACOCU_PARALLEL_SOURCES = new Map([
@@ -586,6 +639,37 @@ export function assertApprovedTestValidationSource(source) {
         !/^[a-f0-9]{64}$/u.test(String(source.blobSha256 ?? "")) ||
         !Number.isSafeInteger(source.blobBytes) || source.blobBytes < 4000 || source.blobBytes > 12 * 1024 * 1024) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Soranoha source does not match the pinned per-work public-domain text, author, date, release and content hash.");
+    }
+    return true;
+  }
+
+  if (source.sourceType === "cc0-bengali-rabichaya-work") {
+    const approved = RABI_CHAYA_WORKS.get(id);
+    if (!approved || source.languageBase !== "bn" || source.locale !== "bn" ||
+        source.languageName !== "Bengali" || source.iso6393 !== "ben" ||
+        source.title !== approved.title || source.workTitleEn !== approved.title ||
+        source.workType !== approved.workType ||
+        source.firstPublicationYear !== approved.firstPublicationYear ||
+        source.author !== "Rabindranath Tagore" || source.authorDeathYear !== 1941 ||
+        source.firstPublicationYear >= 1929 ||
+        source.sourceRepo !== RABI_CHAYA_REPOSITORY ||
+        source.sourceCommit !== RABI_CHAYA_COMMIT ||
+        source.path !== RABI_CHAYA_PARQUET_PATH ||
+        source.sourceUrl !== RABI_CHAYA_PARQUET_URL ||
+        source.sourceProofUrl !== RABI_CHAYA_README_URL ||
+        source.licenseProofUrl !== RABI_CHAYA_README_URL ||
+        source.sourceCardUrl !== "https://huggingface.co/datasets/protibimbo/RabiChaya/blob/" + RABI_CHAYA_COMMIT + "/README.md" ||
+        source.workLicense !== "Public domain in the United States" ||
+        source.collectionLicense !== "CC0-1.0" || source.publicDomainVerified !== true ||
+        source.rightsJurisdiction !== "United States" ||
+        source.expectedParquetSha256 !== RABI_CHAYA_PARQUET_SHA256 ||
+        source.expectedXetHash !== RABI_CHAYA_XET_HASH ||
+        source.maximumBytes !== 5 * 1024 * 1024 ||
+        source.minimumRecordConfidence !== 75 ||
+        source.minimumPageConfidence !== 70 ||
+        !/^[a-f0-9]{64}$/u.test(String(source.expectedParquetSha256 ?? "")) ||
+        !/^[a-f0-9]{64}$/u.test(String(source.expectedXetHash ?? ""))) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","RabiChaya source does not match its pinned Bengali CC0 Parquet, exact pre-1929 work, author, OCR-quality and territorial-rights record.");
     }
     return true;
   }
