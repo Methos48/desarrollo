@@ -172,7 +172,7 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
@@ -375,7 +375,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,154);
+ assert.equal(priorRegistry.length,193);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
@@ -1248,7 +1248,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.withinWorkHoldoutEvaluation.confusionPairs.reduce((sum,item)=>sum+item.count,0),30);
  assert.equal(report.withinWorkHoldoutEvaluation.confusionPairs.length<=30,true);
  assert.ok(Number.isFinite(report.withinWorkHoldoutEvaluation.meanTop1ScoreMargin));
- assert.equal(report.withinWorkHoldoutEvaluation.scoreInterpretation,"unnormalized ranking diagnostics; score margins are not calibrated probabilities or confidence");
+ assert.equal(report.withinWorkHoldoutEvaluation.scoreInterpretation,"expected-language log-likelihood gap is expected profile score minus the strongest alternative; positive means the expected profile is preferred");
  assert.ok(report.withinWorkHoldoutEvaluation.perLanguage.every(item=>
   Number.isFinite(item.top1Score)&&Number.isFinite(item.runnerUpScore)&&
   Number.isFinite(item.top1ScoreMargin)&&item.top1ScoreMargin>=0&&
@@ -1791,6 +1791,7 @@ test("rejects acquired text when its per-work license differs from the owner all
 test("enforces the exact per-work license for every authorized corpus family",async()=>{
  const families=[...new Set(registry.sources.map(source=>source.sourceType))];
  assert.deepEqual(families.sort(),[
+  "cc0-bengali-rabichaya-work",
   "cc0-repository-file",
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
