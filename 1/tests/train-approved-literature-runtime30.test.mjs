@@ -309,6 +309,7 @@ test("refuses baseline holdouts when every candidate work was already used for t
 test("newly authorized full works can supply independent holdouts without reusing prior training sources",()=>{
  const addedSourceIds=new Set([
   "commons-ur-asbab-e-baghawat-e-hind-1864",
+  "commons-vi-co-nhan-dam-luan-1929",
   "dracor-ro-carlanii-1849",
   "project-gutenberg-fa-five-selected-short-stories-46740",
   "project-gutenberg-nl-hilda-van-suylenburg-65536",
@@ -1801,6 +1802,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-hindi-public-domain-scan",
   "commons-public-domain-scan",
   "commons-urdu-public-domain-scan",
+  "commons-vietnamese-public-domain-scan",
   "common-voice-sentence-collector",
   "macocu-parallel-sentence-tsv",
   "project-gutenberg",
