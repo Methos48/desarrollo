@@ -2259,6 +2259,14 @@ export function verifyRuntime30IndonesianPdfPins(source,bytes){
  }
  return true;
 }
+export function verifyRuntime30IndonesianPageCount(source,pageCount){
+  assertApprovedTestValidationSource(source);
+  if(!Number.isSafeInteger(pageCount)||pageCount<source.pdfPageRange.to||
+     (source.expectedPageCount!==undefined&&pageCount!==source.expectedPageCount)){
+   fail("Indonesian scan page count does not match its authorized page range and exact page-count pin.","SOURCE_SCAN_INCOMPLETE");
+  }
+  return true;
+}
 async function acquireIndonesian(source,deps){
  assertApprovedTestValidationSource(source);
  const reportProgress=detail=>{
@@ -2283,7 +2291,8 @@ async function acquireIndonesian(source,deps){
    const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
    await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1000000,signal:deps.signal}),pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
-   if(!pageCount||Number(pageCount[1])<source.pdfPageRange.to)fail("Insufficient pages for Indonesian OCR.","SOURCE_SCAN_INCOMPLETE");
+   if(!pageCount)fail("Indonesian PDF page count is missing.","SOURCE_SCAN_INCOMPLETE");
+   verifyRuntime30IndonesianPageCount(source,Number(pageCount[1]));
    reportProgress({event:"indonesian-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
    reportProgress({event:"indonesian-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to});
    await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r","80","-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1000000,signal:deps.signal});

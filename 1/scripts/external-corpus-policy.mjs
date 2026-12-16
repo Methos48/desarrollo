@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 261-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 262-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -695,6 +695,19 @@ const INDONESIAN_SCANS = new Map([
     sourceVariety:"Historical Low Malay / early Indonesian-Malay continuum (1918); pre-standard orthography. Preserve original spelling; do not treat as contemporary standard Indonesian.",
     publicDomainProofBasis:"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58"
   }],
+  ["commons-id-manoesia-1930", {
+    title:"Manoesia",author:"Liem Khing Hoo",publicationYear:1930,authorDeathYear:1945,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Manoesia.pdf",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:1,to:70},ocrLanguage:"ind",maxBytes:15*1024*1024,
+    expectedFileSha1:null,expectedFileBytes:null,expectedPageCount:70,
+    sourceVariety:"Historical Sino-Malay / early Indonesian prose (1930); preserve pre-standard spelling and lexical forms rather than normalizing into contemporary standard Indonesian.",
+    sourceScope:"Original 1930 Hahn & Co. Tjerita Roman issue containing the complete Manoesia story: the 70-page Commons PDF represents the full microfilm scan of the printed text, whose final printed page is 129 and ends with TAMAT. Acquire only this PDF; verify its 70-page count, compute and retain the acquired-byte SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Indonesian OCR on PDF pages 1–70. OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any later edition.",
+    publicDomainProofBasis:"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58",
+    publicDomainFrom:"2016-01-01",publicDomainVerified:true
+  }],
 ]);
 
 function rejectSource(sourceId, code, message) {
@@ -706,7 +719,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 261-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 262-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -716,7 +729,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 261 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 262 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -1066,7 +1079,11 @@ export function assertApprovedTestValidationSource(source) {
         (source.expectedFileSha1 ?? null) !== approved.expectedFileSha1 ||
         (source.expectedFileBytes ?? null) !== approved.expectedFileBytes ||
         (source.sourceVariety ?? null) !== approved.sourceVariety ||
-        (source.publicDomainProofBasis ?? null) !== (approved.publicDomainProofBasis ?? null)) {
+        (source.publicDomainProofBasis ?? null) !== (approved.publicDomainProofBasis ?? null) ||
+        (source.expectedPageCount ?? null) !== (approved.expectedPageCount ?? null) ||
+        (source.sourceScope ?? null) !== (approved.sourceScope ?? null) ||
+        (source.publicDomainFrom ?? null) !== (approved.publicDomainFrom ?? null) ||
+        (source.publicDomainVerified ?? null) !== (approved.publicDomainVerified ?? null)) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Indonesian scan does not match its pinned file, OCR range and individually verified rights record.");
     }
     return true;

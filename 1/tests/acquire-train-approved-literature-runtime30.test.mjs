@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
@@ -609,6 +609,22 @@ test("Sair rempah-rempah requires pinned origin-country PD status, the author de
  assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author.replace("1932","1933"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("Manoesia is rights-checked against Indonesia Article 58 and its exact 70-page microfilm scan",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-id-manoesia-1930");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["File:Manoesia.pdf","Description Manoesia.pdf","Date 1930","Author Liem Khing Hoo","Public domain in Indonesia","Article 58 of Law No. 28 of 2014"].join(" ");
+ const author="Liem Khing Hoo (25 July 1905 – 4 April 1945)";
+ const law="Law No. 28 of 2014 Article 58: books and all other written works are protected for the author's life and 70 years after death, commencing on 1 January of the following year.";
+ const proof=verifyRuntime30IndonesianRightsEvidence(source,rights,author,law,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"2016-01-01");
+ assert.equal(proof.rightsBasis,"explicit-indonesian-public-domain-and-article-58");
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author,law,{currentYear:2015}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.equal(verifyRuntime30IndonesianPdfPins(source,new TextEncoder().encode("%PDF-1.7")),true);
+ assert.equal(verifyRuntime30IndonesianPageCount(source,70),true);
+ assert.throws(()=>verifyRuntime30IndonesianPageCount(source,69),{code:"SOURCE_SCAN_INCOMPLETE"});
+ assert.throws(()=>verifyRuntime30IndonesianPageCount(source,71),{code:"SOURCE_SCAN_INCOMPLETE"});
+});
 test("pinned MCM 404 is permanent and never switches to the Contents fallback",async()=>{
  const source=registry.sources.find(item=>item.sourceType==="cc0-repository-file");
  let calls=0;
@@ -2351,9 +2367,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":1,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":1,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,51);
- assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
  assert.ok(historicIndonesianPoetryScan);
  assert.equal(assertApprovedTestValidationSource(historicIndonesianPoetryScan),true);
@@ -2363,6 +2379,14 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(historicIndonesianPoetryScan.expectedFileBytes,null);
  assert.equal(historicIndonesianPoetryScan.publicDomainProofBasis,"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58");
  assert.match(historicIndonesianPoetryScan.sourceVariety,/Historical Low Malay/iu);
+ const manoesiaScan=registry.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
+ assert.ok(manoesiaScan);
+ assert.equal(assertApprovedTestValidationSource(manoesiaScan),true);
+ assert.deepEqual(manoesiaScan.pdfPageRange,{from:1,to:70});
+ assert.equal(manoesiaScan.expectedPageCount,70);
+ assert.equal(manoesiaScan.expectedFileSha1,null);
+ assert.equal(manoesiaScan.expectedFileBytes,null);
+ assert.equal(manoesiaScan.publicDomainFrom,"2016-01-01");
  const newIndonesianScan=registry.sources.find(source=>source.sourceId==="commons-id-azab-dan-sengsara-1936");
  assert.ok(newIndonesianScan);
  assert.equal(assertApprovedTestValidationSource(newIndonesianScan),true);

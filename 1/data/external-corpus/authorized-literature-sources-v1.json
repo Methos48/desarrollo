@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-261",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-262",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 261 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 262 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -792,6 +792,37 @@
       "maxBytes": 36700160,
       "expectedFileSha1": "ec856c82176d4ee2e51b4c761e67fa5fc8f942cb",
       "expectedFileBytes": 31276632
+    },
+    {
+      "languageBase": "id",
+      "languageName": "Indonesian",
+      "iso6393": "ind",
+      "sourceId": "commons-id-manoesia-1930",
+      "sourceType": "commons-public-domain-scan",
+      "title": "Manoesia",
+      "author": "Liem Khing Hoo",
+      "publicationYear": 1930,
+      "authorDeathYear": 1945,
+      "publicDomainFrom": "2016-01-01",
+      "workLicense": "Public domain in Indonesia",
+      "rightsJurisdiction": "Indonesia",
+      "publicDomainVerified": true,
+      "publicDomainProofBasis": "commons-pd-mark-origin-country-life-70-plus-indonesia-article-58",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Manoesia.pdf",
+      "authorProofUrl": "https://id.wikisource.org/wiki/Pengarang:Liem_Khing_Hoo",
+      "lawProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
+      "expectedFileSha1": null,
+      "expectedFileBytes": null,
+      "expectedPageCount": 70,
+      "maxBytes": 15728640,
+      "pdfPageRange": {
+        "from": 1,
+        "to": 70
+      },
+      "ocrLanguage": "ind",
+      "sourceVariety": "Historical Sino-Malay / early Indonesian prose (1930); preserve pre-standard spelling and lexical forms rather than normalizing into contemporary standard Indonesian.",
+      "sourceScope": "Original 1930 Hahn & Co. Tjerita Roman issue containing the complete Manoesia story: the 70-page Commons PDF represents the full microfilm scan of the printed text, whose final printed page is 129 and ends with TAMAT. Acquire only this PDF; verify its 70-page count, compute and retain the acquired-byte SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Indonesian OCR on PDF pages 1–70. OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any later edition."
     },
     {
       "languageBase": "id",

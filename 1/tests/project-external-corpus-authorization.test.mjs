@@ -189,7 +189,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 107);
   assert.equal(types["project-gutenberg"], 51);
-  assert.equal(types["commons-public-domain-scan"], 3);
+  assert.equal(types["commons-public-domain-scan"], 4);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
   assert.equal(types["soranoha-public-domain-plaintext"], 21);
@@ -214,7 +214,7 @@ test("the closed training registry contains only the exact owner-authorized sour
     assert.equal(source.minimumBleualignScore, 0.70);
   }
 
-  assert.equal(registry.sources.filter(item => item.languageBase === "id").length, 4);
+  assert.equal(registry.sources.filter(item => item.languageBase === "id").length, 5);
   assert.equal(registry.sources.filter(item => item.languageBase === "ru").length, 6);
   assert.equal(registry.sources.filter(item => item.languageBase === "pl").length, 9);
   const historicIndonesianPoetryScan = registry.sources.find(item => item.sourceId === "commons-id-sair-rempah-rempah-1918");
@@ -222,6 +222,12 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(assertApprovedTestValidationSource(historicIndonesianPoetryScan), true);
   assert.equal(historicIndonesianPoetryScan.publicDomainProofBasis, "commons-pd-mark-origin-country-life-70-plus-indonesia-article-58");
   assert.match(historicIndonesianPoetryScan.sourceVariety, /Historical Low Malay/iu);
+  const manoesiaScan = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
+  assert.ok(manoesiaScan);
+  assert.equal(assertApprovedTestValidationSource(manoesiaScan), true);
+  assert.equal(manoesiaScan.authorDeathYear, 1945);
+  assert.equal(manoesiaScan.publicDomainFrom, "2016-01-01");
+  assert.equal(manoesiaScan.expectedPageCount, 70);
   const addedIndonesianScan = registry.sources.find(item => item.sourceId === "commons-id-azab-dan-sengsara-1936");
   assert.ok(addedIndonesianScan);
   assert.equal(assertApprovedTestValidationSource(addedIndonesianScan), true);

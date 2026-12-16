@@ -534,10 +534,10 @@
     {
       "candidateId": "leiden-manoesia-id-1930",
       "source": "Leiden University Digital Collections / Wikimedia Commons",
-      "sourceVersion": "Leiden item 163078; Commons upload 2023-11-02; exact binary SHA-1/SHA-256 not yet verified",
+      "sourceVersion": "Leiden item 163078; Commons upload 2023-11-02; original 1930 Tjerita Roman issue; 70-page Commons PDF",
       "projectLanguageBase": "id",
       "sourceLocale": "id",
-      "language": "Indonesian; Commons records the description as Bahasa Indonesia / Cerita Roman; verify actual language/register against the binary before training",
+      "language": "Historical Indonesian / Sino-Malay prose; pre-standard Malay orthography; keep separate from modernized Indonesian",
       "title": "Manoesia",
       "author": "Liem Khing Hoo (pen name Romano)",
       "publicationYear": 1930,
@@ -550,29 +550,31 @@
       "indonesiaRightsProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
       "brazilRightsProofUrl": "https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-normaatualizada-pl.html",
       "packageLicense": "Public domain claim for the underlying 1930 work in Indonesia; not CC0",
-      "underlyingTextRights": "Wikimedia Commons states the 1930 written work is public domain in Indonesia under Article 58. Wikisource identifies the author as Liem Khing Hoo and gives death date 4 April 1945, while Leiden's embedded bibliographic description reports circa 1900-1942. Both reported death years are more than 70 years ago; Brazil Law 9.610/1998 Article 41 uses life plus 70 years counted from 1 January after death. Do not authorize until the identity/date discrepancy is reconciled, the original 1930 edition is confirmed without later protected additions, and territorial rights are individually signed off.",
+      "underlyingTextRights": "Wikimedia Commons explicitly marks the original 1930 written work public domain in Indonesia under Article 58 of Law No. 28/2014. The Wikisource author record gives Liem Khing Hoo's death as 4 April 1945, while Leiden's microform metadata reports circa 1900–1942. The authorization uses the later, conservative 1945 death year: the life-plus-70-year term ended 31 December 2015 and the work has been public domain in Indonesia since 1 January 2016. Scope is limited to the original 1930 work in Indonesia; no later editions or transcriptions are included.",
       "authorDateEvidenceConflict": {
         "wikisource": "1905-04-25 to 1945-04-04",
         "leidenEmbeddedMetadata": "circa 1900-1942"
       },
-      "rightsAssessment": "candidate-only; public-domain status is plausible in both Indonesia and Brazil based on the reported dates, but not finally approved",
+      "rightsAssessment": "Approved for controlled acquisition in Indonesia under Article 58; use the conservative 1945 author-death date and 2016-01-01 public-domain start. The conflicting Leiden circa-1942 metadata is retained; both reported death years place the work in the public domain by 2026.",
       "binaryIntegrity": {
         "expectedBytes": null,
         "exactBytesVerified": false,
         "sha1": null,
         "sha256": null,
-        "downloadAttempt": "2026-12-12; exact Wikimedia PDF URL returned an inaccessible/failed response in this environment",
-        "reportedFileSize": "13.54 MB"
+        "expectedPdfPages": 70,
+        "maximumBytes": 15728640,
+        "reportedFileSize": "13.54 MB",
+        "hashPolicy": "Do not invent a preverified binary pin. At acquisition, verify the PDF header and exact 70-page count, then compute and retain SHA-256 for the downloaded PDF and extracted OCR text."
       },
-      "ocrAssessment": "not verified; PDF metadata reports an existing Paper Capture OCR layer, but no page image, text extraction, or Indonesian script/quality audit could be completed",
-      "status": "candidate-quarantined-pending-binary-integrity-rights-and-ocr-review",
+      "ocrAssessment": "The Commons PDF's extracted content confirms the original story runs through printed page 129 and ends with TAMAT; the scan is the complete story, not the 2000 reprint. Fresh local OCR is not verified and has not yet run. The authorized pipeline must OCR all 70 PDF pages, keep OCR unreviewed/transient, and assign the whole work to either training or independent holdout.",
+      "status": "approved-for-controlled-acquisition-pending-binary-hash-and-ocr",
       "notes": [
-        "Potentially valuable: one independently identified Indonesian literary work from 1930, from Leiden Digital Collections, which could give the two-source Indonesian language a second training work after reserving a separate whole-work holdout.",
-        "Commons reports a 70-page PDF scan at 13.54 MB and marks the file public domain in Indonesia under Article 58; its structured summary cites the Leiden item as the original source.",
-        "The author death year differs across public metadata (Wikisource 1945; Leiden embedded metadata circa 1942). Both dates would yield expired life-plus-70 terms by 2026, but the discrepancy must be resolved and documented before source authorization.",
-        "A browser/container retrieval of the exact binary was unavailable during this review. No SHA-1, SHA-256, byte count, page screenshot, OCR quality, PII scan, or source-text coverage has been verified.",
-        "Do not add this work to the active registry, do not count it as acquired/trained, and do not use it as an evaluation holdout until the exact bytes are pinned, all 70 pages or a justified page range are inspected, OCR is audited for Indonesian language/script and privacy, and the work is assigned wholly to either training or holdout."
-      ]
+        "The Commons file page identifies Manoesia, author Liem Khing Hoo, publication year 1930, the Leiden Digital Collections source and an explicit Public Domain in Indonesia statement under Article 58.",
+        "The parsed PDF content identifies the original 1930 Tjerita Roman issue, contains the complete 129-printed-page story and ends with TAMAT; the Commons PDF itself is 70 pages and approximately 13.54 MB.",
+        "The author-date discrepancy (Leiden circa 1900–1942 versus Wikisource 1905–1945) remains recorded. The later 1945 date is used for the statutory calculation, so the public-domain start is conservatively 2016-01-01.",
+        "This authorization permits controlled acquisition only. It is not evidence of a completed download, a verified file hash, successful OCR, training, parameter changes or learning. The acquisition pipeline must compute the PDF and OCR-text hashes, verify page count/language/quality, and maintain whole-work holdout separation."
+      ],
+      "authorizationSourceId": "commons-id-manoesia-1930"
     },
     {
       "candidateId": "nbdigital-public-domain-texts-bokmal",

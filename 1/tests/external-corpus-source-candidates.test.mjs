@@ -172,7 +172,7 @@ test("registra alternativas adicionales Tamil/Urdu sin aprobarlas por la licenci
 
 
 
-test("Manoesia is recorded as an Indonesian public-domain candidate but remains blocked until its binary/OCR review passes", async () => {
+test("Manoesia is approved for controlled acquisition but not counted as acquired or trained", async () => {
   const { candidates } = await loadCandidates();
   const candidate = candidates.find(item => item.candidateId === "leiden-manoesia-id-1930");
   assert.ok(candidate);
@@ -182,9 +182,12 @@ test("Manoesia is recorded as an Indonesian public-domain candidate but remains 
   assert.equal(candidate.binaryIntegrity.expectedBytes, null);
   assert.equal(candidate.binaryIntegrity.exactBytesVerified, false);
   assert.equal(candidate.binaryIntegrity.sha1, null);
-  assert.match(candidate.status, /^candidate-quarantined-/u);
+  assert.equal(candidate.binaryIntegrity.expectedPdfPages, 70);
+  assert.equal(candidate.binaryIntegrity.maximumBytes, 15728640);
+  assert.equal(candidate.authorizationSourceId, "commons-id-manoesia-1930");
+  assert.match(candidate.status, /^approved-for-controlled-acquisition-/u);
   assert.match(candidate.ocrAssessment, /not verified/iu);
-  assert.match(candidate.underlyingTextRights, /do not authorize/iu);
+  assert.match(candidate.underlyingTextRights, /conservative 1945 death year/iu);
 });
 test("LibriVox-Indonesia is recorded as a CC0 Indonesian transcript candidate but is not yet training-approved", async () => {
   const { candidates } = await loadCandidates();

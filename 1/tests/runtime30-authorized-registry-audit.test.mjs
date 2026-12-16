@@ -5,15 +5,15 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 261 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 262 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 261);
+  assert.equal(report.sourceCount, 262);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
-  assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.id, 5);
   assert.equal(report.perLanguage.ur, 5);
   assert.equal(report.perLanguage.ar, 5);
   assert.equal(report.perLanguage.vi, 5);
@@ -63,7 +63,7 @@ test("the closed owner allowlist has exactly 261 item-level authorized sources a
     "cc0-repository-file": 107,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 51,
-    "commons-public-domain-scan": 3,
+    "commons-public-domain-scan": 4,
     "commons-hindi-public-domain-scan": 1,
     "commons-urdu-public-domain-scan": 1,
     "commons-vietnamese-public-domain-scan": 1,
@@ -110,7 +110,7 @@ test("the closed owner allowlist has exactly 261 item-level authorized sources a
   assert.equal(rabichaya.every(source=>source.workLicense==="Public domain in the United States"&&source.collectionLicense==="CC0-1.0"&&source.publicDomainVerified===true),true);
   assert.equal(rabichaya.every(source=>source.expectedParquetSha256==="edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e"),true);
   assert.equal(rabichaya.some(source=>["Jogajog","Shesher Kabita","Dui Bon","Malancha","Char Adhyay","Kabuliwala","Dan-Pratidan"].includes(source.workTitleEn)),false);
-  assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 4);
+  assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 5);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
 
@@ -137,6 +137,20 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
   assert.deepEqual(scan.pdfPageRange, {from:15,to:22});
   assert.equal(scan.ocrLanguage, "ind");
   assert.equal(scan.rightsJurisdiction, "Indonesia");
+  const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
+  assert.ok(manoesia);
+  assert.equal(manoesia.title,"Manoesia");
+  assert.equal(manoesia.author,"Liem Khing Hoo");
+  assert.equal(manoesia.publicationYear,1930);
+  assert.equal(manoesia.authorDeathYear,1945);
+  assert.equal(manoesia.publicDomainFrom,"2016-01-01");
+  assert.equal(manoesia.publicDomainVerified,true);
+  assert.equal(manoesia.workLicense,"Public domain in Indonesia");
+  assert.equal(manoesia.expectedFileSha1,null);
+  assert.equal(manoesia.expectedFileBytes,null);
+  assert.equal(manoesia.expectedPageCount,70);
+  assert.deepEqual(manoesia.pdfPageRange,{from:1,to:70});
+  assert.equal(manoesia.ocrLanguage,"ind");
   const sair = registry.sources.find(item => item.sourceId === "commons-id-sair-rempah-rempah-1918");
   assert.ok(sair);
   assert.deepEqual(sair.pdfPageRange,{from:10,to:54});
@@ -346,7 +360,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("261-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("262-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
