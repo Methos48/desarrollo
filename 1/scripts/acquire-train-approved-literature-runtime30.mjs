@@ -1976,8 +1976,8 @@ function runtime30DracorLicenseMatches(block,expectedText,expectedTarget) {
 export function parseRuntime30DracorTeiDocument(source,xml,repositoryLicenseText) {
  assertApprovedTestValidationSource(source);
  const hasCanonicalCc0LegalHeader=typeof repositoryLicenseText==="string"&&
-  /^Creative Commons Legal Code\\r?\\n\\r?\\nCC0 1\\.0 Universal\\r?\\n\\r?\\n/u.test(repositoryLicenseText)&&
-  /(?:^|\\r?\\n)\\r?\\nStatement of Purpose(?:\\r?\\n|$)/u.test(repositoryLicenseText);
+  /^Creative Commons Legal Code\r?\n\r?\nCC0 1\.0 Universal\r?\n\r?\n/u.test(repositoryLicenseText)&&
+  /(?:^|\r?\n)\r?\nStatement of Purpose(?:\r?\n|$)/u.test(repositoryLicenseText);
  if(typeof xml!=="string"||xml.length===0||!hasCanonicalCc0LegalHeader) {
   fail("Pinned DraCor TEI or the canonical CC0 1.0 legal-code header is missing.","SOURCE_LICENSE_UNVERIFIED");
  }
