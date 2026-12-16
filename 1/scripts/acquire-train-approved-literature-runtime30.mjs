@@ -506,9 +506,10 @@ function waitForRuntime30SourceRetry(milliseconds,signal){
  * additional retry because its large pinned archives have previously exhausted
  * transport retries; permanent rights, hash, language, format and 404/410 errors
  * are never retried. All sources retain the same concurrency and abort signal. */
+export const RUNTIME30_MAX_CONCURRENT_SOURCES=5;
 export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal,retryOptions={}){
- if(!Number.isInteger(concurrency)||concurrency<1||concurrency>4){
-  fail("maxConcurrentSources must be an integer between 1 and 4.","INVALID_ARGUMENT");
+ if(!Number.isInteger(concurrency)||concurrency<1||concurrency>RUNTIME30_MAX_CONCURRENT_SOURCES){
+  fail("maxConcurrentSources must be an integer between 1 and "+RUNTIME30_MAX_CONCURRENT_SOURCES+".","INVALID_ARGUMENT");
  }
  const maxSourceRetries=retryOptions.maxSourceRetries??1;
  const maxMacocuSourceRetries=retryOptions.maxMacocuSourceRetries??maxSourceRetries;
@@ -3198,7 +3199,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const soranoha=hasSoranoha?(deps.soranohaProof??(deps.acquireImpl?null:await soranohaProof(deps))):null;
   const rabiChaya=hasRabiChaya?(deps.rabiChayaProof??(deps.acquireImpl?null:await fetchRuntime30RabiChayaRightsProof(deps))):null;
    const proof={...baseProof,commonVoice,soranoha,rabiChaya};
- const maxConcurrentSources=options.maxConcurrentSources??4;
+ const maxConcurrentSources=options.maxConcurrentSources??RUNTIME30_MAX_CONCURRENT_SOURCES;
  const sources=[];
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
  const runtimeByLanguage=new Map();
