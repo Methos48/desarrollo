@@ -3189,6 +3189,32 @@ async function loadRegistry(deps){
  for(const source of registry.sources){assertApprovedTestValidationSource(source);if(!catalog.has(source.languageBase))fail("Language is not in runtime catalog: "+source.languageBase,"RUNTIME_LANGUAGE_CATALOG_MISMATCH");}
  return registry;
 }
+/**
+ * Prioritize actual source acquisition for the least-covered base languages.
+ * The queue carries each immutable source and its original registry index:
+ * acquisition may finish in a different order, but training/evaluation ledgers
+ * are always written back in manifest order.
+ */
+export function createRuntime30CoveragePrioritizedAcquisitionQueue(sources){
+ if(!Array.isArray(sources))fail("Coverage-prioritized acquisition requires a source array.","INVALID_ARGUMENT");
+ const counts=new Map(),seen=new Set();
+ for(const source of sources){
+  if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||
+     typeof source.languageBase!=="string"||!source.languageBase.trim()||
+     typeof source.sourceType!=="string"||!source.sourceType.trim()||seen.has(source.sourceId)){
+   fail("Coverage-prioritized acquisition received missing, duplicate or invalid source identity.","SOURCE_REGISTRY_INVALID");
+  }
+  seen.add(source.sourceId);
+  counts.set(source.languageBase,(counts.get(source.languageBase)??0)+1);
+ }
+ return Object.freeze(sources.map((source,registryIndex)=>Object.freeze({
+  source,sourceId:source.sourceId,languageBase:source.languageBase,sourceType:source.sourceType,
+  registryIndex,authorizedSourceCount:counts.get(source.languageBase)??0
+ })).sort((left,right)=>
+  left.authorizedSourceCount-right.authorizedSourceCount||left.registryIndex-right.registryIndex
+ ));
+}
+
 export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const registry=await loadRegistry(deps);
  const baseProof=deps.cc0Proof??await cc0Proof(deps);
@@ -3209,7 +3235,10 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const perSourceBudgetByLanguage=new Map([...sourceCountByLanguage].map(([languageBase,count])=>[
   languageBase,resolveRuntime30BalancedSourceSampleBudget(options.maxCodePoints??DEFAULT_MAX,count)
  ]));
- const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex,signal)=>{
+ const prioritizedAcquisitionQueue=createRuntime30CoveragePrioritizedAcquisitionQueue(registry.sources);
+ const acquisition=await mapSourcesWithConcurrency(prioritizedAcquisitionQueue,maxConcurrentSources,async (queueItem,acquisitionSequence,signal)=>{
+  const source=queueItem.source;
+  const sourceIndex=queueItem.registryIndex;
   // Pass the pool-owned abort signal through every source adapter so a fatal
   // rights/integrity failure can stop active HTTP requests and OCR work.
   const acquisitionDeps={...deps,signal,maxSampleCodePoints:source.sourceType==="common-voice-sentence-collector"?Math.max(MIN,perSourceBudgetByLanguage.get(source.languageBase)):perSourceBudgetByLanguage.get(source.languageBase)};
@@ -3220,6 +3249,8 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    sourceId:source.sourceId,
    languageBase:source.languageBase,
    sourceIndex:sourceIndex+1,
+   acquisitionSequence:acquisitionSequence+1,
+   languageAuthorizedSourceCount:queueItem.authorizedSourceCount,
    totalSources:registry.sources.length
   }));
   try{
@@ -3319,7 +3350,10 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
   status:"validated-30-language-runtime-against-allowlisted-real-text",
   policyId:registry.policyId,registryId:registry.registryId,targetLanguages:30,
   authorizedSourceCount:registry.sources.length,worksAcquired:sources.filter(Boolean).length,
-  sourceFailures:acquisition.failures,
+  sourceFailures:Object.freeze([...acquisition.failures].sort((left,right)=>
+   registry.sources.findIndex(source=>source.sourceId===left.sourceId)-
+   registry.sources.findIndex(source=>source.sourceId===right.sourceId)
+  )),
   languagesWithTemporaryText:new Set(sources.filter(Boolean).map(source=>source.languageBase)).size,languagesRuntimeValidated:runtime.filter(item=>item.allReconstructedExactly).length,
   totalSourceBytes:totalBytes,totalSampledCodePoints,totalRuntimeSegmentsTested:totalSegments,
   maxConcurrentSources,
