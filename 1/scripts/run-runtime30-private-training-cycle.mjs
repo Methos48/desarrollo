@@ -323,19 +323,19 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage, RUNTIME30_BASE_LANGUAGE_TAGS);
 
   const metrics = [
-    [statistical.comparisons?.correctTop1, "higher"],
-    [statistical.comparisons?.correctTop3, "higher"],
-    [statistical.comparisons?.expectedLanguageScore, "higher"],
-    [statistical.comparisons?.expectedLanguageScoreGap, "higher"],
-    [neural.comparisons?.meanNegativeLogLikelihood, "lower"],
-    [neural.comparisons?.nextCodePointTop1Accuracy, "higher"],
+    [statistical.comparisons?.correctTop1, "higher", "statistical.correctTop1"],
+    [statistical.comparisons?.correctTop3, "higher", "statistical.correctTop3"],
+    [statistical.comparisons?.expectedLanguageScore, "higher", "statistical.expectedLanguageScore"],
+    [statistical.comparisons?.expectedLanguageScoreGap, "higher", "statistical.expectedLanguageScoreGap"],
+    [neural.comparisons?.meanNegativeLogLikelihood, "lower", "neural.meanNegativeLogLikelihood"],
+    [neural.comparisons?.nextCodePointTop1Accuracy, "higher", "neural.nextCodePointTop1Accuracy"],
     ...(!specialistUnchangedAndReused
       ? (specialistDistributional
         ? [
-            [specialist.comparisons?.independentFeatureCoverage, "higher"],
-            [specialist.comparisons?.independentCrossSourceFeatureCoverage, "higher"]
+            [specialist.comparisons?.independentFeatureCoverage, "higher", "specialist.independentFeatureCoverage"],
+            [specialist.comparisons?.independentCrossSourceFeatureCoverage, "higher", "specialist.independentCrossSourceFeatureCoverage"]
           ]
-        : [[specialist.comparisons?.correctInterpretationAccuracy, "higher"]])
+        : [[specialist.comparisons?.correctInterpretationAccuracy, "higher", "specialist.correctInterpretationAccuracy"]])
       : [])
   ];
   const expectedTags = new Set(RUNTIME30_BASE_LANGUAGE_TAGS);
@@ -344,7 +344,7 @@ export function assertRuntime30PrePostNonRegression(training, required) {
   // Every candidate is still evaluated on all 30 independent language holdouts.
   // Unchanged languages must remain non-regressing, but they are not required
   // to improve in a cycle that introduced no new training data for them.
-  for (const [metric, direction] of metrics) {
+  for (const [metric, direction, metricKey] of metrics) {
     if (!Number.isFinite(metric?.meanDelta) ||
         !Array.isArray(metric.perLanguage) ||
         metric.perLanguage.length !== RUNTIME30_BASE_LANGUAGE_TAGS.length) {
@@ -352,6 +352,7 @@ export function assertRuntime30PrePostNonRegression(training, required) {
     }
 
     const seen = new Set();
+    const regressions = [];
     let deltaSum = 0;
     let improved = 0, degraded = 0, unchanged = 0;
     for (const row of metric.perLanguage) {
@@ -368,19 +369,37 @@ export function assertRuntime30PrePostNonRegression(training, required) {
       deltaSum += row.delta;
       const improvedHere = direction === "higher" ? row.delta > tolerance : row.delta < -tolerance;
       const degradedHere = direction === "higher" ? row.delta < -tolerance : row.delta > tolerance;
-      if (degradedHere) degraded++;
-      else if (improvedHere) improved++;
+      if (degradedHere) {
+        degraded++;
+        regressions.push(Object.freeze({
+          languageTag,
+          before: row.before,
+          after: row.after,
+          delta: row.delta
+        }));
+      } else if (improvedHere) improved++;
       else unchanged++;
     }
 
+    const reconciliationIssues = [];
     if (seen.size !== expectedTags.size ||
-        RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !seen.has(tag)) ||
-        degraded !== 0 ||
-        Math.abs(metric.meanDelta - deltaSum / RUNTIME30_BASE_LANGUAGE_TAGS.length) > tolerance ||
-        metric.improvedLanguages !== improved ||
+        RUNTIME30_BASE_LANGUAGE_TAGS.some(tag => !seen.has(tag))) {
+      reconciliationIssues.push("language-coverage");
+    }
+    if (Math.abs(metric.meanDelta - deltaSum / RUNTIME30_BASE_LANGUAGE_TAGS.length) > tolerance) {
+      reconciliationIssues.push("mean-delta");
+    }
+    if (metric.improvedLanguages !== improved ||
         metric.degradedLanguages !== degraded ||
         metric.unchangedLanguages !== unchanged) {
-      fail("Each independent metric must reconcile its 30 language deltas and show no per-language regression.", "PREPOST_QUALITY_GATE_FAILED");
+      reconciliationIssues.push("trend-counts");
+    }
+    if (degraded !== 0 || reconciliationIssues.length > 0) {
+      fail(
+        "Independent pre/post quality gate rejected " + metricKey + ": " +
+          JSON.stringify({ regressions, reconciliationIssues }),
+        "PREPOST_QUALITY_GATE_FAILED"
+      );
     }
   }
 

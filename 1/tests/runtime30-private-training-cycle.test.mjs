@@ -397,7 +397,13 @@ test("incremental acceptance requires independent gains for every changed langua
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({allUnchanged:true}),true),
     {code:"PREPOST_QUALITY_GATE_FAILED"});
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({regressLanguage:"en"}),true),
-    {code:"PREPOST_QUALITY_GATE_FAILED"});
+    error=>{
+      assert.equal(error.code,"PREPOST_QUALITY_GATE_FAILED");
+      assert.match(error.message,/statistical\\.correctTop1/);
+      assert.match(error.message,/"languageTag":"en"/);
+      assert.match(error.message,/"delta":-0.01/);
+      return true;
+    },"a rejected final holdout must name the exact engine metric and regressed language");
   const targetProfileRegression=makeTraining();
   const targetGapRows=targetProfileRegression.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScoreGap.perLanguage;
   const untouchedLanguageGap=targetGapRows.find(row=>row.languageTag==="zh");
@@ -406,8 +412,13 @@ test("incremental acceptance requires independent gains for every changed langua
   untouchedLanguageGap.trend="degraded";
   targetProfileRegression.prePostHoldoutEvaluation.statistical.comparisons.expectedLanguageScoreGap=makeMetric(targetGapRows,"higher");
   assert.throws(()=>assertRuntime30PrePostNonRegression(targetProfileRegression,true),
-    {code:"PREPOST_QUALITY_GATE_FAILED"},
-    "even an unchanged language may not regress in expected-profile fit on its independent work");
+    error=>{
+      assert.equal(error.code,"PREPOST_QUALITY_GATE_FAILED");
+      assert.match(error.message,/statistical\\.expectedLanguageScoreGap/);
+      assert.match(error.message,/"languageTag":"zh"/);
+      assert.match(error.message,/"delta":-0.01/);
+      return true;
+    },"an independent holdout rejection must identify the affected language and target-fit metric");
   assert.throws(()=>assertRuntime30PrePostNonRegression(makeTraining({duplicateTag:true}),true),
     {code:"PREPOST_QUALITY_GATE_FAILED"});
   const incomplete=makeTraining();
