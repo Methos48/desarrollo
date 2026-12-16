@@ -3,11 +3,31 @@ name: RUNTIME-30 authorized corpus training (resumable private encrypted checkpo
 on:
   push:
     branches: [main]
-    # Train only when the exact owner-approved source registry changes.
-    # Code/test changes use the separate verification workflow; manual dispatch handles intentional rebuilds.
+    # Run a resumable private training cycle when approved inputs OR the actual training pipeline change.
+    # Verification remains a separate required workflow. Training changes reuse the encrypted checkpoint by default;
+    # no forced neural/full rebuild is inferred from an ordinary code push.
     paths:
       - "1/data/external-corpus/authorized-literature-sources-v1.json"
       - "1/data/external-corpus/runtime30-training-source-authorization-v1.json"
+      - "1/scripts/acquire-train-approved-literature-runtime30.mjs"
+      - "1/scripts/preflight-runtime30-private-training.mjs"
+      - "1/scripts/run-runtime30-private-training-cycle.mjs"
+      - "1/scripts/runtime30-neural-adapter-selection.mjs"
+      - "1/scripts/runtime30-private-checkpoint-store.mjs"
+      - "1/scripts/runtime30-statistical-adapter-selection.mjs"
+      - "1/scripts/runtime30-training-source-diversity.mjs"
+      - "1/scripts/train-approved-literature-runtime30.mjs"
+      - "1/scripts/train-encrypted-approved-literature-runtime30.mjs"
+      - "1/src/runtime30-engine-bundle.ts"
+      - "1/src/runtime30-language-specialist-engine.ts"
+      - "1/src/runtime30-multi-engine-orchestrator.ts"
+      - "1/src/runtime30-neural-engine.ts"
+      - "1/src/runtime30-private-checkpoint-crypto.ts"
+      - "1/src/runtime30-specialist-corpus-training.ts"
+      - "1/src/runtime30-statistical-engine.ts"
+      - "1/src/runtime30-training-worker-entry.ts"
+      - "1/src/runtime30-training-worker.ts"
+      - ".github/workflows/runtime30-authorized-training.yml"
   workflow_dispatch:
     inputs:
       max_code_points:
@@ -44,7 +64,7 @@ concurrency:
 
 jobs:
   verify-and-train:
-    # This job runs only for registry/snapshot pushes or manual dispatch; code and test changes never queue training.
+    # This job runs for approved source changes, listed training-pipeline changes, or manual dispatch; tests alone never queue training.
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
