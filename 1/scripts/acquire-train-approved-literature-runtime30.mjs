@@ -476,7 +476,7 @@ const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
 
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
+const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co"]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -555,7 +555,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&(
       (source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id")||
       (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
-      (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"));
+      (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
+      (source.sourceType==="commons-vietnamese-public-domain-scan"&&source.languageBase==="vi"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
@@ -596,7 +597,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       source.languageBase==="hi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
      const rejectedUrduOcrQuality=source.sourceType==="commons-urdu-public-domain-scan"&&
       source.languageBase==="ur"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality){
+     const rejectedVietnameseOcrQuality=source.sourceType==="commons-vietnamese-public-domain-scan"&&
+      source.languageBase==="vi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
@@ -2526,6 +2529,112 @@ async function acquireUrdu(source,deps){
  });
 }
 
+/** Verify the exact Commons scan, author date and Vietnam Article 27 term. */
+export function verifyRuntime30VietnameseRightsEvidence(source,rightsText,authorText,lawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-vietnamese-public-domain-scan"||source?.languageBase!=="vi"||
+    source?.rightsJurisdiction!=="Vietnam"||typeof rightsText!=="string"||
+    typeof authorText!=="string"||typeof lawText!=="string"){
+  fail("Vietnamese public-domain verification requires the exact Commons scan and three proof documents.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
+ const fileIdentity=rights.includes(source.title)&&rights.includes("December 1929")&&
+  rights.includes("National Library of Vietnam")&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&/71 pages/iu.test(rights);
+ const territorialPublicDomain=/public domain/iu.test(rights)&&/Vietnam/iu.test(rights);
+ const authorEvidence=author.includes(source.author)&&author.includes(source.title)&&/1946/u.test(author);
+ const lawEvidence=/ARTICLE\s+27/iu.test(law)&&/whole life of the author/iu.test(law)&&
+  /fifty years after his\/?her death/iu.test(law)&&/December 31 of the year of expiration/iu.test(law);
+ const publicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+51:NaN;
+ const expectedPublicDomainFrom=Number.isSafeInteger(publicDomainYear)?publicDomainYear+"-01-01":null;
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!territorialPublicDomain||!authorEvidence||!lawEvidence||
+    source.publicationYear>source.authorDeathYear||expectedPublicDomainFrom!==source.publicDomainFrom||
+    !Number.isSafeInteger(publicDomainYear)||publicDomainYear>currentYear||
+    source.publicDomainProofBasis!=="Vietnam Law No. 50/2005/QH11 Article 27(2)(b), as amended by Law No. 36/2009/QH12: ordinary literary works are protected for the author's life and fifty years after death; Trần Trung Viên died in 1946; the term expired on 31 December 1996; public domain in Vietnam from 1997-01-01. The Commons scan identifies the original December 1929 National Library of Vietnam edition and marks the work public domain in Vietnam."){
+  fail("Vietnamese scan lacks exact 1929 Commons identity/hash, author death evidence or Article 27 life-plus-50 proof.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({jurisdiction:"Vietnam",rightsBasis:"vietnam-law-2005-article-27-amended-2009-life-plus-50",
+  authorDeathYear:source.authorDeathYear,publicDomainFrom:expectedPublicDomainFrom,firstPublicationYear:source.publicationYear,
+  verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
+}
+export function verifyRuntime30VietnamesePdfPins(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)
+  fail("Vietnamese PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
+ if(!Number.isSafeInteger(source.expectedFileBytes)||bytes.length!==source.expectedFileBytes||
+    typeof source.expectedFileSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1)||
+    createHash("sha1").update(bytes).digest("hex")!==source.expectedFileSha1.toLowerCase()){
+  fail("Vietnamese Commons PDF differs from its exact byte-size or SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
+ }
+ return true;
+}
+async function acquireVietnamese(source,deps){
+ assertApprovedTestValidationSource(source);
+ const reportProgress=detail=>{
+  try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}
+  catch{/* observers cannot change acquisition acceptance */}
+ };
+ const [rightsPage,authorPage,lawPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Vietnamese Commons public-domain proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Vietnamese author identity proof",1_500_000,deps),
+  getText(source.lawProofUrl,"Vietnam Intellectual Property Law Article 27",1_500_000,deps)
+ ]);
+ const rights=verifyRuntime30VietnameseRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ reportProgress({event:"vietnamese-scan-download-started",maximumBytes:source.maxBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ reportProgress({event:"vietnamese-scan-download-completed",downloadedBytes:pdf.length});
+ if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Vietnamese source is not a PDF.","SOURCE_SCAN_INVALID");
+ verifyRuntime30VietnamesePdfPins(source,pdf);
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-vi-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
+    fail("Vietnamese scan page count differs from its pinned 71-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"vietnamese-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   reportProgress({event:"vietnamese-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)
+    fail("Vietnamese OCR rendering did not produce every pinned text page.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"vietnamese-ocr-render-completed",renderedPages:images.length});
+   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,
+    async(image,_index,signal)=>{
+     const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+     return page.stdout;
+    },{
+     signal:deps.signal,pageFrom:source.pdfPageRange.from,
+     onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"vietnamese-ocr-page-started",pageNumber,completedPages,totalPages}),
+     onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"vietnamese-ocr-page-completed",pageNumber,completedPages,totalPages})
+    });
+   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length;
+   const letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
+   const latinLetters=letters.filter(character=>/\p{Script=Latin}/u.test(character));
+   const vietnameseDiacriticLetters=letters.filter(character=>/[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/iu.test(character));
+   if(codePoints<MIN||latinLetters.length<MIN||letters.length===0||latinLetters.length/letters.length<0.85||
+      vietnameseDiacriticLetters.length<100||text.includes("\uFFFD"))
+    fail("Vietnamese OCR did not produce sufficient clean Latin-script Vietnamese text with expected diacritics.","SOURCE_LANGUAGE_MISMATCH");
+   reportProgress({event:"vietnamese-ocr-text-validated",codePoints,latinLetterCount:latinLetters.length,diacriticLetterCount:vietnameseDiacriticLetters.length,letterCount:letters.length});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+   return {
+    text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:"Public domain in Vietnam",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
+    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
+     pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,
+     latinLetterCount:latinLetters.length,vietnameseDiacriticLetterCount:vietnameseDiacriticLetters.length,
+     unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}
+   };
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
+}
 async function acquire(source,proof,deps){
  if(source.sourceType==="cc0-bengali-rabichaya-work")return acquireRuntime30RabiChayaWork(source,proof.rabiChaya,deps);
  if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
@@ -2535,6 +2644,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
  if(source.sourceType==="commons-hindi-public-domain-scan")return acquireHindi(source,deps);
  if(source.sourceType==="commons-urdu-public-domain-scan")return acquireUrdu(source,deps);
+ if(source.sourceType==="commons-vietnamese-public-domain-scan")return acquireVietnamese(source,deps);
  if(source.sourceType==="macocu-parallel-sentence-tsv"){
   const proof=await getText(source.licenseProofUrl,"CLARIN MaCoCu CC0 rights proof",2*1024*1024,deps);
   verifyRuntime30MaCoCuRightsProof(source,proof.text);
