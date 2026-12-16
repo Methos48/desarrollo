@@ -201,6 +201,17 @@ test("selects one deterministic independent holdout work per base language and p
  assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
  assert.equal(missingTurkish?.holdoutSourceId,null);
 });
+test("Manoesia remains in Indonesian training while an existing complete work supplies the independent holdout",()=>{
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
+ const indonesian=selection.perLanguage.find(item=>item.languageBase==="id");
+ const manoesia=registry.sources.find(item=>item.sourceId==="commons-id-manoesia-1930");
+ assert.ok(indonesian);
+ assert.ok(manoesia);
+ assert.equal(indonesian.holdoutKind,"whole-work");
+ assert.notEqual(indonesian.holdoutSourceId,manoesia.sourceId);
+ assert.equal(indonesian.trainingSourceCount,4);
+ assert.equal(selection.sourceIds.includes(manoesia.sourceId),false);
+});
 test("does not misclassify sentence-only auxiliary corpora as complete-work holdouts",()=>{
  const withoutFrenchWorks=registry.sources.filter(source=>source.languageBase!=="fr"||source.sourceType==="common-voice-sentence-collector");
  const partial=selectRuntime30IndependentHoldoutSources(withoutFrenchWorks);
