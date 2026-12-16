@@ -2670,7 +2670,11 @@ test("real-text validation exercises every allowlisted language without training
     :(sentence+" ").repeat(1500);
    sourceTextByLanguage.set(source.languageBase,text);
    activeAcquisitions--;
-   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",ocr:null};
+   const additionalRightsEvidence=source.sourceId==="commons-id-manoesia-1930"
+    ? {...source.additionalRightsEvidence,latestAuthorDeathYear:1945,proofSha256:"c".repeat(64),
+       retrievedProofSourceUrl:source.additionalRightsEvidence.proofUrl,proofProvider:"planalto",proofFallbackReason:null}
+    : undefined;
+   return {text,rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:1234,license:source.collectionLicense??source.workLicense,sourceUrl:"https://example.invalid/test",proofUrl:"https://example.invalid/rights",...(additionalRightsEvidence?{additionalRightsEvidence}:{}),ocr:null};
   },
   runtimeImpl:(languageBase,chunk)=>({status:"partial",reconstructionExact:true,codePointsSubmitted:Array.from(chunk).length})
  });
@@ -2702,6 +2706,15 @@ test("real-text validation exercises every allowlisted language without training
  assert.ok(report.sources.every(source=>typeof source.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(source.acquiredAtUtc))));
  assert.ok(report.sources.every(source=>typeof source.sourceVersion==="string"&&source.sourceVersion.length>0));
  assert.ok(report.sources.every(source=>/^[0-9a-f]{64}$/u.test(source.rawSourceSha256)));
+ const manoesiaLedger=report.sources.find(source=>source.sourceId==="commons-id-manoesia-1930");
+ assert.ok(manoesiaLedger?.additionalRightsEvidence);
+ assert.equal(manoesiaLedger.additionalRightsEvidence.jurisdiction,"Brazil");
+ assert.equal(manoesiaLedger.additionalRightsEvidence.article,41);
+ assert.equal(manoesiaLedger.additionalRightsEvidence.publicDomainFrom,"2016-01-01");
+ assert.equal(manoesiaLedger.additionalRightsEvidence.latestAuthorDeathYear,1945);
+ assert.equal(manoesiaLedger.additionalRightsEvidence.proofProvider,"planalto");
+ assert.equal(manoesiaLedger.additionalRightsEvidence.retrievedProofSourceUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
+ assert.equal(manoesiaLedger.additionalRightsEvidence.proofSha256,"c".repeat(64));
  const versionedGitSource=report.sources.find(source=>source.sourceCommit!==null);
  assert.ok(versionedGitSource?.sourceVersion.startsWith("git:"));
  const versionedGutenbergSource=report.sources.find(source=>source.sourceType==="project-gutenberg");
