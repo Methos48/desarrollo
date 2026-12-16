@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-255" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-256" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 255 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-255" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "0ac8a1671b32ff4cc84b8fd8c7057a60bb20aa52" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 256 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-256" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "7065de828cc1406d05df374a12d4488b7a9a555d" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 255 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 256 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 255 ||
-      AUTHORIZED_SOURCE_IDS.size !== 255 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 256 ||
+      AUTHORIZED_SOURCE_IDS.size !== 256 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -171,6 +171,33 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           errors.push(label + " translator-derived public-domain work lacks the exact named translator grant statement.");
         }
       }
+    } else if (source?.sourceType === "commons-hindi-public-domain-scan") {
+      if (source.languageBase !== "hi" || source.languageName !== "Hindi" || source.iso6393 !== "hin" ||
+          source.locale !== "hi" || source.title !== "हिंदी साहित्य का इतिहास" ||
+          source.author !== "Acharya Ramchandra Shukla" || source.authorNative !== "रामचंद्र शुक्ल" ||
+          source.authorBirthYear !== 1884 || source.authorDeathYear !== 1941 ||
+          source.publicationYear !== 1929 || source.publicDomainFrom !== "2002-01-01" ||
+          source.workLicense !== "Public domain in India" || source.rightsJurisdiction !== "India" ||
+          source.publicDomainVerified !== true ||
+          source.publicDomainProofBasis !== "India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01." ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/1/11/Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" ||
+          source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" ||
+          source.authorProofUrl !== "https://hi.wikisource.org/wiki/लेखक:रामचंद्र_शुक्ल" ||
+          source.lawProofUrl !== "https://ipindia.gov.in/acts/copyright-act-1957/section-22" ||
+          source.expectedFileSha1 !== "3bb26fb4780ab64086628310fb942f961b81f41a" ||
+          source.expectedFileBytes !== 35678790 || source.expectedPageCount !== 808 ||
+          source.maxBytes !== 41943040 || source.ocrLanguage !== "hin" || source.ocrDpi !== 150 ||
+          source.pdfPageRange?.from !== 1 || source.pdfPageRange?.to !== 90 ||
+          source.sourceScope !== "PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained.") {
+        errors.push(label + " Hindi scan lacks its exact Commons PDF pins, author identity, India Section 22 rights basis or unreviewed OCR scope.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","expectedFileSha1","sourceScope"]) {
+        if (!present(source[key])) errors.push(label + " missing Hindi scan provenance field " + key + ".");
+      }
+      if (!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1 ?? "") ||
+          !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 35678790) {
+        errors.push(label + " has invalid Hindi Commons PDF integrity pins.");
+      }
     } else if (source?.sourceType === "commons-public-domain-scan") {
       if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
           !present(source.sourceUrl) || !present(source.authorProofUrl) || !present(source.lawProofUrl) ||
@@ -206,7 +233,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 255-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 256-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

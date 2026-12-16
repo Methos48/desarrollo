@@ -271,7 +271,7 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
  const baseline=priorIds.size>0||priorContent.size>0;
- const workTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const workTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
  for(const source of sources){
@@ -478,8 +478,11 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
     source.languageBase==="tr"&&
     item.languageBase==="tr"&&
     item.errorCode==="SOURCE_TEXT_TOO_SHORT")return true;
- return item.errorCode==="SOURCE_OCR_TIMEOUT"&&
-  source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id";
+ if(item.errorCode==="SOURCE_OCR_TIMEOUT"&&
+    ((source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id")||
+     (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")))return true;
+ return source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"&&
+  ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(item.errorCode);
 }
 function deduplicateSpecialistTrainingDocuments(documents){
  const seen=new Set(),unique=[];
@@ -1707,7 +1710,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     if(source.sourceType==="project-gutenberg")return "project-gutenberg";
     if(source.sourceType==="common-voice-sentence-collector")return "common-voice";
     if(source.sourceType==="macocu-parallel-sentence-tsv")return "macocu-clarin-si";
-    if(source.sourceType==="commons-public-domain-scan")return "wikimedia-commons";
+    if(source.sourceType==="commons-public-domain-scan"||source.sourceType==="commons-hindi-public-domain-scan")return "wikimedia-commons";
     if(source.sourceType==="soranoha-public-domain-plaintext")return "soranoha-chain";
      if(source.sourceType==="cc0-bengali-rabichaya-work")return "rabi-chaya";
     return source.sourceType+":"+String(source.sourceRepo??"unknown");

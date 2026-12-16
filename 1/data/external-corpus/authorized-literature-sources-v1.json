@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-255",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-256",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 255 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 256 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -21,7 +21,7 @@
     "unknown",
     "unverified"
   ],
-  "rawTextPolicy": "source text is transient in memory; Indonesian scan/PDF/OCR may use private temporary storage removed after acquisition; no raw text retention",
+  "rawTextPolicy": "source text is transient in memory; Indonesian and Hindi scan/PDF/OCR may use private temporary storage removed after acquisition; no raw text retention",
   "outputPolicy": "private derived hashed Unicode character n-gram profile plus source metadata, SHA-256 hashes and aggregate metrics only; no source text, excerpts, literal n-gram strings, annotations or raw OCR in output",
   "sources": [
     {
@@ -6230,6 +6230,40 @@
         "publicDomainFrom": "2001-01-01",
         "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
       }
+    },
+    {
+      "languageBase": "hi",
+      "languageName": "Hindi",
+      "iso6393": "hin",
+      "sourceId": "commons-hi-hindi-sahitya-ka-itihas-1929",
+      "sourceType": "commons-hindi-public-domain-scan",
+      "locale": "hi",
+      "title": "हिंदी साहित्य का इतिहास",
+      "author": "Acharya Ramchandra Shukla",
+      "authorNative": "रामचंद्र शुक्ल",
+      "authorBirthYear": 1884,
+      "authorDeathYear": 1941,
+      "publicationYear": 1929,
+      "publicDomainFrom": "2002-01-01",
+      "workLicense": "Public domain in India",
+      "rightsJurisdiction": "India",
+      "publicDomainVerified": true,
+      "publicDomainProofBasis": "India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01.",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/1/11/Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf",
+      "authorProofUrl": "https://hi.wikisource.org/wiki/लेखक:रामचंद्र_शुक्ल",
+      "lawProofUrl": "https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+      "expectedFileSha1": "3bb26fb4780ab64086628310fb942f961b81f41a",
+      "expectedFileBytes": 35678790,
+      "expectedPageCount": 808,
+      "maxBytes": 41943040,
+      "pdfPageRange": {
+        "from": 1,
+        "to": 90
+      },
+      "ocrLanguage": "hin",
+      "ocrDpi": 150,
+      "sourceScope": "PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained."
     }
   ],
   "trainingAllowed": true,

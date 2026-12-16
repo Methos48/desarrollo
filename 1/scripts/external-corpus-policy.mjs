@@ -537,6 +537,18 @@ const GUTENBERG = new Map([
     sourceUrl:"https://www.gutenberg.org/cache/epub/27835/pg27835.txt"
   }],
 ]);
+const HINDI_SCANS = new Map([
+ ["commons-hi-hindi-sahitya-ka-itihas-1929",Object.freeze({
+  title:"हिंदी साहित्य का इतिहास",author:"Acharya Ramchandra Shukla",authorNative:"रामचंद्र शुक्ल",
+  authorBirthYear:1884,authorDeathYear:1941,publicationYear:1929,publicDomainFrom:"2002-01-01",
+  workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/1/11/Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf",rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf",authorProofUrl:"https://hi.wikisource.org/wiki/लेखक:रामचंद्र_शुक्ल",lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  pdfPageRange:Object.freeze({from:1,to:90}),expectedPageCount:808,ocrLanguage:"hin",ocrDpi:150,
+  maxBytes:40*1024*1024,expectedFileSha1:"3bb26fb4780ab64086628310fb942f961b81f41a",
+  expectedFileBytes:35678790,sourceScope:"PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained.",
+  publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01."
+ })]
+]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
@@ -578,7 +590,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 254-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 256-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -588,7 +600,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 254 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 256 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -795,6 +807,36 @@ export function assertApprovedTestValidationSource(source) {
         (source.sourceScope ?? null) !== (approved.sourceScope ?? null) ||
         !additionalRightsMatch || !authorDeathYearsMatch) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Project Gutenberg source does not match a specifically verified book and rights record.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-hindi-public-domain-scan") {
+    const approved = HINDI_SCANS.get(id);
+    if (!approved || source.languageBase !== "hi" || source.languageName !== "Hindi" ||
+        source.iso6393 !== "hin" || source.locale !== "hi" ||
+        source.title !== approved.title || source.author !== approved.author ||
+        source.authorNative !== approved.authorNative ||
+        source.authorBirthYear !== approved.authorBirthYear ||
+        source.authorDeathYear !== approved.authorDeathYear ||
+        source.publicationYear !== approved.publicationYear ||
+        source.publicDomainFrom !== approved.publicDomainFrom ||
+        source.workLicense !== approved.workLicense ||
+        source.rightsJurisdiction !== approved.rightsJurisdiction ||
+        source.publicDomainVerified !== true ||
+        source.publicDomainProofBasis !== approved.publicDomainProofBasis ||
+        source.sourceUrl !== approved.sourceUrl ||
+        source.rightsProofUrl !== approved.rightsProofUrl ||
+        source.authorProofUrl !== approved.authorProofUrl ||
+        source.lawProofUrl !== approved.lawProofUrl ||
+        source.pdfPageRange?.from !== approved.pdfPageRange.from ||
+        source.pdfPageRange?.to !== approved.pdfPageRange.to ||
+        source.expectedPageCount !== approved.expectedPageCount ||
+        source.ocrLanguage !== approved.ocrLanguage || source.ocrDpi !== approved.ocrDpi ||
+        source.maxBytes !== approved.maxBytes ||
+        source.expectedFileSha1 !== approved.expectedFileSha1 ||
+        source.expectedFileBytes !== approved.expectedFileBytes ||
+        source.sourceScope !== approved.sourceScope) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Hindi scan does not match its exact Commons file, original-work rights, author term, Indian Section 22 evidence or OCR page/hash pins.");
     }
     return true;
   }

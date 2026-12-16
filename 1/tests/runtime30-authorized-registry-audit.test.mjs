@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 255 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 256 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 255);
+  assert.equal(report.sourceCount, 256);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.hi, 5);
   assert.equal(report.perLanguage.fa, 5);
   assert.equal(report.perLanguage.bn, 43);
   assert.equal(report.perLanguage.nl, 9);
@@ -58,6 +59,7 @@ test("the closed owner allowlist has exactly 255 item-level authorized sources a
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 51,
     "commons-public-domain-scan": 3,
+    "commons-hindi-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39
@@ -70,6 +72,22 @@ test("the closed owner allowlist has exactly 255 item-level authorized sources a
   assert.equal(rabichaya.some(source=>["Jogajog","Shesher Kabita","Dui Bon","Malancha","Char Adhyay","Kabuliwala","Dan-Pratidan"].includes(source.workTitleEn)),false);
   assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 4);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
+});
+
+test("the added Hindi literary scan is source-, author-, PDF-, and Section-22-pinned", async () => {
+  const registry = JSON.parse(await readFile(registryUrl, "utf8"));
+  const source = registry.sources.find(item => item.sourceId === "commons-hi-hindi-sahitya-ka-itihas-1929");
+  assert.ok(source);
+  assert.equal(source.languageBase, "hi");
+  assert.equal(source.workLicense, "Public domain in India");
+  assert.equal(source.authorDeathYear, 1941);
+  assert.equal(source.publicationYear, 1929);
+  assert.equal(source.publicDomainFrom, "2002-01-01");
+  assert.equal(source.expectedFileSha1, "3bb26fb4780ab64086628310fb942f961b81f41a");
+  assert.equal(source.expectedFileBytes, 35678790);
+  assert.deepEqual(source.pdfPageRange, { from: 1, to: 90 });
+  assert.equal(source.ocrLanguage, "hin");
+  assert.equal(source.ocrDpi, 150);
 });
 
 test("the authorized Indonesian scan windows are individually pinned", async () => {
