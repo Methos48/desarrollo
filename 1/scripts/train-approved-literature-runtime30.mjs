@@ -29,6 +29,7 @@ import {
 } from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry, RUNTIME30_AUTHORIZED_REGISTRY_ID, RUNTIME30_AUTHORIZED_SOURCE_COUNT } from "./audit-runtime30-authorized-registry.mjs";
 import { loadRuntime30OwnApprovedLexiconPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
+import { loadRuntime30OwnSemanticContextPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
 import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
@@ -49,11 +50,13 @@ const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-litera
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
-function specialistLexiconResourcesForExactLocale(lexiconPackages,languageTag){
- const entries=lexiconPackages.entriesByLanguage.get(languageTag);
- return Array.isArray(entries)&&entries.length>0
-  ?{specialist:{resources:{approvedLexiconEntries:entries}}}
-  :{};
+function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackages,languageTag){
+ const resources={};
+ const lexiconEntries=lexiconPackages.entriesByLanguage.get(languageTag);
+ const semanticEntries=semanticContextPackages.entriesByLanguage.get(languageTag);
+ if(Array.isArray(lexiconEntries)&&lexiconEntries.length>0)resources.approvedLexiconEntries=lexiconEntries;
+ if(Array.isArray(semanticEntries)&&semanticEntries.length>0)resources.approvedSemanticContextEntries=semanticEntries;
+ return Object.keys(resources).length>0?{specialist:{resources}}:{};
 }
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 // RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
@@ -1251,6 +1254,8 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(!registryAudit.valid)fail("Authorized source registry failed the canonical audit: "+registryAudit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
  const ownLexiconPackages=await loadRuntime30OwnApprovedLexiconPackages();
  const ownLexiconPackageCoverage=ownLexiconPackages.coverage;
+ const ownSemanticContextPackages=await loadRuntime30OwnSemanticContextPackages();
+ const ownSemanticContextPackageCoverage=ownSemanticContextPackages.coverage;
  dependencies.onProgress?.(Object.freeze({
   event:"own-lexicon-package-coverage-loaded",
   cataloguedLanguageCount:ownLexiconPackageCoverage.cataloguedLanguageCount,
@@ -1261,6 +1266,15 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   humanDoubleLanguageCount:ownLexiconPackageCoverage.humanDoubleLanguageCount,
   pendingLanguages:ownLexiconPackageCoverage.pendingLanguages,
   unavailableLanguages:ownLexiconPackageCoverage.unavailableLanguages
+ }));
+ dependencies.onProgress?.(Object.freeze({
+  event:"own-semantic-context-package-coverage-loaded",
+  cataloguedLanguageCount:ownSemanticContextPackageCoverage.cataloguedLanguageCount,
+  loadedLanguageCount:ownSemanticContextPackageCoverage.loadedLanguageCount,
+  loadedEntryCount:ownSemanticContextPackageCoverage.loadedEntryCount,
+  aiInternalLanguageCount:ownSemanticContextPackageCoverage.aiInternalLanguageCount,
+  resourceIntegrityCount:ownSemanticContextPackageCoverage.resourceIntegrityCount,
+  loadedLanguages:ownSemanticContextPackageCoverage.loadedLanguages
  }));
  let previousCheckpointBundle=null;
  let previousNeuralCheckpoint=null;
@@ -3136,7 +3150,7 @@ const neuralTrainingExamplesByLanguage=new Map();
    ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
    specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
-   ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
+   ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,languageBase)
   });
   const source=independentHoldoutSourceByLanguage.get(languageBase);
   const sample=independentHoldoutSamples.get(languageBase);
@@ -3368,7 +3382,7 @@ const neuralTrainingExamplesByLanguage=new Map();
    ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
    specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
-    ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
+    ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,languageBase)
   });
   const engineRequest=createRuntime30EngineRequest({
    text:probeText.slice(0,1500),
@@ -3453,7 +3467,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
    specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
-    ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,exactLocaleTag)
+    ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,exactLocaleTag)
   });
   const specialistLayers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
   const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
@@ -3648,6 +3662,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   engineTrainingExecuted,
   trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
    ownLexiconPackageCoverage,
+   ownSemanticContextPackageCoverage,
   statisticalTrainingMode,
   statisticalNewSourceCount,
   neuralTrainingMode,
@@ -3879,6 +3894,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralSelectedLearningRate:report.neuralSelectedLearningRate,
   trainingKind:report.trainingKind,
    ownLexiconPackageCoverage:report.ownLexiconPackageCoverage,
+   ownSemanticContextPackageCoverage:report.ownSemanticContextPackageCoverage,
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
   specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,

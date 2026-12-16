@@ -9,6 +9,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {LANGUAGE_CATALOG} from "../dist/language-catalog.js";
 import {loadApprovedLanguageLexiconFromPackage} from "../dist/language-approved-lexicon-package.js";
+import {loadRuntime30ApprovedSemanticContextPackages} from "../dist/runtime30-engine-bundle.js";
 
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=path.join(AREA,"data","own-language-packs");
@@ -129,4 +130,87 @@ export async function loadRuntime30OwnApprovedLexiconPackages(){
   perLanguage:Object.freeze(perLanguage)
  });
  return Object.freeze({coverage,entriesByLanguage});
+}
+
+/**
+ * Loads the complete set of 30 first-party semantic-context packages.
+ * The runtime package-set loader verifies exact canonical locales, AI review
+ * attestation, package bytes and SHA-256; incomplete coverage is fatal.
+ */
+export async function loadRuntime30OwnSemanticContextPackages(){
+ const semanticRoot=path.join(DATA_ROOT,"semantic-context","packages");
+ const packages=[];
+ const sourceMetadata=[];
+ for(const language of LANGUAGE_CATALOG){
+  const manifestPath=safeResolve(semanticRoot,language.tag+"/manifest.json");
+  const manifestStat=await lstat(manifestPath);
+  if(!manifestStat.isFile()||manifestStat.isSymbolicLink()){
+   throw new Error("Semantic-context package manifest is not a regular file: "+language.tag);
+  }
+  const manifestRealPath=await realpath(manifestPath);
+  if(!isInside(semanticRoot,manifestRealPath)){
+   throw new Error("Semantic-context package manifest escapes its authorized directory: "+language.tag);
+  }
+  const manifest=decodeJson(await readFile(manifestPath),"semantic-context manifest "+language.tag);
+  if(manifest.baseLanguage!==language.tag||
+     !Array.isArray(manifest.targetVariantTags)||
+     manifest.targetVariantTags.length!==1||
+     manifest.targetVariantTags[0]!==language.tag||
+     !Array.isArray(manifest.resources)){
+   throw new Error("Semantic-context manifest must declare one exact canonical base locale: "+language.tag);
+  }
+  const resources=manifest.resources.filter(resource=>resource?.family==="semantic-context");
+  if(resources.length!==1){
+   throw new Error("Expected exactly one semantic-context resource for "+language.tag);
+  }
+  const resource=resources[0];
+  if(resource.format!=="jsonl"||
+     resource.languageTag!==language.tag||
+     !Array.isArray(resource.variantTags)||
+     resource.variantTags.length!==1||
+     resource.variantTags[0]!==language.tag||
+     resource.review?.status!=="approved"||
+     resource.review?.mode!=="ai-internal"||
+     resource.review?.aiReview?.reviewedResourceSha256!==resource.sha256||
+     resource.review?.aiReview?.blockingFindingCount!==0){
+   throw new Error("Semantic-context resource lacks exact-locale AI review approval: "+language.tag);
+  }
+  const bytes=await readRegularFile(path.dirname(manifestPath),resource.relativePath);
+  packages.push({languageTag:language.tag,manifest,assets:[{resourceId:resource.resourceId,bytes}]});
+  sourceMetadata.push({
+   languageTag:language.tag,packageId:manifest.packageId,resourceId:resource.resourceId,
+   declaredSha256:resource.sha256,declaredByteLength:resource.byteLength
+  });
+ }
+ const loaded=await loadRuntime30ApprovedSemanticContextPackages(packages);
+ if(loaded.status!=="loaded"||loaded.languageCount!==30||loaded.entryCount!==60||
+    loaded.resourceIntegrity.length!==30||loaded.languageTags.length!==30){
+  throw new Error("The complete 30-language semantic-context package set failed runtime verification: "+
+   (loaded.error?.code??loaded.status));
+ }
+ const entriesByLanguage=new Map(),perLanguage=[];
+ for(const language of LANGUAGE_CATALOG){
+  const entries=loaded.entries.filter(entry=>entry.variantTag===language.tag);
+  if(entries.length!==2||entries.some(entry=>entry.variantTag!==language.tag)){
+   throw new Error("Semantic-context package must return exactly two entries for its own locale: "+language.tag);
+  }
+  entriesByLanguage.set(language.tag,entries);
+  const source=sourceMetadata.find(item=>item.languageTag===language.tag);
+  const integrity=loaded.resourceIntegrity.find(item=>item.languageTag===language.tag);
+  if(!source||!integrity||integrity.sha256!==source.declaredSha256||
+     integrity.byteLength!==source.declaredByteLength){
+   throw new Error("Semantic-context resource integrity record does not match its manifest: "+language.tag);
+  }
+  perLanguage.push(Object.freeze({
+   languageTag:language.tag,status:"loaded",reviewMode:"ai-internal",entryCount:entries.length,
+   packageId:source.packageId,resourceId:source.resourceId,
+   sha256:integrity.sha256,byteLength:integrity.byteLength
+  }));
+ }
+ const coverage=Object.freeze({
+  cataloguedLanguageCount:30,loadedLanguageCount:30,loadedEntryCount:loaded.entryCount,
+  aiInternalLanguageCount:30,humanDoubleLanguageCount:0,resourceIntegrityCount:30,
+  loadedLanguages:Object.freeze([...loaded.languageTags]),perLanguage:Object.freeze(perLanguage)
+ });
+ return Object.freeze({coverage,entriesByLanguage,entries:loaded.entries});
 }

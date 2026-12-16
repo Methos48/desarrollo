@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import { Runtime30LanguageDocumentSpecialistEngine } from "../dist/runtime30-language-specialist-engine.js";
 import { trainRuntime30SpecialistCorpusProfiles } from "../dist/runtime30-specialist-corpus-training.js";
 import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
 import { processLanguageDocument } from "../dist/language-document-runtime.js";
 import { loadRuntime30OwnApprovedLexiconPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
+import { loadRuntime30OwnSemanticContextPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
 import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "../dist/language-pragmatics.js";
 
 test("runs the project-owned linguistic runtime and abstains without reviewed resources",async()=>{
@@ -652,4 +654,48 @@ test("passes approved lexicon entries to the document runtime only for an exact 
  assert.deepEqual(received[0]?.map(entry=>entry.entryId),["thai-base"]);
  assert.deepEqual(received[1]?.map(entry=>entry.entryId),["thai-regional"]);
  assert.equal(received[2],undefined,"entries for unrelated locales must never reach the runtime");
+});
+
+test("loads and executes the 30 exact-locale semantic packages with both reviewed senses",async()=>{
+ const loaded=await loadRuntime30OwnSemanticContextPackages();
+ assert.equal(loaded.coverage.cataloguedLanguageCount,30);
+ assert.equal(loaded.coverage.loadedLanguageCount,30);
+ assert.equal(loaded.coverage.loadedEntryCount,60);
+ assert.equal(loaded.coverage.aiInternalLanguageCount,30);
+ assert.equal(loaded.coverage.humanDoubleLanguageCount,0);
+ assert.equal(loaded.coverage.resourceIntegrityCount,30);
+ assert.equal(loaded.entries.length,60);
+ assert.equal(loaded.entriesByLanguage.size,30);
+ const sourceUrl=new URL("../data/own-language-packs/drafts/own-original-lexical-polysemy-open-60-v0.1.0.jsonl",import.meta.url);
+ const sourceRows=(await readFile(sourceUrl,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+ assert.equal(sourceRows.length,60);
+ for(const language of LANGUAGE_CATALOG){
+  const entries=loaded.entriesByLanguage.get(language.tag);
+  assert.ok(entries,language.tag);
+  assert.equal(entries.length,2,language.tag);
+  assert.deepEqual([...new Set(entries.map(entry=>entry.senseId))].sort(),[
+   "institutional-commencement","physical-opening"
+  ],language.tag);
+  assert.ok(entries.every(entry=>entry.variantTag===language.tag),language.tag+": no locale leakage");
+  const provenance=loaded.coverage.perLanguage.find(item=>item.languageTag===language.tag);
+  assert.ok(provenance,language.tag);
+  assert.equal(provenance.reviewMode,"ai-internal");
+  assert.match(provenance.sha256,/^[a-f0-9]{64}$/u);
+  assert.ok(provenance.byteLength>0);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({
+   resources:{approvedSemanticContextEntries:entries}
+  });
+  for(const senseId of ["physical-opening","institutional-commencement"]){
+   const row=sourceRows.find(item=>item.languageCode===language.tag&&item.senseId===senseId);
+   assert.ok(row,language.tag+"/"+senseId);
+   const result=await engine.analyze({text:row.sentence,languageTag:language.tag,requestedLayers:["semantics"]});
+   const evidence=result.evidence.find(item=>item.layer==="semantics");
+   assert.ok(evidence,language.tag+"/"+senseId+": semantics evidence");
+   assert.equal(evidence.status,"candidate",language.tag+"/"+senseId);
+   const occurrence=evidence.payload.occurrences.find(item=>item.surfaceForm===row.surfaceForm);
+   assert.ok(occurrence,language.tag+"/"+senseId+": contextual occurrence");
+   assert.equal(occurrence.decision,"resolved",language.tag+"/"+senseId);
+   assert.equal(occurrence.selectedSenseId,senseId,language.tag+"/"+senseId);
+  }
+ }
 });
