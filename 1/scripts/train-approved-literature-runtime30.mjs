@@ -765,7 +765,7 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
 }
 
 /** Score the interleaved training-only holdout blocks without touching whole-work release holdouts. */
-function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
+export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
  if(!(holdoutSamples instanceof Map))fail("Within-work statistical evaluation requires a holdout Map.","RUNTIME_HOLDOUT_SAMPLE_INVALID");
  const perLanguage=[],confusionCounts=new Map();
  let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
@@ -3657,7 +3657,10 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
  }
  const statisticalTrainingMode=previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild";
- const statisticalNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
+ const statisticalCandidateNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
+  const statisticalNewSourceCount=new Set(profile.languages.flatMap(language=>language.sources??[])
+   .filter(sourceVersionId=>!previousStatisticalSourceIds.has(sourceVersionId))).size;
+  const statisticalRecordsAddedThisCycle=Math.max(0,profile.totalRecords-(previousStatisticalProfile?.totalRecords??0));
  const neuralTrainingMode=neuralTrainingModeThisCycle;
  const neuralNewSourceCount=neuralNewSourceIdsThisCycle.size;
  const neuralReplayedSourceCount=replayCompatibleBaseline
@@ -3712,7 +3715,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   parameterDeltas,prePostHoldoutEvaluation,trainingSourcesPerLanguage
  );
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.25.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.26.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
    sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
@@ -3729,6 +3732,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    ownSemanticContextPackageCoverage,
   statisticalTrainingMode,
   statisticalNewSourceCount,
+  statisticalCandidateNewSourceCount,
   neuralTrainingMode,
   neuralEmbeddingSize:neuralCheckpoint.embeddingSize,
   neuralNewSourceCount,
@@ -3780,7 +3784,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   targetLanguages:30,
   languagesTrained:profile.languageCount,
   recordsUsedForTraining:profile.totalRecords,
-  statisticalRecordsAddedThisCycle:accumulator.totalRecords,
+  statisticalRecordsAddedThisCycle,
+  statisticalCandidateRecordsAddedThisCycle:accumulator.totalRecords,
   statisticalParameterDelta,
   neuralParameterDelta,
   specialistParameterDelta,
@@ -3796,6 +3801,16 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralEpochSelectionSummary,
   specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics,
+  statisticalInternalHoldoutSelection:statisticalInternalHoldoutSelection?Object.freeze({
+   status:statisticalInternalHoldoutSelection.status,
+   selectionScope:statisticalInternalHoldoutSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:statisticalInternalHoldoutSelection.languagesCompared,
+   iterations:statisticalInternalHoldoutSelection.iterations,
+   rolledBackLanguageTags:statisticalInternalHoldoutSelection.rolledBackLanguageTags,
+   retainedCandidateLanguageTags:statisticalInternalHoldoutSelection.retainedCandidateLanguageTags,
+   rollbackHistory:statisticalInternalHoldoutSelection.rollbackHistory
+  }):null,
   specialistInternalHoldoutSelection:specialistInternalHoldoutSelection?Object.freeze({
    selectionKind:specialistInternalHoldoutSelection.selectionKind,
    selectionScope:specialistInternalHoldoutSelection.selectionScope,
@@ -3996,6 +4011,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralIndependentHoldoutEvaluation:report.neuralIndependentHoldoutEvaluation,
   recordsUsedForTraining:report.recordsUsedForTraining,
   statisticalRecordsAddedThisCycle:report.statisticalRecordsAddedThisCycle,
+  statisticalCandidateRecordsAddedThisCycle:report.statisticalCandidateRecordsAddedThisCycle,
+  statisticalCandidateNewSourceCount:report.statisticalCandidateNewSourceCount,
   statisticalParameterDelta:report.statisticalParameterDelta,
   neuralParameterDelta:report.neuralParameterDelta,
   specialistParameterDelta:report.specialistParameterDelta,
@@ -4024,6 +4041,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],
   specialistIndependentSourceDiagnosticsSummary:report.specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics:report.specialistIndependentSourceDiagnostics,
+  statisticalInternalHoldoutSelection:report.statisticalInternalHoldoutSelection,
   specialistInternalHoldoutSelection:report.specialistInternalHoldoutSelection,
   specialistTrainingDocumentsUsedThisCycle:report.specialistTrainingDocumentsUsedThisCycle,
   totalSampledCodePoints:report.totalSampledCodePoints,
