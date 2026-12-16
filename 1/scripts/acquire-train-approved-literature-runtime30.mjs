@@ -548,19 +548,24 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
     }catch(error){
      if(firstFatalError!==null)return;
      const code=String(error?.code??"");
+     // Coverage-prioritized acquisition passes queue envelopes containing the
+     // immutable source under `.source`. Classify failures from that source
+     // record, not the envelope: otherwise narrow quality quarantines and
+     // MaCoCu-specific retry budgets silently become fatal/default behavior.
+     const sourceMetadata=source?.source&&typeof source.source==="object"?source.source:source;
      if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){
       firstFatalError=abortError();
       relayCallerAbort();
       return;
      }
      const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&(
-      (source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id")||
-      (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
-      (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
-      (source.sourceType==="commons-vietnamese-public-domain-scan"&&source.languageBase==="vi")||
-      (source.sourceType==="commons-tamil-public-domain-scan"&&source.languageBase==="ta")||
-      (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar")||
-      (source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th"));
+      (sourceMetadata.sourceType==="commons-public-domain-scan"&&sourceMetadata.languageBase==="id")||
+      (sourceMetadata.sourceType==="commons-hindi-public-domain-scan"&&sourceMetadata.languageBase==="hi")||
+      (sourceMetadata.sourceType==="commons-urdu-public-domain-scan"&&sourceMetadata.languageBase==="ur")||
+      (sourceMetadata.sourceType==="commons-vietnamese-public-domain-scan"&&sourceMetadata.languageBase==="vi")||
+      (sourceMetadata.sourceType==="commons-tamil-public-domain-scan"&&sourceMetadata.languageBase==="ta")||
+      (sourceMetadata.sourceType==="commons-arabic-public-domain-scan"&&sourceMetadata.languageBase==="ar")||
+      (sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&sourceMetadata.languageBase==="th"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
@@ -568,8 +573,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      // Replaying that entire transport chain at source level duplicated 2-4 minutes
      // per unavailable title in the observed runner logs without recovering a title.
      // Keep the bounded internal failover, then quarantine this title and continue.
-     const sourceLevelRetryAllowed=source.sourceType!=="project-gutenberg";
-     const sourceRetryLimit=source.sourceType==="macocu-parallel-sentence-tsv"
+     const sourceLevelRetryAllowed=sourceMetadata.sourceType!=="project-gutenberg";
+     const sourceRetryLimit=sourceMetadata.sourceType==="macocu-parallel-sentence-tsv"
       ?maxMacocuSourceRetries:maxSourceRetries;
      if((retryableNetworkFailure||retryableOcrTimeout)&&sourceLevelRetryAllowed&&sourceRetries<sourceRetryLimit){
       sourceRetries++;
@@ -582,35 +587,35 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       }
       continue;
      }
-     const rejectedGutenbergPayload=source.sourceType==="project-gutenberg"&&["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(code);
+     const rejectedGutenbergPayload=sourceMetadata.sourceType==="project-gutenberg"&&["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(code);
      // A MaCoCu source that passes byte integrity but yields too little text
      // after its unchanged quality/PII/direction/domain filters is source-local.
      // Quarantine that work and continue other independent acquisitions; later
      // language-coverage and holdout gates still decide whether training can run.
-     const insufficientMaCoCuSample=source.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_TEXT_TOO_SHORT";
+     const insufficientMaCoCuSample=sourceMetadata.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_TEXT_TOO_SHORT";
      // A pinned MaCoCu object can be byte-correct yet exceed the strict
      // wrong-width-row ceiling. Reject only that source after checksum
      // verification; do not cancel independent language data.
-     const exceededMaCoCuQuarantineLimit=source.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_QUARANTINE_LIMIT_EXCEEDED";
+     const exceededMaCoCuQuarantineLimit=sourceMetadata.sourceType==="macocu-parallel-sentence-tsv"&&code==="SOURCE_QUARANTINE_LIMIT_EXCEEDED";
      // A pinned MCM work explicitly marked unproofread/review-required is a
      // source-local quality quarantine. Reject that work, not every independent
      // language acquisition already running in this bounded batch.
-     const rejectedMcmEditorialQuality=source.sourceType==="cc0-repository-file"&&
-      isRuntime30McmEditorialQualityBlocked(source.textQuality)&&code==="SOURCE_QUALITY_REVIEW_REQUIRED";
-     const rejectedHindiOcrQuality=source.sourceType==="commons-hindi-public-domain-scan"&&
-      source.languageBase==="hi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     const rejectedUrduOcrQuality=source.sourceType==="commons-urdu-public-domain-scan"&&
-      source.languageBase==="ur"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     const rejectedVietnameseOcrQuality=source.sourceType==="commons-vietnamese-public-domain-scan"&&
-      source.languageBase==="vi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     const rejectedTamilOcrQuality=source.sourceType==="commons-tamil-public-domain-scan"&&
-      source.languageBase==="ta"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     const rejectedArabicOcrQuality=source.sourceType==="commons-arabic-public-domain-scan"&&
-      source.languageBase==="ar"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     const rejectedThaiOcrQuality=source.sourceType==="commons-thai-public-domain-scan"&&
-      source.languageBase==="th"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedMcmEditorialQuality=sourceMetadata.sourceType==="cc0-repository-file"&&
+      isRuntime30McmEditorialQualityBlocked(sourceMetadata.textQuality)&&code==="SOURCE_QUALITY_REVIEW_REQUIRED";
+     const rejectedHindiOcrQuality=sourceMetadata.sourceType==="commons-hindi-public-domain-scan"&&
+      sourceMetadata.languageBase==="hi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedUrduOcrQuality=sourceMetadata.sourceType==="commons-urdu-public-domain-scan"&&
+      sourceMetadata.languageBase==="ur"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedVietnameseOcrQuality=sourceMetadata.sourceType==="commons-vietnamese-public-domain-scan"&&
+      sourceMetadata.languageBase==="vi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedTamilOcrQuality=sourceMetadata.sourceType==="commons-tamil-public-domain-scan"&&
+      sourceMetadata.languageBase==="ta"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedArabicOcrQuality=sourceMetadata.sourceType==="commons-arabic-public-domain-scan"&&
+      sourceMetadata.languageBase==="ar"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     const rejectedThaiOcrQuality=sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&
+      sourceMetadata.languageBase==="th"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality||rejectedThaiOcrQuality){
-      failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
+      failures.push({sourceId:sourceMetadata.sourceId??source.sourceId,languageBase:sourceMetadata.languageBase??source.languageBase,errorCode:code});
       break;
      }
      // Rights, integrity, parsing and other permanent failures invalidate the
@@ -628,7 +633,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
   signal?.removeEventListener("abort",relayCallerAbort);
  }
  if(firstFatalError!==null)throw firstFatalError;
- failures.sort((a,b)=>sources.findIndex(s=>s.sourceId===a.sourceId)-sources.findIndex(s=>s.sourceId===b.sourceId));
+ failures.sort((a,b)=>sources.findIndex(item=>(item?.source?.sourceId??item?.sourceId)===a.sourceId)-sources.findIndex(item=>(item?.source?.sourceId??item?.sourceId)===b.sourceId));
  return {results,failures};
 }
 function hash(value){return createHash("sha256").update(value).digest("hex");}
