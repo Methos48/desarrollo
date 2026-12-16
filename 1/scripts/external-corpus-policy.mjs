@@ -559,7 +559,36 @@ const URDU_SCANS = new Map([
   sourceScope:"Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained.",publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."
  })]
 ]);
-const TAMIL_SCANS = new Map([\n ["commons-ta-panchathanthiram-1898",Object.freeze({\n  title:"பஞ்சதந்திரம்",\n  author:"Thandavaraya Mudaliar",\n  authorNative:"தாண்டவராய முதலியார்",\n  publicationYear:1898,\n  firstPublicationYear:1858,\n  catalogueDateCitation:1858,\n  authorDeathYear:1850,\n  publicDomainFrom:"1921-01-01",\n  workLicense:"Public domain in India and Brazil",\n  rightsJurisdiction:"India and Brazil",\n  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/9/90/%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%BF%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf",\n  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf",\n  authorProofUrl:"https://www.wikidata.org/wiki/Q31380063",\n  lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-24",\n  brazilLawProofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",\n  pdfPageRange:{"from":4,"to":124},\n  expectedPageCount:124,\n  ocrLanguage:"tam",\n  ocrDpi:150,\n  maxBytes:8388608,\n  expectedFileSha1:"25153a9baf850a54ccb343474bd8130c5ef69ff3",\n  expectedFileBytes:6469148,\n  sourceVariety:"Historical Tamil literary prose from a nineteenth-century print edition; preserve pre-standard spelling, graphemic and orthographic forms as historical Tamil rather than normalizing them into modern standardized Tamil.",\n  sourceScope:"Original 124-page Commons/Digital Library of India scan of பஞ்சதந்திரம். The printed title page shows 1898 while catalogue metadata includes an earlier citation year 1858; the earlier year is used conservatively for India's posthumous-publication term. Acquire only the PDF, verify the exact SHA-1 and byte size, OCR PDF pages 4–124 with Tesseract Tamil, and keep machine OCR unreviewed/transient. No Wikisource transcription or third-party text is acquired or trained.",\n  publicDomainProofBasis:"India Copyright Act 1957 Section 24: posthumous literary work term is sixty years from the beginning of the calendar year following first publication; the Commons/DLI record carries 1858 as the earliest catalogue citation while the scanned edition's title page bears 1898, so 1858 is used conservatively as the first-publication year; the Indian term expired on 31 December 1918 and the work has been public domain in India since 1919-01-01. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply a seventy-year post-death term to posthumous works; Thandavaraya Mudaliar died in 1850, so the term expired on 31 December 1920 and the work has been public domain in Brazil since 1921-01-01. The later common territorial date is 1921-01-01. Wikimedia Commons identifies this 1898 scan as public domain and carries the Public Domain Mark 1.0; Digital Library of India metadata states Out_of_copyright.",\n })]\n]);\nconst VIETNAMESE_SCANS = new Map([
+const TAMIL_SCANS = new Map([
+ ["commons-ta-panchathanthiram-1898",Object.freeze({
+  title:"பஞ்சதந்திரம்",
+  author:"Thandavaraya Mudaliar",
+  authorNative:"தாண்டவராய முதலியார்",
+  publicationYear:1898,
+  firstPublicationYear:1858,
+  catalogueDateCitation:1858,
+  authorDeathYear:1850,
+  publicDomainFrom:"1921-01-01",
+  workLicense:"Public domain in India and Brazil",
+  rightsJurisdiction:"India and Brazil",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/9/90/%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%BF%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:%E0%AE%AA%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%A4%E0%AE%A8%E0%AF%8D%E0%AE%A4%E0%AE%B0%E0%AE%AE%E0%AF%8D.pdf",
+  authorProofUrl:"https://www.wikidata.org/wiki/Q31380063",
+  lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-24",
+  brazilLawProofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+  pdfPageRange:{"from":4,"to":124},
+  expectedPageCount:124,
+  ocrLanguage:"tam",
+  ocrDpi:150,
+  maxBytes:8388608,
+  expectedFileSha1:"25153a9baf850a54ccb343474bd8130c5ef69ff3",
+  expectedFileBytes:6469148,
+  sourceVariety:"Historical Tamil literary prose from a nineteenth-century print edition; preserve pre-standard spelling, graphemic and orthographic forms as historical Tamil rather than normalizing them into modern standardized Tamil.",
+  sourceScope:"Original 124-page Commons/Digital Library of India scan of பஞ்சதந்திரம். The printed title page shows 1898 while catalogue metadata includes an earlier citation year 1858; the earlier year is used conservatively for India's posthumous-publication term. Acquire only the PDF, verify the exact SHA-1 and byte size, OCR PDF pages 4–124 with Tesseract Tamil, and keep machine OCR unreviewed/transient. No Wikisource transcription or third-party text is acquired or trained.",
+  publicDomainProofBasis:"India Copyright Act 1957 Section 24: posthumous literary work term is sixty years from the beginning of the calendar year following first publication; the Commons/DLI record carries 1858 as the earliest catalogue citation while the scanned edition's title page bears 1898, so 1858 is used conservatively as the first-publication year; the Indian term expired on 31 December 1918 and the work has been public domain in India since 1919-01-01. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply a seventy-year post-death term to posthumous works; Thandavaraya Mudaliar died in 1850, so the term expired on 31 December 1920 and the work has been public domain in Brazil since 1921-01-01. The later common territorial date is 1921-01-01. Wikimedia Commons identifies this 1898 scan as public domain and carries the Public Domain Mark 1.0; Digital Library of India metadata states Out_of_copyright.",
+ })]
+]);
+const VIETNAMESE_SCANS = new Map([
  ["commons-vi-co-nhan-dam-luan-1929",Object.freeze({
   title:"Cổ nhân đàm luận",author:"Trần Trung Viên",publicationYear:1929,authorDeathYear:1946,
   publicDomainFrom:"1997-01-01",workLicense:"Public domain in Vietnam",rightsJurisdiction:"Vietnam",
