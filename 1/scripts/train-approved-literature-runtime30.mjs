@@ -1454,7 +1454,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  });
  if(validation.languagesRuntimeValidated!==30||validation.trainingPerformed!==false)fail("Source ingestion did not complete the 30-language validation pass.","RUNTIME30_ACQUISITION_INCOMPLETE");
  if(languageSeen.size!==30||sourceRows.length!==validation.worksAcquired||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training input coverage does not match the successfully acquired authorized source set.","RUNTIME30_TRAINING_COVERAGE_INCOMPLETE");
- if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure.","RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
+ const acquisitionFailureDiagnostics=Array.isArray(validation.sourceFailures)
+  ? validation.sourceFailures.slice(0,20).map(item=>({
+     sourceId:typeof item?.sourceId==="string"?item.sourceId.slice(0,160):null,
+     languageBase:typeof item?.languageBase==="string"?item.languageBase.slice(0,16):null,
+     errorCode:typeof item?.errorCode==="string"?item.errorCode.slice(0,96):null
+    }))
+  : {reportedType:typeof validation.sourceFailures};
+ if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure; details="+JSON.stringify(acquisitionFailureDiagnostics),"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
  // Select one complete acquired work per base language, only after transient
  // acquisition failures are known. This prevents accidental source leakage.
  const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds,baselineTrainedContentHashes);

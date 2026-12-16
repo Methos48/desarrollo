@@ -1647,7 +1647,12 @@ test("rejects permanent source failures even when the source ID is allowlisted",
    ...await fakeValidation(options,dependencies),
    sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_400"}]
   })
- }),{code:"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID"});
+ }),error=>{
+   assert.equal(error.code,"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
+   assert.match(error.message,/SOURCE_HTTP_400/u,"the failure report should identify the exact rejected source error code");
+   assert.ok(error.message.includes(registry.sources[0].sourceId),"the failure report should identify the exact rejected source");
+   return true;
+  });
 });
 test("refuses to overwrite an existing private profile without an explicit flag",async()=>{
  const root=await temporaryDirectory();
