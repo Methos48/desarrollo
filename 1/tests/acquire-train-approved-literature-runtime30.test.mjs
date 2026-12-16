@@ -276,7 +276,7 @@ test("Korean KCC safe downloader checks exact Content-Disposition before reading
  const source=registry.sources.find(item=>item.sourceId==="kcc-ko-un-su-joeun-nal-1924");
  const bytes=new TextEncoder().encode("preflight-only test bytes");
  const body=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
- const mojibake="attachment; filename=\\"íì§ê±´-ì´ì_ì¢ì_ë +B3356-ê°ë²½.txt\\"";
+ const mojibake='attachment; filename="íì§ê±´-ì´ì_ì¢ì_ë +B3356-ê°ë²½.txt"';
  let readBody=false,validated=0;
  const result=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
   maxAttempts:1,
