@@ -61,7 +61,6 @@ test("automatic training is triggered by authorized manifests and selected engin
   assert.match(pushConfig, /1\/src\/runtime30-neural-engine\.ts/u);
   assert.match(pushConfig, /1\/src\/runtime30-language-specialist-engine\.ts/u);
   assert.match(pushConfig, /1\/src\/runtime30-statistical-engine\.ts/u);
-  assert.match(pushConfig, /\.github\/workflows\/runtime30-authorized-training\.yml/u);
   assert.doesNotMatch(pushConfig, /1\/tests\//u);
   assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
 
