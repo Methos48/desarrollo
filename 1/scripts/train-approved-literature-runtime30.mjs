@@ -3146,6 +3146,64 @@ const neuralTrainingExamplesByLanguage=new Map();
   if([...independentHoldoutSourceVersions].some(sourceVersionId=>previousStatisticalSources.has(sourceVersionId)))statisticalBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
   else statisticalIndependentHoldoutBaselineEvaluation=evaluateRuntime30StatisticalIndependentHoldout(baselineStatisticalProfile,independentHoldoutSamples,sourceRows);
  }
+ // Internal interleaved training-only blocks may select profile adapters. The
+ // whole-work independent holdout remains untouched and is never used for selection.
+ let statisticalInternalHoldoutSelection=null;
+ if(baselineStatisticalProfile){
+  const internalBaseline=evaluateRuntime30StatisticalWithinWorkHoldout(baselineStatisticalProfile,holdoutSamples);
+  statisticalInternalHoldoutSelection=selectRuntime30StatisticalProfileUsingInternalHoldout({
+   candidateProfile:profile,
+   baselineProfile:baselineStatisticalProfile,
+   baselineEvaluation:internalBaseline,
+   candidateEvaluation:withinWorkHoldoutEvaluation,
+   evaluateProfile:candidate=>evaluateRuntime30StatisticalWithinWorkHoldout(candidate,holdoutSamples),
+   manifestSha256For:rolledBackLanguageTags=>sha256(
+    "runtime30-statistical-internal-holdout-selection-v1\\u0000"+
+    String(baselineStatisticalProfile.manifestSha256)+"\\u0000"+
+    String(profile.manifestSha256)+"\\u0000"+
+    rolledBackLanguageTags.join("\\u0000")
+   )
+  });
+  profile=statisticalInternalHoldoutSelection.profile;
+  withinWorkHoldoutEvaluation=statisticalInternalHoldoutSelection.evaluation;
+  if(statisticalInternalHoldoutSelection.rolledBackLanguageTags.length>0){
+   profileJson=JSON.stringify(profile,null,2)+"\\n";
+   profileSha256=sha256(profileJson);
+   profileBytes=Buffer.byteLength(profileJson,"utf8");
+   checkpointBundle.statisticalProfile=profile;
+   checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\\n";
+   checkpointBundleSha256=sha256(checkpointBundleJson);
+   checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+   statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
+  }
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-internal-holdout-adapter-selection",
+   status:statisticalInternalHoldoutSelection.status,
+   selectionScope:statisticalInternalHoldoutSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:statisticalInternalHoldoutSelection.languagesCompared,
+   iterations:statisticalInternalHoldoutSelection.iterations,
+   rolledBackLanguageTags:statisticalInternalHoldoutSelection.rolledBackLanguageTags,
+   retainedCandidateLanguageTags:statisticalInternalHoldoutSelection.retainedCandidateLanguageTags,
+   rollbackHistory:statisticalInternalHoldoutSelection.rollbackHistory,
+   finalStatisticalParameterDelta:statisticalParameterDelta
+  }));
+ }
+ holdoutSamples.clear();
+ dependencies.onProgress?.(Object.freeze({
+  event:"runtime30-parameter-delta-measured",
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ }));
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-profile-selected",
+  languageCount:profile.languageCount,
+  trainingRecords:profile.totalRecords,
+  profileSha256,
+  profileBytes,
+  internalHoldoutRollbackCount:statisticalInternalHoldoutSelection?.rolledBackLanguageTags.length??0
+ }));
  const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
  const specialistIndependentSourceDiagnostics=[];
  const specialistDiagnosticTrainingSourceIds=new Set(trainingSourceRows.map(row=>row.sourceId));
