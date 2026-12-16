@@ -1565,7 +1565,14 @@ test("accepts OCR timeouts only for allowlisted public-domain scans in their exa
   assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:scan.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),true);
   assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:"en",errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
  }
+ const arabic=scans.find(source=>source.languageBase==="ar");
+ assert.ok(arabic);
+ for(const errorCode of ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"]){
+  assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"ar",errorCode},allowed),true,errorCode+" is source-local for the exact Arabic scan");
+  assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"en",errorCode},allowed),false,errorCode+" cannot cross language identity");
+ }
  assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
+ assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_LANGUAGE_MISMATCH"},allowed),false);
 });
 
 test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{

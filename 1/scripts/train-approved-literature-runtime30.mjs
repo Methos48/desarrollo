@@ -484,7 +484,8 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
      (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
      (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar")))return true;
  return ((source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
-         (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"))&&
+         (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
+         (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar"))&&
   ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(item.errorCode);
 }
 function deduplicateSpecialistTrainingDocuments(documents){
