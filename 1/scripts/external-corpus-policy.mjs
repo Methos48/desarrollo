@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 257-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 258-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -559,6 +559,20 @@ const URDU_SCANS = new Map([
   sourceScope:"Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained.",publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."
  })]
 ]);
+const VIETNAMESE_SCANS = new Map([
+ ["commons-vi-co-nhan-dam-luan-1929",Object.freeze({
+  title:"Cổ nhân đàm luận",author:"Trần Trung Viên",publicationYear:1929,authorDeathYear:1946,
+  publicDomainFrom:"1997-01-01",workLicense:"Public domain in Vietnam",rightsJurisdiction:"Vietnam",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/8/84/Conhandamluan.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Conhandamluan.pdf",
+  authorProofUrl:"https://vi.wikisource.org/wiki/T%C3%A1c_gia:Tr%E1%BA%A7n_Trung_Vi%C3%AAn",
+  lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/12011",
+  pdfPageRange:Object.freeze({from:6,to:69}),expectedPageCount:71,ocrLanguage:"vie",ocrDpi:150,
+  maxBytes:4*1024*1024,expectedFileSha1:"b386e774482367f569540b43fc142a1f63d514a4",expectedFileBytes:2868273,
+  sourceVariety:"Historical Vietnamese Quốc ngữ orthography (1929); pre-standard spelling and typography; preserve source forms and keep this evidence distinct from modern standardized Vietnamese.",
+  sourceScope:"Original National Library of Vietnam scan of Cổ nhân đàm luận, published December 1929; OCR only PDF pages 6–69 (printed text body, excluding cover/title/contents and back matter); Tesseract Vietnamese OCR is unreviewed and transient; preserve historical orthography as a separate variety.",
+  publicDomainProofBasis:"Vietnam Law No. 50/2005/QH11 Article 27(2)(b), as amended by Law No. 36/2009/QH12: ordinary literary works are protected for the author's life and fifty years after death; Trần Trung Viên died in 1946; the term expired on 31 December 1996; public domain in Vietnam from 1997-01-01. The Commons scan identifies the original December 1929 National Library of Vietnam edition and marks the work public domain in Vietnam."
+ })]
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
@@ -867,6 +881,26 @@ export function assertApprovedTestValidationSource(source) {
         source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
         source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from the exact Commons file, India Section 22 evidence, author, pages, OCR model or integrity pins.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-vietnamese-public-domain-scan") {
+    const approved = VIETNAMESE_SCANS.get(id);
+    if (!approved || source.languageBase !== "vi" || source.languageName !== "Vietnamese" ||
+        source.iso6393 !== "vie" || source.locale !== "vi" ||
+        source.title !== approved.title || source.author !== approved.author ||
+        source.publicationYear !== approved.publicationYear || source.authorDeathYear !== approved.authorDeathYear ||
+        source.publicDomainFrom !== approved.publicDomainFrom || source.workLicense !== approved.workLicense ||
+        source.rightsJurisdiction !== approved.rightsJurisdiction || source.publicDomainVerified !== true ||
+        source.publicDomainProofBasis !== approved.publicDomainProofBasis ||
+        source.sourceUrl !== approved.sourceUrl || source.rightsProofUrl !== approved.rightsProofUrl ||
+        source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
+        source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to ||
+        source.expectedPageCount !== approved.expectedPageCount || source.ocrLanguage !== approved.ocrLanguage ||
+        source.ocrDpi !== approved.ocrDpi || source.maxBytes !== approved.maxBytes ||
+        source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
+        source.sourceVariety !== approved.sourceVariety || source.sourceScope !== approved.sourceScope) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Vietnamese scan differs from its exact Commons file, author/year, Vietnam copyright term, OCR range or SHA-1/size pins.");
     }
     return true;
   }
