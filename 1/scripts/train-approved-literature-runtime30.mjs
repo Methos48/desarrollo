@@ -2177,7 +2177,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      baselineAdapterRetained:row.codePoints===0
     }))),
     holdoutSourceCount:independentHoldoutSourceVersions.size,
-    holdoutLeakCount:heldoutTrainingLeaks.length
+    holdoutLeakCount:sourcePartition.heldoutTrainingLeakCount
    }));
   }else{
    const missingLanguages=EXPECTED_LANGUAGES.filter(language=>!selectedLanguages.has(language));
@@ -2195,7 +2195,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints
     }))),
     holdoutSourceCount:independentHoldoutSourceVersions.size,
-    holdoutLeakCount:heldoutTrainingLeaks.length
+    holdoutLeakCount:sourcePartition.heldoutTrainingLeakCount
    }));
   }
  }
