@@ -390,7 +390,8 @@ test("newly authorized full works can supply independent holdouts without reusin
   "soranoha-ja-000668_000885",
   "soranoha-ja-055675_000064",
   "soranoha-ja-043243_000038",
-  "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683"
+  "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
+  "kcc-ko-un-su-joeun-nal-1924"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
@@ -1836,6 +1837,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-arabic-public-domain-scan",
   "commons-thai-public-domain-scan",
   "common-voice-sentence-collector",
+  "korean-expired-work-plaintext",
   "macocu-parallel-sentence-tsv",
   "project-gutenberg",
   "soranoha-public-domain-plaintext"
