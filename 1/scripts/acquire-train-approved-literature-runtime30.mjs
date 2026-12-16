@@ -1787,6 +1787,7 @@ export function buildRuntime30RabiChayaWorkText(source,rows){
    continue;
   }
   const original=row.text;
+  const originalCodePoints=Array.from(original);
   if(original!==original.normalize("NFC")||!/\p{Script=Bengali}/u.test(original)){
    fail("RabiChaya record is not NFC Bengali prose.","SOURCE_ENCODING_INVALID");
   }
@@ -1794,15 +1795,15 @@ export function buildRuntime30RabiChayaWorkText(source,rows){
   let retainedPageText="";
   for(const page of row.pages){
    if(!page||!Number.isSafeInteger(page.char_start)||!Number.isSafeInteger(page.char_end)||
-      page.char_start!==previousEnd||page.char_end<page.char_start||page.char_end>original.length){
+      page.char_start!==previousEnd||page.char_end<page.char_start||page.char_end>originalCodePoints.length){
     fail("RabiChaya OCR page spans do not tile the source record exactly.","SOURCE_OCR_SPAN_INVALID");
    }
    if(Number.isFinite(page.conf_mean)&&page.conf_mean>=source.minimumPageConfidence){
-    retainedPageText+=original.slice(page.char_start,page.char_end);
+    retainedPageText+=originalCodePoints.slice(page.char_start,page.char_end).join("");
    }
    previousEnd=page.char_end;
   }
-  if(previousEnd!==original.length)fail("RabiChaya OCR page spans do not cover the full source record.","SOURCE_OCR_SPAN_INVALID");
+  if(previousEnd!==originalCodePoints.length)fail("RabiChaya OCR page spans do not cover the full source record.","SOURCE_OCR_SPAN_INVALID");
   if(retainedPageText.trim()&&/\p{Script=Bengali}/u.test(retainedPageText))accepted.push(retainedPageText);
   else filteredLowConfidence.push(row.id);
  }
@@ -2133,6 +2134,7 @@ async function acquireIndonesian(source,deps){
  });
 }
 async function acquire(source,proof,deps){
+ if(source.sourceType==="cc0-bengali-rabichaya-work")return acquireRuntime30RabiChayaWork(source,proof.rabiChaya,deps);
  if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
  if(source.sourceType==="cc0-repository-file")return acquireCc0(source,proof,deps);
  if(source.sourceType==="common-voice-sentence-collector")return acquireCommonVoiceSentenceCollector(source,proof.commonVoice,deps);
@@ -2341,8 +2343,10 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const hasCommonVoice=registry.sources.some(source=>source.sourceType==="common-voice-sentence-collector");
  const commonVoice=hasCommonVoice?(deps.commonVoiceProof??(deps.acquireImpl?null:await commonVoiceProof(deps))):null;
  const hasSoranoha=registry.sources.some(source=>source.sourceType==="soranoha-public-domain-plaintext");
+  const hasRabiChaya=registry.sources.some(source=>source.sourceType==="cc0-bengali-rabichaya-work");
  const soranoha=hasSoranoha?(deps.soranohaProof??(deps.acquireImpl?null:await soranohaProof(deps))):null;
- const proof={...baseProof,commonVoice,soranoha};
+  const rabiChaya=hasRabiChaya?(deps.rabiChayaProof??(deps.acquireImpl?null:await fetchRuntime30RabiChayaRightsProof(deps))):null;
+   const proof={...baseProof,commonVoice,soranoha,rabiChaya};
  const maxConcurrentSources=options.maxConcurrentSources??4;
  const sources=[];
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
