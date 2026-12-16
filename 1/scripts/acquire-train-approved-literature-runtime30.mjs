@@ -554,7 +554,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      }
      const retryableOcrTimeout=code==="SOURCE_OCR_TIMEOUT"&&(
       (source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id")||
-      (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"));
+      (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
+      (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
@@ -593,7 +594,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       isRuntime30McmEditorialQualityBlocked(source.textQuality)&&code==="SOURCE_QUALITY_REVIEW_REQUIRED";
      const rejectedHindiOcrQuality=source.sourceType==="commons-hindi-public-domain-scan"&&
       source.languageBase==="hi"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality){
+     const rejectedUrduOcrQuality=source.sourceType==="commons-urdu-public-domain-scan"&&
+      source.languageBase==="ur"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+      if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality){
       failures.push({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:code});
       break;
      }
@@ -2331,6 +2334,49 @@ export function verifyRuntime30HindiRightsEvidence(source,rightsText,authorText,
   authorDeathYear:source.authorDeathYear,publicDomainFrom:expectedPublicDomainFrom,
   firstPublicationYear:source.publicationYear,verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes});
 }
+/** Verify Commons Public Domain Mark evidence and the author's Indian Section 22 term. */
+export function verifyRuntime30UrduRightsEvidence(source,rightsText,authorText,lawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-urdu-public-domain-scan"||source?.languageBase!=="ur"||
+    source?.rightsJurisdiction!=="India"||typeof rightsText!=="string"||
+    typeof authorText!=="string"||typeof lawText!=="string"){
+  fail("Urdu rights verification requires the exact Commons scan and three proof documents.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
+ const fileIdentity=rights.includes(source.title)&&
+  /(?:1 January 1864|1864-01-01)/u.test(rights)&&
+  rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&rights.includes("65 pages");
+ const commonsPdm=/public domain in its country of origin/iu.test(rights)&&
+  /author.{0,2}s life plus 70 years or fewer/iu.test(rights)&&
+  /free of known restrictions under copyright law/iu.test(rights)&&
+  /Creative Commons Public Domain Mark 1\.0/iu.test(rights);
+ const authorEvidence=/Sir Syed (?:Ahmad|Ahmed) Khan/iu.test(author)&&/March 27, 1898/iu.test(author);
+ const lawEvidence=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
+  /sixty years/iu.test(law)&&
+  /beginning of the calendar year next following the year in which the author dies/iu.test(law);
+ const termStart=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+61:NaN;
+ const publicDomainFrom=Number.isSafeInteger(termStart)?termStart+"-01-01":null;
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!commonsPdm||!authorEvidence||!lawEvidence||
+    source.publicationYear>source.authorDeathYear||publicDomainFrom!==source.publicDomainFrom||
+    !Number.isSafeInteger(termStart)||termStart>currentYear||source.publicDomainProofBasis!=="India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."){
+  fail("Urdu scan lacks exact 1864 title/file pins, Commons PDM, institutional 1898 death evidence or Indian Section 22 term.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({jurisdiction:"India",rightsBasis:"india-copyright-act-1957-section-22-life-plus-60-and-commons-public-domain-mark",
+  authorDeathYear:source.authorDeathYear,publicDomainFrom,firstPublicationYear:source.publicationYear,
+  verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
+}
+export function verifyRuntime30UrduPdfPins(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)
+  fail("Urdu PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
+ if(!Number.isSafeInteger(source.expectedFileBytes)||bytes.length!==source.expectedFileBytes||
+    typeof source.expectedFileSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1)||
+    createHash("sha1").update(bytes).digest("hex")!==source.expectedFileSha1.toLowerCase()){
+  fail("Urdu PDF differs from its Commons byte size or SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
+ }
+ return true;
+}
 export function verifyRuntime30HindiPdfPins(source,bytes){
  if(!source||!(bytes instanceof Uint8Array)||bytes.length===0){
   fail("Hindi PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
@@ -2410,6 +2456,75 @@ async function acquireHindi(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+async function acquireUrdu(source,deps){
+ assertApprovedTestValidationSource(source);
+ const reportProgress=detail=>{
+  try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}
+  catch{/* observers do not change acceptance */}
+ };
+ const [rightsPage,authorPage,lawPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Urdu Commons public-domain proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Urdu author identity proof",1_500_000,deps),
+  getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps)
+ ]);
+ const rights=verifyRuntime30UrduRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ reportProgress({event:"urdu-scan-download-started",maximumBytes:source.maxBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ reportProgress({event:"urdu-scan-download-completed",downloadedBytes:pdf.length});
+ if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Urdu source is not a PDF.","SOURCE_SCAN_INVALID");
+ verifyRuntime30UrduPdfPins(source,pdf);
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-ur-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to){
+    fail("Urdu scan page count differs from its pinned 808-page PDF or OCR range.","SOURCE_SCAN_INCOMPLETE");
+   }
+   reportProgress({event:"urdu-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   reportProgress({event:"urdu-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("Urdu OCR rendering did not produce every pinned page.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"urdu-ocr-render-completed",renderedPages:images.length});
+   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,
+    async(image,_index,signal)=>{
+     const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+     return page.stdout;
+    },{
+     signal:deps.signal,pageFrom:source.pdfPageRange.from,
+     onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"urdu-ocr-page-started",pageNumber,completedPages,totalPages}),
+     onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"urdu-ocr-page-completed",pageNumber,completedPages,totalPages})
+    });
+   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length;
+   const letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
+   const arabicScriptLetters=letters.filter(character=>/\p{Script=Arabic}/u.test(character));
+   const urduSpecificLetters=letters.filter(character=>/[ٹڈڑںھۓےگچپژ]/u.test(character));
+   if(codePoints<MIN||arabicScriptLetters.length<MIN||letters.length===0||
+      arabicScriptLetters.length/letters.length<0.55||urduSpecificLetters.length<10||text.includes("\uFFFD")){
+    fail("Urdu OCR did not produce sufficient clean Urdu Arabic-script-dominant text from the pinned scan.","SOURCE_LANGUAGE_MISMATCH");
+   }
+   reportProgress({event:"urdu-ocr-text-validated",codePoints,arabicScriptLetterCount:arabicScriptLetters.length,urduSpecificLetterCount:urduSpecificLetters.length,letterCount:letters.length});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+   return {
+    text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:"Public domain in India",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    acquiredAtUtc:new Date().toISOString(),
+    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
+     pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,
+     arabicScriptLetterCount:arabicScriptLetters.length,letterCount:letters.length,
+     unreviewed:true,qualityTier:"unreviewed-machine-ocr"}
+   };
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
+}
+
 async function acquire(source,proof,deps){
  if(source.sourceType==="cc0-bengali-rabichaya-work")return acquireRuntime30RabiChayaWork(source,proof.rabiChaya,deps);
  if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
@@ -2418,6 +2533,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="project-gutenberg")return acquireGutenberg(source,deps);
  if(source.sourceType==="commons-public-domain-scan")return acquireIndonesian(source,deps);
  if(source.sourceType==="commons-hindi-public-domain-scan")return acquireHindi(source,deps);
+ if(source.sourceType==="commons-urdu-public-domain-scan")return acquireUrdu(source,deps);
  if(source.sourceType==="macocu-parallel-sentence-tsv"){
   const proof=await getText(source.licenseProofUrl,"CLARIN MaCoCu CC0 rights proof",2*1024*1024,deps);
   verifyRuntime30MaCoCuRightsProof(source,proof.text);

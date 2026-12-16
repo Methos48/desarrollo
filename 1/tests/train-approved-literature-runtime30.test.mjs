@@ -172,7 +172,7 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
@@ -1547,20 +1547,20 @@ test("only exact owner-listed sources enter the trainer",async()=>{
   }
  }),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
-test("accepts OCR timeouts only for allowlisted Indonesian public-domain scan sources",()=>{
- const scan=registry.sources.find(source=>source.sourceType==="commons-public-domain-scan");
- const text=registry.sources.find(source=>source.sourceType!=="commons-public-domain-scan");
- assert.ok(scan);
- assert.ok(text);
- assert.equal(isApprovedTransientSourceFailure({
-  sourceId:scan.sourceId,languageBase:"id",errorCode:"SOURCE_OCR_TIMEOUT"
- },new Map(registry.sources.map(source=>[source.sourceId,source]))),true);
- assert.equal(isApprovedTransientSourceFailure({
-  sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"
- },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
- assert.equal(isApprovedTransientSourceFailure({
-  sourceId:scan.sourceId,languageBase:"en",errorCode:"SOURCE_OCR_TIMEOUT"
- },new Map(registry.sources.map(source=>[source.sourceId,source]))),false);
+test("accepts OCR timeouts only for allowlisted public-domain scans in their exact languages",()=>{
+ const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
+ const scans=[
+  registry.sources.find(source=>source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id"),
+  registry.sources.find(source=>source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"),
+  registry.sources.find(source=>source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")
+ ];
+ const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan"].includes(source.sourceType));
+ assert.ok(scans.every(Boolean));assert.ok(text);
+ for(const scan of scans){
+  assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:scan.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),true);
+  assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:"en",errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
+ }
+ assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
 });
 
 test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{
@@ -1799,6 +1799,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "cc0-repository-file",
   "commons-hindi-public-domain-scan",
   "commons-public-domain-scan",
+  "commons-urdu-public-domain-scan",
   "common-voice-sentence-collector",
   "macocu-parallel-sentence-tsv",
   "project-gutenberg",

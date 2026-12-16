@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-256",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-257",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 256 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 257 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -21,7 +21,7 @@
     "unknown",
     "unverified"
   ],
-  "rawTextPolicy": "source text is transient in memory; Indonesian and Hindi scan/PDF/OCR may use private temporary storage removed after acquisition; no raw text retention",
+  "rawTextPolicy": "source text is transient in memory; Indonesian, Hindi and Urdu scan/PDF/OCR may use private temporary storage removed after acquisition; no raw text retention",
   "outputPolicy": "private derived hashed Unicode character n-gram profile plus source metadata, SHA-256 hashes and aggregate metrics only; no source text, excerpts, literal n-gram strings, annotations or raw OCR in output",
   "sources": [
     {
@@ -6264,6 +6264,39 @@
       "ocrLanguage": "hin",
       "ocrDpi": 150,
       "sourceScope": "PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained."
+    },
+    {
+      "languageBase": "ur",
+      "languageName": "Urdu",
+      "iso6393": "urd",
+      "sourceId": "commons-ur-asbab-e-baghawat-e-hind-1864",
+      "sourceType": "commons-urdu-public-domain-scan",
+      "locale": "ur",
+      "title": "Asbab-e-Baghawat-e-Hind",
+      "author": "Sir Syed Ahmad Khan",
+      "authorBirthYear": 1817,
+      "authorDeathYear": 1898,
+      "publicationYear": 1864,
+      "publicDomainFrom": "1959-01-01",
+      "workLicense": "Public domain in India",
+      "rightsJurisdiction": "India",
+      "publicDomainVerified": true,
+      "publicDomainProofBasis": "India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0.",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Asbab-e-Baghawat-e-Hind.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Asbab-e-Baghawat-e-Hind.pdf",
+      "authorProofUrl": "https://www.amu.ac.in/about-us/the-founder",
+      "lawProofUrl": "https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+      "pdfPageRange": {
+        "from": 1,
+        "to": 65
+      },
+      "expectedPageCount": 65,
+      "ocrLanguage": "urd",
+      "ocrDpi": 150,
+      "maxBytes": 6000000,
+      "expectedFileSha1": "7ddf4c20cef4620835023515d3014cb39c3a6fc3",
+      "expectedFileBytes": 4653472,
+      "sourceScope": "Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained."
     }
   ],
   "trainingAllowed": true,

@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 256-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 257-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -549,6 +549,16 @@ const HINDI_SCANS = new Map([
   publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01."
  })]
 ]);
+const URDU_SCANS = new Map([
+ ["commons-ur-asbab-e-baghawat-e-hind-1864",Object.freeze({
+  title:"Asbab-e-Baghawat-e-Hind",author:"Sir Syed Ahmad Khan",authorBirthYear:1817,authorDeathYear:1898,
+  publicationYear:1864,publicDomainFrom:"1959-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/6/6d/Asbab-e-Baghawat-e-Hind.pdf",rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Asbab-e-Baghawat-e-Hind.pdf",authorProofUrl:"https://www.amu.ac.in/about-us/the-founder",
+  lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",pdfPageRange:Object.freeze({from:1,to:65}),expectedPageCount:65,
+  ocrLanguage:"urd",ocrDpi:150,maxBytes:6000000,expectedFileSha1:"7ddf4c20cef4620835023515d3014cb39c3a6fc3",expectedFileBytes:4653472,
+  sourceScope:"Full 65-page Wikimedia Commons scan of Asbab-e-Baghawat-e-Hind (1864); only the pinned PDF is acquired; OCR pages 1–65 with Tesseract Urdu; OCR is unreviewed and transient; no Wikisource transcription or other hosted text is acquired or trained.",publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during the author's lifetime; Sir Syed Ahmad Khan died in 1898; term is sixty years from the beginning of the following calendar year; public domain in India from 1959-01-01. Wikimedia Commons identifies the 1864 work as public domain in its country of origin and applies Public Domain Mark 1.0."
+ })]
+]);
 const INDONESIAN_SCANS = new Map([
   ["commons-id-si-djamin-dan-si-djohan-1918", {
     title:"Si Djamin dan si Djohan",author:"Merari Siregar",publicationYear:1918,authorDeathYear:1941,
@@ -600,7 +610,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 256 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 257 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -837,6 +847,26 @@ export function assertApprovedTestValidationSource(source) {
         source.expectedFileBytes !== approved.expectedFileBytes ||
         source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Hindi scan does not match its exact Commons file, original-work rights, author term, Indian Section 22 evidence or OCR page/hash pins.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-urdu-public-domain-scan") {
+    const approved = URDU_SCANS.get(id);
+    if (!approved || source.languageBase !== "ur" || source.languageName !== "Urdu" ||
+        source.iso6393 !== "urd" || source.locale !== "ur" ||
+        source.title !== approved.title || source.author !== approved.author ||
+        source.authorBirthYear !== approved.authorBirthYear || source.authorDeathYear !== approved.authorDeathYear ||
+        source.publicationYear !== approved.publicationYear || source.publicDomainFrom !== approved.publicDomainFrom ||
+        source.workLicense !== approved.workLicense || source.rightsJurisdiction !== approved.rightsJurisdiction ||
+        source.publicDomainVerified !== true || source.publicDomainProofBasis !== approved.publicDomainProofBasis ||
+        source.sourceUrl !== approved.sourceUrl || source.rightsProofUrl !== approved.rightsProofUrl ||
+        source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
+        source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to ||
+        source.expectedPageCount !== approved.expectedPageCount || source.ocrLanguage !== approved.ocrLanguage ||
+        source.ocrDpi !== approved.ocrDpi || source.maxBytes !== approved.maxBytes ||
+        source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
+        source.sourceScope !== approved.sourceScope) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from the exact Commons file, India Section 22 evidence, author, pages, OCR model or integrity pins.");
     }
     return true;
   }

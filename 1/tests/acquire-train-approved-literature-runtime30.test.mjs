@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
@@ -103,18 +103,19 @@ test("Hindi PDF acquisition requires the exact pinned SHA-1 and byte count",()=>
  assert.throws(()=>verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
 });
 
-test("quarantines only Hindi Commons scan OCR timeouts without aborting independent sources",async()=>{
+test("quarantines Hindi and Urdu Commons scan OCR timeouts without aborting independent sources",async()=>{
  const sources=[
   {sourceId:"hindi-scan-slow",languageBase:"hi",sourceType:"commons-hindi-public-domain-scan"},
+  {sourceId:"urdu-scan-slow",languageBase:"ur",sourceType:"commons-urdu-public-domain-scan"},
   {sourceId:"en-text",languageBase:"en",sourceType:"cc0-repository-file"},
   {sourceId:"hindi-cv",languageBase:"hi",sourceType:"common-voice-sentence-collector"}
  ];
  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-  if(source.sourceId==="hindi-scan-slow")throw Object.assign(new Error("Tesseract Hindi timeout"),{code:"SOURCE_OCR_TIMEOUT"});
+  if(source.sourceId==="hindi-scan-slow"||source.sourceId==="urdu-scan-slow")throw Object.assign(new Error("Tesseract Indic OCR timeout"),{code:"SOURCE_OCR_TIMEOUT"});
   return source.sourceId;
  },undefined,{maxSourceRetries:0,retryDelayMs:0});
- assert.deepEqual(result.results,[undefined,"en-text","hindi-cv"]);
- assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+ assert.deepEqual(result.results,[undefined,undefined,"en-text","hindi-cv"]);
+ assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"urdu-scan-slow",languageBase:"ur",errorCode:"SOURCE_OCR_TIMEOUT"}]);
 });
 
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
@@ -2196,7 +2197,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,51);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -3306,4 +3307,20 @@ test("NBdigital filename mappings cover only explicit ISO single-language codes"
   assert.equal(parsed.languageBase,base,code);
   assert.equal(parsed.locale,locale,code);
  }
+});
+
+test("Urdu Commons scan requires the exact Public Domain Mark, author-death, Indian-law and PDF proofs",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-asbab-e-baghawat-e-hind-1864");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["Asbab-e-Baghawat-e-Hind.pdf","1 January 1864","4,653,472","7ddf4c20cef4620835023515d3014cb39c3a6fc3","65 pages","Public domain in its country of origin","author's life plus 70 years or fewer","free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const author="Sir Syed Ahmad Khan was born on October 17, 1817. He died on March 27, 1898.";
+ const law="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,law,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"1959-01-01");assert.equal(proof.verifiedSha1,source.expectedFileSha1);assert.equal(proof.verifiedFileBytes,source.expectedFileBytes);
+ assert.throws(()=>verifyRuntime30UrduRightsEvidence(source,rights.replace(source.expectedFileSha1,"0".repeat(40)),author,law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,expectedFileBytes:source.expectedFileBytes+1}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ const bytes=new Uint8Array([1,2,3]),sha=createHash("sha1").update(bytes).digest("hex");
+ assert.equal(verifyRuntime30UrduPdfPins({...source,expectedFileBytes:3,expectedFileSha1:sha},bytes),true);
+ assert.throws(()=>verifyRuntime30UrduPdfPins({...source,expectedFileBytes:4,expectedFileSha1:sha},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+ assert.throws(()=>verifyRuntime30UrduPdfPins({...source,expectedFileBytes:3,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
 });

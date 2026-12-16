@@ -101,15 +101,17 @@ jobs:
           if command -v tesseract >/dev/null 2>&1; then
             tesseract --list-langs 2>/dev/null | grep -Fxq ind || missing=1
             tesseract --list-langs 2>/dev/null | grep -Fxq hin || missing=1
+            tesseract --list-langs 2>/dev/null | grep -Fxq urd || missing=1
           fi
           if [ "$missing" -eq 1 ]; then
             sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25
-            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin rsync
+            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin tesseract-ocr-urd rsync
           fi
           pdfinfo -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
           tesseract --list-langs | grep -Fx hin
+          tesseract --list-langs | grep -Fx urd
           rsync --version | head -n 1
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1

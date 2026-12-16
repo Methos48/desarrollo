@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 256 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 257 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 256);
+  assert.equal(report.sourceCount, 257);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
+  assert.equal(report.perLanguage.ur, 5);
   assert.equal(report.perLanguage.hi, 5);
   assert.equal(report.perLanguage.fa, 5);
   assert.equal(report.perLanguage.bn, 43);
@@ -60,6 +61,7 @@ test("the closed owner allowlist has exactly 256 item-level authorized sources a
     "project-gutenberg": 51,
     "commons-public-domain-scan": 3,
     "commons-hindi-public-domain-scan": 1,
+    "commons-urdu-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39
@@ -410,4 +412,12 @@ test("nine additional Japanese Soranoha works are individually pinned as public 
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.perLanguage.ja, 27);
+});
+
+test("Urdu scan is pinned to Commons, Sir Syed and India's Section 22 term",async()=>{
+ const registry=JSON.parse(await readFile(registryUrl,"utf8")),source=registry.sources.find(item=>item.sourceId==="commons-ur-asbab-e-baghawat-e-hind-1864");
+ assert.ok(source);assert.equal(source.languageBase,"ur");assert.equal(source.workLicense,"Public domain in India");
+ assert.equal(source.author,"Sir Syed Ahmad Khan");assert.equal(source.authorDeathYear,1898);assert.equal(source.publicationYear,1864);
+ assert.equal(source.publicDomainFrom,"1959-01-01");assert.equal(source.expectedFileSha1,"7ddf4c20cef4620835023515d3014cb39c3a6fc3");
+ assert.equal(source.expectedFileBytes,4653472);assert.deepEqual(source.pdfPageRange,{from:1,to:65});assert.equal(source.expectedPageCount,65);assert.equal(source.ocrLanguage,"urd");
 });
