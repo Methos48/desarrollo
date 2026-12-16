@@ -357,6 +357,78 @@ export async function withRuntime30IndonesianOcrSlot(signal,worker){
  try{return await worker();}
  finally{release();}
 }
+export const RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS=2;
+
+/**
+ * Run page OCR with a strict two-process per-document limit.
+ * Page text is returned in source order even when workers finish out of order.
+ * A caller abort or first worker failure cancels remaining workers; all workers
+ * settle before the caller can remove the temporary page-image directory.
+ */
+export async function runRuntime30IndonesianOcrPagesWithConcurrency(
+ images,
+ worker,
+ {signal,pageFrom=1,onPageStarted,onPageCompleted}={}
+){
+ if(!Array.isArray(images)||images.some(image=>typeof image!=="string"||image.length===0)){
+  throw new TypeError("Indonesian OCR pages must be non-empty image paths.");
+ }
+ if(typeof worker!=="function")throw new TypeError("Indonesian OCR page worker must be a function.");
+ if(!Number.isSafeInteger(pageFrom)||pageFrom<1)throw new TypeError("Indonesian OCR page range must start at a positive integer.");
+ if(onPageStarted!==undefined&&typeof onPageStarted!=="function")throw new TypeError("OCR page-start callback must be a function.");
+ if(onPageCompleted!==undefined&&typeof onPageCompleted!=="function")throw new TypeError("OCR page-completion callback must be a function.");
+ if(images.length===0)return Object.freeze([]);
+ if(signal?.aborted)throw runtime30OcrAbortError();
+
+ const controller=new AbortController();
+ const textPages=new Array(images.length);
+ let nextIndex=0;
+ let completedPages=0;
+ let firstFailure;
+ const abortForCaller=()=>{
+  if(firstFailure===undefined)firstFailure=runtime30OcrAbortError();
+  if(!controller.signal.aborted)controller.abort();
+ };
+ signal?.addEventListener("abort",abortForCaller,{once:true});
+ if(signal?.aborted)abortForCaller();
+
+ const runWorker=async()=>{
+  while(!controller.signal.aborted&&firstFailure===undefined){
+   const index=nextIndex++;
+   if(index>=images.length)return;
+   const pageNumber=pageFrom+index;
+   const progress=Object.freeze({index,pageNumber,completedPages,totalPages:images.length});
+   try{
+    onPageStarted?.(progress);
+    const pageText=await worker(images[index],index,controller.signal);
+    if(controller.signal.aborted)throw runtime30OcrAbortError();
+    if(typeof pageText!=="string")throw new TypeError("Tesseract page worker must return UTF-8 text.");
+    textPages[index]=pageText;
+    completedPages++;
+    onPageCompleted?.(Object.freeze({
+     index,pageNumber,completedPages,totalPages:images.length
+    }));
+   }catch(error){
+    if(firstFailure===undefined)firstFailure=error;
+    if(!controller.signal.aborted)controller.abort();
+    return;
+   }
+  }
+ };
+
+ try{
+  const workerCount=Math.min(RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,images.length);
+  await Promise.all(Array.from({length:workerCount},()=>runWorker()));
+  if(firstFailure!==undefined)throw firstFailure;
+  if(signal?.aborted)throw runtime30OcrAbortError();
+  if(completedPages!==images.length||textPages.some(page=>typeof page!=="string")){
+   throw Object.assign(new Error("Indonesian OCR page pool ended without producing every page."),{code:"SOURCE_SCAN_INCOMPLETE"});
+  }
+  return Object.freeze(textPages);
+ }finally{
+  signal?.removeEventListener("abort",abortForCaller);
+ }
+}
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
   return await execute(command,args,{...options,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
@@ -1815,17 +1887,22 @@ async function acquireIndonesian(source,deps){
    const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
    if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("OCR conversion incomplete.","SOURCE_SCAN_INCOMPLETE");
    reportProgress({event:"indonesian-ocr-render-completed",renderedPages:images.length});
-   const textPages=new Array(images.length);
-   reportProgress({event:"indonesian-ocr-pages-started",totalPages:images.length,pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to});
-   // Preserve one Tesseract worker per document; two documents may run concurrently under the OCR slot semaphore.
-   for(let index=0;index<images.length;index++){
-    if(deps.signal?.aborted)throw runtime30OcrAbortError();
-    const pageNumber=source.pdfPageRange.from+index;
-    reportProgress({event:"indonesian-ocr-page-started",pageNumber,completedPages:index,totalPages:images.length});
-    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,images[index]),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000,signal:deps.signal});
-    textPages[index]=page.stdout;
-    reportProgress({event:"indonesian-ocr-page-completed",pageNumber,completedPages:index+1,totalPages:images.length});
-   }
+   reportProgress({event:"indonesian-ocr-pages-started",totalPages:images.length,pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,workerLimit:RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS});
+   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(
+    images,
+    async(image,_index,signal)=>{
+     const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4000000,signal});
+     return page.stdout;
+    },
+    {
+     signal:deps.signal,
+     pageFrom:source.pdfPageRange.from,
+     onPageStarted:({pageNumber,completedPages,totalPages})=>
+      reportProgress({event:"indonesian-ocr-page-started",pageNumber,completedPages,totalPages}),
+     onPageCompleted:({pageNumber,completedPages,totalPages})=>
+      reportProgress({event:"indonesian-ocr-page-completed",pageNumber,completedPages,totalPages})
+    }
+   );
    const text=textPages.join("\n").replace(/\f/gu,"\n").trim();
    const ocrCodePoints=Array.from(text).length;
    if(ocrCodePoints<MIN)fail("Indonesian OCR text too short.","SOURCE_TEXT_TOO_SHORT");

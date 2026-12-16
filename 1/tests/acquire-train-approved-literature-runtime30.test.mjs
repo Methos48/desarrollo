@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+const runtime30OcrAbortErrorForTest=()=>Object.assign(new Error("test page cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"});
 
 
 
@@ -1397,6 +1398,86 @@ test("Indonesian OCR subprocesses preserve AbortSignal, enforce a hard timeout a
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["hung"],{},async()=>{
   throw Object.assign(new Error("process timed out"),{code:"ETIMEDOUT",killed:true});
  }),{code:"SOURCE_OCR_TIMEOUT"});
+});
+
+test("Indonesian OCR processes two pages concurrently and reconstructs text in source order",async()=>{
+ assert.equal(RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,2);
+ const images=["page-1.jpg","page-2.jpg","page-3.jpg","page-4.jpg","page-5.jpg"];
+ const delays=[25,2,12,1,5];
+ let active=0,maximum=0;
+ const started=[],completed=[];
+ const text=await runRuntime30IndonesianOcrPagesWithConcurrency(
+  images,
+  async(image,index,signal)=>{
+   assert.equal(signal.aborted,false);
+   started.push(image);
+   active++;
+   maximum=Math.max(maximum,active);
+   try{
+    await new Promise(resolve=>setTimeout(resolve,delays[index]));
+    return "recognized-"+(index+1);
+   }finally{active--;}
+  },
+  {
+   pageFrom:7,
+   onPageStarted:event=>assert.ok(event.pageNumber>=7&&event.pageNumber<=11),
+   onPageCompleted:event=>completed.push(event)
+  }
+ );
+ assert.equal(maximum,2,"each document must use two Tesseract page workers, never more");
+ assert.equal(started.length,5);
+ assert.deepEqual(text,[
+  "recognized-1","recognized-2","recognized-3","recognized-4","recognized-5"
+ ]);
+ assert.equal(completed.length,5);
+ assert.deepEqual(completed.map(event=>event.pageNumber).sort((a,b)=>a-b),[7,8,9,10,11]);
+ assert.deepEqual(completed.map(event=>event.completedPages).sort((a,b)=>a-b),[1,2,3,4,5]);
+ assert.equal(Object.isFrozen(text),true);
+});
+
+test("Indonesian OCR page pool stops scheduling after one page fails and cancels active peers",async()=>{
+ const started=[];
+ const failure=Object.assign(new Error("Tesseract page checksum mismatch"),{code:"SOURCE_HASH_MISMATCH"});
+ await assert.rejects(
+  ()=>runRuntime30IndonesianOcrPagesWithConcurrency(
+   ["page-1.jpg","page-2.jpg","page-3.jpg","page-4.jpg"],
+   async(_image,index,signal)=>{
+    started.push(index);
+    if(index===0){
+     await new Promise(resolve=>setTimeout(resolve,5));
+     throw failure;
+    }
+    await new Promise(resolve=>{
+     if(signal.aborted){resolve();return;}
+     signal.addEventListener("abort",resolve,{once:true});
+    });
+    throw runtime30OcrAbortErrorForTest();
+   }
+  ),
+  error=>error===failure
+ );
+ assert.deepEqual(started,[0,1],"the two active workers are the only pages scheduled before failure");
+});
+
+test("Indonesian OCR page pool propagates caller cancellation and does not return partial pages",async()=>{
+ const controller=new AbortController();
+ let started=0;
+ const work=runRuntime30IndonesianOcrPagesWithConcurrency(
+  ["page-1.jpg","page-2.jpg","page-3.jpg"],
+  async(_image,_index,signal)=>{
+   started++;
+   await new Promise(resolve=>{
+    if(signal.aborted){resolve();return;}
+    signal.addEventListener("abort",resolve,{once:true});
+   });
+   throw Object.assign(new Error("page process cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"});
+  },
+  {signal:controller.signal}
+ );
+ await new Promise(resolve=>setImmediate(resolve));
+ controller.abort();
+ await assert.rejects(work,{code:"SOURCE_ACQUISITION_ABORTED"});
+ assert.equal(started,2,"caller cancellation must stop additional page scheduling");
 });
 
 test("cancels a queued Indonesian OCR document immediately without blocking later FIFO work",async()=>{
