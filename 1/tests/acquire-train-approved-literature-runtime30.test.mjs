@@ -660,7 +660,7 @@ test("Persian Project Gutenberg translation requires its exact translator public
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
   "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
- ].join("\\n");
+ ].join("\n");
  const book=[
   "Title: "+source.title,
   "Author: "+source.author,
@@ -676,7 +676,7 @@ test("Persian Project Gutenberg translation requires its exact translator public
   "Based on Project Gutenberg English-language texts.",
   "نمونهٔ فارسی مستقل برای آزمون acquisition.",
   "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***"
- ].join("\\n");
+ ].join("\n");
  const parsed=verifyRuntime30GutenbergTextHeader(source,book);
  assert.deepEqual(parsed,{
   title:source.title,author:source.author,language:source.expectedLanguage,
