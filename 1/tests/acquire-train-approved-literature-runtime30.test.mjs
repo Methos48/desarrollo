@@ -304,6 +304,13 @@ test("Korean KCC safe downloader checks exact Content-Disposition before reading
   }
  }),{code:"SOURCE_ATTACHMENT_IDENTITY_MISMATCH"});
  assert.equal(rejectedRead,false);
+ let unapprovedBodyRead=false;
+ await assert.rejects(()=>getBytes("https://example.invalid/unapproved.txt","unapproved-host",source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>{unapprovedBodyRead=true;return body;}})
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(unapprovedBodyRead,false);
 });
 
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
