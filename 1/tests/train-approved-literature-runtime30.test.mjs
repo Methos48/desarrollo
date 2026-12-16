@@ -306,8 +306,9 @@ test("refuses baseline holdouts when every candidate work was already used for t
  assert.ok(selection.perLanguage.every(item=>item.independentHoldoutAvailable===false));
  assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
 });
-test("new Gutenberg works can supply independent holdouts without reusing prior training sources",()=>{
+test("newly authorized full works can supply independent holdouts without reusing prior training sources",()=>{
  const addedSourceIds=new Set([
+  "commons-ur-asbab-e-baghawat-e-hind-1864",
   "dracor-ro-carlanii-1849",
   "project-gutenberg-fa-five-selected-short-stories-46740",
   "project-gutenberg-nl-hilda-van-suylenburg-65536",
