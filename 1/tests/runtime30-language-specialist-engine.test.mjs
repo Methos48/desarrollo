@@ -211,6 +211,36 @@ test("separates idiom evidence from explicit cultural notes without universalizi
  assert.ok(idioms?.provenance.includes("ai-adversarial:en:idiom-pack"));
 });
 
+test("abstains from reviewed idiom and cultural-pragmatics resources when no pattern matches", async () => {
+ const analysis = {
+  status:"complete",
+  occurrences:[],
+  coverage:{occurrenceCount:0,recognizedCount:0,ambiguousCount:0,candidateCount:0,complete:true},
+ };
+ const engine = new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:() => ({
+   status:"complete",engineVersion:"empty-reviewed-pattern-runtime",warnings:[],limitations:[],
+   morphologyProfiles:[],syntaxProfiles:[],grammaticalRelationProfiles:[],
+   semanticContextProfiles:[],semanticRelationProfiles:[],
+   pragmaticsProfiles:[{
+    nodeId:"p-empty",sentenceIndex:0,startUtf16:0,endUtf16:27,analysis
+   }],
+   interpretationProfiles:[]
+  })
+ });
+ const result = await engine.analyze({
+  text:"The meeting begins at noon.",
+  languageTag:"en",
+  requestedLayers:["idioms","cultural-pragmatics"]
+ });
+ for (const layer of ["idioms","cultural-pragmatics"]) {
+  const evidence = result.evidence.find(item => item.layer === layer);
+  assert.equal(evidence?.status,"abstained",layer);
+  assert.equal(evidence?.payload.matchCount,0,layer);
+  assert.match(evidence?.abstentionReason ?? "",/No reviewed exact-locale/u,layer);
+ }
+});
+
 test("redacts rejected runtime messages that may contain manuscript text",async()=>{
  const secret="PRIVATE-SENTENCE-MUST-NOT-LEAK";
  const engine=new Runtime30LanguageDocumentSpecialistEngine({

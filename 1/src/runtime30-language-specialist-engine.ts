@@ -325,7 +325,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           engineVersion: complete.engineVersion,
           languageTag: request.languageTag,
           layer,
-          status: unavailable ? "unavailable" : "candidate",
+          status: unavailable ? "unavailable" : matches.length > 0 ? "candidate" : "abstained",
           span: {start:overlapStart-targetStartUtf16,end:overlapEnd-targetStartUtf16},
           payload: {
             status: analysis.status,
@@ -342,7 +342,11 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           scoreMeaning: "exact-locale reviewed expression and context evidence; not a calibrated probability",
           sourceKind: "project-owned",
           provenance: [...provenance],
-          ...(unavailable ? {abstentionReason:"The exact-locale idiom/pragmatics resource is unavailable."} : {}),
+          ...(unavailable
+            ? {abstentionReason:"The exact-locale idiom/pragmatics resource is unavailable."}
+            : matches.length === 0
+              ? {abstentionReason:"No reviewed exact-locale idiom or cultural-pragmatics pattern matched the selected text."}
+              : {}),
         });
       }
     }
