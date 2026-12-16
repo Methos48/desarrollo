@@ -89,6 +89,30 @@ test("automatic training is triggered by authorized manifests and selected engin
 });
 
 
+const koreanProbeWorkflow = verificationWorkflow;
+const koreanProbeScript = await readFile(
+  new URL("../scripts/probe-runtime30-korean-expired-source.mjs", import.meta.url),
+  "utf8",
+);
+
+test("Korean expired-work byte preflight is explicitly gated and never authorizes raw text", () => {
+  assert.match(
+    koreanProbeWorkflow,
+    /if: github\.event_name == 'push' && matrix\.name == 'Statistical, neural, specialist and checkpoint engines' && contains\(github\.event\.head_commit\.message, 'RUNTIME30-PROBE-KO-SHAREDMADANG'\)/u,
+  );
+  assert.match(koreanProbeScript, /const WORK_ID = "9002094"/u);
+  assert.match(koreanProbeScript, /const TITLE = "운수 좋은 날"/u);
+  assert.match(koreanProbeScript, /const AUTHOR = "현진건"/u);
+  assert.match(koreanProbeScript, /expiredWorksSection: metadataHtml\.includes\("만료 저작물"\)/u);
+  assert.match(koreanProbeScript, /rawSha256: createHash\("sha256"\)\.update\(bytes\)\.digest\("hex"\)/u);
+  assert.match(koreanProbeScript, /decodedUtf8Sha256: createHash\("sha256"\)/u);
+  assert.match(koreanProbeScript, /not-authorized-for-training/u);
+  assert.match(koreanProbeScript, /No source was authorized or trained/u);
+  assert.doesNotMatch(koreanProbeScript, /(?:writeFile|appendFile)\([^\n]*text/u,
+    "the probe must not persist the retrieved Korean source text");
+});
+
+
 test("code verification coalesces stale main runs without changing training-run preservation",()=>{
   assert.ok(verificationWorkflow.includes("group: runtime30-${{ github.workflow }}-${{ github.ref }}"));
   assert.ok(verificationWorkflow.includes("cancel-in-progress: true"));
