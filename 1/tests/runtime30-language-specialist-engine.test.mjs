@@ -683,7 +683,10 @@ test("loads and executes the 30 exact-locale semantic packages with both reviewe
   assert.match(provenance.sha256,/^[a-f0-9]{64}$/u);
   assert.ok(provenance.byteLength>0);
   const engine=new Runtime30LanguageDocumentSpecialistEngine({
-   resources:{approvedSemanticContextEntries:entries}
+   // Pass the full verified collection. Runtime30LanguageDocumentSpecialistEngine
+   // must select only the exact canonical language while preserving its
+   // verified collection marker.
+   resources:{approvedSemanticContextEntries:loaded.entries}
   });
   for(const senseId of ["physical-opening","institutional-commencement"]){
    const row=sourceRows.find(item=>item.languageCode===language.tag&&item.senseId===senseId);

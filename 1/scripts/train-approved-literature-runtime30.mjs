@@ -53,7 +53,10 @@ export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20"
 function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackages,languageTag){
  const resources={};
  const lexiconEntries=lexiconPackages.entriesByLanguage.get(languageTag);
- const semanticEntries=semanticContextPackages.entriesByLanguage.get(languageTag);
+ // Preserve the WeakSet-backed immutable collection from the verified
+ // package loader. The specialist's exact-locale selector filters and
+ // re-registers the exact-language slice without losing verification state.
+ const semanticEntries=semanticContextPackages.entries;
  if(Array.isArray(lexiconEntries)&&lexiconEntries.length>0)resources.approvedLexiconEntries=lexiconEntries;
  if(Array.isArray(semanticEntries)&&semanticEntries.length>0)resources.approvedSemanticContextEntries=semanticEntries;
  return Object.keys(resources).length>0?{specialist:{resources}}:{};
