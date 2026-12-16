@@ -1237,7 +1237,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses.idioms?.unavailable===1));
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses["cultural-pragmatics"]?.unavailable===1));
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
- assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; not independent external gold");
+ assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold");
  assert.match(report.neuralModel.holdoutScope,/whole-work or auxiliary sentence-domain/u);
  assert.equal(report.withinWorkHoldoutEvaluation.status,"complete");
  assert.ok(report.limitations.some(item=>item.includes("every fourth block across 16 contiguous blocks")));
