@@ -13,7 +13,7 @@ const MAX_PAGE_SIZE = 100;
 const MAX_PAGES = 30;
 const OFFICIAL_ORGANIZATION = "Mozilla Common Voice";
 const NAME_PREFIX = "Common Voice Scripted Speech 27.0 -";
-const LOCALE_ALIASES = new Map([["nb", "no"]]);
+const LOCALE_ALIASES = new Map([["nb", "no"], ["nn", "no"]]);
 
 export function buildCatalogUrl(page, pageSize = DEFAULT_PAGE_SIZE) {
   if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAGES) {
@@ -81,7 +81,7 @@ function targetBaseForLocale(locale, targetBases) {
   if (targetBases.has(locale)) return locale;
   const directBase = locale.split("-")[0];
   if (targetBases.has(directBase)) return directBase;
-  const alias = LOCALE_ALIASES.get(locale);
+  const alias = LOCALE_ALIASES.get(locale) ?? LOCALE_ALIASES.get(directBase);
   if (alias && targetBases.has(alias)) return alias;
   return null;
 }

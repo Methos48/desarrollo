@@ -68,6 +68,20 @@ test("pagina catálogo y separa locales exactos de variantes y registros no ofic
         locale: "de",
         name: "Common Voice Scripted Speech 26.0 - German",
         datasetUrl: "https://mozilladatacollective.com/datasets/cmu62oldrelease0000000000"
+      }),
+      dataset({
+        id: "cmu62nbno0000000000000000",
+        locale: "nb-NO",
+        name: "Common Voice Scripted Speech 27.0 - Norwegian Bokmål",
+        datasetUrl: "https://mozilladatacollective.com/datasets/cmu62nbno0000000000000000"
+      })
+    ]],
+    [4, [
+      dataset({
+        id: "cmu62nnno0000000000000000",
+        locale: "nn-NO",
+        name: "Common Voice Scripted Speech 27.0 - Norwegian Nynorsk",
+        datasetUrl: "https://mozilladatacollective.com/datasets/cmu62nnno0000000000000000"
       })
     ]]
   ]);
@@ -78,21 +92,24 @@ test("pagina catálogo y separa locales exactos de variantes y registros no ofic
     calls.push(page);
     return {
       ok: true,
-      json: async () => ({ items: pages.get(page), total: 5 })
+      json: async () => ({ items: pages.get(page), total: 7 })
     };
   };
   const result = await discoverCommonVoiceV27(
     { pageSize: 2, capturedAt },
     { fetchImpl, sleep: async () => {}, maxPages: 5 }
   );
-  assert.deepEqual(calls, [1, 2, 3]);
+  assert.deepEqual(calls, [1, 2, 3, 4]);
   assert.equal(result.status, "discovery-only");
   assert.equal(result.downloadPerformed, false);
   assert.equal(result.exactMatchCount, 2);
   assert.deepEqual(result.exactMatches.map((item) => item.languageBase), ["en", "pl"]);
-  assert.equal(result.variantCandidateCount, 1);
-  assert.equal(result.variantCandidates[0].languageBase, "sv");
-  assert.equal(result.variantCandidates[0].locale, "sv-SE");
+  assert.equal(result.variantCandidateCount, 3);
+  const norwegianVariants = result.variantCandidates.filter((item) => item.languageBase === "no");
+  assert.deepEqual(norwegianVariants.map((item) => item.locale), ["nb-NO", "nn-NO"]);
+  assert.ok(norwegianVariants.every((item) => item.matchKind === "regional-or-alias-locale"));
+  const swedishVariant = result.variantCandidates.find((item) => item.languageBase === "sv");
+  assert.equal(swedishVariant.locale, "sv-SE");
   assert.equal(result.searchMode, "unfiltered-public-catalog");
   assert.equal(result.searchScope, "unfiltered-public-catalog-results-filtered-by-task-ASR-and-license-CC0-1.0");
   assert.ok(result.unmatchedTargetLanguagesInSearchResults.includes("fr"));
