@@ -709,6 +709,79 @@ test("Brazilian territorial proof uses the pinned creator death year for an indi
  assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...compiler,creatorDeathYear:1906},law),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
+test("Brazilian Article 41 expires an independently protected translator term separately from the original author",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-tara-mea-65565");
+ assert.ok(source);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 7. As traduções e outras transformações de obras originais são obras derivadas.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\\n");
+ assert.deepEqual(validateRuntime30BrazilianGutenbergRights(source,law),{
+  article:41,
+  latestAuthorDeathYear:1938,
+  latestAdditionalRightsHolderDeathYear:1940,
+  latestRightsHolderDeathYear:1940,
+  additionalRightsHolders:[{name:"Nicolae Iorga",role:"translator",deathYear:1940}],
+  publicDomainFrom:"2011-01-01"
+ });
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({
+  ...source,additionalRightsHolders:[{name:"Nicolae Iorga",role:"translator",deathYear:1941}]
+ },law),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights(source,
+  law.replace("Art. 41.","Art. 40.")),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("Țara mea Gutenberg acquisition verifies both author and translator rights without inventing a translator grant",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-ro-tara-mea-65565");
+ assert.ok(source);
+ assert.equal(source.translator,"Nicolae Iorga");
+ assert.equal(source.translatorGrantStatement,undefined);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 7. As traduções e outras transformações de obras originais são obras derivadas.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\\n");
+ const textBody="Fragment românesc folosit numai pentru testarea achiziției autorizate.";
+ const book=[
+  "The Project Gutenberg eBook of "+source.title,
+  "This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost.",
+  "Project Gutenberg License",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Translator: "+source.translator,
+  "",
+  "Release date: June 8, 2021 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***",
+  textBody,
+  "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title+" ***"
+ ].join("\\n");
+ const lawBytes=new TextEncoder().encode(law),bookBytes=new TextEncoder().encode(book);
+ const fetchImpl=async url=>{
+  const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
+  return {ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ };
+ const parsed=verifyRuntime30GutenbergTextHeader(source,book);
+ assert.equal(parsed.translator,"Nicolae Iorga");
+ assert.equal(parsed.translatorPublicDomainGrantVerified,undefined);
+ const acquired=await acquireRuntime30GutenbergWork(source,{fetchImpl,enableOfficialRsyncFallback:false});
+ assert.equal(acquired.text,textBody);
+ assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"2011-01-01");
+ assert.equal(acquired.additionalRightsEvidence.latestAuthorDeathYear,1938);
+ assert.equal(acquired.additionalRightsEvidence.latestAdditionalRightsHolderDeathYear,1940);
+ assert.equal(acquired.additionalRightsEvidence.latestRightsHolderDeathYear,1940);
+ assert.deepEqual(acquired.additionalRightsEvidence.additionalRightsHolders,source.additionalRightsHolders);
+});
+
 test("full Gutenberg acquisition retains the exact owner-pinned territorial rights evidence",async()=>{
  const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
  assert.ok(source);
@@ -924,7 +997,7 @@ test("Persian Project Gutenberg translation requires its exact translator public
 
 test("all individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,51);
+ assert.equal(gutenberg.length,52);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),

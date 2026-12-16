@@ -270,6 +270,7 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
  const evidence=source?.additionalRightsEvidence;
  const indivisible=source?.authorshipType==="coauthored-indivisible";
  const authorDeathYears=Array.isArray(source?.authorDeathYears)?source.authorDeathYears:[];
+ const additionalRightsHolders=Array.isArray(source?.additionalRightsHolders)?source.additionalRightsHolders:[];
  const validCoauthors=authorDeathYears.length>=2&&authorDeathYears.every(item=>
   item&&typeof item.author==="string"&&item.author.trim().length>0&&
   Number.isInteger(item.deathYear)&&item.deathYear>=1&&item.deathYear<=9999);
@@ -278,6 +279,28 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
  }
  if(!indivisible&&authorDeathYears.length>0){
   fail("A work without the indivisible co-authorship designation cannot use co-author rights evidence.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ if(indivisible&&additionalRightsHolders.length>0){
+  fail("Independent derivative-work rightsholders cannot be folded into Article 42 co-authorship.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const validIndependentHolders=additionalRightsHolders.every(item=>
+  item&&typeof item.name==="string"&&item.name.trim().length>0&&
+  item.role==="translator"&&Number.isInteger(item.deathYear)&&item.deathYear>=1&&item.deathYear<=9999);
+ if(!validIndependentHolders||new Set(additionalRightsHolders.map(item=>item.name)).size!==additionalRightsHolders.length){
+  fail("Independent derivative-work rightsholders require unique names, explicit roles and verified death years.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ if(source.translator!==undefined){
+  const translatorMatches=additionalRightsHolders.length===1&&
+   additionalRightsHolders[0]?.role==="translator"&&additionalRightsHolders[0]?.name===source.translator;
+  const hasGrant=typeof source.translatorGrantStatement==="string"&&source.translatorGrantStatement.length>0;
+  if(hasGrant&&additionalRightsHolders.length>0){
+   fail("A translator grant and an independent translator-rights term must not be double-counted.","SOURCE_LICENSE_UNVERIFIED");
+  }
+  if(!hasGrant&&!translatorMatches){
+   fail("Translator rights are neither covered by an exact public-domain grant nor an individually expired Article 41 term.","SOURCE_LICENSE_UNVERIFIED");
+  }
+ }else if(additionalRightsHolders.length>0){
+  fail("Independent translation rightsholder is present without a matching pinned translator identity.","SOURCE_LICENSE_UNVERIFIED");
  }
  const expectedArticle=indivisible?42:41;
  const latestAuthorDeathYear=indivisible
@@ -289,7 +312,13 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
     (indivisible&&source.authorDeathYear!==latestAuthorDeathYear)){
   fail("Pinned author-death year does not match the complete co-author rights record.","SOURCE_LICENSE_UNVERIFIED");
  }
- const expectedPublicDomainFrom=String(latestAuthorDeathYear+71)+"-01-01";
+ const latestAdditionalRightsHolderDeathYear=additionalRightsHolders.length>0
+  ?Math.max(...additionalRightsHolders.map(item=>item.deathYear))
+  :null;
+ const latestRightsHolderDeathYear=latestAdditionalRightsHolderDeathYear===null
+  ?latestAuthorDeathYear
+  :Math.max(latestAuthorDeathYear,latestAdditionalRightsHolderDeathYear);
+ const expectedPublicDomainFrom=String(latestRightsHolderDeathYear+71)+"-01-01";
  const publicDomainFrom=Date.parse(String(evidence?.publicDomainFrom??"")+"T00:00:00.000Z");
  const statute=htmlText(lawText);
  const articlePresent=expectedArticle===42?/Art\.\s*42\b/u.test(statute):/Art\.\s*41\b/u.test(statute);
@@ -301,7 +330,16 @@ export function validateRuntime30BrazilianGutenbergRights(source,lawText){
     evidence?.proofUrl!==BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL){
   fail("Brazilian territorial public-domain evidence does not validate for "+source.sourceId+".","SOURCE_LICENSE_UNVERIFIED");
  }
- return Object.freeze({article:expectedArticle,latestAuthorDeathYear,publicDomainFrom:expectedPublicDomainFrom});
+ return Object.freeze({
+  article:expectedArticle,
+  latestAuthorDeathYear,
+  ...(latestAdditionalRightsHolderDeathYear===null?{}:{
+   latestAdditionalRightsHolderDeathYear,
+   latestRightsHolderDeathYear,
+   additionalRightsHolders:Object.freeze(additionalRightsHolders.map(item=>Object.freeze({...item})))
+  }),
+  publicDomainFrom:expectedPublicDomainFrom
+ });
 }
 
 async function getCachedBrazilianRightsProof(source,deps){

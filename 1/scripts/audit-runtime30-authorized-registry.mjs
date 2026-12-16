@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-264" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-265" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 264 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-264" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "2c287046fbe415f4241a1052559e5929add343c1" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 265 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-265" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "a319dd091229d79741d2be7ba16c6d6f4ead5eab" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 264 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 265 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 264 ||
-      AUTHORIZED_SOURCE_IDS.size !== 264 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 265 ||
+      AUTHORIZED_SOURCE_IDS.size !== 265 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -165,10 +165,17 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           (creatorField === "Compiler" && (source.authorDeathYear !== undefined || !Number.isInteger(source.creatorDeathYear)))) {
         errors.push(label + " public-domain work lacks item-specific rights, source or explicit author/compiler evidence.");
       }
-      if (source.translator !== undefined || source.translatorGrantStatement !== undefined) {
+      if (source.translator !== undefined || source.translatorGrantStatement !== undefined ||
+          source.additionalRightsHolders !== undefined) {
         const expectedGrant = "Granted to the public domain by the translator, " + source.translator + ".";
-        if (!present(source.translator) || source.translatorGrantStatement !== expectedGrant) {
-          errors.push(label + " translator-derived public-domain work lacks the exact named translator grant statement.");
+        const translatorHolder = Array.isArray(source.additionalRightsHolders) && source.additionalRightsHolders.length === 1
+          ? source.additionalRightsHolders[0] : null;
+        const separatelyExpiredTranslator = translatorHolder?.role === "translator" &&
+          translatorHolder.name === source.translator &&
+          Number.isInteger(translatorHolder.deathYear) && translatorHolder.deathYear >= 1;
+        const exactTranslatorGrant = source.translatorGrantStatement === expectedGrant;
+        if (!present(source.translator) || exactTranslatorGrant === separatelyExpiredTranslator) {
+          errors.push(label + " translator-derived public-domain work must have exactly one independently verifiable rights route: explicit grant or separate Article 41 expiry.");
         }
       }
     } else if (source?.sourceType === "commons-hindi-public-domain-scan") {
@@ -362,7 +369,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 264-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 265-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

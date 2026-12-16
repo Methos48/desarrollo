@@ -309,6 +309,16 @@ const GUTENBERG = new Map([
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1996-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
     sourceUrl:"https://www.gutenberg.org/cache/epub/62916/pg62916.txt"
   }],
+  ["project-gutenberg-ro-tara-mea-65565", {
+    ebookId:65565,title:"Țara mea",author:"King of Romania consort of Ferdinand I Queen Marie",
+    expectedLanguage:"Romanian",authorDeathYear:1938,translator:"Nicolae Iorga",
+    additionalRightsHolders:[{name:"Nicolae Iorga",role:"translator",deathYear:1940}],
+    releaseDate:"2021-06-08",lastUpdateDate:"2024-10-18",
+    sourceScope:"Project Gutenberg plain-text transcription of the Romanian third edition (Sibiu/Bucharest, 1919); only the text is used; original author and the separately protected translator are both outside Brazil's Article 41 term",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"2011-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/65565/pg65565.txt"
+  }],
+
   ["project-gutenberg-da-hans-raaskov-41956", {
     ebookId:41956,title:"Hans Råskov",author:"Knud Hjortø",
     expectedLanguage:"Danish",authorDeathYear:1931,
@@ -941,6 +951,12 @@ export function assertApprovedTestValidationSource(source) {
       ? observedAuthorDeathYears === undefined
       : Array.isArray(observedAuthorDeathYears) &&
         JSON.stringify(observedAuthorDeathYears) === JSON.stringify(expectedAuthorDeathYears);
+    const expectedAdditionalRightsHolders = approved?.additionalRightsHolders;
+    const observedAdditionalRightsHolders = source.additionalRightsHolders;
+    const additionalRightsHoldersMatch = expectedAdditionalRightsHolders === undefined
+      ? observedAdditionalRightsHolders === undefined
+      : Array.isArray(observedAdditionalRightsHolders) &&
+        JSON.stringify(observedAdditionalRightsHolders) === JSON.stringify(expectedAdditionalRightsHolders);
     const expectedCreatorMetadataField = approved?.creatorMetadataField ?? "Author";
     const observedCreatorMetadataField = source.creatorMetadataField ?? "Author";
     const expectedCreatorDeathYear = approved?.creatorDeathYear ?? approved?.authorDeathYear;
@@ -961,6 +977,7 @@ export function assertApprovedTestValidationSource(source) {
         source.sourceUrl !== expectedUrl ||
         (source.translator ?? null) !== (approved.translator ?? null) ||
         (source.translatorGrantStatement ?? null) !== (approved.translatorGrantStatement ?? null) ||
+        !additionalRightsHoldersMatch ||
         source.rightsProofUrl !== "https://www.gutenberg.org/ebooks/" + approved.ebookId ||
         (approved.releaseDate !== undefined && source.releaseDate !== approved.releaseDate) ||
         (approved.lastUpdateDate !== undefined && source.lastUpdateDate !== approved.lastUpdateDate) ||

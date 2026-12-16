@@ -338,6 +338,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "project-gutenberg-da-samlede-vaerker-24486",
   "project-gutenberg-el-poios-fo-34133",
   "project-gutenberg-ro-poezii-35323",
+  "project-gutenberg-ro-tara-mea-65565",
   "project-gutenberg-sv-mor-i-sutre-17015",
   "project-gutenberg-sv-elsa-52966",
   "project-gutenberg-sv-nyarsafton-50112",
