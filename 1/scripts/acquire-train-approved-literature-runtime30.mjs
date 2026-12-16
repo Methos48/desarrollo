@@ -1809,7 +1809,7 @@ export function buildRuntime30RabiChayaWorkText(source,rows){
  }
  const text=accepted.join("").normalize("NFC").trim();
  const codePoints=codePointLength(text);
- if(codePoints<MIN)fail("RabiChaya work does not retain the minimum amount of high-confidence Bengali prose after OCR filtering.","SOURCE_TEXT_TOO_SHORT");
+ if(codePoints<MIN_SOURCE_SAMPLE)fail("RabiChaya work does not retain enough high-confidence Bengali prose for a non-empty training sample.","SOURCE_TEXT_TOO_SHORT");
  return Object.freeze({
   text,sourceWorkId:metadata.workId,sourceRecordCount:workRows.length,
   retainedRecordCount:accepted.length,filteredRecordIds:Object.freeze(filteredLowConfidence),
@@ -2360,7 +2360,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const acquisition=await mapSourcesWithConcurrency(registry.sources,maxConcurrentSources,async (source,sourceIndex,signal)=>{
   // Pass the pool-owned abort signal through every source adapter so a fatal
   // rights/integrity failure can stop active HTTP requests and OCR work.
-  const acquisitionDeps={...deps,signal,maxSampleCodePoints:perSourceBudgetByLanguage.get(source.languageBase)};
+  const acquisitionDeps={...deps,signal,maxSampleCodePoints:source.sourceType==="common-voice-sentence-collector"?Math.max(MIN,perSourceBudgetByLanguage.get(source.languageBase)):perSourceBudgetByLanguage.get(source.languageBase)};
   let acquired=null,sample="";
   const acquisitionStartedAt=Date.now();
   deps.onProgress?.(Object.freeze({
