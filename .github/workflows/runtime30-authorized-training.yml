@@ -10,7 +10,6 @@ on:
       - "1/data/external-corpus/authorized-literature-sources-v1.json"
       - "1/data/external-corpus/runtime30-training-source-authorization-v1.json"
       - "1/scripts/acquire-train-approved-literature-runtime30.mjs"
-      - "1/scripts/runtime30-macocu-ingest.mjs"
       - "1/scripts/preflight-runtime30-private-training.mjs"
       - "1/scripts/run-runtime30-private-training-cycle.mjs"
       - "1/scripts/runtime30-neural-adapter-selection.mjs"
