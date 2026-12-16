@@ -360,7 +360,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("262-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("263-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {
