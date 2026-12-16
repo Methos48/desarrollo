@@ -113,6 +113,20 @@ test("Korean expired-work byte preflight is explicitly gated and never authorize
 });
 
 
+test("Korean source preflight verifies exact attachment identity and uploads only a metadata receipt", () => {
+  assert.match(koreanProbeWorkflow,
+    /name: Upload Korean expired-work preflight receipt \(metadata only\)/u);
+  assert.match(koreanProbeWorkflow, /uses: actions\/upload-artifact@v4/u);
+  assert.match(koreanProbeWorkflow, /path: \$\{\{ runner\.temp \}\}\/runtime30-ko-source-preflight\.json/u);
+  assert.match(koreanProbeWorkflow, /retention-days: 7/u);
+  assert.match(koreanProbeScript, /resolveKoreanPreflightDispositionFilename/u);
+  assert.match(koreanProbeScript, /contentDispositionFilename !== FILE_NAME/u);
+  assert.match(koreanProbeScript, /content-disposition-filename-mismatch/u);
+  assert.match(koreanProbeScript, /RECEIPT_PATH/u);
+  assert.match(koreanProbeScript, /writeFile\(RECEIPT_PATH, JSON\.stringify\(result, null, 2\)/u);
+  assert.doesNotMatch(koreanProbeScript, /writeFile\([^\n]*decoded\.text/u);
+});
+
 test("code verification coalesces stale main runs without changing training-run preservation",()=>{
   assert.ok(verificationWorkflow.includes("group: runtime30-${{ github.workflow }}-${{ github.ref }}"));
   assert.ok(verificationWorkflow.includes("cancel-in-progress: true"));

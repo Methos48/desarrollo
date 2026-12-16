@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { appendFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
 const WORK_ID = "9002094";
 const METADATA_URL =
@@ -11,6 +13,26 @@ const AUTHOR = "현진건";
 const FILE_NAME = "현진건-운수_좋은_날+B3356-개벽.txt";
 const MAX_BYTES = 20 * 1024 * 1024;
 const MIN_TRAINING_CODE_POINTS = 4_000;
+const RECEIPT_PATH = path.join(
+  process.env.RUNNER_TEMP ?? os.tmpdir(),
+  "runtime30-ko-source-preflight.json",
+);
+
+/** Resolve the exact filename from RFC 6266 Content-Disposition headers. */
+export function resolveKoreanPreflightDispositionFilename(value) {
+  if (typeof value !== "string" || value.length === 0) return null;
+  const extended = /(?:^|;)\s*filename\*\s*=\s*(?:"([^"]*)"|([^;]*))/iu.exec(value);
+  if (extended) {
+    const encoded = (extended[1] ?? extended[2] ?? "").trim().replace(/^UTF-8''/iu, "");
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return null;
+    }
+  }
+  const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]*)"|([^;]*))/iu.exec(value);
+  return (plain?.[1] ?? plain?.[2] ?? "").trim() || null;
+}
 
 async function fetchOfficial(url) {
   return fetch(url, {
@@ -46,6 +68,12 @@ async function writeResult(result) {
     "### RUNTIME-30 Korean expired-work source preflight\n\n" +
     JSON.stringify(result, null, 2) + "\n\n" +
     "Metadata/integrity probe only: no source authorization, persistence or training.";
+  // The receipt contains only provenance, sizes, hashes and quality metrics.
+  // The acquired source text is never written to a file or workflow artifact.
+  await writeFile(RECEIPT_PATH, JSON.stringify(result, null, 2) + "\n", {
+    encoding: "utf8",
+    mode: 0o600,
+  });
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (typeof summary === "string" && summary.length > 0) {
     await appendFile(summary, markdown + "\n", "utf8");
@@ -84,6 +112,18 @@ async function main() {
       attempts.push({ fileSn, status: response.status, result: "http-rejected" });
       continue;
     }
+    const contentDisposition = response.headers.get("content-disposition");
+    const contentDispositionFilename =
+      resolveKoreanPreflightDispositionFilename(contentDisposition);
+    if (contentDispositionFilename !== FILE_NAME) {
+      attempts.push({
+        fileSn,
+        status: response.status,
+        contentDispositionFilename,
+        result: "content-disposition-filename-mismatch",
+      });
+      continue;
+    }
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength < 1 || bytes.byteLength > MAX_BYTES) {
       attempts.push({ fileSn, status: response.status, byteLength: bytes.byteLength, result: "outside-byte-budget" });
@@ -116,7 +156,8 @@ async function main() {
       originalPublication: "1924-06",
       fileSn,
       expectedFileName: FILE_NAME,
-      contentDisposition: response.headers.get("content-disposition"),
+      contentDisposition,
+      contentDispositionFilename,
       contentType: response.headers.get("content-type"),
       encoding: decoded.encoding,
       rawByteLength: bytes.byteLength,

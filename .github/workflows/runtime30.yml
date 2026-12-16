@@ -54,6 +54,15 @@ jobs:
         if: github.event_name == 'push' && matrix.name == 'Statistical, neural, specialist and checkpoint engines' && contains(github.event.head_commit.message, 'RUNTIME30-PROBE-KO-SHAREDMADANG')
         working-directory: 1
         run: node scripts/probe-runtime30-korean-expired-source.mjs
+
+      - name: Upload Korean expired-work preflight receipt (metadata only)
+        if: github.event_name == 'push' && matrix.name == 'Statistical, neural, specialist and checkpoint engines' && contains(github.event.head_commit.message, 'RUNTIME30-PROBE-KO-SHAREDMADANG')
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime30-ko-source-preflight
+          path: ${{ runner.temp }}/runtime30-ko-source-preflight.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Run parallel verification suite
         working-directory: 1
         env:
