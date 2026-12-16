@@ -313,6 +313,27 @@ test("Korean KCC safe downloader checks exact Content-Disposition before reading
  assert.equal(unapprovedBodyRead,false);
 });
 
+test("Korean KCC, LTI and statutory proof endpoints pass only through their pinned HTTPS hosts",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="kcc-ko-un-su-joeun-nal-1924");
+ const urls=[source.sourceUrl,source.rightsProofUrl,source.authorProofUrl,
+  source.secondaryAuthorProofUrl,source.lawProofUrl,source.brazilLawProofUrl];
+ const bytes=new TextEncoder().encode("metadata transport fixture");
+ const expected=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ for(const url of urls){
+  assert.equal(new URL(url).protocol,"https:");
+  let bodyRead=false;
+  const result=await getBytes(url,"korean-official-proof-host-test",1024,{
+   maxAttempts:1,
+   fetchImpl:async requestedUrl=>({
+    ok:true,status:200,url:requestedUrl,headers:{get:()=>null},
+    arrayBuffer:async()=>{bodyRead=true;return expected;}
+   })
+  });
+  assert.equal(bodyRead,true,new URL(url).hostname);
+  assert.deepEqual([...result],[...bytes],new URL(url).hostname);
+ }
+});
+
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
  const backing=new Uint8Array([99,1,2,3,88]),view=backing.subarray(1,4);
  const result=createRuntime30ParquetArrayBuffer(view);
