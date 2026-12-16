@@ -995,9 +995,56 @@ test("Persian Project Gutenberg translation requires its exact translator public
  assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"2001-01-01");
 });
 
+test("Così parlarono due imbecilli acquisition verifies single-author Italian text and Brazilian Article 41 expiry",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-it-cosi-parlarono-due-imbecilli-79683");
+ assert.ok(source);
+ assert.equal(source.author,"Luigi Lucatelli");
+ assert.equal(source.authorDeathYear,1915);
+ assert.equal(source.translator,undefined);
+ assert.equal(source.additionalRightsHolders,undefined);
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\n");
+ const textBody="Testo italiano fittizio usato solo per provare l'acquisizione autorizzata.";
+ const book=[
+  "The Project Gutenberg eBook of "+source.title,
+  "This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost.",
+  "Project Gutenberg License",
+  "",
+  "Title: "+source.title,
+  "",
+  "Author: "+source.author,
+  "",
+  "Release date: September 29, 2026 [eBook #"+source.ebookId+"]",
+  "",
+  "Language: "+source.expectedLanguage,
+  "",
+  "*** START OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***",
+  textBody,
+  "*** END OF THE PROJECT GUTENBERG EBOOK "+source.title.toUpperCase()+" ***"
+ ].join("\n");
+ const lawBytes=new TextEncoder().encode(law),bookBytes=new TextEncoder().encode(book);
+ const fetchImpl=async url=>{
+  const bytes=url===source.additionalRightsEvidence.proofUrl?lawBytes:bookBytes;
+  return {ok:true,status:200,url,headers:{get:()=>null},
+   arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ };
+ const parsed=verifyRuntime30GutenbergTextHeader(source,book);
+ assert.deepEqual(parsed,{title:source.title,author:source.author,language:source.expectedLanguage,ebookId:79683});
+ const acquired=await acquireRuntime30GutenbergWork(source,{fetchImpl,enableOfficialRsyncFallback:false});
+ assert.equal(acquired.text,textBody);
+ assert.equal(acquired.license,"Public domain in the USA");
+ assert.equal(acquired.additionalRightsEvidence.article,41);
+ assert.equal(acquired.additionalRightsEvidence.latestAuthorDeathYear,1915);
+ assert.equal(acquired.additionalRightsEvidence.publicDomainFrom,"1986-01-01");
+ assert.equal(acquired.translator,undefined);
+});
+
 test("all individually authorized Project Gutenberg works use only the official pinned HTTPS mirrors",()=>{
  const gutenberg=registry.sources.filter(source=>source.sourceType==="project-gutenberg");
- assert.equal(gutenberg.length,52);
+ assert.equal(gutenberg.length,53);
  for(const source of gutenberg){
   assert.equal(
    resolveRuntime30GutenbergMirrorUrl(source),
@@ -2469,7 +2516,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":52,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,52);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");

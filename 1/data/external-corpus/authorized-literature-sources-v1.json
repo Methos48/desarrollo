@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-265",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-266",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 265 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 266 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -3657,6 +3657,32 @@
         "publicDomainFrom": "1392-01-01",
         "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
       }
+    },
+    {
+      "languageBase": "it",
+      "languageName": "Italian",
+      "iso6393": "ita",
+      "sourceId": "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
+      "sourceType": "project-gutenberg",
+      "title": "Così parlarono due imbecilli",
+      "author": "Luigi Lucatelli",
+      "authorDeathYear": 1915,
+      "ebookId": 79683,
+      "sourceUrl": "https://www.gutenberg.org/cache/epub/79683/pg79683.txt",
+      "rightsProofUrl": "https://www.gutenberg.org/ebooks/79683",
+      "workLicense": "Public domain in the USA",
+      "rightsJurisdiction": "United States",
+      "expectedLanguage": "Italian",
+      "releaseDate": "2026-09-29",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "1986-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      },
+      "sourceScope": "Project Gutenberg plain-text transcription of the single-author Italian work originally published by Baldini Castoldi & C. in Milan in 1910; the Gutenberg metadata and text header identify Luigi Lucatelli as author and do not declare a translator or additional author."
     },
     {
       "languageBase": "nl",

@@ -389,7 +389,8 @@ test("newly authorized full works can supply independent holdouts without reusin
   "soranoha-ja-057350_000305",
   "soranoha-ja-000668_000885",
   "soranoha-ja-055675_000064",
-  "soranoha-ja-043243_000038"
+  "soranoha-ja-043243_000038",
+  "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);

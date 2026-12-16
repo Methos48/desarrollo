@@ -5,15 +5,16 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 265 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 266 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 265);
+  assert.equal(report.sourceCount, 266);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 5);
+  assert.equal(report.perLanguage.it, 6);
   assert.equal(report.perLanguage.ur, 6);
   assert.equal(report.perLanguage.ar, 6);
   assert.equal(report.perLanguage.vi, 5);
@@ -62,7 +63,7 @@ test("the closed owner allowlist has exactly 265 item-level authorized sources a
   assert.deepEqual(types, {
     "cc0-repository-file": 107,
     "common-voice-sentence-collector": 31,
-    "project-gutenberg": 52,
+    "project-gutenberg": 53,
     "commons-public-domain-scan": 4,
     "commons-hindi-public-domain-scan": 1,
     "commons-urdu-public-domain-scan": 2,
@@ -181,6 +182,7 @@ test("the fifty-two authorized Project Gutenberg works remain individually pinne
     "project-gutenberg-es-tradiciones-peruanas-21282",
     "project-gutenberg-pt-papeis-avulsos-57001",
     "project-gutenberg-it-divina-commedia-1012",
+    "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
     "project-gutenberg-nl-mei-droom-26530",
     "project-gutenberg-nl-klimop-59353",
     "project-gutenberg-nl-onder-de-mooren-36973",
@@ -238,9 +240,19 @@ test("the fifty-two authorized Project Gutenberg works remain individually pinne
   assert.deepEqual(taraMea.additionalRightsHolders,[{name:"Nicolae Iorga",role:"translator",deathYear:1940}]);
   assert.equal(taraMea.additionalRightsEvidence.article,41);
   assert.equal(taraMea.additionalRightsEvidence.publicDomainFrom,"2011-01-01");
+  const lucatelli=registry.sources.find(source=>source.sourceId==="project-gutenberg-it-cosi-parlarono-due-imbecilli-79683");
+  assert.ok(lucatelli);
+  assert.equal(lucatelli.title,"Così parlarono due imbecilli");
+  assert.equal(lucatelli.author,"Luigi Lucatelli");
+  assert.equal(lucatelli.authorDeathYear,1915);
+  assert.equal(lucatelli.releaseDate,"2026-09-29");
+  assert.equal(lucatelli.ebookId,79683);
+  assert.equal(lucatelli.additionalRightsEvidence.article,41);
+  assert.equal(lucatelli.additionalRightsEvidence.publicDomainFrom,"1986-01-01");
+  assert.equal(lucatelli.translator,undefined);
   const expanded = registry.sources.filter(source =>
     source.sourceType === "project-gutenberg" && source.additionalRightsEvidence?.jurisdiction === "Brazil");
-  assert.equal(expanded.length, 52);
+  assert.equal(expanded.length, 53);
   for (const source of expanded) {
     assert.equal(source.additionalRightsEvidence.jurisdiction, "Brazil");
     assert.equal(source.additionalRightsEvidence.law, "Lei 9.610/1998");

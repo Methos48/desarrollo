@@ -261,6 +261,14 @@ const GUTENBERG = new Map([
     expectedLanguage:"Italian",authorDeathYear:1321,
     additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1392-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
   }],
+  ["project-gutenberg-it-cosi-parlarono-due-imbecilli-79683", {
+    ebookId:79683,title:"Così parlarono due imbecilli",author:"Luigi Lucatelli",
+    expectedLanguage:"Italian",authorDeathYear:1915,releaseDate:"2026-09-29",
+    sourceScope:"Project Gutenberg plain-text transcription of the single-author Italian work originally published by Baldini Castoldi & C. in Milan in 1910; the Gutenberg metadata and text header identify Luigi Lucatelli as author and do not declare a translator or additional author.",
+    additionalRightsEvidence:{"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1986-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"},
+    sourceUrl:"https://www.gutenberg.org/cache/epub/79683/pg79683.txt"
+  }],
+
   ["project-gutenberg-nl-specialiteiten-10664", {
     ebookId:10664,title:"Specialiteiten",author:"Multatuli",
     expectedLanguage:"Dutch",authorDeathYear:1887,

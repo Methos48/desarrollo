@@ -131,6 +131,25 @@ test("every authorized Project Gutenberg work carries item-specific Brazil publi
  }
 });
 
+test("Italian Lucatelli Gutenberg source has an exact single-author Brazilian Article 41 rights record",async()=>{
+ const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-it-cosi-parlarono-due-imbecilli-79683");
+ assert.ok(source);
+ assert.equal(source.languageBase,"it");
+ assert.equal(source.expectedLanguage,"Italian");
+ assert.equal(source.author,"Luigi Lucatelli");
+ assert.equal(source.authorDeathYear,1915);
+ assert.equal(source.translator,undefined);
+ assert.equal(source.additionalRightsHolders,undefined);
+ assert.equal(source.workLicense,"Public domain in the USA");
+ assert.equal(source.rightsJurisdiction,"United States");
+ assert.equal(source.additionalRightsEvidence.article,41);
+ assert.equal(source.additionalRightsEvidence.publicDomainFrom,"1986-01-01");
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ assert.throws(()=>assertApprovedTestValidationSource({...source,author:"Other author"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,authorDeathYear:1916}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
 test("the three Czech Project Gutenberg additions have item-level U.S. and Brazil public-domain evidence",async()=>{
  const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
  const byId=new Map(registry.sources.map(source=>[source.sourceId,source]));
@@ -209,7 +228,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 107);
-  assert.equal(types["project-gutenberg"], 52);
+  assert.equal(types["project-gutenberg"], 53);
   assert.equal(types["commons-public-domain-scan"], 4);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
