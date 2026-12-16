@@ -28,7 +28,7 @@ function decodeText(bytes) {
     try {
       const decoded = new TextDecoder(encoding, { fatal: true }).decode(bytes);
       if (decoded.includes(TITLE) && decoded.includes(AUTHOR)) {
-        return { text: decoded.replace(/^\\uFEFF/u, ""), encoding };
+        return { text: decoded.replace(/^\uFEFF/u, ""), encoding };
       }
     } catch {
       // Try the second supported Korean encoding.
@@ -103,9 +103,9 @@ async function main() {
 
     const text = decoded.text;
     const codePoints = [...text].length;
-    const hangulCodePoints = countMatches(text, /[\\u1100-\\u11FF\\u3130-\\u318F\\uAC00-\\uD7A3]/gu);
-    const hanjaCodePoints = countMatches(text, /[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]/gu);
-    const lettersAndNumbers = countMatches(text, /[\\p{L}\\p{N}]/gu);
+    const hangulCodePoints = countMatches(text, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/gu);
+    const hanjaCodePoints = countMatches(text, /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/gu);
+    const lettersAndNumbers = countMatches(text, /[\p{L}\p{N}]/gu);
     const hanjaShare = lettersAndNumbers === 0 ? 1 : hanjaCodePoints / lettersAndNumbers;
     const hangulShare = lettersAndNumbers === 0 ? 0 : hangulCodePoints / lettersAndNumbers;
     const result = Object.freeze({
