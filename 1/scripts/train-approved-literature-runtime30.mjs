@@ -31,7 +31,7 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_AUTHORIZED_REGISTRY_ID, RUN
 import { loadRuntime30OwnApprovedLexiconPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { loadRuntime30OwnSemanticContextPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
-import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalProfileUsingInternalHoldout } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
  selectRuntime30SpecialistSingleSourceBaselineDocuments,
@@ -763,6 +763,79 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
   rawTextStored:false,rawTextPrinted:false
  });
 }
+
+/** Score the interleaved training-only holdout blocks without touching whole-work release holdouts. */
+function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
+ if(!(holdoutSamples instanceof Map))fail("Within-work statistical evaluation requires a holdout Map.","RUNTIME_HOLDOUT_SAMPLE_INVALID");
+ const perLanguage=[],confusionCounts=new Map();
+ let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const heldOutEntries=holdoutSamples.get(languageBase);
+  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0)){
+   fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
+  }
+  const weightedScores=new Map();
+  let totalHoldoutWeight=0;
+  for(const entry of heldOutEntries){
+   const weight=countUnicodeCodePoints(entry.text);
+   const segmentScores=scoreTextWithCharacterNgramProfiles(profile,entry.text)
+    .filter(candidate=>Number.isFinite(candidate.score));
+   if(segmentScores.length!==EXPECTED_LANGUAGES.length)fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+   for(const candidate of segmentScores){
+    weightedScores.set(candidate.languageBase,(weightedScores.get(candidate.languageBase)??0)+candidate.score*weight);
+   }
+   totalHoldoutWeight+=weight;
+  }
+  const ranked=[...weightedScores.entries()]
+   .map(([tag,weightedScore])=>({languageBase:tag,score:weightedScore/totalHoldoutWeight}))
+   .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+  if(ranked.length!==EXPECTED_LANGUAGES.length||!Number.isFinite(totalHoldoutWeight)||totalHoldoutWeight===0){
+   fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+  }
+  const top=ranked[0],runnerUp=ranked[1],expected=ranked.find(candidate=>candidate.languageBase===languageBase);
+  const strongestAlternative=ranked.find(candidate=>candidate.languageBase!==languageBase);
+  if(!top||!runnerUp||!expected||!strongestAlternative)fail("Holdout ranking omitted a required language score for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+  const top1=top.languageBase===languageBase,top3=ranked.slice(0,3).some(candidate=>candidate.languageBase===languageBase);
+  const top1Margin=top.score-runnerUp.score;
+  const expectedLanguageScoreGap=expected.score-strongestAlternative.score;
+  if(!Number.isFinite(top1Margin)||!Number.isFinite(expectedLanguageScoreGap))fail("Holdout ranking margins are invalid for "+languageBase,"RUNTIME_HOLDOUT_MARGIN_INVALID");
+  if(top1)holdoutTop1Correct++;
+  if(top3)holdoutTop3Correct++;
+  holdoutRecordsScored++;
+  top1MarginTotal+=top1Margin;
+  const confusionKey=languageBase+"->"+top.languageBase;
+  confusionCounts.set(confusionKey,(confusionCounts.get(confusionKey)??0)+1);
+  perLanguage.push(Object.freeze({
+   languageBase,predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
+   rankOfExpectedLanguage:ranked.findIndex(candidate=>candidate.languageBase===languageBase)+1,
+   top1Score:Number(top.score.toFixed(8)),runnerUpScore:Number(runnerUp.score.toFixed(8)),
+   top1ScoreMargin:Number(top1Margin.toFixed(8)),
+   expectedLanguageScore:Number(expected.score.toFixed(8)),
+   expectedLanguageScoreGap:Number(expectedLanguageScoreGap.toFixed(8))
+  }));
+ }
+ return Object.freeze({
+  status:holdoutRecordsScored===EXPECTED_LANGUAGES.length?"complete":"partial",
+  method:"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation",
+  scope:"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold",
+  scoreInterpretation:"expected-language log-likelihood gap is expected profile score minus the strongest alternative; positive means the expected profile is preferred",
+  recordsEvaluated:holdoutRecordsScored,
+  languagesEvaluated:perLanguage.length,
+  top1Accuracy:Number((holdoutTop1Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
+  top3Recall:Number((holdoutTop3Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
+  meanTop1ScoreMargin:Number((top1MarginTotal/Math.max(1,holdoutRecordsScored)).toFixed(8)),
+  confusionPairs:[...confusionCounts.entries()].map(([pair,count])=>{
+   const [expectedLanguage,predictedLanguage]=pair.split("->");
+   return {expectedLanguage,predictedLanguage,count};
+  }).sort((left,right)=>left.expectedLanguage.localeCompare(right.expectedLanguage)||left.predictedLanguage.localeCompare(right.predictedLanguage)),
+  perLanguage:Object.freeze(perLanguage),
+  independentGoldValidation:false,
+  languageAssignmentCount:0,
+  rawTextStored:false,
+  rawTextPrinted:false
+ });
+}
+
 function sourceMetadata(source,acquired){
  return {
   languageBase:source.languageBase,
