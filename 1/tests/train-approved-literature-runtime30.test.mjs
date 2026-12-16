@@ -518,16 +518,16 @@ test("uses the expanded 1.2m neural budget evenly across all 30 base languages",
  for(const languageTag of languages)assert.equal(totals.get(languageTag),40_000,languageTag);
 });
 
-test("prioritizes previously weakest neural languages without reducing coverage of the other 26",()=>{
+test("prioritizes the lowest-scoring neural languages without reducing coverage of the other 26",()=>{
  const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
  const documents=[];
  for(const languageTag of languages){
   documents.push({sourceId:languageTag+"-a",languageTag,text:"a".repeat(50_000)});
   documents.push({sourceId:languageTag+"-b",languageTag,text:"b".repeat(50_000)});
  }
- const weak=["ja","th","zh","ko"];
+ const weak=["ja","th","zh","tr"];
  const capped=capRuntime30NeuralTrainingDocuments(documents,1_200_000,{
-  languageWeights:{ja:2,th:2,zh:2,ko:2}
+  languageWeights:{ja:2,th:2,zh:2,tr:2}
  });
  assert.equal(capped.codePointsUsed,1_200_000);
  assert.equal(capped.languageCount,30);
