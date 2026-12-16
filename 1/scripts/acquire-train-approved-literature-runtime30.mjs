@@ -13,6 +13,15 @@ import {auditRuntime30AuthorizedRegistry,RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIM
 
 const execFile=promisify(execCb);
 export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=900_000;
+const RABI_CHAYA_REPOSITORY="protibimbo/RabiChaya";
+const RABI_CHAYA_COMMIT="b38ce1a508bd1ba3cd5b52b9dd1d7a376248e8ad";
+const RABI_CHAYA_PARQUET_PATH="data/train-00000-of-00001.parquet";
+const RABI_CHAYA_PARQUET_SHA256="edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e";
+const RABI_CHAYA_XET_HASH="3114b1e3ca095e74930f4405a16c6a2285748651c521deb70d2d127721cc4d6f";
+const RABI_CHAYA_README_URL="https://huggingface.co/datasets/protibimbo/RabiChaya/raw/"+RABI_CHAYA_COMMIT+"/README.md";
+const RABI_CHAYA_PARQUET_URL="https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/"+RABI_CHAYA_COMMIT+"/"+RABI_CHAYA_PARQUET_PATH;
+const RABI_CHAYA_DEFAULT_SIGNAL=Object.freeze({});
+const rabiChayaRowsCache=new WeakMap();
 
 /** FIFO serialization for requests to public corpus hosts. */
 export function createRuntime30SerialQueue(){
@@ -595,6 +604,10 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
 }
 function hash(value){return createHash("sha256").update(value).digest("hex");}
 export function resolveRuntime30SourceVersion(source,rawSha256){
+ if(source?.sourceType==="cc0-bengali-rabichaya-work"&&typeof source.workTitleEn==="string"){
+  return "rabi-chaya:"+String(source.sourceCommit)+":"+String(source.path)+"#work:"+
+   encodeURIComponent(source.workTitleEn)+":"+String(rawSha256);
+ }
  if(typeof source?.sourceCommit==="string"&&source.sourceCommit.length>0&&
     typeof source?.path==="string"&&source.path.length>0){
   const base="git:"+source.sourceCommit+":"+source.path;
