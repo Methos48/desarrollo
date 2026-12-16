@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 253-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 254-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -15,6 +15,25 @@ const DENIED_LICENSES = new Set([
 ]);
 const CC0_REPOSITORY = "tideswellgroup/multilingual-classics-markdown";
 const CC0_COMMIT = "9b46e42725b2a7409d057eed93498682a3801099";
+const DRACOR_REPOSITORY = "dracor-org/rodracor";
+const DRACOR_COMMIT = "973767c79485fc66d27c13cb0b87b798c6481dfc";
+const DRACOR_PATH = "tei/negruzzi-carlanii.xml";
+const DRACOR_BLOB_SHA1 = "a7634f1fbc02787fbf8d8448f16e6ef83a867c0c";
+const DRACOR_BLOB_BYTES = 57124;
+const DRACOR_LICENSE_BLOB_SHA1 = "0e259d42c996742e9e3cba14c677129b2c1b6311";
+const DRACOR_LICENSE_BLOB_BYTES = 7048;
+const DRACOR_RAW_URL = "https://raw.githubusercontent.com/dracor-org/rodracor/973767c79485fc66d27c13cb0b87b798c6481dfc/tei/negruzzi-carlanii.xml";
+const DRACOR_TEI_PROOF_URL = "https://github.com/dracor-org/rodracor/blob/973767c79485fc66d27c13cb0b87b798c6481dfc/tei/negruzzi-carlanii.xml";
+const DRACOR_LICENSE_PROOF_URL = "https://github.com/dracor-org/rodracor/blob/973767c79485fc66d27c13cb0b87b798c6481dfc/LICENSE";
+const DRACOR_RIGHTS_PROOF_URL = "https://www.wipo.int/wipolex/en/legislation/details/3578";
+const DRACOR_AUTHOR_PROOF_URL = "https://www.clrm.unifi.it/index.php?func=viewpage&module=CMpro&newlang=ron&pageid=501";
+const DRACOR_WORKS = new Map([
+ ["dracor-ro-carlanii-1849",Object.freeze({
+  title:"Cârlanii",author:"Constantin Negruzzi",languageBase:"ro",locale:"ro",iso6393:"ron",
+  firstPublicationYear:1849,authorDeathDate:"1868-08-24",authorDeathYear:1868,publicDomainFrom:"1939-01-01"
+ })]
+]);
+
 const SORANOHA_REPOSITORY = "borh/soranoha-chain";
 const SORANOHA_COMMIT = "db0366c8fe211a16fc15053b0a581d456fa1101e";
 const SORANOHA_RELEASE = "c373bb085971c6a88d8aa1c164788c53ebf304ab501a6f5188c3077ac5482916";
@@ -550,7 +569,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 214-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 254-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -560,7 +579,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 214 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM files limited to individually verified public-domain story sections, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 254 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -582,6 +601,30 @@ export function assertApprovedTestValidationSource(source) {
       source.sourceType === "librivox-indonesia-metadata") {
     rejectSource(id,"SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING",
       "LibriVox Indonesian transcripts remain quarantined until each transcript is mapped to an individually verified public-domain work, content-level privacy is audited, and holdouts are separated by work.");
+  }
+  if (source.sourceType === "cc0-repository-file" && source.sourceRepo === DRACOR_REPOSITORY) {
+    const approved = DRACOR_WORKS.get(id);
+    if (!approved || source.sourceCommit !== DRACOR_COMMIT || source.path !== DRACOR_PATH ||
+        source.blobSha !== DRACOR_BLOB_SHA1 || source.blobSize !== DRACOR_BLOB_BYTES ||
+        source.licenseBlobSha !== DRACOR_LICENSE_BLOB_SHA1 || source.licenseBlobSize !== DRACOR_LICENSE_BLOB_BYTES ||
+        source.sourceUrl !== DRACOR_RAW_URL || source.sourceProofUrl !== DRACOR_TEI_PROOF_URL ||
+        source.licenseProofUrl !== DRACOR_TEI_PROOF_URL || source.collectionLicenseProofUrl !== DRACOR_LICENSE_PROOF_URL ||
+        source.rightsProofUrl !== DRACOR_RIGHTS_PROOF_URL || source.authorProofUrl !== DRACOR_AUTHOR_PROOF_URL ||
+        source.languageBase !== approved.languageBase || source.languageName !== "Romanian" ||
+        source.iso6393 !== approved.iso6393 || source.locale !== approved.locale ||
+        source.title !== approved.title || source.author !== approved.author ||
+        source.authorDeathDate !== approved.authorDeathDate || source.authorDeathYear !== approved.authorDeathYear ||
+        source.firstPublicationYear !== approved.firstPublicationYear ||
+        source.workLicense !== "Public domain in Romania" || source.collectionLicense !== "CC0-1.0" ||
+        source.rightsJurisdiction !== "Romania" || source.publicDomainVerified !== true ||
+        source.publicDomainFrom !== approved.publicDomainFrom ||
+        source.publicDomainProofBasis !== "Romanian Copyright Law No. 8/1996 Articles 25 and 32: life plus 70 years, calculated from 1 January of the following year; Constantin Negruzzi died 1868-08-24; protection term ran from 1869 through 1938." ||
+        source.digitalSourceRightsUrl !== "https://creativecommons.org/publicdomain/zero/1.0/" ||
+        source.originalWorkRightsUrl !== "https://creativecommons.org/share-your-work/public-domain/" ||
+        source.sourceScope !== "one complete Romanian stage play; pinned TEI body only; repository and transcription CC0; original printed work independently marked public domain; author and term verified under Romanian law") {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Romanian DraCor source does not match its exact TEI/license blobs, author, publication, original-work term and CC0 provenance.");
+    }
+    return true;
   }
   if (source.sourceType === "cc0-repository-file") {
     if (source.collectionLicense !== "CC0-1.0" ||

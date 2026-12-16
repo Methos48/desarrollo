@@ -20,6 +20,16 @@ const RABI_CHAYA_PARQUET_SHA256="edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1a
 const RABI_CHAYA_XET_HASH="3114b1e3ca095e74930f4405a16c6a2285748651c521deb70d2d127721cc4d6f";
 const RABI_CHAYA_README_URL="https://huggingface.co/datasets/protibimbo/RabiChaya/raw/"+RABI_CHAYA_COMMIT+"/README.md";
 const RABI_CHAYA_PARQUET_URL="https://huggingface.co/datasets/protibimbo/RabiChaya/resolve/"+RABI_CHAYA_COMMIT+"/"+RABI_CHAYA_PARQUET_PATH;
+const DRACOR_REPOSITORY="dracor-org/rodracor";
+const DRACOR_COMMIT="973767c79485fc66d27c13cb0b87b798c6481dfc";
+const DRACOR_PATH="tei/negruzzi-carlanii.xml";
+const DRACOR_BLOB_SHA1="a7634f1fbc02787fbf8d8448f16e6ef83a867c0c";
+const DRACOR_BLOB_BYTES=57124;
+const DRACOR_LICENSE_BLOB_SHA1="0e259d42c996742e9e3cba14c677129b2c1b6311";
+const DRACOR_LICENSE_BLOB_BYTES=7048;
+const DRACOR_RAW_URL="https://raw.githubusercontent.com/dracor-org/rodracor/973767c79485fc66d27c13cb0b87b798c6481dfc/tei/negruzzi-carlanii.xml";
+const DRACOR_LICENSE_RAW_URL="https://raw.githubusercontent.com/dracor-org/rodracor/973767c79485fc66d27c13cb0b87b798c6481dfc/LICENSE";
+const DRACOR_MIN_CODE_POINTS=4000;
 const RABI_CHAYA_DEFAULT_SIGNAL=Object.freeze({});
 const rabiChayaRowsCache=new WeakMap();
 
@@ -1818,6 +1828,14 @@ export function buildRuntime30RabiChayaWorkText(source,rows){
   sourceUrl:RABI_CHAYA_PARQUET_URL,license:"Public domain in the United States"
  });
 }
+/** Convert a byte view to the exact standalone ArrayBuffer expected by hyparquet. */
+export function createRuntime30ParquetArrayBuffer(bytes) {
+ if (!(bytes instanceof Uint8Array) || bytes.byteLength===0 || !(bytes.buffer instanceof ArrayBuffer)) {
+  fail("Parquet input must be a non-empty Uint8Array backed by an ArrayBuffer.","SOURCE_PARQUET_BYTES_INVALID");
+ }
+ return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+}
+
 export async function acquireRuntime30RabiChayaWork(source,proof,deps={}){
  assertApprovedTestValidationSource(source);
  const rights=verifyRuntime30RabiChayaRightsProof(proof,source);
@@ -1838,7 +1856,7 @@ export async function acquireRuntime30RabiChayaWork(source,proof,deps={}){
     const [{parquetReadObjects},{compressors}]=await Promise.all([
      import("hyparquet"),import("hyparquet-compressors")
     ]);
-    rows=await parquetReadObjects({file:bytes,columns:[...RABI_CHAYA_PARQUET_COLUMNS],compressors});
+    rows=await parquetReadObjects({file:createRuntime30ParquetArrayBuffer(bytes),columns:[...RABI_CHAYA_PARQUET_COLUMNS],compressors});
    }
    validateRuntime30RabiChayaRows(rows);
    return Object.freeze({bytes,rawSha256,rows});
@@ -1912,8 +1930,129 @@ export function isRuntime30McmEditorialQualityBlocked(textQuality){
  if(typeof textQuality!=="string"||!textQuality.trim())return false;
  return /(?:unproofread|(?:source-)?review-required|needs-review|pending-review)/iu.test(textQuality);
 }
+function decodeRuntime30DracorXmlEntities(value) {
+ return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/giu,(match,entity)=>{
+  const token=entity.toLowerCase();
+  if(token==="amp")return "&";
+  if(token==="lt")return "<";
+  if(token==="gt")return ">";
+  if(token==="quot")return '"';
+  if(token==="apos")return "'";
+  const number=token.startsWith("#x")?Number.parseInt(token.slice(2),16):Number.parseInt(token.slice(1),10);
+  return Number.isInteger(number)&&number>=0&&number<=0x10ffff?String.fromCodePoint(number):match;
+ });
+}
+function runtime30DracorElementText(block,element) {
+ const expression=new RegExp("<"+element+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+element+"\\s*>","iu");
+ const match=expression.exec(block);
+ return match?decodeRuntime30DracorXmlEntities(match[1].replace(/<[^>]+>/gu," ")).replace(/\\s+/gu," ").trim():null;
+}
+function runtime30DracorLicenseMatches(block,expectedText,expectedTarget) {
+ const licenses=[...block.matchAll(/<licence\b([^>]*)>([\s\S]*?)<\/licence\s*>/giu)];
+ return licenses.some(match=>{
+  const target=match[1].match(/\btarget=["']([^"']+)["']/iu)?.[1]??"";
+  const label=decodeRuntime30DracorXmlEntities(match[2].replace(/<[^>]+>/gu," ")).replace(/\s+/gu," ").trim();
+  return target===expectedTarget&&label.toLowerCase()===expectedText.toLowerCase();
+ });
+}
+/** Parse only the TEI body after verifying work identity, publication date and the two rights layers. */
+export function parseRuntime30DracorTeiDocument(source,xml,repositoryLicenseText) {
+ assertApprovedTestValidationSource(source);
+ if(typeof xml!=="string"||xml.length===0||typeof repositoryLicenseText!=="string"||
+    !repositoryLicenseText.includes("CC0 1.0 Universal Public Domain Dedication")) {
+  fail("Pinned DraCor TEI or the independent repository CC0 licence text is missing.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const textElement=/<text(?:\s[^>]*)?>/iu.exec(xml);
+ if(!textElement)fail("Pinned Romanian DraCor TEI has no exact <text> element.","SOURCE_TEI_INVALID");
+ const header=xml.slice(0,textElement.index);
+ const root=/<TEI\b([^>]*)>/iu.exec(header)?.[1]??"";
+ if(!/\bxml:lang=["']ro["']/iu.test(root))fail("Pinned DraCor TEI language is not Romanian.","SOURCE_LANGUAGE_MISMATCH");
+ const title=runtime30DracorElementText(header,"title");
+ const author=runtime30DracorElementText(header,"persName");
+ if(title?.normalize("NFC")!==source.title.normalize("NFC")||
+    author?.normalize("NFC")!==source.author.normalize("NFC")) {
+  fail("Pinned DraCor TEI title or author differs from the owner allowlist.","SOURCE_METADATA_MISMATCH");
+ }
+ const events=[...header.matchAll(/<event\b([^>]*)>/giu)];
+ const printEvent=events.find(match=>/\btype=["']print["']/iu.test(match[1]));
+ const year=printEvent?.[1].match(/\bwhen=["'](\d{4})["']/iu)?.[1]??null;
+ if(year!==String(source.firstPublicationYear))fail("Pinned DraCor TEI publication year differs from the verified work record.","SOURCE_PUBLICATION_YEAR_MISMATCH");
+ const publication=/<publicationStmt\b[^>]*>([\s\S]*?)<\/publicationStmt\s*>/iu.exec(header)?.[1]??"";
+ const digitalSource=/<bibl\b(?=[^>]*\btype=["']digitalSource["'])[^>]*>([\s\S]*?)<\/bibl\s*>/iu.exec(header)?.[1]??"";
+ const originalSource=/<bibl\b(?=[^>]*\btype=["']originalSource["'])[^>]*>([\s\S]*?)<\/bibl\s*>/iu.exec(header)?.[1]??"";
+ const zero="https://creativecommons.org/publicdomain/zero/1.0/";
+ const publicDomain="https://creativecommons.org/share-your-work/public-domain/";
+ if(!runtime30DracorLicenseMatches(publication,"CC0 1.0",zero)||
+    !runtime30DracorLicenseMatches(digitalSource,"CC0 1.0",zero)||
+    !runtime30DracorLicenseMatches(originalSource,"public domain",publicDomain)) {
+  fail("DraCor repository, digital transcription and original-work rights do not independently prove CC0 and public domain.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const body=/<body\b[^>]*>([\s\S]*?)<\/body\s*>/iu.exec(xml.slice(textElement.index))?.[1];
+ if(typeof body!=="string"||body.length===0)fail("Pinned Romanian DraCor TEI has no body text.","SOURCE_TEXT_EMPTY");
+ const blockTags="p|head|speaker|stage|sp|div|lg|l|ab|opener|closer|salute|signed|byline|castItem";
+ const withBoundaries=body
+  .replace(new RegExp("<(?:"+blockTags+")\\b[^>]*>","giu"),"\n")
+  .replace(new RegExp("</(?:"+blockTags+")\\s*>","giu"),"\n")
+  .replace(/<lb\b[^>]*\/?\s*>/giu," ")
+  .replace(/<pb\b[^>]*\/?\s*>/giu,"\n")
+  .replace(/<note\b[^>]*>[\s\S]*?<\/note\s*>/giu," ")
+  .replace(/<[^>]+>/gu," ");
+ const text=decodeRuntime30DracorXmlEntities(withBoundaries).normalize("NFC")
+  .replace(/\r\n?/gu,"\n").replace(/[ \t]+/gu," ")
+  .replace(/[ \t]*\n[ \t]*/gu,"\n").replace(/\n{3,}/gu,"\n\n").trim();
+ const codePoints=Array.from(text).length;
+ if(codePoints<DRACOR_MIN_CODE_POINTS||!/[ăâîșțĂÂÎȘȚ]/u.test(text)) {
+  fail("Romanian DraCor body is too short or lacks Romanian orthographic evidence.","SOURCE_TEXT_TOO_SHORT");
+ }
+ return Object.freeze({title,author,publicationYear:Number(year),text,codePoints});
+}
+export async function fetchRuntime30PinnedDracorFile(source,deps={}) {
+ assertApprovedTestValidationSource(source);
+ if(source.sourceType!=="cc0-repository-file"||source.sourceRepo!==DRACOR_REPOSITORY||
+    source.sourceCommit!==DRACOR_COMMIT||source.path!==DRACOR_PATH||
+    source.blobSha!==DRACOR_BLOB_SHA1||source.blobSize!==DRACOR_BLOB_BYTES||
+    source.licenseBlobSha!==DRACOR_LICENSE_BLOB_SHA1||source.licenseBlobSize!==DRACOR_LICENSE_BLOB_BYTES) {
+  fail("DraCor acquisition requires the exact owner-authorized Romanian TEI and CC0 license blobs.","SOURCE_NOT_ALLOWLISTED");
+ }
+ const [teiBytes,licenseBytes]=await Promise.all([
+  getBytes(DRACOR_RAW_URL,source.sourceId+" pinned Romanian DraCor TEI",2*1024*1024,deps),
+  getBytes(DRACOR_LICENSE_RAW_URL,source.sourceId+" pinned DraCor repository CC0 licence",64*1024,deps)
+ ]);
+ if(teiBytes.length!==DRACOR_BLOB_BYTES||gitBlobSha1(teiBytes)!==DRACOR_BLOB_SHA1||
+    licenseBytes.length!==DRACOR_LICENSE_BLOB_BYTES||gitBlobSha1(licenseBytes)!==DRACOR_LICENSE_BLOB_SHA1) {
+  fail("Pinned Romanian DraCor TEI or repository licence failed exact Git blob identity/size verification.","SOURCE_HASH_MISMATCH");
+ }
+ let licenseText;
+ try{licenseText=new TextDecoder("utf-8",{fatal:true}).decode(licenseBytes);}
+ catch{fail("Pinned DraCor repository licence is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+ return Object.freeze({bytes:teiBytes,licenseText,sourceUrl:DRACOR_RAW_URL,licenseUrl:DRACOR_LICENSE_RAW_URL,acquisitionRoute:"dracor-pinned-tei-and-cc0-license-git-blobs"});
+}
+export async function acquireRuntime30DracorWork(source,deps={}) {
+ const file=await fetchRuntime30PinnedDracorFile(source,deps);
+ let xml;
+ try{xml=new TextDecoder("utf-8",{fatal:true}).decode(file.bytes);}
+ catch{fail("Pinned Romanian DraCor TEI is not valid UTF-8.","SOURCE_ENCODING_INVALID");}
+ const parsed=parseRuntime30DracorTeiDocument(source,xml,file.licenseText);
+ const rawSha256=hash(file.bytes),textSha256=hash(new TextEncoder().encode(parsed.text));
+ return {
+  text:parsed.text,rawSha256,textSha256,rawBytes:file.bytes.length,
+  license:source.workLicense,collectionLicense:source.collectionLicense,
+  sourceUrl:file.sourceUrl,acquisitionRoute:file.acquisitionRoute,
+  proofUrl:source.rightsProofUrl,sourceProofUrl:source.sourceProofUrl,
+  licenseProofUrl:source.licenseProofUrl,collectionLicenseProofUrl:source.collectionLicenseProofUrl,
+  rightsProofUrl:source.rightsProofUrl,authorProofUrl:source.authorProofUrl,
+  acquiredAtUtc:new Date().toISOString(),sourceVersion:resolveRuntime30SourceVersion(source,rawSha256),
+  sourceCommit:source.sourceCommit,sourcePath:source.path,sourceBlobSha1:source.blobSha,
+  sourceBlobSha256:null,ocr:null,
+  rights:Object.freeze({author:source.author,authorDeathDate:source.authorDeathDate,firstPublicationYear:source.firstPublicationYear,
+   jurisdiction:source.rightsJurisdiction,publicDomainFrom:source.publicDomainFrom,
+   workLicense:source.workLicense,collectionLicense:source.collectionLicense})
+ };
+}
+
 async function acquireCc0(source,proof,deps){
  assertApprovedTestValidationSource(source);
+ if(source.sourceRepo===DRACOR_REPOSITORY)return acquireRuntime30DracorWork(source,deps);
  if(isRuntime30McmEditorialQualityBlocked(source.textQuality)){
   fail("MCM work has an explicit editorial/source-review hold; legal authorization does not override the quality quarantine.","SOURCE_QUALITY_REVIEW_REQUIRED");
  }

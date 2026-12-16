@@ -57,6 +57,29 @@ test("only exact allowlisted CC0/public-domain sources pass the test/validation 
   }
 });
 
+test("Romanian DraCor is admitted only as its exact pinned CC0/public-domain play", async () => {
+  const registry = JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url), "utf8"));
+  const source = registry.sources.find(item => item.sourceId === "dracor-ro-carlanii-1849");
+  assert.ok(source);
+  assert.equal(assertApprovedTestValidationSource(source), true);
+  assert.equal(source.title,"Cârlanii");
+  assert.equal(source.firstPublicationYear,1849);
+  assert.equal(source.authorDeathDate,"1868-08-24");
+  assert.equal(source.publicDomainFrom,"1939-01-01");
+  for (const changed of [
+    {...source,sourceCommit:"0".repeat(40)},
+    {...source,blobSha:"0".repeat(40)},
+    {...source,licenseBlobSha:"0".repeat(40)},
+    {...source,blobSize:source.blobSize+1},
+    {...source,workLicense:"Public domain in the United States"},
+    {...source,collectionLicense:"CC-BY-4.0"},
+    {...source,authorDeathYear:1900},
+    {...source,rightsProofUrl:"https://example.invalid/law"}
+  ]) {
+    assert.throws(() => assertApprovedTestValidationSource(changed), {code:"SOURCE_NOT_ALLOWLISTED"});
+  }
+});
+
 test("LibriVox Indonesian metadata is denied by source type and identity pending its work-level rights/privacy audit", () => {
   const quarantine = {code:"SOURCE_RIGHTS_PRIVACY_REVIEW_PENDING"};
   assert.throws(() => assertApprovedTestValidationSource({
@@ -153,7 +176,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   assert.equal(registry.sources.length, RUNTIME30_AUTHORIZED_SOURCE_COUNT);
   assert.equal(new Set(registry.sources.map(item => item.sourceId)).size, registry.sources.length);
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
-  assert.equal(types["cc0-repository-file"], 106);
+  assert.equal(types["cc0-repository-file"], 107);
   assert.equal(types["project-gutenberg"], 50);
   assert.equal(types["commons-public-domain-scan"], 3);
   assert.equal(types["common-voice-sentence-collector"], 31);
@@ -204,7 +227,7 @@ test("the owner source guard rejects CC-BY, unverified and out-of-list sources",
   assert.throws(() => assertApprovedTestValidationSource({...cc0,collectionLicense:"CC-BY-SA"}), {code:"SOURCE_LICENSE_DENIED"});
   assert.throws(() => assertApprovedTestValidationSource({...cc0,sourceCommit:"main"}), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.throws(() => assertApprovedTestValidationSource({...cc0,rightsJurisdiction:undefined}), {code:"SOURCE_NOT_ALLOWLISTED"});
-  for (const source of registry.sources.filter(item=>item.sourceType==="cc0-repository-file")) {
+  for (const source of registry.sources.filter(item=>item.sourceType==="cc0-repository-file"&&item.sourceRepo==="tideswellgroup/multilingual-classics-markdown")) {
     assert.equal(source.rightsJurisdiction,"United States",source.sourceId);
   }
   const commonVoice = registry.sources.find(item => item.sourceType === "common-voice-sentence-collector");

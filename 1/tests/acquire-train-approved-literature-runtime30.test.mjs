@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
@@ -67,6 +67,53 @@ function createRabiChayaRowsFixture(){
  assert.equal(rows.length,348);
  return rows;
 }
+
+test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
+ const backing=new Uint8Array([99,1,2,3,88]),view=backing.subarray(1,4);
+ const result=createRuntime30ParquetArrayBuffer(view);
+ assert.ok(result instanceof ArrayBuffer);
+ assert.equal(result.byteLength,3);
+ assert.deepEqual([...new Uint8Array(result)],[1,2,3]);
+ assert.throws(()=>createRuntime30ParquetArrayBuffer(new Uint8Array()),{code:"SOURCE_PARQUET_BYTES_INVALID"});
+});
+
+test("Romanian DraCor TEI parser verifies CC0/original PD and extracts only exact text body",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="dracor-ro-carlanii-1849");
+ assert.ok(source);
+ const prose=("Măi, aceasta este o propoziție românească pentru verificarea corpului textului și a dialogului. ").repeat(100);
+ const xml = "<?xml version='1.0' encoding='UTF-8'?>" +
+ "<TEI xmlns='http://www.tei-c.org/ns/1.0' xml:lang='ro'>" +
+ "<teiHeader><fileDesc><titleStmt><title>Cârlanii</title><author><persName>Constantin Negruzzi</persName></author></titleStmt>" +
+ "<publicationStmt><availability><licence target='https://creativecommons.org/publicdomain/zero/1.0/'>CC0 1.0</licence></availability></publicationStmt>" +
+ "<sourceDesc><bibl type='digitalSource'><availability><licence target='https://creativecommons.org/publicdomain/zero/1.0/'>CC0 1.0</licence></availability></bibl>" +
+ "<bibl type='originalSource'><availability><licence target='https://creativecommons.org/share-your-work/public-domain/'>public domain</licence></availability></bibl>" +
+ "<listEvent><event type='print' when='1849'><desc>1849</desc></event></listEvent></sourceDesc></fileDesc>" +
+ "<profileDesc><textClass><term>not body text</term></textClass></profileDesc></teiHeader>" +
+ "<text><front><head>Front matter must not enter the training sample</head></front><body><div type='act'><head>ACTUL I</head><sp><speaker>MIRON</speaker><p>" +
+ prose + "</p></sp></div></body></text></TEI>";
+ const license="Creative Commons Legal Code\\nCC0 1.0 Universal Public Domain Dedication";
+ const parsed=parseRuntime30DracorTeiDocument(source,xml,license);
+ assert.equal(parsed.title,"Cârlanii");
+ assert.equal(parsed.author,"Constantin Negruzzi");
+ assert.equal(parsed.publicationYear,1849);
+ assert.ok(parsed.codePoints>4000);
+ assert.match(parsed.text,/propoziție românească/u);
+ assert.doesNotMatch(parsed.text,/Front matter must not enter/u);
+ assert.doesNotMatch(parsed.text,/not body text/u);
+ assert.doesNotMatch(parsed.text,/<\\/?(?:TEI|body|p)>/u);
+ assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml.replace("when='1849'","when='1949'"),license),{code:"SOURCE_PUBLICATION_YEAR_MISMATCH"});
+ assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml.replace("CC0 1.0","CC-BY-4.0"),license),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml,"all rights reserved"),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+
+test("pinned Romanian DraCor acquisition rejects altered bytes before parsing",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="dracor-ro-carlanii-1849");
+ assert.ok(source);
+ await assert.rejects(()=>fetchRuntime30PinnedDracorFile(source,{
+  fetchImpl:async url=>({ok:true,status:200,url,headers:{get:()=> "4"},arrayBuffer:async()=>new Uint8Array([1,2,3,4]).buffer}),
+  maxAttempts:1
+ }),{code:"SOURCE_HASH_MISMATCH"});
+});
 
 test("RabiChaya rights proof requires the pinned card, CC0 collection, Tagore life dates and exact work date",()=>{
  const source=registry.sources.find(item=>item.sourceId==="rabi-chaya-bn-gora");
@@ -2035,7 +2082,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(registry.sources.filter(source=>source.languageBase==="en").length>1,true);
  assert.equal(registry.sources.filter(source=>source.languageBase==="zh").length,12);
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":106,"common-voice-sentence-collector":31,"project-gutenberg":50,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":50,"commons-public-domain-scan":3,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,50);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");

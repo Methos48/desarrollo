@@ -5,13 +5,13 @@ import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../s
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 253 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 254 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 253);
+  assert.equal(report.sourceCount, 254);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 4);
   assert.equal(report.perLanguage.bn, 43);
@@ -20,7 +20,15 @@ test("the closed owner allowlist has exactly 253 item-level authorized sources a
   assert.equal(report.perLanguage.pl, 9);
   assert.equal(report.perLanguage.es, 14);
   assert.equal(report.perLanguage.cs, 6);
-  assert.equal(report.perLanguage.ro, 4);
+  assert.equal(report.perLanguage.ro, 5);
+  const dracor = registry.sources.find(source => source.sourceId === "dracor-ro-carlanii-1849");
+  assert.ok(dracor);
+  assert.equal(dracor.blobSha,"a7634f1fbc02787fbf8d8448f16e6ef83a867c0c");
+  assert.equal(dracor.licenseBlobSha,"0e259d42c996742e9e3cba14c677129b2c1b6311");
+  assert.equal(dracor.workLicense,"Public domain in Romania");
+  assert.equal(dracor.collectionLicense,"CC0-1.0");
+  assert.equal(dracor.publicDomainFrom,"1939-01-01");
+
   assert.equal(report.perLanguage.tr, 7);
   assert.equal(report.perLanguage.el, 6);
   assert.equal(report.perLanguage.uk, 5);
@@ -278,7 +286,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("214-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("254-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

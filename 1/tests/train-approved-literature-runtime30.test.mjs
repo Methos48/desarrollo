@@ -225,13 +225,15 @@ test("prefers an exact-base sentence-domain holdout over withholding a unique re
   assert.ok(frenchRegionalWorks.every(source=>!selected.has(source.sourceId)),"regional works remain in training");
 });
 test("prefers a newly acquired Romanian work for the independent holdout when Common Voice was already trained",()=>{
- const priorSourceVersion="common-voice-sentence-collector-ro@previous-content-sha@previous-license-sha";
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,new Set([priorSourceVersion]));
+ const dracorId="dracor-ro-carlanii-1849";
+ const priorRomanian=registry.sources.filter(source=>source.languageBase==="ro"&&source.sourceId!==dracorId)
+  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(priorRomanian));
  const romanian=selection.perLanguage.find(item=>item.languageBase==="ro");
  assert.ok(romanian);
  assert.equal(romanian.baselineIndependentHoldoutAvailable,true);
  assert.equal(romanian.holdoutSourcePreviouslyTrained,false);
- assert.ok(romanian.holdoutSourceId.startsWith("project-gutenberg-ro-"));
+ assert.equal(romanian.holdoutSourceId,dracorId);
  assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
 });
 test("reserves a newly unseen Chinese work when same-locale companion works are already in the baseline",()=>{

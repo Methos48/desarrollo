@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-253" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-254" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 253 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-253" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 254 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-254" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "dcf2935a5093a0177b791b0422ea7492e2b1002f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 253 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 254 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 253 ||
-      AUTHORIZED_SOURCE_IDS.size !== 253 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 254 ||
+      AUTHORIZED_SOURCE_IDS.size !== 254 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -93,6 +93,19 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (source.publicDomainVerified !== true || !/^Public domain in /u.test(source.workLicense ?? "") ||
           source.collectionLicense !== "CC0-1.0" || !present(source.licenseProofUrl)) {
         errors.push(label + " repository work lacks individual public-domain evidence.");
+      }
+      if (source?.sourceRepo === "dracor-org/rodracor" &&
+          (source.sourceCommit !== "973767c79485fc66d27c13cb0b87b798c6481dfc" || source.path !== "tei/negruzzi-carlanii.xml" ||
+           source.blobSha !== "a7634f1fbc02787fbf8d8448f16e6ef83a867c0c" || source.blobSize !== 57124 ||
+           source.licenseBlobSha !== "0e259d42c996742e9e3cba14c677129b2c1b6311" || source.licenseBlobSize !== 7048 ||
+           source.languageBase !== "ro" || source.locale !== "ro" ||
+           source.workLicense !== "Public domain in Romania" || source.collectionLicense !== "CC0-1.0" ||
+           source.rightsJurisdiction !== "Romania" || source.publicDomainVerified !== true ||
+           source.publicDomainFrom !== "1939-01-01" || source.firstPublicationYear !== 1849 ||
+           source.author !== "Constantin Negruzzi" || source.authorDeathDate !== "1868-08-24" ||
+           source.authorDeathYear !== 1868 || source.rightsProofUrl !== "https://www.wipo.int/wipolex/en/legislation/details/3578" ||
+           source.collectionLicenseProofUrl !== "https://github.com/dracor-org/rodracor/blob/973767c79485fc66d27c13cb0b87b798c6481dfc/LICENSE")) {
+        errors.push(label + " Romanian DraCor TEI lacks exact source/license Git blobs or independent public-domain evidence.");
       }
       for (const key of ["sourceRepo","sourceCommit","path","rightsJurisdiction"]) {
         if (!present(source[key])) errors.push(label + " missing repository provenance field " + key + ".");
@@ -187,7 +200,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 214-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 254-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);
