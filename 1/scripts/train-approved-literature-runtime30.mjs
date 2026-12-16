@@ -2106,7 +2106,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  let profileJson=JSON.stringify(profile,null,2)+"\n";
  let profileSha256=sha256(profileJson);
  let profileBytes=Buffer.byteLength(profileJson,"utf8");
- dependencies.onProgress?.(Object.freeze({event:"statistical-profile-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
+ dependencies.onProgress?.(Object.freeze({event:"statistical-profile-candidate-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
  // Launch specialist pretraining before neural training. Both workers consume
  // already-acquired, provenance-checked documents and progress independently.
  const previousSpecialistLedger=new Set((specialistReuseCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
@@ -3167,11 +3167,11 @@ const neuralTrainingExamplesByLanguage=new Map();
   profile=statisticalInternalHoldoutSelection.profile;
   withinWorkHoldoutEvaluation=statisticalInternalHoldoutSelection.evaluation;
   if(statisticalInternalHoldoutSelection.rolledBackLanguageTags.length>0){
-   profileJson=JSON.stringify(profile,null,2)+"\\n";
+   profileJson=JSON.stringify(profile,null,2)+"\n";
    profileSha256=sha256(profileJson);
    profileBytes=Buffer.byteLength(profileJson,"utf8");
    checkpointBundle.statisticalProfile=profile;
-   checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\\n";
+   checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
    checkpointBundleSha256=sha256(checkpointBundleJson);
    checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
    statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
