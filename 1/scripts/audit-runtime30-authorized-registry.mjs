@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-257" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-258" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 257 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-257" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "b4fe93f76f212007e40a464405a4a6af37c6790b" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 258 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-258" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "baf3935485633cda4aac33fd12ace10ef662c35b" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 257 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 258 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 257 ||
-      AUTHORIZED_SOURCE_IDS.size !== 257 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 258 ||
+      AUTHORIZED_SOURCE_IDS.size !== 258 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -217,6 +217,27 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
       if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 4653472) {
         errors.push(label + " has invalid Urdu PDF integrity pins.");
+      }
+    } else if (source?.sourceType === "commons-vietnamese-public-domain-scan") {
+      if (source.languageBase !== "vi" || source.languageName !== "Vietnamese" || source.iso6393 !== "vie" ||
+          source.locale !== "vi" || source.title !== "Cổ nhân đàm luận" || source.author !== "Trần Trung Viên" ||
+          source.publicationYear !== 1929 || source.authorDeathYear !== 1946 || source.publicDomainFrom !== "1997-01-01" ||
+          source.workLicense !== "Public domain in Vietnam" || source.rightsJurisdiction !== "Vietnam" || source.publicDomainVerified !== true ||
+          source.publicDomainProofBasis !== "Vietnam Law No. 50/2005/QH11 Article 27(2)(b), as amended by Law No. 36/2009/QH12: ordinary literary works are protected for the author's life and fifty years after death; Trần Trung Viên died in 1946; the term expired on 31 December 1996; public domain in Vietnam from 1997-01-01. The Commons scan identifies the original December 1929 National Library of Vietnam edition and marks the work public domain in Vietnam." ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/8/84/Conhandamluan.pdf" || source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Conhandamluan.pdf" ||
+          source.authorProofUrl !== "https://vi.wikisource.org/wiki/T%C3%A1c_gia:Tr%E1%BA%A7n_Trung_Vi%C3%AAn" || source.lawProofUrl !== "https://www.wipo.int/wipolex/en/legislation/details/12011" ||
+          source.expectedFileSha1 !== "b386e774482367f569540b43fc142a1f63d514a4" || source.expectedFileBytes !== 2868273 ||
+          source.expectedPageCount !== 71 || source.maxBytes !== 4194304 || source.ocrLanguage !== "vie" || source.ocrDpi !== 150 ||
+          source.pdfPageRange?.from !== 6 || source.pdfPageRange?.to !== 69 ||
+          source.sourceVariety !== "Historical Vietnamese Quốc ngữ orthography (1929); pre-standard spelling and typography; preserve source forms and keep this evidence distinct from modern standardized Vietnamese." ||
+          source.sourceScope !== "Original National Library of Vietnam scan of Cổ nhân đàm luận, published December 1929; OCR only PDF pages 6–69 (printed text body, excluding cover/title/contents and back matter); Tesseract Vietnamese OCR is unreviewed and transient; preserve historical orthography as a separate variety.") {
+        errors.push(label + " Vietnamese scan lacks its exact Commons PDF pins, author/date, Vietnam Article 27 rights basis, OCR range or source-variety record.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","expectedFileSha1","sourceScope"]) {
+        if (!present(source[key])) errors.push(label + " missing Vietnamese scan provenance field " + key + ".");
+      }
+      if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 2868273) {
+        errors.push(label + " has invalid Vietnamese Commons PDF integrity pins.");
       }
     } else if (source?.sourceType === "commons-public-domain-scan") {
       if (!/^Public domain in /u.test(source.workLicense ?? "") || !present(source.rightsProofUrl) ||
