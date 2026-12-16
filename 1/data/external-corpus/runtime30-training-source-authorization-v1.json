@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-257",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-258",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-257",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-258",
   "sourceRegistryBaselineCommit": "b4fe93f76f212007e40a464405a4a6af37c6790b",
-  "authorizedSourceCount": 257,
+  "authorizedSourceCount": 258,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -42,6 +42,7 @@
     "commons-id-sair-rempah-rempah-1918",
     "commons-id-si-djamin-dan-si-djohan-1918",
     "commons-ur-asbab-e-baghawat-e-hind-1864",
+    "commons-vi-co-nhan-dam-luan-1929",
     "dracor-ro-carlanii-1849",
     "macocu-el-en-10",
     "macocu-tr-en-20",
