@@ -1945,7 +1945,7 @@ function decodeRuntime30DracorXmlEntities(value) {
 function runtime30DracorElementText(block,element) {
  const expression=new RegExp("<"+element+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+element+"\\s*>","iu");
  const match=expression.exec(block);
- return match?decodeRuntime30DracorXmlEntities(match[1].replace(/<[^>]+>/gu," ")).replace(/\\s+/gu," ").trim():null;
+ return match?decodeRuntime30DracorXmlEntities(match[1].replace(/<[^>]+>/gu," ")).replace(/\s+/gu," ").trim():null;
 }
 function runtime30DracorLicenseMatches(block,expectedText,expectedTarget) {
  const licenses=[...block.matchAll(/<licence\b([^>]*)>([\s\S]*?)<\/licence\s*>/giu)];

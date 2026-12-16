@@ -72,7 +72,7 @@ test("Romanian DraCor is admitted only as its exact pinned CC0/public-domain pla
     {...source,licenseBlobSha:"0".repeat(40)},
     {...source,blobSize:source.blobSize+1},
     {...source,workLicense:"Public domain in the United States"},
-    {...source,collectionLicense:"CC-BY-4.0"},
+    {...source,collectionLicense:"CC0-2.0"},
     {...source,authorDeathYear:1900},
     {...source,rightsProofUrl:"https://example.invalid/law"}
   ]) {

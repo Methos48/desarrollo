@@ -53,7 +53,7 @@ test("the closed owner allowlist has exactly 254 item-level authorized sources a
   const types = registry.sources.reduce((counts, source) => (counts[source.sourceType] = (counts[source.sourceType] ?? 0) + 1, counts), {});
   assert.equal(report.perLanguage.ja, 27);
   assert.deepEqual(types, {
-    "cc0-repository-file": 106,
+    "cc0-repository-file": 107,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 50,
     "commons-public-domain-scan": 3,

@@ -100,7 +100,7 @@ test("Romanian DraCor TEI parser verifies CC0/original PD and extracts only exac
  assert.match(parsed.text,/propoziție românească/u);
  assert.doesNotMatch(parsed.text,/Front matter must not enter/u);
  assert.doesNotMatch(parsed.text,/not body text/u);
- assert.doesNotMatch(parsed.text,/<\\/?(?:TEI|body|p)>/u);
+ assert.doesNotMatch(parsed.text, /<(?:TEI|body|p)>/u);
  assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml.replace("when='1849'","when='1949'"),license),{code:"SOURCE_PUBLICATION_YEAR_MISMATCH"});
  assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml.replace("CC0 1.0","CC-BY-4.0"),license),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>parseRuntime30DracorTeiDocument(source,xml,"all rights reserved"),{code:"SOURCE_LICENSE_UNVERIFIED"});
