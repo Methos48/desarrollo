@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { Runtime30LanguageDocumentSpecialistEngine } from "../dist/runtime30-language-specialist-engine.js";
 import { trainRuntime30SpecialistCorpusProfiles } from "../dist/runtime30-specialist-corpus-training.js";
 import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
+import { processLanguageDocument } from "../dist/language-document-runtime.js";
+import { loadRuntime30OwnApprovedLexiconPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
 import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "../dist/language-pragmatics.js";
 
 test("runs the project-owned linguistic runtime and abstains without reviewed resources",async()=>{
@@ -581,3 +583,73 @@ test("specialist corpus pretraining rejects an already-aborted signal",()=>{
  );
 });
 
+
+test("loads only hash-verified exact-locale own lexicons with explicit review mode and provenance",async()=>{
+ const loaded=await loadRuntime30OwnApprovedLexiconPackages();
+ assert.equal(loaded.coverage.cataloguedLanguageCount,30);
+ assert.ok(loaded.coverage.loadedLanguageCount>=13);
+ assert.equal(loaded.coverage.aiInternalLanguageCount,13);
+ assert.equal(loaded.coverage.loadedLanguages.length+loaded.coverage.pendingLanguages.length+
+  loaded.coverage.unavailableLanguages.length,30);
+ for(const languageTag of ["ar","bn","fa","hi","id","nl","pl","ro","ru","ta","th","ur","vi"]){
+  assert.ok(loaded.entriesByLanguage.has(languageTag),languageTag+": expected internally reviewed package missing");
+ }
+ assert.equal(loaded.coverage.loadedEntryCount,[...loaded.entriesByLanguage.values()].reduce((sum,entries)=>sum+entries.length,0));
+ for(const [languageTag,entries] of loaded.entriesByLanguage){
+  assert.ok(entries.length>=16,languageTag);
+  assert.ok(entries.every(entry=>entry.languageTag===languageTag&&entry.variantTag===languageTag),
+   languageTag+": no sibling or base-locale leakage");
+  const provenance=loaded.coverage.perLanguage.find(item=>item.languageTag===languageTag);
+  assert.ok(provenance,languageTag);
+  assert.equal(provenance.status,"loaded");
+  assert.ok(["ai-internal","human-double"].includes(provenance.reviewMode));
+  assert.ok(provenance.resources.length>0);
+  assert.ok(provenance.resources.every(resource=>
+   /^[a-f0-9]{64}$/u.test(resource.sha256)&&resource.sha256===resource.actualSha256
+  ));
+ }
+ const thai=loaded.entriesByLanguage.get("th");
+ assert.ok(thai);
+ assert.equal(thai.length,48);
+ assert.equal(loaded.entriesByLanguage.has("th-TH"),false,
+  "a base-language lexicon must not be implicitly promoted to a regional variant");
+ const result=processLanguageDocument({
+  projectId:"runtime30-own-thai-lexicon",
+  documentId:"thai-approved-book",
+  revision:1,
+  fileName:"thai.txt",
+  bytes:new TextEncoder().encode("หนังสือ"),
+  languageTag:"th",
+  approvedLexiconEntries:thai
+ });
+ assert.notEqual(result.status,"rejected",JSON.stringify(result.error));
+ assert.equal(result.source.reconstructionExact,true);
+ assert.ok(result.segmentation.word.segments.some(piece=>piece.kind==="word"&&piece.text==="หนังสือ"),
+  "the verified Thai lexicon must produce an actual word boundary in the document runtime");
+});
+
+test("passes approved lexicon entries to the document runtime only for an exact matching locale",async()=>{
+ const received=[];
+ const supplied=[
+  {entryId:"thai-base",languageTag:"th",variantTag:"th"},
+  {entryId:"thai-regional",languageTag:"th",variantTag:"th-TH"},
+  {entryId:"spanish-base",languageTag:"es",variantTag:"es"}
+ ];
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  resources:{approvedLexiconEntries:supplied},
+  runtime:input=>{
+   received.push(input.approvedLexiconEntries);
+   return {
+    status:"complete",engineVersion:"exact-lexicon-routing-test",warnings:[],limitations:[],
+    morphologyProfiles:[],syntaxProfiles:[],grammaticalRelationProfiles:[],
+    semanticContextProfiles:[],semanticRelationProfiles:[],pragmaticsProfiles:[],interpretationProfiles:[]
+   };
+  }
+ });
+ for(const languageTag of ["th","th-TH","en"]){
+  await engine.analyze({text:"test",languageTag,requestedLayers:["morphology"]});
+ }
+ assert.deepEqual(received[0]?.map(entry=>entry.entryId),["thai-base"]);
+ assert.deepEqual(received[1]?.map(entry=>entry.entryId),["thai-regional"]);
+ assert.equal(received[2],undefined,"entries for unrelated locales must never reach the runtime");
+});

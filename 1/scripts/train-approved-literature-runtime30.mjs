@@ -28,6 +28,7 @@ import {
   RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
 } from "./runtime30-training-source-diversity.mjs";
 import { auditRuntime30AuthorizedRegistry, RUNTIME30_AUTHORIZED_REGISTRY_ID, RUNTIME30_AUTHORIZED_SOURCE_COUNT } from "./audit-runtime30-authorized-registry.mjs";
+import { loadRuntime30OwnApprovedLexiconPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
 import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression } from "./runtime30-statistical-adapter-selection.mjs";
 import {
@@ -48,6 +49,12 @@ const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-litera
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
+function specialistLexiconResourcesForExactLocale(lexiconPackages,languageTag){
+ const entries=lexiconPackages.entriesByLanguage.get(languageTag);
+ return Array.isArray(entries)&&entries.length>0
+  ?{specialist:{resources:{approvedLexiconEntries:entries}}}
+  :{};
+}
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 // RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
 const DEFAULT_MAX_CODE_POINTS=24000;
@@ -1242,6 +1249,19 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const ownerRegistry=JSON.parse(await readFile(OWNER_ALLOWLIST,"utf8"));
  const registryAudit=auditRuntime30AuthorizedRegistry(ownerRegistry);
  if(!registryAudit.valid)fail("Authorized source registry failed the canonical audit: "+registryAudit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
+ const ownLexiconPackages=await loadRuntime30OwnApprovedLexiconPackages();
+ const ownLexiconPackageCoverage=ownLexiconPackages.coverage;
+ dependencies.onProgress?.(Object.freeze({
+  event:"own-lexicon-package-coverage-loaded",
+  cataloguedLanguageCount:ownLexiconPackageCoverage.cataloguedLanguageCount,
+  loadedLanguageCount:ownLexiconPackageCoverage.loadedLanguageCount,
+  loadedLanguages:ownLexiconPackageCoverage.loadedLanguages,
+  loadedEntryCount:ownLexiconPackageCoverage.loadedEntryCount,
+  aiInternalLanguageCount:ownLexiconPackageCoverage.aiInternalLanguageCount,
+  humanDoubleLanguageCount:ownLexiconPackageCoverage.humanDoubleLanguageCount,
+  pendingLanguages:ownLexiconPackageCoverage.pendingLanguages,
+  unavailableLanguages:ownLexiconPackageCoverage.unavailableLanguages
+ }));
  let previousCheckpointBundle=null;
  let previousNeuralCheckpoint=null;
  let previousStatisticalProfile=null;
@@ -3114,7 +3134,8 @@ const neuralTrainingExamplesByLanguage=new Map();
   neuralCheckpoint,
   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
-  specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+  specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+   ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
  });
  for(const languageBase of EXPECTED_LANGUAGES){
   const source=independentHoldoutSourceByLanguage.get(languageBase);
@@ -3346,7 +3367,8 @@ const neuralTrainingExamplesByLanguage=new Map();
    neuralCheckpoint,
    ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
-   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+    ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,languageBase)
   });
   const engineRequest=createRuntime30EngineRequest({
    text:probeText.slice(0,1500),
@@ -3430,7 +3452,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    neuralCheckpoint,
    ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
    specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
-   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+    ...specialistLexiconResourcesForExactLocale(ownLexiconPackages,exactLocaleTag)
   });
   const specialistLayers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
   const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
@@ -3624,6 +3647,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   allEngineCheckpointsReused:!trainingExecuted,
   engineTrainingExecuted,
   trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
+   ownLexiconPackageCoverage,
   statisticalTrainingMode,
   statisticalNewSourceCount,
   neuralTrainingMode,
@@ -3854,6 +3878,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   engineTrainingExecuted:report.engineTrainingExecuted,
   neuralSelectedLearningRate:report.neuralSelectedLearningRate,
   trainingKind:report.trainingKind,
+   ownLexiconPackageCoverage:report.ownLexiconPackageCoverage,
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
   specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,

@@ -105,15 +105,33 @@ function resourcesForExactLocale(
   resources: RuntimeResourceOptions,
   languageTag: string
 ): RuntimeResourceOptions {
-  const { approvedSemanticContextEntries, ...otherResources } = resources;
-  if (approvedSemanticContextEntries === undefined) return resources;
-  const semanticEntries = selectApprovedLanguageSemanticContextEntriesForExactLocale(
+  const {
     approvedSemanticContextEntries,
-    languageTag
-  );
-  return semanticEntries === null
-    ? otherResources
-    : { ...otherResources, approvedSemanticContextEntries: semanticEntries };
+    approvedLexiconEntries,
+    ...otherResources
+  } = resources;
+  const resolved = resolveLanguageTag(languageTag);
+  const semanticEntries = approvedSemanticContextEntries === undefined
+    ? undefined
+    : selectApprovedLanguageSemanticContextEntriesForExactLocale(
+        approvedSemanticContextEntries,
+        languageTag
+      );
+  const lexiconEntries = approvedLexiconEntries === undefined || resolved.status !== "catalogued"
+    ? undefined
+    : approvedLexiconEntries.filter(entry =>
+        entry.languageTag === resolved.baseLanguage &&
+        entry.variantTag === resolved.canonicalTag
+      );
+  return {
+    ...otherResources,
+    ...(semanticEntries === undefined || semanticEntries === null
+      ? {}
+      : { approvedSemanticContextEntries: semanticEntries }),
+    ...(lexiconEntries === undefined || lexiconEntries.length === 0
+      ? {}
+      : { approvedLexiconEntries: lexiconEntries })
+  };
 }
 
 function statusForAnalysis(status: string): Runtime30Evidence["status"] {
