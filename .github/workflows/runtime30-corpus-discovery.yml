@@ -7,6 +7,7 @@ on:
       - "1/scripts/discover-common-voice-cc0-candidates.mjs"
       - "1/scripts/discover-common-voice-spontaneous-cc0-candidates.mjs"
       - "1/scripts/discover-arabic-collections-online.mjs"
+      - "1/scripts/discover-common-voice-regional-v26-candidates.mjs"
       - "1/tests/arabic-collections-online-discovery.test.mjs"
       - "1/src/language-catalog.ts"
       - ".github/workflows/runtime30-corpus-discovery.yml"
@@ -166,5 +167,58 @@ jobs:
         with:
           name: runtime30-aco-arabic-metadata-candidates-${{ github.run_id }}
           path: ${{ runner.temp }}/runtime30-aco-arabic-candidates.json
+          if-no-files-found: error
+          retention-days: 14
+
+  discover-regional-v26:
+    name: Common Voice regional Scripted Speech 26.0 metadata candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Install project dependencies
+        working-directory: 1
+        run: npm install --no-audit --no-fund
+      - name: Discover regional CC0 metadata only
+        working-directory: 1
+        env:
+          CANDIDATE_SUMMARY: ${{ runner.temp }}/runtime30-common-voice-regional-v26-summary.json
+        run: |
+          set -euo pipefail
+          node scripts/discover-common-voice-regional-v26-candidates.mjs > "$CANDIDATE_SUMMARY"
+          node --input-type=module - "$CANDIDATE_SUMMARY" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const report = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (report.status !== "metadata-discovery-only" ||
+              report.acquisitionStatus !== "not-acquired" ||
+              report.trainingStatus !== "not-trained" ||
+              report.downloadPerformed !== false ||
+              report.termsAccepted !== false ||
+              !Number.isSafeInteger(report.candidateCount) || report.candidateCount < 0) {
+            throw new Error("Regional Common Voice discovery must remain metadata-only and non-training.");
+          }
+          process.stdout.write(JSON.stringify({
+            release: report.release,
+            catalogueItemsRead: report.catalogueItemsRead,
+            candidates: report.candidateCount,
+            metadataAudited: report.metadataAuditedCount,
+            acquisitionStatus: report.acquisitionStatus,
+            trainingStatus: report.trainingStatus,
+            downloadPerformed: report.downloadPerformed
+          }, null, 2) + "\n");
+          NODE
+          cat "$CANDIDATE_SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload regional metadata discovery summary
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-common-voice-regional-v26-metadata-${{ github.run_id }}
+          path: ${{ runner.temp }}/runtime30-common-voice-regional-v26-summary.json
           if-no-files-found: error
           retention-days: 14

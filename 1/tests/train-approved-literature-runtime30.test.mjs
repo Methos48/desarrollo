@@ -12,7 +12,7 @@ import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30Statis
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
-import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds} from "../scripts/train-approved-literature-runtime30.mjs";
+import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds,buildRuntime30EngineSourcePartition} from "../scripts/train-approved-literature-runtime30.mjs";
 const SPECIALIST_DIAGNOSTIC_LAYER_NAMES=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 
 test("stable source IDs do not change with sampling budget but do change with source content or rights",()=>{
@@ -2467,4 +2467,42 @@ test("neural vocabulary novelty excludes exact checkpoint source versions",()=>{
  const unseen=selectRuntime30UnseenNeuralTrainingDocuments(documents,
   new Set(["old-source@same-version"]));
  assert.deepEqual(unseen.map(document=>document.sourceId),["new-source@v1"]);
+});
+
+test("statistical source rejection does not erase the same source from neural or specialist partitions",()=>{
+ const sourceRows=["statistical-only","neural-shared","specialist-shared"].map((sourceId,index)=>({
+  sourceId,languageBase:"en",locale:"en",sourceType:"cc0-repository-file",
+  sourceVersion:"immutable-"+sourceId,normalizedTextSha256:String(index+1).repeat(64),
+  workLicense:"CC0-1.0",jurisdiction:"worldwide"
+ }));
+ const versions=sourceRows.map(createRuntime30TrainingSourceVersionId);
+ const document=sourceId=>({sourceId,languageTag:"en",text:"authorized training fixture"});
+ const partition=buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:[document(versions[0])],
+  neuralDocuments:[document(versions[0]),document(versions[1])],
+  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
+  independentHoldoutSourceVersions:new Set()
+ });
+ assert.deepEqual(partition.statisticalSourceVersionIds,[versions[0]]);
+ assert.deepEqual(partition.neuralSourceVersionIds,[versions[0],versions[1]]);
+ assert.deepEqual(partition.specialistSourceVersionIds,[...versions].sort());
+ assert.equal(partition.trainingSourceRows.length,3);
+ assert.deepEqual(partition.sourceVersionIds,[...versions].sort());
+ assert.equal(partition.engineTrainingSourceSetsIdentical,false);
+ assert.equal(partition.engineTrainingSourceSetsIndependent,true);
+ assert.throws(()=>buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:[document(versions[0])],
+  neuralDocuments:[document(versions[0]),document(versions[1])],
+  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
+  independentHoldoutSourceVersions:new Set([versions[2]])
+ }),{code:"INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE"});
+ assert.throws(()=>buildRuntime30EngineSourcePartition({
+  sourceRows:sourceRows.slice(0,2),
+  statisticalDocuments:[document(versions[0])],
+  neuralDocuments:[document(versions[0]),document(versions[1])],
+  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
+  independentHoldoutSourceVersions:new Set()
+ }),{code:"RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH"});
 });

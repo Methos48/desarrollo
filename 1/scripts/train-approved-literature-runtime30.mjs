@@ -1274,8 +1274,11 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const bundleLedger=[...new Set(previousCheckpointBundle.sourceLedger.map(item=>item.sourceVersionId))].sort();
   const neuralLedger=[...previousNeuralCheckpoint.sourceIds].sort();
   const statisticalLedger=[...new Set(previousStatisticalProfile.languages.flatMap(language=>language.sources??[]))].sort();
-  if(JSON.stringify(bundleLedger)!==JSON.stringify(neuralLedger)||JSON.stringify(bundleLedger)!==JSON.stringify(statisticalLedger)){
-   fail("Private checkpoint bundle source ledgers disagree across statistical, neural and source registry snapshots.","CHECKPOINT_BUNDLE_LEDGER_MISMATCH");
+  const bundleLedgerSet=new Set(bundleLedger);
+  const unledgeredNeuralSources=neuralLedger.filter(sourceVersionId=>!bundleLedgerSet.has(sourceVersionId));
+  const unledgeredStatisticalSources=statisticalLedger.filter(sourceVersionId=>!bundleLedgerSet.has(sourceVersionId));
+  if(unledgeredNeuralSources.length>0||unledgeredStatisticalSources.length>0){
+   fail("Every engine-specific checkpoint source must be present in the private master source ledger.","CHECKPOINT_BUNDLE_LEDGER_MISMATCH");
   }
  }else if(options.resumeNeuralCheckpointPath){
   previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(await readFile(options.resumeNeuralCheckpointPath,"utf8"));
@@ -1306,6 +1309,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const accumulator=createCharacterNgramAccumulator();
  const sourceRows=[];
  const neuralTrainingDocuments=[];
+ const statisticalTrainingDocuments=[];
  const specialistTrainingDocuments=[];
  const variantSpecialistTrainingDocuments=[];
  const variantNeuralTrainingDocuments=[];
@@ -1388,6 +1392,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    for(const segmentText of split.trainingSegments){
     const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
     neuralTrainingDocuments.push(trainingDocument);
+    statisticalTrainingDocuments.push(trainingDocument);
     specialistTrainingDocuments.push(trainingDocument);
     if(exactVariantTag){
      variantSpecialistTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
@@ -1536,7 +1541,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    }
   }
   const newDocumentsByLanguage=new Map();
-  for(const document of specialistTrainingDocuments){
+  for(const document of statisticalTrainingDocuments){
    if(baselineStatisticalSourceVersions.has(document.sourceId))continue;
    const rows=newDocumentsByLanguage.get(document.languageTag)??[];
    rows.push(document);
@@ -1664,23 +1669,15 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    }));
   }
   if(statisticallyRejectedSourceVersions.size>0){
-   const retain=document=>!statisticallyRejectedSourceVersions.has(document.sourceId);
-   neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retain));
-   specialistTrainingDocuments.splice(0,specialistTrainingDocuments.length,...specialistTrainingDocuments.filter(retain));
-   neuralHoldoutDocuments.splice(0,neuralHoldoutDocuments.length,...neuralHoldoutDocuments.filter(retain));
-   variantSpecialistTrainingDocuments.splice(0,variantSpecialistTrainingDocuments.length,...variantSpecialistTrainingDocuments.filter(retain));
-   variantNeuralTrainingDocuments.splice(0,variantNeuralTrainingDocuments.length,...variantNeuralTrainingDocuments.filter(retain));
-   variantNeuralHoldoutDocuments.splice(0,variantNeuralHoldoutDocuments.length,...variantNeuralHoldoutDocuments.filter(retain));
+   statisticalTrainingDocuments.splice(
+    0,statisticalTrainingDocuments.length,
+    ...statisticalTrainingDocuments.filter(document=>!statisticallyRejectedSourceVersions.has(document.sourceId))
+   );
    for(const row of sourceRows){
     if(statisticallyRejectedSourceVersions.has(createRuntime30TrainingSourceVersionId(row))){
-     row.trainingCodePoints=0;
-     row.statisticalUpdateSelection="rejected-internal-holdout-regression-or-unavailable";
+     row.statisticalTrainingCodePoints=0;
+     row.statisticalUpdateSelection="rejected-statistical-internal-holdout-or-source-diversity";
     }
-   }
-   for(const [languageBase,entries] of holdoutSamples){
-    const retained=entries.filter(entry=>!statisticallyRejectedSourceVersions.has(entry.sourceId));
-    if(retained.length===0)holdoutSamples.delete(languageBase);
-    else holdoutSamples.set(languageBase,retained);
    }
   }
   dependencies.onProgress?.(Object.freeze({
@@ -1700,29 +1697,22 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    selections:Object.freeze(statisticalUpdateSelection)
   }));
  }
- const trainingSourceRows=sourceRows.filter(row=>row.trainingCodePoints>0);
+ const sourcePartition=buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:statisticalTrainingDocuments,
+  neuralDocuments:neuralTrainingDocuments,
+  specialistDocuments:specialistTrainingDocuments,
+  variantNeuralDocuments:variantNeuralTrainingDocuments,
+  variantSpecialistDocuments:variantSpecialistTrainingDocuments,
+  independentHoldoutSourceVersions
+ });
+ const trainingSourceRows=sourcePartition.trainingSourceRows;
  const trainingSourcesPerLanguage=countRuntime30TrainingSourcesPerLanguage(trainingSourceRows,EXPECTED_LANGUAGES);
  const trainingSourceDiversityCount=Object.values(trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0);
- const currentSourceVersionIds=new Set(trainingSourceRows.map(createRuntime30TrainingSourceVersionId));
- const expectedTrainingSourceVersions=currentSourceVersionIds;
- const statisticalTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
- const neuralTrainingSourceVersions=new Set(neuralTrainingDocuments.map(document=>document.sourceId));
- const specialistTrainingSourceVersions=new Set(specialistTrainingDocuments.map(document=>document.sourceId));
- const variantSpecialistTrainingSourceVersions=new Set(variantSpecialistTrainingDocuments.map(document=>document.sourceId));
- const variantNeuralTrainingSourceVersions=new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId));
- const heldoutTrainingLeaks=[...independentHoldoutSourceVersions].filter(sourceVersionId=>
-  statisticalTrainingSourceVersions.has(sourceVersionId)||
-  neuralTrainingSourceVersions.has(sourceVersionId)||
-  specialistTrainingSourceVersions.has(sourceVersionId)||
-  variantSpecialistTrainingSourceVersions.has(sourceVersionId)||
-  variantNeuralTrainingSourceVersions.has(sourceVersionId)
- );
- if(heldoutTrainingLeaks.length>0)fail("A complete-work holdout source leaked into one or more training engines.","INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE");
- const missingStatisticalSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!statisticalTrainingSourceVersions.has(sourceVersionId));
- const missingNeuralSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!neuralTrainingSourceVersions.has(sourceVersionId));
- const missingSpecialistSources=[...expectedTrainingSourceVersions].filter(sourceVersionId=>!specialistTrainingSourceVersions.has(sourceVersionId));
- if(missingStatisticalSources.length||missingNeuralSources.length||missingSpecialistSources.length)
-  fail("The statistical, neural and specialist engines do not share complete and identical training-source coverage.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+ const currentSourceVersionIds=new Set(sourcePartition.sourceVersionIds);
+ const statisticalTrainingSourceVersions=new Set(sourcePartition.statisticalSourceVersionIds);
+ const neuralTrainingSourceVersions=new Set(sourcePartition.neuralSourceVersionIds);
+ const specialistTrainingSourceVersions=new Set(sourcePartition.specialistSourceVersionIds);
  dependencies.onProgress?.(Object.freeze({
   event:"training-source-partition-validated",
   acquiredSourceCount:sourceRows.length,
@@ -1734,8 +1724,10 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   statisticalTrainingSourceCount:statisticalTrainingSourceVersions.size,
   neuralTrainingSourceCount:neuralTrainingSourceVersions.size,
   specialistTrainingSourceCount:specialistTrainingSourceVersions.size,
-  heldoutTrainingLeakCount:heldoutTrainingLeaks.length,
-  engineTrainingSourceSetsIdentical:true
+  heldoutTrainingLeakCount:sourcePartition.heldoutTrainingLeakCount,
+  engineTrainingSourceSetsIdentical:sourcePartition.engineTrainingSourceSetsIdentical,
+  engineTrainingSourceSetsIndependent:sourcePartition.engineTrainingSourceSetsIndependent,
+  statisticalRejectedSourcesRemainEligibleForOtherEngines:true
  }));
  const previousVersionIds=new Set([
   ...(previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"),
@@ -1888,7 +1880,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const bootstrapStatisticalBaselineRequired=baselineStatisticalProfile===null;
  const bootstrapStatisticalAccumulator=bootstrapStatisticalBaselineRequired?createCharacterNgramAccumulator():null;
  const bootstrapStatisticalCodePointsByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,0]));
- for(const document of specialistTrainingDocuments){
+ for(const document of statisticalTrainingDocuments){
   if(previousStatisticalSourceIds.has(document.sourceId))continue;
   const sourceId=document.sourceId.slice(0,document.sourceId.indexOf("@"));
   const source=allowedSources.get(sourceId);
@@ -1948,6 +1940,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(profile.languageCount!==30||profile.languages.length!==30||EXPECTED_LANGUAGES.some(language=>!profile.languages.some(item=>item.languageBase===language))){
   fail("Merged statistical checkpoint does not cover all 30 required languages.","STATISTICAL_TRAINING_COVERAGE_INCOMPLETE");
  }
+ statisticalTrainingDocuments.length=0;
  let statisticalBaselineEvaluationKind=baselineStatisticalProfile?"previous-compatible-checkpoint":null;
  if(bootstrapStatisticalAccumulator){
   if(bootstrapStatisticalAccumulator.totalRecords<1||
