@@ -82,7 +82,7 @@ test("Hindi scan rights require the exact Commons public-domain mark, author ide
   "3bb26fb4780ab64086628310fb942f961b81f41a",
   "808 pages"
  ].join(" ");
- const author="रामचंद्र शुक्ल (1884–1941) हिंदी साहित्य के इतिहासकार। हिंदी साहित्य का इतिहास — 1929।";
+ const author="रामचंद्र शुक्ल (1884–1941) हिंदी साहित्य के इतिहासकार। हिंदी साहित्य का इतिहास — १९२९।";
  const law="SECTION 22. TERM OF COPYRIGHT IN PUBLISHED LITERARY, DRAMATIC, MUSICAL AND ARTISTIC WORKS. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
  const proof=verifyRuntime30HindiRightsEvidence(source,rights,author,law);
  assert.equal(proof.jurisdiction,"India");
@@ -90,6 +90,7 @@ test("Hindi scan rights require the exact Commons public-domain mark, author ide
  assert.equal(proof.rightsBasis,"india-copyright-act-1957-section-22-life-plus-60");
  assert.throws(()=>verifyRuntime30HindiRightsEvidence({...source,authorDeathYear:1942},rights,author,law),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>verifyRuntime30HindiRightsEvidence(source,rights.replace("3bb26fb4780ab64086628310fb942f961b81f41a","0".repeat(40)),author,law),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30HindiRightsEvidence(source,rights,author.replace("१९२९","१९८९"),law),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30HindiRightsEvidence(source,rights,author,"Section 22 says copyright lasts indefinitely."),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 

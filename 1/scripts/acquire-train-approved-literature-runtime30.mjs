@@ -2318,9 +2318,10 @@ export function verifyRuntime30HindiRightsEvidence(source,rightsText,authorText,
   rights.includes(String(source.publicationYear))&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
   rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase());
  const markedPublicDomain=/public domain/iu.test(rights)&&/India/iu.test(rights);
+ const authorYearText=author.replace(/[०-९]/gu,digit=>String("०१२३४५६७८९".indexOf(digit)));
  const authorIdentity=author.includes(source.authorNative)&&
   new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(author)&&
-  author.includes("साहित्य")&&author.includes("इतिहास")&&author.includes(String(source.publicationYear));
+  author.includes("साहित्य")&&author.includes("इतिहास")&&authorYearText.includes(String(source.publicationYear));
  const lawMatches=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&/beginning of the calendar year next following the year in which the author dies/iu.test(law);
  const termStart=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+61:NaN;
