@@ -379,7 +379,7 @@ test("new Gutenberg works can supply independent holdouts without reusing prior 
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,193);
+ assert.equal(priorRegistry.length,194);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
@@ -1797,6 +1797,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
  assert.deepEqual(families.sort(),[
   "cc0-bengali-rabichaya-work",
   "cc0-repository-file",
+  "commons-hindi-public-domain-scan",
   "commons-public-domain-scan",
   "common-voice-sentence-collector",
   "macocu-parallel-sentence-tsv",
