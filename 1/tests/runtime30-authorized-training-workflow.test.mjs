@@ -59,6 +59,8 @@ test("automatic training is triggered by authorized manifests and selected engin
   assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
   assert.match(pushConfig, /1\/scripts\/train-approved-literature-runtime30\.mjs/u);
+  assert.match(pushConfig, /1\/scripts\/external-corpus-policy\.mjs/u);
+  assert.match(pushConfig, /1\/scripts\/audit-runtime30-authorized-registry\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/runtime30-statistical-adapter-selection\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/runtime30-neural-adapter-selection\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/runtime30-private-checkpoint-store\.mjs/u);
