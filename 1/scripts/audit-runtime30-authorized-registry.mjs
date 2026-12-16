@@ -31,18 +31,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-260" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-261" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 260 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-260" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 261 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-261" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "baf3935485633cda4aac33fd12ace10ef662c35b" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 260 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 261 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 260 ||
-      AUTHORIZED_SOURCE_IDS.size !== 260 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 261 ||
+      AUTHORIZED_SOURCE_IDS.size !== 261 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -218,6 +218,27 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (!SHA1.test(source.expectedFileSha1 ?? "") || !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 4653472) {
         errors.push(label + " has invalid Urdu PDF integrity pins.");
       }
+    } else if (source?.sourceType === "commons-thai-public-domain-scan") {
+      if (source.languageBase !== "th" || source.languageName !== "Thai" || source.iso6393 !== "tha" || source.locale !== "th" ||
+          source.title !== "กฎหมายระหว่างประเทศแผนกคดีบุคคล" || source.titleEnglish !== "Private International Law" ||
+          source.author !== "Luang Sitsayamkan (Sit Huntrakun)" || source.authorNative !== "สิทธิสยามการ (สิทธิ ฮุนตระกูล), หลวง" ||
+          source.authorBirthYear !== 1901 || source.authorDeathYear !== 1963 || source.authorBirthDate !== "1901-10-11" || source.authorDeathDate !== "1963-01-11" ||
+          source.publicationYear !== 1936 || source.publicationPlace !== "Bangkok, Thailand" || source.publisher !== "Thammasat University" || source.printer !== "Akson Nit Printing House" ||
+          source.publicDomainFrom !== "2014-01-01" || source.workLicense !== "Public domain in Thailand" || source.rightsJurisdiction !== "Thailand" || source.publicDomainVerified !== true ||
+          source.publicDomainProofBasis !== "Thailand Copyright Act B.E. 2537 (1994), as currently consolidated by the Department of Intellectual Property with amendments through the Copyright Act (No.5) B.E. 2565 (2022), Sections 19 and 25: an authored literary work is protected for the life of its author and fifty years after the author's death; when the term expires during a year before the final calendar day, protection continues through the last day of that year. Luang Sitsayamkan (Sit Huntrakun) died on 11 January 1963. The fifty-year term reached its anniversary on 11 January 2013 and Section 25 extends protection through 31 December 2013; the work has been public domain in Thailand since 1 January 2014. Wikimedia Commons identifies this original Thai-language Bangkok edition, its author and life dates, 193-page PDF and 1936 publication date, and explicitly marks the work public domain in Thailand under Section 19. The current consolidated English translation is expressly informational and unofficial; the Thai text promulgated in the Government Gazette remains authoritative." || source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/f/ff/%E0%B8%84%E0%B8%94%E0%B8%B5%E0%B8%9A%E0%B8%B8%E0%B8%84_-_%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4_%E0%B8%AE%E0%B8%B8%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B8%B9%E0%B8%A5_-_%E0%B9%92%E0%B9%94%E0%B7%97%E0%B9%99.pdf" ||
+          source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File%3A%E0%B8%84%E0%B8%94%E0%B8%B5%E0%B8%9A%E0%B8%B8%E0%B8%84_-_%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4_%E0%B8%AE%E0%B8%B8%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B8%B9%E0%B8%A5_-_%E0%B9%92%E0%B7%97%E0%B9%99.pdf" || source.authorProofUrl !== "https://www.wikidata.org/wiki/Q94120881" ||
+          source.lawProofUrl !== "https://www.ipthailand.go.th/wp-content/uploads/2025/05/COPYRIGHT-ACT-B.E.-2537-1994.pdf" ||
+          source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== 193 || source.maxBytes !== 12582912 ||
+          source.ocrLanguage !== "tha" || source.ocrDpi !== 150 || source.pdfPageRange?.from !== 1 || source.pdfPageRange?.to !== 193 ||
+          source.sourceVariety !== "Historical Thai legal and academic prose from a Bangkok edition printed in 1936; preserve original Thai legal terminology, spelling and typographic forms rather than normalizing the text into contemporary Thai." || source.sourceScope !== "Original 193-page Commons PDF of กฎหมายระหว่างประเทศแผนกคดีบุคคล (Private International Law), published in Bangkok in 1936 by Thammasat University and printed by Akson Nit Printing House. The PDF is checked by header and exact 193-page count and receives a computed SHA-256 at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. OCR all 193 pages using Tesseract Thai; OCR remains machine-generated, unreviewed and transient. No Wikisource transcription or hosted page text is acquired or trained. The current consolidated Department of Intellectual Property English Copyright Act translation is unofficial and informational; the Thai Act published in the Government Gazette remains authoritative.") {
+        errors.push(label + " Thai scan lacks its exact Commons/Wikidata/Thai Sections 19 and 25 evidence, dates, page range or OCR constraints.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","sourceScope","sourceVariety"]) {
+        if (!present(source[key])) errors.push(label + " missing Thai scan provenance field " + key + ".");
+      }
+      if (source.expectedFileSha1 !== null || source.expectedFileBytes !== null || !Number.isSafeInteger(source.maxBytes) || source.maxBytes !== 12582912) {
+        errors.push(label + " has invalid Thai Commons PDF download/integrity constraints.");
+      }
     } else if (source?.sourceType === "commons-tamil-public-domain-scan") {
       if (source.languageBase !== "ta" || source.languageName !== "Tamil" || source.iso6393 !== "tam" || source.locale !== "ta" ||
           source.title !== "பஞ்சதந்திரம்" || source.author !== "Thandavaraya Mudaliar" || source.authorNative !== "தாண்டவராய முதலியார்" ||
@@ -315,7 +336,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 260-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 261-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

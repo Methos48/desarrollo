@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           missing=0
           command -v pdfinfo >/dev/null 2>&1 || missing=1
+          command -v pdftotext >/dev/null 2>&1 || missing=1
           command -v pdftoppm >/dev/null 2>&1 || missing=1
           command -v tesseract >/dev/null 2>&1 || missing=1
           command -v rsync >/dev/null 2>&1 || missing=1
@@ -107,12 +108,14 @@ jobs:
             tesseract --list-langs 2>/dev/null | grep -Fxq vie || missing=1
             tesseract --list-langs 2>/dev/null | grep -Fxq tam || missing=1
             tesseract --list-langs 2>/dev/null | grep -Fxq ara || missing=1
+            tesseract --list-langs 2>/dev/null | grep -Fxq tha || missing=1
           fi
           if [ "$missing" -eq 1 ]; then
             sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25
-            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin tesseract-ocr-urd tesseract-ocr-vie tesseract-ocr-tam tesseract-ocr-ara rsync
+            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin tesseract-ocr-urd tesseract-ocr-vie tesseract-ocr-tam tesseract-ocr-ara tesseract-ocr-tha rsync
           fi
           pdfinfo -v
+          pdftotext -v
           pdftoppm -v
           tesseract --list-langs | grep -Fx ind
           tesseract --list-langs | grep -Fx hin
@@ -120,11 +123,12 @@ jobs:
           tesseract --list-langs | grep -Fx vie
           tesseract --list-langs | grep -Fx tam
           tesseract --list-langs | grep -Fx ara
+          tesseract --list-langs | grep -Fx tha
           rsync --version | head -n 1
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1
         run: node --test tests/runtime30-private-training-cycle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs
-      # v3 may contain earlier 142-, 147-, 148- or 152-source checkpoint bundles. The current 205-source manifest excludes the historically ingested but unverified LibriVox Indonesian metadata source; its removal invalidates old source ledgers and forces a complete rebuild. Only exact unchanged source versions from the remaining CC0/public-domain allowlist may be reused; newly approved or changed source versions are trained, and the nine-layer specialist corpus is rebuilt when the source set expands. Never reintroduce LibriVox before item-level public-domain mapping, content privacy review and by-work holdout separation pass. v2 may contain 12 out-of-scope source IDs and must not be reused.
+      # v3 may contain earlier 142-, 147-, 148- or 152-source checkpoint bundles. The current 261-source manifest excludes the historically ingested but unverified LibriVox Indonesian metadata source; its removal invalidates old source ledgers and forces a complete rebuild. Only exact unchanged source versions from the remaining CC0/public-domain allowlist may be reused; newly approved or changed source versions are trained, and the nine-layer specialist corpus is rebuilt when the source set expands. Never reintroduce LibriVox before item-level public-domain mapping, content privacy review and by-work holdout separation pass. v2 may contain 12 out-of-scope source IDs and must not be reused.
       - name: Restore the latest encrypted checkpoint cache (fallback when private storage is unavailable)
         timeout-minutes: 3
         continue-on-error: true

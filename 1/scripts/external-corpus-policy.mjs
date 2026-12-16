@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 260-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 261-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -588,6 +588,39 @@ const ARABIC_SCANS = new Map([
   publicDomainProofBasis:"Lebanon Law No. 75 of 3 April 1999, Article 49: the economic rights term is the life of the author plus fifty years, computed from the end of the year in which death occurred. Yuḥannā Abkāriyūs died in 1889; the term ended on 31 December 1939 and the work has been in the public domain in Lebanon since 1940-01-01. The Wikimedia Commons record identifies the Arabic-language 1885 Beirut edition, the author and life dates, a 728-page PDF, public-domain status, the Public Domain Mark 1.0, and states the scan is free of known copyright restrictions. Wikidata corroborates the author's dates, Arabic language and this notable work.",
  })]
 ]);
+const THAI_SCANS = new Map([
+ ["commons-th-private-international-law-1936",Object.freeze({
+  title:"กฎหมายระหว่างประเทศแผนกคดีบุคคล",
+  titleEnglish:"Private International Law",
+  author:"Luang Sitsayamkan (Sit Huntrakun)",
+  authorNative:"สิทธิสยามการ (สิทธิ ฮุนตระกูล), หลวง",
+  authorBirthYear:1901,
+  authorDeathYear:1963,
+  authorBirthDate:"1901-10-11",
+  authorDeathDate:"1963-01-11",
+  publicationYear:1936,
+  publicationPlace:"Bangkok, Thailand",
+  publisher:"Thammasat University",
+  printer:"Akson Nit Printing House",
+  publicDomainFrom:"2014-01-01",
+  workLicense:"Public domain in Thailand",
+  rightsJurisdiction:"Thailand",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/f/ff/%E0%B8%84%E0%B8%94%E0%B8%B5%E0%B8%9A%E0%B8%B8%E0%B8%84_-_%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4_%E0%B8%AE%E0%B8%B8%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B8%B9%E0%B8%A5_-_%E0%B9%92%E0%B9%94%E0%B7%97%E0%B9%99.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File%3A%E0%B8%84%E0%B8%94%E0%B8%B5%E0%B8%9A%E0%B8%B8%E0%B8%84_-_%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4_%E0%B8%AE%E0%B8%B8%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B8%B9%E0%B8%A5_-_%E0%B9%92%E0%B7%97%E0%B9%99.pdf",
+  authorProofUrl:"https://www.wikidata.org/wiki/Q94120881",
+  lawProofUrl:"https://www.ipthailand.go.th/wp-content/uploads/2025/05/COPYRIGHT-ACT-B.E.-2537-1994.pdf",
+  expectedFileSha1:null,
+  expectedFileBytes:null,
+  expectedPageCount:193,
+  maxBytes:12582912,
+  pdfPageRange:{"from":1,"to":193},
+  ocrLanguage:"tha",
+  ocrDpi:150,
+  sourceVariety:"Historical Thai legal and academic prose from a Bangkok edition printed in 1936; preserve original Thai legal terminology, spelling and typographic forms rather than normalizing the text into contemporary Thai.",
+  sourceScope:"Original 193-page Commons PDF of กฎหมายระหว่างประเทศแผนกคดีบุคคล (Private International Law), published in Bangkok in 1936 by Thammasat University and printed by Akson Nit Printing House. The PDF is checked by header and exact 193-page count and receives a computed SHA-256 at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. OCR all 193 pages using Tesseract Thai; OCR remains machine-generated, unreviewed and transient. No Wikisource transcription or hosted page text is acquired or trained. The current consolidated Department of Intellectual Property English Copyright Act translation is unofficial and informational; the Thai Act published in the Government Gazette remains authoritative.",
+  publicDomainProofBasis:"Thailand Copyright Act B.E. 2537 (1994), as currently consolidated by the Department of Intellectual Property with amendments through the Copyright Act (No.5) B.E. 2565 (2022), Sections 19 and 25: an authored literary work is protected for the life of its author and fifty years after the author's death; when the term expires during a year before the final calendar day, protection continues through the last day of that year. Luang Sitsayamkan (Sit Huntrakun) died on 11 January 1963. The fifty-year term reached its anniversary on 11 January 2013 and Section 25 extends protection through 31 December 2013; the work has been public domain in Thailand since 1 January 2014. Wikimedia Commons identifies this original Thai-language Bangkok edition, its author and life dates, 193-page PDF and 1936 publication date, and explicitly marks the work public domain in Thailand under Section 19. The current consolidated English translation is expressly informational and unofficial; the Thai text promulgated in the Government Gazette remains authoritative.",
+ })]
+]);
 const TAMIL_SCANS = new Map([
  ["commons-ta-panchathanthiram-1898",Object.freeze({
   title:"பஞ்சதந்திரம்",
@@ -673,7 +706,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 260-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 261-item CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -683,7 +716,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 260 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 261 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;
@@ -940,6 +973,22 @@ export function assertApprovedTestValidationSource(source) {
         source.expectedFileSha1 !== approved.expectedFileSha1 || source.expectedFileBytes !== approved.expectedFileBytes ||
         source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from the exact Commons file, India Section 22 evidence, author, pages, OCR model or integrity pins.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-thai-public-domain-scan") {
+    const approved = THAI_SCANS.get(id);
+    if (!approved || source.languageBase !== "th" || source.languageName !== "Thai" || source.iso6393 !== "tha" || source.locale !== "th" ||
+        source.title !== approved.title || source.titleEnglish !== approved.titleEnglish || source.author !== approved.author || source.authorNative !== approved.authorNative ||
+        source.authorBirthYear !== approved.authorBirthYear || source.authorDeathYear !== approved.authorDeathYear || source.authorBirthDate !== approved.authorBirthDate || source.authorDeathDate !== approved.authorDeathDate ||
+        source.publicationYear !== approved.publicationYear || source.publicationPlace !== approved.publicationPlace || source.publisher !== approved.publisher || source.printer !== approved.printer ||
+        source.publicDomainFrom !== approved.publicDomainFrom || source.workLicense !== approved.workLicense || source.rightsJurisdiction !== approved.rightsJurisdiction ||
+        source.publicDomainVerified !== true || source.publicDomainProofBasis !== approved.publicDomainProofBasis || source.sourceUrl !== approved.sourceUrl ||
+        source.rightsProofUrl !== approved.rightsProofUrl || source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
+        source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== approved.expectedPageCount || source.maxBytes !== approved.maxBytes ||
+        source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to || source.ocrLanguage !== approved.ocrLanguage || source.ocrDpi !== approved.ocrDpi ||
+        source.sourceVariety !== approved.sourceVariety || source.sourceScope !== approved.sourceScope) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Thai scan differs from the exact Commons edition, author dates, Thailand Sections 19/25 term, source provenance, page range or OCR constraints.");
     }
     return true;
   }

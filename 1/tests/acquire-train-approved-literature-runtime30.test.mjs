@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
@@ -111,15 +111,16 @@ test("quarantines Hindi, Urdu and Vietnamese Commons scan OCR failures without a
   {sourceId:"vietnamese-scan-slow",languageBase:"vi",sourceType:"commons-vietnamese-public-domain-scan"},
   {sourceId:"tamil-scan-slow",languageBase:"ta",sourceType:"commons-tamil-public-domain-scan"},
   {sourceId:"arabic-scan-slow",languageBase:"ar",sourceType:"commons-arabic-public-domain-scan"},
+  {sourceId:"thai-scan-slow",languageBase:"th",sourceType:"commons-thai-public-domain-scan"},
   {sourceId:"en-text",languageBase:"en",sourceType:"cc0-repository-file"},
   {sourceId:"hindi-cv",languageBase:"hi",sourceType:"common-voice-sentence-collector"}
  ];
  const result=await mapSourcesWithConcurrency(sources,3,async source=>{
-  if(source.sourceId==="hindi-scan-slow"||source.sourceId==="urdu-scan-slow"||source.sourceId==="vietnamese-scan-slow"||source.sourceId==="tamil-scan-slow"||source.sourceId==="arabic-scan-slow")throw Object.assign(new Error("Tesseract OCR timeout"),{code:"SOURCE_OCR_TIMEOUT"});
+  if(source.sourceId==="hindi-scan-slow"||source.sourceId==="urdu-scan-slow"||source.sourceId==="vietnamese-scan-slow"||source.sourceId==="tamil-scan-slow"||source.sourceId==="arabic-scan-slow"||source.sourceId==="thai-scan-slow")throw Object.assign(new Error("Tesseract OCR timeout"),{code:"SOURCE_OCR_TIMEOUT"});
   return source.sourceId;
  },undefined,{maxSourceRetries:0,retryDelayMs:0});
- assert.deepEqual(result.results,[undefined,undefined,undefined,undefined,undefined,"en-text","hindi-cv"]);
- assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"urdu-scan-slow",languageBase:"ur",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"vietnamese-scan-slow",languageBase:"vi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"tamil-scan-slow",languageBase:"ta",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"arabic-scan-slow",languageBase:"ar",errorCode:"SOURCE_OCR_TIMEOUT"}]);
+ assert.deepEqual(result.results,[undefined,undefined,undefined,undefined,undefined,undefined,"en-text","hindi-cv"]);
+ assert.deepEqual(result.failures,[{sourceId:"hindi-scan-slow",languageBase:"hi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"urdu-scan-slow",languageBase:"ur",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"vietnamese-scan-slow",languageBase:"vi",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"tamil-scan-slow",languageBase:"ta",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"arabic-scan-slow",languageBase:"ar",errorCode:"SOURCE_OCR_TIMEOUT"},{sourceId:"thai-scan-slow",languageBase:"th",errorCode:"SOURCE_OCR_TIMEOUT"}]);
 });
 
 test("Vietnamese scan rights require the exact Commons identity, author death evidence and Article 27 life-plus-50 term",()=>{
@@ -203,6 +204,37 @@ test("Arabic PDF validation enforces the PDF header and the pinned 25 MiB downlo
  invalid.set(new TextEncoder().encode("NOTPDF"));
  assert.throws(()=>verifyRuntime30ArabicPdfHeader(source,invalid),{code:"SOURCE_SCAN_INVALID"});
 });
+test("Thai scan rights require exact Commons metadata, author dates and current Sections 19/25",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights="File:คดีบุค - สิทธิ ฮุนตระกูล - ๒๔๗๙.pdf English: Private International Law ไทย: กฎหมายระหว่างประเทศแผนกคดีบุคคล Author Luang Sitsayamkan (Sit Huntrakun) (1901–1963) 11 October 1901 11 January 1963 สิทธิสยามการ (สิทธิ ฮุนตระกูล), หลวง Publisher Thammasat University Printer Akson Nit Printing House Language Thai Publication date 1936 Place of publication Bangkok 9.61 MB 193 pages. The copyright over this work has expired because the work was created in Thailand by a Thai author who has died for more than 50 years, according to section 19 of Thailand's Copyright Act, 2537 BE (1994 CE). Public domain in Thailand.";
+ const author="Luang Sitsayamkan (Sit Huntrakun), Thai nobleman. Date of birth: 11 October 1901. Date of death: 11 January 1963.";
+ const law="COPYRIGHT ACT B.E. 2537 (1994). AMENDED BY THE COPYRIGHT ACT (NO.2) B.E. 2558 (2015), THE COPYRIGHT ACT (NO.3) B.E. 2558 (2015), THE COPYRIGHT ACT (NO.4) B.E. 2561 (2018), AND THE COPYRIGHT ACT (NO.5) B.E. 2565 (2022). SECTION 19. Subject to section 21 and section 22, copyright by virtue of this Act endures for the life of the author and fifty years after the death of the author. SECTION 25. When the term of copyright protection expires during a year and the expiry date is not the last calendar day of the year or the exact date of expiration is not known, copyright endures until the last day of that calendar year. This is an unofficial translation with no legal force; refer to the official Act in Thai as published in the Government Gazette.";
+ const proof=verifyRuntime30ThaiRightsEvidence(source,rights,author,law,{currentYear:2026});
+ assert.equal(proof.jurisdiction,"Thailand");
+ assert.equal(proof.authorDeathDate,"1963-01-11");
+ assert.equal(proof.termExpiryDate,"2013-12-31");
+ assert.equal(proof.publicDomainFrom,"2014-01-01");
+ assert.equal(proof.rightsBasis,"thailand-copyright-act-2537-sections-19-and-25-life-plus-50");
+ assert.throws(()=>verifyRuntime30ThaiRightsEvidence({...source,authorDeathYear:1964},rights,author,law,{currentYear:2026}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights.replace("193 pages","192 pages"),author,law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights,author,law.replace("SECTION 19","SECTION 18"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights,author,law.replace("SECTION 25","SECTION 24"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights,author,law.replace("fifty years","seventy years"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+});
+test("Thai PDF validation enforces the PDF header and 12 MiB size ceiling",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
+ assert.ok(source);
+ const bytes=new Uint8Array(1024);
+ bytes.set(new TextEncoder().encode("%PDF-1.4"));
+ assert.equal(verifyRuntime30ThaiPdfHeader(source,bytes),true);
+ assert.throws(()=>verifyRuntime30ThaiPdfHeader({...source,maxBytes:512},bytes),{code:"SOURCE_SCAN_INVALID"});
+ const invalid=new Uint8Array(1024);
+ invalid.set(new TextEncoder().encode("NOTPDF"));
+ assert.throws(()=>verifyRuntime30ThaiPdfHeader(source,invalid),{code:"SOURCE_SCAN_INVALID"});
+});
+
 test("hyparquet receives a standalone ArrayBuffer containing only the requested Uint8Array view",()=>{
  const backing=new Uint8Array([99,1,2,3,88]),view=backing.subarray(1,4);
  const result=createRuntime30ParquetArrayBuffer(view);
@@ -2300,6 +2332,17 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(arabic.expectedPageCount,728);
  assert.deepEqual(arabic.pdfPageRange,{from:31,to:191});
  assert.equal(arabic.ocrLanguage,"ara");
+ assert.equal(registry.sources.filter(source=>source.languageBase==="th").length,5);
+ const thai=registry.sources.find(source=>source.sourceId==="commons-th-private-international-law-1936");
+ assert.ok(thai);
+ assert.equal(assertApprovedTestValidationSource(thai),true);
+ assert.equal(thai.workLicense,"Public domain in Thailand");
+ assert.equal(thai.publicDomainFrom,"2014-01-01");
+ assert.equal(thai.expectedFileSha1,null);
+ assert.equal(thai.expectedFileBytes,null);
+ assert.equal(thai.expectedPageCount,193);
+ assert.deepEqual(thai.pdfPageRange,{from:1,to:193});
+ assert.equal(thai.ocrLanguage,"tha");
  const tamil=registry.sources.find(source=>source.sourceId==="commons-ta-panchathanthiram-1898");
  assert.ok(tamil);
  assert.equal(assertApprovedTestValidationSource(tamil),true);
@@ -2308,7 +2351,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":51,"commons-public-domain-scan":3,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":1,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":1,"commons-thai-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,51);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,3);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
