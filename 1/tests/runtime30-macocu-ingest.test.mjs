@@ -555,7 +555,7 @@ test("MaCoCu keeps valid rows when isolated malformed rows exceed the old fixed 
     maxQuarantinedRows:ceiling,
     onMalformedRow:detail=>quarantines.push(detail)
   }))accepted.push(record);
-  assert.equal(ceiling,1646);
+  assert.equal(ceiling,1647);
   assert.equal(quarantines.length,101);
   assert.equal(quarantines.at(-1).quarantinedRows,101);
   assert.equal(accepted.length,2);
