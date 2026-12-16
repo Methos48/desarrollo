@@ -54,10 +54,16 @@ test("pins the audited exact-locale allowlist coverage so base-language fallback
     "ur", "vi", "zh-CN", "zh-Hans", "zh-Hant", "nb-NO", "nn-NO"
   ].sort();
   assert.deepEqual(covered, expectedCovered);
-  assert.equal(report.exactSourceCoveredTags, 47);
-  assert.equal(report.exactSourceMissingTags, 50);
-  assert.equal(report.variantsWithExactAuthorizedSources, 18);
-  assert.equal(report.variantsMissingExactAuthorizedSources, 49);
+  assert.equal(report.exactSourceCoveredTags, 48);
+  assert.equal(report.exactSourceMissingTags, 49);
+  assert.equal(report.variantsWithExactAuthorizedSources, 19);
+  assert.equal(report.variantsMissingExactAuthorizedSources, 48);
+  const bokmal = report.units.find(unit => unit.languageTag === "nb-NO");
+  assert.equal(bokmal?.exactSourceCount, 2,
+    "Common Voice nb-NO plus the explicitly Bokmål-marked Sult work must map to nb-NO");
+  assert.ok(bokmal?.sourceIds.includes("project-gutenberg-no-sult-30027"));
+  assert.equal(report.units.find(unit => unit.languageTag === "nn-NO")?.exactSourceCount, 1,
+    "Nynorsk remains separate; Bokmål must never be merged into nn-NO");
   for (const unit of report.units) {
     assert.equal(
       unit.acquisitionStatus === "exact-locale-source-allowlisted",
