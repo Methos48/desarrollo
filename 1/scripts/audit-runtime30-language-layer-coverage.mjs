@@ -15,9 +15,10 @@ import {RUNTIME30_BASE_LANGUAGES} from "./audit-runtime30-authorized-registry.mj
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const BASE_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","packages");
 const SEMANTIC_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","semantic-context","packages");
+const PRAGMATICS_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","pragmatics","packages");
 const DRAFT_ROOT=path.join(AREA,"data","own-language-packs","drafts");
 const SPECIALIST_GAP_FAMILIES=Object.freeze(["morphology","syntax","semantic-relations","pragmatics"]);
-const PACKAGE_KINDS=Object.freeze(["base-language","semantic-context"]);
+const PACKAGE_KINDS=Object.freeze(["base-language","semantic-context","pragmatics"]);
 
 function fail(message,code="RUNTIME30_LANGUAGE_LAYER_AUDIT_INVALID"){
   const error=new Error(message);error.code=code;throw error;
@@ -51,7 +52,8 @@ function resourceSummary(resource,packageKind){
   return Object.freeze({
     packageKind,
     resourceId:typeof resource.resourceId==="string"?resource.resourceId:"unknown",
-    family:normalizedFamily(resource.family),
+    family:packageKind==="pragmatics"?"pragmatics":normalizedFamily(resource.family),
+    scope:packageKind==="pragmatics"?"speech-act-only":null,
     relativePath:typeof resource.relativePath==="string"?resource.relativePath:null,
     reviewStatus:typeof review.status==="string"?review.status:"missing",
     reviewMode:typeof review.mode==="string"?review.mode:"unspecified",
@@ -67,19 +69,21 @@ export function createRuntime30LanguageLayerCoverage({
   languages=RUNTIME30_BASE_LANGUAGES,
   basePackages=[],
   semanticContextPackages=[],
+  pragmaticsPackages=[],
   draftRows=[],
   draftFilesScanned=0,
   draftParseErrorCount=0
 }={}){
   if(!Array.isArray(languages)||languages.length===0||new Set(languages).size!==languages.length||
      languages.some(language=>typeof language!=="string"||!language.trim())||
-     !Array.isArray(basePackages)||!Array.isArray(semanticContextPackages)||!Array.isArray(draftRows)||
+     !Array.isArray(basePackages)||!Array.isArray(semanticContextPackages)||!Array.isArray(pragmaticsPackages)||!Array.isArray(draftRows)||
      !Number.isSafeInteger(draftFilesScanned)||draftFilesScanned<0||
      !Number.isSafeInteger(draftParseErrorCount)||draftParseErrorCount<0){
     fail("Language-layer audit inputs are malformed.");
   }
   const baseMap=new Map();
   const semanticMap=new Map();
+  const pragmaticsMap=new Map();
   for(const item of basePackages){
     if(!isRecord(item)||!isRecord(item.manifest)||typeof item.manifest.baseLanguage!=="string"||!Array.isArray(item.resources)){
       fail("Base language package audit input is malformed.");
@@ -94,6 +98,13 @@ export function createRuntime30LanguageLayerCoverage({
     if(semanticMap.has(item.manifest.baseLanguage))fail("Duplicate semantic-context package: "+item.manifest.baseLanguage);
     semanticMap.set(item.manifest.baseLanguage,item);
   }
+  for(const item of pragmaticsPackages){
+    if(!isRecord(item)||!isRecord(item.manifest)||typeof item.manifest.baseLanguage!=="string"||!Array.isArray(item.resources)){
+      fail("Pragmatics package audit input is malformed.");
+    }
+    if(pragmaticsMap.has(item.manifest.baseLanguage))fail("Duplicate pragmatics package: "+item.manifest.baseLanguage);
+    pragmaticsMap.set(item.manifest.baseLanguage,item);
+  }
   const draftByLanguage=new Map(languages.map(language=>[language,[]]));
   for(const row of draftRows){
     if(!isRecord(row))fail("Draft candidate row is malformed.");
@@ -104,9 +115,11 @@ export function createRuntime30LanguageLayerCoverage({
   const perLanguage=languages.map(language=>{
     const base=baseMap.get(language)??null;
     const semantic=semanticMap.get(language)??null;
+    const pragmatics=pragmaticsMap.get(language)??null;
     const resources=[
       ...(base?.resources??[]).map(item=>resourceSummary(item,"base-language")),
-      ...(semantic?.resources??[]).map(item=>resourceSummary(item,"semantic-context"))
+      ...(semantic?.resources??[]).map(item=>resourceSummary(item,"semantic-context")),
+      ...(pragmatics?.resources??[]).map(item=>resourceSummary(item,"pragmatics"))
     ];
     const families=[...new Set(resources.map(item=>item.family))].sort();
     for(const family of families){
@@ -143,6 +156,7 @@ export function createRuntime30LanguageLayerCoverage({
       languageBase:language,
       basePackagePresent:base!==null,
       semanticContextPackagePresent:semantic!==null,
+      pragmaticsPackagePresent:pragmatics!==null,
       registeredResourceCount:resources.length,
       registeredFamilies:Object.freeze(families),
       familyEvidence:Object.freeze(familyEvidence),
@@ -169,9 +183,10 @@ export function createRuntime30LanguageLayerCoverage({
   const countDraftFamily=family=>allDraftRows.filter(row=>normalizedFamily(row.family)===family).length;
   const missingBaseLanguages=perLanguage.filter(row=>!row.basePackagePresent).map(row=>row.languageBase);
   const missingSemanticContextLanguages=perLanguage.filter(row=>!row.semanticContextPackagePresent).map(row=>row.languageBase);
+  const missingPragmaticsLanguages=perLanguage.filter(row=>!row.pragmaticsPackagePresent).map(row=>row.languageBase);
   const assetIntegrityFailureCount=allResources.filter(item=>item.integrityStatus!=="verified").length;
   const semanticContextSinglePhenomenonLanguages=perLanguage.filter(row=>row.semanticContextScope==="single-open-polysemy-pattern-only").map(row=>row.languageBase);
-  const integrityStatus=missingBaseLanguages.length===0&&missingSemanticContextLanguages.length===0&&assetIntegrityFailureCount===0&&draftParseErrorCount===0
+  const integrityStatus=missingBaseLanguages.length===0&&missingSemanticContextLanguages.length===0&&missingPragmaticsLanguages.length===0&&assetIntegrityFailureCount===0&&draftParseErrorCount===0
     ?"valid":"invalid";
   const specialistResourceCoverage=Object.fromEntries(SPECIALIST_GAP_FAMILIES.map(family=>[
     family,perLanguage.filter(row=>row.resources.some(resource=>
@@ -192,7 +207,7 @@ export function createRuntime30LanguageLayerCoverage({
     specialistResourceCoverage[family]===languages.length
   );
   const report={
-    schema:"runtime30-registered-language-layer-coverage/1.1.0",
+    schema:"runtime30-registered-language-layer-coverage/1.2.0",
     status:integrityStatus!=="valid"?"invalid":specialistResourceCoverageComplete?"complete":"incomplete",
     integrityStatus,
     specialistResourceCoverage,
@@ -203,6 +218,7 @@ export function createRuntime30LanguageLayerCoverage({
     languageCount:languages.length,
     basePackageCount:perLanguage.filter(row=>row.basePackagePresent).length,
     semanticContextPackageCount:perLanguage.filter(row=>row.semanticContextPackagePresent).length,
+    pragmaticsPackageCount:perLanguage.filter(row=>row.pragmaticsPackagePresent).length,
     registeredResourceCount:allResources.length,
     assetIntegrityFailureCount,
     draftFilesScanned,
@@ -229,6 +245,7 @@ export function createRuntime30LanguageLayerCoverage({
     }),
     missingBaseLanguages:Object.freeze(missingBaseLanguages),
     missingSemanticContextLanguages:Object.freeze(missingSemanticContextLanguages),
+    missingPragmaticsLanguages:Object.freeze(missingPragmaticsLanguages),
     thresholdsAreDiagnosticOnly:true,
     draftsPromoted:false,
     perLanguage:Object.freeze(perLanguage)
@@ -324,11 +341,13 @@ export async function auditRuntime30LanguageLayerCoverage({root=AREA,languages=R
   const dataRoot=path.join(root,"data","own-language-packs");
   const baseRoot=path.join(dataRoot,"packages");
   const semanticRoot=path.join(dataRoot,"semantic-context","packages");
+  const pragmaticsRoot=path.join(dataRoot,"pragmatics","packages");
   const basePackages=await Promise.all(languages.map(language=>inspectPackage(baseRoot,language,"base-language")));
   const semanticContextPackages=await Promise.all(languages.map(language=>inspectPackage(semanticRoot,language,"semantic-context")));
+  const pragmaticsPackages=await Promise.all(languages.map(language=>inspectPackage(pragmaticsRoot,language,"pragmatics")));
   const drafts=await scanDraftCandidates(path.join(dataRoot,"drafts"),languages);
   return createRuntime30LanguageLayerCoverage({
-    languages,basePackages,semanticContextPackages,draftRows:drafts.rows,
+    languages,basePackages,semanticContextPackages,pragmaticsPackages,draftRows:drafts.rows,
     draftFilesScanned:drafts.filesScanned,draftParseErrorCount:drafts.parseErrorCount
   });
 }
