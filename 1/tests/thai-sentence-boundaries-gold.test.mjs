@@ -9,10 +9,10 @@ const corpusUrl = new URL("../data/cc0-evaluation/thai-sentence-boundaries-cc0-v
 const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
 const corpusBytes = await readFile(corpusUrl);
 const corpusText = corpusBytes.toString("utf8");
-const records = corpusText.split(/\\r?\\n/u).filter(Boolean).map((line) => JSON.parse(line));
+const records = corpusText.split(/\r?\n/u).filter(Boolean).map((line) => JSON.parse(line));
 
 function tokenSpans(text) {
-  return Array.from(text.matchAll(/\\S+/gu), (match) => ({
+  return Array.from(text.matchAll(/\S+/gu), (match) => ({
     text: match[0],
     start: match.index,
     end: match.index + match[0].length
@@ -68,7 +68,7 @@ function evaluateRecord(record) {
     record.documentId + ": segmenter did not reconstruct the original text");
   const predicted = new Set();
   for (const piece of result.segments) {
-    const content = piece.text.replace(/\\s+$/u, "");
+    const content = piece.text.replace(/\s+$/u, "");
     if (content.length > 0) predicted.add(piece.startUtf16 + content.length);
   }
   return boundaryMetrics(gold, predicted);
@@ -83,6 +83,7 @@ test("Thai CC0 evaluation corpus is pinned, hashed, and isolated from training",
   assert.equal(manifest.usage.productionLexiconAllowed, false);
   assert.equal(manifest.validation.noCCBYRowsIncluded, true);
   assert.equal(manifest.validation.sourceFilesPinnedToImmutableCommit, true);
+  assert.equal(manifest.validation.sentenceTokenSequenceVerifiedByImportCheck, true);
   assert.equal(createHash("sha256").update(corpusBytes).digest("hex"), manifest.corpus.sha256);
   assert.equal(corpusBytes.length, manifest.corpus.utf8Bytes);
   assert.equal(records.length, 26);
@@ -126,10 +127,6 @@ test("Thai independent-source sentence-boundary baseline is measured per registe
     aggregate.falsePositive += metrics.falsePositive;
     aggregate.falseNegative += metrics.falseNegative;
   }
-  const summarize = (row) => boundaryMetrics(
-    new Set(Array.from({ length: row.truePositive + row.falseNegative }, (_, index) => index)),
-    new Set(Array.from({ length: row.truePositive + row.falsePositive }, (_, index) => index))
-  );
   const macroF1 = Array.from(byRegister.values()).reduce((sum, row) => {
     const precision = row.truePositive + row.falsePositive === 0 ? 0 :
       row.truePositive / (row.truePositive + row.falsePositive);
