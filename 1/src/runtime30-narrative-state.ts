@@ -177,11 +177,13 @@ interface NarrativeTemporalEdge {
 }
 /** Build one reusable adjacency index for source-backed temporal assertions. */
 function buildNarrativeTemporalAdjacency(
-  relations: readonly NarrativeRelation[]
+  relations: readonly NarrativeRelation[],
+  supportedEventIds: ReadonlySet<string>
 ): ReadonlyMap<string, readonly NarrativeTemporalEdge[]> {
   const adjacency = new Map<string, NarrativeTemporalEdge[]>();
   for (const relation of relations) {
-    if (relation.status !== "supported") continue;
+    if (relation.status !== "supported" ||
+        !supportedEventIds.has(relation.from) || !supportedEventIds.has(relation.to)) continue;
     let source: string | undefined;
     let target: string | undefined;
     if (relation.kind === "before") {
@@ -429,6 +431,8 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       !uniqueById(input.relations)) throw new TypeError("Narrative graph IDs must be unique within each collection.");
   const characterIds = new Set(input.characters.map(item => item.id));
   const eventIds = new Set(input.events.map(item => item.id));
+  const supportedEventIds = new Set(input.events
+    .filter(item=>item.status==="supported").map(item=>item.id));
   for (const character of input.characters) {
     if (!validId(character.id) || !Array.isArray(character.aliases) ||
         (character.identityStatus !== undefined &&
@@ -489,7 +493,9 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   const issues: NarrativeIssue[] = [];
   const eventById = new Map(input.events.map(item => [item.id, item] as const));
   const supportedBefore: NarrativeRelation[] = input.relations
-    .filter(item => item.status === "supported" && (item.kind === "before" || item.kind === "after"))
+    .filter(item => item.status === "supported" &&
+      (item.kind === "before" || item.kind === "after") &&
+      supportedEventIds.has(item.from) && supportedEventIds.has(item.to))
     .map(item => item.kind === "before" ? item : {
       ...item, from: item.to, to: item.from, kind: "before" as const
     });
@@ -506,7 +512,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   for (const component of findNarrativeTemporalCycleComponents(
-    input.events.map(item => item.id), supportedBefore
+    [...supportedEventIds], supportedBefore
   )) {
     issues.push(Object.freeze({
       code: "TEMPORAL_CYCLE", severity: "error",
@@ -525,7 +531,9 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   // reachability is not transitive and can produce engine-dependent timelines.
   // Explicit "after" assertions are normalized to the same before-edge graph.
   const temporalEdges: NarrativeRelation[] = input.relations
-    .filter(item => item.status === "supported" && (item.kind === "before" || item.kind === "after"))
+    .filter(item => item.status === "supported" &&
+      (item.kind === "before" || item.kind === "after") &&
+      supportedEventIds.has(item.from) && supportedEventIds.has(item.to))
     .map(item => item.kind === "before" ? item : {
       ...item, from: item.to, to: item.from, kind: "before" as const
     });
@@ -604,7 +612,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   // with an arbitrary input/timeIndex sort that would look authoritative.
   const completeUniqueTimeIndices = input.events.every(item=>item.timeIndex!==undefined) &&
     new Set(input.events.map(item=>item.timeIndex)).size===input.events.length;
-  const explicitTemporalAdjacency = buildNarrativeTemporalAdjacency(input.relations);
+  const explicitTemporalAdjacency = buildNarrativeTemporalAdjacency(input.relations,supportedEventIds);
   // A topological linear extension is not a factual chronology when independent
   // events remain incomparable. Publish a sequence only with a complete index
   // or when every adjacent pair is explicitly ordered by a supported path.
@@ -612,8 +620,9 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     orderedIds.slice(1).every((id,index)=>
       hasDirectedPath(orderedIds[index]!,id,explicitTemporalAdjacency)
     );
-  const chronologyAccredited = input.events.length<=1 ||
-    completeUniqueTimeIndices || relationOrderIsComplete;
+  const allEventsSupported = input.events.every(item=>item.status==="supported");
+  const chronologyAccredited = allEventsSupported && (input.events.length<=1 ||
+    completeUniqueTimeIndices || relationOrderIsComplete);
   const chronologicalEventIds = orderedIds.length === input.events.length && chronologyAccredited
     ? orderedIds
     : [];
@@ -1026,13 +1035,16 @@ export function answerRuntime30NarrativeQuestion(
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "A temporal contradiction prevents reliable ordering of the requested character state."
     });
-    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
+    const supportedEventIds = new Set(state.events
+      .filter(item=>item.status==="supported").map(item=>item.id));
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations,supportedEventIds);
     const resolved: string[] = [];
     const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     for (const characterId of targetCharacterIds) {
       const latestByAttribute = new Map<string, NarrativeCharacterState>();
       for (const assertion of state.states.filter(item =>
-        item.characterId === characterId && item.status === "supported"
+        item.characterId === characterId && item.status === "supported" &&
+        supportedEventIds.has(item.atEventId)
       )) {
         const assertionVsTarget = compareNarrativeEventOrder(
           assertion.atEventId, event.id, state.events, temporalAdjacency
@@ -1117,7 +1129,9 @@ export function answerRuntime30NarrativeQuestion(
       });
     }
 
-    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
+    const supportedEventIds = new Set(state.events
+      .filter(item=>item.status==="supported").map(item=>item.id));
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations,supportedEventIds);
     const reverseAdjacency = reverseNarrativeTemporalAdjacency(temporalAdjacency);
     // Two shared traversals replace one path search per event and pairwise
     // reachability searches during nearest-neighbor filtering.
@@ -1161,6 +1175,7 @@ export function answerRuntime30NarrativeQuestion(
     };
     const temporalContextRelations = state.relations.filter(relation =>
       relation.status === "supported" && relation.kind === "temporal-context" &&
+      supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to) &&
       (relation.from === event.id || relation.to === event.id)
     );
     const temporalContextEventIds = temporalContextRelations.map(relation =>

@@ -629,6 +629,37 @@ test("labels a supplied event timeIndex as ordinal only rather than an actual ti
   assert.match(answer.explanation,/does not establish a clock time/i);
 });
 
+test("does not use a supported temporal edge to promote a candidate event into a when answer",()=>{
+  const input=story();
+  input.events=input.events.map(item=>({...item,timeIndex:undefined,
+    status:item.id==="hide"?"candidate":item.status}));
+  input.relations=[{
+    id:"candidate-hide-before-open",from:"hide",to:"open",kind:"before",
+    status:"supported",evidence:[ev("Mira hid the key","candidate-temporal-edge")]
+  }];
+  const state=buildRuntime30NarrativeState(input);
+  assert.deepEqual(state.chronologicalEventIds,[]);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
+
+test("does not resolve character state from an assertion anchored to a candidate event",()=>{
+  const input=story();
+  input.events=input.events.map(item=>item.id==="find"?{...item,status:"candidate"}:item);
+  input.states=[{
+    characterId:"tomas",attribute:"trust",value:"fearful",atEventId:"find",
+    status:"supported",evidence:[ev("Tomas found it","candidate-event-state")]
+  }];
+  input.relations=[];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{
+    kind:"character-state",eventId:"open",characterId:"tomas"
+  });
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
+
 test("does not publish input order as chronology when events have no temporal evidence",()=>{
   const input=story();
   input.events=input.events.map(item=>({...item,timeIndex:undefined}));
