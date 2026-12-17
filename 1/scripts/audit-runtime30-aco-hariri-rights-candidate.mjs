@@ -14,7 +14,7 @@ export const HARIRI = Object.freeze({
   item: "https://sites.dlib.nyu.edu/viewer/api/v1/books/aub_aco000308",
   manifest: "https://sites.dlib.nyu.edu/viewer/api/presentation/books/aub_aco000308/manifest.json",
   pdf: "https://mc.dlib.nyu.edu/files/books/aub_aco000308/aub_aco000308_lo.pdf",
-  authorAuthority: "https://www.loc.gov/item/2021667393/",
+  authorAuthority: "https://searcharchives.bl.uk/catalog/032-003947468",
   law: "https://www.wipo.int/wipolex/en/legislation/details/2786",
 });
 const ALLOWED = new Set([HARIRI.item, HARIRI.manifest, HARIRI.pdf, HARIRI.authorAuthority, HARIRI.law]);
@@ -115,7 +115,7 @@ export async function auditHaririCandidate(options = {}, deps = {}) {
   if (!Number.isFinite(Date.parse(capturedAtUtc))) fail("Invalid timestamp.", "ACO_HARIRI_TIMESTAMP_INVALID");
   const [item, manifest, authorBytes, lawBytes] = await Promise.all([
     fetchJson(HARIRI.item, "ACO item metadata", deps), fetchJson(HARIRI.manifest, "ACO IIIF manifest", deps),
-    fetchBytes(HARIRI.authorAuthority, "Library of Congress author authority", PROOF_LIMIT, "text/html,application/json", deps),
+    fetchBytes(HARIRI.authorAuthority, "British Library author authority", PROOF_LIMIT, "text/html,application/json", deps),
     fetchBytes(HARIRI.law, "WIPO Lebanon Law No. 75/1999", PROOF_LIMIT, "text/html", deps),
   ]);
   const itemText = norm(collectStrings(item.json).join(" ")), manifestText = norm(collectStrings(manifest.json).join(" "));
