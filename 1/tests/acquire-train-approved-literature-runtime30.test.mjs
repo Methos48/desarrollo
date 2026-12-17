@@ -2447,6 +2447,26 @@ test("Stefanyk edition proof permits only its exact owner-approved Ukrainian Wik
  ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Stefanyk Ukrainian statutory proof permits only the exact primary-law URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+ assert.ok(source);
+ let requested="";
+ const bytes=await getBytes(source.lawProofUrl,"Stefanyk Ukrainian copyright statute proof",1024,{
+  fetchImpl:async url=>{
+   requested=url;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("Стаття 31 строк чинності майнових прав 70 років").buffer};
+  }
+ });
+ assert.equal(requested,source.lawProofUrl);
+ assert.match(new TextDecoder().decode(bytes),/Стаття 31/u);
+ await assert.rejects(()=>getBytes(
+  "https://data.rada.gov.ua/ogd/zak/perv/text/other-law.htm",
+  "unapproved Ukrainian statutory URL",1024,{
+   fetchImpl:async()=>{throw new Error("must not reach the network");}
+  }
+ ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
 test("Tamil and Thai Commons proof URLs use their canonical file names",()=>{
  const tamil=registry.sources.find(item=>item.sourceId==="commons-ta-panchathanthiram-1898");
  const thai=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
