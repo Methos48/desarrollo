@@ -146,46 +146,56 @@ function hasPath(from: string, to: string, edges: readonly NarrativeRelation[]):
   return false;
 }
 
+/** Build one reusable adjacency index for source-backed temporal assertions. */
+function buildNarrativeTemporalAdjacency(
+  relations: readonly NarrativeRelation[]
+): ReadonlyMap<string, readonly string[]> {
+  const adjacency = new Map<string, string[]>();
+  for (const relation of relations) {
+    if (relation.status !== "supported") continue;
+    let source: string | undefined;
+    let target: string | undefined;
+    if (relation.kind === "before") {
+      source = relation.from; target = relation.to;
+    } else if (relation.kind === "after") {
+      source = relation.to; target = relation.from;
+    }
+    if (source === undefined || target === undefined) continue;
+    const targets = adjacency.get(source) ?? [];
+    targets.push(target);
+    adjacency.set(source, targets);
+  }
+  return adjacency;
+}
+function hasDirectedPath(
+  from: string,
+  to: string,
+  adjacency: ReadonlyMap<string, readonly string[]>
+): boolean {
+  const pending = [from];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (current === to) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    pending.push(...(adjacency.get(current) ?? []));
+  }
+  return false;
+}
 /** Compare two event positions only when source-backed chronology can order them. */
 function compareNarrativeEventOrder(
   leftId: string,
   rightId: string,
   events: readonly NarrativeEvent[],
-  relations: readonly NarrativeRelation[]
+  temporalAdjacency: ReadonlyMap<string, readonly string[]>
 ): number | null {
   if (leftId === rightId) return 0;
   const left = events.find(item => item.id === leftId);
   const right = events.find(item => item.id === rightId);
   if (!left || !right) return null;
-  const hasTemporalPath = (from: string, to: string): boolean => {
-    const adjacency = new Map<string, string[]>();
-    for (const relation of relations) {
-      if (relation.status !== "supported") continue;
-      let source: string | undefined;
-      let target: string | undefined;
-      if (relation.kind === "before") {
-        source = relation.from; target = relation.to;
-      } else if (relation.kind === "after") {
-        source = relation.to; target = relation.from;
-      }
-      if (source === undefined || target === undefined) continue;
-      const targets = adjacency.get(source) ?? [];
-      targets.push(target);
-      adjacency.set(source, targets);
-    }
-    const pending = [from];
-    const seen = new Set<string>();
-    while (pending.length) {
-      const current = pending.pop()!;
-      if (current === to) return true;
-      if (seen.has(current)) continue;
-      seen.add(current);
-      pending.push(...(adjacency.get(current) ?? []));
-    }
-    return false;
-  };
-  const leftBeforeRight = hasTemporalPath(leftId, rightId);
-  const rightBeforeLeft = hasTemporalPath(rightId, leftId);
+  const leftBeforeRight = hasDirectedPath(leftId, rightId, temporalAdjacency);
+  const rightBeforeLeft = hasDirectedPath(rightId, leftId, temporalAdjacency);
   if (leftBeforeRight && rightBeforeLeft) return null;
   if (left.timeIndex !== undefined && right.timeIndex !== undefined) {
     const indexedOrder = Math.sign(left.timeIndex - right.timeIndex);
@@ -562,6 +572,7 @@ export function answerRuntime30NarrativeQuestion(
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "A temporal contradiction prevents reliable ordering of the requested character state."
     });
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
     const resolved: string[] = [];
     const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     for (const characterId of targetCharacterIds) {
@@ -570,7 +581,7 @@ export function answerRuntime30NarrativeQuestion(
         item.characterId === characterId && item.status === "supported"
       )) {
         const assertionVsTarget = compareNarrativeEventOrder(
-          assertion.atEventId, event.id, state.events, state.relations
+          assertion.atEventId, event.id, state.events, temporalAdjacency
         );
         if (assertionVsTarget === null) return Object.freeze({
           status: "unknown", answer: null, evidence: Object.freeze([]),
@@ -583,7 +594,7 @@ export function answerRuntime30NarrativeQuestion(
           continue;
         }
         const currentVsAssertion = compareNarrativeEventOrder(
-          current.atEventId, assertion.atEventId, state.events, state.relations
+          current.atEventId, assertion.atEventId, state.events, temporalAdjacency
         );
         if (currentVsAssertion === null) return Object.freeze({
           status: "unknown", answer: null, evidence: Object.freeze([]),
