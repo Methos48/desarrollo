@@ -395,50 +395,24 @@ export function answerRuntime30NarrativeQuestion(
   const relations = state.relations.filter(item => item.status === "supported" &&
     (item.from === event.id || item.to === event.id));
   if (question.kind === "why") {
-    // Follow a uniquely supported causal chain rather than stopping at the
-    // immediate cause. Branches remain ambiguous; cycles and unsupported
-    // antecedents remain unknown instead of being silently linearized.
-    const chain: NarrativeEvent[] = [event];
-    const chainEdges: NarrativeRelation[] = [];
-    const visited = new Set<string>([event.id]);
-    let cursor = event;
-    while (true) {
-      const causes = state.relations.filter(item =>
-        item.status === "supported" && item.kind === "causes" && item.to === cursor.id
-      );
-      if (causes.length === 0) break;
-      if (causes.length > 1) return Object.freeze({
-        status: "ambiguous", answer: null,
-        evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...causes.flatMap(item => item.evidence)]),
-        explanation: "A causal step has multiple supported antecedents; the system preserves the branch instead of selecting one."
-      });
-      const edge = causes[0]!;
-      const antecedent = state.events.find(item => item.id === edge.from);
-      if (!antecedent || antecedent.status !== "supported") return Object.freeze({
-        status: "unknown", answer: null, evidence: Object.freeze([]),
-        explanation: "A causal chain points to an antecedent that is not independently supported."
-      });
-      if (visited.has(antecedent.id)) return Object.freeze({
-        status: "unknown", answer: null, evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...edge.evidence]),
-        explanation: "A causal cycle prevents a defensible explanation chain."
-      });
-      visited.add(antecedent.id);
-      chainEdges.push(edge);
-      chain.push(antecedent);
-      cursor = antecedent;
-    }
-    if (chain.length === 1) return Object.freeze({
+    const causes = relations.filter(item => item.kind === "causes" && item.to === event.id);
+    if (causes.length === 0) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "No supported causal antecedent is recorded for this event."
     });
+    if (causes.length > 1) return Object.freeze({
+      status: "ambiguous", answer: null, evidence: freezeEvidence(causes.flatMap(item => item.evidence)),
+      explanation: "Multiple supported causal antecedents are recorded; the system does not select one."
+    });
+    const antecedent = state.events.find(item => item.id === causes[0]!.from);
+    if (!antecedent || antecedent.status !== "supported") return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "The causal edge points to an antecedent that is not independently supported."
+    });
     return Object.freeze({
-      status: "answered",
-      answer: [...chain].reverse().map(item => item.predicate).join(" → "),
-      evidence: freezeEvidence([
-        ...chain.flatMap(item => item.evidence),
-        ...chainEdges.flatMap(item => item.evidence)
-      ]),
-      explanation: "The complete uniquely supported causal chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and causal edge."
+      status: "answered", answer: antecedent.predicate,
+      evidence: freezeEvidence([...antecedent.evidence, ...causes[0]!.evidence]),
+      explanation: "The antecedent event is returned in plain language with evidence for both the event and its causal link."
     });
   }
   if (question.kind === "who-participated") {
