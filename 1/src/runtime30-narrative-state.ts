@@ -207,12 +207,53 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       explanation: "The source-backed graph contains an explicit contradiction; both readings are retained."
     }));
   }
-  const chronologicalEventIds = [...input.events].sort((a, b) => {
-    if (a.timeIndex !== undefined && b.timeIndex !== undefined) return a.timeIndex - b.timeIndex;
-    if (hasPath(a.id, b.id, supportedBefore)) return -1;
-    if (hasPath(b.id, a.id, supportedBefore)) return 1;
-    return 0;
-  }).map(item => item.id);
+  // Build a stable topological order. A sort comparator that consults graph
+  // reachability is not transitive and can produce engine-dependent timelines.
+  // Explicit "after" assertions are normalized to the same before-edge graph.
+  const temporalEdges: NarrativeRelation[] = input.relations
+    .filter(item => item.status === "supported" && (item.kind === "before" || item.kind === "after"))
+    .map(item => item.kind === "before" ? item : {
+      ...item, from: item.to, to: item.from, kind: "before" as const
+    });
+  const outgoing = new Map<string, Set<string>>();
+  const indegree = new Map<string, number>(input.events.map(item => [item.id, 0]));
+  for (const edge of temporalEdges) {
+    const targets = outgoing.get(edge.from) ?? new Set<string>();
+    if (!targets.has(edge.to)) {
+      targets.add(edge.to);
+      outgoing.set(edge.from, targets);
+      indegree.set(edge.to, (indegree.get(edge.to) ?? 0) + 1);
+    }
+  }
+  const inputOrder = new Map(input.events.map((item, index) => [item.id, index]));
+  const compareReady = (left: string, right: string): number => {
+    const leftEvent = input.events.find(item => item.id === left)!;
+    const rightEvent = input.events.find(item => item.id === right)!;
+    if (leftEvent.timeIndex !== undefined && rightEvent.timeIndex !== undefined &&
+        leftEvent.timeIndex !== rightEvent.timeIndex) return leftEvent.timeIndex - rightEvent.timeIndex;
+    return inputOrder.get(left)! - inputOrder.get(right)!;
+  };
+  const ready = [...indegree.entries()].filter(([, degree]) => degree === 0).map(([id]) => id).sort(compareReady);
+  const orderedIds: string[] = [];
+  while (ready.length > 0) {
+    const current = ready.shift()!;
+    orderedIds.push(current);
+    for (const target of outgoing.get(current) ?? []) {
+      const nextDegree = (indegree.get(target) ?? 0) - 1;
+      indegree.set(target, nextDegree);
+      if (nextDegree === 0) {
+        ready.push(target);
+        ready.sort(compareReady);
+      }
+    }
+  }
+  const chronologicalEventIds = orderedIds.length === input.events.length
+    ? orderedIds
+    : [...input.events].sort((left, right) => {
+        if (left.timeIndex !== undefined && right.timeIndex !== undefined &&
+            left.timeIndex !== right.timeIndex) return left.timeIndex - right.timeIndex;
+        return inputOrder.get(left.id)! - inputOrder.get(right.id)!;
+      }).map(item => item.id);
   const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
     input.events.reduce((n, item) => n + item.evidence.length, 0) +
     input.relations.reduce((n, item) => n + item.evidence.length, 0) +
