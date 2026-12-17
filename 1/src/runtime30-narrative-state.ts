@@ -1187,7 +1187,7 @@ export function answerRuntime30NarrativeQuestion(
       status: "answered",
       answer: positions.join("; "),
       evidence,
-      explanation: "The event's relative position is derived from shared traversals of all supported before/after paths. Multiple preceding or following events are compatible constraints, not competing dates; cyclic groups are reported as unresolved blocks whose internal order is not selected. This is narrative order, not a clock time or calendar date."
+      explanation: "The event's temporal description combines supported before/after paths with reviewed temporal-clause context. Multiple preceding or following events are compatible constraints, not competing dates; cyclic groups remain unresolved blocks, and temporal-context links never imply a direction. This is narrative order, not a clock time or calendar date."
     });
     if (event.timeIndex === undefined) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),

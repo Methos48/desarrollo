@@ -66,6 +66,19 @@ function stringField(value: unknown): string | undefined {
 function integerField(value: unknown): number | undefined {
   return Number.isSafeInteger(value) && typeof value === "number" ? value : undefined;
 }
+
+/** Compact deterministic key for graph IDs assembled from variable-length engine IDs. */
+function stableNarrativeRelationDigest(value: string): string {
+  let first=0x811c9dc5;
+  let second=0x9e3779b9;
+  for (let index=0;index<value.length;index++) {
+    const code=value.charCodeAt(index);
+    first=Math.imul(first^code,0x01000193);
+    second=Math.imul(second^(code+index),0x85ebca6b);
+  }
+  return (first>>>0).toString(16).padStart(8,"0")+
+    (second>>>0).toString(16).padStart(8,"0");
+}
 function quoteAt(text: string, start: number, end: number): string | undefined {
   if (start < 0 || end <= start || end > text.length) return undefined;
   const quote = text.slice(start, end);
@@ -332,7 +345,9 @@ function temporalContextRelationsFromEvidence(
       provenance:deduplicatedProvenance
     }));
     output.push(Object.freeze({
-      id:evidence.evidenceId+":temporal-context:"+candidateIndex+":"+left.id+":"+right.id,
+      id:"temporal-context:"+stableNarrativeRelationDigest(
+        evidence.evidenceId+"|"+candidateIndex+"|"+left.id+"|"+right.id
+      ),
       from:left.id,
       to:right.id,
       kind:"temporal-context",
@@ -417,9 +432,9 @@ export function extractRuntime30NarrativeCandidatesFromResult(
 
 /**
  * Project extracted clause candidates into the persistent narrative graph.
- * Only predicate/argument source spans are transferred. Participants, identity
- * links, time, causal edges and character states stay empty until independent
- * evidence resolves them; semantic roles are not automatically people.
+ * Predicate/argument spans and provisional reviewed clause-context links
+ * are transferred. Participant identity, event order, causal edges and character
+ * states remain unresolved; semantic roles are not automatically people.
  */
 export function buildRuntime30NarrativeCandidateState(
   storyId: string,

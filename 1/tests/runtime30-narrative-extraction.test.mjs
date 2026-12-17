@@ -169,13 +169,17 @@ test("links two event candidates through a reviewed temporal clause construction
     temporalEventEvidence(text,"leaves","Mara","event:leaves"),
     temporalEventEvidence(text,"fall","tides","event:fall"),
     {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
-      evidence:[temporalClauseEvidence()]}
+      evidence:[{
+      ...temporalClauseEvidence(),
+      evidenceId:"reviewed-temporal-clause-evidence-".repeat(12)
+    }]}
   ];
   const extracted=extractRuntime30NarrativeCandidates(text,"en",responses);
   assert.equal(extracted.candidates.length,2);
   assert.equal(extracted.relations?.length,1);
   const relation=extracted.relations[0];
   assert.equal(relation.kind,"temporal-context");
+  assert.ok(relation.id.length<=160,"derived relation IDs must remain inside the graph ID budget");
   assert.equal(relation.status,"candidate");
   assert.equal(relation.from,extracted.candidates[0].id);
   assert.equal(relation.to,extracted.candidates[1].id);
