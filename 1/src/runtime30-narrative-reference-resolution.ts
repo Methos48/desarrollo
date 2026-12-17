@@ -55,7 +55,7 @@ export interface Runtime30NarrativeReferenceCandidate {
 }
 
 export interface Runtime30NarrativeReferenceResolution {
-  readonly schema: "runtime30-narrative-reference-candidates-v3";
+  readonly schema: "runtime30-narrative-reference-candidates-v4";
   readonly languageTag: string;
   readonly referenceCount: number;
   readonly uniquelyCandidateCount: number;
@@ -257,8 +257,7 @@ function resolveOne(
       ? "unlinked"
       : allAntecedentsUniquelyLinked && candidateCharacterIds.length === 1
         ? "unique-candidate" : "ambiguous";
-  const characterEvidenceStatuses = [...new Set(antecedents.map(item => item.characterEvidenceStatus)
-    .filter((item): item is Exclude<MentionWithArgument["characterEvidenceStatus"], "unlinked"> => item !== "unlinked"))];
+  const characterEvidenceStatuses = [...new Set(antecedents.map(item => item.characterEvidenceStatus))];
   const candidateCharacterEvidenceStatus: Runtime30NarrativeReferenceCandidate["candidateCharacterEvidenceStatus"] =
     characterEvidenceStatuses.length === 0 ? "unlinked" :
     characterEvidenceStatuses.length === 1 ? characterEvidenceStatuses[0]! : "mixed";
