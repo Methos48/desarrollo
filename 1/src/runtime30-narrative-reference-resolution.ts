@@ -168,7 +168,7 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
         matchingCharacterMentions.map(item => item.characterId)
       )].sort());
       const characterEvidence = Object.freeze(matchingCharacterMentions.map(item => item.mention));
-      const identityStatuses = [...new Set(matchingCharacterMentions.map(item => item.identityStatus))];
+      const identityStatuses: NarrativeCharacterIdentityStatus[] = [...new Set(matchingCharacterMentions.map(item => item.identityStatus))];
       const characterEvidenceStatus: MentionWithArgument["characterEvidenceStatus"] =
         identityStatuses.length === 0 ? "unlinked" :
         identityStatuses.length === 1 ? identityStatuses[0]! : "mixed";

@@ -376,12 +376,15 @@ test("does not use adjunct roles as identity antecedents", () => {
   assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
 });
 
-test("labels automatically extracted mention nodes as mention-only reference evidence",()=>{
+test("labels mention-only character spans as provisional reference evidence",()=>{
   const text="Mara entered. She spoke.";
   const state=analyze(text,[
     event(text,"mara-enter","entered",[argument(text,"Mara","mara-name","agent","PROPN","Fem")]),
     event(text,"she-speak","spoke",[argument(text,"She","she-pronoun","agent","PRON","Fem")])
-  ]);
+  ],[{
+    id:"mara-mention",aliases:["Mara"],identityStatus:"mention-only",
+    mentions:[sourceEvidence(text,"Mara","mara-mention-span")]
+  }]);
   const candidate=resolveRuntime30NarrativeReferences(state).candidates[0];
   assert.equal(candidate.status,"candidate");
   assert.equal(candidate.antecedents[0].characterEvidenceStatus,"mention-only");

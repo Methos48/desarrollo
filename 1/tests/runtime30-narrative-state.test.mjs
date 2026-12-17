@@ -457,17 +457,22 @@ test("does not answer participation or character-state from mention-only identit
 
 test("does not attach identity from an alias or a different same-surface source span",()=>{
   const input=story();
-  const firstMention=ev("Tomas","first-tomas");
-  const textWithSecond="Tomas waited. " + text;
-  const secondStart=textWithSecond.indexOf("Tomas",firstMention.endUtf16);
+  const textWithTwoNames="Tomas waited. " + text;
+  const secondStart=textWithTwoNames.indexOf("Tomas", text.indexOf("Tomas")+14);
   const secondMention={
     startUtf16:secondStart,endUtf16:secondStart+5,quote:"Tomas",
     evidenceId:"second-tomas",engine:"test-extractor",provenance:["fixture:second-occurrence"]
   };
-  input.text=textWithSecond;
+  const firstArgument={
+    startUtf16:0,endUtf16:5,quote:"Tomas",
+    evidenceId:"first-tomas-argument",engine:"test-extractor",provenance:["fixture:first-occurrence"]
+  };
+  input.text=textWithTwoNames;
   input.characters=[{id:"tomas",aliases:["Tomas"],mentions:[secondMention]}];
   input.events=input.events.map(item=>({
     ...item,
+    participants:item.id==="find"?[]:item.participants,
+    arguments:item.id==="find"?[{role:"agent",text:"Tomas",evidence:[firstArgument]}]:item.arguments,
     evidence:item.evidence.map(span=>({...span,startUtf16:span.startUtf16+"Tomas waited. ".length,endUtf16:span.endUtf16+"Tomas waited. ".length}))
   }));
   input.relations=input.relations.map(item=>({
