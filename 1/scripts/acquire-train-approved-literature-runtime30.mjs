@@ -532,6 +532,16 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
 ]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
+/** Keep the acquired sample's primary license identical to the owner-approved per-work label.
+ * Supplemental territorial evidence is recorded separately and must never rewrite workLicense. */
+export function resolveRuntime30AcquiredWorkLicense(source){
+ assertApprovedTestValidationSource(source);
+ if(typeof source.workLicense!=="string"||source.workLicense.trim().length===0){
+  fail("Acquired source has no exact owner-approved primary work-license label.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return source.workLicense;
+}
+
 /** Run independent source acquisitions with a bounded worker pool.
  * Only exhausted transient upstream HTTP 408/425/429/5xx and network retry failures are quarantined per source; rights,
  * integrity, parsing and runtime-validation failures remain fatal. */
@@ -2504,9 +2514,10 @@ export function verifyRuntime30HindiRightsEvidence(source,rightsText,authorText,
   rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&pageCountIdentity;
  const markedPublicDomain=/public domain/iu.test(rights)&&
   (/India/iu.test(rights)||/country of origin|source country/iu.test(rights));
- const authorYearRange=new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(author);
- const authorIdentity=author.includes(source.authorNative)&&authorYearRange&&
-  (shukla?(author.includes("साहित्य")&&author.includes("इतिहास")):authorIdentityMatches(author,source.author));
+ const authorYearText=author.replace(/[०-९]/gu,digit=>String("०१२३४५६७८९".indexOf(digit)));
+ const authorYearRange=new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(authorYearText);
+ const authorIdentity=author.includes(source.authorNative)&&authorYearRange&&authorYearText.includes(String(source.publicationYear))&&
+  (shukla?(author.includes("साहित्य")&&author.includes("इतिहास")):author.includes(source.author));
  const lawMatches=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&/beginning of the calendar year next following the year in which the author dies/iu.test(law);
  const termStart=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+61:NaN;
@@ -2647,7 +2658,7 @@ async function acquireHindi(source,deps){
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {
     text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:brazilianRights?source.workLicense:"Public domain in India",
+    license:resolveRuntime30AcquiredWorkLicense(source),
     sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
@@ -2726,7 +2737,7 @@ async function acquireUrdu(source,deps){
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {
     text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:brazilianRightsEvidence?"Public domain in India and Brazil":"Public domain in India",
+    license:resolveRuntime30AcquiredWorkLicense(source),
     sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
@@ -2832,7 +2843,7 @@ async function acquireTamil(source,deps){
    reportProgress({event:"tamil-ocr-text-validated",codePoints,tamilLetterCount:tamilLetters.length,letterCount:letters.length});
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in India and Brazil",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    license:resolveRuntime30AcquiredWorkLicense(source),sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,indiaLawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),indiaLawProofSha256:hash(indiaLawPage.bytes),brazilLawProofSha256:hash(brazilLawPage.bytes),
     acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
@@ -2924,7 +2935,7 @@ async function acquireUkrainian(source,deps){
    reportProgress({event:"ukrainian-ocr-text-validated",codePoints,cyrillicLetterCount:cyrillicLetters.length,ukrainianSpecificLetterCount:ukrainianLetters.length,letterCount:letters.length});
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in Ukraine and Brazil",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    license:resolveRuntime30AcquiredWorkLicense(source),sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,editionProofUrl:source.editionProofUrl,lawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),editionProofSha256:hash(editionPage.bytes),
     lawProofSha256:hash(ukrainianLawPage.bytes),brazilLawProofSha256:hash(brazilLawPage.bytes),acquiredAtUtc:new Date().toISOString(),
@@ -3146,7 +3157,7 @@ async function acquireArabic(source,deps){
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {
     text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:brazilianRights?"Public domain in Spain and Brazil":"Public domain in "+source.rightsJurisdiction,
+    license:resolveRuntime30AcquiredWorkLicense(source),
     sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
     ...(editionPage?{editionProofSha256:hash(editionPage.bytes)}:{}),

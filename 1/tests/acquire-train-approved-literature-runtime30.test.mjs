@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,resolveRuntime30AcquiredWorkLicense,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {resolveRuntime30ContentDispositionFilename} from "../scripts/runtime30-content-disposition-filename.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
@@ -2858,7 +2858,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":1,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"korean-expired-work-plaintext":1});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":1,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"korean-expired-work-plaintext":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,53);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -4155,6 +4155,23 @@ test("Urdu Commons scan verifies its exact binary pins, Public Domain Mark, auth
  assert.throws(()=>verifyRuntime30UrduPdfPins({...source,expectedFileBytes:3,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
 });
 
+test("supplemental territorial rights never rewrite the exact primary workLicense label",()=>{
+ const urdu=registry.sources.find(item=>item.sourceId==="commons-ur-deewan-e-muneer-1847");
+ const arabic=registry.sources.find(item=>item.sourceId==="commons-ar-bughyat-al-multamis-1884");
+ assert.ok(urdu&&arabic);
+ assert.ok(urdu.additionalRightsEvidence&&arabic.additionalRightsEvidence);
+ assert.equal(urdu.workLicense,"Public domain in India");
+ assert.equal(arabic.workLicense,"Public domain in Spain");
+ assert.equal(resolveRuntime30AcquiredWorkLicense(urdu),urdu.workLicense);
+ assert.equal(resolveRuntime30AcquiredWorkLicense(arabic),arabic.workLicense);
+ assert.equal(urdu.additionalRightsEvidence.jurisdiction,"Brazil");
+ assert.equal(arabic.additionalRightsEvidence.jurisdiction,"Brazil");
+ assert.equal(urdu.additionalRightsEvidence.article,41);
+ assert.equal(arabic.additionalRightsEvidence.article,41);
+ assert.throws(()=>resolveRuntime30AcquiredWorkLicense({...urdu,workLicense:"Public domain in India and Brazil"}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>resolveRuntime30AcquiredWorkLicense({...urdu,workLicense:""}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
 test("Deewan-e-muneer verifies the complete 1847 Urdu edition and dual India/Brazil public-domain terms",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-ur-deewan-e-muneer-1847");
  assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
@@ -4165,6 +4182,7 @@ test("Deewan-e-muneer verifies the complete 1847 Urdu edition and dual India/Bra
  assert.equal(proof.publicDomainFrom,"1941-01-01");
  assert.equal(proof.verifiedSha1,"616c4b92722a9e8a05c0aee4e2734432bedfbd86");
  assert.equal(proof.verifiedFileBytes,37595136);
+ assert.equal(resolveRuntime30AcquiredWorkLicense(source),source.workLicense);
  const brazilLaw=[
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
@@ -4196,6 +4214,7 @@ test("Bughyat al-multamis verifies separate medieval authorship, Spanish editor 
  const brazilLaw="LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998. Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil. Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes.";
  const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
  assert.equal(brazil.article,41);assert.equal(brazil.latestAuthorDeathYear,1934);assert.equal(brazil.publicDomainFrom,"2005-01-01");
+ assert.equal(resolveRuntime30AcquiredWorkLicense(source),source.workLicense);
  assert.throws(()=>assertApprovedTestValidationSource({...source,creatorDeathYear:1935}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author,spainLaw,{currentYear:2026,editionText:edition,
   additionalAuthorTexts:[codera,"Ribera, Julián (1858–1935)"],spainTransitionalLawText:transitional}),{code:"SOURCE_LICENSE_UNVERIFIED"});
