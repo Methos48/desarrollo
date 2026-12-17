@@ -6,13 +6,13 @@ import { assertApprovedTestValidationSource } from "../scripts/external-corpus-p
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 269 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 270 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 269);
+  assert.equal(report.sourceCount, 270);
   assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.hi, 6);
@@ -23,7 +23,7 @@ test("the closed owner allowlist has exactly 269 item-level authorized sources a
   assert.equal(report.perLanguage.vi, 5);
   assert.equal(report.perLanguage.ta, 5);
   assert.equal(report.perLanguage.th, 5);
-  assert.equal(report.perLanguage.fa, 5);
+  assert.equal(report.perLanguage.fa, 6);
   assert.equal(report.perLanguage.bn, 43);
   assert.equal(report.perLanguage.nl, 9);
   assert.equal(report.perLanguage.ru, 6);
@@ -31,6 +31,15 @@ test("the closed owner allowlist has exactly 269 item-level authorized sources a
   assert.equal(report.perLanguage.es, 14);
   assert.equal(report.perLanguage.cs, 6);
   assert.equal(report.perLanguage.ro, 6);
+  const farsi = registry.sources.find(source => source.sourceId === "commons-fa-chahar-maqaleh-1927");
+  assert.ok(farsi);
+  assert.equal(farsi.editor, "Mohammad Qazvini");
+  assert.equal(farsi.creatorDeathYear, 1949);
+  assert.equal(farsi.publicDomainFrom, "2020-01-01");
+  assert.equal(farsi.expectedFileSha1, "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3");
+  assert.equal(farsi.expectedPageCount, 139);
+  assert.deepEqual(farsi.pdfPageRange, {from:7,to:139});
+  assert.equal(assertApprovedTestValidationSource(farsi), true);
   const dracor = registry.sources.find(source => source.sourceId === "dracor-ro-carlanii-1849");
   assert.ok(dracor);
   assert.equal(dracor.blobSha,"a7634f1fbc02787fbf8d8448f16e6ef83a867c0c");
@@ -74,6 +83,7 @@ test("the closed owner allowlist has exactly 269 item-level authorized sources a
     "commons-arabic-public-domain-scan": 2,
     "commons-thai-public-domain-scan": 1,
     "commons-ukrainian-public-domain-scan": 1,
+    "commons-farsi-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39,
@@ -234,7 +244,7 @@ test("the fifty-two authorized Project Gutenberg works remain individually pinne
     "project-gutenberg-nl-majoor-frans-20794",
     "project-gutenberg-nl-specialiteiten-10664",
     "project-gutenberg-da-det-graa-hus-12987",
-    "project-gutenberg-da-stuk-12698",
+    "project-gutenberg-da-stuk-12708",
     "project-gutenberg-el-erga-poiimata-pez-34169",
     "project-gutenberg-el-ai-dyo-diathikai-32796",
     "project-gutenberg-no-sult-30027",

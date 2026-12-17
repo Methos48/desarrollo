@@ -674,7 +674,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       (sourceMetadata.sourceType==="commons-tamil-public-domain-scan"&&sourceMetadata.languageBase==="ta")||
       (sourceMetadata.sourceType==="commons-arabic-public-domain-scan"&&sourceMetadata.languageBase==="ar")||
       (sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&sourceMetadata.languageBase==="th")||
-      (sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&sourceMetadata.languageBase==="uk"));
+      (sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&sourceMetadata.languageBase==="uk")||
+      (sourceMetadata.sourceType==="commons-farsi-public-domain-scan"&&sourceMetadata.languageBase==="fa"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Wikimedia can briefly return 404 while a pinned file is still listed
@@ -688,7 +689,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       "commons-tamil-public-domain-scan",
       "commons-arabic-public-domain-scan",
       "commons-thai-public-domain-scan",
-      "commons-ukrainian-public-domain-scan"
+      "commons-ukrainian-public-domain-scan",
+      "commons-farsi-public-domain-scan"
      ].includes(sourceMetadata.sourceType);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
      // official HTTPS mirrors and the bounded curl fallback inside its adapter.
@@ -738,7 +740,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       sourceMetadata.languageBase==="th"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
      const rejectedUkrainianOcrQuality=sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&
       sourceMetadata.languageBase==="uk"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality||rejectedThaiOcrQuality||rejectedUkrainianOcrQuality){
+     const rejectedFarsiOcrQuality=sourceMetadata.sourceType==="commons-farsi-public-domain-scan"&&
+      sourceMetadata.languageBase==="fa"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality||rejectedThaiOcrQuality||rejectedUkrainianOcrQuality||rejectedFarsiOcrQuality){
       failures.push({sourceId:sourceMetadata.sourceId??source.sourceId,languageBase:sourceMetadata.languageBase??source.languageBase,errorCode:code});
       break;
      }
@@ -2949,6 +2953,106 @@ async function acquireUkrainian(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+/** Verify the exact 1927 Persian edition, Qazvini's editor term and both territorial statutes. */
+export function verifyRuntime30FarsiRightsEvidence(source,rightsText,authorText,editorText,germanLawText,brazilLawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-farsi-public-domain-scan"||source?.languageBase!=="fa"||
+    source?.rightsJurisdiction!=="Germany and Brazil"||
+    ![rightsText,authorText,editorText,germanLawText,brazilLawText].every(value=>typeof value==="string"))
+  fail("Persian public-domain verification requires the exact Commons file, Nizami authority, Qazvini editor authority and both statutes.","SOURCE_LICENSE_UNVERIFIED");
+ const rights=htmlText(rightsText),author=htmlText(authorText),editor=htmlText(editorText);
+ const german=htmlText(germanLawText).normalize("NFKC"),brazil=htmlText(brazilLawText).normalize("NFKC");
+ const fileIdentity=rights.includes(source.title)&&rights.includes(source.editorAlternativeName)&&rights.includes(String(source.publicationYear))&&
+  /139 pages/iu.test(rights)&&/6\.75 MB/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&/public domain/iu.test(rights)&&
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes));
+ const authorIdentity=/(?:Nizami|Neẓāmī)/iu.test(author)&&/(?:Aruzi|Arūżī|ʿArūżī)/iu.test(author)&&/Samarqand/iu.test(author)&&/(?:Chahar Maqala|Four Discourses)/iu.test(author);
+ const editorIdentity=/(?:Qazvini|Ghazvini)/iu.test(editor)&&editor.includes(String(source.editorBirthYear))&&editor.includes(String(source.editorDeathYear))&&
+  /(?:27\s+May\s+1949|May\s+27,?\s+1949|1949-05-27)/iu.test(editor);
+ const germanTerm=/(?:§\s*64|Section\s+64)/iu.test(german)&&/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(german);
+ const brazilTerm=/Art(?:igo)?\.?\s*41/iu.test(brazil)&&/setenta\s+anos/iu.test(brazil)&&/1[º°]?\s*de\s+janeiro/iu.test(brazil)&&/falecimento/iu.test(brazil);
+ const termStart=Number.isSafeInteger(source.creatorDeathYear)?source.creatorDeathYear+71:NaN;
+ const pd=Number.isSafeInteger(termStart)?termStart+"-01-01":null,expiry=Number.isSafeInteger(termStart)?(termStart-1)+"-12-31":null;
+ const now=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!authorIdentity||!editorIdentity||!germanTerm||!brazilTerm||source.creatorMetadataField!=="Editor"||
+    source.editorBirthYear>=source.creatorDeathYear||source.publicationYear>=source.creatorDeathYear||
+    source.editorDeathYear!==source.creatorDeathYear||source.editorDeathDate!=="1949-05-27"||
+    expiry!==source.expectedTermExpiryDate||pd!==source.publicDomainFrom||!Number.isSafeInteger(termStart)||termStart>now||
+    source.workLicense!=="Public domain in Germany and Brazil")
+  fail("Chahār Maqāla lacks exact Commons identity, editor dates, German §64 or Brazilian Article 41 public-domain proof.","SOURCE_LICENSE_UNVERIFIED");
+ return Object.freeze({jurisdiction:"Germany and Brazil",rightsBasis:"germany-urhg-64-and-brazil-law-9610-article-41-editor-life-plus-70",
+  creatorMetadataField:"Editor",editorBirthDate:source.editorBirthDate,editorDeathDate:source.editorDeathDate,editorDeathYear:source.editorDeathYear,
+  termExpiryDate:expiry,publicDomainFrom:pd,firstPublicationYear:source.publicationYear,expectedPageCount:source.expectedPageCount,
+  titlePageVerifiedByPinnedFile:true,ocrPageRange:Object.freeze({...source.pdfPageRange})});
+}
+export function verifyRuntime30FarsiPdfHeader(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length<1024)fail("Persian PDF verification requires a source record and non-empty PDF bytes.","SOURCE_SCAN_INVALID");
+ if(bytes.length>source.maxBytes||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")fail("Persian Commons scan exceeds its size ceiling or is not a PDF.","SOURCE_SCAN_INVALID");
+ return true;
+}
+export function verifyRuntime30FarsiPdfPins(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)fail("Persian PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
+ if(bytes.length!==source.expectedFileBytes||typeof source.expectedFileSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1)||
+    createHash("sha1").update(bytes).digest("hex")!==source.expectedFileSha1.toLowerCase())
+  fail("Persian Commons PDF differs from the exact 7,072,810-byte SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
+ return true;
+}
+async function acquireFarsi(source,deps){
+ assertApprovedTestValidationSource(source);
+ const emit=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* observer isolation */}};
+ const [rightsPage,authorPage,editorPage,germanPage,brazilPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Persian Commons 1927 edition and rights proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Nizami Aruzi Samarqandi literary authority",1_500_000,deps),
+  getText(source.editorProofUrl,"Mohammad Qazvini editor authority and dates",1_500_000,deps),
+  getText(source.lawProofUrl,"German Copyright Act §64",1_000_000,deps),
+  getText(source.brazilLawProofUrl,"Brazil Law No. 9.610/1998 Article 41",1_000_000,deps)
+ ]);
+ const rights=verifyRuntime30FarsiRightsEvidence(source,rightsPage.text,authorPage.text,editorPage.text,germanPage.text,brazilPage.text);
+ emit({event:"farsi-germany-brazil-rights-verified",editorDeathYear:rights.editorDeathYear,termExpiryDate:rights.termExpiryDate,publicDomainFrom:rights.publicDomainFrom});
+ emit({event:"farsi-scan-download-started",maximumBytes:source.maxBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ emit({event:"farsi-scan-download-completed",downloadedBytes:pdf.length});
+ verifyRuntime30FarsiPdfHeader(source,pdf);verifyRuntime30FarsiPdfPins(source,pdf);
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-farsi-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
+    fail("Chahār Maqāla PDF differs from its exact 139-page Commons record.","SOURCE_SCAN_INCOMPLETE");
+   emit({event:"farsi-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("Persian OCR did not render every approved text page.","SOURCE_SCAN_INCOMPLETE");
+   emit({event:"farsi-ocr-render-completed",renderedPages:images.length});
+   const pages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
+    const result=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+    return result.stdout;
+   },{signal:deps.signal,pageFrom:source.pdfPageRange.from,
+    onPageStarted:({pageNumber,completedPages,totalPages})=>emit({event:"farsi-ocr-page-started",pageNumber,completedPages,totalPages}),
+    onPageCompleted:({pageNumber,completedPages,totalPages})=>emit({event:"farsi-ocr-page-completed",pageNumber,completedPages,totalPages})});
+   const text=pages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length,letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
+   const arabic=letters.filter(character=>/\p{Script=Arabic}/u.test(character));
+   const persian=arabic.filter(character=>/[پچژگک]/u.test(character));
+   if(codePoints<MIN||arabic.length<MIN||letters.length===0||arabic.length/letters.length<0.85||persian.length<16||text.includes("\uFFFD"))
+    fail("Persian OCR did not produce sufficient clean Persian-script text.","SOURCE_LANGUAGE_MISMATCH");
+   emit({event:"farsi-ocr-text-validated",codePoints,arabicScriptLetterCount:arabic.length,persianSpecificLetterCount:persian.length,letterCount:letters.length});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:resolveRuntime30AcquiredWorkLicense(source),sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    authorProofUrl:source.authorProofUrl,editorProofUrl:source.editorProofUrl,lawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),editorProofSha256:hash(editorPage.bytes),
+    lawProofSha256:hash(germanPage.bytes),brazilLawProofSha256:hash(brazilPage.bytes),rightsVerification:rights,acquiredAtUtc:new Date().toISOString(),
+    sourceVariety:source.sourceVariety,ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
+     pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,arabicScriptLetterCount:arabic.length,
+     persianSpecificLetterCount:persian.length,letterCount:letters.length,unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}};
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
+}
+
 /** Verify the 1936 Commons scan, author identity and Thai Copyright Act Sections 19/25. */
 export function verifyRuntime30ThaiRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);
@@ -3419,6 +3523,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="commons-urdu-public-domain-scan")return acquireUrdu(source,deps);
  if(source.sourceType==="commons-arabic-public-domain-scan")return acquireArabic(source,deps);
  if(source.sourceType==="commons-ukrainian-public-domain-scan")return acquireUkrainian(source,deps);
+ if(source.sourceType==="commons-farsi-public-domain-scan")return acquireFarsi(source,deps);
  if(source.sourceType==="commons-thai-public-domain-scan")return acquireThai(source,deps);
  if(source.sourceType==="commons-vietnamese-public-domain-scan")return acquireVietnamese(source,deps);
  if(source.sourceType==="commons-tamil-public-domain-scan")return acquireTamil(source,deps);

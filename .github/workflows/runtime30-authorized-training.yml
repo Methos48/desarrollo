@@ -125,7 +125,7 @@ jobs:
           fi
           if [ "$missing" -eq 1 ]; then
             sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25
-            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin tesseract-ocr-urd tesseract-ocr-vie tesseract-ocr-tam tesseract-ocr-ara tesseract-ocr-tha tesseract-ocr-ukr rsync
+            sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-hin tesseract-ocr-urd tesseract-ocr-vie tesseract-ocr-tam tesseract-ocr-ara tesseract-ocr-tha tesseract-ocr-ukr tesseract-ocr-fas rsync
           fi
           pdfinfo -v
           pdftotext -v
@@ -138,6 +138,7 @@ jobs:
           tesseract --list-langs | grep -Fx ara
           tesseract --list-langs | grep -Fx tha
           tesseract --list-langs | grep -Fx ukr
+          tesseract --list-langs | grep -Fx fas
           rsync --version | head -n 1
       - name: Test private encrypted checkpoint lifecycle
         working-directory: 1

@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 269-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 270-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -693,6 +693,55 @@ const ARABIC_SCANS = new Map([
   sourceVariety:"Classical Andalusian Arabic biographical dictionary (ṭabaqāt/rijāl prose), based on the medieval work attributed to Aḥmad ibn Yaḥyá al-Ḍabbī (d. 1202/1203), in the 1884 Madrid critical edition by Francisco Codera and Julián Ribera. Preserve classical Arabic morphology, names, nisbas, historical orthography and biographical formulae; do not normalize to contemporary Modern Standard Arabic.",sourceScope:"Complete original 672-page Commons PDF scan of Bughyat al-multamis, an Arabic biographical dictionary attributed to al-Ḍabbī and edited by Francisco Codera and Julián Ribera. Commons records the language as Arabic, the edition as 1884, and lists the medieval author plus both editors; its PDF scan is 672 pages and 28.65 MB. The CiNii National Institute of Informatics catalogue identifies the Arabic text and editors and records an added-title-page colophon stating it was printed in Madrid in 1884; its normalized publication-year field shows 1885? and the Commons publisher field lists Maktabat al-mathná, Baghdad, which appears on the back cover as an ordering/distribution imprint. These metadata differences are retained. Acquire only this exact Commons PDF; enforce the 40 MiB ceiling, require pdfinfo to report exactly 672 pages, compute acquired-PDF SHA-256 and OCR-text SHA-256 in the private training ledger, and run fresh Tesseract Arabic OCR on pages 1–672. Commons does not publish a preverified binary SHA-1/byte-size pin, so do not invent one. OCR remains unreviewed, transient and quality-gated. Do not acquire Wikisource transcriptions, later editions, translations or hosted full text.",publicDomainProofBasis:"The original medieval work is attributed to al-Ḍabbī (d. 1202/1203). The 1884 Madrid printing is evidenced by the added title-page colophon recorded by the National Institute of Informatics (CiNii); its catalogue's normalized publication-year field shows 1885? and the Commons publisher metadata names the Baghdad Maktabat al-mathná distribution imprint, so both metadata discrepancies are retained. Spain Law of 10 January 1879, Article 6, granted authors life plus eighty years; Royal Legislative Decree 1/1996, Transitional Provision Fourth, retains that term for authors who died before 7 December 1987. The latest named editor, Julián Ribera (1858–1934), died before that cutoff; the eighty-year term expired no later than the end of 2014 and the edition is treated conservatively as public domain in Spain from 2015-01-01. Brazilian Law 9.610/1998 Article 41 separately gives the editor's authored contribution seventy years counted from 1 January following death; the latest editor died in 1934, so that contribution is public domain in Brazil from 2005-01-01. The editorial contribution is not conflated with the medieval author's life dates. Wikimedia Commons marks the exact 672-page Arabic scan Public Domain Mark 1.0 and free of known restrictions."
  })]
 ]);
+const FARSI_SCANS = new Map([
+ ["commons-fa-chahar-maqaleh-1927",Object.freeze({
+  "languageBase": "fa",
+  "languageName": "Persian",
+  "iso6393": "fas",
+  "sourceType": "commons-farsi-public-domain-scan",
+  "locale": "fa",
+  "title": "چهار مقاله",
+  "titleLatin": "Chahār Maqāla (Four Discourses)",
+  "author": "Nizami Aruzi Samarqandi",
+  "authorNative": "نظامی عروضی سمرقندی",
+  "editor": "Mohammad Qazvini",
+  "editorAlternativeName": "Mohammad Ghazvini",
+  "editorNative": "محمد قزوینی",
+  "editorBirthYear": 1877,
+  "editorBirthDate": "1877-03-30",
+  "editorDeathYear": 1949,
+  "editorDeathDate": "1949-05-27",
+  "creatorMetadataField": "Editor",
+  "creatorDeathYear": 1949,
+  "publicationYear": 1927,
+  "publicationPlace": "Berlin-Grunewald, Germany",
+  "publisher": "Orientalischer Zeitschriftenverlag Iranschähr",
+  "publicDomainFrom": "2020-01-01",
+  "expectedTermExpiryDate": "2019-12-31",
+  "workLicense": "Public domain in Germany and Brazil",
+  "rightsJurisdiction": "Germany and Brazil",
+  "publicDomainVerified": true,
+  "publicDomainProofBasis": "The original Chahār Maqāla is a twelfth-century Persian literary work by Nizami Aruzi Samarqandi; the time-sensitive contribution in this 1927 critical edition is the editorial work of Mohammad Qazvini. The hash-pinned title page identifies Nizami Aruzi Samarqandi, editor Mohammad Qazvini and the 1927 Berlin-Grunewald Iranschähr imprint. Encyclopaedia Iranica records Qazvini's birth on 30 March 1877 and death on 27 May 1949. German Copyright Act §64 provides that copyright expires seventy years after the author's death; the term for Qazvini's editorial contribution ran through 31 December 2019, so it has been public domain in Germany since 1 January 2020. Brazil Law No. 9.610/1998 Article 41 independently grants seventy years counted from 1 January of the year following death; the same editorial contribution has been public domain in Brazil since 1 January 2020. Wikimedia Commons identifies the exact 139-page PDF, applies Public Domain Mark 1.0 and records its SHA-1 and file size. The title page of this exact hash-pinned file was visually checked for the author, editor and Berlin imprint.",
+  "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a2/ChaharMaqaleh.pdf",
+  "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:ChaharMaqaleh.pdf",
+  "authorProofUrl": "https://www.iranicaonline.org/articles/cahar-maqala/",
+  "editorProofUrl": "https://www.iranicaonline.org/articles/qazvini-mohammad/",
+  "lawProofUrl": "https://www.gesetze-im-internet.de/urhg/__64.html",
+  "brazilLawProofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+  "expectedFileSha1": "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3",
+  "expectedFileBytes": 7072810,
+  "expectedPageCount": 139,
+  "maxBytes": 8388608,
+  "pdfPageRange": {
+    "from": 7,
+    "to": 139
+  },
+  "ocrLanguage": "fas",
+  "ocrDpi": 150,
+  "sourceVariety": "Historical Persian prose from the 1927 Berlin critical edition of Chahār Maqāla; preserve classical Persian spelling, Arabic/Persian letter distinctions and historical orthography without modernizing the text.",
+  "sourceScope": "Exact 139-page 1927 Berlin edition of چهار مقاله (Chahār Maqāla). The title page identifies Nizami Aruzi Samarqandi, editor Mohammad Qazvini and the Berlin-Grunewald Iranschähr imprint. OCR only PDF pages 7–139 inclusive (133 pages), beginning with the Persian editorial preface and continuing through the work; preliminary blank leaves and title matter are excluded from training. Acquire only the pinned Wikimedia Commons PDF; verify SHA-1 37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3, exactly 7,072,810 bytes and exactly 139 PDF pages; run Tesseract Persian OCR at 150 dpi. OCR is machine-generated, unreviewed, transient and quality-gated. Never persist, print, upload or commit raw PDF/OCR text; do not acquire any Wikisource transcription or other hosted full text."
+})]
+]);
 const UKRAINIAN_SCANS = new Map([
  ["commons-uk-zlodii-klenovi-lystky-1928",Object.freeze({"title":"Злодій. Кленові листки","author":"Vasyl Stefanyk","authorNative":"Василь Стефаник","authorBirthYear":1871,"authorDeathYear":1936,"authorBirthDate":"1871-05-14","authorDeathDate":"1936-12-07","publicationYear":1928,"publicationPlace":"Kharkiv, Ukrainian SSR","publisher":"Український Робітник","publicDomainFrom":"2007-01-01","workLicense":"Public domain in Ukraine and Brazil","rightsJurisdiction":"Ukraine and Brazil","publicDomainProofBasis":"Law of Ukraine No. 2811-IX Article 31(2) provides a seventy-year term counted from 1 January of the year following the author's death. Vasyl Stefanyk died on 7 December 1936, so the Ukrainian economic copyright term ran through 31 December 2006; the work has been public domain in Ukraine since 1 January 2007. Brazil Law No. 9.610/1998 Article 41 provides the same seventy-year term from 1 January following the author's death; by the same conservative calculation the work has been public domain in Brazil since 1 January 2007. Wikimedia Commons records this exact 1928, 30-page, Ukrainian-language Kharkiv edition, identifies Vasyl Stefanyk as author and tags the file Public Domain Mark 1.0; its author-term tag covers countries with life-plus-80-years or shorter terms. The edition index identifies Stefanyk as author, the title and year. OCR excludes front matter and the final page of advertisements for other authors to limit training to the two Stefanyk literary works.","sourceUrl":"https://upload.wikimedia.org/wikipedia/commons/c/ca/%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf","rightsProofUrl":"https://commons.wikimedia.org/wiki/File%3A%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf","authorProofUrl":"https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl","editionProofUrl":"https://uk.wikisource.org/wiki/%D0%86%D0%BD%D0%B4%D0%B5%D0%BA%D1%81:%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf","lawProofUrl":"https://data.rada.gov.ua/ogd/zak/perv/text/d521966.htm","brazilLawProofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm","expectedFileSha1":null,"expectedFileBytes":null,"expectedPageCount":30,"maxBytes":10485760,"pdfPageRange":{"from":4,"to":28},"ocrLanguage":"ukr","ocrDpi":150,"sourceVariety":"Historical Ukrainian literary prose from the 1928 Kharkiv edition; preserve early twentieth-century Ukrainian orthography, spelling and punctuation rather than normalizing historical forms into contemporary Ukrainian.","sourceScope":"Original 30-page Wikimedia Commons scan of Vasyl Stefanyk's 1928 Kharkiv edition Злодій. Кленові листки. OCR only PDF pages 4–28 inclusive (25 text-bearing literary pages containing the two Stefanyk works); exclude the front cover (page 1), title page (page 2), imprint/colophon (page 3), final blank/separator leaf (page 29) and publisher-advertisement catalogue (page 30), which advertises unrelated authors and books. Tesseract Ukrainian OCR remains machine-generated, unreviewed and transient. Acquire only the PDF, apply a 10 MiB transfer ceiling, verify its PDF signature and exact 30-page count, and compute SHA-256 for the source and OCR text at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. Do not ingest the Wikisource transcription or final advertisement page."})]
 ]);
@@ -1119,6 +1168,16 @@ export function assertApprovedTestValidationSource(source) {
         (source.additionalRightsEvidence?.publicDomainFrom ?? null) !== (approved.additionalRightsEvidence?.publicDomainFrom ?? null) ||
         (source.additionalRightsEvidence?.proofUrl ?? null) !== (approved.additionalRightsEvidence?.proofUrl ?? null)) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Urdu scan differs from its exact Commons item, Indian and supplemental territorial rights, author, page, OCR or integrity pins.");
+    }
+    return true;
+  }
+  if (source.sourceType === "commons-farsi-public-domain-scan") {
+    const approved = FARSI_SCANS.get(id);
+    if (!approved || source.languageBase !== "fa" || source.languageName !== "Persian" ||
+        source.iso6393 !== "fas" || source.locale !== "fa" ||
+        Object.keys(approved).some(key => JSON.stringify(source[key] ?? null) !== JSON.stringify(approved[key] ?? null)) ||
+        source.publicDomainVerified !== true) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Persian scan differs from the exact 1927 Chahār Maqāla edition, Qazvini editor identity, Germany/Brazil rights, pinned PDF or OCR page scope.");
     }
     return true;
   }

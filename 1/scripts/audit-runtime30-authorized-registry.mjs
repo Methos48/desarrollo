@@ -32,18 +32,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-269" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-270" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 269 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-269" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 270 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-270" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "51f2e0cb2647f0239ce9c5fdc68d2af0af20aa5f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 269 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 270 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 269 ||
-      AUTHORIZED_SOURCE_IDS.size !== 269 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 270 ||
+      AUTHORIZED_SOURCE_IDS.size !== 270 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -255,6 +255,41 @@ export function auditRuntime30AuthorizedRegistry(registry) {
     } else if (source?.sourceType === RUNTIME30_KCC_KOREAN_EXPIRED_WORK.sourceType) {
       if (Object.entries(RUNTIME30_KCC_KOREAN_EXPIRED_WORK).some(([key,value]) => source[key] !== value)) {
         errors.push(label + " Korean KCC work/author records, Korean and Brazilian terms or pinned UTF-8 attachment metadata differ from the individually authorized item.");
+      }
+    } else if (source?.sourceType === "commons-farsi-public-domain-scan") {
+      if (source.languageBase !== "fa" || source.languageName !== "Persian" || source.iso6393 !== "fas" || source.locale !== "fa" ||
+          source.title !== "چهار مقاله" || source.titleLatin !== "Chahār Maqāla (Four Discourses)" ||
+          source.author !== "Nizami Aruzi Samarqandi" || source.authorNative !== "نظامی عروضی سمرقندی" ||
+          source.editor !== "Mohammad Qazvini" || source.editorAlternativeName !== "Mohammad Ghazvini" || source.editorNative !== "محمد قزوینی" ||
+          source.editorBirthYear !== 1877 || source.editorBirthDate !== "1877-03-30" ||
+          source.editorDeathYear !== 1949 || source.editorDeathDate !== "1949-05-27" ||
+          source.creatorMetadataField !== "Editor" || source.creatorDeathYear !== 1949 ||
+          source.publicationYear !== 1927 || source.publicationPlace !== "Berlin-Grunewald, Germany" ||
+          source.publisher !== "Orientalischer Zeitschriftenverlag Iranschähr" ||
+          source.publicDomainFrom !== "2020-01-01" || source.expectedTermExpiryDate !== "2019-12-31" ||
+          source.workLicense !== "Public domain in Germany and Brazil" || source.rightsJurisdiction !== "Germany and Brazil" ||
+          source.publicDomainVerified !== true ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/a/a2/ChaharMaqaleh.pdf" ||
+          source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:ChaharMaqaleh.pdf" ||
+          source.authorProofUrl !== "https://www.iranicaonline.org/articles/cahar-maqala/" ||
+          source.editorProofUrl !== "https://www.iranicaonline.org/articles/qazvini-mohammad/" ||
+          source.lawProofUrl !== "https://www.gesetze-im-internet.de/urhg/__64.html" ||
+          source.brazilLawProofUrl !== "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" ||
+          source.expectedFileSha1 !== "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3" ||
+          source.expectedFileBytes !== 7072810 || source.expectedPageCount !== 139 || source.maxBytes !== 8388608 ||
+          source.pdfPageRange?.from !== 7 || source.pdfPageRange?.to !== 139 ||
+          source.ocrLanguage !== "fas" || source.ocrDpi !== 150 ||
+          source.sourceVariety !== "Historical Persian prose from the 1927 Berlin critical edition of Chahār Maqāla; preserve classical Persian spelling, Arabic/Persian letter distinctions and historical orthography without modernizing the text." ||
+          source.sourceScope !== "Exact 139-page 1927 Berlin edition of چهار مقاله (Chahār Maqāla). The title page identifies Nizami Aruzi Samarqandi, editor Mohammad Qazvini and the Berlin-Grunewald Iranschähr imprint. OCR only PDF pages 7–139 inclusive (133 pages), beginning with the Persian editorial preface and continuing through the work; preliminary blank leaves and title matter are excluded from training. Acquire only the pinned Wikimedia Commons PDF; verify SHA-1 37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3, exactly 7,072,810 bytes and exactly 139 PDF pages; run Tesseract Persian OCR at 150 dpi. OCR is machine-generated, unreviewed, transient and quality-gated. Never persist, print, upload or commit raw PDF/OCR text; do not acquire any Wikisource transcription or other hosted full text." ||
+          source.publicDomainProofBasis !== "The original Chahār Maqāla is a twelfth-century Persian literary work by Nizami Aruzi Samarqandi; the time-sensitive contribution in this 1927 critical edition is the editorial work of Mohammad Qazvini. The hash-pinned title page identifies Nizami Aruzi Samarqandi, editor Mohammad Qazvini and the 1927 Berlin-Grunewald Iranschähr imprint. Encyclopaedia Iranica records Qazvini's birth on 30 March 1877 and death on 27 May 1949. German Copyright Act §64 provides that copyright expires seventy years after the author's death; the term for Qazvini's editorial contribution ran through 31 December 2019, so it has been public domain in Germany since 1 January 2020. Brazil Law No. 9.610/1998 Article 41 independently grants seventy years counted from 1 January of the year following death; the same editorial contribution has been public domain in Brazil since 1 January 2020. Wikimedia Commons identifies the exact 139-page PDF, applies Public Domain Mark 1.0 and records its SHA-1 and file size. The title page of this exact hash-pinned file was visually checked for the author, editor and Berlin imprint.") {
+        errors.push(label + " Persian Chahār Maqāla scan differs from its exact Commons file, editor term, German/Brazilian rights, binary pins or OCR scope.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","editorProofUrl","lawProofUrl","brazilLawProofUrl","sourceScope","sourceVariety"]) {
+        if (!present(source[key])) errors.push(label + " missing Persian scan provenance field " + key + ".");
+      }
+      if (source.expectedFileSha1 !== "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3" ||
+          source.expectedFileBytes !== 7072810 || !Number.isSafeInteger(source.maxBytes) || source.maxBytes !== 8388608) {
+        errors.push(label + " has invalid Persian Commons PDF transfer/integrity constraints.");
       }
     } else if (source?.sourceType === "commons-ukrainian-public-domain-scan") {
       if (source.languageBase !== "uk" || source.languageName !== "Ukrainian" || source.iso6393 !== "ukr" || source.locale !== "uk" ||

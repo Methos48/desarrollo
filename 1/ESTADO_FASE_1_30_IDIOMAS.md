@@ -1990,3 +1990,11 @@ Esta prueba verifica integración técnica de las capas, no exactitud lingüíst
 **Límites:** los tests propios/sintéticos verifican contratos; los textos descargados verifican ingestión y reconstrucción, no verdad lingüística. El perfil de caracteres no es un LLM ni demuestra comprensión morfológica, sintáctica, semántica, pragmática o cultural. Los paquetes de datos propios listados en `own-language-packs/registry.json` siguen `tracking-only` y con revisión pendiente; no se cargan como recursos aprobados.
 
 **Próximos pasos paralelos:** terminar adquisición/entrenamiento real y revisar hashes/métricas; cruzar fragmentos reales con recursos aprobados cuando exista evidencia de revisión; ampliar pruebas de flexión, orden, argumentos, polisemia, modismos y pragmática por variante; generar casos Gold y obtener dos revisiones competentes y una adjudicación externa por idioma y dimensión.
+
+
+## 2026-12-16 — nueva fuente persa, pendiente de adquisición
+
+- **Inventario autorizado:** 270 registros en 30 idiomas; persa pasa de cinco a seis registros con el escaneo de *Chahār Maqāla* (1927), sin alterar los demás idiomas.
+- **Identidad y derechos:** el archivo Commons exacto tiene 139 páginas, 7.072.810 bytes y SHA-1 `37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3`. La página de título del PDF identifica a Nizami Aruzi Samarqandi, al editor Mohammad Qazvini y la imprenta berlinesa de 1927. Para la aportación editorial, Qazvini murió en 1949; las comprobaciones registradas son §64 alemana y artículo 41 brasileño, con vencimiento el 31-12-2019 y dominio público común desde 01-01-2020.
+- **Adquisición preparada, no acreditada:** el workflow verifica cinco pruebas de identidad/derechos, hash y tamaño del PDF, 139 páginas y OCR persa Tesseract `fas` solo en páginas 7–139; el OCR seguirá siendo no revisado, transitorio y sujeto a umbrales de escritura/idioma. Esta autorización no significa que el PDF ya se haya descargado o entrenado.
+- **Evaluación:** la fuente es un trabajo completo apto para separarse como holdout independiente. No se contará como aprendizaje hasta demostrar cambios reales de parámetros/adaptadores y mejora antes/después por idioma sin regresiones.

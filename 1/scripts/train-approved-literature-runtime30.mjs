@@ -58,7 +58,8 @@ const RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE=new Map([
  ["commons-tamil-public-domain-scan","ta"],
  ["commons-arabic-public-domain-scan","ar"],
  ["commons-thai-public-domain-scan","th"],
- ["commons-ukrainian-public-domain-scan","uk"]
+ ["commons-ukrainian-public-domain-scan","uk"],
+ ["commons-farsi-public-domain-scan","fa"]
 ]);
 function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackages,languageTag){
  const resources={};
@@ -281,7 +282,7 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
  const baseline=priorIds.size>0||priorContent.size>0;
- const workTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
+ const workTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
  const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
  for(const source of sources){
