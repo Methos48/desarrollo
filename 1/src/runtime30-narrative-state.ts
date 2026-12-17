@@ -354,8 +354,8 @@ function findTemporalRelationPath(
   const pending = [from];
   const parent = new Map<string, {previous:string;relation:NarrativeRelation}>();
   const seen = new Set<string>([from]);
-  while (pending.length) {
-    const current = pending.shift()!;
+  for (let pendingIndex = 0; pendingIndex < pending.length; pendingIndex++) {
+    const current = pending[pendingIndex]!;
     if (current === to) {
       const path: NarrativeRelation[] = [];
       let cursor = to;
@@ -1129,10 +1129,25 @@ export function answerRuntime30NarrativeQuestion(
     ];
     const precedingTargets = nearestPreceding.flatMap(item=>item.unit);
     const followingTargets = nearestFollowing.flatMap(item=>item.unit);
-    const pathRelations = [
+    const pathRelationsById = new Map<string,NarrativeRelation>();
+    for (const relation of [
       ...collectTemporalPathRelationsForTargets(event.id,precedingTargets,ancestorPaths),
       ...collectTemporalPathRelationsForTargets(event.id,followingTargets,descendantPaths)
-    ];
+    ]) pathRelationsById.set(relation.id,relation);
+    const nearestCycleEventIds = new Set([
+      ...nearestPreceding.filter(item=>item.unit.length>1).flatMap(item=>item.unit),
+      ...nearestFollowing.filter(item=>item.unit.length>1).flatMap(item=>item.unit)
+    ]);
+    // A cyclic unit is reported as unresolved only when its internal edges are
+    // included in the evidence returned to the caller, alongside its exit path.
+    for (const relation of state.relations) {
+      if (relation.status === "supported" &&
+          (relation.kind === "before" || relation.kind === "after") &&
+          nearestCycleEventIds.has(relation.from) && nearestCycleEventIds.has(relation.to)) {
+        pathRelationsById.set(relation.id,relation);
+      }
+    }
+    const pathRelations = [...pathRelationsById.values()];
     const nearestEventIds = [
       ...nearestPreceding.flatMap(item=>item.unit),
       ...nearestFollowing.flatMap(item=>item.unit)

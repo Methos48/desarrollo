@@ -282,8 +282,9 @@ test("isolates the actual temporal cycle from downstream events",()=>{
   assert.match(downstream.answer,/after unresolved temporal component/);
   assert.match(downstream.answer,/found the key/);
   assert.ok(downstream.evidence.some(item=>item.evidenceId==="cycle-exit-edge"));
-  assert.ok(!downstream.evidence.some(item=>item.evidenceId==="cycle-edge-1"),
-    "a downstream relative answer should cite its supported path, not unrelated cycle edges");
+  assert.ok(downstream.evidence.some(item=>item.evidenceId==="cycle-edge-1"));
+  assert.ok(downstream.evidence.some(item=>item.evidenceId==="cycle-edge-2"),
+    "an unresolved temporal component must cite every internal cycle edge as well as its path to the target");
 });
 
 test("uses a transitive stable tie-break when only some events have ordinal indices",()=>{
