@@ -1,0 +1,302 @@
+/**
+ * RUNTIME-30 — evidence-grounded narrative state.
+ *
+ * This module integrates already-extracted narrative assertions into one
+ * persistent-in-memory story graph. It does not pretend to extract meaning
+ * from raw text: every event, identity, state and relation must carry a
+ * source span. Unsupported questions remain unknown.
+ */
+export const RUNTIME30_NARRATIVE_SCHEMA = "runtime30-evidence-narrative-v1";
+export const RUNTIME30_NARRATIVE_MAX_EVENTS = 20_000;
+export const RUNTIME30_NARRATIVE_MAX_CHARACTERS = 10_000;
+export const RUNTIME30_NARRATIVE_MAX_RELATIONS = 40_000;
+
+export type NarrativeRelationKind =
+  | "before" | "after" | "causes" | "enables" | "prevents"
+  | "motivates" | "reveals" | "contradicts" | "same-character";
+export type NarrativeAssertionStatus = "supported" | "candidate" | "disputed" | "unknown";
+
+export interface NarrativeEvidenceSpan {
+  readonly startUtf16: number;
+  readonly endUtf16: number;
+  readonly quote: string;
+  readonly evidenceId: string;
+  readonly engine: string;
+  readonly provenance: readonly string[];
+}
+export interface NarrativeCharacter {
+  readonly id: string;
+  readonly mentions: readonly NarrativeEvidenceSpan[];
+  readonly aliases: readonly string[];
+}
+export interface NarrativeEvent {
+  readonly id: string;
+  readonly predicate: string;
+  readonly participants: readonly string[];
+  readonly timeIndex?: number;
+  readonly status: NarrativeAssertionStatus;
+  readonly evidence: readonly NarrativeEvidenceSpan[];
+}
+export interface NarrativeRelation {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly kind: NarrativeRelationKind;
+  readonly status: NarrativeAssertionStatus;
+  readonly evidence: readonly NarrativeEvidenceSpan[];
+}
+export interface NarrativeCharacterState {
+  readonly characterId: string;
+  readonly attribute: string;
+  readonly value: string;
+  readonly atEventId: string;
+  readonly status: NarrativeAssertionStatus;
+  readonly evidence: readonly NarrativeEvidenceSpan[];
+}
+export interface NarrativeStoryInput {
+  readonly storyId: string;
+  readonly languageTag: string;
+  readonly text: string;
+  readonly characters: readonly NarrativeCharacter[];
+  readonly events: readonly NarrativeEvent[];
+  readonly relations: readonly NarrativeRelation[];
+  readonly states?: readonly NarrativeCharacterState[];
+}
+export interface NarrativeIssue {
+  readonly code: string;
+  readonly severity: "warning" | "error";
+  readonly subjectIds: readonly string[];
+  readonly explanation: string;
+}
+export interface NarrativeStoryState {
+  readonly schema: typeof RUNTIME30_NARRATIVE_SCHEMA;
+  readonly storyId: string;
+  readonly languageTag: string;
+  readonly sourceLengthUtf16: number;
+  readonly characters: readonly NarrativeCharacter[];
+  readonly events: readonly NarrativeEvent[];
+  readonly relations: readonly NarrativeRelation[];
+  readonly states: readonly NarrativeCharacterState[];
+  readonly chronologicalEventIds: readonly string[];
+  readonly issues: readonly NarrativeIssue[];
+  readonly coverage: {
+    readonly supportedEvents: number;
+    readonly candidateEvents: number;
+    readonly disputedEvents: number;
+    readonly supportedRelations: number;
+    readonly unresolvedRelations: number;
+    readonly evidenceCount: number;
+  };
+}
+export interface NarrativeQuestionResult {
+  readonly status: "answered" | "ambiguous" | "unknown";
+  readonly answer: string | null;
+  readonly evidence: readonly NarrativeEvidenceSpan[];
+  readonly explanation: string;
+}
+
+function uniqueById<T extends { readonly id: string }>(items: readonly T[]): boolean {
+  return new Set(items.map(item => item.id)).size === items.length;
+}
+function validId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 160;
+}
+function validEvidence(span: NarrativeEvidenceSpan, text: string): boolean {
+  return !!span && Number.isSafeInteger(span.startUtf16) &&
+    Number.isSafeInteger(span.endUtf16) && span.startUtf16 >= 0 &&
+    span.endUtf16 > span.startUtf16 && span.endUtf16 <= text.length &&
+    text.slice(span.startUtf16, span.endUtf16) === span.quote &&
+    span.evidenceId.length > 0 && span.engine.length > 0 &&
+    Array.isArray(span.provenance) && span.provenance.length > 0 &&
+    span.provenance.every(value => typeof value === "string" && value.length > 0);
+}
+function allEvidenceValid(items: readonly NarrativeEvidenceSpan[], text: string): boolean {
+  return items.length > 0 && items.every(item => validEvidence(item, text));
+}
+function freezeEvidence(items: readonly NarrativeEvidenceSpan[]): readonly NarrativeEvidenceSpan[] {
+  return Object.freeze(items.map(item => Object.freeze({
+    ...item, provenance: Object.freeze([...item.provenance])
+  })));
+}
+function hasPath(from: string, to: string, edges: readonly NarrativeRelation[]): boolean {
+  const adjacency = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (edge.status !== "supported" || (edge.kind !== "before" && edge.kind !== "causes")) continue;
+    const list = adjacency.get(edge.from) ?? [];
+    list.push(edge.to);
+    adjacency.set(edge.from, list);
+  }
+  const pending = [from];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (current === to) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    pending.push(...(adjacency.get(current) ?? []));
+  }
+  return false;
+}
+
+/** Validate and assemble a coherent, evidence-linked narrative graph. */
+export function buildRuntime30NarrativeState(input: NarrativeStoryInput): NarrativeStoryState {
+  if (!input || !validId(input.storyId) || typeof input.languageTag !== "string" ||
+      !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(input.languageTag) ||
+      typeof input.text !== "string" || input.text.length === 0 ||
+      !Array.isArray(input.characters) || !Array.isArray(input.events) ||
+      !Array.isArray(input.relations) || (input.states !== undefined && !Array.isArray(input.states))) {
+    throw new TypeError("Narrative input requires a story identity, locale, source text and graph collections.");
+  }
+  const states = input.states ?? [];
+  if (input.events.length > RUNTIME30_NARRATIVE_MAX_EVENTS ||
+      input.characters.length > RUNTIME30_NARRATIVE_MAX_CHARACTERS ||
+      input.relations.length > RUNTIME30_NARRATIVE_MAX_RELATIONS) {
+    throw new RangeError("Narrative graph exceeds its configured limits.");
+  }
+  if (!uniqueById(input.characters) || !uniqueById(input.events) ||
+      !uniqueById(input.relations)) throw new TypeError("Narrative graph IDs must be unique within each collection.");
+  const characterIds = new Set(input.characters.map(item => item.id));
+  const eventIds = new Set(input.events.map(item => item.id));
+  for (const character of input.characters) {
+    if (!validId(character.id) || !Array.isArray(character.aliases) ||
+        !allEvidenceValid(character.mentions, input.text)) {
+      throw new TypeError("Every character identity requires valid mention evidence.");
+    }
+  }
+  for (const event of input.events) {
+    if (!validId(event.id) || typeof event.predicate !== "string" || !event.predicate.trim() ||
+        !Array.isArray(event.participants) || event.participants.some(id => !characterIds.has(id)) ||
+        !["supported", "candidate", "disputed", "unknown"].includes(event.status) ||
+        (event.timeIndex !== undefined && !Number.isSafeInteger(event.timeIndex)) ||
+        !allEvidenceValid(event.evidence, input.text)) {
+      throw new TypeError("Every event requires known participants, a status and source-grounded evidence.");
+    }
+  }
+  for (const relation of input.relations) {
+    if (!validId(relation.id) || !eventIds.has(relation.from) || !eventIds.has(relation.to) ||
+        relation.from === relation.to ||
+        !["before", "after", "causes", "enables", "prevents", "motivates", "reveals", "contradicts", "same-character"].includes(relation.kind) ||
+        !["supported", "candidate", "disputed", "unknown"].includes(relation.status) ||
+        !allEvidenceValid(relation.evidence, input.text)) {
+      throw new TypeError("Narrative relations must connect distinct known events and cite evidence.");
+    }
+  }
+  for (const state of states) {
+    if (!characterIds.has(state.characterId) || !eventIds.has(state.atEventId) ||
+        !state.attribute.trim() || !state.value.trim() ||
+        !["supported", "candidate", "disputed", "unknown"].includes(state.status) ||
+        !allEvidenceValid(state.evidence, input.text)) {
+      throw new TypeError("Character states must reference known characters/events and cite evidence.");
+    }
+  }
+  const issues: NarrativeIssue[] = [];
+  const supportedBefore = input.relations.filter(item => item.status === "supported" && item.kind === "before");
+  for (const relation of supportedBefore) {
+    if (hasPath(relation.to, relation.from, supportedBefore)) {
+      issues.push(Object.freeze({
+        code: "TEMPORAL_CYCLE", severity: "error",
+        subjectIds: Object.freeze([relation.from, relation.to]),
+        explanation: "Supported before-relations form a temporal cycle; chronology is unresolved."
+      }));
+    }
+  }
+  for (const relation of input.relations.filter(item => item.status === "supported" && item.kind === "contradicts")) {
+    issues.push(Object.freeze({
+      code: "EXPLICIT_NARRATIVE_CONTRADICTION", severity: "warning",
+      subjectIds: Object.freeze([relation.from, relation.to]),
+      explanation: "The source-backed graph contains an explicit contradiction; both readings are retained."
+    }));
+  }
+  const chronologicalEventIds = [...input.events].sort((a, b) => {
+    if (a.timeIndex !== undefined && b.timeIndex !== undefined) return a.timeIndex - b.timeIndex;
+    if (hasPath(a.id, b.id, supportedBefore)) return -1;
+    if (hasPath(b.id, a.id, supportedBefore)) return 1;
+    return 0;
+  }).map(item => item.id);
+  const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
+    input.events.reduce((n, item) => n + item.evidence.length, 0) +
+    input.relations.reduce((n, item) => n + item.evidence.length, 0) +
+    states.reduce((n, item) => n + item.evidence.length, 0);
+  return Object.freeze({
+    schema: RUNTIME30_NARRATIVE_SCHEMA,
+    storyId: input.storyId,
+    languageTag: input.languageTag,
+    sourceLengthUtf16: input.text.length,
+    characters: Object.freeze(input.characters.map(item => Object.freeze({
+      ...item, aliases: Object.freeze([...item.aliases]), mentions: freezeEvidence(item.mentions)
+    }))),
+    events: Object.freeze(input.events.map(item => Object.freeze({
+      ...item, participants: Object.freeze([...item.participants]), evidence: freezeEvidence(item.evidence)
+    }))),
+    relations: Object.freeze(input.relations.map(item => Object.freeze({...item, evidence: freezeEvidence(item.evidence)}))),
+    states: Object.freeze(states.map(item => Object.freeze({...item, evidence: freezeEvidence(item.evidence)}))),
+    chronologicalEventIds: Object.freeze(chronologicalEventIds),
+    issues: Object.freeze(issues),
+    coverage: Object.freeze({
+      supportedEvents: input.events.filter(item => item.status === "supported").length,
+      candidateEvents: input.events.filter(item => item.status === "candidate").length,
+      disputedEvents: input.events.filter(item => item.status === "disputed").length,
+      supportedRelations: input.relations.filter(item => item.status === "supported").length,
+      unresolvedRelations: input.relations.filter(item => item.status !== "supported").length,
+      evidenceCount
+    })
+  });
+}
+
+/** Answer only from supported graph facts; do not turn absence into a guess. */
+export function answerRuntime30NarrativeQuestion(
+  state: NarrativeStoryState,
+  question: { readonly kind: "what-happened" | "who-participated" | "why" | "when"; readonly eventId: string }
+): NarrativeQuestionResult {
+  const event = state.events.find(item => item.id === question.eventId);
+  if (!event || event.status !== "supported") return Object.freeze({
+    status: "unknown", answer: null, evidence: Object.freeze([]),
+    explanation: "The requested event is absent or is not supported by source evidence."
+  });
+  const relations = state.relations.filter(item => item.status === "supported" &&
+    (item.from === event.id || item.to === event.id));
+  if (question.kind === "why") {
+    const causes = relations.filter(item => item.kind === "causes" && item.to === event.id);
+    if (causes.length === 0) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No supported causal antecedent is recorded for this event."
+    });
+    if (causes.length > 1) return Object.freeze({
+      status: "ambiguous", answer: null, evidence: freezeEvidence(causes.flatMap(item => item.evidence)),
+      explanation: "Multiple supported causal antecedents are recorded; the system does not select one."
+    });
+    return Object.freeze({
+      status: "answered", answer: causes[0]!.from,
+      evidence: freezeEvidence(causes[0]!.evidence),
+      explanation: "The answer is grounded in a supported causes-relation."
+    });
+  }
+  if (question.kind === "who-participated") {
+    const participants = event.participants.map(id => state.characters.find(item => item.id === id)!).filter(Boolean);
+    if (!participants.length) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No supported participant identity is attached to this event."
+    });
+    return Object.freeze({
+      status: "answered", answer: participants.map(item => item.id).join(", "),
+      evidence: freezeEvidence(event.evidence),
+      explanation: "Participants are taken from the event's source-grounded identity links."
+    });
+  }
+  if (question.kind === "when") {
+    if (event.timeIndex === undefined) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No explicit or resolved time index is available for this event."
+    });
+    return Object.freeze({
+      status: "answered", answer: String(event.timeIndex),
+      evidence: freezeEvidence(event.evidence),
+      explanation: "The event has a supplied time index backed by its source evidence."
+    });
+  }
+  return Object.freeze({
+    status: "answered", answer: event.predicate,
+    evidence: freezeEvidence(event.evidence),
+    explanation: "The event predicate is returned with its supporting source spans."
+  });
+}
