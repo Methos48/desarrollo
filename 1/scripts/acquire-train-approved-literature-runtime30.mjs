@@ -1497,8 +1497,8 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
   const legalText=htmlText(decoded).replace(/&sect;/giu,"§");
-  if(!/§\\s*64/iu.test(legalText)||
-     !/siebzig\\s+Jahre\\s+nach\\s+dem\\s+Tode\\s+des\\s+Urhebers/iu.test(legalText)){
+  if(!/§\s*64/iu.test(legalText)||
+     !/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText)){
    fail(label+" does not contain the exact expected German §64 legal wording.","SOURCE_ENCODING_INVALID");
   }
   return decoded;
