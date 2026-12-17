@@ -1336,6 +1336,13 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     break;
    }
    const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
+   if(retryable&&sourceUrl.hostname==="upload.wikimedia.org"&&response.status===429){
+    // Wikimedia CDN rate limits can persist for every Node fetch retry. Hand off
+    // this exact pinned upload URL to the already bounded HTTPS curl fallback
+    // rather than spending the full retry window before using it.
+    lastNetworkError=Object.assign(new Error(label+" Wikimedia HTTP 429 rate limit."),{code:"SOURCE_HTTP_429"});
+    break;
+   }
    if(retryable&&attempt<maxAttempts-1){
     await sleep(resolveRetryAfterMilliseconds(response.headers?.get?.("retry-after")) ?? Math.min(250*(2**attempt),30000),externalSignal);
     throwIfAborted();
