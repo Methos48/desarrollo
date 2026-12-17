@@ -584,7 +584,7 @@ function assertTrainingArguments(args) {
 export function resolveRuntime30PrivateCycleTrainingArguments(args = [], env = process.env) {
   assertTrainingArguments(args);
   if (env?.GITHUB_EVENT_NAME !== "push") return Object.freeze([...args]);
-  const budgetIndexes = args.map((arg, index) => /^--max-code-points=\\d+$/u.test(arg) ? index : -1)
+  const budgetIndexes = args.map((arg, index) => /^--max-code-points=\d+$/u.test(arg) ? index : -1)
     .filter(index => index >= 0);
   if (budgetIndexes.length !== 1) return Object.freeze([...args]);
   const index = budgetIndexes[0];
