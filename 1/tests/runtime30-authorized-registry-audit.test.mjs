@@ -67,7 +67,7 @@ test("the closed owner allowlist has exactly 269 item-level authorized sources a
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 53,
     "commons-public-domain-scan": 4,
-    "commons-hindi-public-domain-scan": 1,
+    "commons-hindi-public-domain-scan": 2,
     "commons-urdu-public-domain-scan": 2,
     "commons-vietnamese-public-domain-scan": 1,
     "commons-tamil-public-domain-scan": 1,
