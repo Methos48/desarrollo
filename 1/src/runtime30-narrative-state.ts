@@ -386,7 +386,7 @@ export function extendRuntime30NarrativeState(
 /** Answer only from supported graph facts; do not turn absence into a guess. */
 export function answerRuntime30NarrativeQuestion(
   state: NarrativeStoryState,
-  question: { readonly kind: "what-happened" | "who-participated" | "why" | "when"; readonly eventId: string }
+  question: { readonly kind: "what-happened" | "who-participated" | "why" | "when" | "character-state"; readonly eventId: string; readonly characterId?: string }
 ): NarrativeQuestionResult {
   const event = state.events.find(item => item.id === question.eventId);
   if (!event || event.status !== "supported") return Object.freeze({
@@ -488,6 +488,63 @@ export function answerRuntime30NarrativeQuestion(
       status: "answered", answer: participants.map(item => item.id).join(", "),
       evidence: freezeEvidence(identityEvidence),
       explanation: "Participants combine explicit identity links with unique exact-surface matches corroborated by character mention evidence."
+    });
+  }
+  if (question.kind === "character-state") {
+    const targetCharacterIds = question.characterId
+      ? [question.characterId]
+      : event.participants;
+    if (targetCharacterIds.length === 0 || targetCharacterIds.some(id =>
+      !state.characters.some(character => character.id === id)
+    )) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "A character-state question requires an explicitly identified character or supported event participant."
+    });
+    const chronologyIndex = new Map(state.chronologicalEventIds.map((id, index) => [id, index]));
+    const targetIndex = chronologyIndex.get(event.id);
+    if (targetIndex === undefined || state.issues.some(issue =>
+      issue.code === "TEMPORAL_CYCLE" &&
+      (issue.subjectIds.includes(event.id) || state.states.some(item =>
+        targetCharacterIds.includes(item.characterId) && issue.subjectIds.includes(item.atEventId)
+      ))
+    )) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "A temporal contradiction prevents reliable ordering of the requested character state."
+    });
+    const resolved: string[] = [];
+    const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
+    for (const characterId of targetCharacterIds) {
+      const eligible = state.states.filter(item =>
+        item.characterId === characterId && item.status === "supported" &&
+        (chronologyIndex.get(item.atEventId) ?? Number.POSITIVE_INFINITY) <= targetIndex
+      );
+      const byAttribute = new Map<string, NarrativeCharacterState[]>();
+      for (const item of eligible) {
+        const list = byAttribute.get(item.attribute) ?? [];
+        list.push(item);
+        byAttribute.set(item.attribute, list);
+      }
+      for (const [attribute, assertions] of byAttribute) {
+        const latestIndex = Math.max(...assertions.map(item => chronologyIndex.get(item.atEventId)!));
+        const latest = assertions.filter(item => chronologyIndex.get(item.atEventId) === latestIndex);
+        const values = new Set(latest.map(item => item.value));
+        if (values.size > 1) return Object.freeze({
+          status: "ambiguous", answer: null, evidence: freezeEvidence(latest.flatMap(item => item.evidence)),
+          explanation: "Conflicting supported values exist for the same character attribute at the latest narrative point."
+        });
+        const selected = latest[0]!;
+        resolved.push(characterId + ": " + attribute + "=" + selected.value);
+        stateEvidence.push(...selected.evidence);
+      }
+    }
+    if (resolved.length === 0) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No supported character-state assertion is available at or before the requested event."
+    });
+    return Object.freeze({
+      status: "answered", answer: resolved.join("; "),
+      evidence: freezeEvidence(stateEvidence),
+      explanation: "The latest supported state assertions at or before the requested event are returned using the story's resolved chronology."
     });
   }
   if (question.kind === "when") {
