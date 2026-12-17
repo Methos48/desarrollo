@@ -484,3 +484,21 @@ test("does not attach identity from an alias or a different same-surface source 
   assert.equal(answer.status,"unknown");
   assert.equal(answer.answer,null);
 });
+
+test("restores legacy generated mention IDs as mention-only instead of confirmed characters",()=>{
+  const input=story();
+  const nameSpan=ev("Tomas","legacy-tomas-name");
+  input.characters=[{
+    id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
+    aliases:["Tomas"],
+    mentions:[nameSpan]
+  }];
+  input.events=input.events.map(item=>item.id==="find"
+    ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[ev("Tomas","legacy-tomas-argument")]}]}
+    : item);
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/mention-only/i);
+});

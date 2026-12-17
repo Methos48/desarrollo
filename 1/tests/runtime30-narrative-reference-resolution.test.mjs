@@ -390,3 +390,20 @@ test("labels mention-only character spans as provisional reference evidence",()=
   assert.equal(candidate.antecedents[0].characterEvidenceStatus,"mention-only");
   assert.equal(candidate.candidateCharacterEvidenceStatus,"mention-only");
 });
+
+test("keeps pre-v4 generated mention IDs provisional when the status field is absent",()=>{
+  const text="Mara entered. She spoke.";
+  const mentionSpan=sourceEvidence(text,"Mara","legacy-mara-mention");
+  const state=analyze(text,[
+    event(text,"mara-enter","entered",[argument(text,"Mara","mara-name","agent","PROPN","Fem")]),
+    event(text,"she-speak","spoke",[argument(text,"She","she-pronoun","agent","PRON","Fem")])
+  ],[{
+    id:"segment-0-mention-"+mentionSpan.startUtf16+"-"+mentionSpan.endUtf16,
+    aliases:["Mara"],
+    mentions:[mentionSpan]
+  }]);
+  const candidate=resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status,"candidate");
+  assert.equal(candidate.antecedents[0].characterEvidenceStatus,"mention-only");
+  assert.equal(candidate.candidateCharacterEvidenceStatus,"mention-only");
+});

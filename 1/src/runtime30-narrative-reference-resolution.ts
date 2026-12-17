@@ -5,6 +5,7 @@
  * source-grounded participant mentions, and reports candidate/ambiguous/
  * unresolved links. It never upgrades a candidate reference to an identity fact.
  */
+import { resolveRuntime30NarrativeCharacterIdentityStatus } from "./runtime30-narrative-state.js";
 import type {
   NarrativeEvidenceSpan,
   NarrativeCharacterIdentityStatus,
@@ -162,7 +163,7 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
           span.startUtf16 === mention.startUtf16 &&
           span.endUtf16 === mention.endUtf16 &&
           span.quote === mention.quote
-        ).map(mention => ({characterId: character.id, mention, identityStatus: character.identityStatus ?? "confirmed"}))
+        ).map(mention => ({characterId: character.id, mention, identityStatus: resolveRuntime30NarrativeCharacterIdentityStatus(character)}))
       );
       const characterIds = Object.freeze([...new Set(
         matchingCharacterMentions.map(item => item.characterId)

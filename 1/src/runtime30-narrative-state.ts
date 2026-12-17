@@ -32,6 +32,20 @@ export interface NarrativeCharacter {
   /** Omitted on legacy caller-supplied identities (treated as confirmed); extraction must use mention-only. */
   readonly identityStatus?: NarrativeCharacterIdentityStatus;
 }
+
+/**
+ * Resolve the effective identity status, including IDs generated before the
+ * identityStatus field existed. Legacy mention-node IDs must remain provisional
+ * after checkpoint restore rather than becoming confirmed by omission.
+ */
+export function resolveRuntime30NarrativeCharacterIdentityStatus(
+  character: Pick<NarrativeCharacter, "id" | "identityStatus">
+): NarrativeCharacterIdentityStatus {
+  if (character.identityStatus !== undefined) return character.identityStatus;
+  return /^(?:segment-\\d+-)?mention-\\d+-\\d+$/u.test(character.id)
+    ? "mention-only"
+    : "confirmed";
+}
 export type NarrativeMorphologyStatus =
   | "confirmed" | "ambiguous" | "conflict" | "unmatched" | "not-supplied";
 
@@ -493,8 +507,8 @@ export function extendRuntime30NarrativeState(
     const identityRank: Record<NarrativeCharacterIdentityStatus, number> = {
       "mention-only": 0, candidate: 1, confirmed: 2
     };
-    const existingStatus = existing.identityStatus ?? "confirmed";
-    const incomingStatus = character.identityStatus ?? "confirmed";
+    const existingStatus = resolveRuntime30NarrativeCharacterIdentityStatus(existing);
+    const incomingStatus = resolveRuntime30NarrativeCharacterIdentityStatus(character);
     const identityStatus = identityRank[existingStatus] >= identityRank[incomingStatus]
       ? existingStatus : incomingStatus;
     characters.set(character.id, {
@@ -695,7 +709,7 @@ export function answerRuntime30NarrativeQuestion(
     let unresolvedArgument = false;
     for (const participantId of event.participants) {
       const character = state.characters.find(item => item.id === participantId);
-      if (!character || (character.identityStatus ?? "confirmed") !== "confirmed") {
+      if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") {
         unresolvedArgument = true;
         continue;
       }
@@ -759,7 +773,7 @@ export function answerRuntime30NarrativeQuestion(
       : event.participants;
     if (targetCharacterIds.length === 0 || targetCharacterIds.some(id =>
       !state.characters.some(character => character.id === id &&
-        (character.identityStatus ?? "confirmed") === "confirmed")
+        resolveRuntime30NarrativeCharacterIdentityStatus(character) === "confirmed")
     )) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "A character-state question requires an explicitly confirmed identity or supported event participant; a mention-only node is insufficient."
