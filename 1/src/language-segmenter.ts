@@ -1155,7 +1155,7 @@ function segmentLanguageTextUnchecked(input: unknown): LanguageSegmentationResul
                 : "approved-first-party-lexicon";
           const dictionaryResult = projectApprovedLexiconWordCandidates(
             slice, localGraphemeBoundaries, numericSeparators,
-            parsed.approvedLexiconEntries ?? [], scope.languageTag, resolvedBaseLanguage
+            scopeLexiconEntries, scope.languageTag, resolvedBaseLanguage
           );
           candidates = dictionaryResult.candidates;
           unclassifiedLexicalRunCount = dictionaryResult.unclassifiedLexicalRunCount;
