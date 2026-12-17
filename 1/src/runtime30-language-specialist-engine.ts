@@ -204,6 +204,16 @@ function rebaseGrammaticalRelationPayload(analysis: unknown, offset: number): un
         const clauseEvidence = rawCandidate.clauseEvidence;
         return {
           ...rawCandidate,
+          relations:Array.isArray(rawCandidate.relations)
+            ? rawCandidate.relations.map(rawRelation=>{
+                if (!isRecord(rawRelation)) return rawRelation;
+                return {
+                  ...rawRelation,
+                  dependent:rebaseSpan(rawRelation.dependent),
+                  head:rebaseSpan(rawRelation.head)
+                };
+              })
+            : rawCandidate.relations,
           clauseEvidence:{
             ...clauseEvidence,
             clauses:Array.isArray(clauseEvidence.clauses)

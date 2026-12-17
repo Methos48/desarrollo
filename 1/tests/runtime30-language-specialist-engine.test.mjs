@@ -244,7 +244,10 @@ test("rebases reviewed temporal clause spans from adjacent context to target off
  const clauseAnalysis={
   status:"partial",
   source:{startUtf16:6,endUtf16:33,textLengthUtf16:27},
-  candidates:[{clauseEvidence:{
+  candidates:[{relations:[{
+   dependent:{startUtf16:12,endUtf16:16,surfaceForm:"when"},
+   head:{startUtf16:18,endUtf16:22,surfaceForm:"when"}
+  }],clauseEvidence:{
    relation:"temporal",
    construction:"subordinate-temporal",
    clauses:[
@@ -275,6 +278,12 @@ test("rebases reviewed temporal clause spans from adjacent context to target off
  ]),[[0,11],[12,27]]);
  assert.deepEqual(grammatical?.payload.candidates[0].clauseEvidence.connector,{
   text:"when",role:"nexo",startUtf16:12,endUtf16:16
+ });
+ assert.deepEqual(grammatical?.payload.candidates[0].relations[0].dependent,{
+  startUtf16:6,endUtf16:10,surfaceForm:"when"
+ });
+ assert.deepEqual(grammatical?.payload.candidates[0].relations[0].head,{
+  startUtf16:12,endUtf16:16,surfaceForm:"when"
  });
 });
 
