@@ -310,10 +310,15 @@ export function answerRuntime30NarrativeQuestion(
       status: "ambiguous", answer: null, evidence: freezeEvidence(causes.flatMap(item => item.evidence)),
       explanation: "Multiple supported causal antecedents are recorded; the system does not select one."
     });
+    const antecedent = state.events.find(item => item.id === causes[0]!.from);
+    if (!antecedent || antecedent.status !== "supported") return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "The causal edge points to an antecedent that is not independently supported."
+    });
     return Object.freeze({
-      status: "answered", answer: causes[0]!.from,
-      evidence: freezeEvidence(causes[0]!.evidence),
-      explanation: "The answer is grounded in a supported causes-relation."
+      status: "answered", answer: antecedent.predicate,
+      evidence: freezeEvidence([...antecedent.evidence, ...causes[0]!.evidence]),
+      explanation: "The antecedent event is returned in plain language with evidence for both the event and its causal link."
     });
   }
   if (question.kind === "who-participated") {
