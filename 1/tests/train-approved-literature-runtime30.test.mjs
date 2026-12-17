@@ -1119,7 +1119,22 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(profile.privacy.rawSentencesStored,false);
  assert.equal(profile.privacy.ngramStringsStored,false);
  assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.26.0");
+ assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.27.0");
+  const pragmaticsCoverage=report.ownPragmaticsPackageCoverage;
+  assert.ok(pragmaticsCoverage);
+  assert.equal(pragmaticsCoverage.cataloguedLanguageCount,30);
+  assert.equal(pragmaticsCoverage.loadedLanguageCount,30);
+  assert.equal(pragmaticsCoverage.loadedEntryCount,60);
+  assert.equal(pragmaticsCoverage.aiInternalLanguageCount,30);
+  assert.equal(pragmaticsCoverage.humanDoubleLanguageCount,0);
+  assert.equal(pragmaticsCoverage.resourceIntegrityCount,30);
+  assert.equal(pragmaticsCoverage.perLanguage.length,30);
+  assert.ok(pragmaticsCoverage.perLanguage.every(item=>
+   item.status==="loaded"&&item.reviewMode==="ai-internal"&&item.entryCount===2&&
+   /^[0-9a-f]{64}$/u.test(item.sha256)&&Number.isSafeInteger(item.byteLength)&&item.byteLength>0
+  ));
+  assert.deepEqual(result.ownPragmaticsPackageCoverage,pragmaticsCoverage);
+  assert.ok(report.limitations.some(item=>item.includes("exactly two AI-internally reviewed speech-act patterns per base language")));
  assert.equal(report.sourceVersionIdPolicy,"runtime30-source-version/2");
  assert.equal(report.neuralReplayCompatibleBaseline,false);
  assert.equal(report.neuralReplayedSourceCount,0);

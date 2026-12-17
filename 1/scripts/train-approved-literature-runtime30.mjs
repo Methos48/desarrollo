@@ -1382,6 +1382,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   loadedEntryCount:ownPragmaticsPackageCoverage.loadedEntryCount,
   aiInternalLanguageCount:ownPragmaticsPackageCoverage.aiInternalLanguageCount,
   resourceIntegrityCount:ownPragmaticsPackageCoverage.resourceIntegrityCount,
+  humanDoubleLanguageCount:ownPragmaticsPackageCoverage.humanDoubleLanguageCount,
   loadedLanguages:ownPragmaticsPackageCoverage.loadedLanguages
  }));
  dependencies.onProgress?.(Object.freeze({
@@ -3750,7 +3751,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   parameterDeltas,prePostHoldoutEvaluation,trainingSourcesPerLanguage
  );
  const report={
-  schemaVersion:"runtime30-authorized-literature-training-report/1.26.0",
+  schemaVersion:"runtime30-authorized-literature-training-report/1.27.0",
   sourceVersionIdPolicy:"runtime30-source-version/2",
    sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
   sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
@@ -3765,6 +3766,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
    ownLexiconPackageCoverage,
    ownSemanticContextPackageCoverage,
+   ownPragmaticsPackageCoverage,
   statisticalTrainingMode,
   statisticalNewSourceCount,
   statisticalCandidateNewSourceCount,
@@ -3972,6 +3974,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
    "This run now creates self-supervised distributional pretraining profiles for all nine specialist layers; these profiles are not reviewed linguistic annotations and are not activated as production parses until exact-language specialist resources receive the required review.",
    "The statistical profile covers the 30 target languages but not every language in the broader catalog; runtime evidence is therefore correctly marked partial rather than complete.",
    "The three-engine bundle is exercised on real source-derived probes; specialist layers without reviewed resources emit explicit unavailable/abstained evidence rather than invented analyses.",
+   "Own pragmatics coverage consists of exactly two AI-internally reviewed speech-act patterns per base language (acceptance with commitment and conditional refusal with an alternative); it is not a comprehensive idiom/cultural-pragmatics resource and has no human/native-speaker double review.",
    "The allowlist spans multiple works per base language, but its source selection still does not guarantee balanced dialect, period, genre or register diversity.",
    "Indonesian text is derived from OCR and has not received independent transcription review.",
    "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
@@ -4009,6 +4012,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingKind:report.trainingKind,
    ownLexiconPackageCoverage:report.ownLexiconPackageCoverage,
    ownSemanticContextPackageCoverage:report.ownSemanticContextPackageCoverage,
+   ownPragmaticsPackageCoverage:report.ownPragmaticsPackageCoverage,
   specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
   specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
   specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,
