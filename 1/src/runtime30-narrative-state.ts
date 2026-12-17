@@ -396,14 +396,15 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   const issues: NarrativeIssue[] = [];
+  const eventById = new Map(input.events.map(item => [item.id, item] as const));
   const supportedBefore: NarrativeRelation[] = input.relations
     .filter(item => item.status === "supported" && (item.kind === "before" || item.kind === "after"))
     .map(item => item.kind === "before" ? item : {
       ...item, from: item.to, to: item.from, kind: "before" as const
     });
   for (const relation of supportedBefore) {
-    const fromEvent = input.events.find(item => item.id === relation.from);
-    const toEvent = input.events.find(item => item.id === relation.to);
+    const fromEvent = eventById.get(relation.from);
+    const toEvent = eventById.get(relation.to);
     if (fromEvent?.timeIndex !== undefined && toEvent?.timeIndex !== undefined &&
         fromEvent.timeIndex >= toEvent.timeIndex) {
       issues.push(Object.freeze({
@@ -448,7 +449,6 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   const inputOrder = new Map(input.events.map((item, index) => [item.id, index]));
-  const eventById = new Map(input.events.map(item => [item.id, item] as const));
   // Use ordinal indices as a tie-breaker only when every event has one. Mixing
   // indexed and unindexed pairwise fallbacks can create a non-transitive order.
   const hasCompleteTimeIndices = input.events.every(item => item.timeIndex !== undefined);
