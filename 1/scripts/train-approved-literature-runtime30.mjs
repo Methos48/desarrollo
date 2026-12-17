@@ -2436,7 +2436,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     rolledBackBootstrapLanguages.sort().join("\\u0000")
    )
   };
-  statisticalBaselineEvaluationKind="source-disjoint-bootstrap-cross-work";
+  statisticalBaselineEvaluationKind="same-cycle-half-training-text";
   dependencies.onProgress?.(Object.freeze({
    event:"statistical-bootstrap-cross-work-selection",
    selectionScope:"bootstrap-leave-one-source-work-out-training-only",
