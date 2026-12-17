@@ -172,7 +172,7 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  assert.ok(registry.sources.filter(source=>source.sourceType.startsWith("commons-")).every(source=>wholeWorkTypes.has(source.sourceType)),"every pinned Commons scan is a complete work eligible for an independent whole-work holdout");
  for(const item of selection.perLanguage){
@@ -202,6 +202,25 @@ test("selects one deterministic independent holdout work per base language and p
  assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
  assert.equal(missingTurkish?.holdoutSourceId,null);
 });
+test("selects the Korean KCC full novel as a whole-work holdout when it is the only new Korean work",()=>{
+ const koreanWorkId="kcc-ko-un-su-joeun-nal-1924";
+ const previouslyTrainedKoreanSources=new Set(registry.sources
+  .filter(source=>source.languageBase==="ko"&&source.sourceId!==koreanWorkId)
+  .map(source=>source.sourceId));
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previouslyTrainedKoreanSources);
+ const korean=selection.perLanguage.find(item=>item.languageBase==="ko");
+ assert.ok(korean);
+ assert.equal(korean.availableSourceCount,6);
+ assert.equal(korean.wholeWorkSourceCount,5);
+ assert.equal(korean.auxiliaryDomainSourceCount,1);
+ assert.equal(korean.unsupportedSourceTypeCount,0);
+ assert.equal(korean.holdoutSourceId,koreanWorkId);
+ assert.equal(korean.holdoutSourceType,"korean-expired-work-plaintext");
+ assert.equal(korean.holdoutKind,"whole-work");
+ assert.equal(korean.baselineIndependentHoldoutAvailable,true);
+ assert.equal(korean.holdoutSourcePreviouslyTrained,false);
+});
+
 test("Manoesia remains in Indonesian training while an existing complete work supplies the independent holdout",()=>{
  const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
  const indonesian=selection.perLanguage.find(item=>item.languageBase==="id");
