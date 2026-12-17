@@ -156,7 +156,7 @@ test("the closed owner allowlist has exactly 272 item-level authorized sources a
   assert.equal(rabichaya.every(source=>source.workLicense==="Public domain in the United States"&&source.collectionLicense==="CC0-1.0"&&source.publicDomainVerified===true),true);
   assert.equal(rabichaya.every(source=>source.expectedParquetSha256==="edbc5c8742db043bc760d77952c31a938b72fd8b45aaa1aa5b3ccf453984855e"),true);
   assert.equal(rabichaya.some(source=>["Jogajog","Shesher Kabita","Dui Bon","Malancha","Char Adhyay","Kabuliwala","Dan-Pratidan"].includes(source.workTitleEn)),false);
-  assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 5);
+  assert.equal(registry.sources.filter(source => source.languageBase === "id").length, 6);
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
 

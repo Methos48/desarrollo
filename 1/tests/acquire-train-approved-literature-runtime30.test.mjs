@@ -761,9 +761,9 @@ test("Indonesian WIPO Lex success still requires Article 58 and the author-death
  assert.equal(verifyRuntime30IndonesianCopyrightLawText(law),true);
 });
 
-test("one exact Indonesian Article 58 proof is shared by all four works without sharing their individual rights checks",async()=>{
+test("one exact Indonesian Article 58 proof is shared by all five works without sharing their individual rights checks",async()=>{
  const sources=registry.sources.filter(item=>item.sourceType==="commons-public-domain-scan");
- assert.equal(sources.length,4);
+ assert.equal(sources.length,5);
  assert.ok(sources.every(item=>item.lawProofUrl===sources[0].lawProofUrl));
  const calls=[],events=[];
  let extractionCount=0;
@@ -3024,9 +3024,9 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":4,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"korean-expired-work-plaintext":1});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":5,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"korean-expired-work-plaintext":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,53);
- assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,4);
+ assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,5);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
  assert.ok(historicIndonesianPoetryScan);
  assert.equal(assertApprovedTestValidationSource(historicIndonesianPoetryScan),true);
@@ -3977,7 +3977,7 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
    catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
   }
  }
- assert.equal(registry.sources.length,271);
+ assert.equal(registry.sources.length,272);
  assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });

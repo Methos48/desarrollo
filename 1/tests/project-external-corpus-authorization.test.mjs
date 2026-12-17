@@ -229,7 +229,7 @@ test("the closed training registry contains only the exact owner-authorized sour
   const types = registry.sources.reduce((map,item) => (map[item.sourceType]=(map[item.sourceType]??0)+1,map), {});
   assert.equal(types["cc0-repository-file"], 107);
   assert.equal(types["project-gutenberg"], 53);
-  assert.equal(types["commons-public-domain-scan"], 4);
+  assert.equal(types["commons-public-domain-scan"], 5);
   assert.equal(types["common-voice-sentence-collector"], 31);
   assert.equal(types["macocu-parallel-sentence-tsv"], 3);
   assert.equal(types["soranoha-public-domain-plaintext"], 21);
