@@ -24,10 +24,13 @@ export interface NarrativeEvidenceSpan {
   readonly engine: string;
   readonly provenance: readonly string[];
 }
+export type NarrativeCharacterIdentityStatus = "mention-only" | "candidate" | "confirmed";
 export interface NarrativeCharacter {
   readonly id: string;
   readonly mentions: readonly NarrativeEvidenceSpan[];
   readonly aliases: readonly string[];
+  /** Omitted on legacy caller-supplied identities (treated as confirmed); extraction must use mention-only. */
+  readonly identityStatus?: NarrativeCharacterIdentityStatus;
 }
 export type NarrativeMorphologyStatus =
   | "confirmed" | "ambiguous" | "conflict" | "unmatched" | "not-supplied";
@@ -282,6 +285,8 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   const eventIds = new Set(input.events.map(item => item.id));
   for (const character of input.characters) {
     if (!validId(character.id) || !Array.isArray(character.aliases) ||
+        (character.identityStatus !== undefined &&
+          !["mention-only", "candidate", "confirmed"].includes(character.identityStatus)) ||
         !allEvidenceValid(character.mentions, input.text)) {
       throw new TypeError("Every character identity requires valid mention evidence.");
     }
@@ -485,10 +490,18 @@ export function extendRuntime30NarrativeState(
       characters.set(character.id, {...character, mentions:rebase(character.mentions)});
       continue;
     }
+    const identityRank: Record<NarrativeCharacterIdentityStatus, number> = {
+      "mention-only": 0, candidate: 1, confirmed: 2
+    };
+    const existingStatus = existing.identityStatus ?? "confirmed";
+    const incomingStatus = character.identityStatus ?? "confirmed";
+    const identityStatus = identityRank[existingStatus] >= identityRank[incomingStatus]
+      ? existingStatus : incomingStatus;
     characters.set(character.id, {
       id: existing.id,
       aliases: [...new Set([...existing.aliases, ...character.aliases])],
-      mentions: [...existing.mentions, ...rebase(character.mentions)]
+      mentions: [...existing.mentions, ...rebase(character.mentions)],
+      identityStatus
     });
   }
   const assertFreshIds = (kind: string, oldItems: readonly {readonly id:string}[], newItems: readonly {readonly id:string}[]): void => {
@@ -677,9 +690,17 @@ export function answerRuntime30NarrativeQuestion(
     });
   }
   if (question.kind === "who-participated") {
-    const participantIds = new Set(event.participants);
+    const participantIds = new Set<string>();
     const identityEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     let unresolvedArgument = false;
+    for (const participantId of event.participants) {
+      const character = state.characters.find(item => item.id === participantId);
+      if (!character || (character.identityStatus ?? "confirmed") !== "confirmed") {
+        unresolvedArgument = true;
+        continue;
+      }
+      participantIds.add(participantId);
+    }
     const participantRoles = new Set([
       "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
       "recipient", "beneficiary", "speaker", "addressee", "theme",
@@ -689,29 +710,37 @@ export function answerRuntime30NarrativeQuestion(
       // Adjunct roles such as location, time, instrument and manner must never
       // become character identities merely because their surface matches a name.
       if (!participantRoles.has(argument.role.normalize("NFKC").toLocaleLowerCase("en"))) continue;
-      const surface = argument.text.normalize("NFKC").toLocaleLowerCase(state.languageTag);
-      const matches = state.characters.filter(character => {
-        const names = [...character.aliases, ...character.mentions.map(item => item.quote)];
-        return names.some(name => name.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface) &&
-          character.mentions.some(mention =>
-            mention.quote.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface
-          );
+      // Identity is linked by the exact source span, not by a repeated name
+      // surface elsewhere in the story. Aliases alone never establish coreference.
+      const matches = state.characters.flatMap(character => {
+        const matchedMentions = character.mentions.filter(mention =>
+          argument.evidence.some(span =>
+            span.startUtf16 === mention.startUtf16 &&
+            span.endUtf16 === mention.endUtf16 &&
+            span.quote === mention.quote
+          )
+        );
+        return matchedMentions.length > 0 ? [{character, mentions:matchedMentions}] : [];
       });
       if (matches.length > 1) {
         unresolvedArgument = true;
-        identityEvidence.push(...argument.evidence);
+        identityEvidence.push(...argument.evidence, ...matches.flatMap(item => item.mentions));
         continue;
       }
       if (matches.length === 1) {
-        participantIds.add(matches[0]!.id);
-        identityEvidence.push(...argument.evidence, ...matches[0]!.mentions.filter(mention =>
-          mention.quote.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface
-        ));
+        const match = matches[0]!;
+        if ((match.character.identityStatus ?? "confirmed") !== "confirmed") {
+          unresolvedArgument = true;
+          identityEvidence.push(...argument.evidence, ...match.mentions);
+          continue;
+        }
+        participantIds.add(match.character.id);
+        identityEvidence.push(...argument.evidence, ...match.mentions);
       }
     }
     if (unresolvedArgument) return Object.freeze({
       status: "ambiguous", answer: null, evidence: freezeEvidence(identityEvidence),
-      explanation: "At least one event argument matches multiple source-mentioned character identities; no identity is selected."
+      explanation: "At least one participant link is unresolved, candidate-only, mention-only, or spans multiple source-mentioned identities; no unconfirmed identity is selected."
     });
     const participants = [...participantIds].map(id => state.characters.find(item => item.id === id)!).filter(Boolean);
     if (!participants.length) return Object.freeze({
@@ -721,7 +750,7 @@ export function answerRuntime30NarrativeQuestion(
     return Object.freeze({
       status: "answered", answer: participants.map(item => item.id).join(", "),
       evidence: freezeEvidence(identityEvidence),
-      explanation: "Participants combine explicit identity links with unique exact-surface matches corroborated by character mention evidence."
+      explanation: "Participants combine explicit confirmed identity links with unique exact source-span matches; aliases and mention-only nodes cannot establish identity."
     });
   }
   if (question.kind === "character-state") {
@@ -729,10 +758,11 @@ export function answerRuntime30NarrativeQuestion(
       ? [question.characterId]
       : event.participants;
     if (targetCharacterIds.length === 0 || targetCharacterIds.some(id =>
-      !state.characters.some(character => character.id === id)
+      !state.characters.some(character => character.id === id &&
+        (character.identityStatus ?? "confirmed") === "confirmed")
     )) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "A character-state question requires an explicitly identified character or supported event participant."
+      explanation: "A character-state question requires an explicitly confirmed identity or supported event participant; a mention-only node is insufficient."
     });
     if (state.issues.some(issue =>
       issue.code === "TEMPORAL_CYCLE" &&

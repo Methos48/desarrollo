@@ -102,6 +102,7 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
   assert.deepEqual(state.events[0].participants,[]);
   assert.equal(state.characters.length,1);
   assert.equal(state.characters[0].id,"mention-0-4");
+  assert.equal(state.characters[0].identityStatus,"mention-only");
   assert.deepEqual(state.characters[0].aliases,["Mara"]);
   assert.deepEqual(state.characters[0].mentions.map(item=>[item.startUtf16,item.endUtf16,item.quote]),[[0,4,"Mara"]]);
   assert.equal(state.relations.length,0);
@@ -180,5 +181,6 @@ test("keeps identical proper-name surfaces as separate mention nodes when their 
   assert.equal(state.characters.length,2);
   assert.deepEqual(state.characters.map(item=>item.id),["mention-0-4","mention-"+secondStart+"-"+(secondStart+4)]);
   assert.deepEqual(state.characters.map(item=>item.aliases),[["Mara"],["Mara"]]);
+  assert.deepEqual(state.characters.map(item=>item.identityStatus),["mention-only","mention-only"]);
   assert.deepEqual(state.characters.map(item=>item.mentions[0].quote),["Mara","Mara"]);
 });

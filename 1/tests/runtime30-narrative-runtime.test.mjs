@@ -117,6 +117,7 @@ test("wires concurrent engines to extraction and a source-grounded candidate sto
   assert.deepEqual(result.memory.state.events[0].participants, []);
   assert.equal(result.memory.state.characters.length, 1);
   assert.equal(result.memory.state.characters[0].id, "segment-0-mention-0-4");
+  assert.equal(result.memory.state.characters[0].identityStatus, "mention-only");
   assert.deepEqual(result.memory.state.characters[0].aliases, ["Mara"]);
   assert.equal(result.memory.state.relations.length, 0);
   assert.equal(result.narrativeStatus, "candidate-only");
@@ -176,6 +177,7 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
     "a source-compatible pronoun remains provisional rather than a confirmed identity");
   assert.deepEqual(second.references.candidates[0].candidateCharacterIds, ["segment-0-mention-0-4"]);
   assert.equal(second.references.candidates[0].candidateCharacterIdentityStatus, "unique-candidate");
+  assert.equal(second.references.candidates[0].candidateCharacterEvidenceStatus, "mention-only");
   assert.deepEqual(second.memory.state.events.map(item => item.participants), [[], []],
     "mention nodes and candidate references must not be promoted to established participants");
 });

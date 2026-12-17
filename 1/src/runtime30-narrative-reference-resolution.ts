@@ -7,6 +7,7 @@
  */
 import type {
   NarrativeEvidenceSpan,
+  NarrativeCharacterIdentityStatus,
   NarrativeEventArgument,
   NarrativeStoryState,
 } from "./runtime30-narrative-state.js";
@@ -31,6 +32,7 @@ export interface Runtime30NarrativeReferenceAntecedent {
   /** Character IDs are attached only when an exact source span is already registered. */
   readonly characterIds: readonly string[];
   readonly characterIdentityStatus: "unlinked" | "unique" | "ambiguous";
+  readonly characterEvidenceStatus: "unlinked" | "mention-only" | "candidate" | "confirmed" | "mixed";
   readonly sharedFeatures: readonly {
     readonly feature: string;
     readonly values: readonly string[];
@@ -47,6 +49,7 @@ export interface Runtime30NarrativeReferenceCandidate {
   /** Union of character IDs grounded at the candidate antecedent spans; never a confirmed identity fact. */
   readonly candidateCharacterIds: readonly string[];
   readonly candidateCharacterIdentityStatus: "unlinked" | "unique-candidate" | "ambiguous";
+  readonly candidateCharacterEvidenceStatus: "unlinked" | "mention-only" | "candidate" | "confirmed" | "mixed";
   readonly evidence: readonly NarrativeEvidenceSpan[];
   readonly explanation: string;
 }
@@ -75,6 +78,7 @@ interface MentionWithArgument {
   readonly evidence: readonly NarrativeEvidenceSpan[];
   readonly characterIds: readonly string[];
   readonly characterEvidence: readonly NarrativeEvidenceSpan[];
+  readonly characterEvidenceStatus: "unlinked" | "mention-only" | "candidate" | "confirmed" | "mixed";
 }
 
 function morphologyIsUncertain(argument: NarrativeEventArgument): boolean {
@@ -158,12 +162,16 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
           span.startUtf16 === mention.startUtf16 &&
           span.endUtf16 === mention.endUtf16 &&
           span.quote === mention.quote
-        ).map(mention => ({characterId: character.id, mention}))
+        ).map(mention => ({characterId: character.id, mention, identityStatus: character.identityStatus ?? "confirmed"}))
       );
       const characterIds = Object.freeze([...new Set(
         matchingCharacterMentions.map(item => item.characterId)
       )].sort());
       const characterEvidence = Object.freeze(matchingCharacterMentions.map(item => item.mention));
+      const identityStatuses = [...new Set(matchingCharacterMentions.map(item => item.identityStatus))];
+      const characterEvidenceStatus: MentionWithArgument["characterEvidenceStatus"] =
+        identityStatuses.length === 0 ? "unlinked" :
+        identityStatuses.length === 1 ? identityStatuses[0]! : "mixed";
       output.push({
         mention: Object.freeze({
           eventId: event.id,
@@ -177,7 +185,8 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
         argument,
         evidence: Object.freeze(evidence),
         characterIds,
-        characterEvidence
+        characterEvidence,
+        characterEvidenceStatus
       });
     }
   }
@@ -218,6 +227,7 @@ function resolveOne(
         characterIdentityStatus: item.characterIds.length === 0
           ? "unlinked" as const
           : item.characterIds.length === 1 ? "unique" as const : "ambiguous" as const,
+        characterEvidenceStatus: item.characterEvidenceStatus,
         sharedFeatures: match.shared,
         evidence: Object.freeze([...item.evidence, ...item.characterEvidence])
       }];
@@ -247,6 +257,11 @@ function resolveOne(
       ? "unlinked"
       : allAntecedentsUniquelyLinked && candidateCharacterIds.length === 1
         ? "unique-candidate" : "ambiguous";
+  const characterEvidenceStatuses = [...new Set(antecedents.map(item => item.characterEvidenceStatus)
+    .filter((item): item is Exclude<MentionWithArgument["characterEvidenceStatus"], "unlinked"> => item !== "unlinked"))];
+  const candidateCharacterEvidenceStatus: Runtime30NarrativeReferenceCandidate["candidateCharacterEvidenceStatus"] =
+    characterEvidenceStatuses.length === 0 ? "unlinked" :
+    characterEvidenceStatuses.length === 1 ? characterEvidenceStatuses[0]! : "mixed";
   const status: Runtime30NarrativeReferenceStatus = antecedents.length === 0
     ? "unresolved"
     : antecedents.length > 1 || uncertainMorphology || ambiguousCharacterIdentity
@@ -290,6 +305,7 @@ function resolveOne(
     }))),
     candidateCharacterIds,
     candidateCharacterIdentityStatus,
+    candidateCharacterEvidenceStatus,
     evidence: Object.freeze(evidence),
     explanation
   });
@@ -312,7 +328,7 @@ export function resolveRuntime30NarrativeReferences(
     .filter(item => item.mention.upos === "PRON")
     .map(item => resolveOne(item, mentions));
   return Object.freeze({
-    schema: "runtime30-narrative-reference-candidates-v3",
+    schema: "runtime30-narrative-reference-candidates-v4",
     languageTag: state.languageTag,
     referenceCount: candidates.length,
     uniquelyCandidateCount: candidates.filter(item => item.status === "candidate").length,

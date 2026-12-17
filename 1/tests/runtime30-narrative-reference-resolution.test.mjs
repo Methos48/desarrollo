@@ -70,7 +70,7 @@ test("preserves morphology and resolves a uniquely compatible pronoun to a provi
     event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
   ]);
   const resolution = resolveRuntime30NarrativeReferences(state);
-  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v3");
+  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v4");
   assert.equal(resolution.referenceCount, 1);
   assert.equal(resolution.uniquelyCandidateCount, 1);
   assert.equal(resolution.ambiguousCount, 0);
@@ -253,6 +253,8 @@ test("attaches a character ID only when the antecedent span is already explicitl
   const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
   assert.equal(candidate.status, "candidate");
   assert.equal(candidate.antecedents[0].characterIdentityStatus, "unique");
+  assert.equal(candidate.antecedents[0].characterEvidenceStatus, "confirmed");
+  assert.equal(candidate.candidateCharacterEvidenceStatus, "confirmed");
   assert.deepEqual(candidate.antecedents[0].characterIds, ["mara"]);
   assert.deepEqual(candidate.candidateCharacterIds, ["mara"]);
   assert.equal(candidate.candidateCharacterIdentityStatus, "unique-candidate");
@@ -372,4 +374,16 @@ test("does not use adjunct roles as identity antecedents", () => {
   const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
   assert.equal(candidate.status, "candidate");
   assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
+});
+
+test("labels automatically extracted mention nodes as mention-only reference evidence",()=>{
+  const text="Mara entered. She spoke.";
+  const state=analyze(text,[
+    event(text,"mara-enter","entered",[argument(text,"Mara","mara-name","agent","PROPN","Fem")]),
+    event(text,"she-speak","spoke",[argument(text,"She","she-pronoun","agent","PRON","Fem")])
+  ]);
+  const candidate=resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status,"candidate");
+  assert.equal(candidate.antecedents[0].characterEvidenceStatus,"mention-only");
+  assert.equal(candidate.candidateCharacterEvidenceStatus,"mention-only");
 });

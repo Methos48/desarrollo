@@ -441,3 +441,41 @@ test("uses only explicitly linked enabling evidence in a narrative counterfactua
   assert.ok(answer.evidence.some(item => item.evidenceId === "enabling-evidence"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "escape-evidence"));
 });
+
+test("does not answer participation or character-state from mention-only identity nodes",()=>{
+  const input=story();
+  input.characters[1]={...input.characters[1],identityStatus:"mention-only"};
+  const state=buildRuntime30NarrativeState(input);
+  const participation=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+  assert.equal(participation.status,"ambiguous");
+  assert.equal(participation.answer,null);
+  assert.match(participation.explanation,/mention-only/i);
+  const characterState=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(characterState.status,"unknown");
+  assert.equal(characterState.answer,null);
+});
+
+test("does not attach identity from an alias or a different same-surface source span",()=>{
+  const input=story();
+  const firstMention=ev("Tomas","first-tomas");
+  const textWithSecond="Tomas waited. " + text;
+  const secondStart=textWithSecond.indexOf("Tomas",firstMention.endUtf16);
+  const secondMention={
+    startUtf16:secondStart,endUtf16:secondStart+5,quote:"Tomas",
+    evidenceId:"second-tomas",engine:"test-extractor",provenance:["fixture:second-occurrence"]
+  };
+  input.text=textWithSecond;
+  input.characters=[{id:"tomas",aliases:["Tomas"],mentions:[secondMention]}];
+  input.events=input.events.map(item=>({
+    ...item,
+    evidence:item.evidence.map(span=>({...span,startUtf16:span.startUtf16+"Tomas waited. ".length,endUtf16:span.endUtf16+"Tomas waited. ".length}))
+  }));
+  input.relations=input.relations.map(item=>({
+    ...item,
+    evidence:item.evidence.map(span=>({...span,startUtf16:span.startUtf16+"Tomas waited. ".length,endUtf16:span.endUtf16+"Tomas waited. ".length}))
+  }));
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});

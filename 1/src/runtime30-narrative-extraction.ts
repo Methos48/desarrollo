@@ -356,13 +356,15 @@ export function buildRuntime30NarrativeCandidateState(
       if (existing) {
         mentionNodes.set(key, Object.freeze({
           ...existing,
-          aliases: Object.freeze([...new Set([...existing.aliases, argument.text])])
+          aliases: Object.freeze([...new Set([...existing.aliases, argument.text])]),
+          identityStatus: "mention-only" as const
         }));
       } else {
         mentionNodes.set(key, Object.freeze({
           id: "mention-" + mention.startUtf16 + "-" + mention.endUtf16,
           aliases: Object.freeze([argument.text]),
-          mentions: Object.freeze([mention])
+          mentions: Object.freeze([mention]),
+          identityStatus: "mention-only" as const
         }));
       }
     }
