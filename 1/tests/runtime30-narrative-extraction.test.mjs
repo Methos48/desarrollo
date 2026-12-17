@@ -108,3 +108,17 @@ test("rejects candidate-graph integration when source length or locale differs",
   assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source+"!", "en", extraction));
   assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source,"es", extraction));
 });
+
+test("rejects fabricated predicate or role text before projecting into the graph",()=>{
+  const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
+  const fabricatedPredicate={
+    ...extraction,
+    candidates:extraction.candidates.map(item=>({...item,predicate:"closed"}))
+  };
+  assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source,"en",fabricatedPredicate));
+  const fabricatedRole={
+    ...extraction,
+    candidates:extraction.candidates.map(item=>({...item,arguments:item.arguments.map((arg,index)=>index===0?{...arg,text:"Lara"}:arg)}))
+  };
+  assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source,"en",fabricatedRole));
+});
