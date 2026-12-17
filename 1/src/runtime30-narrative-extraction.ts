@@ -276,6 +276,18 @@ export function buildRuntime30NarrativeCandidateState(
       id:candidate.id,
       predicate:candidate.predicate,
       participants:Object.freeze([] as string[]),
+      arguments:Object.freeze(candidate.arguments.map(argument => Object.freeze({
+        role:argument.role,
+        text:argument.text,
+        evidence:Object.freeze([{
+          startUtf16:argument.startUtf16,
+          endUtf16:argument.endUtf16,
+          quote:argument.quote,
+          evidenceId:candidate.evidenceId + ":role:" + argument.role,
+          engine:"linguistic-specialist",
+          provenance:candidate.provenance
+        }])
+      }))),
       status:"candidate" as const,
       evidence:Object.freeze(spans)
     });
