@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID, RUNTIME30_KCC_KOREAN_EXPIRED_WORK } from "./external-corpus-policy.mjs";
+import { RUNTIME30_MACOCU_PARSER_POLICY_ID, resolveRuntime30MaCoCuQuarantineLimit } from "./runtime30-macocu-ingest.mjs";
 
 export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
@@ -362,6 +363,33 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
     } else {
       errors.push(label + " uses an unsupported sourceType.");
+    }
+    // Operational quarantine is not a rights decision. This one record is
+    // bound to the exact CC0 file checksum and parser policy that produced it.
+    if (source?.sourceId === "macocu-uk-en-10") {
+      const q = source.acquisitionQuarantine;
+      let expectedLimit = null;
+      try { expectedLimit = resolveRuntime30MaCoCuQuarantineLimit(source.expectedEntries); } catch {}
+      const validQuarantine = q && typeof q === "object" &&
+        q.schemaVersion === "runtime30-source-acquisition-quarantine/1" &&
+        q.parserPolicyId === RUNTIME30_MACOCU_PARSER_POLICY_ID &&
+        q.errorCode === "SOURCE_QUARANTINE_LIMIT_EXCEEDED" &&
+        q.checksumVerified === true &&
+        q.expectedMd5 === source.expectedMd5 && q.observedMd5 === source.expectedMd5 &&
+        q.expectedEntries === source.expectedEntries &&
+        q.dataRowsSeen === 2_516_300 && q.parsedRows === 2_509_892 &&
+        q.malformedRowsQuarantined === 6_408 && q.maximumQuarantinedRows === expectedLimit &&
+        q.dataRowsSeen === q.parsedRows + q.malformedRowsQuarantined &&
+        q.malformedRowsQuarantined > q.maximumQuarantinedRows &&
+        q.quotedLineBreaks === 43_929 && q.recordSeparatorsTotal === 2_516_301 &&
+        q.blankPhysicalRowsSkipped === 0 &&
+        q.reason === "The complete checksum-verified file version exceeds the pinned malformed-row ceiling." &&
+        q.recheckWhen === "source-md5-or-parser-policy-changes";
+      if (!validQuarantine) {
+        errors.push(label + " has a MaCoCu preflight quarantine not bound to its exact checksum, parser policy and measured rejection.");
+      }
+    } else if (source?.acquisitionQuarantine !== undefined) {
+      errors.push(label + " has an unregistered acquisition-quarantine record.");
     }
     for (const [key,value] of Object.entries(source ?? {})) {
       if (/^(text|rawText|content|corpusText|excerpt)$/iu.test(key) && typeof value === "string" && value.length > 0) {

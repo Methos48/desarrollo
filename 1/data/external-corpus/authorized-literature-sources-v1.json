@@ -971,7 +971,25 @@
       "minimumBicleanerAiScore": 0.85,
       "minimumBleualignScore": 0.7,
       "maximumRecordsPerDomain": 20,
-      "bifixerRankingPolicy": "positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability"
+      "bifixerRankingPolicy": "positive-finite; higher-is-better; duplicate-resolution-only; not-a-normalized-probability",
+      "acquisitionQuarantine": {
+        "schemaVersion": "runtime30-source-acquisition-quarantine/1",
+        "parserPolicyId": "runtime30-macocu-tsv-28-column-0.1pct-10000-hard-cap-v1",
+        "errorCode": "SOURCE_QUARANTINE_LIMIT_EXCEEDED",
+        "checksumVerified": true,
+        "expectedMd5": "2805b1b528caf35e360577319e4eb8b2",
+        "observedMd5": "2805b1b528caf35e360577319e4eb8b2",
+        "expectedEntries": 6406287,
+        "dataRowsSeen": 2516300,
+        "parsedRows": 2509892,
+        "malformedRowsQuarantined": 6408,
+        "maximumQuarantinedRows": 6407,
+        "quotedLineBreaks": 43929,
+        "recordSeparatorsTotal": 2516301,
+        "blankPhysicalRowsSkipped": 0,
+        "reason": "The complete checksum-verified file version exceeds the pinned malformed-row ceiling.",
+        "recheckWhen": "source-md5-or-parser-policy-changes"
+      }
     },
     {
       "languageBase": "ar",

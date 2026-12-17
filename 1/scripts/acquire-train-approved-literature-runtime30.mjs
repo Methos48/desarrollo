@@ -9,7 +9,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import {LANGUAGE_CATALOG,processLanguageDocument} from "../dist/index.js";
 import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./external-corpus-policy.mjs";
 import {resolveRuntime30ContentDispositionFilename} from "./runtime30-content-disposition-filename.mjs";
-import {acquireRuntime30MaCoCuParallelCorpus,verifyRuntime30MaCoCuRightsProof} from "./runtime30-macocu-ingest.mjs";
+import {acquireRuntime30MaCoCuParallelCorpus,verifyRuntime30MaCoCuRightsProof,RUNTIME30_MACOCU_PARSER_POLICY_ID,resolveRuntime30MaCoCuQuarantineLimit} from "./runtime30-macocu-ingest.mjs";
 import {auditRuntime30AuthorizedRegistry,RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "./audit-runtime30-authorized-registry.mjs";
 
 const execFile=promisify(execCb);
@@ -546,6 +546,38 @@ function waitForRuntime30SourceRetry(milliseconds,signal){
  * transport retries; permanent rights, hash, language, format and 404/410 errors
  * are never retried. All sources retain the same concurrency and abort signal. */
 export const RUNTIME30_MAX_CONCURRENT_SOURCES=5;
+
+/**
+ * Validate an owner-recorded source-local quarantine against the exact data
+ * version and parser policy. A changed checksum or parser policy is re-evaluated.
+ * This never changes the source's CC0/public-domain authorization.
+ */
+export function resolveRuntime30SourcePreflightQuarantine(source){
+ if(source?.acquisitionQuarantine===undefined)return null;
+ const q=source.acquisitionQuarantine;
+ let expectedLimit=null;
+ try{expectedLimit=resolveRuntime30MaCoCuQuarantineLimit(source?.expectedEntries);}catch{}
+ const valid=source?.sourceId==="macocu-uk-en-10"&&
+  source?.sourceType==="macocu-parallel-sentence-tsv"&&
+  q&&typeof q==="object"&&
+  q.schemaVersion==="runtime30-source-acquisition-quarantine/1"&&
+  q.parserPolicyId===RUNTIME30_MACOCU_PARSER_POLICY_ID&&
+  q.errorCode==="SOURCE_QUARANTINE_LIMIT_EXCEEDED"&&
+  q.checksumVerified===true&&
+  typeof source.expectedMd5==="string"&&q.expectedMd5===source.expectedMd5&&
+  q.observedMd5===source.expectedMd5&&q.expectedEntries===source.expectedEntries&&
+  q.maximumQuarantinedRows===expectedLimit&&
+  q.dataRowsSeen===2_516_300&&q.parsedRows===2_509_892&&
+  q.malformedRowsQuarantined===6_408&&q.dataRowsSeen===q.parsedRows+q.malformedRowsQuarantined&&
+  q.malformedRowsQuarantined>q.maximumQuarantinedRows&&
+  q.quotedLineBreaks===43_929&&q.recordSeparatorsTotal===2_516_301&&
+  q.blankPhysicalRowsSkipped===0&&
+  q.reason==="The complete checksum-verified file version exceeds the pinned malformed-row ceiling."&&
+  q.recheckWhen==="source-md5-or-parser-policy-changes";
+ if(!valid)fail("Source preflight quarantine does not match its exact owner-pinned checksum, parser policy and measured rejection.","SOURCE_REGISTRY_INVALID");
+ return Object.freeze({...q});
+}
+
 export async function mapSourcesWithConcurrency(sources,concurrency,worker,signal,retryOptions={}){
  if(!Number.isInteger(concurrency)||concurrency<1||concurrency>RUNTIME30_MAX_CONCURRENT_SOURCES){
   fail("maxConcurrentSources must be an integer between 1 and "+RUNTIME30_MAX_CONCURRENT_SOURCES+".","INVALID_ARGUMENT");
@@ -556,7 +588,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
  if(!Number.isInteger(maxSourceRetries)||maxSourceRetries<0||maxSourceRetries>2||
     !Number.isInteger(maxMacocuSourceRetries)||maxMacocuSourceRetries<0||maxMacocuSourceRetries>2||
     !Number.isInteger(retryDelayMs)||retryDelayMs<0||retryDelayMs>30000||
-    (retryOptions.onRetry!==undefined&&typeof retryOptions.onRetry!=="function")){
+    (retryOptions.onRetry!==undefined&&typeof retryOptions.onRetry!=="function")||
+    (retryOptions.onPreflightQuarantine!==undefined&&typeof retryOptions.onPreflightQuarantine!=="function")||
+    (retryOptions.applyPreflightQuarantines!==undefined&&typeof retryOptions.applyPreflightQuarantines!=="boolean")){
   fail("Source-level retry options are outside the bounded acquisition policy.","INVALID_ARGUMENT");
  }
  const results=new Array(sources.length).fill(undefined),failures=[];
@@ -579,9 +613,21 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
    const index=nextIndex++;
    if(index>=sources.length)return;
    const source=sources[index];
+   const sourceMetadata=source?.source&&typeof source.source==="object"?source.source:source;
    let sourceRetries=0;
    while(firstFatalError===null){
     try{
+     const preflightQuarantine=retryOptions.applyPreflightQuarantines===false
+      ?null:resolveRuntime30SourcePreflightQuarantine(sourceMetadata);
+     if(preflightQuarantine){
+      failures.push({
+       sourceId:sourceMetadata.sourceId??source.sourceId,
+       languageBase:sourceMetadata.languageBase??source.languageBase,
+       errorCode:preflightQuarantine.errorCode
+      });
+      try{retryOptions.onPreflightQuarantine?.(source,preflightQuarantine);}catch{/* Observers cannot change acquisition outcome. */}
+      break;
+     }
      results[index]=await worker(source,index,controller.signal);
      break;
     }catch(error){
@@ -591,7 +637,6 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      // immutable source under `.source`. Classify failures from that source
      // record, not the envelope: otherwise narrow quality quarantines and
      // MaCoCu-specific retry budgets silently become fatal/default behavior.
-     const sourceMetadata=source?.source&&typeof source.source==="object"?source.source:source;
      if(code==="SOURCE_ACQUISITION_ABORTED"||signal?.aborted){
       firstFatalError=abortError();
       relayCallerAbort();
@@ -3394,9 +3439,10 @@ async function loadRegistry(deps){
  * acquisition may finish in a different order, but training/evaluation ledgers
  * are always written back in manifest order.
  */
-export function createRuntime30CoveragePrioritizedAcquisitionQueue(sources){
+export function createRuntime30CoveragePrioritizedAcquisitionQueue(sources,options={}){
  if(!Array.isArray(sources))fail("Coverage-prioritized acquisition requires a source array.","INVALID_ARGUMENT");
- const counts=new Map(),seen=new Set();
+ const authorizedCounts=new Map(),eligibleCounts=new Map(),preflightBySourceId=new Map(),seen=new Set();
+ const applyPreflightQuarantines=options.applyPreflightQuarantines!==false;
  for(const source of sources){
   if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||
      typeof source.languageBase!=="string"||!source.languageBase.trim()||
@@ -3404,13 +3450,19 @@ export function createRuntime30CoveragePrioritizedAcquisitionQueue(sources){
    fail("Coverage-prioritized acquisition received missing, duplicate or invalid source identity.","SOURCE_REGISTRY_INVALID");
   }
   seen.add(source.sourceId);
-  counts.set(source.languageBase,(counts.get(source.languageBase)??0)+1);
+  authorizedCounts.set(source.languageBase,(authorizedCounts.get(source.languageBase)??0)+1);
+  const quarantine=applyPreflightQuarantines?resolveRuntime30SourcePreflightQuarantine(source):null;
+  preflightBySourceId.set(source.sourceId,quarantine);
+  if(!quarantine)eligibleCounts.set(source.languageBase,(eligibleCounts.get(source.languageBase)??0)+1);
  }
  return Object.freeze(sources.map((source,registryIndex)=>Object.freeze({
   source,sourceId:source.sourceId,languageBase:source.languageBase,sourceType:source.sourceType,
-  registryIndex,authorizedSourceCount:counts.get(source.languageBase)??0
+  registryIndex,
+  authorizedSourceCount:authorizedCounts.get(source.languageBase)??0,
+  eligibleSourceCount:eligibleCounts.get(source.languageBase)??0,
+  preflightQuarantine:preflightBySourceId.get(source.sourceId)??null
  })).sort((left,right)=>
-  left.authorizedSourceCount-right.authorizedSourceCount||left.registryIndex-right.registryIndex
+  left.eligibleSourceCount-right.eligibleSourceCount||left.registryIndex-right.registryIndex
  ));
 }
 
@@ -3429,12 +3481,21 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
  const runtimeByLanguage=new Map();
  const sampledCodePointsByLanguage=new Map();
- const sourceCountByLanguage=new Map();
- for(const source of registry.sources)sourceCountByLanguage.set(source.languageBase,(sourceCountByLanguage.get(source.languageBase)??0)+1);
+ const applyPreflightQuarantines=typeof deps.acquireImpl!=="function";
+ const authorizedSourceCountByLanguage=new Map(),sourceCountByLanguage=new Map();
+ for(const source of registry.sources){
+  authorizedSourceCountByLanguage.set(source.languageBase,(authorizedSourceCountByLanguage.get(source.languageBase)??0)+1);
+  if(!applyPreflightQuarantines||!resolveRuntime30SourcePreflightQuarantine(source)){
+   sourceCountByLanguage.set(source.languageBase,(sourceCountByLanguage.get(source.languageBase)??0)+1);
+  }
+ }
+ for(const languageBase of LANGS){
+  if((sourceCountByLanguage.get(languageBase)??0)<1)fail("No acquisition-eligible authorized source remains for "+languageBase,"SOURCE_LANGUAGE_COVERAGE_INVALID");
+ }
  const perSourceBudgetByLanguage=new Map([...sourceCountByLanguage].map(([languageBase,count])=>[
   languageBase,resolveRuntime30BalancedSourceSampleBudget(options.maxCodePoints??DEFAULT_MAX,count)
  ]));
- const prioritizedAcquisitionQueue=createRuntime30CoveragePrioritizedAcquisitionQueue(registry.sources);
+ const prioritizedAcquisitionQueue=createRuntime30CoveragePrioritizedAcquisitionQueue(registry.sources,{applyPreflightQuarantines});
  const acquisition=await mapSourcesWithConcurrency(prioritizedAcquisitionQueue,maxConcurrentSources,async (queueItem,acquisitionSequence,signal)=>{
   const source=queueItem.source;
   const sourceIndex=queueItem.registryIndex;
@@ -3527,6 +3588,18 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    maxSourceRetries:1,
   maxMacocuSourceRetries:2,
   retryDelayMs:2000,
+  applyPreflightQuarantines,
+  onPreflightQuarantine:(queueItem,quarantine)=>{
+   const source=queueItem?.source??queueItem;
+   deps.onProgress?.(Object.freeze({
+    event:"source-preflight-quarantined",sourceId:source.sourceId,languageBase:source.languageBase,
+    errorCode:quarantine.errorCode,expectedMd5:quarantine.expectedMd5,
+    expectedEntries:quarantine.expectedEntries,dataRowsSeen:quarantine.dataRowsSeen,
+    malformedRowsQuarantined:quarantine.malformedRowsQuarantined,
+    maximumQuarantinedRows:quarantine.maximumQuarantinedRows,
+    recheckWhen:quarantine.recheckWhen
+   }));
+  },
   onRetry:(source,retryAttempt,errorCode)=>deps.onProgress?.(Object.freeze({
    event:"source-acquisition-retrying",sourceId:source.sourceId,languageBase:source.languageBase,
    retryAttempt,errorCode
@@ -3556,9 +3629,14 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
   languagesWithTemporaryText:new Set(sources.filter(Boolean).map(source=>source.languageBase)).size,languagesRuntimeValidated:runtime.filter(item=>item.allReconstructedExactly).length,
   totalSourceBytes:totalBytes,totalSampledCodePoints,totalRuntimeSegmentsTested:totalSegments,
   maxConcurrentSources,
-  samplingPolicy:"balanced-by-language; per-language code-point budget divided evenly across its authorized sources",
+  samplingPolicy:"balanced-by-language; per-language code-point budget divided evenly across acquisition-eligible sources; legal authorization remains separate from quality quarantine",
   perLanguageSampleBudgets:Object.freeze(Object.fromEntries([...perSourceBudgetByLanguage].map(([languageBase,perSourceBudget])=>[
-   languageBase,Object.freeze({authorizedSourceCount:sourceCountByLanguage.get(languageBase)??0,perSourceCodePointCap:perSourceBudget,languageCodePointCap:options.maxCodePoints??DEFAULT_MAX})
+   languageBase,Object.freeze({
+    authorizedSourceCount:authorizedSourceCountByLanguage.get(languageBase)??0,
+    eligibleAcquisitionSourceCount:sourceCountByLanguage.get(languageBase)??0,
+    perSourceCodePointCap:perSourceBudget,
+    languageCodePointCap:options.maxCodePoints??DEFAULT_MAX
+   })
   ]))),
   layerCoverage:summarizeRuntimeLayerCoverage(runtime),
   independentGoldValidation:false,independentHumanReview:false,

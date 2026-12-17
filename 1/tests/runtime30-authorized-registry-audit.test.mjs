@@ -124,6 +124,29 @@ test("the closed owner allowlist has exactly 267 item-level authorized sources a
   assert.equal(registry.sources.some(source => source.sourceId === "librivox-indonesia-metadata-train-id"), false);
 });
 
+test("MaCoCu preflight quarantine is bound to its exact authorized checksum and parser policy",async()=>{
+ const registry=JSON.parse(await readFile(registryUrl,"utf8"));
+ const source=registry.sources.find(item=>item.sourceId==="macocu-uk-en-10");
+ assert.ok(source?.acquisitionQuarantine);
+ const record=source.acquisitionQuarantine;
+ assert.equal(record.checksumVerified,true);
+ assert.equal(record.expectedMd5,source.expectedMd5);
+ assert.equal(record.observedMd5,source.expectedMd5);
+ assert.equal(record.dataRowsSeen,record.parsedRows+record.malformedRowsQuarantined);
+ assert.equal(record.malformedRowsQuarantined,record.maximumQuarantinedRows+1);
+ assert.equal(auditRuntime30AuthorizedRegistry(registry).valid,true);
+ const tampered=structuredClone(registry);
+ tampered.sources.find(item=>item.sourceId==="macocu-uk-en-10").acquisitionQuarantine.observedMd5="0".repeat(32);
+ const rejected=auditRuntime30AuthorizedRegistry(tampered);
+ assert.equal(rejected.valid,false);
+ assert.ok(rejected.errors.some(error=>error.includes("preflight quarantine")));
+ const reassigned=structuredClone(registry);
+ reassigned.sources.find(item=>item.sourceId==="macocu-tr-en-20").acquisitionQuarantine=structuredClone(record);
+ const reassignedAudit=auditRuntime30AuthorizedRegistry(reassigned);
+ assert.equal(reassignedAudit.valid,false);
+ assert.ok(reassignedAudit.errors.some(error=>error.includes("unregistered acquisition-quarantine")));
+});
+
 test("the added Hindi literary scan is source-, author-, PDF-, and Section-22-pinned", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const source = registry.sources.find(item => item.sourceId === "commons-hi-hindi-sahitya-ka-itihas-1929");

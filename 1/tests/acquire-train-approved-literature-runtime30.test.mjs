@@ -3276,6 +3276,45 @@ test("coverage-prioritized queue applies the MaCoCu-specific source retry budget
  assert.deepEqual(result.failures,[]);
 });
 
+test("checksum-bound MaCoCu quarantine skips only the measured file version before starting a worker",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="macocu-uk-en-10");
+ assert.ok(source?.acquisitionQuarantine);
+ const companion={...source,sourceId:"macocu-uk-en-eligible-fixture"};
+ delete companion.acquisitionQuarantine;
+ const queue=createRuntime30CoveragePrioritizedAcquisitionQueue([source,companion]);
+ const quarantined=queue.find(item=>item.sourceId===source.sourceId);
+ assert.equal(quarantined.authorizedSourceCount,2);
+ assert.equal(quarantined.eligibleSourceCount,1);
+ assert.equal(quarantined.preflightQuarantine.errorCode,"SOURCE_QUARANTINE_LIMIT_EXCEEDED");
+ const workerStarts=[],preflightEvents=[];
+ const result=await mapSourcesWithConcurrency(queue,1,async item=>{
+  workerStarts.push(item.sourceId);
+  return item.sourceId;
+ },undefined,{
+  applyPreflightQuarantines:true,
+  onPreflightQuarantine:(item,record)=>preflightEvents.push({
+   sourceId:item.source.sourceId,
+   expectedMd5:record.expectedMd5,
+   dataRowsSeen:record.dataRowsSeen
+  })
+ });
+ assert.deepEqual(workerStarts,[companion.sourceId]);
+ assert.deepEqual(result.results,[undefined,companion.sourceId]);
+ assert.deepEqual(result.failures,[{
+  sourceId:source.sourceId,languageBase:"uk",errorCode:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"
+ }]);
+ assert.deepEqual(preflightEvents,[{
+  sourceId:source.sourceId,expectedMd5:source.expectedMd5,dataRowsSeen:2_516_300
+ }]);
+ const bypassQueue=createRuntime30CoveragePrioritizedAcquisitionQueue([source],{applyPreflightQuarantines:false});
+ const bypass=await mapSourcesWithConcurrency(bypassQueue,1,async item=>item.sourceId,undefined,{
+  applyPreflightQuarantines:false
+ });
+ assert.deepEqual(bypass.results,[source.sourceId],
+  "dependency-injected acquisition tests can exercise the adapter without consuming the production preflight record");
+ assert.deepEqual(bypass.failures,[]);
+});
+
 test("does not repeat the complete Project Gutenberg mirror chain after transport retries are exhausted",async()=>{
  const sources=[{sourceId:"project-gutenberg-fr-fixture-1",languageBase:"fr",sourceType:"project-gutenberg"}];
  let attempts=0;
