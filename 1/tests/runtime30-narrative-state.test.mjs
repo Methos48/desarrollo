@@ -317,7 +317,7 @@ test("follows a supported motivational relation when answering why without relab
   assert.ok(answer.evidence.some(item => item.evidenceId === "motive-evidence"));
 });
 
-test("answers a bounded counterfactual from explicit supported cause, enabling and prevention edges", () => {
+test("answers a bounded counterfactual from explicit supported cause and prevention edges", () => {
   const input = story();
   input.relations.push({
     id: "hide-prevents-find",
@@ -326,14 +326,6 @@ test("answers a bounded counterfactual from explicit supported cause, enabling a
     kind: "prevents",
     status: "supported",
     evidence: [ev("hid the key", "prevention-evidence")],
-  });
-  input.relations.push({
-    id: "open-enables-escape",
-    from: "open",
-    to: "find",
-    kind: "enables",
-    status: "supported",
-    evidence: [ev("opened the gate", "enabling-evidence")],
   });
   const state = buildRuntime30NarrativeState(input);
   const removingFind = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "find" });
@@ -401,4 +393,51 @@ test("preserves both readings when a supported contradiction affects the queried
   assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "hide-evidence"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "contradiction-link"));
+});
+
+
+test("uses only explicitly linked enabling evidence in a narrative counterfactual", () => {
+  const input = story();
+  const extendedText = text + " Tomas escaped.";
+  input.text = extendedText;
+  const escapedQuote = "Tomas escaped.";
+  const escapedStart = extendedText.indexOf(escapedQuote);
+  const enablingQuote = "He opened the gate. Tomas escaped.";
+  const enablingStart = extendedText.indexOf(enablingQuote);
+  input.events.push({
+    id: "escape",
+    predicate: "escaped",
+    participants: ["tomas"],
+    timeIndex: 4,
+    status: "supported",
+    evidence: [{
+      startUtf16: escapedStart,
+      endUtf16: escapedStart + escapedQuote.length,
+      quote: escapedQuote,
+      evidenceId: "escape-evidence",
+      engine: "test-extractor",
+      provenance: ["fixture:story-1"],
+    }],
+  });
+  input.relations.push({
+    id: "open-enables-escape",
+    from: "open",
+    to: "escape",
+    kind: "enables",
+    status: "supported",
+    evidence: [{
+      startUtf16: enablingStart,
+      endUtf16: enablingStart + enablingQuote.length,
+      quote: enablingQuote,
+      evidenceId: "enabling-evidence",
+      engine: "test-extractor",
+      provenance: ["fixture:story-1"],
+    }],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "open" });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /would lose a recorded enabling condition/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "enabling-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "escape-evidence"));
 });
