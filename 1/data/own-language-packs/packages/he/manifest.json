@@ -55,7 +55,7 @@
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
       "byteLength": 21013,
-      "sha256": "82acba41d9258d04669323a3328923428935570224ced61782cee8d1b4fa1625",
+      "sha256": "1427a7ed0e3ec8c32475ffaa7a68aacdc7620e823b8f626143e078b682bf6c71",
       "languageTag": "he",
       "variantTags": [
         "he"
@@ -76,13 +76,13 @@
         "mode": "ai-internal",
         "reviewerReferences": [],
         "evidenceReference": "runtime30-ai-lexicon-review-evidence:he:2026-12-17",
-        "reviewedAt": "2026-12-17T10:53:17.458Z",
+        "reviewedAt": "2026-12-17T10:54:55.306Z",
         "aiReview": {
           "schemaVersion": "runtime30-ai-resource-review/1.0.0",
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:lexicon:he:expanded:2026-12-17",
           "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:he:expanded:2026-12-17",
-          "reviewedResourceSha256": "82acba41d9258d04669323a3328923428935570224ced61782cee8d1b4fa1625",
+          "reviewedResourceSha256": "1427a7ed0e3ec8c32475ffaa7a68aacdc7620e823b8f626143e078b682bf6c71",
           "blockingFindingCount": 0
         }
       }
