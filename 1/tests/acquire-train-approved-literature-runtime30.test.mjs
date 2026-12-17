@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,resolveRuntime30AcquiredWorkLicense,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30FarsiRightsEvidence,verifyRuntime30FarsiPdfPins,verifyRuntime30FarsiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext,assertRuntime30SourceUrlAllowlisted} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,resolveRuntime30AcquiredWorkLicense,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30FarsiRightsEvidence,verifyRuntime30FarsiPdfPins,verifyRuntime30FarsiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext,assertRuntime30SourceUrlAllowlisted,decodeRuntime30ApprovedSourceText} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {resolveRuntime30ContentDispositionFilename} from "../scripts/runtime30-content-disposition-filename.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
@@ -2793,6 +2793,32 @@ test("CLI accepts only a bounded sample size and refuses model/output paths",()=
  assert.throws(()=>parseOptions(["--max-code-points=2000"]),{code:"INVALID_ARGUMENT"});
  assert.throws(()=>parseOptions(["--train=true"]),{code:"INVALID_ARGUMENT"});
 });
+
+test("German §64 source accepts the exact pinned Windows-1252 page only after UTF-8 decoding fails",()=>{
+ const url="https://www.gesetze-im-internet.de/urhg/__64.html";
+ const page="<!doctype html><html><body><h1>§ 64 Allgemeines</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
+ const bytes=Uint8Array.from([...page].map(character=>{
+  const code=character.codePointAt(0);
+  if(code>255)throw new Error("Fixture must contain only Windows-1252 code points.");
+  return code;
+ }));
+ assert.throws(()=>new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+ const decoded=decodeRuntime30ApprovedSourceText(url,bytes,"German Copyright Act §64");
+ assert.match(decoded,/§ 64/u);
+ assert.match(decoded,/siebzig Jahre nach dem Tode des Urhebers/u);
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(
+  "https://www.iranicaonline.org/articles/cahar-maqala/",
+  bytes,"Unrelated authority page"
+ ),{code:"SOURCE_ENCODING_INVALID"});
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(
+  "https://www.gesetze-im-internet.de/urhg/__65.html",
+  bytes,"Unpinned German statute section"
+ ),{code:"SOURCE_ENCODING_INVALID"});
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(
+  url,Uint8Array.from([0xff,0xfe,0xff]),"Malformed German statute page"
+ ),{code:"SOURCE_ENCODING_INVALID"});
+});
+
 test("Persian Chahār Maqāla scan verifies the exact 1927 edition, Qazvini editor term and German/Brazil public-domain evidence",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-fa-chahar-maqaleh-1927");
  assert.ok(source);assert.equal(source.languageBase,"fa");assert.equal(source.ocrLanguage,"fas");

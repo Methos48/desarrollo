@@ -1479,9 +1479,34 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  if(observedPinnedWikimedia404)fail(label+" remains unavailable after the pinned-host Wikimedia fallback.","SOURCE_HTTP_404");
  fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
+/**
+ * Decode source text as strict UTF-8 by default. The exact German §64 endpoint
+ * is served in Windows-1252 by the official publisher; permit that legacy
+ * encoding only for that single pinned URL and only when the decoded bytes
+ * contain the exact legal section and term phrase required by the Persian
+ * territorial-rights verifier. No other source gets a legacy-encoding path.
+ */
+export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
+ if(!(bytes instanceof Uint8Array))fail(label+" bytes must be Uint8Array.","SOURCE_ENCODING_INVALID");
+ try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+ catch{
+  let canonical;
+  try{canonical=new URL(url).href;}catch{fail(label+" URL is invalid.","SOURCE_URL_INVALID");}
+  if(canonical!=="https://www.gesetze-im-internet.de/urhg/__64.html")fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
+  let decoded;
+  try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
+  catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
+  const legalText=htmlText(decoded).replace(/&sect;/giu,"§");
+  if(!/§\\s*64/iu.test(legalText)||
+     !/siebzig\\s+Jahre\\s+nach\\s+dem\\s+Tode\\s+des\\s+Urhebers/iu.test(legalText)){
+   fail(label+" does not contain the exact expected German §64 legal wording.","SOURCE_ENCODING_INVALID");
+  }
+  return decoded;
+ }
+}
 async function getText(url,label,max=12*1024*1024,deps={}){
- const bytes=await getBytes(url,label,max,deps);let text;
- try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");}
+ const bytes=await getBytes(url,label,max,deps);
+ const text=decodeRuntime30ApprovedSourceText(url,bytes,label);
  return {bytes,text};
 }
 function htmlText(v){return String(v).replace(/<script\b[\s\S]*?<\/script>/giu," ").replace(/<style\b[\s\S]*?<\/style>/giu," ").replace(/<[^>]+>/gu," ").replace(/&nbsp;/giu," ").replace(/&amp;/giu,"&").replace(/&quot;/giu,'"').replace(/&#39;|&apos;/giu,"'").replace(/&lt;/giu,"<").replace(/&gt;/giu,">").replace(/\s+/gu," ").trim();}
