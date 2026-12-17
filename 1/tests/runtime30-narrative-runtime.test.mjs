@@ -39,7 +39,8 @@ function evidenceFor(text, evidenceId, predicateText, argumentText) {
           argument: {
             text: argumentText,
             lemma: argumentText,
-            upos: "PROPN",
+            upos: /^(?:i|you|he|she|it|we|they|me|him|her|us|them)$/iu.test(argumentText)
+              ? "PRON" : "PROPN",
             startUtf16: argumentStart,
             endUtf16: argumentStart + argumentText.length,
             morphologyStatus: "not-supplied",
@@ -496,7 +497,7 @@ test("keeps a registered character as a provisional cross-segment pronoun candid
     text: secondText,
     previous: previousMemory,
   });
-  assert.equal(result.references.schema, "runtime30-narrative-reference-candidates-v3");
+  assert.equal(result.references.schema, "runtime30-narrative-reference-candidates-v4");
   assert.equal(result.memory.state.characters.length, 1);
   assert.equal(result.references.referenceCount, 1);
   assert.equal(result.references.candidates[0].status, "candidate");

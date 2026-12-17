@@ -90,7 +90,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, and derives provisional pronoun-reference candidates from preserved morphology. Mention nodes and unique reference candidates are not confirmed character identities; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, and derives provisional pronoun-reference candidates from preserved morphology. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,

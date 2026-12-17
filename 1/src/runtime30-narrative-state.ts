@@ -196,6 +196,97 @@ function buildNarrativeTemporalAdjacency(
   return adjacency;
 }
 
+function reverseNarrativeTemporalAdjacency(
+  adjacency: ReadonlyMap<string, readonly NarrativeTemporalEdge[]>
+): ReadonlyMap<string, readonly NarrativeTemporalEdge[]> {
+  const reverse = new Map<string, NarrativeTemporalEdge[]>();
+  for (const [source, edges] of adjacency) {
+    for (const edge of edges) {
+      const incoming = reverse.get(edge.to) ?? [];
+      incoming.push({to:source,relation:edge.relation});
+      reverse.set(edge.to,incoming);
+    }
+  }
+  return reverse;
+}
+
+interface NarrativeTemporalReachabilityStep {
+  readonly previous: string;
+  readonly relation: NarrativeRelation;
+}
+
+/** One breadth-first traversal records a shortest evidence path to every reachable event. */
+function collectNarrativeTemporalReachability(
+  start: string,
+  adjacency: ReadonlyMap<string, readonly NarrativeTemporalEdge[]>
+): ReadonlyMap<string, NarrativeTemporalReachabilityStep> {
+  const paths = new Map<string, NarrativeTemporalReachabilityStep>();
+  const seen = new Set<string>([start]);
+  const pending = [start];
+  for (let cursor = 0; cursor < pending.length; cursor++) {
+    const current = pending[cursor]!;
+    for (const edge of adjacency.get(current) ?? []) {
+      if (seen.has(edge.to)) continue;
+      seen.add(edge.to);
+      paths.set(edge.to,{previous:current,relation:edge.relation});
+      pending.push(edge.to);
+    }
+  }
+  return paths;
+}
+
+interface NarrativeTemporalComponentUnits {
+  readonly units: readonly (readonly string[])[];
+  readonly unitByEvent: ReadonlyMap<string, number>;
+}
+
+/** Collapse cyclic strongly-connected groups so they remain visible as one unresolved temporal block. */
+function groupNarrativeTemporalComponents(
+  eventIds: ReadonlySet<string>,
+  edges: readonly NarrativeRelation[]
+): NarrativeTemporalComponentUnits {
+  const ids = [...eventIds];
+  const relevantEdges = edges.filter(edge => eventIds.has(edge.from) && eventIds.has(edge.to));
+  const cycles = findNarrativeTemporalCycleComponents(ids,relevantEdges);
+  const unitByEvent = new Map<string,number>();
+  const units: string[][] = [];
+  for (const cycle of cycles) {
+    const unitIndex = units.length;
+    units.push([...cycle]);
+    for (const id of cycle) unitByEvent.set(id,unitIndex);
+  }
+  for (const id of ids) {
+    if (unitByEvent.has(id)) continue;
+    unitByEvent.set(id,units.length);
+    units.push([id]);
+  }
+  return Object.freeze({
+    units:Object.freeze(units.map(unit=>Object.freeze(unit))),
+    unitByEvent
+  });
+}
+
+function collectTemporalPathRelations(
+  eventId: string,
+  rootId: string,
+  paths: ReadonlyMap<string,NarrativeTemporalReachabilityStep>,
+  reverseTraversal: boolean
+): readonly NarrativeRelation[] {
+  const relations: NarrativeRelation[] = [];
+  const seen = new Set<string>();
+  let cursor = eventId;
+  while (cursor !== rootId) {
+    const step = paths.get(cursor);
+    if (!step) return Object.freeze([]);
+    if (!seen.has(step.relation.id)) {
+      seen.add(step.relation.id);
+      relations.push(step.relation);
+    }
+    cursor = step.previous;
+  }
+  return Object.freeze(reverseTraversal ? relations : relations.reverse());
+}
+
 /**
  * Find strongly connected temporal components in O(V + E). Every member of
  * a component is genuinely part of a cycle; downstream events are excluded.
@@ -810,8 +901,8 @@ export function answerRuntime30NarrativeQuestion(
       status: "answered",
       answer: [...chain].reverse().map(item => item.predicate).join(" → "),
       evidence: freezeEvidence([
-        ...chain.flatMap(item => item.evidence),
-        ...chainEdges.flatMap(item => item.evidence)
+        ...[...chain].reverse().flatMap(item => item.evidence),
+        ...[...chainEdges].reverse().flatMap(item => item.evidence)
       ]),
       explanation: "The uniquely supported causal or motivational chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and relation."
     });
@@ -992,45 +1083,79 @@ export function answerRuntime30NarrativeQuestion(
     }
 
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
-    const preceding = state.events.flatMap(candidate => {
-      if (candidate.id === event.id) return [];
-      const path = findTemporalRelationPath(candidate.id, event.id, temporalAdjacency);
-      return path ? [{event:candidate,path}] : [];
-    });
-    const following = state.events.flatMap(candidate => {
-      if (candidate.id === event.id) return [];
-      const path = findTemporalRelationPath(event.id, candidate.id, temporalAdjacency);
-      return path ? [{event:candidate,path}] : [];
-    });
-    // Keep only nearest reachable neighbors. More distant ancestors/descendants
-    // are already implied by these closer source-backed temporal paths.
-    const nearestPreceding = preceding.filter(candidate => !preceding.some(intermediate =>
-      intermediate.event.id !== candidate.event.id &&
-      hasDirectedPath(candidate.event.id, intermediate.event.id, temporalAdjacency)
-    ));
-    const nearestFollowing = following.filter(candidate => !following.some(intermediate =>
-      intermediate.event.id !== candidate.event.id &&
-      hasDirectedPath(intermediate.event.id, candidate.event.id, temporalAdjacency)
-    ));
+    const reverseAdjacency = reverseNarrativeTemporalAdjacency(temporalAdjacency);
+    // Two shared traversals replace one path search per event and pairwise
+    // reachability searches during nearest-neighbor filtering.
+    const ancestorPaths = collectNarrativeTemporalReachability(event.id,reverseAdjacency);
+    const descendantPaths = collectNarrativeTemporalReachability(event.id,temporalAdjacency);
+    const ancestors = new Set(ancestorPaths.keys());
+    const descendants = new Set(descendantPaths.keys());
+    const temporalEdges = state.relations
+      .filter(relation => relation.status === "supported" &&
+        (relation.kind === "before" || relation.kind === "after"))
+      .map(relation => relation.kind === "before" ? relation : {
+        ...relation,from:relation.to,to:relation.from,kind:"before" as const
+      });
 
+    const precedingUnits = groupNarrativeTemporalComponents(ancestors,temporalEdges);
+    const followingUnits = groupNarrativeTemporalComponents(descendants,temporalEdges);
+    // In the ancestor subgraph, the nearest predecessors are maximal SCC units:
+    // no member may lead to a different reachable ancestor component.
+    const nearestPreceding = precedingUnits.units
+      .map((unit,unitIndex)=>({unit,unitIndex}))
+      .filter(({unit,unitIndex})=>!unit.some(id=>
+        (temporalAdjacency.get(id)??[]).some(edge=>
+          ancestors.has(edge.to) && precedingUnits.unitByEvent.get(edge.to)!==unitIndex
+        )
+      ));
+    // In the descendant subgraph, the nearest successors are minimal SCC units.
+    const nearestFollowing = followingUnits.units
+      .map((unit,unitIndex)=>({unit,unitIndex}))
+      .filter(({unit,unitIndex})=>!unit.some(id=>
+        (reverseAdjacency.get(id)??[]).some(edge=>
+          descendants.has(edge.to) && followingUnits.unitByEvent.get(edge.to)!==unitIndex
+        )
+      ));
+
+    const describeUnit = (unit: readonly string[]): string => {
+      const predicates = unit.map(id=>state.events.find(item=>item.id===id)?.predicate ?? id);
+      return unit.length > 1
+        ? "unresolved temporal component (" + predicates.join("; ") + ")"
+        : predicates[0] ?? unit[0] ?? "unknown event";
+    };
     const positions = [
-      ...nearestPreceding.map(item => "after " + item.event.predicate),
-      ...nearestFollowing.map(item => "before " + item.event.predicate),
+      ...nearestPreceding.map(item=>"after "+describeUnit(item.unit)),
+      ...nearestFollowing.map(item=>"before "+describeUnit(item.unit)),
+    ];
+    const pathRelations = new Map<string,NarrativeRelation>();
+    for (const {unit} of nearestPreceding) {
+      for (const id of unit) {
+        for (const relation of collectTemporalPathRelations(id,event.id,ancestorPaths,true)) {
+          pathRelations.set(relation.id,relation);
+        }
+      }
+    }
+    for (const {unit} of nearestFollowing) {
+      for (const id of unit) {
+        for (const relation of collectTemporalPathRelations(id,event.id,descendantPaths,false)) {
+          pathRelations.set(relation.id,relation);
+        }
+      }
+    }
+    const nearestEventIds = [
+      ...nearestPreceding.flatMap(item=>item.unit),
+      ...nearestFollowing.flatMap(item=>item.unit)
     ];
     const evidence = freezeEvidence([
       ...event.evidence,
-      ...nearestPreceding.flatMap(item => [
-        ...item.event.evidence, ...item.path.flatMap(relation => relation.evidence)
-      ]),
-      ...nearestFollowing.flatMap(item => [
-        ...item.event.evidence, ...item.path.flatMap(relation => relation.evidence)
-      ]),
+      ...nearestEventIds.flatMap(id=>state.events.find(item=>item.id===id)?.evidence??[]),
+      ...[...pathRelations.values()].flatMap(relation=>relation.evidence)
     ]);
     if (positions.length > 0) return Object.freeze({
       status: "answered",
       answer: positions.join("; "),
       evidence,
-      explanation: "The event's relative position is derived from all nearest supported before/after paths. Multiple preceding or following events are compatible constraints, not competing dates; this is narrative order, not a clock time or calendar date."
+      explanation: "The event's relative position is derived from shared traversals of all supported before/after paths. Multiple preceding or following events are compatible constraints, not competing dates; cyclic groups are reported as unresolved blocks whose internal order is not selected. This is narrative order, not a clock time or calendar date."
     });
     if (event.timeIndex === undefined) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),

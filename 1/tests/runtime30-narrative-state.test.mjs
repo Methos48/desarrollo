@@ -171,7 +171,9 @@ test("answers causal questions only from supported causal edges and cites source
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
   assert.equal(answer.answer,"found the key → opened the gate");
-  assert.deepEqual(answer.evidence.map(item=>item.quote),["Tomas found it","He opened the gate"]);
+  assert.deepEqual(answer.evidence.map(item=>item.quote),["Tomas found it","He opened the gate","He opened the gate"]);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="cause-1"),
+    "the causal relation itself must remain cited, even when its span overlaps the target event");
   const unknown=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"find"});
   assert.equal(unknown.status,"unknown");
   assert.equal(unknown.answer,null);
@@ -277,7 +279,8 @@ test("isolates the actual temporal cycle from downstream events",()=>{
   assert.equal(inside.answer,null);
   const downstream=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
   assert.equal(downstream.status,"answered");
-  assert.match(downstream.answer,/after found the key/);
+  assert.match(downstream.answer,/after unresolved temporal component/);
+  assert.match(downstream.answer,/found the key/);
   assert.ok(downstream.evidence.some(item=>item.evidenceId==="cycle-exit-edge"));
   assert.ok(!downstream.evidence.some(item=>item.evidenceId==="cycle-edge-1"),
     "a downstream relative answer should cite its supported path, not unrelated cycle edges");
@@ -507,7 +510,13 @@ test("does not attach identity from an alias or a different same-surface source 
     evidenceId:"first-tomas-argument",engine:"test-extractor",provenance:["fixture:first-occurrence"]
   };
   input.text=textWithTwoNames;
-  input.characters=[{id:"tomas",aliases:["Tomas"],mentions:[secondMention]}];
+  const miraMention={...ev("Mira","mira-before-prefix"),
+    startUtf16:ev("Mira","mira-before-prefix").startUtf16+"Tomas waited. ".length,
+    endUtf16:ev("Mira","mira-before-prefix").endUtf16+"Tomas waited. ".length};
+  input.characters=[
+    {id:"mira",aliases:["Mira"],mentions:[miraMention]},
+    {id:"tomas",aliases:["Tomas"],mentions:[secondMention]}
+  ];
   input.events=input.events.map(item=>({
     ...item,
     participants:item.id==="find"?[]:item.participants,
@@ -527,11 +536,14 @@ test("does not attach identity from an alias or a different same-surface source 
 test("restores legacy generated mention IDs as mention-only instead of confirmed characters",()=>{
   const input=story();
   const nameSpan=ev("Tomas","legacy-tomas-name");
-  input.characters=[{
-    id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
-    aliases:["Tomas"],
-    mentions:[nameSpan]
-  }];
+  input.characters=[
+    {id:"mira",aliases:["Mira"],mentions:[ev("Mira","legacy-mira-name")]},
+    {
+      id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
+      aliases:["Tomas"],
+      mentions:[nameSpan]
+    }
+  ];
   input.events=input.events.map(item=>item.id==="find"
     ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[ev("Tomas","legacy-tomas-argument")]}]}
     : item);
@@ -545,11 +557,14 @@ test("restores legacy generated mention IDs as mention-only instead of confirmed
 test("legacy generated mention IDs stay mention-only even when an event argument cites the exact same span",()=>{
   const input=story();
   const nameSpan=ev("Tomas","legacy-exact-name-span");
-  input.characters=[{
-    id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
-    aliases:["Tomas"],
-    mentions:[nameSpan]
-  }];
+  input.characters=[
+    {id:"mira",aliases:["Mira"],mentions:[ev("Mira","legacy-mira-name")]},
+    {
+      id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
+      aliases:["Tomas"],
+      mentions:[nameSpan]
+    }
+  ];
   input.events=input.events.map(item=>item.id==="find"
     ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[nameSpan]}]}
     : item);
@@ -652,6 +667,10 @@ test("answers relative chronology when multiple independent supported events pre
   input.relations.push({
     id:"search-before-open",from:"search",to:"open",kind:"before",
     status:"supported",evidence:[ev("Mira hid the key","search-before-open")]
+  });
+  input.relations.push({
+    id:"find-before-open",from:"find",to:"open",kind:"before",
+    status:"supported",evidence:[ev("He opened the gate","find-before-open")]
   });
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
