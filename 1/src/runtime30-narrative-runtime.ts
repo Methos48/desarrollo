@@ -90,7 +90,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph and derives provisional pronoun-reference candidates from preserved morphology. A unique reference candidate is not a confirmed identity; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, and derives provisional pronoun-reference candidates from preserved morphology. Mention nodes and unique reference candidates are not confirmed character identities; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,
@@ -190,11 +190,19 @@ export async function analyzeRuntime30NarrativeSegment(
       }))),
     }),
   }));
+  // Entity-mention IDs and evidence IDs are namespaced by the global story
+  // offset so later segments cannot accidentally merge local span 0..N with
+  // an unrelated mention at the same local offsets in an earlier segment.
+  const characters = Object.freeze(candidateGraph.characters.map(character => Object.freeze({
+    ...character,
+    id: "segment-" + segmentStartUtf16 + "-" + character.id,
+    mentions: namespaceEvidence(character.mentions)
+  })));
   const segmentInput: NarrativeStoryInput = {
     storyId: input.storyId,
     languageTag: input.languageTag,
     text: input.text,
-    characters: candidateGraph.characters,
+    characters,
     events: Object.freeze(events),
     relations: candidateGraph.relations,
     states: candidateGraph.states,

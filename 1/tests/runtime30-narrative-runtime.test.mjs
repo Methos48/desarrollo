@@ -115,7 +115,9 @@ test("wires concurrent engines to extraction and a source-grounded candidate sto
   assert.equal(result.memory.state.events.length, 1);
   assert.equal(result.memory.state.events[0].status, "candidate");
   assert.deepEqual(result.memory.state.events[0].participants, []);
-  assert.equal(result.memory.state.characters.length, 0);
+  assert.equal(result.memory.state.characters.length, 1);
+  assert.equal(result.memory.state.characters[0].id, "segment-0-mention-0-4");
+  assert.deepEqual(result.memory.state.characters[0].aliases, ["Mara"]);
   assert.equal(result.memory.state.relations.length, 0);
   assert.equal(result.narrativeStatus, "candidate-only");
   assert.equal(result.memory.state.events[0].evidence[0].quote, "opened");
@@ -168,8 +170,14 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.equal(second.memory.state.events[1].arguments[0].evidence[0].startUtf16, firstText.length);
   assert.equal(fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore, firstText);
   assert.equal(second.narrativeStatus, "candidate-only");
-  assert.equal(second.memory.state.characters.length, 0,
-    "a pronoun in the next segment must not be silently resolved to Mara");
+  assert.equal(second.memory.state.characters.length, 1,
+    "the first segment's proper-name mention is retained as a mention node");
+  assert.equal(second.references.candidates[0].status, "candidate",
+    "a source-compatible pronoun remains provisional rather than a confirmed identity");
+  assert.deepEqual(second.references.candidates[0].candidateCharacterIds, ["segment-0-mention-0-4"]);
+  assert.equal(second.references.candidates[0].candidateCharacterIdentityStatus, "unique-candidate");
+  assert.deepEqual(second.memory.state.events.map(item => item.participants), [[], []],
+    "mention nodes and candidate references must not be promoted to established participants");
 });
 
 test("keeps the story graph empty when no supported semantic-role frame is returned", async () => {

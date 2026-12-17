@@ -10,6 +10,7 @@ import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engi
 import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
 import {
   buildRuntime30NarrativeState,
+  type NarrativeCharacter,
   type NarrativeMorphologyAnalysis,
   type NarrativeStoryState
 } from "./runtime30-narrative-state.js";
@@ -334,9 +335,42 @@ export function buildRuntime30NarrativeCandidateState(
       evidence:Object.freeze(spans)
     });
   });
+  // Register one provisional mention node per exact proper-noun participant
+  // span. These records make source-grounded antecedents addressable by the
+  // reference resolver; they are deliberately NOT merged by alias text and do
+  // not assert that two mentions refer to the same person or even to a person.
+  const participantRoles = new Set([
+    "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
+    "recipient", "beneficiary", "speaker", "addressee", "theme",
+    "protagonist", "antagonist", "co-agent", "co-patient"
+  ]);
+  const mentionNodes = new Map<string, NarrativeCharacter>();
+  for (const event of events) {
+    for (const argument of event.arguments ?? []) {
+      const role = argument.role.normalize("NFKC").toLocaleLowerCase(languageTag);
+      if (argument.upos !== "PROPN" || !participantRoles.has(role)) continue;
+      const mention = argument.evidence[0];
+      if (!mention) continue;
+      const key = mention.startUtf16 + ":" + mention.endUtf16;
+      const existing = mentionNodes.get(key);
+      if (existing) {
+        mentionNodes.set(key, Object.freeze({
+          ...existing,
+          aliases: Object.freeze([...new Set([...existing.aliases, argument.text])])
+        }));
+      } else {
+        mentionNodes.set(key, Object.freeze({
+          id: "mention-" + mention.startUtf16 + "-" + mention.endUtf16,
+          aliases: Object.freeze([argument.text]),
+          mentions: Object.freeze([mention])
+        }));
+      }
+    }
+  }
+
   return buildRuntime30NarrativeState({
     storyId, languageTag, text,
-    characters:Object.freeze([]),
+    characters:Object.freeze([...mentionNodes.values()]),
     events:Object.freeze(events),
     relations:Object.freeze([]),
     states:Object.freeze([])

@@ -89,14 +89,17 @@ test("accepts the canonical multi-engine orchestration result directly",()=>{
   assert.equal(result.candidates.length,1);
 });
 
-test("projects extracted clauses into narrative graph without inventing character identities or relations",()=>{
+test("registers exact proper-noun participant spans as mention-only nodes without asserting identity or relations",()=>{
   const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
   const state=buildRuntime30NarrativeCandidateState("story-1",source,"en",extraction);
   assert.equal(state.events.length,1);
   assert.equal(state.events[0].status,"candidate");
   assert.equal(state.events[0].predicate,"opened");
   assert.deepEqual(state.events[0].participants,[]);
-  assert.equal(state.characters.length,0);
+  assert.equal(state.characters.length,1);
+  assert.equal(state.characters[0].id,"mention-0-4");
+  assert.deepEqual(state.characters[0].aliases,["Mara"]);
+  assert.deepEqual(state.characters[0].mentions.map(item=>[item.startUtf16,item.endUtf16,item.quote]),[[0,4,"Mara"]]);
   assert.equal(state.relations.length,0);
   assert.equal(state.events[0].evidence.length,3);
   assert.deepEqual(state.events[0].arguments.map(item => [item.role,item.text]),[
