@@ -74,3 +74,17 @@ test("keeps extracted roles inside the engine-declared source evidence span",()=
   const result=extractRuntime30NarrativeCandidates(source,"en",[bad]);
   assert.equal(result.candidates.length,0);
 });
+
+test("accepts the canonical multi-engine orchestration result directly",()=>{
+  const result=extractRuntime30NarrativeCandidatesFromResult(source,"en",{
+    responses:[response()],
+    status:"partial",
+    interpretationStatus:"insufficient-evidence",
+    evidence:[],
+    failures:[],
+    reconciliation:{evidence:[],selectedEvidenceIds:[],unresolvedEvidenceIds:[],status:"insufficient-evidence",explanation:"test"},
+    executedEngines:["linguistic-specialist"],
+    unavailableEngines:[]
+  });
+  assert.equal(result.candidates.length,1);
+});
