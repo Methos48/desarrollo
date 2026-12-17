@@ -99,6 +99,12 @@ test("projects extracted clauses into narrative graph without inventing characte
   assert.equal(state.characters.length,0);
   assert.equal(state.relations.length,0);
   assert.equal(state.events[0].evidence.length,3);
+  assert.deepEqual(state.events[0].arguments.map(item => [item.role,item.text]),[
+    ["agent","Mara"],["patient","gate"]
+  ]);
+  for (const argument of state.events[0].arguments) {
+    assert.equal(source.slice(argument.evidence[0].startUtf16,argument.evidence[0].endUtf16),argument.text);
+  }
   for (const item of state.events[0].evidence) {
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
