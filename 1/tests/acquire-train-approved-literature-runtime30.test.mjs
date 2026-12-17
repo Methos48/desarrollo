@@ -3814,6 +3814,53 @@ test("preserves the per-work public-domain license instead of relabeling it CC0"
  assert.doesNotMatch(script,/license:"CC0-1\.0",sourceUrl:mcmUrl\(source\)/u);
 });
 
+
+test("Persian Iranica authority pages pass only by their two exact owner-pinned HTTPS URLs",async()=>{
+ const urls=[
+  "https://www.iranicaonline.org/articles/cahar-maqala/",
+  "https://www.iranicaonline.org/articles/qazvini-mohammad/"
+ ];
+ const requested=[];
+ for(const url of urls){
+  const bytes=await getBytes(url,"Persian Iranica authority fixture",1024,{
+   fetchImpl:async(requestUrl,options)=>{
+    requested.push({url:requestUrl,redirect:options.redirect});
+    return {ok:true,status:200,url:requestUrl,arrayBuffer:async()=>new TextEncoder().encode("pinned authority page").buffer};
+   },
+   sleepImpl:async()=>{}
+  });
+  assert.equal(new TextDecoder().decode(bytes),"pinned authority page");
+ }
+ assert.deepEqual(requested,urls.map(url=>({url,redirect:"manual"})));
+ for(const url of [
+  "https://www.iranicaonline.org/articles/unlisted-record/",
+  "https://evil.iranicaonline.org/articles/cahar-maqala/",
+  "http://www.iranicaonline.org/articles/cahar-maqala/"
+ ]){
+  let calls=0;
+  await assert.rejects(()=>getBytes(url,"unapproved Iranica endpoint",1024,{
+   fetchImpl:async()=>{calls++;throw new Error("must not request an unpinned endpoint");}
+  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+  assert.equal(calls,0,url);
+ }
+});
+
+test("Persian Iranica authority redirects cannot expand the exact endpoint allowlist",async()=>{
+ let calls=0;
+ await assert.rejects(()=>getBytes(
+  "https://www.iranicaonline.org/articles/cahar-maqala/",
+  "Persian Iranica redirect fixture",1024,{
+   fetchImpl:async(url,options)=>{
+    calls++;
+    assert.equal(options.redirect,"manual");
+    return {ok:false,status:302,headers:{get:()=>"https://www.iranicaonline.org/articles/unlisted-record/"}};
+   },
+   sleepImpl:async()=>{}
+  }
+ ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ assert.equal(calls,1);
+});
+
 test("blocks a disallowed redirect before requesting its destination",async()=>{
  let calls=0;
  await assert.rejects(()=>getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","redirect fixture",100,{
