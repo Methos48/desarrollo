@@ -2447,6 +2447,17 @@ test("Stefanyk edition proof permits only its exact owner-approved Ukrainian Wik
  ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Tamil and Thai Commons proof URLs use their canonical file names",()=>{
+ const tamil=registry.sources.find(item=>item.sourceId==="commons-ta-panchathanthiram-1898");
+ const thai=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
+ assert.ok(tamil&&thai);
+ const sourceFileName=source=>decodeURIComponent(new URL(source.sourceUrl).pathname.split("/").pop());
+ const proofFileName=source=>decodeURIComponent(new URL(source.rightsProofUrl).pathname.split("/").pop()).replace(/^File:/u,"");
+ assert.equal(proofFileName(tamil),sourceFileName(tamil));
+ assert.equal(proofFileName(thai),sourceFileName(thai));
+ assert.equal(thai.sourceUrl,"https://upload.wikimedia.org/wikipedia/commons/f/ff/%E0%B8%84%E0%B8%94%E0%B8%B5%E0%B8%9A%E0%B8%B8%E0%B8%84_-_%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4_%E0%B8%AE%E0%B8%B8%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B9%E0%B8%A5_-_%E0%B9%92%E0%B9%94%E0%B7%97%E0%B9%99.pdf");
+});
+
 test("approved Tamil and Thai Commons scans use pinned-host curl after an upstream 404",async()=>{
  for(const sourceId of ["commons-ta-panchathanthiram-1898","commons-th-private-international-law-1936"]){
   const source=registry.sources.find(item=>item.sourceId===sourceId);
