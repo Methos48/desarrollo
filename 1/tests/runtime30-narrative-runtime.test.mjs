@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   analyzeRuntime30NarrativeSegment,
+  answerRuntime30NarrativeMemoryQuestion,
+  buildRuntime30NarrativeState,
+  resolveRuntime30NarrativeReferences,
   RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
 } from "../dist/index.js";
 
@@ -315,6 +318,75 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.equal(second.references.candidates[0].candidateCharacterEvidenceStatus, "mention-only");
   assert.deepEqual(second.memory.state.events.map(item => item.participants), [[], []],
     "mention nodes and candidate references must not be promoted to established participants");
+
+  const who = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "who-participated",
+    eventId: second.segmentEventIds[0],
+  });
+  assert.equal(who.status, "ambiguous");
+  assert.equal(who.answer, null);
+  assert.match(who.explanation, /provisional hypothesis/i);
+  assert.ok(who.evidence.some(item => item.quote === "She"),
+    "the queried pronoun span must be returned as evidence");
+  assert.ok(who.evidence.some(item => item.quote === "Mara"),
+    "the candidate antecedent span must be returned as evidence");
+
+  const happened = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "what-happened",
+    eventId: second.segmentEventIds[0],
+  });
+  assert.equal(happened.status, "ambiguous");
+  assert.equal(happened.answer, null);
+  assert.ok(happened.evidence.some(item => item.quote === "escaped"));
+});
+
+test("exposes candidate causal links as unresolved hypotheses for candidate story events", () => {
+  const source = "Because rain fell, the match stopped.";
+  const evidence = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "linguistic-specialist",
+      provenance: ["test-fixture:narrative-memory-query"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-candidate-causal-question",
+    languageTag: "en",
+    text: source,
+    characters: [],
+    events: [
+      { id: "rain", predicate: "fell", participants: [], status: "candidate", evidence: [evidence("rain fell", "rain-event")] },
+      { id: "stopped", predicate: "stopped", participants: [], status: "candidate", evidence: [evidence("match stopped", "match-event")] },
+    ],
+    relations: [{
+      id: "candidate-rain-causes-stop",
+      from: "rain",
+      to: "stopped",
+      kind: "causes",
+      status: "candidate",
+      evidence: [evidence("Because rain fell", "candidate-causal-link")],
+    }],
+  });
+  const memory = {
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  };
+  const answer = answerRuntime30NarrativeMemoryQuestion(memory, {
+    kind: "why",
+    eventId: "stopped",
+  });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+  assert.match(answer.explanation, /not been confirmed/i);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "candidate-causal-link"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "rain-event"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "match-event"));
 });
 
 test("keeps the story graph empty when no supported semantic-role frame is returned", async () => {

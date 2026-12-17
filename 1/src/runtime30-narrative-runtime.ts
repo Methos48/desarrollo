@@ -25,9 +25,13 @@ import {
   type Runtime30NarrativeExtractionResult,
 } from "./runtime30-narrative-extraction.js";
 import {
+  answerRuntime30NarrativeQuestion,
   buildRuntime30NarrativeState,
   extendRuntime30NarrativeState,
   RUNTIME30_NARRATIVE_SCHEMA,
+  type NarrativeEvidenceSpan,
+  type NarrativeQuestion,
+  type NarrativeQuestionResult,
   type NarrativeStoryState,
   type NarrativeStoryInput,
 } from "./runtime30-narrative-state.js";
@@ -130,6 +134,178 @@ function interpretationStatus(state: NarrativeStoryState): Runtime30NarrativeInt
   }
   if (state.events.some(item => item.status === "candidate")) return "candidate-only";
   return "insufficient-evidence";
+}
+
+
+function uniqueNarrativeEvidence(
+  groups: readonly (readonly NarrativeEvidenceSpan[])[],
+): readonly NarrativeEvidenceSpan[] {
+  const unique = new Map<string, NarrativeEvidenceSpan>();
+  for (const group of groups) {
+    for (const item of group) {
+      const key = item.evidenceId + ":" + item.startUtf16 + ":" + item.endUtf16 + ":" + item.quote;
+      if (!unique.has(key)) unique.set(key, item);
+    }
+  }
+  return Object.freeze([...unique.values()].sort((left, right) =>
+    left.startUtf16 - right.startUtf16 ||
+    left.endUtf16 - right.endUtf16 ||
+    left.evidenceId.localeCompare(right.evidenceId)
+  ));
+}
+
+/**
+ * Answer a question against a validated narrative-memory snapshot.
+ *
+ * Confirmed answers continue to come from the strict graph question-answerer.
+ * When the graph contains only candidate assertions, this adapter exposes
+ * relevant source-grounded hypotheses as ambiguous instead of silently
+ * dropping them or upgrading them to facts. Pronoun links remain provisional.
+ */
+export function answerRuntime30NarrativeMemoryQuestion(
+  memory: Runtime30NarrativeMemory,
+  question: NarrativeQuestion,
+): NarrativeQuestionResult {
+  if (!memory?.state) {
+    throw new TypeError("Narrative memory is required for story-level questions.");
+  }
+  const validated = validatePreviousMemory(
+    memory.state.storyId,
+    memory.state.languageTag,
+    memory,
+  );
+  if (!validated) {
+    throw new TypeError("Narrative memory could not be validated for questioning.");
+  }
+
+  const base = answerRuntime30NarrativeQuestion(validated.state, question);
+  if (base.status !== "unknown") return base;
+
+  const state = validated.state;
+  const event = state.events.find(item => item.id === question.eventId);
+  if (!event) return base;
+
+  const isPending = (status: string) => status === "candidate" || status === "disputed";
+  const relevantArguments = (event.arguments ?? []).filter(argument =>
+    ["agent", "actor", "patient", "undergoer", "experiencer", "stimulus", "recipient", "beneficiary", "causer"]
+      .includes(argument.role.toLowerCase())
+  );
+  const withEvidence = (
+    explanation: string,
+    relations: NarrativeStoryState["relations"] = [],
+    additional: readonly NarrativeEvidenceSpan[] = [],
+  ): NarrativeQuestionResult => {
+    const counterpartEvidence = relations.flatMap(relation => {
+      const counterpartId = relation.from === event.id ? relation.to : relation.from;
+      return state.events.find(item => item.id === counterpartId)?.evidence ?? [];
+    });
+    return Object.freeze({
+      status: "ambiguous",
+      answer: null,
+      evidence: uniqueNarrativeEvidence([
+        event.evidence,
+        ...relevantArguments.map(argument => argument.evidence),
+        additional,
+        ...relations.map(relation => relation.evidence),
+        counterpartEvidence,
+      ]),
+      explanation,
+    });
+  };
+
+  if (question.kind === "what-happened" && event.status === "candidate") {
+    return withEvidence(
+      "A source-grounded event frame was extracted, but the event remains a candidate assertion. The text span is preserved; the runtime does not yet establish that this event is a confirmed story fact."
+    );
+  }
+
+  if (question.kind === "who-participated") {
+    const references = validated.references.candidates.filter(candidate =>
+      candidate.expression.eventId === event.id &&
+      (question.characterId === undefined ||
+        candidate.candidateCharacterIds.includes(question.characterId))
+    );
+    if (references.length > 0) {
+      const uniqueProvisional = references.every(candidate =>
+        candidate.status === "candidate" &&
+        candidate.candidateCharacterIdentityStatus === "unique-candidate"
+      );
+      return withEvidence(
+        uniqueProvisional
+          ? "A unique source-compatible cross-event reference points to a prior participant mention, but that mention is still mention-only and the event is not established as fact. The possible participant is reported as a provisional hypothesis, not a confirmed identity."
+          : "One or more source-grounded participant references remain ambiguous. Candidate antecedents and their evidence are retained without selecting a character identity.",
+        [],
+        references.flatMap(candidate => candidate.evidence),
+      );
+    }
+    if (relevantArguments.length > 0 && event.status === "candidate") {
+      return withEvidence(
+        "The specialist engine supplied participant-role arguments for this candidate event, but participant identity and the event's factual status are not confirmed."
+      );
+    }
+  }
+
+  if (question.kind === "why") {
+    const hypotheses = state.relations.filter(relation =>
+      isPending(relation.status) &&
+      (
+        ((relation.kind === "causes" || relation.kind === "motivates") && relation.to === event.id) ||
+        (relation.kind === "causal-context" &&
+          (relation.from === event.id || relation.to === event.id))
+      )
+    );
+    if (hypotheses.length > 0) {
+      return withEvidence(
+        "Candidate or disputed causal evidence involves this event, but it has not been confirmed. A direction-neutral causal-clause link is not interpreted as proving which event caused the other.",
+        hypotheses,
+      );
+    }
+  }
+
+  if (question.kind === "when") {
+    const hypotheses = state.relations.filter(relation =>
+      isPending(relation.status) &&
+      ["before", "after", "temporal-context"].includes(relation.kind) &&
+      (relation.from === event.id || relation.to === event.id)
+    );
+    if (hypotheses.length > 0) {
+      return withEvidence(
+        "Candidate or disputed temporal links involve this event, but they do not establish a factual chronology or exact time. The related events remain hypotheses.",
+        hypotheses,
+      );
+    }
+  }
+
+  if (question.kind === "what-if-absent") {
+    const hypotheses = state.relations.filter(relation =>
+      isPending(relation.status) &&
+      relation.from === event.id &&
+      ["causes", "enables", "prevents"].includes(relation.kind)
+    );
+    if (hypotheses.length > 0) {
+      return withEvidence(
+        "Potential direct effects are recorded only as candidate or disputed relations. No counterfactual consequence is asserted until the event and relation are independently supported.",
+        hypotheses,
+      );
+    }
+  }
+
+  if (question.kind === "character-state" && question.characterId !== undefined) {
+    const hypotheses = state.states.filter(item =>
+      item.characterId === question.characterId &&
+      item.atEventId === event.id &&
+      isPending(item.status)
+    );
+    if (hypotheses.length > 0) {
+      return withEvidence(
+        "A character-state change is recorded for this event only as a candidate or disputed assertion; the runtime preserves its evidence without treating the state as established.",
+        [],
+        hypotheses.flatMap(item => item.evidence),
+      );
+    }
+  }
+
+  return base;
 }
 
 /**

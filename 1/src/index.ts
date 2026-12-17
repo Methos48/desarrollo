@@ -1500,6 +1500,7 @@ export type {
  
 export {
   analyzeRuntime30NarrativeSegment,
+  answerRuntime30NarrativeMemoryQuestion,
   RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
   RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA,
   encryptRuntime30NarrativeMemory,
