@@ -835,7 +835,7 @@ test("loads and executes two exact-locale speech-act patterns for every base lan
    const evidence=runtime.evidence.find(item=>item.layer==="pragmatics");
    assert.ok(evidence,language.tag+"/"+sampleKind+": runtime evidence");
    assert.equal(evidence.status,"candidate",language.tag+"/"+sampleKind);
-   assert.ok(evidence.payload.occurrences.some(item=>item.decision==="recognized"&&item.entryId===row.entryId),
+   assert.ok(evidence.payload.occurrences.some(item=>item.decision==="recognized"&&item.selectedEntryId===row.entryId),
     language.tag+"/"+sampleKind+": runtime preserves the expected source-bound speech act");
   }
  }
