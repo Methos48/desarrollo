@@ -233,31 +233,6 @@ function compareNarrativeEventOrder(
   if (rightBeforeLeft) return 1;
   return null;
 }
-/** Compare two event positions only when source-backed chronology can order them. */
-function compareNarrativeEventOrder(
-  leftId: string,
-  rightId: string,
-  events: readonly NarrativeEvent[],
-  temporalAdjacency: ReadonlyMap<string, readonly string[]>
-): number | null {
-  if (leftId === rightId) return 0;
-  const left = events.find(item => item.id === leftId);
-  const right = events.find(item => item.id === rightId);
-  if (!left || !right) return null;
-  const leftBeforeRight = hasDirectedPath(leftId, rightId, temporalAdjacency);
-  const rightBeforeLeft = hasDirectedPath(rightId, leftId, temporalAdjacency);
-  if (leftBeforeRight && rightBeforeLeft) return null;
-  if (left.timeIndex !== undefined && right.timeIndex !== undefined) {
-    const indexedOrder = Math.sign(left.timeIndex - right.timeIndex);
-    if ((leftBeforeRight && indexedOrder > 0) ||
-        (rightBeforeLeft && indexedOrder < 0) ||
-        (indexedOrder === 0 && (leftBeforeRight || rightBeforeLeft))) return null;
-    if (indexedOrder !== 0) return indexedOrder;
-  }
-  if (leftBeforeRight) return -1;
-  if (rightBeforeLeft) return 1;
-  return null;
-}
 
 /** Validate and assemble a coherent, evidence-linked narrative graph. */
 export function buildRuntime30NarrativeState(input: NarrativeStoryInput): NarrativeStoryState {
