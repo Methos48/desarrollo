@@ -12,6 +12,7 @@ import {
   buildRuntime30NarrativeState,
   type NarrativeCharacter,
   type NarrativeMorphologyAnalysis,
+  type NarrativeRelation,
   type NarrativeStoryState
 } from "./runtime30-narrative-state.js";
 
@@ -50,6 +51,8 @@ export interface Runtime30NarrativeExtractionResult {
   readonly languageTag: string;
   readonly sourceLengthUtf16: number;
   readonly candidates: readonly Runtime30NarrativeEventCandidate[];
+  /** Provisional links derived only from exact, reviewed clause-level annotations. */
+  readonly relations?: readonly NarrativeRelation[];
   readonly abstentions: readonly string[];
 }
 
@@ -198,6 +201,149 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
 }
 
 /**
+ * Map exactly two reviewed temporal clause spans to exactly one event
+ * candidate apiece. The relation is direction-neutral: temporal subordination
+ * does not by itself establish before/after order or causation.
+ */
+function temporalContextRelationsFromEvidence(
+  text: string,
+  languageTag: string,
+  evidence: Runtime30Evidence,
+  events: readonly Runtime30NarrativeEventCandidate[],
+  abstentions: string[]
+): readonly NarrativeRelation[] {
+  if (evidence.engine !== "linguistic-specialist" ||
+      evidence.layer !== "grammatical-relations" ||
+      evidence.languageTag !== languageTag ||
+      (evidence.status !== "candidate" && evidence.status !== "supported")) return [];
+  const analysis = record(evidence.payload);
+  if (!analysis || !Array.isArray(analysis.candidates)) return [];
+  const output: NarrativeRelation[] = [];
+  for (let candidateIndex=0;candidateIndex<analysis.candidates.length;candidateIndex++) {
+    const candidate=record(analysis.candidates[candidateIndex]);
+    const clauseEvidence=record(candidate?.clauseEvidence);
+    if (!clauseEvidence || clauseEvidence.relation !== "temporal") continue;
+    const clauses=clauseEvidence.clauses;
+    if (!Array.isArray(clauses) || clauses.length!==2) {
+      abstentions.push("temporal-clause-requires-exactly-two-clauses:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
+    }
+    const provenance=record(clauseEvidence.provenance);
+    const reviewers=provenance?.reviewerReferences;
+    if (!provenance ||
+        typeof provenance.sourceReference!=="string" || provenance.sourceReference.length===0 ||
+        typeof provenance.reviewEvidenceReference!=="string" || provenance.reviewEvidenceReference.length===0 ||
+        !Array.isArray(reviewers) || reviewers.length!==2 ||
+        !reviewers.every(value=>typeof value==="string" && value.length>0) ||
+        new Set(reviewers).size!==2 ||
+        typeof provenance.reviewedAt!=="string" ||
+        !Number.isFinite(Date.parse(provenance.reviewedAt)) ||
+        typeof provenance.resourceSha256!=="string" || !/^[a-f0-9]{64}$/u.test(provenance.resourceSha256)) {
+      abstentions.push("temporal-clause-review-provenance-invalid:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
+    }
+    const preparedClauses: {start:number;end:number;quote:string;role:string}[]=[];
+    let invalid=false;
+    for (const rawClause of clauses) {
+      const clause=record(rawClause);
+      const span=clause ? {
+        start:integerField(clause.startUtf16),
+        end:integerField(clause.endUtf16),
+        text:stringField(clause.text),
+        role:stringField(clause.role)
+      } : undefined;
+      if (!span || span.start===undefined || span.end===undefined ||
+          !span.text || !span.role || span.start<0 || span.end<=span.start ||
+          span.end>text.length || text.slice(span.start,span.end)!==span.text ||
+          (evidence.span!==undefined &&
+            (span.start<evidence.span.start || span.end>evidence.span.end))) {
+        invalid=true;
+        break;
+      }
+      preparedClauses.push({start:span.start,end:span.end,quote:span.text,role:span.role});
+    }
+    if (invalid) {
+      abstentions.push("temporal-clause-source-span-mismatch:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
+    }
+    const connector=clauseEvidence.connector===undefined
+      ? undefined : record(clauseEvidence.connector);
+    let connectorSpan: {start:number;end:number;quote:string}|undefined;
+    if (connector!==undefined) {
+      const start=integerField(connector.startUtf16);
+      const end=integerField(connector.endUtf16);
+      const quote=stringField(connector.text);
+      if (start===undefined || end===undefined || !quote ||
+          start<0 || end<=start || end>text.length || text.slice(start,end)!==quote ||
+          (evidence.span!==undefined &&
+            (start<evidence.span.start || end>evidence.span.end)) ||
+          !["within-clause","between-clauses"].includes(String(clauseEvidence.connectorAlignmentStatus))) {
+        abstentions.push("temporal-clause-connector-span-mismatch:"+evidence.evidenceId+":"+candidateIndex);
+        continue;
+      }
+      connectorSpan={start,end,quote};
+    }
+    const orderedClauses=preparedClauses.sort((left,right)=>left.start-right.start || left.end-right.end);
+    const mapped=orderedClauses.map(clause=>({
+      clause,
+      matches:events.filter(event=>
+        event.predicateStartUtf16>=clause.start &&
+        event.predicateEndUtf16<=clause.end
+      )
+    }));
+    if (mapped.some(item=>item.matches.length!==1)) {
+      abstentions.push("temporal-clause-event-mapping-not-unique:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
+    }
+    const left=mapped[0]!.matches[0]!;
+    const right=mapped[1]!.matches[0]!;
+    if (left.id===right.id) {
+      abstentions.push("temporal-clause-events-not-distinct:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
+    }
+    const sourceProvenance=[
+      evidence.evidenceId,
+      evidence.engineVersion,
+      ...evidence.provenance,
+      provenance.sourceReference,
+      provenance.reviewEvidenceReference,
+      ...reviewers,
+      provenance.reviewedAt,
+      provenance.resourceSha256,
+      ...(typeof clauseEvidence.construction==="string"
+        ? ["clause-construction:"+clauseEvidence.construction] : ""),
+      ...orderedClauses.map(item=>"clause-role:"+item.role)
+    ];
+    const deduplicatedProvenance=Object.freeze([...new Set(sourceProvenance)]);
+    const relationEvidence=orderedClauses.map((clause,index)=>Object.freeze({
+      startUtf16:clause.start,
+      endUtf16:clause.end,
+      quote:clause.quote,
+      evidenceId:evidence.evidenceId+":temporal-clause:"+candidateIndex+":clause:"+index,
+      engine:"linguistic-specialist",
+      provenance:deduplicatedProvenance
+    }));
+    if (connectorSpan) relationEvidence.push(Object.freeze({
+      startUtf16:connectorSpan.start,
+      endUtf16:connectorSpan.end,
+      quote:connectorSpan.quote,
+      evidenceId:evidence.evidenceId+":temporal-clause:"+candidateIndex+":connector",
+      engine:"linguistic-specialist",
+      provenance:deduplicatedProvenance
+    }));
+    output.push(Object.freeze({
+      id:evidence.evidenceId+":temporal-context:"+candidateIndex+":"+left.id+":"+right.id,
+      from:left.id,
+      to:right.id,
+      kind:"temporal-context",
+      status:"candidate",
+      evidence:Object.freeze(relationEvidence)
+    }));
+  }
+  return Object.freeze(output);
+}
+
+/**
  * Extract only clause-level event candidates from actual semantic-frame engine
  * responses. Candidate evidence remains provisional even when syntax supports
  * the mapped roles; event truth and narrative relations need separate evidence.
@@ -213,6 +359,7 @@ export function extractRuntime30NarrativeCandidates(
     throw new TypeError("Narrative extraction requires source text, an exact language tag and engine responses.");
   }
   const candidates: Runtime30NarrativeEventCandidate[] = [];
+  const grammaticalEvidence: Runtime30Evidence[] = [];
   const abstentions: string[] = [];
   for (const response of responses) {
     if (!response || !Array.isArray(response.evidence)) {
@@ -220,11 +367,18 @@ export function extractRuntime30NarrativeCandidates(
       continue;
     }
     for (const evidence of response.evidence) {
-      if (evidence.layer !== "semantic-relations" || evidence.engine !== "linguistic-specialist") continue;
+      if (evidence.engine !== "linguistic-specialist") continue;
       if (evidence.languageTag !== languageTag) {
-        abstentions.push("language-tag-mismatch:" + evidence.evidenceId);
+        if (evidence.layer==="semantic-relations" || evidence.layer==="grammatical-relations") {
+          abstentions.push("language-tag-mismatch:" + evidence.evidenceId);
+        }
         continue;
       }
+      if (evidence.layer==="grammatical-relations") {
+        grammaticalEvidence.push(evidence);
+        continue;
+      }
+      if (evidence.layer !== "semantic-relations") continue;
       const extracted = evidenceFrom(evidence, text, languageTag);
       if (extracted.length === 0) abstentions.push("no-source-grounded-supported-role-frame:" + evidence.evidenceId);
       candidates.push(...extracted);
@@ -232,11 +386,18 @@ export function extractRuntime30NarrativeCandidates(
   }
   const unique = new Map<string, Runtime30NarrativeEventCandidate>();
   for (const candidate of candidates) unique.set(candidate.id, candidate);
+  const uniqueCandidates=Object.freeze([...unique.values()]);
+  const relations=grammaticalEvidence.flatMap(evidence=>
+    temporalContextRelationsFromEvidence(text,languageTag,evidence,uniqueCandidates,abstentions)
+  );
+  const uniqueRelations=new Map<string,NarrativeRelation>();
+  for (const relation of relations) uniqueRelations.set(relation.id,relation);
   return Object.freeze({
     schema:"runtime30-narrative-candidates-v1",
     languageTag,
     sourceLengthUtf16:text.length,
-    candidates:Object.freeze([...unique.values()]),
+    candidates:uniqueCandidates,
+    relations:Object.freeze([...uniqueRelations.values()]),
     abstentions:Object.freeze(abstentions)
   });
 }
@@ -374,7 +535,7 @@ export function buildRuntime30NarrativeCandidateState(
     storyId, languageTag, text,
     characters:Object.freeze([...mentionNodes.values()]),
     events:Object.freeze(events),
-    relations:Object.freeze([]),
+    relations:Object.freeze([...(extraction.relations??[])]),
     states:Object.freeze([])
   });
 }

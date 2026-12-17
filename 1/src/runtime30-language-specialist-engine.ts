@@ -178,6 +178,45 @@ function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unkno
   return { ...analysis, source, candidates };
 }
 
+/** Rebase reviewed clause/connector spans to the exact requested segment. */
+function rebaseGrammaticalRelationPayload(analysis: unknown, offset: number): unknown {
+  if (!isRecord(analysis)) return analysis;
+  const rebaseSpan = (value: unknown): unknown => {
+    if (!isRecord(value)) return value;
+    const start = value.startUtf16;
+    const end = value.endUtf16;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        typeof start !== "number" || typeof end !== "number") return value;
+    return { ...value,startUtf16:start-offset,endUtf16:end-offset };
+  };
+  const source = isRecord(analysis.source)
+    ? {
+        ...analysis.source,
+        startUtf16:typeof analysis.source.startUtf16==="number"
+          ? analysis.source.startUtf16-offset : analysis.source.startUtf16,
+        endUtf16:typeof analysis.source.endUtf16==="number"
+          ? analysis.source.endUtf16-offset : analysis.source.endUtf16
+      }
+    : analysis.source;
+  const candidates = Array.isArray(analysis.candidates)
+    ? analysis.candidates.map(rawCandidate=>{
+        if (!isRecord(rawCandidate) || !isRecord(rawCandidate.clauseEvidence)) return rawCandidate;
+        const clauseEvidence = rawCandidate.clauseEvidence;
+        return {
+          ...rawCandidate,
+          clauseEvidence:{
+            ...clauseEvidence,
+            clauses:Array.isArray(clauseEvidence.clauses)
+              ? clauseEvidence.clauses.map(rebaseSpan) : clauseEvidence.clauses,
+            ...(clauseEvidence.connector===undefined
+              ? {} : {connector:rebaseSpan(clauseEvidence.connector)})
+          }
+        };
+      })
+    : analysis.candidates;
+  return {...analysis,source,candidates};
+}
+
 /**
  * A completed/partial layer execution is not itself linguistic evidence.
  * Candidate status requires an actual reviewed match or annotation in that
@@ -343,7 +382,9 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           span: {start:Math.max(profile.startUtf16,targetStartUtf16)-targetStartUtf16,end:Math.min(profile.endUtf16,targetEndUtf16)-targetStartUtf16},
           payload: descriptor.layer === "semantic-relations"
             ? rebaseSemanticRelationPayload(profile.analysis, targetStartUtf16)
-            : profile.analysis,
+            : descriptor.layer === "grammatical-relations"
+              ? rebaseGrammaticalRelationPayload(profile.analysis,targetStartUtf16)
+              : profile.analysis,
           scoreMeaning: "resource-backed rule/lexicon analysis status; not a calibrated probability",
           sourceKind: "project-owned",
           provenance: [...new Set([

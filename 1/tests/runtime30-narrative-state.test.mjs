@@ -629,6 +629,21 @@ test("labels a supplied event timeIndex as ordinal only rather than an actual ti
   assert.match(answer.explanation,/does not establish a clock time/i);
 });
 
+test("answers supported temporal context while explicitly leaving event order unspecified",()=>{
+  const input=story();
+  input.relations.push({
+    id:"hide-temporal-context-open",from:"hide",to:"open",
+    kind:"temporal-context",status:"supported",
+    evidence:[ev("Mira hid the key","temporal-context-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.match(answer.answer,/reviewed temporal construction with hid the key/);
+  assert.match(answer.answer,/relative order unspecified/);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="temporal-context-evidence"));
+});
+
 test("returns unknown for when if neither a sequence index nor supported temporal edges exist",()=>{
   const input=story();
   input.events=input.events.map(item=>({...item,timeIndex:undefined}));

@@ -240,6 +240,44 @@ test("passes caller-supplied adjacent context and rebases semantic relation offs
  assert.ok(result.diagnostics.some(item=>item.includes("Caller-supplied context")));
 });
 
+test("rebases reviewed temporal clause spans from adjacent context to target offsets",async()=>{
+ const clauseAnalysis={
+  status:"partial",
+  source:{startUtf16:6,endUtf16:27,textLengthUtf16:21},
+  candidates:[{clauseEvidence:{
+   relation:"temporal",
+   construction:"subordinate-temporal",
+   clauses:[
+    {text:"Mara leaves",role:"principal",startUtf16:6,endUtf16:17},
+    {text:"when tides fall",role:"subordinada",startUtf16:18,endUtf16:33}
+   ],
+   connector:{text:"when",role:"nexo",startUtf16:18,endUtf16:22},
+   connectorAlignmentStatus:"within-clause"
+  }}]
+ };
+ const engine=new Runtime30LanguageDocumentSpecialistEngine({
+  runtime:()=>({
+   status:"complete",engineVersion:"clause-context-runtime",warnings:[],limitations:[],
+   morphologyProfiles:[],syntaxProfiles:[],
+   grammaticalRelationProfiles:[{nodeId:"g-context",startUtf16:6,endUtf16:33,analysis:clauseAnalysis}],
+   semanticContextProfiles:[],semanticRelationProfiles:[],pragmaticsProfiles:[],interpretationProfiles:[]
+  })
+ });
+ const result=await engine.analyze({
+  text:"Mara leaves when tides fall",contextBefore:"prior!",languageTag:"en",
+  requestedLayers:["grammatical-relations"]
+ });
+ const grammatical=result.evidence.find(item=>item.layer==="grammatical-relations");
+ assert.equal(grammatical?.status,"candidate");
+ assert.deepEqual(grammatical?.payload.source,{startUtf16:0,endUtf16:27,textLengthUtf16:21});
+ assert.deepEqual(grammatical?.payload.candidates[0].clauseEvidence.clauses.map(item=>[
+  item.startUtf16,item.endUtf16
+ ]),[[0,11],[12,27]]);
+ assert.deepEqual(grammatical?.payload.candidates[0].clauseEvidence.connector,{
+  text:"when",role:"nexo",startUtf16:12,endUtf16:16
+ });
+});
+
 test("separates idiom evidence from explicit cultural notes without universalizing culture",async()=>{
  const provenance={
   resourceId:"own-pragmatics-en-v1",resourceSha256:"a".repeat(64),

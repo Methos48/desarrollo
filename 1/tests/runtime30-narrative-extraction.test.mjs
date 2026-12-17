@@ -117,6 +117,104 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
 });
+function temporalClauseEvidence() {
+  const source="Mara leaves when tides fall";
+  return {
+    engine:"linguistic-specialist",engineVersion:"test-specialist@1",
+    evidenceId:"specialist:grammatical-relations:temporal:1",
+    languageTag:"en",layer:"grammatical-relations",status:"candidate",
+    span:{start:0,end:source.length},
+    payload:{status:"partial",source:{startUtf16:0,endUtf16:source.length,textLengthUtf16:source.length},
+      candidates:[{clauseEvidence:{
+        relation:"temporal",construction:"subordinate-temporal",
+        clauses:[
+          {text:"Mara leaves",role:"main",startUtf16:0,endUtf16:11},
+          {text:"when tides fall",role:"subordinate",startUtf16:12,endUtf16:27}
+        ],
+        connector:{text:"when",role:"subordinating-conjunction",startUtf16:12,endUtf16:16},
+        connectorAlignmentStatus:"within-clause",
+        provenance:{sourceReference:"project-authored:temporal-en",reviewEvidenceReference:"review:temporal-en",
+          reviewerReferences:["reviewer-a","reviewer-b"],reviewedAt:"2026-12-05T00:00:00.000Z",
+          resourceSha256:"c".repeat(64)}
+      }}]},
+    scoreMeaning:"reviewed clause annotation",sourceKind:"project-owned",
+    provenance:["runtime:reviewed-syntax:temporal-en"]
+  };
+}
+function temporalEventEvidence(source,predicate,argument,evidenceId) {
+  const predicateStart=source.indexOf(predicate);
+  const argumentStart=source.indexOf(argument);
+  return {
+    engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+    evidence:[{
+      evidenceId,engine:"linguistic-specialist",engineVersion:"test-specialist@1",
+      languageTag:"en",layer:"semantic-relations",status:"candidate",
+      span:{start:0,end:source.length},
+      payload:{status:"complete",candidates:[{
+        frameId:"TEMPORAL_TEST_FRAME",frameLabel:"source-grounded event",
+        relations:[{semanticRole:"agent",supported:true,status:"syntax-supported",
+          predicate:{text:predicate,lemma:predicate.toLowerCase(),upos:"VERB",
+            startUtf16:predicateStart,endUtf16:predicateStart+predicate.length},
+          argument:{text:argument,lemma:argument.toLowerCase(),upos:argument==="Mara"?"PROPN":"NOUN",
+            startUtf16:argumentStart,endUtf16:argumentStart+argument.length,morphologyStatus:"not-supplied"}}]
+      }]},
+      scoreMeaning:"reviewed frame",sourceKind:"project-owned",provenance:["fixture:temporal-event"]
+    }]
+  };
+}
+
+test("links two event candidates through a reviewed temporal clause construction without inventing order",()=>{
+  const text="Mara leaves when tides fall";
+  const responses=[
+    temporalEventEvidence(text,"leaves","Mara","event:leaves"),
+    temporalEventEvidence(text,"fall","tides","event:fall"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[temporalClauseEvidence()]}
+  ];
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",responses);
+  assert.equal(extracted.candidates.length,2);
+  assert.equal(extracted.relations?.length,1);
+  const relation=extracted.relations[0];
+  assert.equal(relation.kind,"temporal-context");
+  assert.equal(relation.status,"candidate");
+  assert.equal(relation.from,extracted.candidates[0].id);
+  assert.equal(relation.to,extracted.candidates[1].id);
+  assert.ok(relation.evidence.some(item=>item.quote==="when"));
+  assert.ok(relation.evidence.some(item=>item.provenance.includes("reviewer-a")));
+  const state=buildRuntime30NarrativeCandidateState("story-temporal-context",text,"en",extracted);
+  assert.equal(state.relations.length,1);
+  assert.equal(state.relations[0].status,"candidate");
+  assert.equal(state.events.every(item=>item.status==="candidate"),true);
+  assert.equal(state.chronologicalEventIds.length,0,
+    "temporal-context must not be silently converted into before/after order");
+});
+
+test("abstains when a temporal clause contains more than one possible event candidate",()=>{
+  const text="Mara leaves when tides fall";
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"leaves","Mara","event:leaves"),
+    temporalEventEvidence(text,"fall","tides","event:fall"),
+    temporalEventEvidence(text,"leaves","Mara","event:leaves-duplicate"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[temporalClauseEvidence()]}
+  ]);
+  assert.equal(extracted.relations?.length,0);
+  assert.ok(extracted.abstentions.some(item=>item.startsWith("temporal-clause-event-mapping-not-unique:")));
+});
+
+test("rejects temporal clause spans that do not reproduce their exact source text",()=>{
+  const text="Mara leaves when tides fall";
+  const bad=temporalClauseEvidence();
+  bad.payload.candidates[0].clauseEvidence.clauses[1].text="tides rise";
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"leaves","Mara","event:leaves"),
+    temporalEventEvidence(text,"fall","tides","event:fall"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],evidence:[bad]}
+  ]);
+  assert.equal(extracted.relations?.length,0);
+  assert.ok(extracted.abstentions.some(item=>item.startsWith("temporal-clause-source-span-mismatch:")));
+});
+
 test("rejects candidate-graph integration when source length or locale differs",()=>{
   const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
   assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source+"!", "en", extraction));

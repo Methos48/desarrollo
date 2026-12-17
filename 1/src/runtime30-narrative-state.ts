@@ -12,7 +12,8 @@ export const RUNTIME30_NARRATIVE_MAX_CHARACTERS = 10_000;
 export const RUNTIME30_NARRATIVE_MAX_RELATIONS = 40_000;
 
 export type NarrativeRelationKind =
-  | "before" | "after" | "causes" | "enables" | "prevents"
+  | "before" | "after" | "temporal-context"
+  | "causes" | "enables" | "prevents"
   | "motivates" | "reveals" | "contradicts" | "same-character";
 export type NarrativeAssertionStatus = "supported" | "candidate" | "disputed" | "unknown";
 
@@ -471,7 +472,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   for (const relation of input.relations) {
     if (!validId(relation.id) || !eventIds.has(relation.from) || !eventIds.has(relation.to) ||
         relation.from === relation.to ||
-        !["before", "after", "causes", "enables", "prevents", "motivates", "reveals", "contradicts", "same-character"].includes(relation.kind) ||
+        !["before", "after", "temporal-context", "causes", "enables", "prevents", "motivates", "reveals", "contradicts", "same-character"].includes(relation.kind) ||
         !["supported", "candidate", "disputed", "unknown"].includes(relation.status) ||
         !allEvidenceValid(relation.evidence, input.text)) {
       throw new TypeError("Narrative relations must connect distinct known events and cite evidence.");
@@ -1123,9 +1124,20 @@ export function answerRuntime30NarrativeQuestion(
         ? "unresolved temporal component (" + predicates.join("; ") + ")"
         : predicates[0] ?? unit[0] ?? "unknown event";
     };
+    const temporalContextRelations = state.relations.filter(relation =>
+      relation.status === "supported" && relation.kind === "temporal-context" &&
+      (relation.from === event.id || relation.to === event.id)
+    );
+    const temporalContextEventIds = temporalContextRelations.map(relation =>
+      relation.from === event.id ? relation.to : relation.from
+    );
     const positions = [
       ...nearestPreceding.map(item=>"after "+describeUnit(item.unit)),
       ...nearestFollowing.map(item=>"before "+describeUnit(item.unit)),
+      ...temporalContextEventIds.map(id=>
+        "in a reviewed temporal construction with "+
+        (eventById.get(id)?.predicate ?? id)+" (relative order unspecified)"
+      ),
     ];
     const precedingTargets = nearestPreceding.flatMap(item=>item.unit);
     const followingTargets = nearestFollowing.flatMap(item=>item.unit);
@@ -1155,7 +1167,9 @@ export function answerRuntime30NarrativeQuestion(
     const evidence = freezeEvidence([
       ...event.evidence,
       ...nearestEventIds.flatMap(id=>eventById.get(id)?.evidence??[]),
-      ...pathRelations.flatMap(relation=>relation.evidence)
+      ...temporalContextEventIds.flatMap(id=>eventById.get(id)?.evidence??[]),
+      ...pathRelations.flatMap(relation=>relation.evidence),
+      ...temporalContextRelations.flatMap(relation=>relation.evidence)
     ]);
     if (positions.length > 0) return Object.freeze({
       status: "answered",
