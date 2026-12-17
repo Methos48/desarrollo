@@ -81,10 +81,17 @@ export function renderRuntime30TrainingSummary(result) {
     throw new Error("No se recibió el estado de los tres motores.");
   }
   const checkpoint = result.checkpointPersistence;
-  if (!isRecord(checkpoint) || checkpoint.encrypted !== true || checkpoint.persisted !== true ||
-      checkpoint.roundTripVerified !== true || checkpoint.plaintextCheckpointPersisted !== false ||
-      checkpoint.publicArtifactsCreated !== false) {
-    throw new Error("La persistencia no acredita checkpoint cifrado, privado y verificado.");
+  const durableCheckpoint = isRecord(checkpoint) && checkpoint.encrypted === true &&
+    checkpoint.persisted === true && checkpoint.roundTripVerified === true &&
+    checkpoint.plaintextCheckpointPersisted === false && checkpoint.publicArtifactsCreated === false;
+  const ephemeralCheckpoint = isRecord(checkpoint) &&
+    checkpoint.mode === "ephemeral-encrypted" && checkpoint.encrypted === true &&
+    checkpoint.encryption === "AES-256-GCM" && checkpoint.keyLifetime === "single-run-only" &&
+    checkpoint.persisted === false && checkpoint.remoteStoreRequired === false &&
+    checkpoint.plaintextCheckpointPersisted === false && checkpoint.publicArtifactsCreated === false &&
+    checkpoint.stagingDeletedBeforeExit === true;
+  if (!durableCheckpoint && !ephemeralCheckpoint) {
+    throw new Error("El checkpoint debe estar cifrado y ser privado: persistencia durable verificada o descarte efímero íntegro.");
   }
   if (result.independentGoldValidation !== false) {
     throw new Error("El reporte no puede declarar una validación Gold independiente que no esté demostrada.");
@@ -279,8 +286,11 @@ export function renderRuntime30TrainingSummary(result) {
   }).join("\n");
   const acceptedCount = acceptedLanguages.size;
   const acceptedCoverage = acceptedCount / 30;
-  const verifiableProgress = checkpoint.persisted === true && checkpoint.roundTripVerified === true
-    ? percent(acceptedCoverage) : "0.0% (ciclo no aceptado)";
+  const verifiableProgress = durableCheckpoint
+    ? percent(acceptedCoverage)
+    : ephemeralCheckpoint
+      ? percent(acceptedCoverage) + " (ganancia temporal; checkpoint descartado)"
+      : "0.0% (ciclo no aceptado)";
   const neuralBaselineKind = modes(result.neuralBaselineEvaluationKind);
   
 
@@ -293,7 +303,8 @@ export function renderRuntime30TrainingSummary(result) {
     "|---|---:|",
     "| Idiomas del bundle | "+fmt(result.languagesTrained)+"/30 |",
     "| Progreso verificable por idiomas con ganancia independiente | "+verifiableProgress+" ("+fmt(acceptedCount)+"/30) |",
-    "| Idiomas con mejora independiente y delta real | "+fmt(acceptedCount)+"/30 |",
+    "| Durabilidad del aprendizaje | "+(durableCheckpoint ? "checkpoint privado persistido y verificado" : "no persistido; el modelo se elimina al finalizar")+" |",
+    "| Idiomas con mejora independiente y delta real | "+fmt(acceptedCount)+"/30 |
     "| Baseline neuronal usado | "+neuralBaselineKind+" |",
     "| Fuentes autorizadas | "+fmt(result.authorizedSourceCount)+" |",
     "| Fuentes adquiridas y validadas | "+fmt(result.worksAcquiredAndValidated)+" |",
@@ -357,7 +368,14 @@ export function renderRuntime30TrainingSummary(result) {
     "",
     "### Privacidad del checkpoint",
     "",
-    "- Cifrado: "+String(checkpoint.encryption ?? "cifrado")+"; persistencia verificada: "+String(checkpoint.roundTripVerified)+".",
+    ...(ephemeralCheckpoint ? [
+      "- Modo: entrenamiento efímero; checkpoint no reutilizable.",
+      "- Cifrado: AES-256-GCM con clave aleatoria de un solo uso; clave y directorio temporal eliminados al finalizar.",
+      "- Persistencia durable: no; el modelo entrenado no estará disponible en la siguiente ejecución."
+    ] : [
+      "- Cifrado: "+String(checkpoint.encryption ?? "cifrado")+"; persistencia privada verificada: sí.",
+      "- Persistencia durable: sí; checkpoint privado disponible para reanudar el siguiente ciclo."
+    ]),
     "- Checkpoint en texto plano: no.",
     "- Artefactos públicos: no.",
     "",

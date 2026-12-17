@@ -1,4 +1,4 @@
-name: RUNTIME-30 authorized corpus training (resumable private encrypted checkpoints)
+name: RUNTIME-30 authorized corpus training (private persistent or ephemeral encrypted)
 
 on:
   push:
@@ -15,6 +15,8 @@ on:
       - "1/scripts/audit-runtime30-authorized-registry.mjs"
       - "1/scripts/preflight-runtime30-private-training.mjs"
       - "1/scripts/run-runtime30-private-training-cycle.mjs"
+      - "1/scripts/run-runtime30-ephemeral-training-cycle.mjs"
+      - ".github/workflows/runtime30-authorized-training.yml"
       - "1/scripts/runtime30-neural-adapter-selection.mjs"
       - "1/scripts/runtime30-private-checkpoint-store.mjs"
       - "1/scripts/runtime30-statistical-adapter-selection.mjs"
@@ -33,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       max_code_points:
-        description: Per-language sample budget distributed over every allowlisted work; the 36k default keeps surviving Danish, Greek and Romanian sources above the training minimum during the observed Gutenberg outage
+        description: Per-language sample budget distributed over every allowlisted work; 120k supports the independent-work diversity floor for low-coverage languages
         required: true
         type: choice
         default: "120000"
@@ -91,7 +93,7 @@ jobs:
         working-directory: 1
         # The full 225-test engine/integration suite runs in runtime30.yml in parallel.
         # This training gate runs the high-risk replay, checkpoint, specialist and source-pipeline suites only.
-        run: node --test tests/runtime30-neural-engine.test.mjs tests/runtime30-language-specialist-engine.test.mjs tests/runtime30-specialist-corpus-training.test.mjs tests/runtime30-private-checkpoint-store.test.mjs tests/runtime30-private-training-cycle.test.mjs tests/acquire-train-approved-literature-runtime30.test.mjs tests/runtime30-macocu-ingest.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/runtime30-training-worker.test.mjs tests/runtime30-variant-neural-budget.test.mjs tests/runtime30-authorized-training-workflow.test.mjs
+        run: node --test tests/runtime30-neural-engine.test.mjs tests/runtime30-language-specialist-engine.test.mjs tests/runtime30-specialist-corpus-training.test.mjs tests/runtime30-private-checkpoint-store.test.mjs tests/runtime30-private-training-cycle.test.mjs tests/acquire-train-approved-literature-runtime30.test.mjs tests/runtime30-macocu-ingest.test.mjs tests/train-approved-literature-runtime30.test.mjs tests/runtime30-training-worker.test.mjs tests/runtime30-variant-neural-budget.test.mjs tests/runtime30-authorized-training-workflow.test.mjs tests/runtime30-ephemeral-training-cycle.test.mjs tests/runtime30-training-summary.test.mjs
       - name: Install and verify PDF and Indic OCR tools
         timeout-minutes: 12
         run: |
@@ -137,7 +139,24 @@ jobs:
         working-directory: 1
         run: node --test tests/runtime30-private-training-cycle.test.mjs tests/runtime30-private-checkpoint-store.test.mjs
       # v3 may contain earlier 142-, 147-, 148- or 152-source checkpoint bundles. The current 271-source manifest excludes the historically ingested but unverified LibriVox Indonesian metadata source; its removal invalidates old source ledgers and forces a complete rebuild. Only exact unchanged source versions from the remaining CC0/public-domain allowlist may be reused; newly approved or changed source versions are trained, and the nine-layer specialist corpus is rebuilt when the source set expands. Never reintroduce LibriVox before item-level public-domain mapping, content privacy review and by-work holdout separation pass. v2 may contain 12 out-of-scope source IDs and must not be reused.
-      - name: Restore the latest encrypted checkpoint cache (fallback when private storage is unavailable)
+      - name: Select private persistence or safe ephemeral training
+        id: checkpoint_mode
+        env:
+          RUNTIME30_CHECKPOINT_STORE_URL: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_URL }}
+          RUNTIME30_CHECKPOINT_STORE_TOKEN: ${{ secrets.RUNTIME30_CHECKPOINT_STORE_TOKEN }}
+          RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: ${{ secrets.RUNTIME30_CHECKPOINT_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$RUNTIME30_CHECKPOINT_STORE_URL" && -n "$RUNTIME30_CHECKPOINT_STORE_TOKEN" ]]; then
+            echo "mode=private" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$RUNTIME30_CHECKPOINT_STORE_URL" && -z "$RUNTIME30_CHECKPOINT_STORE_TOKEN" && -z "$RUNTIME30_CHECKPOINT_ENCRYPTION_KEY" ]]; then
+            echo "mode=ephemeral" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Private checkpoint configuration is incomplete. Configure HTTPS store URL and token together, or clear all three checkpoint secrets."
+            exit 1
+          fi
+      - name: Restore the latest encrypted checkpoint cache (private persistence only)
+        if: steps.checkpoint_mode.outputs.mode == 'private'
         timeout-minutes: 3
         continue-on-error: true
         uses: actions/cache/restore@v6.1.0
@@ -146,7 +165,8 @@ jobs:
           key: ${{ runner.os }}-runtime30-private-checkpoint-v3-${{ github.run_id }}
           restore-keys: |
             ${{ runner.os }}-runtime30-private-checkpoint-v3-
-      - name: Acquire approved corpus, resume all engines, and persist verified encrypted checkpoint
+      - name: Acquire approved corpus, train all three engines, and persist only when private storage is configured
+        id: training
         timeout-minutes: 140
         working-directory: 1
         env:
@@ -159,10 +179,11 @@ jobs:
           RUNTIME30_NEURAL_EPOCHS: "6"
           RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true"
           RUNTIME30_REQUIRE_NEW_LEARNING: "true"
-        # Standard automatic pushes retain the 36k recovery budget. Manual dispatch preserves compatible checkpoints by default; neural/full three-engine rebuilds require explicit opt-in and remain subject to the unchanged independent per-language no-regression gates.
-        # Incremental adapter updates require genuinely new approved source versions and valid same-source calibration; source-only activity is never counted as learning.
-        # RUNTIME30-RETRAIN-NEURAL rebuilds all neural parameters and keeps the prior checkpoint only for pre/post evaluation; do not use it as the routine source-expansion path.
-        # RUNTIME30-FULL-RETRAIN additionally rebuilds the statistical and specialist engines. Both retrain markers are explicit opt-ins. NO_NEW_LEARNING_APPLIED and PREPOST_QUALITY_GATE_FAILED remain fatal.
+        # Automatic pushes use the 120k per-language budget so low-coverage languages can meet the independent-work diversity floor.
+        # With private storage configured, routine source additions preserve compatible checkpoints and update only eligible adapters.
+        # Without any private storage secrets, ephemeral mode forces a fresh three-engine rebuild, enforces numeric parameter deltas and 30-language independent pre/post no-regression, then destroys the one-run key and every checkpoint.
+        # RUNTIME30-RETRAIN-NEURAL and RUNTIME30-FULL-RETRAIN remain explicit retrain markers for private persistent mode.
+        # NO_NEW_LEARNING_APPLIED and PREPOST_QUALITY_GATE_FAILED remain fatal in both modes.
         # Project Gutenberg is validated from its mirrored text header plus the single cached Brazil statute proof; do not scrape human-only item pages.
         # Source acquisition now uses the official Project Gutenberg mirror while the original ebook pages remain the rights proof.
         # RUNTIME30-UNBLOCK-STALE-RUN: supersede the prior runner after updating the retry regression; verify the bounded retry policy and preserve all source/rights/checkpoint gates.
@@ -170,13 +191,21 @@ jobs:
           set -euo pipefail
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
           rm -f "$result_file"
-          export RUNTIME30_PRIVATE_CYCLE_RESULT_PATH="$result_file"
-          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || (contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') && '120000') || (contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') && '120000') || '36000' }} >/dev/null
+          max_code_points="${{ inputs.max_code_points || (contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') && '120000') || (contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') && '120000') || '120000' }}"
+          if [[ -n "$RUNTIME30_CHECKPOINT_STORE_URL" && -n "$RUNTIME30_CHECKPOINT_STORE_TOKEN" ]]; then
+            export RUNTIME30_PRIVATE_CYCLE_RESULT_PATH="$result_file"
+            node scripts/run-runtime30-private-training-cycle.mjs --max-code-points="$max_code_points" >/dev/null
+            echo "checkpoint_persisted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No private checkpoint store is configured; running a fresh three-engine cycle with one-run encryption. Its trained model will be discarded after independent evaluation."
+            node scripts/run-runtime30-ephemeral-training-cycle.mjs --max-code-points="$max_code_points" > "$result_file"
+            echo "checkpoint_persisted=false" >> "$GITHUB_OUTPUT"
+          fi
           test -s "$result_file"
           node scripts/write-runtime30-training-summary.mjs --input="$result_file" --summary="$GITHUB_STEP_SUMMARY"
           rm -f "$result_file"
-      - name: Persist encrypted checkpoint cache for the next training cycle
-        if: success()
+      - name: Persist encrypted checkpoint cache for the next private training cycle
+        if: success() && steps.training.outputs.checkpoint_persisted == 'true'
         uses: actions/cache/save@v6.1.0
         with:
           path: ${{ runner.temp }}/runtime30-checkpoint-cache

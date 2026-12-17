@@ -12,6 +12,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runEncryptedApprovedTraining } from "./train-encrypted-approved-literature-runtime30.mjs";
+import {
+  assertRuntime30FullRetrainCompleted,
+  assertRuntime30NewLearningApplied,
+  assertRuntime30PrePostNonRegression
+} from "./run-runtime30-private-training-cycle.mjs";
 
 const AREA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPOSITORY_ROOT = path.resolve(AREA, "..");
@@ -66,11 +71,23 @@ export async function runRuntime30EphemeralTrainingCycle(args = [], dependencies
     if (!(key instanceof Uint8Array) || key.byteLength !== 32) {
       fail("Could not create a one-run 256-bit checkpoint key.", "EPHEMERAL_KEY_INVALID");
     }
-    const env = { ...(dependencies.env ?? process.env), RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: Buffer.from(key).toString("base64") };
+    const env = {
+      ...(dependencies.env ?? process.env),
+      RUNTIME30_FORCE_FULL_RETRAIN: "true",
+      RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true",
+      RUNTIME30_REQUIRE_NEW_LEARNING: "true",
+      RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: Buffer.from(key).toString("base64")
+    };
     const result = await train([...trainingArgs, "--output=" + outputPath], env, dependencies.trainingDependencies ?? {});
-    if (!result || !["trained-and-runtime-verified", "acquired-and-runtime-verified-checkpoints-reused"].includes(result.status) || result.languagesTrained !== 30) {
-      fail("Training did not verify all 30 base languages in the runtime.", "RUNTIME30_TRAINING_INCOMPLETE");
+    if (!result || result.status !== "trained-and-runtime-verified" || result.languagesTrained !== 30) {
+      fail("A fresh ephemeral rebuild must train and runtime-verify all 30 base languages.", "RUNTIME30_TRAINING_INCOMPLETE");
     }
+    const validateTraining = dependencies.validateTrainingImpl ?? (training => {
+      assertRuntime30FullRetrainCompleted(training, true);
+      assertRuntime30NewLearningApplied(training, true);
+      assertRuntime30PrePostNonRegression(training, true);
+    });
+    validateTraining(result);
     const { encryptedArtifacts, ...summary } = result;
     return Object.freeze({
       ...summary,

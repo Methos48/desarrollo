@@ -243,3 +243,76 @@ test("never renders source text or arbitrary source identifiers",()=>{
   const markdown=renderRuntime30TrainingSummary(result);
   assert.doesNotMatch(markdown,/PRIVATE MANUSCRIPT|PRIVATE SOURCE CONTENT|private-source-id/u);
 });
+
+
+test("reports independently accepted ephemeral gains without claiming durable model progress",()=>{
+  const result=base();
+  const languages=RUNTIME30_SUMMARY_LANGUAGES;
+  const metricRows=(before,after)=>languages.map(languageTag=>({
+    languageTag,before,after:languageTag==="en"?after:before,
+    delta:languageTag==="en"?after-before:0,
+    trend:languageTag==="en"?"improved":"unchanged"
+  }));
+  const comparison=(perLanguage,meanBefore,meanAfter)=>({
+    languagesCompared:30,meanBefore,meanAfter,meanDelta:meanAfter-meanBefore,
+    improvedLanguages:1,degradedLanguages:0,unchangedLanguages:29,perLanguage
+  });
+  const parameterRows=languages.map(languageTag=>({
+    languageTag,changedParameterCount:languageTag==="en"?1:0
+  }));
+  result.engineTrainingExecuted={statistical:true,neural:true,specialist:true};
+  result.specialistTrainingMode="full-corpus-rebuild-after-source-expansion";
+  result.specialistTrainingDocumentsUsedThisCycle=300;
+  result.specialistDocumentsTrained=300;
+  result.statisticalParameterDelta={status:"changed",parameterCount:100,changedParameterCount:1,perLanguage:parameterRows};
+  result.neuralParameterDelta={status:"changed",parameterCount:200,changedParameterCount:1,perLanguage:parameterRows};
+  result.specialistParameterDelta={status:"changed",parameterCount:300,changedParameterCount:1,perLanguage:parameterRows};
+  result.neuralBaselineEvaluationKind="same-cycle-untrained-initialization";
+  result.prePostHoldoutEvaluation={
+    statistical:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
+      comparisons:{
+        correctTop1:comparison(metricRows(0.4,0.45),0.4,0.40166666666666667),
+        correctTop3:comparison(metricRows(0.6,0.7),0.6,0.6033333333333334),
+        expectedLanguageScore:comparison(metricRows(-4,-3.9),-4,-3.9966666666666666),
+        expectedLanguageScoreGap:comparison(metricRows(-0.5,-0.4),-0.5,-0.49666666666666665)
+      }
+    },
+    neural:{
+      status:"comparable",completeLanguageCoverage:true,languagesCompared:30,
+      scope:"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only",
+      comparisons:{
+        meanNegativeLogLikelihood:comparison(metricRows(2,2),2,2),
+        nextCodePointTop1Accuracy:comparison(metricRows(0.2,0.25),0.2,0.20166666666666666)
+      }
+    },
+    specialist:{status:"not-comparable",baselineUnavailableReason:"specialist diagnostic only"}
+  };
+  result.learningAcceptanceSummary={
+    evaluationScope:"independent-complete-source-pre-post-holdout",
+    acceptedLanguageCount:1,targetLanguageCount:30,acceptedCoveragePercent:100/30,
+    acceptedLanguageTags:["en"]
+  };
+  result.checkpointPersistence={
+    mode:"ephemeral-encrypted",encrypted:true,encryption:"AES-256-GCM",
+    keyLifetime:"single-run-only",persisted:false,remoteStoreRequired:false,
+    plaintextCheckpointPersisted:false,publicArtifactsCreated:false,
+    stagingDeletedBeforeExit:true
+  };
+  const markdown=renderRuntime30TrainingSummary(result);
+  assert.match(markdown,/3\.3% \(ganancia temporal; checkpoint descartado\) \(1\/30\)/u);
+  assert.match(markdown,/Durabilidad del aprendizaje \| no persistido; el modelo se elimina al finalizar/u);
+  assert.match(markdown,/clave aleatoria de un solo uso; clave y directorio temporal eliminados/u);
+});
+
+test("rejects ephemeral checkpoints unless encryption and complete staging cleanup are proven",()=>{
+  const result=base();
+  result.checkpointPersistence={
+    mode:"ephemeral-encrypted",encrypted:true,encryption:"AES-256-GCM",
+    keyLifetime:"single-run-only",persisted:false,remoteStoreRequired:false,
+    plaintextCheckpointPersisted:false,publicArtifactsCreated:false,
+    stagingDeletedBeforeExit:false
+  };
+  assert.throws(()=>renderRuntime30TrainingSummary(result),/checkpoint debe estar cifrado/u);
+});

@@ -15,6 +15,10 @@ const trainingCycleScript = await readFile(
   new URL("../scripts/run-runtime30-private-training-cycle.mjs", import.meta.url),
   "utf8",
 );
+const ephemeralTrainingScript = await readFile(
+  new URL("../scripts/run-runtime30-ephemeral-training-cycle.mjs", import.meta.url),
+  "utf8",
+);
 
 const discoveryWorkflow = await readFile(
   new URL("../../.github/workflows/runtime30-corpus-discovery.yml", import.meta.url),
@@ -90,13 +94,15 @@ test("automatic training is triggered by authorized manifests and selected engin
   // Manual dispatch defaults to 120k; the untouched workflow still passes 36k on pushes.
   // The private-cycle runner promotes that automatic fallback inside folder 1/.
   assert.match(workflow, /default:\s*"120000"/u);
-  assert.match(workflow, /--max-code-points=.*\|\|\s*\x2736000\x27/u);
-  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*\x27120000\x27/u);
+  assert.match(workflow, /--max-code-points=.*\|\|\s*\x27120000\x27/u);
+  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*\x2736000\x27/u);
   assert.match(trainingCycleScript, /RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS\s*=\s*120_000/u);
   assert.match(trainingCycleScript, /resolveRuntime30PrivateCycleTrainingArguments\(args, env\)/u);
   assert.match(trainingCycleScript, /GITHUB_EVENT_NAME\s*!==\s*"push"/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
+  assert.match(pushConfig, /1\/scripts\/run-runtime30-ephemeral-training-cycle\.mjs/u);
+  assert.match(pushConfig, /\.github\/workflows\/runtime30-authorized-training\.yml/u);
   assert.match(pushConfig, /1\/scripts\/train-approved-literature-runtime30\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/external-corpus-policy\.mjs/u);
   assert.match(pushConfig, /1\/scripts\/audit-runtime30-authorized-registry\.mjs/u);
@@ -207,4 +213,22 @@ test("all RUNTIME-30 acquisition and training workflows check out the exact trig
     assert.doesNotMatch(content, /^\s+ref:\s*main\s*$/mu,
       name + " must not check out mutable main");
   }
+});
+
+
+test("selects durable private training when configured and a fully gated ephemeral rebuild only when no secrets exist",()=>{
+  assert.match(workflow,/id: checkpoint_mode/u);
+  assert.match(workflow,/mode=private/u);
+  assert.match(workflow,/mode=ephemeral/u);
+  assert.match(workflow,/Private checkpoint configuration is incomplete/u);
+  assert.match(workflow,/if: steps\.checkpoint_mode\.outputs\.mode == 'private'/u);
+  assert.match(workflow,/run-runtime30-private-training-cycle\.mjs/u);
+  assert.match(workflow,/run-runtime30-ephemeral-training-cycle\.mjs/u);
+  assert.match(workflow,/steps\.training\.outputs\.checkpoint_persisted == 'true'/u);
+  assert.match(ephemeralTrainingScript,/RUNTIME30_FORCE_FULL_RETRAIN: "true"/u);
+  assert.match(ephemeralTrainingScript,/assertRuntime30FullRetrainCompleted\(training, true\)/u);
+  assert.match(ephemeralTrainingScript,/assertRuntime30NewLearningApplied\(training, true\)/u);
+  assert.match(ephemeralTrainingScript,/assertRuntime30PrePostNonRegression\(training, true\)/u);
+  assert.match(workflow,/RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION:\s*"true"/u);
+  assert.match(workflow,/RUNTIME30_REQUIRE_NEW_LEARNING:\s*"true"/u);
 });
