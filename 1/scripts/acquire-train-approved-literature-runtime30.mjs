@@ -525,7 +525,9 @@ const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","b
 const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","ci.nii.ac.jp","pares.cultura.gob.es","boe.es","www.boe.es","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co","gongu.copyright.or.kr","library.ltikorea.or.kr","www.copyright.or.kr"]);
 // This owner-approved biographical record is allowed by exact URL only; do not open its host broadly.
 const EXACT_APPROVED_HTTPS_URLS=new Set([
- "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl"
+ "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl",
+ // Verify only the exact edition index page; do not authorize arbitrary Ukrainian Wikisource paths.
+ "https://uk.wikisource.org/wiki/%D0%86%D0%BD%D0%B4%D0%B5%D0%BA%D1%81:%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf"
 ]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
