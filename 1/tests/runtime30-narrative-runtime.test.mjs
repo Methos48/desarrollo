@@ -387,6 +387,15 @@ test("exposes candidate causal links as unresolved hypotheses for candidate stor
   assert.ok(answer.evidence.some(item => item.evidenceId === "candidate-causal-link"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "rain-event"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "match-event"));
+
+  const cascade = answerRuntime30NarrativeMemoryQuestion(memory, {
+    kind: "what-if-consequences",
+    eventId: "stopped",
+  });
+  assert.equal(cascade.status, "ambiguous");
+  assert.equal(cascade.answer, null);
+  assert.match(cascade.explanation, /candidate, disputed or unknown/i);
+  assert.ok(cascade.evidence.some(item => item.evidenceId === "candidate-causal-link"));
 });
 
 test("keeps the story graph empty when no supported semantic-role frame is returned", async () => {

@@ -276,11 +276,11 @@ export function answerRuntime30NarrativeMemoryQuestion(
     }
   }
 
-  if (question.kind === "what-if-absent") {
+  if (question.kind === "what-if-absent" || question.kind === "what-if-consequences") {
     const hypotheses = state.relations.filter(relation =>
       isPending(relation.status) &&
       relation.from === event.id &&
-      ["causes", "enables", "prevents"].includes(relation.kind)
+      ["causes", "enables", "prevents", "motivates", "causal-context"].includes(relation.kind)
     );
     if (hypotheses.length > 0) {
       return withEvidence(

@@ -383,6 +383,59 @@ test("answers a bounded counterfactual from explicit supported cause and prevent
   assert.ok(removingHide.evidence.some(item => item.evidenceId === "prevention-evidence"));
 });
 
+test("traces graph-bounded counterfactual dependency cascades and cites every event and edge", () => {
+  const input = story();
+  input.relations.push({
+    id: "hide-causes-find",
+    from: "hide",
+    to: "find",
+    kind: "causes",
+    status: "supported",
+    evidence: [ev("Mira hid the key", "hide-causes-find-evidence")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind: "what-if-consequences",
+    eventId: "hide",
+  });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Potentially affected event: "found the key"/);
+  assert.match(answer.answer, /Potentially affected event: "opened the gate"/);
+  assert.match(answer.answer, /hid the key → found the key → opened the gate/);
+  assert.match(answer.explanation, /not inevitable outcomes/i);
+  for (const evidenceId of [
+    "hide-evidence",
+    "find-evidence",
+    "open-evidence",
+    "hide-causes-find-evidence",
+    "cause-1",
+  ]) {
+    assert.ok(answer.evidence.some(item => item.evidenceId === evidenceId),
+      "the cascade must cite " + evidenceId);
+  }
+});
+
+test("preserves a direct prevention as a possible unblocking effect without expanding it into a guaranteed event", () => {
+  const input = story();
+  input.relations.push({
+    id: "hide-prevents-find",
+    from: "hide",
+    to: "find",
+    kind: "prevents",
+    status: "supported",
+    evidence: [ev("Mira hid the key", "hide-prevents-find-evidence")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind: "what-if-consequences",
+    eventId: "hide",
+  });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /could become possible/);
+  assert.match(answer.answer, /does not establish that it would occur/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "hide-prevents-find-evidence"));
+});
+
 test("returns ambiguous for counterfactual edges that both enable and prevent the same outcome", () => {
   const input = story();
   input.relations.push({

@@ -136,6 +136,11 @@ export type NarrativeQuestion =
       readonly characterId?: string;
     }
   | {
+      /** Remove a supported event and trace source-supported downstream cause/enabling paths. */
+      readonly kind: "what-if-consequences";
+      readonly eventId: string;
+    }
+  | {
       /** Remove a supported event from the recorded graph and describe only evidenced direct effects. */
       readonly kind: "what-if-absent";
       readonly eventId: string;
@@ -807,6 +812,190 @@ export function answerRuntime30NarrativeQuestion(
         ...counterpartEvidence,
       ]),
       explanation: "A supported contradiction relation connects this event to an alternative reading; the system retains both instead of answering as if either were settled."
+    });
+  }
+  if (question.kind === "what-if-consequences") {
+    // Traverse only supported cause/enabling edges whose two endpoint events
+    // are independently supported. Each event is visited once, so cycles and
+    // repeated edges cannot turn this into an unbounded counterfactual claim.
+    const dependencyEdges = supportedRelations.filter(item =>
+      item.kind === "causes" || item.kind === "enables"
+    );
+    const outgoing = new Map<string, NarrativeRelation[]>();
+    const incoming = new Map<string, NarrativeRelation[]>();
+    for (const relation of dependencyEdges) {
+      const next = outgoing.get(relation.from) ?? [];
+      next.push(relation);
+      outgoing.set(relation.from, next);
+      const prior = incoming.get(relation.to) ?? [];
+      prior.push(relation);
+      incoming.set(relation.to, prior);
+    }
+    for (const edges of outgoing.values()) {
+      edges.sort((left, right) =>
+        left.to.localeCompare(right.to) || left.id.localeCompare(right.id)
+      );
+    }
+    for (const edges of incoming.values()) {
+      edges.sort((left, right) =>
+        left.from.localeCompare(right.from) || left.id.localeCompare(right.id)
+      );
+    }
+
+    const distance = new Map<string, number>([[event.id, 0]]);
+    const routeCount = new Map<string, number>([[event.id, 1]]);
+    const predecessorRelations = new Map<string, NarrativeRelation[]>();
+    const canonicalParent = new Map<string, NarrativeRelation>();
+    const queue = [event.id];
+    const MAX_SHORTEST_PATH_COUNT = 1_000_000;
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const sourceId = queue[cursor]!;
+      const sourceDistance = distance.get(sourceId)!;
+      for (const relation of outgoing.get(sourceId) ?? []) {
+        const nextDistance = sourceDistance + 1;
+        const priorDistance = distance.get(relation.to);
+        if (priorDistance === undefined) {
+          distance.set(relation.to, nextDistance);
+          routeCount.set(relation.to, routeCount.get(sourceId) ?? 1);
+          predecessorRelations.set(relation.to, [relation]);
+          canonicalParent.set(relation.to, relation);
+          queue.push(relation.to);
+        } else if (priorDistance === nextDistance) {
+          const predecessors = predecessorRelations.get(relation.to) ?? [];
+          if (!predecessors.some(item => item.id === relation.id)) {
+            predecessors.push(relation);
+            predecessors.sort((left, right) =>
+              left.from.localeCompare(right.from) || left.id.localeCompare(right.id)
+            );
+            predecessorRelations.set(relation.to, predecessors);
+            const count = (routeCount.get(relation.to) ?? 0) +
+              (routeCount.get(sourceId) ?? 1);
+            routeCount.set(relation.to, Math.min(MAX_SHORTEST_PATH_COUNT, count));
+            canonicalParent.set(relation.to, predecessors[0]!);
+          }
+        }
+      }
+    }
+
+    const reachableIds = new Set(distance.keys());
+    const impactedEvents = state.events
+      .filter(item => item.id !== event.id && reachableIds.has(item.id))
+      .sort((left, right) =>
+        distance.get(left.id)! - distance.get(right.id)! ||
+        left.id.localeCompare(right.id)
+      );
+    const preventionRelations = supportedRelations.filter(item =>
+      item.kind === "prevents" && item.from === event.id
+    );
+    if (impactedEvents.length === 0 && preventionRelations.length === 0) {
+      const pending = state.relations.filter(item =>
+        item.from === event.id &&
+        item.status !== "supported" &&
+        ["causes", "enables", "prevents", "motivates", "causal-context"].includes(item.kind)
+      );
+      if (pending.length > 0) {
+        const related = pending.map(item => state.events.find(candidate =>
+          candidate.id === item.to
+        )).filter((item): item is NarrativeEvent => item !== undefined);
+        return Object.freeze({
+          status: "ambiguous", answer: null,
+          evidence: freezeEvidence([
+            ...event.evidence,
+            ...pending.flatMap(item => item.evidence),
+            ...related.flatMap(item => item.evidence)
+          ]),
+          explanation: "Only candidate, disputed or unknown causal links are recorded from this event; the runtime preserves them as hypotheses and cannot report a supported consequence path."
+        });
+      }
+      return Object.freeze({
+        status: "unknown", answer: null, evidence: Object.freeze([]),
+        explanation: "No supported downstream cause/enabling path or direct prevention relation is recorded from this event."
+      });
+    }
+
+    const routeFor = (targetId: string): readonly string[] => {
+      const reversePath = [targetId];
+      let cursorId = targetId;
+      while (cursorId !== event.id && reversePath.length <= state.events.length) {
+        const parent = canonicalParent.get(cursorId);
+        if (!parent) break;
+        cursorId = parent.from;
+        reversePath.push(cursorId);
+      }
+      return Object.freeze(reversePath.reverse());
+    };
+    const predicateFor = (id: string): string =>
+      state.events.find(item => item.id === id)?.predicate ?? id;
+    const lines = impactedEvents.map(target => {
+      const path = routeFor(target.id);
+      const pathText = path.map(predicateFor).join(" → ");
+      const paths = routeCount.get(target.id) ?? 1;
+      const externalAntecedents = (incoming.get(target.id) ?? []).filter(item =>
+        !reachableIds.has(item.from)
+      ).length;
+      const pathCountText = paths >= MAX_SHORTEST_PATH_COUNT
+        ? "at least " + String(MAX_SHORTEST_PATH_COUNT) + " shortest supported paths"
+        : String(paths) + " shortest supported path" + (paths === 1 ? "" : "s");
+      const alternativeText = externalAntecedents > 0
+        ? "; " + String(externalAntecedents) + " other supported antecedent(s) lie outside this cascade"
+        : "";
+      return "Potentially affected event: \"" + target.predicate +
+        "\" (recorded route: " + pathText + "; " + pathCountText +
+        alternativeText + ").";
+    });
+    const preventionLines = preventionRelations.map(relation => {
+      const target = state.events.find(item => item.id === relation.to)!;
+      return "Potentially unblocked event: \"" + target.predicate +
+        "\" could become possible because the recorded prevention would be removed; the graph does not establish that it would occur.";
+    });
+
+    const pathRelations = [...predecessorRelations.values()].flat();
+    const externalAntecedentRelations = impactedEvents.flatMap(target =>
+      (incoming.get(target.id) ?? []).filter(item => !reachableIds.has(item.from))
+    );
+    const impactedEvidence = [
+      ...event.evidence,
+      ...impactedEvents.flatMap(item => item.evidence),
+      ...pathRelations.flatMap(item => item.evidence),
+      ...externalAntecedentRelations.flatMap(item => item.evidence),
+      ...preventionRelations.flatMap(item => item.evidence),
+      ...preventionRelations.flatMap(relation =>
+        state.events.find(item => item.id === relation.to)?.evidence ?? []
+      ),
+    ];
+
+    // Any unresolved causal alternative touching the explored component may
+    // materially change the impact graph. Surface it instead of hiding it.
+    const pendingCascadeRelations = state.relations.filter(item =>
+      item.status !== "supported" &&
+      ["causes", "enables", "prevents", "motivates", "causal-context"].includes(item.kind) &&
+      (reachableIds.has(item.from) || reachableIds.has(item.to))
+    );
+    if (pendingCascadeRelations.length > 0) {
+      const pendingEventEvidence = pendingCascadeRelations.flatMap(relation =>
+        state.events.find(item =>
+          item.id === (reachableIds.has(relation.from) ? relation.to : relation.from)
+        )?.evidence ?? []
+      );
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...impactedEvidence,
+          ...pendingCascadeRelations.flatMap(item => item.evidence),
+          ...pendingEventEvidence,
+        ]),
+        explanation: "Supported downstream dependency paths were found, but candidate, disputed or unknown causal alternatives touch the explored story component. Those alternatives are preserved with their source evidence; the cascade is not presented as a settled outcome."
+      });
+    }
+
+    return Object.freeze({
+      status: "answered",
+      answer: [
+        ...lines,
+        ...preventionLines,
+      ].join(" "),
+      evidence: freezeEvidence(impactedEvidence),
+      explanation: "This is a bounded graph intervention over supported cause/enabling paths. It lists recorded downstream dependencies and direct prevention effects, not inevitable outcomes. Other causes outside the graph may preserve an event; prevention removal means only that an event could become possible. Each supported event is traversed once."
     });
   }
   if (question.kind === "what-if-absent") {
