@@ -120,7 +120,7 @@ test("wires concurrent engines to extraction and a source-grounded candidate sto
   assert.equal(result.narrativeStatus, "candidate-only");
   assert.equal(result.memory.state.events[0].evidence[0].quote, "opened");
   assert.equal(result.memory.state.events[0].arguments[0].text, "Mara");
-  assert.match(result.capabilityBoundary, /Cross-sentence identity/);
+  assert.match(result.capabilityBoundary, /not a confirmed identity/);
   assert.equal(result.capabilityBoundary, RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY);
 });
 
@@ -268,6 +268,97 @@ test("rejects encrypted narrative memory when ciphertext authentication fails", 
   ));
 });
 
+
+test("keeps same-event pronoun references provisional across encrypted memory restoration", async () => {
+  const {
+    encryptRuntime30NarrativeMemory,
+    restoreRuntime30NarrativeMemory,
+  } = await import("../dist/index.js");
+  const source = "Mara saw her.";
+  const predicateStart = source.indexOf("saw");
+  const argument = (text, role, upos, start, end, lemma, evidenceId) => ({
+    semanticRole: role,
+    supported: true,
+    status: "morphology-confirmed",
+    predicate: {
+      text: "saw",
+      lemma: "see",
+      upos: "VERB",
+      startUtf16: predicateStart,
+      endUtf16: predicateStart + 3,
+    },
+    argument: {
+      text,
+      lemma,
+      upos,
+      startUtf16: start,
+      endUtf16: end,
+      morphologyStatus: "confirmed",
+      morphologyAnalyses: [{
+        lemma,
+        upos,
+        featureBundle: "Gender=Fem|Number=Sing|Person=3",
+        features: { Gender: ["Fem"], Number: ["Sing"], Person: ["3"] },
+        entryIds: ["test-reviewed-morphology"],
+        resourceIds: ["test-morphology-resource"],
+      }],
+      evidenceId,
+    },
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [{
+      evidenceId: "same-event-reference-frame",
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      languageTag: "en",
+      layer: "semantic-relations",
+      status: "candidate",
+      span: { start: 0, end: source.length },
+      payload: {
+        status: "complete",
+        candidates: [{
+          frameId: "SEE_TRANSITIVE",
+          frameLabel: "an experiencer perceives a participant",
+          relations: [
+            argument("Mara", "agent", "PROPN", 0, 4, "Mara", "mara-agent"),
+            argument("her", "patient", "PRON", 9, 12, "she", "her-patient"),
+          ],
+        }],
+      },
+      scoreMeaning: "test-only reviewed semantic mapping",
+      sourceKind: "project-owned",
+      provenance: ["test-fixture:intra-event-reference"],
+    }],
+  }));
+
+  const result = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-intra-event-reference",
+    languageTag: "en",
+    text: source,
+  });
+  assert.equal(result.memory.state.events.length, 1);
+  assert.equal(result.memory.state.events[0].status, "candidate");
+  assert.deepEqual(result.memory.state.events[0].participants, []);
+  assert.equal(result.references.referenceCount, 1);
+  assert.equal(result.references.candidates[0].status, "candidate");
+  assert.equal(result.references.candidates[0].direction, "anaphoric");
+  assert.equal(result.references.candidates[0].expression.text, "her");
+  assert.equal(result.references.candidates[0].antecedents[0].mention.text, "Mara");
+  assert.equal(result.references.candidates[0].antecedents[0].scope, "same-event");
+
+  const key = new Uint8Array(32).fill(31);
+  const artifactId = "runtime30-narrative:story-intra-event-reference";
+  const envelope = encryptRuntime30NarrativeMemory(result.memory, key, artifactId);
+  const restored = restoreRuntime30NarrativeMemory(envelope, key, artifactId);
+  assert.deepEqual(restored.references, result.references);
+  assert.equal(restored.references.candidates[0].status, "candidate");
+  assert.equal(restored.references.candidates[0].antecedents[0].scope, "same-event");
+  assert.deepEqual(restored.state.events, result.memory.state.events);
+});
+
 test("derives a cross-segment anaphoric candidate from preserved specialist morphology", async () => {
   const sourceOne = "Mara entered.";
   const sourceTwo = "She left.";
@@ -345,5 +436,6 @@ test("derives a cross-segment anaphoric candidate from preserved specialist morp
   assert.equal(second.references.candidates[0].status, "candidate");
   assert.equal(second.references.candidates[0].antecedents[0].mention.text, "Mara");
   assert.equal(second.references.candidates[0].expression.text, "She");
+  assert.equal(second.references.candidates[0].antecedents[0].scope, "cross-event");
   assert.equal(second.memory.references.candidates[0].antecedents[0].mention.text, "Mara");
 });
