@@ -492,6 +492,10 @@ test("consumes private corpus pretraining as provisional distributional evidence
  assert.ok(distributional.every(item=>item.provenance.some(value=>value==="checkpoint-sha256:"+"a".repeat(64))));
  assert.ok(distributional.every(item=>item.score===undefined));
  assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===(item.status==="candidate")));
+ const cultural=distributional.find(item=>item.layer==="cultural-pragmatics");
+ assert.equal(cultural?.status,"abstained","distributional co-occurrence must never create a cultural-pragmatics candidate");
+ assert.equal(cultural?.payload.candidateSupportRequirementsMet,false);
+ assert.match(cultural?.abstentionReason??"",/cannot establish cultural pragmatics without reviewed exact-locale cultural notes/u);
  assert.ok(distributional.every(item=>item.payload.profileSourceCount===2));
  assert.ok(distributional.every(item=>item.payload.candidateSupportThresholds.minimumProfileSources===2));
 });
@@ -824,10 +828,11 @@ test("loads and executes two exact-locale speech-act patterns for every base lan
     languageTag:language.tag,startUtf16:0,text:row.responseTurn.text,entries
    });
    assert.notEqual(analyzed.status,"rejected",language.tag+"/"+sampleKind+": "+JSON.stringify(analyzed));
-   assert.notEqual(analyzed.status,"rejected",language.tag+"/"+sampleKind);
+   const recognized=analyzed.occurrences.filter(item=>item.decision==="recognized");
    assert.equal(analyzed.coverage.recognizedCount,1,language.tag+"/"+sampleKind);
-   assert.equal(analyzed.occurrences[0]?.decision,"recognized",language.tag+"/"+sampleKind);
-   assert.equal(analyzed.occurrences[0]?.interpretationStatus,"pragmatic",language.tag+"/"+sampleKind);
+   assert.equal(recognized.length,1,language.tag+"/"+sampleKind+": only the fully evidenced intended speech act may be recognized");
+   assert.equal(recognized[0]?.selectedEntryId,row.entryId,language.tag+"/"+sampleKind+": selected entry must match the source-bound annotation");
+   assert.equal(recognized[0]?.interpretationStatus,"pragmatic",language.tag+"/"+sampleKind);
    const runtime=await engine.analyze({
     text:row.responseTurn.text,languageTag:language.tag,requestedLayers:["pragmatics"]
    });

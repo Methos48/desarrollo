@@ -519,23 +519,26 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         (maximum,item)=>Math.max(maximum,item.learned.sourceSupport ?? 0),0
       );
       const candidateSupportRequirementsMet =
+        layer !== "cultural-pragmatics" &&
         matchedFeatureCount > 0 &&
         profile.sourceCount >= DISTRIBUTIONAL_MIN_PROFILE_SOURCES &&
         matchedProfileDocumentSupport >= DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT &&
         matchedProfileIndependentSourceSupport >= DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT &&
         matchedFeatureCoverage >= DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE;
       const status: Runtime30Evidence["status"] = candidateSupportRequirementsMet ? "candidate" : "abstained";
-      const abstentionReason = matchedFeatureCount === 0
-        ? "No feature hash matched the selected private corpus profile."
-        : profile.sourceCount < DISTRIBUTIONAL_MIN_PROFILE_SOURCES
-          ? "Distributional evidence requires at least two authorized source works for the exact selected language profile."
-          : matchedProfileIndependentSourceSupport < DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT
-            ? "No matched feature recurs across at least two independent authorized source works."
-            : matchedProfileDocumentSupport < DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT
-              ? "Matched features do not recur across at least two training documents."
-              : matchedFeatureCoverage < DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
-                ? "Matched feature coverage is below the conservative candidate threshold."
-                : undefined;
+      const abstentionReason = layer === "cultural-pragmatics"
+        ? "Self-supervised distributional evidence cannot establish cultural pragmatics without reviewed exact-locale cultural notes."
+        : matchedFeatureCount === 0
+          ? "No feature hash matched the selected private corpus profile."
+          : profile.sourceCount < DISTRIBUTIONAL_MIN_PROFILE_SOURCES
+            ? "Distributional evidence requires at least two authorized source works for the exact selected language profile."
+            : matchedProfileIndependentSourceSupport < DISTRIBUTIONAL_MIN_MATCHED_INDEPENDENT_SOURCE_SUPPORT
+              ? "No matched feature recurs across at least two independent authorized source works."
+              : matchedProfileDocumentSupport < DISTRIBUTIONAL_MIN_MATCHED_DOCUMENT_SUPPORT
+                ? "Matched features do not recur across at least two training documents."
+                : matchedFeatureCoverage < DISTRIBUTIONAL_MIN_MATCHED_FEATURE_COVERAGE
+                  ? "Matched feature coverage is below the conservative candidate threshold."
+                  : undefined;
       output.push({
         evidenceId: "specialist:distributional:" + layer + ":" + requestSequence,
         engine: "linguistic-specialist",
