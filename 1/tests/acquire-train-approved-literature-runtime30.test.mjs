@@ -2644,6 +2644,12 @@ test("divides each language's corpus budget across its authorized sources",()=>{
  assert.equal(resolveRuntime30BalancedSourceSampleBudget(4000,15),267);
  assert.equal(resolveRuntime30BalancedSourceSampleBudget(20000,5),4000);
   assert.equal(resolveRuntime30BalancedSourceSampleBudget(24000,4),6000);
+  const bengaliBudgetBefore=resolveRuntime30BalancedSourceSampleBudget(36000,43);
+  const bengaliBudgetAfter=resolveRuntime30BalancedSourceSampleBudget(120000,43);
+  assert.equal(bengaliBudgetBefore,838);
+  assert.ok(Math.floor(bengaliBudgetBefore*0.75)<1000,"the previous 36k budget could not satisfy the per-work post-holdout floor");
+  assert.equal(bengaliBudgetAfter,2791);
+  assert.ok(Math.floor(bengaliBudgetAfter*0.75)>=1000,"the 120k budget leaves enough text in each sufficiently long work after its within-work holdout");
  assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(3999,4),{code:"INVALID_ARGUMENT"});
  assert.throws(()=>resolveRuntime30BalancedSourceSampleBudget(4000,0),{code:"INVALID_ARGUMENT"});
  const source="A😀漢字—".repeat(1000);

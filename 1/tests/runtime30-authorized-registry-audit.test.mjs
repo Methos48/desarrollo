@@ -215,7 +215,7 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
 
 });
 
-test("the fifty-two authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
+test("the fifty-three authorized Project Gutenberg works remain individually pinned with exact territorial evidence", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const expected = [
     "project-gutenberg-ro-nuvele-64597",
@@ -244,7 +244,7 @@ test("the fifty-two authorized Project Gutenberg works remain individually pinne
     "project-gutenberg-nl-majoor-frans-20794",
     "project-gutenberg-nl-specialiteiten-10664",
     "project-gutenberg-da-det-graa-hus-12987",
-    "project-gutenberg-da-stuk-12708",
+    "project-gutenberg-da-stuk-12698",
     "project-gutenberg-el-erga-poiimata-pez-34169",
     "project-gutenberg-el-ai-dyo-diathikai-32796",
     "project-gutenberg-no-sult-30027",

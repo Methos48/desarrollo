@@ -66,6 +66,9 @@ test("automatic training is triggered by authorized manifests and selected engin
   const pushConfig = workflow.slice(pushStart, dispatchStart);
 
   assert.match(pushConfig, /branches:\s*\[main\]/u);
+  assert.match(workflow, /default:\s*"120000"/u);
+  assert.match(workflow, /--max-code-points=.*\|\|\s*'120000'/u);
+  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*'36000'/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
   assert.match(pushConfig, /1\/scripts\/train-approved-literature-runtime30\.mjs/u);

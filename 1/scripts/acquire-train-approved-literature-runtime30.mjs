@@ -2969,7 +2969,7 @@ export function verifyRuntime30FarsiRightsEvidence(source,rightsText,authorText,
  const editorIdentity=/(?:Qazvini|Ghazvini)/iu.test(editor)&&editor.includes(String(source.editorBirthYear))&&editor.includes(String(source.editorDeathYear))&&
   /(?:27\s+May\s+1949|May\s+27,?\s+1949|1949-05-27)/iu.test(editor);
  const germanTerm=/(?:§\s*64|Section\s+64)/iu.test(german)&&/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(german);
- const brazilTerm=/Art(?:igo)?\.?\s*41/iu.test(brazil)&&/setenta\s+anos/iu.test(brazil)&&/1[º°]?\s*de\s+janeiro/iu.test(brazil)&&/falecimento/iu.test(brazil);
+ const brazilTerm=/Art(?:igo)?\.?\s*41/iu.test(brazil)&&/setenta\s+anos/iu.test(brazil)&&/1[º°o]?\s*de\s+janeiro/iu.test(brazil)&&/falecimento/iu.test(brazil);
  const termStart=Number.isSafeInteger(source.creatorDeathYear)?source.creatorDeathYear+71:NaN;
  const pd=Number.isSafeInteger(termStart)?termStart+"-01-01":null,expiry=Number.isSafeInteger(termStart)?(termStart-1)+"-12-31":null;
  const now=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();

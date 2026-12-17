@@ -44,7 +44,7 @@ on:
   workflow_dispatch:
     inputs:
       max_code_points:
-        description: Per-language sample budget distributed over every allowlisted work; the 36k default keeps surviving Danish, Greek and Romanian sources above the training minimum during the observed Gutenberg outage
+        description: Per-language sample budget distributed over every allowlisted work; the 120k automatic default keeps Bengali's 43 authorized sources above the 1,000-code-point post-holdout diversity floor when works contain sufficient text
         required: true
         type: choice
         default: "120000"
@@ -166,7 +166,7 @@ jobs:
           RUNTIME30_NEURAL_EPOCHS: "6"
           RUNTIME30_REQUIRE_PREPOST_NON_REGRESSION: "true"
           RUNTIME30_REQUIRE_NEW_LEARNING: "true"
-        # Standard automatic pushes retain the 36k recovery budget. Manual dispatch preserves compatible checkpoints by default; neural/full three-engine rebuilds require explicit opt-in and remain subject to the unchanged independent per-language no-regression gates.
+        # Standard automatic pushes use the 120k per-language recovery budget to keep high-coverage languages such as Bengali above the post-holdout source-diversity floor. Manual dispatch preserves compatible checkpoints by default; neural/full three-engine rebuilds require explicit opt-in and remain subject to the unchanged independent per-language no-regression gates.
         # Incremental adapter updates require genuinely new approved source versions and valid same-source calibration; source-only activity is never counted as learning.
         # RUNTIME30-RETRAIN-NEURAL rebuilds all neural parameters and keeps the prior checkpoint only for pre/post evaluation; do not use it as the routine source-expansion path.
         # RUNTIME30-FULL-RETRAIN additionally rebuilds the statistical and specialist engines. Both retrain markers are explicit opt-ins. NO_NEW_LEARNING_APPLIED and PREPOST_QUALITY_GATE_FAILED remain fatal.
@@ -178,7 +178,7 @@ jobs:
           result_file="$RUNNER_TEMP/runtime30-training-cycle-result.json"
           rm -f "$result_file"
           export RUNTIME30_PRIVATE_CYCLE_RESULT_PATH="$result_file"
-          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || (contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') && '120000') || (contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') && '120000') || '36000' }} >/dev/null
+          node scripts/run-runtime30-private-training-cycle.mjs --max-code-points=${{ inputs.max_code_points || (contains(github.event.head_commit.message, 'RUNTIME30-FULL-RETRAIN-120K') && '120000') || (contains(github.event.head_commit.message, 'RUNTIME30-RETRAIN-NEURAL-120K') && '120000') || '120000' }} >/dev/null
           test -s "$result_file"
           node scripts/write-runtime30-training-summary.mjs --input="$result_file" --summary="$GITHUB_STEP_SUMMARY"
           rm -f "$result_file"
