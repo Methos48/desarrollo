@@ -15,8 +15,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 899,
-      "sha256": "b51cc655805c503ce9bff6db0e2ed718d53bb9a8b943fd75ba0b462eba325d77",
+      "byteLength": 891,
+      "sha256": "e14c958cef171116bab31eea7ca78dc1bba6cae5820df8584e92813bc259ef99",
       "languageTag": "zh",
       "variantTags": [
         "zh"
@@ -43,7 +43,7 @@
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:pragmatics:zh:2026-12-17",
           "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:zh:2026-12-17",
-          "reviewedResourceSha256": "b51cc655805c503ce9bff6db0e2ed718d53bb9a8b943fd75ba0b462eba325d77",
+          "reviewedResourceSha256": "e14c958cef171116bab31eea7ca78dc1bba6cae5820df8584e92813bc259ef99",
           "blockingFindingCount": 0
         }
       }

@@ -1311,7 +1311,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
    !allowedStatuses.includes(status)||!Number.isSafeInteger(count)||count<0);
   return statuses&&total>=1&&!invalid;
  }),"every emitted idiom evidence item must use an explicit runtime status; never silently upgrade it to verified");
- assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses["cultural-pragmatics"]?.unavailable===1));
+ assert.ok(report.runtimeEngineBundleChecks.every(item=>{
+  const statuses=item.specialistLayerStatuses["cultural-pragmatics"];
+  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)===1&&
+   Object.keys(statuses).every(status=>["abstained","unavailable"].includes(status));
+ }),"cultural-pragmatics must abstain or remain unavailable without its own reviewed cultural notes");
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
  assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold");
  assert.match(report.neuralModel.holdoutScope,/whole-work or auxiliary sentence-domain/u);

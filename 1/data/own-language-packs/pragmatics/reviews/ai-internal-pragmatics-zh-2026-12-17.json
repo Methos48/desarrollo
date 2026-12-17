@@ -22,8 +22,8 @@
     {
       "resourceId": "own-zh-pragmatics-acceptance-refusal-0.1.0",
       "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
-      "sha256": "b51cc655805c503ce9bff6db0e2ed718d53bb9a8b943fd75ba0b462eba325d77",
-      "byteLength": 899,
+      "sha256": "e14c958cef171116bab31eea7ca78dc1bba6cae5820df8584e92813bc259ef99",
+      "byteLength": 891,
       "entriesReviewed": 2,
       "primaryReviewReference": "ai-primary:runtime30:pragmatics:zh:2026-12-17",
       "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:zh:2026-12-17",
@@ -79,9 +79,7 @@
         "签字之前",
         "签好后我可以把账册送到阅览桌。"
       ],
-      "counterCues": [
-        "可以"
-      ],
+      "counterCues": [],
       "minimumEvidenceHits": 2,
       "sourceDraftEntryId": "own-20261202-pragmatics-refusal-with-alternative-zh-001"
     }
@@ -91,5 +89,8 @@
     "The exact base locale zh only is covered; no regional or sibling tag inherits these patterns.",
     "Coverage is exactly two authored speech-act patterns per base language, not comprehensive pragmatics, idiom coverage or cultural-pragmatics certification.",
     "The runtime reports supported pattern evidence/candidates only and does not infer a speaker's private intention."
+  ],
+  "nonBlockingNotes": [
+    "zh: the acceptance marker also appears as a modal or ability element inside the conditional alternative; it is not counter-evidence in that context. The refusal still requires both independent cues (condition and alternative)."
   ]
 }

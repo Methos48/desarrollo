@@ -22,8 +22,8 @@
     {
       "resourceId": "own-th-pragmatics-acceptance-refusal-0.1.0",
       "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
-      "sha256": "b92efd44b063048575788dc53d815f9da9b7c7980c8069e1ddb4527cb95a93e3",
-      "byteLength": 1301,
+      "sha256": "a86839e0a2beb327db64fe6d91641a9ed22db5de5b47310b2282dcd4c6c5fc5f",
+      "byteLength": 1290,
       "entriesReviewed": 2,
       "primaryReviewReference": "ai-primary:runtime30:pragmatics:th:2026-12-17",
       "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:th:2026-12-17",
@@ -76,9 +76,7 @@
         "จนกว่าจะมีการลงชื่อในบัญชีรายการ",
         "หลังจากนั้นฉันนำสมุดทะเบียนไปที่โต๊ะอ่านหนังสือได้"
       ],
-      "counterCues": [
-        "ได้"
-      ],
+      "counterCues": [],
       "minimumEvidenceHits": 2
     }
   ],
@@ -87,5 +85,8 @@
     "Exact base tag th only; no regional tag inherits it.",
     "Two speech-act patterns only; not comprehensive pragmatics, idioms or cultural pragmatics.",
     "The engine reports evidence-supported readings, not private speaker intention."
+  ],
+  "nonBlockingNotes": [
+    "th: the acceptance marker also appears as a modal or ability element inside the conditional alternative; it is not counter-evidence in that context. The refusal still requires both independent cues (condition and alternative)."
   ]
 }
