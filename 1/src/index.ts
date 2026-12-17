@@ -1480,6 +1480,7 @@ export type {
   NarrativeStoryInput,
   NarrativeIssue,
   NarrativeStoryState,
+  NarrativeQuestion,
   NarrativeQuestionResult
 } from "./runtime30-narrative-state.js";
 

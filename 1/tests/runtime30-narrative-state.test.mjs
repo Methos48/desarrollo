@@ -294,3 +294,77 @@ test("rejects a narrative extension if the supplied prior text invalidates store
     characters:[],events:[],relations:[]
   }),/valid mention evidence/);
 });
+
+
+test("follows a supported motivational relation when answering why without relabeling it as physical causation", () => {
+  const input = story();
+  input.relations.push({
+    id: "hide-motivates-find",
+    from: "hide",
+    to: "find",
+    kind: "motivates",
+    status: "supported",
+    evidence: [ev("hid the key", "motive-evidence")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "why", eventId: "find" });
+  assert.equal(answer.status, "answered");
+  assert.equal(answer.answer, "hid the key → found the key");
+  assert.ok(answer.evidence.some(item => item.evidenceId === "motive-evidence"));
+});
+
+test("answers a bounded counterfactual from explicit supported cause, enabling and prevention edges", () => {
+  const input = story();
+  input.relations.push({
+    id: "hide-prevents-find",
+    from: "hide",
+    to: "find",
+    kind: "prevents",
+    status: "supported",
+    evidence: [ev("hid the key", "prevention-evidence")],
+  });
+  input.relations.push({
+    id: "open-enables-escape",
+    from: "open",
+    to: "find",
+    kind: "enables",
+    status: "supported",
+    evidence: [ev("opened the gate", "enabling-evidence")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const removingFind = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "find" });
+  assert.equal(removingFind.status, "answered");
+  assert.match(removingFind.answer, /would lose its recorded cause/);
+  assert.match(removingFind.explanation, /not a claim that the hypothetical outcome occurred/);
+  assert.ok(removingFind.evidence.some(item => item.evidenceId === "cause-1"));
+
+  const removingHide = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "hide" });
+  assert.equal(removingHide.status, "answered");
+  assert.match(removingHide.answer, /could become possible, but the graph does not establish that it would happen/);
+  assert.ok(removingHide.evidence.some(item => item.evidenceId === "prevention-evidence"));
+});
+
+test("returns ambiguous for counterfactual edges that both enable and prevent the same outcome", () => {
+  const input = story();
+  input.relations.push({
+    id: "find-prevents-open",
+    from: "find",
+    to: "open",
+    kind: "prevents",
+    status: "supported",
+    evidence: [ev("Tomas found it", "prevent-open-evidence")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "find" });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+});
+
+test("does not reason counterfactually from unsupported candidate or unknown outcomes", () => {
+  const input = story();
+  input.events[2] = { ...input.events[2], status: "candidate" };
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "find" });
+  assert.equal(answer.status, "unknown");
+  assert.equal(answer.answer, null);
+});

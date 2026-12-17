@@ -96,6 +96,18 @@ export interface NarrativeStoryState {
     readonly evidenceCount: number;
   };
 }
+export type NarrativeQuestion =
+  | {
+      readonly kind: "what-happened" | "who-participated" | "why" | "when" | "character-state";
+      readonly eventId: string;
+      readonly characterId?: string;
+    }
+  | {
+      /** Remove a supported event from the recorded graph and describe only evidenced direct effects. */
+      readonly kind: "what-if-absent";
+      readonly eventId: string;
+    };
+
 export interface NarrativeQuestionResult {
   readonly status: "answered" | "ambiguous" | "unknown";
   readonly answer: string | null;
@@ -474,7 +486,7 @@ export function extendRuntime30NarrativeState(
 /** Answer only from supported graph facts; do not turn absence into a guess. */
 export function answerRuntime30NarrativeQuestion(
   state: NarrativeStoryState,
-  question: { readonly kind: "what-happened" | "who-participated" | "why" | "when" | "character-state"; readonly eventId: string; readonly characterId?: string }
+  question: NarrativeQuestion
 ): NarrativeQuestionResult {
   const event = state.events.find(item => item.id === question.eventId);
   if (!event || event.status !== "supported") return Object.freeze({
@@ -483,6 +495,73 @@ export function answerRuntime30NarrativeQuestion(
   });
   const relations = state.relations.filter(item => item.status === "supported" &&
     (item.from === event.id || item.to === event.id));
+  if (question.kind === "what-if-absent") {
+    const effects = state.relations.filter(item =>
+      item.status === "supported" && item.from === event.id &&
+      (item.kind === "causes" || item.kind === "enables" || item.kind === "prevents")
+    );
+    if (effects.length === 0) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No supported causal, enabling or preventive effect is recorded from the event being removed."
+    });
+    const resolved = effects.map(relation => ({
+      relation,
+      target: state.events.find(item => item.id === relation.to),
+    }));
+    if (resolved.some(item => !item.target || item.target.status !== "supported")) {
+      return Object.freeze({
+        status: "unknown", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...effects.flatMap(item => item.evidence),
+          ...resolved.flatMap(item => item.target?.evidence ?? []),
+        ]),
+        explanation: "At least one direct counterfactual target is not independently supported; no hypothetical consequence is asserted."
+      });
+    }
+    const effectByTarget = new Map<string, Set<"dependent" | "unblocked">>();
+    for (const item of resolved) {
+      const targetId = item.target!.id;
+      const effect = item.relation.kind === "prevents" ? "unblocked" : "dependent";
+      const previous = effectByTarget.get(targetId) ?? new Set<"dependent" | "unblocked">();
+      previous.add(effect);
+      effectByTarget.set(targetId, previous);
+    }
+    if ([...effectByTarget.values()].some(items => items.size > 1)) {
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...effects.flatMap(item => item.evidence),
+          ...resolved.flatMap(item => item.target!.evidence),
+        ]),
+        explanation: "The same intervention has supported enabling/causal and preventive effects on one event; the graph preserves the conflict."
+      });
+    }
+    const statements = resolved.map(({relation,target}) => {
+      const predicate = target!.predicate;
+      if (relation.kind === "prevents") {
+        return "Without \"" + event.predicate + "\", \"" + predicate +
+          "\" would no longer have this recorded prevention; it could become possible, but the graph does not establish that it would happen.";
+      }
+      if (relation.kind === "enables") {
+        return "Without \"" + event.predicate + "\", \"" + predicate +
+          "\" would lose a recorded enabling condition; other unrecorded conditions may still exist.";
+      }
+      return "Without \"" + event.predicate + "\", \"" + predicate +
+        "\" would lose its recorded cause; the graph does not establish whether an alternative cause exists.";
+    });
+    return Object.freeze({
+      status: "answered",
+      answer: statements.join(" "),
+      evidence: freezeEvidence([
+        ...event.evidence,
+        ...effects.flatMap(item => item.evidence),
+        ...resolved.flatMap(item => item.target!.evidence),
+      ]),
+      explanation: "This is a graph-bounded counterfactual over supported direct relations, not a claim that the hypothetical outcome occurred or is inevitable."
+    });
+  }
   if (question.kind === "why") {
     // Traverse only a uniquely supported causal chain. Do not collapse branches,
     // cycles, or unsupported events into a single invented explanation.
@@ -492,13 +571,13 @@ export function answerRuntime30NarrativeQuestion(
     let cursor = event;
     while (true) {
       const causes = state.relations.filter(item =>
-        item.status === "supported" && item.kind === "causes" && item.to === cursor.id
+        item.status === "supported" && (item.kind === "causes" || item.kind === "motivates") && item.to === cursor.id
       );
       if (causes.length === 0) break;
       if (causes.length > 1) return Object.freeze({
         status: "ambiguous", answer: null,
         evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...causes.flatMap(item => item.evidence)]),
-        explanation: "A causal step has multiple supported antecedents; the system preserves the branch instead of selecting one."
+        explanation: "A causal or motivational step has multiple supported antecedents; the system preserves the branch instead of selecting one."
       });
       const edge = causes[0]!;
       const antecedent = state.events.find(item => item.id === edge.from);
@@ -518,7 +597,7 @@ export function answerRuntime30NarrativeQuestion(
     }
     if (chain.length === 1) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "No supported causal antecedent is recorded for this event."
+      explanation: "No supported causal or motivational antecedent is recorded for this event."
     });
     return Object.freeze({
       status: "answered",
@@ -527,7 +606,7 @@ export function answerRuntime30NarrativeQuestion(
         ...chain.flatMap(item => item.evidence),
         ...chainEdges.flatMap(item => item.evidence)
       ]),
-      explanation: "The complete uniquely supported causal chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and causal edge."
+      explanation: "The uniquely supported causal or motivational chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and relation."
     });
   }
   if (question.kind === "who-participated") {
