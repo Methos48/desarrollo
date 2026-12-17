@@ -523,6 +523,10 @@ const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","ci.nii.ac.jp","pares.cultura.gob.es","boe.es","www.boe.es","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co","gongu.copyright.or.kr","library.ltikorea.or.kr","www.copyright.or.kr"]);
+// This owner-approved biographical record is allowed by exact URL only; do not open its host broadly.
+const EXACT_APPROVED_HTTPS_URLS=new Set([
+ "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl"
+]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Run independent source acquisitions with a bounded worker pool.
@@ -1176,7 +1180,8 @@ export function verifyRuntime30GutenbergTextHeader(source,text){
 
 function safeUrl(value){
  let url;try{url=new URL(value);}catch{fail("Invalid source URL.","SOURCE_URL_INVALID");}
- if(url.protocol!=="https:"||!HOSTS.has(url.hostname)||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
+ const allowlisted=HOSTS.has(url.hostname)||EXACT_APPROVED_HTTPS_URLS.has(url.href);
+ if(url.protocol!=="https:"||!allowlisted||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
 function validateRuntime30GutenbergMirrorUrl(sourceUrl){
   safeUrl(sourceUrl);
@@ -1257,6 +1262,12 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  };
  throwIfAborted();
  const sourceUrl=new URL(url);
+ // These two approved scans have returned intermittent upload-CDN 404s to
+ // Node fetch even while their Commons originals remain available. Allow one
+ // pinned-host curl fallback; all PDF identity/hash/page checks still run later.
+ const pinnedWikimedia404Fallback=sourceUrl.hostname==="upload.wikimedia.org"&&
+  (label==="commons-ta-panchathanthiram-1898"||label==="commons-th-private-international-law-1936");
+ let observedPinnedWikimedia404=false;
  const fetchImpl=deps.fetchImpl??fetch;
  const sleep=deps.sleepImpl??((milliseconds,signal)=>new Promise((resolve,reject)=>{
   if(signal?.aborted){
@@ -1316,6 +1327,11 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    continue;
   }
   if(!response.ok){
+   if(response.status===404&&pinnedWikimedia404Fallback){
+    observedPinnedWikimedia404=true;
+    lastNetworkError=Object.assign(new Error(label+" received an upstream Wikimedia HTTP 404 response."),{code:"SOURCE_HTTP_404"});
+    break;
+   }
    const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
    if(retryable&&attempt<maxAttempts-1){
     await sleep(resolveRetryAfterMilliseconds(response.headers?.get?.("retry-after")) ?? Math.min(250*(2**attempt),30000),externalSignal);
@@ -1395,7 +1411,8 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
 
  // Fall back only for this exact host; enforce HTTPS-only redirects, a byte cap,
  // final-host identity and private temporary-file cleanup.
- if(new URL(url).hostname==="upload.wikimedia.org"){
+ if(new URL(url).hostname==="upload.wikimedia.org"&&
+  (lastNetworkError!==null||observedPinnedWikimedia404)){
   let temporaryDirectory=null;
   try{
    let bytes,finalUrl;
@@ -1426,6 +1443,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
   }
  }
+ if(observedPinnedWikimedia404)fail(label+" remains unavailable after the pinned-host Wikimedia fallback.","SOURCE_HTTP_404");
  fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 async function getText(url,label,max=12*1024*1024,deps={}){
