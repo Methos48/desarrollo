@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractRuntime30NarrativeCandidates } from "../dist/index.js";
+import { extractRuntime30NarrativeCandidates, buildRuntime30NarrativeCandidateState } from "../dist/index.js";
 
 const source = "Mara opened the gate";
 const response = () => ({
@@ -87,4 +87,24 @@ test("accepts the canonical multi-engine orchestration result directly",()=>{
     unavailableEngines:[]
   });
   assert.equal(result.candidates.length,1);
+});
+
+test("projects extracted clauses into narrative graph without inventing character identities or relations",()=>{
+  const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
+  const state=buildRuntime30NarrativeCandidateState("story-1",source,"en",extraction);
+  assert.equal(state.events.length,1);
+  assert.equal(state.events[0].status,"candidate");
+  assert.equal(state.events[0].predicate,"opened");
+  assert.deepEqual(state.events[0].participants,[]);
+  assert.equal(state.characters.length,0);
+  assert.equal(state.relations.length,0);
+  assert.equal(state.events[0].evidence.length,3);
+  for (const item of state.events[0].evidence) {
+    assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
+  }
+});
+test("rejects candidate-graph integration when source length or locale differs",()=>{
+  const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
+  assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source+"!", "en", extraction));
+  assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source,"es", extraction));
 });
