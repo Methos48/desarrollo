@@ -241,6 +241,9 @@ export function buildRuntime30NarrativeCandidateState(
   }
   const events = extraction.candidates.map(candidate => {
     if (candidate.languageTag !== languageTag ||
+        typeof candidate.predicate !== "string" || candidate.predicate !== candidate.predicateQuote ||
+        typeof candidate.evidenceId !== "string" || candidate.evidenceId.length === 0 ||
+        !Array.isArray(candidate.arguments) ||
         candidate.predicateStartUtf16 < 0 ||
         candidate.predicateEndUtf16 > text.length ||
         text.slice(candidate.predicateStartUtf16, candidate.predicateEndUtf16) !== candidate.predicateQuote) {
@@ -254,7 +257,9 @@ export function buildRuntime30NarrativeCandidateState(
       engine:"linguistic-specialist",
       provenance:candidate.provenance
     }, ...candidate.arguments.map((argument, index) => {
-      if (argument.startUtf16 < 0 || argument.endUtf16 > text.length ||
+      if (typeof argument.role !== "string" || argument.role.length === 0 ||
+          typeof argument.text !== "string" || argument.text !== argument.quote ||
+          argument.startUtf16 < 0 || argument.endUtf16 > text.length ||
           text.slice(argument.startUtf16, argument.endUtf16) !== argument.quote) {
         throw new TypeError("Narrative argument does not match the supplied source.");
       }
