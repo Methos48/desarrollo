@@ -2524,6 +2524,39 @@ test("Wikimedia 404 fallback is not enabled for unpinned source labels",async()=
  assert.equal(curlCalls,0);
 });
 
+test("Wikimedia upload hands an explicit HTTP 429 to the bounded pinned-host curl fallback",async()=>{
+ let fetchCalls=0,curlCalls=0;
+ const sourceUrl="https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf";
+ const bytes=new TextEncoder().encode("%PDF-1.4 rate-limited fixture");
+ const result=await getBytes(sourceUrl,"commons-id-si-djamin-dan-si-djohan-1918",100,{
+  fetchImpl:async url=>{
+   fetchCalls++;
+   return {ok:false,status:429,url,headers:{get:name=>name==="retry-after"?"60":null}};
+  },
+  wikimediaCurlImpl:async(url,maxBytes)=>{
+   curlCalls++;
+   assert.equal(url,sourceUrl);
+   assert.equal(maxBytes,100);
+   return {bytes,finalUrl:sourceUrl};
+  }
+ });
+ assert.equal(fetchCalls,1,"a Wikimedia rate limit must not consume the remaining Node fetch retry window");
+ assert.equal(curlCalls,1);
+ assert.deepEqual([...result],[...bytes]);
+});
+
+test("Wikimedia HTTP 403 is not bypassed by the curl fallback",async()=>{
+ let curlCalls=0;
+ await assert.rejects(()=>getBytes(
+  "https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf",
+  "commons-id-si-djamin-dan-si-djohan-1918",100,{
+   fetchImpl:async url=>({ok:false,status:403,url,headers:{get:()=>null}}),
+   wikimediaCurlImpl:async url=>{curlCalls++;return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
+  }
+ ),{code:"SOURCE_HTTP_403"});
+ assert.equal(curlCalls,0);
+});
+
 test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network errors",async()=>{
  let calls=0,curlCalls=0;
  const bytes=await getBytes("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","Indonesian scan",100,{
