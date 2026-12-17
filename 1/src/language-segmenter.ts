@@ -10,6 +10,7 @@ import { foldUnicodeCase } from "./unicode-case-fold.js";
 import { isUnicodeDecimalDigitSequence } from "./unicode-decimal-digit.js";
 import { isUnicodeCurrencySymbolSequence, isUnicodeLetterMarkCluster, isUnicodeLetterMarkCodePoint, isUnicodeLetterMarkSequence, isUnicodePunctuationSequence, isUnicodeSymbolSequence, isUnicodeWhiteSpaceSequence, isUnicodeClosingPunctuationCodePoint } from "./unicode-text-properties.js";
 import type { LanguageLexiconJsonlEntry } from "./language-lexicon-jsonl.js";
+import { isVerifiedRuntime30ExternalWordList, type VerifiedRuntime30ExternalWordList } from "./language-external-word-list.js";
 import {
   analyzeLanguagePunctuation,
   LANGUAGE_PUNCTUATION_POLICIES,
@@ -38,6 +39,8 @@ export interface LanguageSegmentationInput {
   readonly languageSpans?: readonly LanguageSegmentationSpan[]; readonly limits?: LanguageSegmentationLimits;
   /** Optional first-party lexicon; each row must carry a complete human-double or AI-internal review receipt. Package loaders bind AI receipts to the exact resource SHA-256. */
   readonly approvedLexiconEntries?: readonly LanguageLexiconJsonlEntry[];
+  /** Optional verified CC0 word lists; each package is pinned to a source commit and SHA-256. */
+  readonly approvedExternalWordLists?: readonly VerifiedRuntime30ExternalWordList[];
 }
 export interface LanguageSegmentationPiece {
   readonly index: number; readonly startUtf16: number; readonly endUtf16: number; readonly text: string;
@@ -67,6 +70,8 @@ export interface LanguageSegmentationComplete {
 export type LanguageLexicalCoverageStrategy =
   | "orthographic-candidate"
   | "approved-first-party-lexicon"
+  | "approved-cc0-external-word-list"
+  | "approved-combined-word-lists"
   | "no-approved-lexicon";
 export type LanguageLexicalCoverageStatus =
   | "not-applicable"
@@ -112,6 +117,7 @@ interface Parsed {
   readonly scopes: readonly Scope[]; readonly maxSegments: number;
   readonly approvedLexiconEntries?: readonly LanguageLexiconJsonlEntry[];
   readonly approvedLexiconVariants?: ReadonlySet<string>;
+  readonly approvedExternalWordLists?: readonly VerifiedRuntime30ExternalWordList[];
 }
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
@@ -415,7 +421,7 @@ function parseApprovedLexiconEntries(
 function parseInput(value: unknown): Parsed | LanguageSegmentationFailure {
   if (!isObj(value) || !onlyKeys(value, [
     "projectId", "documentId", "revision", "blockId", "startUtf16", "documentTextLengthUtf16",
-    "text", "granularity", "languageTag", "languageSpans", "limits", "approvedLexiconEntries"
+    "text", "granularity", "languageTag", "languageSpans", "limits", "approvedLexiconEntries", "approvedExternalWordLists"
   ])) return fail("rejected", "invalid-input", "La entrada contiene campos ausentes o no admitidos.");
   const { projectId, documentId, revision, blockId, startUtf16, text, granularity } = value;
   if (!validId(projectId) || !validId(documentId) || !validId(blockId, 2_048) ||
@@ -508,6 +514,18 @@ function parseInput(value: unknown): Parsed | LanguageSegmentationFailure {
   }
   const approvedLexiconEntries = parseApprovedLexiconEntries(value.approvedLexiconEntries, scopes, granularity);
   if (approvedLexiconEntries !== undefined && "status" in approvedLexiconEntries) return approvedLexiconEntries;
+  if (value.approvedExternalWordLists !== undefined && granularity !== "word") {
+    return fail("rejected", "external-word-list-requires-word-granularity",
+      "Los diccionarios CC0 externos solo se admiten para granularidad word.", granularity);
+  }
+  if (value.approvedExternalWordLists !== undefined &&
+      (!Array.isArray(value.approvedExternalWordLists) || value.approvedExternalWordLists.length === 0 ||
+       value.approvedExternalWordLists.length > 8 ||
+       value.approvedExternalWordLists.some(item => !isVerifiedRuntime30ExternalWordList(item)))) {
+    return fail("rejected", "invalid-approved-external-word-list",
+      "Cada diccionario externo debe proceder del validador de paquete CC0 fijado.", granularity);
+  }
+  const approvedExternalWordLists = value.approvedExternalWordLists as readonly VerifiedRuntime30ExternalWordList[] | undefined;
   let approvedLexiconVariants: ReadonlySet<string> | undefined;
   if (approvedLexiconEntries !== undefined) {
     approvedLexiconVariants = APPROVED_LEXICON_VARIANTS_CACHE.get(approvedLexiconEntries);
@@ -521,7 +539,8 @@ function parseInput(value: unknown): Parsed | LanguageSegmentationFailure {
     ...(docLength === undefined ? {} : { documentTextLengthUtf16: docLength }),
     text, granularity, languageTag, scopes: Object.freeze(scopes), maxSegments,
     ...(approvedLexiconEntries === undefined || approvedLexiconVariants === undefined
-      ? {} : { approvedLexiconEntries, approvedLexiconVariants })
+      ? {} : { approvedLexiconEntries, approvedLexiconVariants }),
+    ...(approvedExternalWordLists === undefined ? {} : { approvedExternalWordLists })
   };
 }
 interface LocalSegmentCandidate {
@@ -735,7 +754,7 @@ interface ApprovedWordTrieNode {
   terminal: boolean;
 }
 
-const APPROVED_WORD_TRIE_CACHE = new WeakMap<readonly LanguageLexiconJsonlEntry[], Map<string, ApprovedWordTrieNode>>();
+const APPROVED_WORD_TRIE_CACHE = new WeakMap<readonly Pick<LanguageLexiconJsonlEntry, "lemma" | "variantTag">[], Map<string, ApprovedWordTrieNode>>();
 
 /**
  * Greedy longest-match segmentation over approved lemmas. Unknown letter runs
@@ -746,7 +765,7 @@ function projectApprovedLexiconWordCandidates(
   text: string,
   graphemeBoundaries: readonly number[],
   numericSeparators: ReadonlySet<string>,
-  entries: readonly LanguageLexiconJsonlEntry[],
+  entries: readonly Pick<LanguageLexiconJsonlEntry, "lemma" | "variantTag">[],
   variantTag: string,
   baseLanguage: string
 ): { readonly candidates: readonly LocalSegmentCandidate[]; readonly hasUnclassifiedLexicalRuns: boolean; readonly unclassifiedLexicalRunCount: number } {
@@ -1047,7 +1066,11 @@ function segmentLanguageTextUnchecked(input: unknown): LanguageSegmentationResul
       return fail("rejected", "unsupported-language-tag", "El locale dejó de resolver dentro del catálogo.", parsed.granularity, scope.languageTag);
     }
     const resolvedBaseLanguage = resolution?.status === "catalogued" ? resolution.baseLanguage : null;
-    const hasApprovedLexiconForScope = parsed.approvedLexiconVariants?.has(scope.languageTag) ?? false;
+    const hasApprovedFirstPartyLexiconForScope = parsed.approvedLexiconVariants?.has(scope.languageTag) ?? false;
+    const hasApprovedExternalWordListForScope = parsed.approvedExternalWordLists?.some(
+      wordList => wordList.variantTags.includes(scope.languageTag as "th" | "th-TH")
+    ) ?? false;
+    const hasApprovedLexiconForScope = hasApprovedFirstPartyLexiconForScope || hasApprovedExternalWordListForScope;
     const usesProjectGraphemeEngine = parsed.granularity === "grapheme";
     const usesProjectLexiconWordEngine = parsed.granularity === "word" &&
       resolvedBaseLanguage !== null && APPROVED_LEXICON_WORD_BASES.has(resolvedBaseLanguage) &&
@@ -1077,7 +1100,7 @@ function segmentLanguageTextUnchecked(input: unknown): LanguageSegmentationResul
       if (usesProjectGraphemeEngine) {
         warnings.push("grapheme: motor propio UAX #29 con datos Unicode 18.0.0; independiente de ICU/CLDR.");
       } else if (usesProjectLexiconWordEngine) {
-        warnings.push("word:" + scope.languageTag + ": coincidencia máxima con léxico propio aprobado, comparación de mayúsculas/minúsculas según el idioma; las secuencias fuera del inventario se marcan other y no se adivinan como palabras.");
+        warnings.push("word:" + scope.languageTag + ": coincidencia máxima con inventarios léxicos aprobados y de procedencia verificada; las secuencias fuera del inventario se marcan other y no se adivinan como palabras.");
       } else if (usesProjectUnclassifiedDictionaryWordEngine) {
         // Emit the warning only if a lexical run is actually left unclassified below.
       } else if (usesProjectWordEngine) {
@@ -1118,12 +1141,18 @@ function segmentLanguageTextUnchecked(input: unknown): LanguageSegmentationResul
           .filter((boundary) => boundary >= scope.localStart && boundary <= scope.localEnd)
           .map((boundary) => boundary - scope.localStart);
         if (usesProjectLexiconWordEngine || usesProjectUnclassifiedDictionaryWordEngine) {
-          const scopeLexiconEntries = (parsed.approvedLexiconEntries ?? [])
+          const firstPartyEntries = (parsed.approvedLexiconEntries ?? [])
             .filter(entry => entry.variantTag === scope.languageTag);
+          const externalEntries = (parsed.approvedExternalWordLists ?? [])
+            .filter(wordList => wordList.variantTags.includes(scope.languageTag as "th" | "th-TH"))
+            .flatMap(wordList => wordList.entries.map(lemma => ({ lemma, variantTag: scope.languageTag })));
+          const scopeLexiconEntries = [...firstPartyEntries, ...externalEntries];
           approvedLexiconEntryCount = scopeLexiconEntries.length;
-          lexicalStrategy = usesProjectLexiconWordEngine
-            ? "approved-first-party-lexicon"
-            : "no-approved-lexicon";
+          lexicalStrategy = !usesProjectLexiconWordEngine ? "no-approved-lexicon" :
+            hasApprovedFirstPartyLexiconForScope && hasApprovedExternalWordListForScope
+              ? "approved-combined-word-lists"
+              : hasApprovedExternalWordListForScope ? "approved-cc0-external-word-list"
+                : "approved-first-party-lexicon";
           const dictionaryResult = projectApprovedLexiconWordCandidates(
             slice, localGraphemeBoundaries, numericSeparators,
             parsed.approvedLexiconEntries ?? [], scope.languageTag, resolvedBaseLanguage

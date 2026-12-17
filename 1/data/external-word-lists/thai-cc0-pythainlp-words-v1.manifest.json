@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "runtime30-external-word-list/1.0.0",
+  "resourceId": "pythainlp-thai-words-cc0-v1",
+  "baseLanguage": "th",
+  "variantTags": [
+    "th",
+    "th-TH"
+  ],
+  "license": "CC0-1.0",
+  "source": {
+    "repository": "PyThaiNLP/pythainlp",
+    "commit": "8b2b9a6d0f69846364f37e8c16ffc31177f6151c",
+    "path": "pythainlp/corpus/words_th.txt",
+    "blobSha1": "093dda8a35646281e71a8a434137cb5fac57882e",
+    "url": "https://raw.githubusercontent.com/PyThaiNLP/pythainlp/8b2b9a6d0f69846364f37e8c16ffc31177f6151c/pythainlp/corpus/words_th.txt",
+    "licensePath": "pythainlp/corpus/corpus_license.md",
+    "licenseBlobSha1": "c9ea4d746e7a0042f0256dce45363941d421415e",
+    "licenseUrl": "https://raw.githubusercontent.com/PyThaiNLP/pythainlp/8b2b9a6d0f69846364f37e8c16ffc31177f6151c/pythainlp/corpus/corpus_license.md"
+  },
+  "contentSha256": "35f65d43ea83b5b981134d5edc3b9afcb64b4ba96146900fc4d312f2940c3265",
+  "utf8Bytes": 1520247,
+  "sourceLineCount": 62107,
+  "includedEntryCount": 60963,
+  "excludedLineCounts": {
+    "empty": 0,
+    "whitespaceOrPhrase": 611,
+    "mixedScriptOrNonLetter": 532,
+    "duplicate": 1
+  },
+  "transformation": "Retain unique non-empty lines consisting only of Thai-script letters and combining marks; exclude any line containing whitespace, mixed scripts, punctuation, symbols, or a duplicate.",
+  "usage": {
+    "wordSegmentationAllowed": true,
+    "neuralTrainingAllowed": false,
+    "sentenceEvaluationAllowed": false,
+    "semanticLexiconAllowed": false
+  }
+}

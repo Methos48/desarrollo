@@ -878,6 +878,21 @@ export type {
 } from "./language-document-runtime.js";
 
 export {
+  validateRuntime30ExternalWordListPackage,
+  isVerifiedRuntime30ExternalWordList,
+  RUNTIME30_EXTERNAL_WORD_LIST_SCHEMA_VERSION,
+  RUNTIME30_THAI_CC0_WORD_LIST_RESOURCE_ID,
+  RUNTIME30_THAI_CC0_WORD_LIST_ENTRY_COUNT,
+  MAX_RUNTIME30_EXTERNAL_WORD_LIST_BYTES,
+  MAX_RUNTIME30_EXTERNAL_WORD_LIST_ENTRIES
+} from "./language-external-word-list.js";
+export type {
+  Runtime30ExternalWordListManifest,
+  VerifiedRuntime30ExternalWordList,
+  Runtime30ExternalWordListValidation
+} from "./language-external-word-list.js";
+
+export {
   segmentLanguageText,
   LANGUAGE_SEGMENTATION_SCHEMA_VERSION,
   LANGUAGE_SEGMENTATION_ENGINE_VERSION,

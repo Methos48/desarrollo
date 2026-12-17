@@ -6,6 +6,7 @@
  * caller; this operation does not guess a language or silently translate it.
  */
 import type { LanguageLexiconJsonlEntry } from "./language-lexicon-jsonl.js";
+import { isVerifiedRuntime30ExternalWordList, type VerifiedRuntime30ExternalWordList } from "./language-external-word-list.js";
 import {
   analyzeLanguageMorphology,
   MAX_LANGUAGE_MORPHOLOGY_ENTRIES,
@@ -97,6 +98,8 @@ export interface LanguageDocumentRuntimeInput {
   readonly blockLanguageOverrides?: readonly LanguageDocumentRuntimeBlockLanguageOverride[];
   readonly limits?: LanguageDocumentRuntimeLimits;
   readonly approvedLexiconEntries?: readonly LanguageLexiconJsonlEntry[];
+  /** Optional verified CC0 dictionary package for exact Thai locales. */
+  readonly approvedExternalWordLists?: readonly VerifiedRuntime30ExternalWordList[];
   /** Optional double-reviewed inflected-form analyses for exact BCP 47 variants. */
   readonly approvedMorphologyEntries?: readonly LanguageMorphologyEntry[];
   /** Optional project-owned, double-reviewed prefix/suffix paradigms for exact BCP 47 variants. */
@@ -340,6 +343,7 @@ interface ParsedRuntimeInput {
   readonly languageTag: string;
   readonly blockLanguageOverrides?: readonly LanguageDocumentRuntimeBlockLanguageOverride[];
   readonly approvedLexiconEntries?: readonly LanguageLexiconJsonlEntry[];
+  readonly approvedExternalWordLists?: readonly VerifiedRuntime30ExternalWordList[];
   readonly approvedMorphologyEntries?: readonly LanguageMorphologyEntry[];
   readonly approvedMorphologyParadigmRules?: readonly LanguageMorphologyParadigmRule[];
   readonly approvedSyntaxEntries?: readonly LanguageSyntaxEntry[];
@@ -437,7 +441,7 @@ function failure(
 
 function parseInput(value: unknown): ParsedRuntimeInput | LanguageDocumentRuntimeFailure {
   if (!isRecord(value) || !onlyKeys(value, [
-    "projectId", "documentId", "revision", "fileName", "bytes", "encoding", "languageTag", "blockLanguageOverrides", "limits", "approvedLexiconEntries", "approvedMorphologyEntries", "approvedMorphologyParadigmRules", "approvedSyntaxEntries", "approvedSemanticContextEntries", "approvedSemanticRelationEntries", "approvedPragmaticsEntries", "characterNgramProfileJson", "characterNgramProfileSha256"
+    "projectId", "documentId", "revision", "fileName", "bytes", "encoding", "languageTag", "blockLanguageOverrides", "limits", "approvedLexiconEntries", "approvedExternalWordLists", "approvedMorphologyEntries", "approvedMorphologyParadigmRules", "approvedSyntaxEntries", "approvedSemanticContextEntries", "approvedSemanticRelationEntries", "approvedPragmaticsEntries", "characterNgramProfileJson", "characterNgramProfileSha256"
   ])) {
     return failure("rejected", "invalid-input", "La solicitud contiene campos no admitidos o no es un objeto.", "input");
   }
@@ -473,6 +477,13 @@ function parseInput(value: unknown): ParsedRuntimeInput | LanguageDocumentRuntim
        value.approvedLexiconEntries.length > MAX_CANONICAL_APPROVED_LEXICON_ENTRIES)) {
     return failure("rejected", "invalid-approved-lexicon",
       "El léxico debe ser una lista no vacía dentro del máximo de entradas.", "input", languageTag);
+  }
+  if (value.approvedExternalWordLists !== undefined &&
+      (!Array.isArray(value.approvedExternalWordLists) || value.approvedExternalWordLists.length === 0 ||
+       value.approvedExternalWordLists.length > 8 ||
+       value.approvedExternalWordLists.some(item => !isVerifiedRuntime30ExternalWordList(item)))) {
+    return failure("rejected", "invalid-approved-external-word-list",
+      "Cada diccionario externo debe proceder del validador de paquete CC0 fijado.", "input", languageTag);
   }
   if (value.approvedMorphologyEntries !== undefined &&
       (!Array.isArray(value.approvedMorphologyEntries) || value.approvedMorphologyEntries.length === 0 ||
@@ -575,6 +586,9 @@ function parseInput(value: unknown): ParsedRuntimeInput | LanguageDocumentRuntim
     }),
     ...(value.approvedLexiconEntries === undefined ? {} :
       { approvedLexiconEntries: value.approvedLexiconEntries as readonly LanguageLexiconJsonlEntry[] }),
+    ...(value.approvedExternalWordLists === undefined ? {} : {
+      approvedExternalWordLists: value.approvedExternalWordLists as readonly VerifiedRuntime30ExternalWordList[]
+    }),
     ...(value.approvedMorphologyEntries === undefined ? {} :
       { approvedMorphologyEntries: value.approvedMorphologyEntries as readonly LanguageMorphologyEntry[] }),
     ...(value.approvedMorphologyParadigmRules === undefined ? {} :
@@ -1174,6 +1188,10 @@ function processLanguageDocumentUnchecked(input: unknown): LanguageDocumentRunti
         : { languageTag: languageResolution.canonicalTag }),
       ...(granularity === "word" && parsed.approvedLexiconEntries !== undefined
         ? { approvedLexiconEntries: parsed.approvedLexiconEntries } : {}),
+
+      ...(granularity === "word" && parsed.approvedExternalWordLists !== undefined
+
+        ? { approvedExternalWordLists: parsed.approvedExternalWordLists } : {}),
       limits: segmentationLimits
     });
 
