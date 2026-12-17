@@ -18,6 +18,7 @@ test("actual 30-language package matrix reports verified resources and exact spe
   assert.equal(report.languageCount,30);
   assert.equal(report.basePackageCount,30);
   assert.equal(report.semanticContextPackageCount,30);
+  assert.equal(report.pragmaticsPackageCount,30);
   assert.equal(report.assetIntegrityFailureCount,0);
   assert.equal(report.draftParseErrorCount,0);
   assert.equal(report.familyCoverage.lexicon,30);
@@ -25,9 +26,10 @@ test("actual 30-language package matrix reports verified resources and exact spe
   assert.equal(report.familyCoverage.morphology??0,0);
   assert.equal(report.familyCoverage.syntax??0,0);
   assert.equal(report.familyCoverage["semantic-relations"]??0,0);
-  assert.equal(report.familyCoverage.pragmatics??0,0);
-  assert.deepEqual(report.specialistResourceCoverage,{morphology:0,syntax:0,"semantic-relations":0,pragmatics:0});
+  assert.equal(report.familyCoverage.pragmatics,30);
+  assert.deepEqual(report.specialistResourceCoverage,{morphology:0,syntax:0,"semantic-relations":0,pragmatics:30});
   assert.deepEqual(report.humanReviewedSpecialistResourceCoverage,{morphology:0,syntax:0,"semantic-relations":0,pragmatics:0});
+  assert.deepEqual(report.languagesMissingSpecialistResources.pragmatics,[]);
   assert.equal(report.specialistResourceCoverageComplete,false);
   assert.equal(report.semanticContextSinglePhenomenonLanguages.length,30);
   assert.equal(report.draftsPromoted,false);
@@ -75,8 +77,37 @@ test("draft morphology, syntax, semantics and pragmatics never fill registered p
   assert.equal(report.familyCoverage.syntax??0,0);
   assert.equal(report.familyCoverage["semantic-relations"]??0,0);
   assert.equal(report.familyCoverage.pragmatics??0,0);
-  assert.equal(report.status,"incomplete");
-  assert.equal(report.integrityStatus,"valid");
+  assert.equal(report.status,"invalid");
+  assert.equal(report.integrityStatus,"invalid");
+  assert.deepEqual(report.missingPragmaticsLanguages,["ar"]);
   assert.equal(report.specialistResourceCoverage.morphology,0);
   assert.equal(report.draftsPromoted,false);
+});
+
+test("registered speech-act packages count as narrow pragmatics coverage, not Gold validation",()=>{
+  const report=createRuntime30LanguageLayerCoverage({
+    languages:["ar"],
+    basePackages:[{
+      manifest:{baseLanguage:"ar"},
+      resources:[resource("ar-lexicon","lexicon")]
+    }],
+    semanticContextPackages:[{
+      manifest:{baseLanguage:"ar"},
+      resources:[resource("ar-open-polysemy","semantic-context")]
+    }],
+    pragmaticsPackages:[{
+      manifest:{baseLanguage:"ar"},
+      resources:[resource("ar-speech-act","lexicon")]
+    }]
+  });
+  const row=report.perLanguage[0];
+  const pragmaticResource=row.resources.find(item=>item.resourceId==="ar-speech-act");
+  assert.equal(report.integrityStatus,"valid");
+  assert.equal(report.familyCoverage.pragmatics,1);
+  assert.equal(report.specialistResourceCoverage.pragmatics,1);
+  assert.equal(report.humanReviewedSpecialistResourceCoverage.pragmatics,0);
+  assert.deepEqual(row.missingSpecialistFamilies,["morphology","syntax","semantic-relations"]);
+  assert.equal(pragmaticResource.scope,"speech-act-only");
+  assert.equal(pragmaticResource.reviewMode,"ai-internal");
+  assert.equal(report.runtimeCapabilityStatus,"not-evaluated-by-package-registry-audit");
 });
