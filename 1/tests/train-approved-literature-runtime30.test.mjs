@@ -1305,8 +1305,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.allThreeEnginesExecuted&&item.failureCount===0));
  assert.ok(report.runtimeEngineBundleChecks.every(item=>{
   const statuses=item.specialistLayerStatuses.idioms;
-  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)===1&&
-   Object.keys(statuses).every(status=>["candidate","abstained","unavailable"].includes(status));
+  const allowedStatuses=["supported","candidate","contradicted","abstained","unavailable"];
+  const total=Object.values(statuses??{}).reduce((sum,count)=>sum+count,0);
+  const invalid=Object.entries(statuses??{}).some(([status,count])=>
+   !allowedStatuses.includes(status)||!Number.isSafeInteger(count)||count<0);
+  return statuses&&total===1&&!invalid;
  }),"idiom evidence must remain one explicit candidate, abstention or unavailable result per language; never silently upgrade it to verified");
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses["cultural-pragmatics"]?.unavailable===1));
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");

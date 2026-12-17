@@ -6,7 +6,7 @@
   "localeScope": [
     "he"
   ],
-  "reviewedAt": "2026-12-17T10:40:01.914Z",
+  "reviewedAt": "2026-12-17T10:53:17.458Z",
   "reviewMode": "ai-internal",
   "methodology": {
     "primaryPass": "Se revisó cada fila original por plausibilidad del lema, categoría gramatical, escritura, correspondencia con el concepto y alcance de la glosa/definición española.",
@@ -48,7 +48,7 @@
       },
       "nonBlockingNotes": [
         "The review covers only the base tag he. מים is the ordinary lexical form for water and is morphologically plural-shaped; אדמה denotes soil/ground and does not by itself select the planet sense of Earth.",
-        "עלה is ambiguous across noun and verb readings without vocalization; the entry is a noun for leaf. Child ילד is masculine singular; בעל חיים is a conventional singular compound for an animal. Verbs are represented in infinitival ל-forms."
+        "עלה is ambiguous across noun and verb readings without vocalization. בעל חיים is a conventional compound for animal, while חיה is used as the single-token feminine noun lemma for word-level segmentation. Child ילד is masculine singular; verbs are represented in infinitival ל-forms."
       ],
       "blockingFindingCount": 0,
       "decision": "approved-ai-internal-review"
@@ -56,8 +56,8 @@
     {
       "resourceId": "own-he-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "ffcd8f095c8ec2a258ba8d976a4ea109bc919b02df1a3f6c4246648d7ee78c3e",
-      "byteLength": 20837,
+      "sha256": "82acba41d9258d04669323a3328923428935570224ced61782cee8d1b4fa1625",
+      "byteLength": 21013,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:he:expanded:2026-12-17",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:he:expanded:2026-12-17",
@@ -86,10 +86,11 @@
       },
       "nonBlockingNotes": [
         "The review covers only the base tag he. מים is the ordinary lexical form for water and is morphologically plural-shaped; אדמה denotes soil/ground and does not by itself select the planet sense of Earth.",
-        "עלה is ambiguous across noun and verb readings without vocalization; the entry is a noun for leaf. Child ילד is masculine singular; בעל חיים is a conventional singular compound for an animal. Verbs are represented in infinitival ל-forms."
+        "עלה is ambiguous across noun and verb readings without vocalization. בעל חיים is a conventional compound for animal, while חיה is used as the single-token feminine noun lemma for word-level segmentation. Child ילד is masculine singular; verbs are represented in infinitival ל-forms."
       ],
       "blockingFindingCount": 0,
-      "decision": "approved-ai-internal-review"
+      "decision": "approved-ai-internal-review",
+      "reviewedAt": "2026-12-17T10:53:17.458Z"
     }
   ],
   "limitations": [
