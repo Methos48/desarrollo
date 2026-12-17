@@ -1493,3 +1493,15 @@ export type {
   Runtime30NarrativeEventCandidate,
   Runtime30NarrativeExtractionResult
 } from "./runtime30-narrative-extraction.js";
+
+ 
+export {
+  analyzeRuntime30NarrativeSegment,
+  RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
+} from "./runtime30-narrative-runtime.js";
+export type {
+  Runtime30NarrativeInterpretationStatus,
+  Runtime30NarrativeMemory,
+  Runtime30NarrativeRuntimeInput,
+  Runtime30NarrativeRuntimeResult,
+} from "./runtime30-narrative-runtime.js";
