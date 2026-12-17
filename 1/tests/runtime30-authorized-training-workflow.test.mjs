@@ -110,14 +110,18 @@ test("automatic training is triggered by authorized manifests and selected engin
   // full corpus acquisition / three-engine training cycle.
   assert.doesNotMatch(pushConfig, /1\/src\/runtime30-ai-evaluation-ledger\.ts/u);
   assert.doesNotMatch(pushConfig, /1\/src\/runtime30-live-evaluation\.ts/u);
-  // The training job executes these high-risk gate tests; changing one must rerun it.
+  // High-risk tests remain in the training job's preflight, but test-only edits
+  // are already verified by runtime30.yml and must not launch corpus acquisition.
   const trainingTestCommand = workflow.match(/^\s+run: node --test (.+)$/mu);
   assert.ok(trainingTestCommand, "training regression command must remain discoverable");
-  for (const testPath of trainingTestCommand[1].trim().split(/\s+/u)) {
-    assert.ok(pushConfig.includes('- "1/' + testPath + '"'), 'training gate test must trigger the workflow: ' + testPath);
+  const preflightTests = trainingTestCommand[1].trim().split(/\s+/u);
+  assert.ok(preflightTests.length >= 10, "the focused training preflight must remain substantive");
+  for (const testPath of preflightTests) {
+    assert.ok(!pushConfig.includes('- "1/' + testPath + '"'),
+      'test-only edits must not trigger a full training cycle: ' + testPath);
   }
-  // Registry audit is also part of the training gate via the registry audit script.
-  assert.ok(pushConfig.includes('- "1/tests/runtime30-authorized-registry-audit.test.mjs"'));
+  assert.doesNotMatch(pushConfig, /1\/tests\//u,
+    "no test-file edit should independently trigger corpus acquisition/training");
   assert.doesNotMatch(pushConfig, /1\/tests\/\*\*/u);
   assert.doesNotMatch(pushConfig, /1\/tests\/(?:runtime30-ai-evaluation-ledger|runtime30-live-evaluation)\.test\.mjs/u);
   assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
