@@ -2427,6 +2427,26 @@ test("Stefanyk author authority permits only its exact owner-approved Encycloped
  ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Stefanyk edition proof permits only its exact owner-approved Ukrainian Wikisource index URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+ assert.ok(source);
+ let requested="";
+ const bytes=await getBytes(source.editionProofUrl,"Stefanyk edition index proof",1024,{
+  fetchImpl:async url=>{
+   requested=url;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("Індекс: Стефаник 1928").buffer};
+  }
+ });
+ assert.equal(requested,source.editionProofUrl);
+ assert.match(new TextDecoder().decode(bytes),/Стефаник/u);
+ await assert.rejects(()=>getBytes(
+  "https://uk.wikisource.org/wiki/Інший_індекс",
+  "unapproved Ukrainian Wikisource URL",1024,{
+   fetchImpl:async()=>{throw new Error("must not reach the network");}
+  }
+ ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
 test("approved Tamil and Thai Commons scans use pinned-host curl after an upstream 404",async()=>{
  for(const sourceId of ["commons-ta-panchathanthiram-1898","commons-th-private-international-law-1936"]){
   const source=registry.sources.find(item=>item.sourceId===sourceId);
