@@ -177,6 +177,18 @@ test("Tamil PDF acquisition requires the exact pinned SHA-1 and byte count",()=>
  assert.throws(()=>verifyRuntime30TamilPdfPins({...source,expectedFileBytes:bytes.length+1,expectedFileSha1:digest},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
  assert.throws(()=>verifyRuntime30TamilPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
 });
+test("Spanish Arabic edition uses reachable exact Wikidata authority pages for both editor lifespans",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ar-bughyat-al-multamis-1884");
+ assert.ok(source);
+ assert.deepEqual(source.additionalAuthorProofs,[
+  {author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q5865460"},
+  {author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q3780375"}
+ ]);
+ assert.equal(authorIdentityMatches("Francisco Codera Zaidin (1836-1917), Spanish arabist and professor.",source.additionalAuthorProofs[0].author),true);
+ assert.equal(authorIdentityMatches("Julián León Ribera Tarragó (1858-1934), Spanish orientalist.",source.additionalAuthorProofs[1].author),true);
+ assert.ok(source.additionalAuthorProofs.every(item=>new URL(item.proofUrl).hostname==="www.wikidata.org"));
+});
+
 test("Arabic scan rights require the exact Commons edition, author dates and Lebanon Article 49 life-plus-50 term",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-ar-qatf-alzuhur-1885");
  assert.ok(source);
