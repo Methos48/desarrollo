@@ -3923,6 +3923,18 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
  assert.deepEqual(rejected,[]);
 });
 
+test("Tamil author biography is allowed only by its exact owner-pinned HTTPS URL",()=>{
+ const exact="https://tamil.wiki/wiki/A._Muthuthambi_Pillai";
+ assert.equal(assertRuntime30SourceUrlAllowlisted(exact),true);
+ for(const unapproved of [
+  "https://tamil.wiki/wiki/Other_Author",
+  "https://tamil.wiki/wiki/A._Muthuthambi_Pillai?redirect=1",
+  "http://tamil.wiki/wiki/A._Muthuthambi_Pillai"
+ ]){
+  assert.throws(()=>assertRuntime30SourceUrlAllowlisted(unapproved),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ }
+});
+
 test("Persian Iranica authority pages pass only by their two exact owner-pinned HTTPS URLs",async()=>{
  const urls=[
   "https://www.iranicaonline.org/articles/cahar-maqala/",

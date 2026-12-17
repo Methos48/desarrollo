@@ -534,7 +534,9 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
  "https://www.iranicaonline.org/articles/qazvini-mohammad/",
  // Exact official German §64 proof URLs; do not wildcard the legal host.
  "https://www.gesetze-im-internet.de/urhg/__64.html",
- "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html"
+ "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html",
+ // Exact owner-approved biography for the author of the 1920 Tamil DjVu edition; never wildcard tamil.wiki.
+ "https://tamil.wiki/wiki/A._Muthuthambi_Pillai"
 ]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
