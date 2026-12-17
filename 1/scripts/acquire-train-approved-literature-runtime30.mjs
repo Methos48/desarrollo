@@ -531,7 +531,9 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
  "https://data.rada.gov.ua/ogd/zak/perv/text/d521966.htm",
  // Exact Iranica authority records used for the 1927 Persian work; never wildcard this host.
  "https://www.iranicaonline.org/articles/cahar-maqala/",
- "https://www.iranicaonline.org/articles/qazvini-mohammad/"
+ "https://www.iranicaonline.org/articles/qazvini-mohammad/",
+ // Exact German §64 legal proof used for the 1927 Persian edition; do not wildcard the legal host.
+ "https://www.gesetze-im-internet.de/urhg/__64.html"
 ]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 

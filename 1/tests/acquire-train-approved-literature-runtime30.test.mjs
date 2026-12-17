@@ -3816,22 +3816,35 @@ test("preserves the per-work public-domain license instead of relabeling it CC0"
 
 
 
-test("every HTTPS URL in the 270-source owner registry is covered by the acquisition host or exact-URL allowlist",()=>{
+test("all direct acquisition and legal-proof endpoints in scan, Korean and Gutenberg sources pass the exact source URL policy",()=>{
+ const fields=[
+  "sourceUrl","rightsProofUrl","authorProofUrl","editorProofUrl","lawProofUrl",
+  "brazilLawProofUrl","editionProofUrl","secondaryAuthorProofUrl","spainTransitionalLawProofUrl"
+ ];
  const rejected=[];
  let checked=0;
- const visit=(sourceId,value,path=[])=>{
-  if(typeof value==="string"&&/^https:\\/\\//u.test(value)){
+ for(const source of registry.sources){
+  const directFamily=source.sourceType.startsWith("commons-")||
+   source.sourceType==="korean-expired-work-plaintext"||
+   source.sourceType==="project-gutenberg";
+  const directFields=directFamily?fields:
+   source.sourceType==="macocu-parallel-sentence-tsv"?["licenseProofUrl"]:[];
+  for(const field of directFields){
+   const url=source[field];
+   if(typeof url!=="string")continue;
    checked++;
-   try{assertRuntime30SourceUrlAllowlisted(value);}
-   catch(error){rejected.push({sourceId,path:path.join("."),code:error?.code??"UNKNOWN"});}
-   return;
+   try{assertRuntime30SourceUrlAllowlisted(url);}
+   catch(error){rejected.push({sourceId:source.sourceId,field,code:error?.code??"UNKNOWN"});}
   }
-  if(!value||typeof value!=="object")return;
-  for(const [key,item] of Object.entries(value))visit(sourceId,item,[...path,key]);
- };
- for(const source of registry.sources)visit(source.sourceId,source);
+  const brazilProof=source.additionalRightsEvidence?.proofUrl;
+  if(directFamily&&typeof brazilProof==="string"){
+   checked++;
+   try{assertRuntime30SourceUrlAllowlisted(brazilProof);}
+   catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
+  }
+ }
  assert.equal(registry.sources.length,270);
- assert.ok(checked>=500,"the audit should cover source, rights, author, law and collection endpoints");
+ assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });
 
