@@ -11,7 +11,7 @@ import {validateLanguageLexiconJsonl,validateLanguageLexiconCollection} from "..
 const AREA_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru","ro"]);
+const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru","ro","cs","da","el","he","ko","uk","it","tr","sv","no"]);
 const RUNTIME30_SAMPLES=Object.freeze({
  en:"house water tree river book",
  zh:"家 水 树 河流 书",
@@ -46,7 +46,7 @@ const RUNTIME30_SAMPLES=Object.freeze({
 });
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los 30 paquetes, carga trece léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
+test("valida los 30 paquetes, carga veintitrés léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
@@ -129,8 +129,8 @@ test("valida los 30 paquetes, carga trece léxicos revisados por IA y mantiene b
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,26,"only the two exact-base lexicon resources for the 13 AI-internally reviewed languages are active");
- assert.equal(approvedEntryCount,624,"AI review covers exactly 624 entries across 13 exact-base languages");
+ assert.equal(approvedResourceCount,46,"only the two exact-base lexicon resources for the 23 AI-internally reviewed languages are active");
+ assert.equal(approvedEntryCount,1104,"AI review covers exactly 1,104 entries across 23 exact-base languages");
  assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
 });
 

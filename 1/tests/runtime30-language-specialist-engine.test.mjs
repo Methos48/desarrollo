@@ -676,10 +676,10 @@ test("loads only hash-verified exact-locale own lexicons with explicit review mo
  const loaded=await loadRuntime30OwnApprovedLexiconPackages();
  assert.equal(loaded.coverage.cataloguedLanguageCount,30);
  assert.ok(loaded.coverage.loadedLanguageCount>=13);
- assert.equal(loaded.coverage.aiInternalLanguageCount,13);
+ assert.equal(loaded.coverage.aiInternalLanguageCount,23);
  assert.equal(loaded.coverage.loadedLanguages.length+loaded.coverage.pendingLanguages.length+
   loaded.coverage.unavailableLanguages.length,30);
- for(const languageTag of ["ar","bn","fa","hi","id","nl","pl","ro","ru","ta","th","ur","vi"]){
+ for(const languageTag of ["ar","bn","cs","da","el","fa","he","hi","id","it","ko","nl","no","pl","ro","ru","sv","ta","th","tr","uk","ur","vi"]){
   assert.ok(loaded.entriesByLanguage.has(languageTag),languageTag+": expected internally reviewed package missing");
  }
  assert.equal(loaded.coverage.loadedEntryCount,[...loaded.entriesByLanguage.values()].reduce((sum,entries)=>sum+entries.length,0));

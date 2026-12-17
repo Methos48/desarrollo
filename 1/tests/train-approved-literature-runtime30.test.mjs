@@ -1303,7 +1303,11 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(report.runtimeEngineBundleLanguagesVerified,30);
  assert.equal(report.allThreeEnginesExecutedPerLanguage,true);
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.allThreeEnginesExecuted&&item.failureCount===0));
- assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses.idioms?.unavailable===1));
+ assert.ok(report.runtimeEngineBundleChecks.every(item=>{
+  const statuses=item.specialistLayerStatuses.idioms;
+  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)===1&&
+   Object.keys(statuses).every(status=>["candidate","abstained","unavailable"].includes(status));
+ }),"idiom evidence must remain one explicit candidate, abstention or unavailable result per language; never silently upgrade it to verified");
  assert.ok(report.runtimeEngineBundleChecks.every(item=>item.specialistLayerStatuses["cultural-pragmatics"]?.unavailable===1));
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
  assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold");
