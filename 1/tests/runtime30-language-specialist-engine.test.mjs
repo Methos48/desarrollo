@@ -7,7 +7,8 @@ import { LANGUAGE_CATALOG } from "../dist/language-catalog.js";
 import { processLanguageDocument } from "../dist/language-document-runtime.js";
 import { loadRuntime30OwnApprovedLexiconPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
 import { loadRuntime30OwnSemanticContextPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
-import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS } from "../dist/language-pragmatics.js";
+import { loadRuntime30OwnApprovedPragmaticsPackages } from "../scripts/load-runtime30-own-approved-lexicon-packages.mjs";
+import { MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS, analyzeLanguagePragmatics } from "../dist/language-pragmatics.js";
 
 test("runs the project-owned linguistic runtime and abstains without reviewed resources",async()=>{
  const engine=new Runtime30LanguageDocumentSpecialistEngine();
@@ -785,6 +786,56 @@ test("loads and executes the 30 exact-locale semantic packages with both reviewe
    assert.ok(occurrence,language.tag+"/"+senseId+": contextual occurrence");
    assert.equal(occurrence.decision,"resolved",language.tag+"/"+senseId);
    assert.equal(occurrence.selectedSenseId,senseId,language.tag+"/"+senseId);
+  }
+ }
+});
+
+
+test("loads and executes two exact-locale speech-act patterns for every base language",async()=>{
+ const loaded=await loadRuntime30OwnApprovedPragmaticsPackages();
+ assert.equal(loaded.coverage.cataloguedLanguageCount,30);
+ assert.equal(loaded.coverage.loadedLanguageCount,30);
+ assert.equal(loaded.coverage.loadedEntryCount,60);
+ assert.equal(loaded.coverage.aiInternalLanguageCount,30);
+ assert.equal(loaded.coverage.humanDoubleLanguageCount,0);
+ assert.equal(loaded.coverage.resourceIntegrityCount,30);
+ assert.equal(loaded.entriesByLanguage.size,30);
+ const sourceUrl=new URL("../data/own-language-packs/drafts/own-original-pragmatics-acceptance-refusal-60-v0.1.0.jsonl",import.meta.url);
+ const sourceRows=(await readFile(sourceUrl,"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+ assert.equal(sourceRows.length,60);
+ for(const language of LANGUAGE_CATALOG){
+  const entries=loaded.entriesByLanguage.get(language.tag);
+  assert.ok(entries,language.tag);
+  assert.equal(entries.length,2,language.tag);
+  assert.ok(entries.every(entry=>entry.languageTag===language.tag&&entry.variantTag===language.tag),language.tag+": exact-locale only");
+  assert.ok(entries.every(entry=>entry.patternType==="speech-act"),language.tag+": no unreviewed idiom/cultural claims");
+  const provenance=loaded.coverage.perLanguage.find(item=>item.languageTag===language.tag);
+  assert.ok(provenance,language.tag);
+  assert.equal(provenance.reviewMode,"ai-internal");
+  assert.match(provenance.sha256,/^[a-f0-9]{64}$/u);
+  assert.ok(provenance.byteLength>0);
+  const engine=new Runtime30LanguageDocumentSpecialistEngine({
+   resources:{approvedPragmaticsEntries:entries}
+  });
+  for(const sampleKind of ["acceptance-commitment","refusal-with-alternative"]){
+   const row=sourceRows.find(item=>item.languageCode===language.tag&&item.sampleKind===sampleKind);
+   assert.ok(row,language.tag+"/"+sampleKind);
+   const analyzed=analyzeLanguagePragmatics({
+    languageTag:language.tag,startUtf16:0,text:row.responseTurn.text,entries
+   });
+   assert.notEqual(analyzed.status,"rejected",language.tag+"/"+sampleKind+": "+JSON.stringify(analyzed));
+   assert.equal(analyzed.status,"complete",language.tag+"/"+sampleKind);
+   assert.equal(analyzed.coverage.recognizedCount,1,language.tag+"/"+sampleKind);
+   assert.equal(analyzed.occurrences[0]?.decision,"recognized",language.tag+"/"+sampleKind);
+   assert.equal(analyzed.occurrences[0]?.interpretationStatus,"pragmatic",language.tag+"/"+sampleKind);
+   const runtime=await engine.analyze({
+    text:row.responseTurn.text,languageTag:language.tag,requestedLayers:["pragmatics"]
+   });
+   const evidence=runtime.evidence.find(item=>item.layer==="pragmatics");
+   assert.ok(evidence,language.tag+"/"+sampleKind+": runtime evidence");
+   assert.equal(evidence.status,"candidate",language.tag+"/"+sampleKind);
+   assert.ok(evidence.payload.occurrences.some(item=>item.decision==="recognized"),
+    language.tag+"/"+sampleKind+": runtime preserves the recognized speech act");
   }
  }
 });

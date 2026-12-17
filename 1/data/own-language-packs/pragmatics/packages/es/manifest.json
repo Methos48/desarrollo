@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-es-pragmatics-data",
+  "packageVersion": "0.1.0",
+  "baseLanguage": "es",
+  "displayName": "Español — patrones pragmáticos propios",
+  "targetVariantTags": [
+    "es"
+  ],
+  "createdAt": "2026-12-17T11:24:23.069Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-es-pragmatics-acceptance-refusal-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 942,
+      "sha256": "aa44bb8ad63eda3eef5146d5a90274b2663e2df396a24e341fcd091ec4b1bf4a",
+      "languageTag": "es",
+      "variantTags": [
+        "es"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:project-original-pragmatics:es",
+      "creatorReference": "assistant-authored:gpt-6:runtime30-pragmatics:2026-12-17",
+      "sourceReference": "project-original:own-original-pragmatics-acceptance-refusal-60-v0.1.0:es",
+      "createdAt": "2026-12-17T11:24:23.069Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-pragmatics-review-evidence:es:2026-12-17",
+        "reviewedAt": "2026-12-17T11:24:23.069Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:pragmatics:es:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:es:2026-12-17",
+          "reviewedResourceSha256": "aa44bb8ad63eda3eef5146d5a90274b2663e2df396a24e341fcd091ec4b1bf4a",
+          "blockingFindingCount": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-no-pragmatics-data",
+  "packageVersion": "0.1.0",
+  "baseLanguage": "no",
+  "displayName": "Norsk — patrones pragmáticos propios",
+  "targetVariantTags": [
+    "no"
+  ],
+  "createdAt": "2026-12-17T11:30:20.071Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-no-pragmatics-acceptance-refusal-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 919,
+      "sha256": "4d671e082884afb4e33b143b712502fc3e4fc8794cb046d1b2563c92c8236893",
+      "languageTag": "no",
+      "variantTags": [
+        "no"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:project-original-pragmatics:no",
+      "creatorReference": "assistant-authored:gpt-6:runtime30-pragmatics:2026-12-17",
+      "sourceReference": "project-original:own-original-pragmatics-acceptance-refusal-60-v0.1.0:no",
+      "createdAt": "2026-12-17T11:30:20.071Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-pragmatics-review-evidence:no:2026-12-17",
+        "reviewedAt": "2026-12-17T11:30:20.071Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:pragmatics:no:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:no:2026-12-17",
+          "reviewedResourceSha256": "4d671e082884afb4e33b143b712502fc3e4fc8794cb046d1b2563c92c8236893",
+          "blockingFindingCount": 0
+        }
+      }
+    }
+  ]
+}

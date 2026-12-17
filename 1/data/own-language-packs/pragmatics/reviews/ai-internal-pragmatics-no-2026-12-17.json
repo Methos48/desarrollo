@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "runtime30-ai-pragmatics-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "no",
+  "localeScope": [
+    "no"
+  ],
+  "reviewedAt": "2026-12-17T11:30:20.071Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Revisó ambos patrones en su idioma y variante exactos; reconstruyó los tramos UTF-16 y comprobó marcador, compromiso, condición, alternativa e interpretación limitada.",
+    "adversarialPass": "Desafió marcadores ambiguos, negación aislada, cues solapados, falta de contexto y sobregeneralización regional/cultural.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema IA; no son revisión estadística independiente ni certificación humana/nativa.",
+    "sourcePolicy": "Solo ejemplos originales del proyecto; no se copió corpus, diccionario ni diálogo de terceros."
+  },
+  "sourceDraft": {
+    "batchId": "OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02",
+    "sourcePath": "1/data/own-language-packs/drafts/own-original-pragmatics-acceptance-refusal-60-v0.1.0.jsonl"
+  },
+  "resources": [
+    {
+      "resourceId": "own-no-pragmatics-acceptance-refusal-0.1.0",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "sha256": "4d671e082884afb4e33b143b712502fc3e4fc8794cb046d1b2563c92c8236893",
+      "byteLength": 919,
+      "entriesReviewed": 2,
+      "primaryReviewReference": "ai-primary:runtime30:pragmatics:no:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:no:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "exact-language-tag",
+          "UTF-16-span-reconstruction",
+          "expression-marker",
+          "commitment-or-condition-cue",
+          "interpretation-scope",
+          "counter-cue-separation"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "ambiguous-affirmation-negation",
+          "minimum-context-evidence",
+          "cue-overlap",
+          "condition-and-alternative-co-presence",
+          "locale-isolation",
+          "no-cultural-overclaim"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "entries": [
+    {
+      "entryId": "own-20261202-pragmatics-acceptance-commitment-no-001",
+      "sampleKind": "acceptance-commitment",
+      "expression": "Ja",
+      "contextCues": [
+        "jeg kan låse opp arkivrommet nå"
+      ],
+      "counterCues": [
+        "kan ikke"
+      ],
+      "minimumEvidenceHits": 1
+    },
+    {
+      "entryId": "own-20261202-pragmatics-refusal-with-alternative-no-001",
+      "sampleKind": "refusal-with-alternative",
+      "expression": "kan ikke",
+      "contextCues": [
+        "før inventarlisten er signert",
+        "etterpå kan jeg ta protokollen med til lesebordet."
+      ],
+      "counterCues": [
+        "Ja"
+      ],
+      "minimumEvidenceHits": 2
+    }
+  ],
+  "limitations": [
+    "AI-internal review only; not human/native-speaker, independent-gold or statistical independence.",
+    "Exact base tag no only; no regional tag inherits it.",
+    "Two speech-act patterns only; not comprehensive pragmatics, idioms or cultural pragmatics.",
+    "The engine reports evidence-supported readings, not private speaker intention."
+  ]
+}

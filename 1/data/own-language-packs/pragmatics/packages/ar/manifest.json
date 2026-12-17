@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-ar-pragmatics-data",
+  "packageVersion": "0.1.0",
+  "baseLanguage": "ar",
+  "displayName": "العربية — patrones pragmáticos propios",
+  "targetVariantTags": [
+    "ar"
+  ],
+  "createdAt": "2026-12-17T11:25:39.279Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-ar-pragmatics-acceptance-refusal-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 1001,
+      "sha256": "91737dda3a80a8f33523ce4e3980c6f79ddc3244bb43364e3889930db9e706e8",
+      "languageTag": "ar",
+      "variantTags": [
+        "ar"
+      ],
+      "observedScripts": [
+        "Arab"
+      ],
+      "direction": "rtl",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:project-original-pragmatics:ar",
+      "creatorReference": "assistant-authored:gpt-6:runtime30-pragmatics:2026-12-17",
+      "sourceReference": "project-original:own-original-pragmatics-acceptance-refusal-60-v0.1.0:ar",
+      "createdAt": "2026-12-17T11:25:39.279Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-pragmatics-review-evidence:ar:2026-12-17",
+        "reviewedAt": "2026-12-17T11:25:39.279Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:pragmatics:ar:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:ar:2026-12-17",
+          "reviewedResourceSha256": "91737dda3a80a8f33523ce4e3980c6f79ddc3244bb43364e3889930db9e706e8",
+          "blockingFindingCount": 0
+        }
+      }
+    }
+  ]
+}

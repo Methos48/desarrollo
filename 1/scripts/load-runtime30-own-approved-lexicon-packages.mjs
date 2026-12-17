@@ -10,6 +10,7 @@ import {fileURLToPath} from "node:url";
 import {LANGUAGE_CATALOG} from "../dist/language-catalog.js";
 import {loadApprovedLanguageLexiconFromPackage} from "../dist/language-approved-lexicon-package.js";
 import {loadRuntime30ApprovedSemanticContextPackages} from "../dist/runtime30-engine-bundle.js";
+import {loadApprovedLanguagePragmaticsFromPackage} from "../dist/language-pragmatics.js";
 
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=path.join(AREA,"data","own-language-packs");
@@ -213,4 +214,77 @@ export async function loadRuntime30OwnSemanticContextPackages(){
   loadedLanguages:Object.freeze([...loaded.languageTags]),perLanguage:Object.freeze(perLanguage)
  });
  return Object.freeze({coverage,entriesByLanguage,entries:loaded.entries});
+}
+
+
+/**
+ * Load one SHA-256-bound, AI-internally reviewed speech-act resource per exact
+ * RUNTIME-30 base locale. This package family contains two authored patterns
+ * per language; it is not a comprehensive idiom or cultural-pragmatics corpus.
+ */
+export async function loadRuntime30OwnApprovedPragmaticsPackages(){
+ const pragmaticsRoot=path.join(DATA_ROOT,"pragmatics","packages");
+ const entriesByLanguage=new Map();
+ const perLanguage=[];
+ for(const language of LANGUAGE_CATALOG){
+  const tag=language.tag;
+  const manifestPath=safeResolve(pragmaticsRoot,tag+"/manifest.json");
+  const manifestStat=await lstat(manifestPath);
+  if(!manifestStat.isFile()||manifestStat.isSymbolicLink()){
+   throw new Error("Pragmatics package manifest is not a regular file: "+tag);
+  }
+  const manifestRealPath=await realpath(manifestPath);
+  if(!isInside(pragmaticsRoot,manifestRealPath)){
+   throw new Error("Pragmatics package manifest escapes its authorized directory: "+tag);
+  }
+  const manifest=decodeJson(await readFile(manifestPath),"pragmatics manifest "+tag);
+  if(manifest.baseLanguage!==tag||
+     !Array.isArray(manifest.targetVariantTags)||
+     manifest.targetVariantTags.length!==1||
+     manifest.targetVariantTags[0]!==tag||
+     !Array.isArray(manifest.resources)||manifest.resources.length!==1){
+   throw new Error("Pragmatics manifest must declare exactly one resource for its exact base locale: "+tag);
+  }
+  const resource=manifest.resources[0];
+  const attestation=resource?.review?.aiReview;
+  if(resource?.family!=="lexicon"||resource?.format!=="jsonl"||
+     resource?.languageTag!==tag||
+     !Array.isArray(resource?.variantTags)||resource.variantTags.length!==1||resource.variantTags[0]!==tag||
+     resource?.review?.status!=="approved"||resource?.review?.mode!=="ai-internal"||
+     resource?.review?.reviewerReferences?.length!==0||
+     !attestation||attestation.policyId!=="RUNTIME30_AI_EVALUATION_POLICY"||
+     attestation.reviewedResourceSha256!==resource.sha256||attestation.blockingFindingCount!==0||
+     typeof resource.review.evidenceReference!=="string"||!resource.review.evidenceReference||
+     typeof resource.review.reviewedAt!=="string"||!resource.review.reviewedAt){
+   throw new Error("Pragmatics resource lacks an exact-locale, hash-bound AI review attestation: "+tag);
+  }
+  const bytes=await readRegularFile(path.dirname(manifestPath),resource.relativePath);
+  const loaded=await loadApprovedLanguagePragmaticsFromPackage({
+   manifest,languageTag:tag,assets:[{resourceId:resource.resourceId,bytes}]
+  });
+  if(loaded.status!=="loaded"||loaded.languageTag!==tag||loaded.entryCount!==2||
+     loaded.entries.length!==2||loaded.entries.some(entry=>entry.languageTag!==tag||entry.variantTag!==tag)||
+     loaded.resourceIntegrity.length!==1||
+     loaded.resourceIntegrity[0]?.sha256!==resource.sha256||
+     loaded.resourceIntegrity[0]?.byteLength!==resource.byteLength){
+   throw new Error("An approved exact-locale pragmatics package failed runtime/integrity verification for "+tag+": "+
+    (loaded.error?.code??loaded.status));
+  }
+  if(loaded.entries.some(entry=>entry.patternType!=="speech-act")){
+   throw new Error("The initial pragmatics package must contain only reviewed speech-act patterns: "+tag);
+  }
+  entriesByLanguage.set(tag,loaded.entries);
+  perLanguage.push(Object.freeze({
+   languageTag:tag,status:"loaded",reviewMode:"ai-internal",entryCount:loaded.entryCount,
+   packageId:loaded.packageId,resourceId:resource.resourceId,
+   sha256:loaded.resourceIntegrity[0].sha256,byteLength:loaded.resourceIntegrity[0].byteLength
+  }));
+ }
+ const coverage=Object.freeze({
+  cataloguedLanguageCount:30,loadedLanguageCount:30,loadedEntryCount:perLanguage.reduce((sum,row)=>sum+row.entryCount,0),
+  aiInternalLanguageCount:30,humanDoubleLanguageCount:0,resourceIntegrityCount:30,
+  loadedLanguages:Object.freeze(perLanguage.map(row=>row.languageTag).sort()),
+  perLanguage:Object.freeze(perLanguage)
+ });
+ return Object.freeze({coverage,entriesByLanguage});
 }

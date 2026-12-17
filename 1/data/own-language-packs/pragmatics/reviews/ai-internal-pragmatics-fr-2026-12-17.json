@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "runtime30-ai-pragmatics-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "fr",
+  "localeScope": [
+    "fr"
+  ],
+  "reviewedAt": "2026-12-17T11:24:23.069Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Revisó los dos patrones de esta locale comprobando idioma/variante exactos, reconstrucción literal de los tramos UTF-16, marcador, compromiso o condición, alternativa e interpretación limitada.",
+    "adversarialPass": "Desafió marcadores afirmativos o negativos ambiguos, cues solapados, ausencia de condición/alternativa, counter-cues y extrapolación regional/cultural.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema IA; no equivalen a revisión estadística independiente, certificación humana ni validación de hablantes nativos.",
+    "sourcePolicy": "Solo ejemplos originales del proyecto en OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02; no se copió corpus, diccionario ni conversación de terceros."
+  },
+  "sourceDraft": {
+    "batchId": "OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02",
+    "sourcePath": "1/data/own-language-packs/drafts/own-original-pragmatics-acceptance-refusal-60-v0.1.0.jsonl"
+  },
+  "resources": [
+    {
+      "resourceId": "own-fr-pragmatics-acceptance-refusal-0.1.0",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "sha256": "d3c77f2f76cc994b14e41ac355726b888264a628a19caf0292064df4152584aa",
+      "byteLength": 966,
+      "entriesReviewed": 2,
+      "primaryReviewReference": "ai-primary:runtime30:pragmatics:fr:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:fr:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "exact-language-tag",
+          "UTF-16-span-reconstruction",
+          "expression-marker",
+          "commitment-or-condition-cue",
+          "interpretation-scope",
+          "counter-cue-separation"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "ambiguous-affirmation-negation",
+          "minimum-context-evidence",
+          "cue-overlap",
+          "condition-and-alternative-co-presence",
+          "locale-isolation",
+          "no-cultural-overclaim"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "entries": [
+    {
+      "entryId": "own-20261202-pragmatics-acceptance-commitment-fr-001",
+      "sampleKind": "acceptance-commitment",
+      "patternType": "speech-act",
+      "expression": "Oui",
+      "contextCues": [
+        "je peux ouvrir la salle des archives maintenant"
+      ],
+      "counterCues": [
+        "Je ne peux pas"
+      ],
+      "minimumEvidenceHits": 1,
+      "sourceDraftEntryId": "own-20261202-pragmatics-acceptance-commitment-fr-001"
+    },
+    {
+      "entryId": "own-20261202-pragmatics-refusal-with-alternative-fr-001",
+      "sampleKind": "refusal-with-alternative",
+      "patternType": "speech-act",
+      "expression": "Je ne peux pas",
+      "contextCues": [
+        "avant la signature de l’inventaire",
+        "je peux ensuite t’apporter le registre à la table de lecture."
+      ],
+      "counterCues": [
+        "Oui"
+      ],
+      "minimumEvidenceHits": 2,
+      "sourceDraftEntryId": "own-20261202-pragmatics-refusal-with-alternative-fr-001"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "The exact base locale fr only is covered; no regional or sibling tag inherits these patterns.",
+    "Coverage is exactly two authored speech-act patterns per base language, not comprehensive pragmatics, idiom coverage or cultural-pragmatics certification.",
+    "The runtime reports supported pattern evidence/candidates only and does not infer a speaker's private intention."
+  ]
+}

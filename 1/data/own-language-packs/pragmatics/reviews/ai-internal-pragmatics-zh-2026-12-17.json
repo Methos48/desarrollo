@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "runtime30-ai-pragmatics-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "zh",
+  "localeScope": [
+    "zh"
+  ],
+  "reviewedAt": "2026-12-17T11:24:23.069Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Revisó los dos patrones de esta locale comprobando idioma/variante exactos, reconstrucción literal de los tramos UTF-16, marcador, compromiso o condición, alternativa e interpretación limitada.",
+    "adversarialPass": "Desafió marcadores afirmativos o negativos ambiguos, cues solapados, ausencia de condición/alternativa, counter-cues y extrapolación regional/cultural.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema IA; no equivalen a revisión estadística independiente, certificación humana ni validación de hablantes nativos.",
+    "sourcePolicy": "Solo ejemplos originales del proyecto en OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02; no se copió corpus, diccionario ni conversación de terceros."
+  },
+  "sourceDraft": {
+    "batchId": "OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02",
+    "sourcePath": "1/data/own-language-packs/drafts/own-original-pragmatics-acceptance-refusal-60-v0.1.0.jsonl"
+  },
+  "resources": [
+    {
+      "resourceId": "own-zh-pragmatics-acceptance-refusal-0.1.0",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "sha256": "b51cc655805c503ce9bff6db0e2ed718d53bb9a8b943fd75ba0b462eba325d77",
+      "byteLength": 899,
+      "entriesReviewed": 2,
+      "primaryReviewReference": "ai-primary:runtime30:pragmatics:zh:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:zh:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "exact-language-tag",
+          "UTF-16-span-reconstruction",
+          "expression-marker",
+          "commitment-or-condition-cue",
+          "interpretation-scope",
+          "counter-cue-separation"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "ambiguous-affirmation-negation",
+          "minimum-context-evidence",
+          "cue-overlap",
+          "condition-and-alternative-co-presence",
+          "locale-isolation",
+          "no-cultural-overclaim"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "entries": [
+    {
+      "entryId": "own-20261202-pragmatics-acceptance-commitment-zh-001",
+      "sampleKind": "acceptance-commitment",
+      "patternType": "speech-act",
+      "expression": "可以",
+      "contextCues": [
+        "我现在就打开档案室"
+      ],
+      "counterCues": [
+        "还不行"
+      ],
+      "minimumEvidenceHits": 1,
+      "sourceDraftEntryId": "own-20261202-pragmatics-acceptance-commitment-zh-001"
+    },
+    {
+      "entryId": "own-20261202-pragmatics-refusal-with-alternative-zh-001",
+      "sampleKind": "refusal-with-alternative",
+      "patternType": "speech-act",
+      "expression": "还不行",
+      "contextCues": [
+        "签字之前",
+        "签好后我可以把账册送到阅览桌。"
+      ],
+      "counterCues": [
+        "可以"
+      ],
+      "minimumEvidenceHits": 2,
+      "sourceDraftEntryId": "own-20261202-pragmatics-refusal-with-alternative-zh-001"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "The exact base locale zh only is covered; no regional or sibling tag inherits these patterns.",
+    "Coverage is exactly two authored speech-act patterns per base language, not comprehensive pragmatics, idiom coverage or cultural-pragmatics certification.",
+    "The runtime reports supported pattern evidence/candidates only and does not infer a speaker's private intention."
+  ]
+}
