@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
@@ -2800,6 +2800,72 @@ test("statistical full-profile selection rolls back only target or competing lan
  assert.equal(selected.evaluation.perLanguage.find(row=>row.languageBase==="no").expectedLanguageScoreGap,0.1);
  assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
  assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
+});
+
+test("statistical alpha calibration uses only the internal holdout and rejects any per-language regression",()=>{
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const profile={
+  smoothing:{method:"additive",alpha:0.1},
+  languages:tags.map(languageBase=>({languageBase}))
+ };
+ const baselineEvaluation={
+  scoringAlpha:0.1,
+  perLanguage:tags.map(languageBase=>({
+   languageBase,predictedTop1:languageBase,correctTop1:true,correctTop3:true,
+   top1ScoreMargin:0.2,expectedLanguageScore:-5,expectedLanguageScoreGap:0.2
+  }))
+ };
+ const evaluateAlpha=alpha=>({
+  scoringAlpha:alpha,
+  perLanguage:baselineEvaluation.perLanguage.map(row=>{
+   if(alpha===0.3)return {
+    ...row,top1ScoreMargin:row.top1ScoreMargin+0.01,
+    expectedLanguageScore:row.expectedLanguageScore+0.02,
+    expectedLanguageScoreGap:row.expectedLanguageScoreGap+0.015
+   };
+   if(alpha===1)return {
+    ...row,top1ScoreMargin:row.top1ScoreMargin-0.01,
+    expectedLanguageScore:row.expectedLanguageScore+0.1,
+    expectedLanguageScoreGap:row.expectedLanguageScoreGap-0.02
+   };
+   return {...row};
+  })
+ });
+ const selected=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+  profile,baselineEvaluation,candidateAlphas:[0.03,0.3,1],evaluateAlpha
+ });
+ assert.equal(selected.status,"alternative-alpha-selected-without-internal-regression");
+ assert.equal(selected.selectedAlpha,0.3);
+ assert.equal(selected.baselineAlpha,0.1);
+ assert.equal(selected.changed,true);
+ assert.equal(selected.languagesCompared,30);
+ assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
+ assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
+ assert.equal(selected.candidateResults.find(row=>row.alpha===1)?.eligible,false,
+  "a higher mean expected score must not override language-level margin/gap regressions");
+ assert.ok(selected.candidateResults.find(row=>row.alpha===1)?.regressionCount>0);
+ assert.equal(selected.evaluation.scoringAlpha,0.3);
+});
+
+test("statistical alpha calibration retains the stored value when no candidate improves without regressions",()=>{
+ const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+ const profile={smoothing:{method:"additive",alpha:0.1},languages:tags.map(languageBase=>({languageBase}))};
+ const baselineEvaluation={scoringAlpha:0.1,perLanguage:tags.map(languageBase=>({
+  languageBase,predictedTop1:languageBase,correctTop1:true,correctTop3:true,
+  top1ScoreMargin:0.2,expectedLanguageScore:-5,expectedLanguageScoreGap:0.2
+ }))};
+ const selected=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+  profile,baselineEvaluation,candidateAlphas:[0.01,0.3],
+  evaluateAlpha:alpha=>({
+   scoringAlpha:alpha,
+   perLanguage:baselineEvaluation.perLanguage.map(row=>alpha===0.3
+    ?{...row,top1ScoreMargin:row.top1ScoreMargin-0.01}
+    :{...row})
+  })
+ });
+ assert.equal(selected.changed,false);
+ assert.equal(selected.selectedAlpha,0.1);
+ assert.equal(selected.status,"baseline-alpha-retained");
 });
 
 test("within-work statistical holdout reports expected-language score minus the strongest alternative",()=>{

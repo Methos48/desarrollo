@@ -87,6 +87,7 @@ const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
 // Six guarded epochs let the same-source selector test further convergence; independent per-language acceptance remains mandatory.
 const DEFAULT_NEURAL_EPOCHS=6;
 export const RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION=0.5;
+export const RUNTIME30_STATISTICAL_ALPHA_CANDIDATES=Object.freeze([0.01,0.03,0.1,0.3,1]);
 export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
 // RUNTIME30-FULL-RETRAIN-120K: run a complete-parameter rebuild for the controlled
 // learning-rate experiment. Adapter-only replay freezes shared tensors and cannot
@@ -795,7 +796,11 @@ export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,s
 }
 
 /** Score the interleaved training-only holdout blocks without touching whole-work release holdouts. */
-export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples){
+export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples,options={}){
+ const scoringAlpha=options?.alpha??profile?.smoothing?.alpha;
+ if(!Number.isFinite(scoringAlpha)||scoringAlpha<=0||scoringAlpha>10)
+  fail("Within-work statistical holdout requires a finite additive smoothing alpha in (0,10].","RUNTIME_HOLDOUT_ALPHA_INVALID");
+
  if(!(holdoutSamples instanceof Map))fail("Within-work statistical evaluation requires a holdout Map.","RUNTIME_HOLDOUT_SAMPLE_INVALID");
  const perLanguage=[],confusionCounts=new Map();
  let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
@@ -808,7 +813,7 @@ export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSam
   let totalHoldoutWeight=0;
   for(const entry of heldOutEntries){
    const weight=countUnicodeCodePoints(entry.text);
-   const segmentScores=scoreTextWithCharacterNgramProfiles(profile,entry.text)
+   const segmentScores=scoreTextWithCharacterNgramProfiles(profile,entry.text,{alpha:scoringAlpha})
     .filter(candidate=>Number.isFinite(candidate.score));
    if(segmentScores.length!==EXPECTED_LANGUAGES.length)fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
    for(const candidate of segmentScores){
@@ -847,6 +852,7 @@ export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSam
  return Object.freeze({
   status:holdoutRecordsScored===EXPECTED_LANGUAGES.length?"complete":"partial",
   method:"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation",
+  scoringAlpha,
   scope:"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold",
   scoreInterpretation:"expected-language log-likelihood gap is expected profile score minus the strongest alternative; positive means the expected profile is preferred",
   recordsEvaluated:holdoutRecordsScored,
@@ -863,6 +869,146 @@ export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSam
   languageAssignmentCount:0,
   rawTextStored:false,
   rawTextPrinted:false
+ });
+}
+
+/**
+ * Calibrate only the statistical scorer's additive smoothing on the internal,
+ * same-source interleaved holdout. The independent whole-work holdout is never
+ * passed to this selector and remains a release-only evaluation.
+ *
+ * An alternative alpha is eligible only when none of the 30 language rows
+ * regresses on classification, top-1 margin, expected-language score or gap.
+ */
+export function selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+ profile,
+ baselineEvaluation,
+ candidateAlphas=RUNTIME30_STATISTICAL_ALPHA_CANDIDATES,
+ evaluateAlpha,
+ tolerance=1e-10,
+}={}){
+ const invalid=(message)=>fail(message,"STATISTICAL_ALPHA_SELECTION_INVALID");
+ const currentAlpha=profile?.smoothing?.alpha;
+ if(!profile||profile.smoothing?.method!=="additive"||
+    !Number.isFinite(currentAlpha)||currentAlpha<=0||currentAlpha>10||
+    !Array.isArray(profile.languages)||profile.languages.length!==EXPECTED_LANGUAGES.length||
+    typeof evaluateAlpha!=="function"||
+    !Array.isArray(candidateAlphas)||candidateAlphas.length===0||candidateAlphas.length>12||
+    candidateAlphas.some(alpha=>!Number.isFinite(alpha)||alpha<=0||alpha>10)||
+    new Set(candidateAlphas).size!==candidateAlphas.length||
+    !Number.isFinite(tolerance)||tolerance<0||tolerance>1e-3){
+  invalid("Statistical alpha calibration requires a valid 30-language profile, unique bounded candidates and an internal evaluator.");
+ }
+ const profileTags=profile.languages.map(language=>language?.languageBase);
+ if(new Set(profileTags).size!==EXPECTED_LANGUAGES.length||
+    EXPECTED_LANGUAGES.some(tag=>!profileTags.includes(tag))){
+  invalid("Statistical alpha calibration requires every canonical base language exactly once.");
+ }
+ const readRows=(evaluation,label)=>{
+  const rows=evaluation?.perLanguage;
+  if(!Array.isArray(rows)||rows.length!==EXPECTED_LANGUAGES.length){
+   invalid(label+" must contain exactly 30 internal holdout language rows.");
+  }
+  const map=new Map();
+  for(const row of rows){
+   if(!row||!EXPECTED_LANGUAGES.includes(row.languageBase)||map.has(row.languageBase)||
+      typeof row.correctTop1!=="boolean"||typeof row.correctTop3!=="boolean"||
+      !Number.isFinite(row.top1ScoreMargin)||!Number.isFinite(row.expectedLanguageScore)||
+      !Number.isFinite(row.expectedLanguageScoreGap)){
+    invalid(label+" contains missing, duplicate or non-finite per-language metrics.");
+   }
+   map.set(row.languageBase,row);
+  }
+  return map;
+ };
+ const baselineRows=readRows(baselineEvaluation,"Baseline-alpha internal holdout");
+ if(baselineEvaluation.scoringAlpha!==undefined&&baselineEvaluation.scoringAlpha!==currentAlpha){
+  invalid("Baseline-alpha evaluation does not use the profile's stored smoothing alpha.");
+ }
+ const metrics=["correctTop1","correctTop3","top1ScoreMargin","expectedLanguageScore","expectedLanguageScoreGap"];
+ const mean=(rows,key)=>rows.reduce((sum,row)=>sum+Number(row[key]),0)/rows.length;
+ const baselineArray=EXPECTED_LANGUAGES.map(tag=>baselineRows.get(tag));
+ const baselineSummary={
+  meanTop1ScoreMargin:mean(baselineArray,"top1ScoreMargin"),
+  meanExpectedLanguageScore:mean(baselineArray,"expectedLanguageScore"),
+  meanExpectedLanguageScoreGap:mean(baselineArray,"expectedLanguageScoreGap"),
+  top1Accuracy:mean(baselineArray.map(row=>({...row,correctTop1:Number(row.correctTop1)})),"correctTop1"),
+  top3Recall:mean(baselineArray.map(row=>({...row,correctTop3:Number(row.correctTop3)})),"correctTop3"),
+ };
+ const candidates=[...new Set([currentAlpha,...candidateAlphas])].sort((a,b)=>a-b);
+ const evaluations=[];
+ for(const alpha of candidates){
+  const evaluation=alpha===currentAlpha?baselineEvaluation:evaluateAlpha(alpha);
+  const candidateRows=readRows(evaluation,"Candidate-alpha internal holdout");
+  if(evaluation.scoringAlpha!==undefined&&evaluation.scoringAlpha!==alpha){
+   invalid("Candidate-alpha evaluator returned a mismatched smoothing alpha.");
+  }
+  const regressions=[];
+  let improvedMetrics=0;
+  for(const languageTag of EXPECTED_LANGUAGES){
+   const before=baselineRows.get(languageTag);
+   const after=candidateRows.get(languageTag);
+   for(const metric of metrics){
+    const beforeValue=before[metric],afterValue=after[metric];
+    if(metric==="correctTop1"||metric==="correctTop3"){
+     if(beforeValue===true&&afterValue===false){
+      regressions.push({languageTag,metric,before:beforeValue,after:afterValue});
+     }else if(beforeValue===false&&afterValue===true)improvedMetrics++;
+    }else{
+     const delta=afterValue-beforeValue;
+     if(delta < -tolerance)regressions.push({languageTag,metric,before:beforeValue,after:afterValue,delta});
+     else if(delta > tolerance)improvedMetrics++;
+    }
+   }
+  }
+  const rows=EXPECTED_LANGUAGES.map(tag=>candidateRows.get(tag));
+  const summary={
+   meanTop1ScoreMargin:mean(rows,"top1ScoreMargin"),
+   meanExpectedLanguageScore:mean(rows,"expectedLanguageScore"),
+   meanExpectedLanguageScoreGap:mean(rows,"expectedLanguageScoreGap"),
+   top1Accuracy:mean(rows.map(row=>({...row,correctTop1:Number(row.correctTop1)})),"correctTop1"),
+   top3Recall:mean(rows.map(row=>({...row,correctTop3:Number(row.correctTop3)})),"correctTop3"),
+  };
+  const primaryImprovement=
+   summary.meanTop1ScoreMargin>baselineSummary.meanTop1ScoreMargin+tolerance||
+   summary.meanExpectedLanguageScoreGap>baselineSummary.meanExpectedLanguageScoreGap+tolerance;
+  evaluations.push({
+   alpha,
+   evaluation,
+   summary,
+   regressionCount:regressions.length,
+   regressions,
+   improvedMetrics,
+   eligible:alpha===currentAlpha||(regressions.length===0&&improvedMetrics>0&&primaryImprovement),
+  });
+ }
+ const eligible=evaluations.filter(item=>item.alpha!==currentAlpha&&item.eligible);
+ eligible.sort((left,right)=>
+  right.summary.meanTop1ScoreMargin-left.summary.meanTop1ScoreMargin||
+  right.summary.meanExpectedLanguageScoreGap-left.summary.meanExpectedLanguageScoreGap||
+  right.summary.meanExpectedLanguageScore-left.summary.meanExpectedLanguageScore||
+  left.alpha-right.alpha
+ );
+ const selected=eligible[0]??evaluations.find(item=>item.alpha===currentAlpha);
+ const changed=selected.alpha!==currentAlpha;
+ return Object.freeze({
+  status:changed?"alternative-alpha-selected-without-internal-regression":"baseline-alpha-retained",
+  selectionScope:"same-source-interleaved-internal-holdout-only",
+  independentWholeWorkHoldoutUsedForSelection:false,
+  languagesCompared:EXPECTED_LANGUAGES.length,
+  baselineAlpha:currentAlpha,
+  selectedAlpha:selected.alpha,
+  changed,
+  baselineSummary:Object.freeze(baselineSummary),
+  selectedSummary:Object.freeze(selected.summary),
+  candidateResults:Object.freeze(evaluations.map(item=>Object.freeze({
+   alpha:item.alpha,
+   eligible:item.eligible,
+   regressionCount:item.regressionCount,
+   improvedMetrics:item.improvedMetrics,
+   summary:Object.freeze(item.summary),
+  }))),
+  evaluation:selected.evaluation,
  });
 }
 
@@ -3185,6 +3331,7 @@ const neuralTrainingExamplesByLanguage=new Map();
  // Internal interleaved training-only blocks may select profile adapters. The
  // whole-work independent holdout remains untouched and is never used for selection.
  let statisticalInternalHoldoutSelection=null;
+ let statisticalScoringAlphaSelection=null;
  if(baselineStatisticalProfile){
   const internalBaseline=evaluateRuntime30StatisticalWithinWorkHoldout(baselineStatisticalProfile,holdoutSamples);
   statisticalInternalHoldoutSelection=selectRuntime30StatisticalProfileUsingInternalHoldout({
@@ -3225,6 +3372,43 @@ const neuralTrainingExamplesByLanguage=new Map();
    finalStatisticalParameterDelta:statisticalParameterDelta
   }));
  }
+ statisticalScoringAlphaSelection=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+  profile,
+  baselineEvaluation:withinWorkHoldoutEvaluation,
+  evaluateAlpha:alpha=>evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples,{alpha}),
+ });
+ if(statisticalScoringAlphaSelection.changed){
+  profile={
+   ...profile,
+   smoothing:{...profile.smoothing,alpha:statisticalScoringAlphaSelection.selectedAlpha},
+   manifestSha256:sha256(
+    "runtime30-statistical-scoring-alpha-calibration-v1\\u0000"+
+    String(profile.manifestSha256)+"\\u0000"+
+    String(statisticalScoringAlphaSelection.selectedAlpha)
+   ),
+  };
+  withinWorkHoldoutEvaluation=statisticalScoringAlphaSelection.evaluation;
+  profileJson=JSON.stringify(profile,null,2)+"\\n";
+  profileSha256=sha256(profileJson);
+  profileBytes=Buffer.byteLength(profileJson,"utf8");
+  checkpointBundle.statisticalProfile=profile;
+  checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\\n";
+  checkpointBundleSha256=sha256(checkpointBundleJson);
+  checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-scoring-alpha-calibration-completed",
+  status:statisticalScoringAlphaSelection.status,
+  selectionScope:statisticalScoringAlphaSelection.selectionScope,
+  independentWholeWorkHoldoutUsedForSelection:false,
+  baselineAlpha:statisticalScoringAlphaSelection.baselineAlpha,
+  selectedAlpha:statisticalScoringAlphaSelection.selectedAlpha,
+  changed:statisticalScoringAlphaSelection.changed,
+  languagesCompared:statisticalScoringAlphaSelection.languagesCompared,
+  baselineSummary:statisticalScoringAlphaSelection.baselineSummary,
+  selectedSummary:statisticalScoringAlphaSelection.selectedSummary,
+  candidateResults:statisticalScoringAlphaSelection.candidateResults,
+ }));
  holdoutSamples.clear();
  dependencies.onProgress?.(Object.freeze({
   event:"runtime30-parameter-delta-measured",
@@ -3238,7 +3422,8 @@ const neuralTrainingExamplesByLanguage=new Map();
   trainingRecords:profile.totalRecords,
   profileSha256,
   profileBytes,
-  internalHoldoutRollbackCount:statisticalInternalHoldoutSelection?.rolledBackLanguageTags.length??0
+  internalHoldoutRollbackCount:statisticalInternalHoldoutSelection?.rolledBackLanguageTags.length??0,
+  scoringAlpha:profile.smoothing.alpha
  }));
  const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
  const specialistIndependentSourceDiagnostics=[];
@@ -3838,6 +4023,18 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralEpochSelectionSummary,
   specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics,
+  statisticalScoringAlphaSelection:statisticalScoringAlphaSelection?Object.freeze({
+   status:statisticalScoringAlphaSelection.status,
+   selectionScope:statisticalScoringAlphaSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   baselineAlpha:statisticalScoringAlphaSelection.baselineAlpha,
+   selectedAlpha:statisticalScoringAlphaSelection.selectedAlpha,
+   changed:statisticalScoringAlphaSelection.changed,
+   languagesCompared:statisticalScoringAlphaSelection.languagesCompared,
+   baselineSummary:statisticalScoringAlphaSelection.baselineSummary,
+   selectedSummary:statisticalScoringAlphaSelection.selectedSummary,
+   candidateResults:statisticalScoringAlphaSelection.candidateResults
+  }):null,
   statisticalInternalHoldoutSelection:statisticalInternalHoldoutSelection?Object.freeze({
    status:statisticalInternalHoldoutSelection.status,
    selectionScope:statisticalInternalHoldoutSelection.selectionScope,
@@ -4080,6 +4277,7 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],
   specialistIndependentSourceDiagnosticsSummary:report.specialistIndependentSourceDiagnosticsSummary,
   specialistIndependentSourceDiagnostics:report.specialistIndependentSourceDiagnostics,
+  statisticalScoringAlphaSelection:report.statisticalScoringAlphaSelection,
   statisticalInternalHoldoutSelection:report.statisticalInternalHoldoutSelection,
   specialistInternalHoldoutSelection:report.specialistInternalHoldoutSelection,
   specialistTrainingDocumentsUsedThisCycle:report.specialistTrainingDocumentsUsedThisCycle,
