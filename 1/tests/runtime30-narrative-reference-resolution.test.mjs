@@ -174,6 +174,70 @@ test("does not treat an ambiguous antecedent analysis as confirmed agreement evi
   assert.match(candidate.explanation, /possible antecedent has ambiguous/i);
 });
 
+test("retains an intra-event nominal mention as a provisional pronoun antecedent", () => {
+  const text = "Mara saw her.";
+  const state = analyze(text, [
+    event(text, "mara-see-her", "saw", [
+      argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem"),
+      argument(text, "her", "her-pronoun", "patient", "PRON", "Fem"),
+    ]),
+  ]);
+  const resolution = resolveRuntime30NarrativeReferences(state);
+  assert.equal(resolution.referenceCount, 1);
+  assert.equal(resolution.uniquelyCandidateCount, 1);
+  const candidate = resolution.candidates[0];
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.direction, "anaphoric");
+  assert.equal(candidate.antecedents.length, 1);
+  assert.equal(candidate.antecedents[0].mention.text, "Mara");
+  assert.equal(candidate.antecedents[0].scope, "same-event");
+  assert.ok(candidate.evidence.some(item => item.evidenceId === "mara-name"));
+  assert.ok(candidate.evidence.some(item => item.evidenceId === "her-pronoun"));
+  assert.match(candidate.explanation, /candidate, not a confirmed identity/i);
+});
+
+test("keeps intra-event references ambiguous when several nominal roles are compatible", () => {
+  const text = "Mara told Maria about her.";
+  const state = analyze(text, [
+    event(text, "tell", "told", [
+      argument(text, "Mara", "mara-agent", "agent", "PROPN", "Fem"),
+      argument(text, "Maria", "maria-recipient", "recipient", "PROPN", "Fem"),
+      argument(text, "her", "her-patient", "patient", "PRON", "Fem"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.equal(candidate.direction, "anaphoric");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara", "Maria"]);
+  assert.ok(candidate.antecedents.every(item => item.scope === "same-event"));
+});
+
+test("does not connect overlapping argument evidence spans within one event", () => {
+  const text = "her";
+  const shared = sourceEvidence(text, "her", "overlap");
+  const state = buildRuntime30NarrativeState({
+    storyId: "reference-story",
+    languageTag: "en",
+    text,
+    characters: [],
+    events: [{
+      id: "overlapping-event",
+      predicate: "reference",
+      participants: [],
+      arguments: [
+        {role:"agent",text:"her",upos:"NOUN",morphologyStatus:"not-supplied",evidence:[shared]},
+        {role:"patient",text:"her",upos:"PRON",morphologyStatus:"not-supplied",evidence:[shared]},
+      ],
+      status: "candidate",
+      evidence: [shared],
+    }],
+    relations: [],
+  });
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "unresolved");
+  assert.equal(candidate.antecedents.length, 0);
+});
+
 test("does not use adjunct roles as identity antecedents", () => {
   const text = "Mara entered. In the hall. She spoke.";
   const state = analyze(text, [

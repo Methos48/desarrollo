@@ -26,6 +26,8 @@ export interface Runtime30NarrativeReferenceMention {
 
 export interface Runtime30NarrativeReferenceAntecedent {
   readonly mention: Runtime30NarrativeReferenceMention;
+  /** Whether the source-grounded mention occurs in the same event or another event. */
+  readonly scope: "same-event" | "cross-event";
   readonly sharedFeatures: readonly {
     readonly feature: string;
     readonly values: readonly string[];
@@ -168,15 +170,15 @@ function resolveOne(
   target: MentionWithArgument,
   mentions: readonly MentionWithArgument[],
 ): Runtime30NarrativeReferenceCandidate {
+  // Use disjoint source spans rather than event IDs alone: semantic roles from
+  // one clause can establish a provisional intra-event pronoun candidate.
   const prior = mentions.filter(item =>
-    item.mention.eventId !== target.mention.eventId &&
     ANTECEDENT_UPOS.has(item.mention.upos) &&
-    item.mention.startUtf16 < target.mention.startUtf16
+    item.mention.endUtf16 <= target.mention.startUtf16
   );
   const later = mentions.filter(item =>
-    item.mention.eventId !== target.mention.eventId &&
     ANTECEDENT_UPOS.has(item.mention.upos) &&
-    item.mention.startUtf16 > target.mention.startUtf16
+    item.mention.startUtf16 >= target.mention.endUtf16
   );
   const toAntecedents = (pool: readonly MentionWithArgument[]) => {
     let uncertainMorphology = false;
@@ -186,6 +188,9 @@ function resolveOne(
       if (morphologyIsUncertain(item.argument)) uncertainMorphology = true;
       return [{
         mention: item.mention,
+        scope: item.mention.eventId === target.mention.eventId
+          ? "same-event" as const
+          : "cross-event" as const,
         sharedFeatures: match.shared,
         evidence: item.evidence
       }];
@@ -246,8 +251,9 @@ function resolveOne(
 }
 
 /**
- * Resolves only explicit PRON arguments against source-grounded nominal
- * participant mentions. Unique results remain provisional identity candidates.
+ * Resolves explicit PRON arguments against source-grounded nominal participant
+ * mentions in this or another event. Same-event links remain provisional:
+ * semantic roles and local order do not establish coreference by themselves.
  */
 export function resolveRuntime30NarrativeReferences(
   state: NarrativeStoryState,
