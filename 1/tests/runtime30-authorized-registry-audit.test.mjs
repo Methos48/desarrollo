@@ -313,7 +313,7 @@ test("the fifty-three authorized Project Gutenberg works remain individually pin
     "project-gutenberg-pl-jeden-miesiac-28014",
     "project-gutenberg-pl-moja-beatrice-27871",
     "project-gutenberg-pl-pobudka-27928",
-    "project-gutenberg-pl-threny-34708",
+    "project-gutenberg-pl-threny-27208",
     "project-gutenberg-pl-wieslaw-27835"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
@@ -379,7 +379,7 @@ test("the seven new Russian and Polish Project Gutenberg works are individually 
   ["project-gutenberg-pl-jeden-miesiac-28014","pl","Polish","Jeden miesiąc życia: utwory prozą","Ludwik Bruner",1913,28014,"1984-01-01","2009-02-07","2021-01-04"],
   ["project-gutenberg-pl-moja-beatrice-27871","pl","Polish","Moja Beatrice","Zygmunt Krasiński",1859,27871,"1930-01-01","2009-01-22","2021-01-04"],
   ["project-gutenberg-pl-pobudka-27928","pl","Polish","Pobudka: zbiorek poezji","Adam Asnyk",1897,27928,"1968-01-01","2009-01-29","2021-01-25"],
-  ["project-gutenberg-pl-threny-34708","pl","Polish","Threny","Jan Kochanowski",1584,34708,"1655-01-01","2008-11-09","2021-01-04"],
+  ["project-gutenberg-pl-threny-27208","pl","Polish","Threny","Jan Kochanowski",1584,27208,"1655-01-01","2008-11-09","2021-01-04"],
   ["project-gutenberg-pl-wieslaw-27835","pl","Polish","Wiesław","Kazimierz Brodziński",1835,27835,"1906-01-01","2009-01-19","2021-01-04"]
  ];
  const byId=new Map(registry.sources.map(source=>[source.sourceId,source]));

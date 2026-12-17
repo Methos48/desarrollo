@@ -3006,7 +3006,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(arabic.expectedPageCount,728);
  assert.deepEqual(arabic.pdfPageRange,{from:31,to:191});
  assert.equal(arabic.ocrLanguage,"ara");
- assert.equal(registry.sources.filter(source=>source.languageBase==="th").length,5);
+ assert.equal(registry.sources.filter(source=>source.languageBase==="th").length,80);
  const thai=registry.sources.find(source=>source.sourceId==="commons-th-private-international-law-1936");
  assert.ok(thai);
  assert.equal(assertApprovedTestValidationSource(thai),true);
