@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { extractRuntime30NarrativeCandidates } from "../dist/index.js";
+
+const source = "Mara opened the gate";
+const response = () => ({
+  engine:"linguistic-specialist",
+  engineVersion:"language-document-runtime@0.6.41",
+  diagnostics:[],
+  evidence:[{
+    evidenceId:"specialist:semantic-relations:1:sentence-0",
+    engine:"linguistic-specialist",
+    engineVersion:"language-document-runtime@0.6.41",
+    languageTag:"en",
+    layer:"semantic-relations",
+    status:"candidate",
+    payload:{status:"complete",candidates:[{
+      entryId:"en:open:transitive",frameId:"OPEN_TRANSITIVE",
+      frameLabel:"someone causes an object to become accessible",
+      predicateLemma:"open",
+      provenance:{resourceId:"semantic-relations-en",resourceSha256:"a".repeat(64),
+        sourceReference:"project-authored:en",reviewEvidenceReference:"review:en",
+        reviewerReferences:["reviewer-a","reviewer-b"],reviewMode:"human-double",reviewedAt:"2026-12-04T12:00:00.000Z"},
+      relations:[
+        {semanticRole:"agent",supported:true,status:"syntax-supported",
+         predicate:{text:"opened",lemma:"open",upos:"VERB",startUtf16:5,endUtf16:11},
+         argument:{text:"Mara",lemma:"Mara",upos:"PROPN",startUtf16:0,endUtf16:4,morphologyStatus:"not-supplied"}},
+        {semanticRole:"patient",supported:true,status:"syntax-supported",
+         predicate:{text:"opened",lemma:"open",upos:"VERB",startUtf16:5,endUtf16:11},
+         argument:{text:"gate",lemma:"gate",upos:"NOUN",startUtf16:16,endUtf16:20,morphologyStatus:"not-supplied"}}
+      ]
+    }]},
+    scoreMeaning:"reviewed dependency mapping",sourceKind:"project-owned",
+    provenance:["runtime:language-document-runtime@0.6.41"]
+  }]
+});
+
+test("projects reviewed semantic predicate and argument spans into a provisional event candidate",()=>{
+  const result=extractRuntime30NarrativeCandidates(source,"en",[response()]);
+  assert.equal(result.candidates.length,1);
+  const event=result.candidates[0];
+  assert.equal(event.status,"candidate");
+  assert.equal(event.predicate,"opened");
+  assert.equal(event.predicateQuote,source.slice(event.predicateStartUtf16,event.predicateEndUtf16));
+  assert.deepEqual(event.arguments.map(item=>[item.role,item.quote]),[["agent","Mara"],["patient","gate"]]);
+  assert.ok(event.provenance.includes("semantic-relations-en"));
+  assert.equal(event.limitation,"single-clause-candidate-no-cross-sentence-resolution");
+});
+test("never upgrades engine candidates to supported narrative facts",()=>{
+  assert.equal(extractRuntime30NarrativeCandidates(source,"en",[response()]).candidates[0].status,"candidate");
+});
+test("rejects predicate offsets that do not reproduce source text",()=>{
+  const bad=response(); bad.evidence[0].payload.candidates[0].relations[0].predicate.startUtf16=4;
+  const result=extractRuntime30NarrativeCandidates(source,"en",[bad]);
+  assert.equal(result.candidates.length,0);
+  assert.ok(result.abstentions.some(item=>item.startsWith("no-source-grounded-supported-role-frame:")));
+});
+test("does not mix semantic-frame evidence across language tags",()=>{
+  const bad=response(); bad.evidence[0].languageTag="es";
+  const result=extractRuntime30NarrativeCandidates(source,"en",[bad]);
+  assert.equal(result.candidates.length,0);
+  assert.ok(result.abstentions.some(item=>item.startsWith("language-tag-mismatch:")));
+});
+test("ignores other engines and non-semantic layers",()=>{
+  const bad=response(); bad.evidence[0].layer="syntax";
+  const result=extractRuntime30NarrativeCandidates(source,"en",[bad]);
+  assert.equal(result.candidates.length,0);
+  assert.deepEqual(result.abstentions,[]);
+});
