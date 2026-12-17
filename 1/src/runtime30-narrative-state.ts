@@ -174,11 +174,11 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   for (const event of input.events) {
     if (!validId(event.id) || typeof event.predicate !== "string" || !event.predicate.trim() ||
         !Array.isArray(event.participants) || event.participants.some((id: string) => !characterIds.has(id)) ||
-        (event.arguments !== undefined && (!Array.isArray(event.arguments) || event.arguments.some(argument =>
+        (event.arguments !== undefined && (!Array.isArray(event.arguments) || event.arguments.some((argument: NarrativeEventArgument) =>
           !argument || typeof argument.role !== "string" || !argument.role.trim() ||
           typeof argument.text !== "string" || !argument.text.trim() ||
           !allEvidenceValid(argument.evidence, input.text) ||
-          argument.evidence.some(item => item.quote !== argument.text)))) ||
+          argument.evidence.some((item: NarrativeEvidenceSpan) => item.quote !== argument.text)))) ||
         !["supported", "candidate", "disputed", "unknown"].includes(event.status) ||
         (event.timeIndex !== undefined && !Number.isSafeInteger(event.timeIndex)) ||
         !allEvidenceValid(event.evidence, input.text)) {
@@ -286,7 +286,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     events: Object.freeze(input.events.map(item => Object.freeze({
       ...item,
       participants: Object.freeze([...item.participants]),
-      ...(item.arguments === undefined ? {} : {arguments:Object.freeze(item.arguments.map(argument => Object.freeze({
+      ...(item.arguments === undefined ? {} : {arguments:Object.freeze(item.arguments.map((argument: NarrativeEventArgument) => Object.freeze({
         ...argument, evidence:freezeEvidence(argument.evidence)
       })))}),
       evidence: freezeEvidence(item.evidence)
