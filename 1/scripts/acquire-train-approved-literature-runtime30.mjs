@@ -2489,33 +2489,42 @@ async function acquireIndonesian(source,deps){
  */
 export function verifyRuntime30HindiRightsEvidence(source,rightsText,authorText,lawText){
  assertApprovedTestValidationSource(source);
- if(source?.sourceType!=="commons-hindi-public-domain-scan"||source?.rightsJurisdiction!=="India"||
+ if(source?.sourceType!=="commons-hindi-public-domain-scan"||
+    !["India","India and Brazil"].includes(source?.rightsJurisdiction)||
     typeof rightsText!=="string"||typeof authorText!=="string"||typeof lawText!=="string"){
-  fail("Hindi rights verification requires the exact Commons scan and its three pinned proof texts.","SOURCE_LICENSE_UNVERIFIED");
+  fail("Hindi rights verification requires one exact owner-approved scan and its pinned title/author/statute evidence.","SOURCE_LICENSE_UNVERIFIED");
  }
  const rights=htmlText(rightsText),author=htmlText(authorText),law=htmlText(lawText);
- const identity=rights.includes(source.author)&&rights.includes("Hindi Sahitya Ka Itihas")&&
-  rights.includes(String(source.publicationYear))&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
-  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase());
- const markedPublicDomain=/public domain/iu.test(rights)&&/India/iu.test(rights);
- const authorYearText=author.replace(/[०-९]/gu,digit=>String("०१२३४५६७८९".indexOf(digit)));
- const authorIdentity=author.includes(source.authorNative)&&
-  new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(author)&&
-  author.includes("साहित्य")&&author.includes("इतिहास")&&authorYearText.includes(String(source.publicationYear));
+ const shukla=source.sourceId==="commons-hi-hindi-sahitya-ka-itihas-1929";
+ const titleIdentity=shukla?rights.includes("Hindi Sahitya Ka Itihas"):rights.includes(source.title);
+ const pageCountIdentity=new RegExp(String(source.expectedPageCount)+"\\s+pages","iu").test(rights);
+ const fileIdentity=rights.includes(source.author)&&titleIdentity&&
+  rights.includes(String(source.publicationYear))&&
+  rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&pageCountIdentity;
+ const markedPublicDomain=/public domain/iu.test(rights)&&
+  (/India/iu.test(rights)||/country of origin|source country/iu.test(rights));
+ const authorYearRange=new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(author);
+ const authorIdentity=author.includes(source.authorNative)&&authorYearRange&&
+  (shukla?(author.includes("साहित्य")&&author.includes("इतिहास")):authorIdentityMatches(author,source.author));
  const lawMatches=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&/beginning of the calendar year next following the year in which the author dies/iu.test(law);
  const termStart=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+61:NaN;
- const expectedPublicDomainFrom=Number.isSafeInteger(termStart)?termStart+"-01-01":null;
- if(!identity||!markedPublicDomain||!authorIdentity||!lawMatches||
-    source.publicationYear>source.authorDeathYear||expectedPublicDomainFrom!==source.publicDomainFrom||
-    !rights.includes("808 pages")){
-  fail("Hindi scan does not prove its exact title, author, 1929 edition, SHA-1, 808-page source, Indian public-domain status and Section 22 term.","SOURCE_LICENSE_UNVERIFIED");
+ const expectedIndiaPublicDomainFrom=Number.isSafeInteger(termStart)?termStart+"-01-01":null;
+ const recordedIndiaPublicDomainFrom=source.publicDomainFromIndia??source.publicDomainFrom;
+ const now=new Date().getUTCFullYear();
+ if(!fileIdentity||!markedPublicDomain||!authorIdentity||!lawMatches||
+    source.publicationYear>source.authorDeathYear||
+    expectedIndiaPublicDomainFrom!==recordedIndiaPublicDomainFrom||
+    termStart>now){
+  fail("Hindi scan does not prove its exact title, author, edition, SHA-1, page count, Indian public-domain status and Section 22 term.","SOURCE_LICENSE_UNVERIFIED");
  }
  return Object.freeze({jurisdiction:"India",rightsBasis:"india-copyright-act-1957-section-22-life-plus-60",
-  authorDeathYear:source.authorDeathYear,publicDomainFrom:expectedPublicDomainFrom,
-  firstPublicationYear:source.publicationYear,verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes});
+  authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,
+  publicDomainFrom:expectedIndiaPublicDomainFrom,sharedPublicDomainFrom:source.publicDomainFrom,
+  firstPublicationYear:source.publicationYear,verifiedSha1:source.expectedFileSha1,
+  verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
 }
-/** Verify Commons Public Domain Mark evidence and the author's Indian Section 22 term. */
 export function verifyRuntime30UrduRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);
  if(source?.sourceType!=="commons-urdu-public-domain-scan"||source?.languageBase!=="ur"||
@@ -2578,12 +2587,23 @@ async function acquireHindi(source,deps){
   try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}
   catch{/* observers do not change acceptance */}
  };
- const [rightsPage,authorPage,lawPage]=await Promise.all([
+ const [rightsPage,authorPage,lawPage,brazilianLawPage]=await Promise.all([
   getText(source.rightsProofUrl,"Hindi Commons public-domain proof",2_000_000,deps),
   getText(source.authorProofUrl,"Hindi author identity proof",1_500_000,deps),
-  getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps)
+  getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps),
+  source.additionalRightsEvidence?getCachedBrazilianRightsProof(source,deps):Promise.resolve(null)
  ]);
  const rights=verifyRuntime30HindiRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ const brazilianRights=brazilianLawPage
+  ?validateRuntime30BrazilianGutenbergRights(source,brazilianLawPage.text)
+  :null;
+ if(source.additionalRightsEvidence&&!brazilianRights){
+  fail("Hindi scan requires verified Brazilian Article 41 proof for its shared public-domain claim.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ if(brazilianRights){
+  reportProgress({event:"hindi-brazil-territorial-rights-verified",article:41,
+   publicDomainFrom:brazilianRights.publicDomainFrom,proofProvider:brazilianLawPage.proofProvider??"unknown"});
+ }
  reportProgress({event:"hindi-scan-download-started",maximumBytes:source.maxBytes});
  const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
  reportProgress({event:"hindi-scan-download-completed",downloadedBytes:pdf.length});
@@ -2598,7 +2618,7 @@ async function acquireHindi(source,deps){
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to){
-    fail("Hindi scan page count differs from its pinned 808-page PDF or OCR range.","SOURCE_SCAN_INCOMPLETE");
+    fail("Hindi scan page count differs from its pinned PDF or OCR range.","SOURCE_SCAN_INCOMPLETE");
    }
    reportProgress({event:"hindi-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
    reportProgress({event:"hindi-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
@@ -2627,9 +2647,15 @@ async function acquireHindi(source,deps){
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
    return {
     text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
-    license:"Public domain in India",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    license:brazilianRights?source.workLicense:"Public domain in India",
+    sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
+    ...(brazilianLawPage?{
+     brazilianLawProofUrl:brazilianLawPage.sourceUrl,
+     brazilianLawProofSha256:hash(brazilianLawPage.bytes),
+     brazilianLawProofProvider:brazilianLawPage.proofProvider??"unknown"
+    }:{}),
     acquiredAtUtc:new Date().toISOString(),
     ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,
      pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,renderedPages:images.length,

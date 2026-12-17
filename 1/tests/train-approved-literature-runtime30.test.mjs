@@ -202,6 +202,25 @@ test("selects one deterministic independent holdout work per base language and p
  assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
  assert.equal(missingTurkish?.holdoutSourceId,null);
 });
+test("Godan becomes an independent whole-work Hindi holdout when prior Hindi sources were trained",()=>{
+ const godanId="commons-hi-godan-1936";
+ const previouslyTrainedHindi=new Set(registry.sources
+  .filter(source=>source.languageBase==="hi"&&source.sourceId!==godanId)
+  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
+ const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previouslyTrainedHindi);
+ const hindi=selection.perLanguage.find(item=>item.languageBase==="hi");
+ assert.ok(hindi);
+ assert.equal(hindi.availableSourceCount,6);
+ assert.equal(hindi.wholeWorkSourceCount,5);
+ assert.equal(hindi.auxiliaryDomainSourceCount,1);
+ assert.equal(hindi.unsupportedSourceTypeCount,0);
+ assert.equal(hindi.holdoutSourceId,godanId);
+ assert.equal(hindi.holdoutSourceType,"commons-hindi-public-domain-scan");
+ assert.equal(hindi.holdoutKind,"whole-work");
+ assert.equal(hindi.baselineIndependentHoldoutAvailable,true);
+ assert.equal(hindi.holdoutSourcePreviouslyTrained,false);
+});
+
 test("selects the Korean KCC full novel as a whole-work holdout when it is the only new Korean work",()=>{
  const koreanWorkId="kcc-ko-un-su-joeun-nal-1924";
  const previouslyTrainedKoreanSources=new Set(registry.sources
@@ -412,7 +431,8 @@ test("newly authorized full works can supply independent holdouts without reusin
   "soranoha-ja-055675_000064",
   "soranoha-ja-043243_000038",
   "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
-  "kcc-ko-un-su-joeun-nal-1924"
+  "kcc-ko-un-su-joeun-nal-1924",
+  "commons-hi-godan-1936"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);

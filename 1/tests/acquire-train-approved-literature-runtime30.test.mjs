@@ -95,10 +95,51 @@ test("Hindi scan rights require the exact Commons public-domain mark, author ide
  assert.throws(()=>verifyRuntime30HindiRightsEvidence(source,rights,author,"Section 22 says copyright lasts indefinitely."),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("Godan verifies exact Commons identity, Premchand dates, India Section 22 and Brazilian Article 41",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-hi-godan-1936");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=[
+  "File: गोदान.pdf","Godan","Premchand","Hindi","1936","31,881,528",
+  "f63fd462aff4438095aaa799be059ef9b1893fdd","361 pages",
+  "Public domain in India","Public domain in its country of origin",
+  "author's life plus 70 years or fewer","free of known restrictions under copyright law",
+  "Creative Commons Public Domain Mark 1.0"
+ ].join(" ");
+ const author="Premchand (Munshi Premchand; Dhanpat Rai Srivastava), प्रेमचन्द. Born 31 July 1880; died 8 October 1936. Notable work Godaan.";
+ const indiaLaw="SECTION 22. TERM OF COPYRIGHT IN PUBLISHED LITERARY, DRAMATIC, MUSICAL AND ARTISTIC WORKS. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const india=verifyRuntime30HindiRightsEvidence(source,rights,author,indiaLaw);
+ assert.equal(india.jurisdiction,"India");
+ assert.equal(india.publicDomainFrom,"1997-01-01");
+ assert.equal(india.sharedPublicDomainFrom,"2007-01-01");
+ const brazilLaw=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join(" ");
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.article,41);
+ assert.equal(brazil.latestAuthorDeathYear,1936);
+ assert.equal(brazil.publicDomainFrom,"2007-01-01");
+ assert.throws(()=>validateRuntime30BrazilianGutenbergRights({
+  ...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2006-01-01"}
+ },brazilLaw),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
 test("Hindi PDF acquisition requires the exact pinned SHA-1 and byte count",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-hi-hindi-sahitya-ka-itihas-1929");
  assert.ok(source);
  const bytes=new TextEncoder().encode("%PDF-1.7 fixture");
+ const digest=createHash("sha1").update(bytes).digest("hex");
+ assert.equal(verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:digest},bytes),true);
+ assert.throws(()=>verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length+1,expectedFileSha1:digest},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+ assert.throws(()=>verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
+});
+
+test("Godan PDF acquisition requires its exact pinned SHA-1 and byte count",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-hi-godan-1936");
+ assert.ok(source);
+ const bytes=new TextEncoder().encode("%PDF-1.7 Godan fixture");
  const digest=createHash("sha1").update(bytes).digest("hex");
  assert.equal(verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:digest},bytes),true);
  assert.throws(()=>verifyRuntime30HindiPdfPins({...source,expectedFileBytes:bytes.length+1,expectedFileSha1:digest},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});

@@ -32,18 +32,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-268" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-269" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 268 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-268" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 269 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-269" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "51f2e0cb2647f0239ce9c5fdc68d2af0af20aa5f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 268 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 269 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 268 ||
-      AUTHORIZED_SOURCE_IDS.size !== 268 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 269 ||
+      AUTHORIZED_SOURCE_IDS.size !== 269 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -180,33 +180,58 @@ export function auditRuntime30AuthorizedRegistry(registry) {
         }
       }
     } else if (source?.sourceType === "commons-hindi-public-domain-scan") {
-      if (source.languageBase !== "hi" || source.languageName !== "Hindi" || source.iso6393 !== "hin" ||
-          source.locale !== "hi" || source.title !== "हिंदी साहित्य का इतिहास" ||
-          source.author !== "Acharya Ramchandra Shukla" || source.authorNative !== "रामचंद्र शुक्ल" ||
-          source.authorBirthYear !== 1884 || source.authorDeathYear !== 1941 ||
-          source.publicationYear !== 1929 || source.publicDomainFrom !== "2002-01-01" ||
-          source.workLicense !== "Public domain in India" || source.rightsJurisdiction !== "India" ||
-          source.publicDomainVerified !== true ||
-          source.publicDomainProofBasis !== "India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01." ||
-          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/1/11/Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" ||
-          source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" ||
-          source.authorProofUrl !== "https://hi.wikisource.org/wiki/लेखक:रामचंद्र_शुक्ल" ||
-          source.lawProofUrl !== "https://ipindia.gov.in/acts/copyright-act-1957/section-22" ||
-          source.expectedFileSha1 !== "3bb26fb4780ab64086628310fb942f961b81f41a" ||
-          source.expectedFileBytes !== 35678790 || source.expectedPageCount !== 808 ||
-          source.maxBytes !== 41943040 || source.ocrLanguage !== "hin" || source.ocrDpi !== 150 ||
-          source.pdfPageRange?.from !== 1 || source.pdfPageRange?.to !== 90 ||
-          source.sourceScope !== "PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained.") {
-        errors.push(label + " Hindi scan lacks its exact Commons PDF pins, author identity, India Section 22 rights basis or unreviewed OCR scope.");
+      const commonValid = source.languageBase === "hi" && source.languageName === "Hindi" &&
+        source.iso6393 === "hin" && source.locale === "hi" && source.publicDomainVerified === true &&
+        source.ocrLanguage === "hin" && source.ocrDpi === 150 &&
+        Number.isSafeInteger(source.expectedPageCount) && Number.isSafeInteger(source.maxBytes) &&
+        source.pdfPageRange?.from === 1 && source.pdfPageRange?.to === source.expectedPageCount &&
+        Number.isSafeInteger(source.expectedFileBytes) && /^[a-f0-9]{40}$/iu.test(source.expectedFileSha1 ?? "") &&
+        present(source.sourceUrl) && present(source.rightsProofUrl) && present(source.authorProofUrl) &&
+        present(source.lawProofUrl) && present(source.sourceScope) && present(source.publicDomainProofBasis);
+      const shukla = source.sourceId === "commons-hi-hindi-sahitya-ka-itihas-1929";
+      const godan = source.sourceId === "commons-hi-godan-1936";
+      const exactShukla = shukla &&
+        source.title === "हिंदी साहित्य का इतिहास" && source.author === "Acharya Ramchandra Shukla" &&
+        source.authorNative === "रामचंद्र शुक्ल" && source.authorBirthYear === 1884 &&
+        source.authorDeathYear === 1941 && source.publicationYear === 1929 &&
+        source.publicDomainFrom === "2002-01-01" && source.workLicense === "Public domain in India" &&
+        source.rightsJurisdiction === "India" &&
+        source.publicDomainProofBasis === "India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01." &&
+        source.sourceUrl === "https://upload.wikimedia.org/wikipedia/commons/1/11/Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" &&
+        source.rightsProofUrl === "https://commons.wikimedia.org/wiki/File:Hindi_Sahitya_ka_Itihas_by_Acharya_Ramchandra_Shukla.pdf" &&
+        source.authorProofUrl === "https://hi.wikisource.org/wiki/लेखक:रामचंद्र_शुक्ल" &&
+        source.lawProofUrl === "https://ipindia.gov.in/acts/copyright-act-1957/section-22" &&
+        source.expectedFileSha1 === "3bb26fb4780ab64086628310fb942f961b81f41a" &&
+        source.expectedFileBytes === 35678790 && source.expectedPageCount === 808 &&
+        source.maxBytes === 41943040 && source.pdfPageRange.from === 1 && source.pdfPageRange.to === 90 &&
+        source.publicDomainFromIndia === undefined && source.additionalRightsEvidence === undefined;
+      const exactGodan = godan &&
+        source.title === "गोदान" && source.titleLatin === "Godan" &&
+        source.author === "Premchand" && source.authorNative === "प्रेमचन्द" &&
+        source.authorBirthYear === 1880 && source.authorDeathYear === 1936 && source.publicationYear === 1936 &&
+        source.publicDomainFrom === "2007-01-01" && source.publicDomainFromIndia === "1997-01-01" &&
+        source.workLicense === "Public domain in India and Brazil" && source.rightsJurisdiction === "India and Brazil" &&
+        source.publicDomainProofBasis === "India Copyright Act 1957 Section 22: the work was published during Premchand's lifetime; he died on 8 October 1936, so the sixty-year Indian term ran from 1 January 1937 through 31 December 1996 and the work has been public domain in India since 1 January 1997. Brazil Law No. 9.610/1998 Article 41: economic rights last seventy years counted from 1 January of the year following the author's death; Premchand died in 1936, so the Brazilian term ran through 31 December 2006 and the work has been public domain in Brazil since 1 January 2007. The later common territorial date is 2007-01-01. Wikimedia Commons identifies this exact 1936, 361-page Hindi scan as a Premchand work, applies Creative Commons Public Domain Mark 1.0 and marks it public domain in its country of origin; the scan is the Digital Library of India / Internet Archive item in.ernet.dli.2015.464197. An independent library catalogue identifies the 1936 Allahabad Saraswati Press first edition. The author authority is Wikidata Q174152." &&
+        source.sourceUrl === "https://upload.wikimedia.org/wikipedia/commons/b/b7/%E0%A4%97%E0%A5%8B%E0%A4%A6%E0%A4%BE%E0%A4%A8.pdf" &&
+        source.rightsProofUrl === "https://commons.wikimedia.org/wiki/File:%E0%A4%97%E0%A5%8B%E0%A4%A6%E0%A4%BE%E0%A4%A8.pdf" &&
+        source.authorProofUrl === "https://www.wikidata.org/wiki/Q174152" &&
+        source.lawProofUrl === "https://ipindia.gov.in/acts/copyright-act-1957/section-22" &&
+        source.brazilLawProofUrl === "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" &&
+        source.additionalRightsEvidence?.jurisdiction === "Brazil" &&
+        source.additionalRightsEvidence?.law === "Lei 9.610/1998" &&
+        source.additionalRightsEvidence?.article === 41 &&
+        source.additionalRightsEvidence?.termYears === 70 &&
+        source.additionalRightsEvidence?.publicDomainFrom === "2007-01-01" &&
+        source.additionalRightsEvidence?.proofUrl === "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" &&
+        source.expectedFileSha1 === "f63fd462aff4438095aaa799be059ef9b1893fdd" &&
+        source.expectedFileBytes === 31881528 && source.expectedPageCount === 361 &&
+        source.maxBytes === 36700160 && source.pdfPageRange.from === 1 && source.pdfPageRange.to === 361 &&
+        source.sourceVariety === "Historical Hindi prose in Premchand's 1936 first-edition Godan; preserve the source's pre-independence Hindi orthography, vocabulary and register rather than modernizing or translating it." &&
+        source.sourceScope === "Original 361-page Hindi-language 1936 scan of गोदान (Godan), Digital Library of India / Internet Archive item in.ernet.dli.2015.464197, transferred to Wikimedia Commons. Acquire only this exact PDF; verify SHA-1 f63fd462aff4438095aaa799be059ef9b1893fdd, 31,881,528 bytes and exactly 361 pages; OCR PDF pages 1–361 with Tesseract Hindi. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire Wikisource transcriptions, later editions, translations or hosted full text.";
+      if (!commonValid || (!exactShukla && !exactGodan)) {
+        errors.push(label + " Hindi scan does not match one of the exact individually approved source/author/public-domain records, territorial terms, binary pins or OCR scopes.");
       }
-      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","lawProofUrl","expectedFileSha1","sourceScope"]) {
-        if (!present(source[key])) errors.push(label + " missing Hindi scan provenance field " + key + ".");
-      }
-      if (!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1 ?? "") ||
-          !Number.isSafeInteger(source.expectedFileBytes) || source.expectedFileBytes !== 35678790) {
-        errors.push(label + " has invalid Hindi Commons PDF integrity pins.");
-      }
-    } else if (source?.sourceType === "commons-urdu-public-domain-scan") {
+    } else source?.sourceType === "commons-urdu-public-domain-scan") {
       const termStart = Number.isSafeInteger(source.authorDeathYear) ? source.authorDeathYear + 61 : NaN;
       if (source.languageBase !== "ur" || source.languageName !== "Urdu" || source.iso6393 !== "urd" ||
           source.locale !== "ur" || !present(source.title) || !present(source.author) ||

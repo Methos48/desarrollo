@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 267-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 269-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -605,6 +605,22 @@ const HINDI_SCANS = new Map([
   maxBytes:40*1024*1024,expectedFileSha1:"3bb26fb4780ab64086628310fb942f961b81f41a",
   expectedFileBytes:35678790,sourceScope:"PDF pages 1–90 of the 808-page Digital Library of India / Internet Archive scan; original edition 1929; OCR is unreviewed and limited to the pinned page range; no Wikisource text/transcription is acquired or trained.",
   publicDomainProofBasis:"India Copyright Act 1957 Section 22: work published during author lifetime; author died 1941; term is sixty years from the beginning of the following calendar year; public domain from 2002-01-01."
+ })],
+ ["commons-hi-godan-1936",Object.freeze({
+  title:"गोदान",titleLatin:"Godan",author:"Premchand",authorNative:"प्रेमचन्द",
+  authorBirthYear:1880,authorDeathYear:1936,publicationYear:1936,
+  publicDomainFrom:"2007-01-01",publicDomainFromIndia:"1997-01-01",
+  workLicense:"Public domain in India and Brazil",rightsJurisdiction:"India and Brazil",
+  publicDomainProofBasis:"India Copyright Act 1957 Section 22: the work was published during Premchand's lifetime; he died on 8 October 1936, so the sixty-year Indian term ran from 1 January 1937 through 31 December 1996 and the work has been public domain in India since 1 January 1997. Brazil Law No. 9.610/1998 Article 41: economic rights last seventy years counted from 1 January of the year following the author's death; Premchand died in 1936, so the Brazilian term ran through 31 December 2006 and the work has been public domain in Brazil since 1 January 2007. The later common territorial date is 2007-01-01. Wikimedia Commons identifies this exact 1936, 361-page Hindi scan as a Premchand work, applies Creative Commons Public Domain Mark 1.0 and marks it public domain in its country of origin; the scan is the Digital Library of India / Internet Archive item in.ernet.dli.2015.464197. An independent library catalogue identifies the 1936 Allahabad Saraswati Press first edition. The author authority is Wikidata Q174152.",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/b/b7/%E0%A4%97%E0%A5%8B%E0%A4%A6%E0%A4%BE%E0%A4%A8.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:%E0%A4%97%E0%A5%8B%E0%A4%A6%E0%A4%BE%E0%A4%A8.pdf",
+  authorProofUrl:"https://www.wikidata.org/wiki/Q174152",
+  lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  brazilLawProofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+  additionalRightsEvidence:Object.freeze({jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:"2007-01-01",proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  pdfPageRange:Object.freeze({from:1,to:361}),expectedPageCount:361,ocrLanguage:"hin",ocrDpi:150,
+  maxBytes:36700160,expectedFileSha1:"f63fd462aff4438095aaa799be059ef9b1893fdd",
+  expectedFileBytes:31881528,sourceVariety:"Historical Hindi prose in Premchand's 1936 first-edition Godan; preserve the source's pre-independence Hindi orthography, vocabulary and register rather than modernizing or translating it.",sourceScope:"Original 361-page Hindi-language 1936 scan of गोदान (Godan), Digital Library of India / Internet Archive item in.ernet.dli.2015.464197, transferred to Wikimedia Commons. Acquire only this exact PDF; verify SHA-1 f63fd462aff4438095aaa799be059ef9b1893fdd, 31,881,528 bytes and exactly 361 pages; OCR PDF pages 1–361 with Tesseract Hindi. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire Wikisource transcriptions, later editions, translations or hosted full text."
  })]
 ]);
 const URDU_SCANS = new Map([
@@ -1049,12 +1065,13 @@ export function assertApprovedTestValidationSource(source) {
     const approved = HINDI_SCANS.get(id);
     if (!approved || source.languageBase !== "hi" || source.languageName !== "Hindi" ||
         source.iso6393 !== "hin" || source.locale !== "hi" ||
-        source.title !== approved.title || source.author !== approved.author ||
-        source.authorNative !== approved.authorNative ||
+        source.title !== approved.title || source.titleLatin !== (approved.titleLatin ?? null) ||
+        source.author !== approved.author || source.authorNative !== approved.authorNative ||
         source.authorBirthYear !== approved.authorBirthYear ||
         source.authorDeathYear !== approved.authorDeathYear ||
         source.publicationYear !== approved.publicationYear ||
         source.publicDomainFrom !== approved.publicDomainFrom ||
+        source.publicDomainFromIndia !== (approved.publicDomainFromIndia ?? null) ||
         source.workLicense !== approved.workLicense ||
         source.rightsJurisdiction !== approved.rightsJurisdiction ||
         source.publicDomainVerified !== true ||
@@ -1063,6 +1080,8 @@ export function assertApprovedTestValidationSource(source) {
         source.rightsProofUrl !== approved.rightsProofUrl ||
         source.authorProofUrl !== approved.authorProofUrl ||
         source.lawProofUrl !== approved.lawProofUrl ||
+        source.brazilLawProofUrl !== (approved.brazilLawProofUrl ?? null) ||
+        JSON.stringify(source.additionalRightsEvidence ?? null) !== JSON.stringify(approved.additionalRightsEvidence ?? null) ||
         source.pdfPageRange?.from !== approved.pdfPageRange.from ||
         source.pdfPageRange?.to !== approved.pdfPageRange.to ||
         source.expectedPageCount !== approved.expectedPageCount ||
@@ -1070,6 +1089,7 @@ export function assertApprovedTestValidationSource(source) {
         source.maxBytes !== approved.maxBytes ||
         source.expectedFileSha1 !== approved.expectedFileSha1 ||
         source.expectedFileBytes !== approved.expectedFileBytes ||
+        source.sourceVariety !== (approved.sourceVariety ?? null) ||
         source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Hindi scan does not match its exact Commons file, original-work rights, author term, Indian Section 22 evidence or OCR page/hash pins.");
     }
