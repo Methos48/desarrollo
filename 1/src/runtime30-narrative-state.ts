@@ -42,7 +42,7 @@ export function resolveRuntime30NarrativeCharacterIdentityStatus(
   character: Pick<NarrativeCharacter, "id" | "identityStatus">
 ): NarrativeCharacterIdentityStatus {
   if (character.identityStatus !== undefined) return character.identityStatus;
-  return /^(?:segment-\\d+-)?mention-\\d+-\\d+$/u.test(character.id)
+  return /^(?:segment-[0-9]+-)?mention-[0-9]+-[0-9]+$/u.test(character.id)
     ? "mention-only"
     : "confirmed";
 }
