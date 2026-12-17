@@ -371,6 +371,148 @@ export function selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegressio
 }
 
 
+
+/**
+ * Select a first-build statistical profile using source-disjoint folds from the
+ * training partition. Each fold rebuilds BOTH baseline and candidate without
+ * the held-out work; the independent release holdout is never consumed.
+ */
+export function selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+  languageBase,
+  sourceIds,
+  holdoutSourceIds,
+  sourceFamilyKeys,
+  sourceMetadata,
+  buildBaselineProfile,
+  buildCandidateProfile,
+  evaluateHoldout,
+  tolerance = 1e-10,
+  minimumSourceFamilies = 2,
+  minimumSingleFamilyWorks = 5,
+  minimumSingleFamilyAuthors = 5,
+  minimumSingleFamilyTrainingSources = 4,
+} = {}) {
+  const invalid = (message) => {
+    throw Object.assign(new Error(message), { code: "STATISTICAL_BOOTSTRAP_CROSS_WORK_SELECTION_INVALID" });
+  };
+  if (typeof languageBase !== "string" || languageBase.length === 0 ||
+      !Array.isArray(sourceIds) || sourceIds.length === 0 ||
+      sourceIds.some(id => typeof id !== "string" || id.length === 0) ||
+      new Set(sourceIds).size !== sourceIds.length ||
+      !Array.isArray(holdoutSourceIds) || holdoutSourceIds.length === 0 ||
+      holdoutSourceIds.some(id => typeof id !== "string" || !sourceIds.includes(id)) ||
+      new Set(holdoutSourceIds).size !== holdoutSourceIds.length ||
+      !Array.isArray(sourceFamilyKeys) || sourceFamilyKeys.length !== sourceIds.length ||
+      sourceFamilyKeys.some(key => typeof key !== "string" || key.trim().length === 0) ||
+      !Array.isArray(sourceMetadata) || sourceMetadata.length !== sourceIds.length ||
+      typeof buildBaselineProfile !== "function" ||
+      typeof buildCandidateProfile !== "function" ||
+      typeof evaluateHoldout !== "function" ||
+      !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1e-3) {
+    invalid("Bootstrap cross-work selection requires aligned source metadata, explicit folds and bounded callbacks.");
+  }
+
+  const diversity = resolveRuntime30StatisticalSourceDiversityPolicy({
+    sourceIds,
+    sourceFamilyKeys,
+    sourceMetadata,
+    minimumSourceFamilies,
+    minimumSingleFamilyWorks,
+    minimumSingleFamilyAuthors,
+    minimumSingleFamilyTrainingSources,
+  });
+  const selectionScope = "bootstrap-leave-one-source-work-out-training-only";
+  const insufficient = (reason) => Object.freeze({
+    accepted: false,
+    reason,
+    languageBase,
+    languagesCompared: 0,
+    sourceHoldoutsCompared: 0,
+    improvedMetrics: 0,
+    regressions: Object.freeze([]),
+    improvements: Object.freeze([]),
+    selectionScope,
+    sourceFamilyCount: diversity.sourceFamilyCount,
+    sourceFamilyPolicy: diversity.policy,
+    minimumTrainingSources: diversity.minimumTrainingSources,
+    minimumSourceFamilies: diversity.minimumSourceFamilies,
+    holdoutSourceIds: Object.freeze([]),
+    independentWholeWorkHoldoutUsedForSelection: false,
+  });
+  if (!diversity.accepted) return insufficient(diversity.reason);
+  if (sourceIds.length < diversity.minimumTrainingSources + 1 ||
+      holdoutSourceIds.some(id => sourceIds.filter(item => item !== id).length < diversity.minimumTrainingSources)) {
+    return insufficient("insufficient-bootstrap-cross-work-training-sources");
+  }
+
+  const baselineRows = [];
+  const candidateRows = [];
+  const assertFoldProfile = (profile, heldOutSourceId, label) => {
+    if (!profile || !Array.isArray(profile.languages)) {
+      invalid(label + " did not return a language profile.");
+    }
+    const language = profile.languages.find(row => row?.languageBase === languageBase);
+    if (!language || !Array.isArray(language.sources) ||
+        language.sources.includes(heldOutSourceId)) {
+      invalid(label + " is missing the target language or contains the held-out work.");
+    }
+    return profile;
+  };
+  const readHoldoutRow = (rows, sourceId, label) => {
+    if (!Array.isArray(rows) || rows.length !== 1) {
+      invalid(label + " must return exactly one held-out source row.");
+    }
+    const row = rows[0];
+    if (!row || row.languageBase !== languageBase || row.sourceId !== sourceId) {
+      invalid(label + " must preserve the exact held-out language and work identity.");
+    }
+    return row;
+  };
+
+  for (const heldOutSourceId of [...holdoutSourceIds].sort()) {
+    const foldTrainingSourceIds = Object.freeze(sourceIds.filter(id => id !== heldOutSourceId).sort());
+    const baselineProfile = assertFoldProfile(
+      buildBaselineProfile(foldTrainingSourceIds, heldOutSourceId),
+      heldOutSourceId,
+      "Bootstrap baseline fold",
+    );
+    const candidateProfile = assertFoldProfile(
+      buildCandidateProfile(foldTrainingSourceIds, heldOutSourceId),
+      heldOutSourceId,
+      "Bootstrap candidate fold",
+    );
+    baselineRows.push(readHoldoutRow(
+      evaluateHoldout(baselineProfile, heldOutSourceId),
+      heldOutSourceId,
+      "Bootstrap baseline evaluation",
+    ));
+    candidateRows.push(readHoldoutRow(
+      evaluateHoldout(candidateProfile, heldOutSourceId),
+      heldOutSourceId,
+      "Bootstrap candidate evaluation",
+    ));
+  }
+
+  const selection = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
+    { perLanguage: baselineRows },
+    { perLanguage: candidateRows },
+    { tolerance },
+  );
+  return Object.freeze({
+    ...selection,
+    languageBase,
+    reason: selection.reason,
+    selectionScope,
+    sourceHoldoutsCompared: holdoutSourceIds.length,
+    sourceFamilyCount: diversity.sourceFamilyCount,
+    sourceFamilyPolicy: diversity.policy,
+    minimumTrainingSources: diversity.minimumTrainingSources,
+    minimumSourceFamilies: diversity.minimumSourceFamilies,
+    holdoutSourceIds: Object.freeze([...holdoutSourceIds].sort()),
+    independentWholeWorkHoldoutUsedForSelection: false,
+  });
+}
+
 /**
  * Resolve the evidence floor for a new-work cross-validation batch.
  *
