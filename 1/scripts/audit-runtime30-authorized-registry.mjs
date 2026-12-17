@@ -321,8 +321,8 @@ export function auditRuntime30AuthorizedRegistry(registry) {
         }
       } else if (spain) {
         const editors = [
-          {author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/157748"},
-          {author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/160986"}
+          {author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q5865460"},
+          {author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q3780375"}
         ];
         if (source.title !== "Bughyat al-multamis" || source.titleNative !== "بغية الملتمس في تاريخ رجال أهل الأندلس" ||
             source.author !== "Dabb, Amad ibn Yahy" || source.authorProofIdentity !== "Ibn ʿAmīrah, Aḥmad ibn Yaḥyá" ||
