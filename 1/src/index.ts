@@ -1461,6 +1461,7 @@ export type {
 } from "./runtime30-live-evaluation.js";
 
 export {
+  extendRuntime30NarrativeState,
   buildRuntime30NarrativeState,
   answerRuntime30NarrativeQuestion,
   RUNTIME30_NARRATIVE_SCHEMA,
