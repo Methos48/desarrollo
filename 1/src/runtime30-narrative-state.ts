@@ -266,25 +266,24 @@ function groupNarrativeTemporalComponents(
   });
 }
 
-function collectTemporalPathRelations(
-  eventId: string,
+function collectTemporalPathRelationsForTargets(
   rootId: string,
-  paths: ReadonlyMap<string,NarrativeTemporalReachabilityStep>,
-  reverseTraversal: boolean
+  targets: readonly string[],
+  paths: ReadonlyMap<string,NarrativeTemporalReachabilityStep>
 ): readonly NarrativeRelation[] {
-  const relations: NarrativeRelation[] = [];
-  const seen = new Set<string>();
-  let cursor = eventId;
-  while (cursor !== rootId) {
-    const step = paths.get(cursor);
-    if (!step) return Object.freeze([]);
-    if (!seen.has(step.relation.id)) {
-      seen.add(step.relation.id);
-      relations.push(step.relation);
+  const relations = new Map<string,NarrativeRelation>();
+  const visited = new Set<string>();
+  for (const target of targets) {
+    let cursor = target;
+    while (cursor !== rootId && !visited.has(cursor)) {
+      visited.add(cursor);
+      const step = paths.get(cursor);
+      if (!step) break;
+      relations.set(step.relation.id,step.relation);
+      cursor = step.previous;
     }
-    cursor = step.previous;
   }
-  return Object.freeze(reverseTraversal ? relations : relations.reverse());
+  return Object.freeze([...relations.values()]);
 }
 
 /**
@@ -1117,8 +1116,9 @@ export function answerRuntime30NarrativeQuestion(
         )
       ));
 
+    const eventById = new Map(state.events.map(item=>[item.id,item] as const));
     const describeUnit = (unit: readonly string[]): string => {
-      const predicates = unit.map(id=>state.events.find(item=>item.id===id)?.predicate ?? id);
+      const predicates = unit.map(id=>eventById.get(id)?.predicate ?? id);
       return unit.length > 1
         ? "unresolved temporal component (" + predicates.join("; ") + ")"
         : predicates[0] ?? unit[0] ?? "unknown event";
@@ -1127,29 +1127,20 @@ export function answerRuntime30NarrativeQuestion(
       ...nearestPreceding.map(item=>"after "+describeUnit(item.unit)),
       ...nearestFollowing.map(item=>"before "+describeUnit(item.unit)),
     ];
-    const pathRelations = new Map<string,NarrativeRelation>();
-    for (const {unit} of nearestPreceding) {
-      for (const id of unit) {
-        for (const relation of collectTemporalPathRelations(id,event.id,ancestorPaths,true)) {
-          pathRelations.set(relation.id,relation);
-        }
-      }
-    }
-    for (const {unit} of nearestFollowing) {
-      for (const id of unit) {
-        for (const relation of collectTemporalPathRelations(id,event.id,descendantPaths,false)) {
-          pathRelations.set(relation.id,relation);
-        }
-      }
-    }
+    const precedingTargets = nearestPreceding.flatMap(item=>item.unit);
+    const followingTargets = nearestFollowing.flatMap(item=>item.unit);
+    const pathRelations = [
+      ...collectTemporalPathRelationsForTargets(event.id,precedingTargets,ancestorPaths),
+      ...collectTemporalPathRelationsForTargets(event.id,followingTargets,descendantPaths)
+    ];
     const nearestEventIds = [
       ...nearestPreceding.flatMap(item=>item.unit),
       ...nearestFollowing.flatMap(item=>item.unit)
     ];
     const evidence = freezeEvidence([
       ...event.evidence,
-      ...nearestEventIds.flatMap(id=>state.events.find(item=>item.id===id)?.evidence??[]),
-      ...[...pathRelations.values()].flatMap(relation=>relation.evidence)
+      ...nearestEventIds.flatMap(id=>eventById.get(id)?.evidence??[]),
+      ...pathRelations.flatMap(relation=>relation.evidence)
     ]);
     if (positions.length > 0) return Object.freeze({
       status: "answered",
