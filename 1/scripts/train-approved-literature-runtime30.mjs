@@ -2370,13 +2370,27 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
      .filter(entry=>entry.sourceId===sourceVersionId&&typeof entry.text==="string")
      .map(entry=>entry.text);
     if(pieces.length===0)fail("Bootstrap cross-work source holdout disappeared: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
-    const sample=takeRuntime30UnicodePrefixByCodePoints(pieces.join("\\n"),4000);
+    const sample=takeRuntime30UnicodePrefixByCodePoints(pieces.join("\n"),4000);
     if(sample.length===0)fail("Bootstrap cross-work source holdout is empty: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
-    return evaluateRuntime30StatisticalIndependentHoldout(
-     foldProfile,
-     new Map([[languageBase,sample]]),
-     [{languageBase,sourceId:sourceVersionId,independentHoldout:true}]
-    ).perLanguage;
+    const ranked=scoreTextWithCharacterNgramProfiles(foldProfile,sample)
+     .filter(candidate=>Number.isFinite(candidate.score))
+     .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+    if(ranked.length!==EXPECTED_LANGUAGES.length)fail("Bootstrap fold holdout did not rank all 30 language profiles: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_EVALUATION_INCOMPLETE");
+    const expectedIndex=ranked.findIndex(candidate=>candidate.languageBase===languageBase);
+    const expected=ranked[expectedIndex];
+    const strongestAlternative=ranked.find(candidate=>candidate.languageBase!==languageBase);
+    const top=ranked[0],runnerUp=ranked[1];
+    if(expectedIndex<0||!expected||!strongestAlternative||!top||!runnerUp)fail("Bootstrap fold holdout omitted a required language score: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_EVALUATION_INCOMPLETE");
+    return [{
+     languageBase,sourceId:sourceVersionId,
+     predictedTop1:top.languageBase,
+     correctTop1:top.languageBase===languageBase,
+     correctTop3:expectedIndex<3,
+     rankOfExpectedLanguage:expectedIndex+1,
+     top1ScoreMargin:top.score-runnerUp.score,
+     expectedLanguageScore:expected.score,
+     expectedLanguageScoreGap:expected.score-strongestAlternative.score
+    }];
    };
    const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
     languageBase,sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
