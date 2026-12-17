@@ -9,7 +9,7 @@ import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
-import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
@@ -2554,6 +2554,96 @@ test("statistical cross-work selection refuses a single-work update", () => {
   assert.equal(selection.accepted, false);
   assert.equal(selection.reason, "insufficient-cross-work-training-source-diversity");
   assert.equal(buildCount, 0);
+});
+
+
+test("bootstrap statistical selection rebuilds both sides without the held-out work", () => {
+  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];
+  const sourceMetadata=sourceIds.map((id,index)=>({
+    sourceId:id.split("@")[0],
+    sourceType:index%2===0?"project-gutenberg":"cc0-repository-file",
+    author:"Author "+index,
+    workLicense:"Public domain in the United States",
+    rightsProofUrl:"https://example.invalid/rights"
+  }));
+  const sourceFamilyKeys=sourceIds.map((_,index)=>index%2===0?"gutenberg":"commons");
+  const holdoutSourceIds=[sourceIds[0],sourceIds[1]];
+  const foldRuns=[];
+  const row=(sourceId,delta)=>({
+    languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
+    top1ScoreMargin:0.2+delta,expectedLanguageScore:-4+delta,
+    expectedLanguageScoreGap:0.1+delta
+  });
+  const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+    languageBase:"es",sourceIds,holdoutSourceIds,sourceFamilyKeys,sourceMetadata,
+    buildBaselineProfile(trainingIds,heldOut){
+      assert.equal(trainingIds.includes(heldOut),false);
+      foldRuns.push({kind:"baseline",heldOut,trainingIds:[...trainingIds]});
+      return {candidate:false,languages:[{languageBase:"es",sources:[...trainingIds]}]};
+    },
+    buildCandidateProfile(trainingIds,heldOut){
+      assert.equal(trainingIds.includes(heldOut),false);
+      foldRuns.push({kind:"candidate",heldOut,trainingIds:[...trainingIds]});
+      return {candidate:true,languages:[{languageBase:"es",sources:[...trainingIds]}]};
+    },
+    evaluateHoldout(profile,sourceId){
+      assert.equal(profile.languages[0].sources.includes(sourceId),false,
+        "neither side may include the work it is tested on");
+      return [row(sourceId,profile.candidate?0.05:0)];
+    }
+  });
+  assert.equal(selection.accepted,true);
+  assert.equal(selection.selectionScope,"bootstrap-leave-one-source-work-out-training-only");
+  assert.equal(selection.independentWholeWorkHoldoutUsedForSelection,false);
+  assert.deepEqual(selection.holdoutSourceIds,[...holdoutSourceIds].sort());
+  assert.equal(selection.sourceHoldoutsCompared,2);
+  assert.equal(foldRuns.length,4);
+  for(const fold of foldRuns){
+    assert.equal(fold.trainingIds.length,3);
+    assert.equal(fold.trainingIds.includes(fold.heldOut),false);
+  }
+});
+
+test("bootstrap statistical selection rejects a per-work regression even when another fold improves", () => {
+  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];
+  const sourceMetadata=sourceIds.map((id,index)=>({
+    sourceId:id.split("@")[0],sourceType:"project-gutenberg",author:"Author "+index,
+    workLicense:"Public domain in the United States",rightsProofUrl:"https://example.invalid/rights"
+  }));
+  const metric=(sourceId,delta)=>({
+    languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
+    top1ScoreMargin:0.2+delta,expectedLanguageScore:-4+delta,
+    expectedLanguageScoreGap:0.1+delta
+  });
+  const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+    languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0],sourceIds[1]],
+    sourceFamilyKeys:sourceIds.map(()=>"gutenberg"),sourceMetadata,
+    buildBaselineProfile:trainingIds=>({candidate:false,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
+    buildCandidateProfile:trainingIds=>({candidate:true,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
+    evaluateHoldout(profile,sourceId){
+      if(!profile.candidate)return [metric(sourceId,0)];
+      return [metric(sourceId,sourceId===sourceIds[0]?0.05:-0.02)];
+    }
+  });
+  assert.equal(selection.accepted,false);
+  assert.equal(selection.reason,"internal-holdout-regression");
+  assert.ok(selection.regressions.some(row=>row.sourceId===sourceIds[1]));
+  assert.equal(selection.sourceHoldoutsCompared,2);
+});
+
+test("bootstrap statistical selection refuses a fold profile that contains its held-out work", () => {
+  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1"];
+  const sourceMetadata=sourceIds.map((id,index)=>({
+    sourceId:id.split("@")[0],sourceType:"project-gutenberg",author:"Author "+index,
+    workLicense:"Public domain in the United States",rightsProofUrl:"https://example.invalid/rights"
+  }));
+  assert.throws(()=>selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+    languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0]],
+    sourceFamilyKeys:sourceIds.map(()=>"gutenberg"),sourceMetadata,
+    buildBaselineProfile:()=>({languages:[{languageBase:"es",sources:sourceIds}]}),
+    buildCandidateProfile:trainingIds=>({languages:[{languageBase:"es",sources:[...trainingIds]}]}),
+    evaluateHoldout:()=>[]
+  }),{code:"STATISTICAL_BOOTSTRAP_CROSS_WORK_SELECTION_INVALID"});
 });
 
 test("neural adapter selection accepts an NLL gain with positive Top-1 gain below the old arbitrary floor", () => {
