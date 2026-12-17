@@ -243,7 +243,7 @@ export function buildRuntime30NarrativeCandidateState(
     if (candidate.languageTag !== languageTag ||
         typeof candidate.predicate !== "string" || candidate.predicate !== candidate.predicateQuote ||
         typeof candidate.evidenceId !== "string" || candidate.evidenceId.length === 0 ||
-        !Array.isArray(candidate.arguments) ||
+        candidate.arguments == null ||
         candidate.predicateStartUtf16 < 0 ||
         candidate.predicateEndUtf16 > text.length ||
         text.slice(candidate.predicateStartUtf16, candidate.predicateEndUtf16) !== candidate.predicateQuote) {
