@@ -547,7 +547,7 @@ test("restores legacy generated mention IDs as mention-only instead of confirmed
   ];
   input.events=input.events.map(item=>item.id==="find"
     ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[ev("Tomas","legacy-tomas-argument")]}]}
-    : item);
+    : {...item,participants:item.participants.filter(id=>id!=="tomas")});
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
   assert.equal(answer.status,"ambiguous");
@@ -568,7 +568,7 @@ test("legacy generated mention IDs stay mention-only even when an event argument
   ];
   input.events=input.events.map(item=>item.id==="find"
     ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[nameSpan]}]}
-    : item);
+    : {...item,participants:item.participants.filter(id=>id!=="tomas")});
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
   assert.equal(answer.status,"ambiguous");
