@@ -1483,11 +1483,11 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 /**
- * Decode source text as strict UTF-8 by default. The official German publisher
- * may serve its exact §64 page or consolidated statute text in Windows-1252;
- * permit that legacy encoding only for those two exact pinned URLs. The
- * downstream Persian rights verifier still requires the exact §64 term phrase.
- * No other source or legal-host path gets a legacy-encoding exception.
+ * Decode source text as strict UTF-8 by default. Two exact German §64 URLs may
+ * use Windows-1252 only when the expected legal wording is present. The exact
+ * official Brazilian Copyright Law URL has a separate Windows-1252 exception
+ * guarded by its Article 41 post-death term and sole-paragraph posthumous-work
+ * wording. No other path or URL on either legal host gets a legacy exception.
  */
 export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  if(!(bytes instanceof Uint8Array))fail(label+" bytes must be Uint8Array.","SOURCE_ENCODING_INVALID");
@@ -1495,17 +1495,25 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  catch{
   let canonical;
   try{canonical=new URL(url).href;}catch{fail(label+" URL is invalid.","SOURCE_URL_INVALID");}
-  if(canonical!=="https://www.gesetze-im-internet.de/urhg/__64.html"&&
-     canonical!=="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html"){
-   fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
-  }
+  const germanLaw=canonical==="https://www.gesetze-im-internet.de/urhg/__64.html"||
+   canonical==="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html";
+  const brazilianLaw=canonical==="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
+  if(!germanLaw&&!brazilianLaw)fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
   let decoded;
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
   const legalText=htmlText(decoded).replace(/&sect;/giu,"§");
-  if(!/§\s*64/iu.test(legalText)||
-     !/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText)){
-   fail(label+" does not contain the exact expected German §64 legal wording.","SOURCE_ENCODING_INVALID");
+  if(germanLaw){
+   if(!/§\s*64/iu.test(legalText)||
+      !/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText)){
+    fail(label+" does not contain the exact expected German §64 legal wording.","SOURCE_ENCODING_INVALID");
+   }
+  }else if(!/Art\.\s*41/iu.test(legalText)||
+           !/setenta\s+anos/iu.test(legalText)||
+           !/falecimento/iu.test(legalText)||
+           !/Parágrafo\s+único/iu.test(legalText)||
+           !/obras\s+póstumas/iu.test(legalText)){
+   fail(label+" does not contain the exact Brazilian Article 41 post-death and posthumous-work wording.","SOURCE_ENCODING_INVALID");
   }
   return decoded;
  }

@@ -2868,6 +2868,27 @@ test("German §64 proof accepts only the two exact official URLs and preserves s
  ),{code:"SOURCE_ENCODING_INVALID"});
 });
 
+test("Brazilian Article 41 supports Windows-1252 only for the exact official statute URL and exact posthumous-work wording",()=>{
+ const url="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
+ const page="<!doctype html><html><body><p>Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1 de janeiro do ano subsequente ao de seu falecimento.</p><p>Parágrafo único. Aplica-se às obras póstumas o prazo de proteção a que alude o caput deste artigo.</p></body></html>";
+ const bytes=Uint8Array.from([...page].map(character=>{
+  const code=character.codePointAt(0);
+  if(code>255)throw new Error("Fixture must contain only Windows-1252 code points.");
+  return code;
+ }));
+ assert.throws(()=>new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+ const decoded=decodeRuntime30ApprovedSourceText(url,bytes,"Brazilian Copyright Law No. 9.610/1998");
+ assert.match(decoded,/Art\. 41/u);
+ assert.match(decoded,/setenta anos/u);
+ assert.match(decoded,/obras póstumas/u);
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(
+  "https://www.planalto.gov.br/ccivil_03/leis/l9611.htm",bytes,"Unpinned Brazilian statute"
+ ),{code:"SOURCE_ENCODING_INVALID"});
+ const malformed=page.replace("obras póstumas","obras comuns");
+ const malformedBytes=Uint8Array.from([...malformed].map(character=>character.codePointAt(0)));
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(url,malformedBytes,"Malformed Article 41 proof"),{code:"SOURCE_ENCODING_INVALID"});
+});
+
 test("Persian Chahār Maqāla scan verifies the exact 1927 edition, Qazvini editor term and German/Brazil public-domain evidence",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-fa-chahar-maqaleh-1927");
  assert.ok(source);assert.equal(source.languageBase,"fa");assert.equal(source.ocrLanguage,"fas");
