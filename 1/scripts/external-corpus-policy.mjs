@@ -782,7 +782,7 @@ const TAMIL_SCANS = new Map([
  ["commons-ta-panchathanthiram-1898",Object.freeze({
   title:"பஞ்சதந்திரம்",
   author:"Thandavaraya Mudaliar",
-  sourceFormat:"pdf",
+  scanFormat:"pdf",
   authorNative:"தாண்டவராய முதலியார்",
   publicationYear:1898,
   firstPublicationYear:1858,
@@ -819,7 +819,7 @@ const TAMIL_SCANS = new Map([
   publicDomainFrom:"1988-01-01",
   workLicense:"Public domain in Sri Lanka and Brazil",
   rightsJurisdiction:"Sri Lanka and Brazil",
-  sourceFormat:"djvu",
+  scanFormat:"djvu",
   sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/c/c0/%E0%AE%A4%E0%AF%86%E0%AE%A9%E0%AF%8D%E0%AE%AE%E0%AF%8A%E0%AE%B4%E0%AE%BF_%E0%AE%B5%E0%AE%B0%E0%AE%B2%E0%AE%BE%E0%AE%B1%E0%AF%81.djvu",
   rightsProofUrl:"https://commons.wikimedia.org/wiki/File%3A%E0%AE%A4%E0%AF%86%E0%AE%A9%E0%AF%8D%E0%AE%AE%E0%AF%8A%E0%AE%B4%E0%AE%BF_%E0%AE%B5%E0%AE%B0%E0%AE%B2%E0%AE%BE%E0%AE%B1%E0%AF%81.djvu",
   authorProofUrl:"https://tamil.wiki/wiki/A._Muthuthambi_Pillai",
