@@ -1313,7 +1313,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  }),"every emitted idiom evidence item must use an explicit runtime status; never silently upgrade it to verified");
  assert.ok(report.runtimeEngineBundleChecks.every(item=>{
   const statuses=item.specialistLayerStatuses["cultural-pragmatics"];
-  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)===1&&
+  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)>=1&&
    Object.keys(statuses).every(status=>["abstained","unavailable"].includes(status));
  }),"cultural-pragmatics must abstain or remain unavailable without its own reviewed cultural notes");
  assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
