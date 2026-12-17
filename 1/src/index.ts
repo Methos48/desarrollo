@@ -1485,7 +1485,8 @@ export type {
 
 export {
   extractRuntime30NarrativeCandidates,
-  extractRuntime30NarrativeCandidatesFromResult
+  extractRuntime30NarrativeCandidatesFromResult,
+  buildRuntime30NarrativeCandidateState
 } from "./runtime30-narrative-extraction.js";
 export type {
   Runtime30NarrativeRoleArgument,
