@@ -156,6 +156,13 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.deepEqual(second.segmentEventIds, ["segment-" + firstText.length + "-event-0"]);
   assert.equal(second.memory.state.events[0].id, "segment-0-event-0");
   assert.equal(second.memory.state.events[1].id, second.segmentEventIds[0]);
+  assert.notEqual(
+    second.memory.state.events[0].evidence[0].evidenceId,
+    second.memory.state.events[1].evidence[0].evidenceId,
+    "evidence ledger IDs must remain unique across appended segments",
+  );
+  assert.match(second.memory.state.events[1].evidence[0].evidenceId,
+    new RegExp("^segment-" + firstText.length + ":"));
   assert.equal(second.memory.state.events[1].evidence[0].startUtf16,
     firstText.length + secondText.indexOf("escaped"));
   assert.equal(second.memory.state.events[1].arguments[0].evidence[0].startUtf16, firstText.length);

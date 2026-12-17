@@ -158,9 +158,21 @@ export async function analyzeRuntime30NarrativeSegment(
 
   // Engine evidence IDs are local to a segment. Story event IDs must be global
   // across all appended segments, so use the exact source-prefix offset.
+  const namespaceEvidence = (items: NarrativeStoryState["events"][number]["evidence"]) =>
+    Object.freeze(items.map(item => Object.freeze({
+      ...item,
+      evidenceId: "segment-" + segmentStartUtf16 + ":" + item.evidenceId,
+    })));
   const events = candidateGraph.events.map((event, index) => Object.freeze({
     ...event,
     id: "segment-" + segmentStartUtf16 + "-event-" + index,
+    evidence: namespaceEvidence(event.evidence),
+    ...(event.arguments === undefined ? {} : {
+      arguments: Object.freeze(event.arguments.map(argument => Object.freeze({
+        ...argument,
+        evidence: namespaceEvidence(argument.evidence),
+      }))),
+    }),
   }));
   const segmentInput: NarrativeStoryInput = {
     storyId: input.storyId,
