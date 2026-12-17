@@ -1,0 +1,227 @@
+name: RUNTIME-30 live CC0 corpus discovery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "1/scripts/discover-common-voice-cc0-candidates.mjs"
+      - "1/scripts/discover-common-voice-spontaneous-cc0-candidates.mjs"
+      - "1/scripts/discover-arabic-collections-online.mjs"
+      - "1/scripts/discover-common-voice-regional-v26-candidates.mjs"
+      - "1/tests/arabic-collections-online-discovery.test.mjs"
+      - "1/src/language-catalog.ts"
+      - ".github/workflows/runtime30-corpus-discovery.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime30-live-corpus-discovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Common Voice Scripted Speech CC0 (all verified releases)
+            pipeline: scripted
+            script: discover-common-voice-cc0-candidates.mjs
+            output: runtime30-scripted-cc0-candidates.json
+          - label: Common Voice Spontaneous Speech 6.0
+            pipeline: spontaneous
+            script: discover-common-voice-spontaneous-cc0-candidates.mjs
+            output: runtime30-spontaneous-cc0-candidates.json
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Install project dependencies
+        working-directory: 1
+        run: npm install --no-audit --no-fund
+      - name: Build RUNTIME-30
+        working-directory: 1
+        run: npm run build
+      - name: Discover exact-locale CC0 datasets and preserve full public metadata
+        working-directory: 1
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/${{ matrix.output }}
+          SUMMARY_FILE: ${{ runner.temp }}/${{ matrix.pipeline }}-summary.json
+        run: |
+          set -euo pipefail
+          node "scripts/${{ matrix.script }}" --check --output="$CANDIDATE_FILE" > "$SUMMARY_FILE"
+          node --input-type=module - "$CANDIDATE_FILE" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const report = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (report.registryType !== "discovery-candidates-not-training-allowlist") {
+            throw new Error("Discovery output must remain a candidate registry, never the training allowlist.");
+          }
+          if (report.licenseRequired !== "CC0-1.0" || !Array.isArray(report.candidates)) {
+            throw new Error("Discovery output is missing its CC0 policy or candidate array.");
+          }
+          for (const candidate of report.candidates) {
+            if (candidate.licenseAbbreviation !== "CC0-1.0" ||
+                candidate.task !== "ASR" ||
+                typeof candidate.locale !== "string" ||
+                typeof candidate.languageBase !== "string" ||
+                typeof candidate.metadataUrl !== "string" ||
+                typeof candidate.rightsEvidenceUrl !== "string") {
+              throw new Error("Candidate metadata failed the exact-locale/CC0 provenance gate.");
+            }
+          }
+          const locales = new Set(report.candidates.map(item => item.locale));
+          const variants = report.candidates.filter(item => item.locale !== item.languageBase);
+          process.stdout.write(JSON.stringify({
+            release: report.release,
+            candidates: report.candidates.length,
+            exactLocales: locales.size,
+            targetLocales: report.targetLocaleCount,
+            exactVariantLocales: new Set(variants.map(item => item.locale)).size,
+            targetVariantLocales: report.targetVariantLocaleCount,
+            languagesWithMetadata: report.languagesWithVerifiedCatalogMetadata,
+            languagesMissing: report.languagesMissing,
+            acquisitionStatus: report.acquisitionStatus,
+            trainingStatus: report.trainingStatus,
+            note: "Public metadata candidates only; no audio/text download, no allowlist mutation, no model training."
+          }, null, 2) + "\\n");
+          NODE
+          cat "$SUMMARY_FILE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload candidate metadata artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-${{ matrix.pipeline }}-cc0-discovery-${{ github.run_id }}
+          path: ${{ runner.temp }}/${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 14
+  discover-aco-arabic:
+    name: Arabic Collections Online public-domain metadata candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Verify ACO metadata discovery tests
+        working-directory: 1
+        run: node --test tests/arabic-collections-online-discovery.test.mjs
+      - name: Discover Arabic public-domain book metadata only
+        working-directory: 1
+        env:
+          ACO_CANDIDATE_FILE: ${{ runner.temp }}/runtime30-aco-arabic-candidates.json
+        run: |
+          set -euo pipefail
+          node scripts/discover-arabic-collections-online.mjs --max-items=600 --output="$ACO_CANDIDATE_FILE"
+          node --input-type=module - "$ACO_CANDIDATE_FILE" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const result = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (!["metadata-discovery-complete", "partial-metadata-discovery"].includes(result.status) ||
+              result.schemaVersion !== "runtime30-aco-arabic-candidate-discovery/1.0.0" ||
+              result.projectLanguageBase !== "ar" ||
+              !Array.isArray(result.candidates) ||
+              result.candidateCount < 1 ||
+              result.apiItemCount < 1 ||
+              result.acquisitionPerformed !== false ||
+              result.pdfDownloaded !== false ||
+              result.ocrPerformed !== false ||
+              result.trainingPerformed !== false ||
+              result.trainingAllowlistMutated !== false) {
+            throw new Error("ACO discovery output violates the metadata-only/no-training contract.");
+          }
+          for (const candidate of result.candidates) {
+            if (candidate.trainingAuthorized !== false ||
+                candidate.binarySha256Verified !== false ||
+                !candidate.status.startsWith("candidate-metadata-only")) {
+              throw new Error("ACO candidate was incorrectly promoted beyond metadata discovery.");
+            }
+          }
+          process.stdout.write(JSON.stringify({
+            status: result.status,
+            candidateCount: result.candidateCount,
+            apiItemCount: result.apiItemCount,
+            reportedResourceCount: result.reportedResourceCount,
+            rightsState: "candidate-only-not-authorized",
+            acquisitionPerformed: false,
+            trainingPerformed: false
+          }, null, 2) + "\n");
+          NODE
+          cat "$RUNNER_TEMP/runtime30-aco-arabic-candidates.json" >/dev/null
+      - name: Upload Arabic public-domain metadata candidates
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-aco-arabic-metadata-candidates-${{ github.run_id }}
+          path: ${{ runner.temp }}/runtime30-aco-arabic-candidates.json
+          if-no-files-found: error
+          retention-days: 14
+
+  discover-regional-v26:
+    name: Common Voice regional Scripted Speech 26.0 metadata candidates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Install project dependencies
+        working-directory: 1
+        run: npm install --no-audit --no-fund
+      - name: Build RUNTIME-30
+        working-directory: 1
+        run: npm run build
+      - name: Discover regional CC0 metadata only
+        working-directory: 1
+        env:
+          CANDIDATE_SUMMARY: ${{ runner.temp }}/runtime30-common-voice-regional-v26-summary.json
+        run: |
+          set -euo pipefail
+          node scripts/discover-common-voice-regional-v26-candidates.mjs > "$CANDIDATE_SUMMARY"
+          node --input-type=module - "$CANDIDATE_SUMMARY" <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const report = JSON.parse(await readFile(process.argv[2], "utf8"));
+          if (report.status !== "metadata-discovery-only" ||
+              report.acquisitionStatus !== "not-acquired" ||
+              report.trainingStatus !== "not-trained" ||
+              report.downloadPerformed !== false ||
+              report.termsAccepted !== false ||
+              !Number.isSafeInteger(report.candidateCount) || report.candidateCount < 0) {
+            throw new Error("Regional Common Voice discovery must remain metadata-only and non-training.");
+          }
+          process.stdout.write(JSON.stringify({
+            release: report.release,
+            catalogueItemsRead: report.catalogueItemsRead,
+            candidates: report.candidateCount,
+            metadataAudited: report.metadataAuditedCount,
+            acquisitionStatus: report.acquisitionStatus,
+            trainingStatus: report.trainingStatus,
+            downloadPerformed: report.downloadPerformed
+          }, null, 2) + "\n");
+          NODE
+          cat "$CANDIDATE_SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload regional metadata discovery summary
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: runtime30-common-voice-regional-v26-metadata-${{ github.run_id }}
+          path: ${{ runner.temp }}/runtime30-common-voice-regional-v26-summary.json
+          if-no-files-found: error
+          retention-days: 14

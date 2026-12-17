@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "he",
+  "localeScope": [
+    "he"
+  ],
+  "reviewedAt": "2026-12-17T10:54:55.306Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada fila original por plausibilidad del lema, categoría gramatical, escritura, correspondencia con el concepto y alcance de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada buscó homógrafos, polisemia, restricciones de registro, formas aspectuales/direccionales, diferencias regionales y falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística ni revisión humana o nativa.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto; no se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-he-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "4cd24ed896434364c814a89ee4e46448e4f90fc5ca761c3d2f2c43b169b42125",
+      "byteLength": 9994,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:he:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:he:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag he. מים is the ordinary lexical form for water and is morphologically plural-shaped; אדמה denotes soil/ground and does not by itself select the planet sense of Earth.",
+        "עלה is ambiguous across noun and verb readings without vocalization. בעל חיים is a conventional compound for animal, while חיה is used as the single-token feminine noun lemma for word-level segmentation. Child ילד is masculine singular; verbs are represented in infinitival ל-forms."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-he-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "1427a7ed0e3ec8c32475ffaa7a68aacdc7620e823b8f626143e078b682bf6c71",
+      "byteLength": 21013,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:he:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:he:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag he. מים is the ordinary lexical form for water and is morphologically plural-shaped; אדמה denotes soil/ground and does not by itself select the planet sense of Earth.",
+        "עלה is ambiguous across noun and verb readings without vocalization. בעל חיים is a conventional compound for animal, while חיה is used as the single-token feminine noun lemma for word-level segmentation. Child ילד is masculine singular; verbs are represented in infinitival ל-forms."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review",
+      "reviewedAt": "2026-12-17T10:54:55.306Z"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto he; no se extiende a tags regionales.",
+    "La cobertura es un lexicón original de 48 conceptos; no demuestra comprensión general de morfología, sintaxis, semántica ni pragmática."
+  ]
+}

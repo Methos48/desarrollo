@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "th",
+  "localeScope": [
+    "th"
+  ],
+  "reviewedAt": "2026-12-15T07:50:35.925Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed every project-authored entry for lemma plausibility, script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged homographs, polysemy, regional/register variation, semantic overreach and definitions that could mislead disambiguation.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-th-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "71fe2c8643fdbe1fe4be9f22ddadfa52043b4720991987f62624bfd310918b35",
+      "byteLength": 10146,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:th:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:th:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "เสียง can mean sound or voice; this entry scopes it to human vocal sound.",
+        "บ้าน can mean both home and house; the two package concepts use different contextual definitions."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-th-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "82b9dda6f06a92ee4ce588d2aa03be8b6d84bcac82225f3e1750e04952d58de7",
+      "byteLength": 20964,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:th:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:th:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "ดิน is soil/earth material, not the planet Earth.",
+        "ทุ่งนา is specifically a rice field/paddy field, not a generic field.",
+        "ดาว can refer to a star or celestial body; the definition scopes it to a star."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "This is AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag th; no regional tag inherits it.",
+    "Coverage is limited to 48 lexicon entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}

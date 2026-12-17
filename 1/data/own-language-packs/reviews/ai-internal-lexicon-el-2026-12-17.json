@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "el",
+  "localeScope": [
+    "el"
+  ],
+  "reviewedAt": "2026-12-17T10:39:12.456Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada una de las filas originales del paquete para plausibilidad del lema, integridad de escritura, categoría gramatical, mapeo con el concepto y coherencia de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada adversarial buscó homógrafos, polisemia, restricciones de uso, diferencias de registro, género/número implícitos, formas aspectuales o direccionales y posibles falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística, revisión humana ni revisión por hablante nativo.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto. No se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-el-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "6d5b1a0402545d5b2b1356743b80684ef77dc580620db1b04ee4e9f5ad58bdaa",
+      "byteLength": 10054,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:el:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:el:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag el. Φεγγάρι is a common everyday word for moon; γη can denote land/soil/Earth; φύλλο can mean leaf or sheet/page; χωράφι is specifically a cultivated field.",
+        "Μιλάω is a common colloquial verb for speak, while μιλώ is an alternate form. Περπατώ means walk, έρχομαι means come, and ταξίδι is a journey/trip. No el-CY approval is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-el-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "b6e5c5ba0f242d2598d1166c756c99ae856395ee421dd1029b89a5a39c23894f",
+      "byteLength": 20964,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:el:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:el:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag el. Φεγγάρι is a common everyday word for moon; γη can denote land/soil/Earth; φύλλο can mean leaf or sheet/page; χωράφι is specifically a cultivated field.",
+        "Μιλάω is a common colloquial verb for speak, while μιλώ is an alternate form. Περπατώ means walk, έρχομαι means come, and ταξίδι is a journey/trip. No el-CY approval is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto el; no se extiende a tags regionales como cs-CZ, da-DK o el-CY.",
+    "La cobertura es un lexicón original de 48 conceptos por idioma; no demuestra comprensión general de morfología, sintaxis, semántica, pragmática ni uso dialectal."
+  ]
+}

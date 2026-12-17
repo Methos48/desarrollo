@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "runtime30-ai-pragmatics-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ur",
+  "localeScope": [
+    "ur"
+  ],
+  "reviewedAt": "2026-12-17T11:26:22.087Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Revisó ambos patrones en su idioma y variante exactos; reconstruyó los tramos UTF-16 y comprobó marcador, compromiso, condición, alternativa e interpretación limitada.",
+    "adversarialPass": "Desafió marcadores ambiguos, negación aislada, cues solapados, falta de contexto y sobregeneralización regional/cultural.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema IA; no son revisión estadística independiente ni certificación humana/nativa.",
+    "sourcePolicy": "Solo ejemplos originales del proyecto; no se copió corpus, diccionario ni diálogo de terceros."
+  },
+  "sourceDraft": {
+    "batchId": "OWN-BASE-PRAGMATICS-ACCEPTANCE-REFUSAL-60-2026-12-02",
+    "sourcePath": "1/data/own-language-packs/drafts/own-original-pragmatics-acceptance-refusal-60-v0.1.0.jsonl"
+  },
+  "resources": [
+    {
+      "resourceId": "own-ur-pragmatics-acceptance-refusal-0.1.0",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "sha256": "f8e4057561b3c1ebad3616a6434e26bedaa45bd1901110fb9b23b7a100963f44",
+      "byteLength": 1019,
+      "entriesReviewed": 2,
+      "primaryReviewReference": "ai-primary:runtime30:pragmatics:ur:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:ur:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "exact-language-tag",
+          "UTF-16-span-reconstruction",
+          "expression-marker",
+          "commitment-or-condition-cue",
+          "interpretation-scope",
+          "counter-cue-separation"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "ambiguous-affirmation-negation",
+          "minimum-context-evidence",
+          "cue-overlap",
+          "condition-and-alternative-co-presence",
+          "locale-isolation",
+          "no-cultural-overclaim"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "entries": [
+    {
+      "entryId": "own-20261202-pragmatics-acceptance-commitment-ur-001",
+      "sampleKind": "acceptance-commitment",
+      "expression": "ہاں",
+      "contextCues": [
+        "ابھی محفوظات کا کمرہ کھول کر"
+      ],
+      "counterCues": [
+        "نہیں کھول سکتا"
+      ],
+      "minimumEvidenceHits": 1
+    },
+    {
+      "entryId": "own-20261202-pragmatics-refusal-with-alternative-ur-001",
+      "sampleKind": "refusal-with-alternative",
+      "expression": "نہیں کھول سکتا",
+      "contextCues": [
+        "دستخط ہونے سے پہلے",
+        "دستخط کے بعد رجسٹر مطالعے کی میز تک لا سکتا ہوں۔"
+      ],
+      "counterCues": [
+        "ہاں"
+      ],
+      "minimumEvidenceHits": 2
+    }
+  ],
+  "limitations": [
+    "AI-internal review only; not human/native-speaker, independent-gold or statistical independence.",
+    "Exact base tag ur only; no regional tag inherits it.",
+    "Two speech-act patterns only; not comprehensive pragmatics, idioms or cultural pragmatics.",
+    "The engine reports evidence-supported readings, not private speaker intention."
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "it",
+  "localeScope": [
+    "it"
+  ],
+  "reviewedAt": "2026-12-17T10:42:19.443Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada fila original por plausibilidad del lema, escritura, categoría gramatical, relación concepto-lema y coherencia de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada buscó homógrafos, polisemia, diferencias de registro, género/número, restricciones aspectuales/direccionales, variación regional y falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística ni revisión humana/nativa.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto; no se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-it-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "5ee813b38be065b1a4f58c0aa2f80b4939194116563e224861285dc80be0a6c6",
+      "byteLength": 9975,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:it:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:it:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag it. Casa is house/home; amico is masculine singular and can act as a generic default but does not encode feminine amica; bambino is masculine child/boy.",
+        "Terra can mean soil/land/Earth; foglia is botanical leaf; campo is field; prendere is a broad take/take-up verb. These lemma-level entries do not claim full inflectional or regional coverage."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-it-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "411bb7a8fb70788abfccb4829a846cb103173ecf2c1edaecca41146be0210c0c",
+      "byteLength": 20798,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:it:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:it:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag it. Casa is house/home; amico is masculine singular and can act as a generic default but does not encode feminine amica; bambino is masculine child/boy.",
+        "Terra can mean soil/land/Earth; foglia is botanical leaf; campo is field; prendere is a broad take/take-up verb. These lemma-level entries do not claim full inflectional or regional coverage."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto it; no se extiende a tags regionales ni a Nynorsk para no.",
+    "La cobertura es un lexicón original de 48 conceptos; no demuestra comprensión general de morfología, sintaxis, semántica ni pragmática."
+  ]
+}

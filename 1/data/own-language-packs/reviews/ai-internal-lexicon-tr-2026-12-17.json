@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "tr",
+  "localeScope": [
+    "tr"
+  ],
+  "reviewedAt": "2026-12-17T10:42:19.443Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada fila original por plausibilidad del lema, escritura, categoría gramatical, relación concepto-lema y coherencia de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada buscó homógrafos, polisemia, diferencias de registro, género/número, restricciones aspectuales/direccionales, variación regional y falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística ni revisión humana/nativa.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto; no se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-tr-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "fe3f2cdaca4aa6733d236484ff985416895850b57446cafd03f50dfafbb11f40",
+      "byteLength": 9968,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:tr:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:tr:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag tr. Toprak denotes soil/ground and may refer to earth; tarla is a cultivated field; yol is road/way; ay is both moon and month.",
+        "Almak spans take/get/receive/buy depending on context; ev means house/home; kalp is heart. Verbs are infinitives; no regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-tr-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "9f5a2f9420dd4fdaec0b3b76691fdc214ae4eb33bacb1ec805e0d8513da38ce6",
+      "byteLength": 20793,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:tr:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:tr:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag tr. Toprak denotes soil/ground and may refer to earth; tarla is a cultivated field; yol is road/way; ay is both moon and month.",
+        "Almak spans take/get/receive/buy depending on context; ev means house/home; kalp is heart. Verbs are infinitives; no regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto tr; no se extiende a tags regionales ni a Nynorsk para no.",
+    "La cobertura es un lexicón original de 48 conceptos; no demuestra comprensión general de morfología, sintaxis, semántica ni pragmática."
+  ]
+}

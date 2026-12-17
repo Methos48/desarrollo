@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-ro-linguistic-data",
+  "packageVersion": "0.0.6",
+  "baseLanguage": "ro",
+  "displayName": "Rumano — paquete de datos propios",
+  "targetVariantTags": [
+    "ro",
+    "ro-RO",
+    "ro-MD"
+  ],
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-ro-lexicon-core-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 11502,
+      "sha256": "4999e134d79176899ce7f13d565263073b3533dfcee1ce8f218c91bea9db823f",
+      "languageTag": "ro",
+      "variantTags": [
+        "ro"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:core-concept-lexicon:0.1.0",
+      "createdAt": "2026-11-30T23:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ro:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:51.895Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:core:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "4999e134d79176899ce7f13d565263073b3533dfcee1ce8f218c91bea9db823f",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-ro-lexicon-expanded-0.2.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 24700,
+      "sha256": "414c2835a2ca19aa60371f799c18e17b5ca273bd0a367ddc8a11f575af182e77",
+      "languageTag": "ro",
+      "variantTags": [
+        "ro"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:lexicon-expansion-32-concepts:0.2.0",
+      "createdAt": "2026-11-30T23:30:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ro:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:51.895Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ro:expanded:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "414c2835a2ca19aa60371f799c18e17b5ca273bd0a367ddc8a11f575af182e77",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-ro-orthography-unicode-0.1.0",
+      "family": "orthography-unicode",
+      "relativePath": "resources/own-orthography-unicode-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 3138,
+      "sha256": "581c2b0d6dc10384dcafd0c639812dc23734fd00a2aaf0b8308c78d0f9f76a05",
+      "languageTag": "ro",
+      "variantTags": [
+        "ro"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:orthography-unicode-samples:0.1.0",
+      "createdAt": "2026-11-30T23:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-ro-punctuation-typography-0.1.0",
+      "family": "punctuation-typography",
+      "relativePath": "resources/own-ro-punctuation-typography-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 5934,
+      "sha256": "8bbab14e4b17b27c4f530e9a0a1e7d82cc82136edbb1110819fd5ff36a9db434",
+      "languageTag": "ro",
+      "variantTags": [
+        "ro"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-12-01",
+      "sourceReference": "project-original:punctuation-typography-samples:0.1.0",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-and-rights-review"
+      }
+    }
+  ]
+}

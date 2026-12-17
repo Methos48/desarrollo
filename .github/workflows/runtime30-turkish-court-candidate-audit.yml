@@ -1,0 +1,43 @@
+name: RUNTIME-30 Turkish court corpus candidate audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "1/package.json"
+      - "1/scripts/audit-runtime30-turkish-court-candidate.mjs"
+      - "1/tests/runtime30-turkish-court-candidate-audit.test.mjs"
+      - "1/docs/RUNTIME30_TURKISH_COURT_CORPUS_CANDIDATE_2026-12-12.md"
+      - ".github/workflows/runtime30-turkish-court-candidate-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime30-turkish-court-candidate-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22.13.0"
+      - name: Install exact project dependencies
+        working-directory: 1
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Test candidate privacy and integrity gates
+        working-directory: 1
+        run: node --test tests/runtime30-turkish-court-candidate-audit.test.mjs
+      - name: Audit pinned AYM Norm candidate (aggregate output only)
+        working-directory: 1
+        timeout-minutes: 10
+        run: node scripts/audit-runtime30-turkish-court-candidate.mjs

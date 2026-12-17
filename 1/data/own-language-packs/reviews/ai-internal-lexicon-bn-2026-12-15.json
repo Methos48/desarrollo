@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "bn",
+  "localeScope": [
+    "bn"
+  ],
+  "reviewedAt": "2026-12-15T07:43:22.274Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Revisó cada fila creada por el proyecto para plausibilidad del lema bengalí, integridad de escritura, categoría gramatical, correspondencia concepto-glosa y alcance de la definición española.",
+    "adversarialPass": "Buscó homógrafos, sentidos alternativos, variación regional, errores de categoría gramatical, sobreextensión semántica y definiciones que pudieran inducir desambiguación incorrecta.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística ni revisión humana/nativa.",
+    "sourcePolicy": "Solo recursos originales del proyecto; no se copió corpus, lista léxica ni diccionario de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-bn-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "018897d803bbe2053c4943ccbcfad228b7d0e2b820f3340f9459de9b042a2d7d",
+      "byteLength": 10086,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:bn:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:bn:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "জল es un término bengalí válido para agua; পানি también es común, especialmente en Bangladesh. No se infiere una preferencia regional.",
+        "পড়া puede significar leer, estudiar o caer en otros contextos; la definición de esta entrada limita el sentido a leer texto."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-bn-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "6ac4e02330dc61d5cc19a0c88dcc0c4f3e84275e74964fb191294ae22e623d1d",
+      "byteLength": 20997,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:bn:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:bn:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "তারা también puede ser pronombre; esta fila se limita al sustantivo astronómico mediante su categoría y definición.",
+        "পাতা puede significar hoja o página; esta fila se limita a la hoja vegetal.",
+        "মাটি se acotó a suelo/tierra como material y excluye explícitamente el planeta Tierra.",
+        "ঘর se amplió a casa/hogar/habitación para evitar una definición demasiado estrecha."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "Los recursos aplican solo al tag exacto bn. No se extiende la aprobación a bn-BD, bn-IN ni a otros tags regionales.",
+    "La cobertura se limita a 48 entradas y no demuestra comprensión general de la morfología, sintaxis, semántica o pragmática bengalí."
+  ]
+}

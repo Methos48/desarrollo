@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ar",
+  "localeScope": [
+    "ar"
+  ],
+  "reviewedAt": "2026-12-15T07:53:35.033Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed every project-authored entry for lemma plausibility, script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged polysemy, homographs, register, regional variation, semantic overreach and definitions that could mislead disambiguation.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-ar-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "843e792177f22324026b32de4ad752435d30be7c426f6c7f1a5b5b6d7d45bf90",
+      "byteLength": 9998,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ar:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ar:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "مسكن is a formal/general word for dwelling or residence; بيت is a common everyday term for house/home.",
+        "كتب and قرأ are citation forms in the Arabic perfect third-person masculine singular; Arabic verb inflection changes by person, gender and number.",
+        "صديق is masculine grammatical form; صديقة is its feminine counterpart.",
+        "صوت may mean sound or voice; the definition scopes the entry to human vocal sound."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-ar-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "9caf29f000d60fa4ff8ea07f12404401e310e16038df46baeade4624b7ae8ee8",
+      "byteLength": 20757,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ar:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ar:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "أرض is polysemous between planet Earth, land and ground; this entry was limited to the planet.",
+        "حقل is narrowed to an agricultural/cultivated field, not scientific, oil or figurative fields.",
+        "ورقة can mean leaf, sheet or paper; this entry is limited to a plant leaf.",
+        "قلب is the anatomical heart here; figurative senses are excluded.",
+        "طفل is a masculine grammatical form and may be used generically; the entry does not imply that children are exclusively male.",
+        "منزل is a dwelling/house; مسكن and بيت can cover related home/residence senses."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "This is AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag ar; no regional tag inherits it.",
+    "Coverage is limited to 48 lexicon entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}

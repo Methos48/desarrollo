@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-vi-linguistic-data",
+  "packageVersion": "0.0.5",
+  "baseLanguage": "vi",
+  "displayName": "Vietnamita — paquete de datos propios",
+  "targetVariantTags": [
+    "vi",
+    "vi-VN"
+  ],
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-vi-lexicon-core-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 10075,
+      "sha256": "bcdef89a718eb173f486dd486fa720e08ca9be2de8740cd67c40988102ba20d3",
+      "languageTag": "vi",
+      "variantTags": [
+        "vi"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:core-concept-lexicon:0.1.0",
+      "createdAt": "2026-11-30T23:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:vi:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:vi:core:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:vi:core:2026-12-15",
+          "reviewedResourceSha256": "bcdef89a718eb173f486dd486fa720e08ca9be2de8740cd67c40988102ba20d3",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-vi-lexicon-expanded-0.2.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 20713,
+      "sha256": "ba7b54d79f3e753769599598fe4203b7067fe583e0a500275f34d3a51d31d7b5",
+      "languageTag": "vi",
+      "variantTags": [
+        "vi"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:lexicon-expansion-32-concepts:0.2.0",
+      "createdAt": "2026-11-30T23:30:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:vi:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:vi:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:vi:expanded:2026-12-15",
+          "reviewedResourceSha256": "ba7b54d79f3e753769599598fe4203b7067fe583e0a500275f34d3a51d31d7b5",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-vi-orthography-unicode-0.1.0",
+      "family": "orthography-unicode",
+      "relativePath": "resources/own-orthography-unicode-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 3178,
+      "sha256": "bfdcb394cf095f8f1992fe2a6e3f934a0c12c685365f74185b196e3525adf29d",
+      "languageTag": "vi",
+      "variantTags": [
+        "vi"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:orthography-unicode-samples:0.1.0",
+      "createdAt": "2026-11-30T23:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-vi-punctuation-typography-0.1.0",
+      "family": "punctuation-typography",
+      "relativePath": "resources/own-vi-punctuation-typography-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 5950,
+      "sha256": "7b519b6f84dff3bec7120ab78441ef9a196016bedce60c9f2985b8449bb1cc7a",
+      "languageTag": "vi",
+      "variantTags": [
+        "vi"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-12-01",
+      "sourceReference": "project-original:punctuation-typography-samples:0.1.0",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-and-rights-review"
+      }
+    }
+  ]
+}

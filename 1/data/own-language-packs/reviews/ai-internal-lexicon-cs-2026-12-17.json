@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "cs",
+  "localeScope": [
+    "cs"
+  ],
+  "reviewedAt": "2026-12-17T10:39:12.456Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada una de las filas originales del paquete para plausibilidad del lema, integridad de escritura, categoría gramatical, mapeo con el concepto y coherencia de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada adversarial buscó homógrafos, polisemia, restricciones de uso, diferencias de registro, género/número implícitos, formas aspectuales o direccionales y posibles falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística, revisión humana ni revisión por hablante nativo.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto. No se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-cs-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "34feb9ccf53ce01a8a4246ea19c3b298d9fe3cac75c93e9d6c6507c6d920437d",
+      "byteLength": 9974,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:cs:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:cs:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag cs. Domov is a standard lexical choice for home; silnice denotes a road/roadway, while cesta and ulice cover other related concepts. Putování expresses a journey/travelling and is somewhat literary.",
+        "Earth země and leaf list have context-dependent senses; the entries retain their noun category and narrow gloss. Chodit is habitual/general walking, přijít is arrive/come, dávat is imperfective give and vzít is perfective take."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-cs-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "2eff9210160054696690120f58ed34915732fb8c02ac36988d3d08d2eb313913",
+      "byteLength": 20791,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:cs:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:cs:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag cs. Domov is a standard lexical choice for home; silnice denotes a road/roadway, while cesta and ulice cover other related concepts. Putování expresses a journey/travelling and is somewhat literary.",
+        "Earth země and leaf list have context-dependent senses; the entries retain their noun category and narrow gloss. Chodit is habitual/general walking, přijít is arrive/come, dávat is imperfective give and vzít is perfective take."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto cs; no se extiende a tags regionales como cs-CZ, da-DK o el-CY.",
+    "La cobertura es un lexicón original de 48 conceptos por idioma; no demuestra comprensión general de morfología, sintaxis, semántica, pragmática ni uso dialectal."
+  ]
+}

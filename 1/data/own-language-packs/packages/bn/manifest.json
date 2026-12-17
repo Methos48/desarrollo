@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-bn-linguistic-data",
+  "packageVersion": "0.0.4",
+  "baseLanguage": "bn",
+  "displayName": "Bengalí — paquete de datos propios",
+  "targetVariantTags": [
+    "bn",
+    "bn-BD",
+    "bn-IN"
+  ],
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-bn-lexicon-core-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 10086,
+      "sha256": "018897d803bbe2053c4943ccbcfad228b7d0e2b820f3340f9459de9b042a2d7d",
+      "languageTag": "bn",
+      "variantTags": [
+        "bn"
+      ],
+      "observedScripts": [
+        "Beng"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:core-concept-lexicon:0.1.0",
+      "createdAt": "2026-11-30T23:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:bn:2026-12-15",
+        "reviewedAt": "2026-12-15T07:43:22.274Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:bn:core:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:bn:core:2026-12-15",
+          "reviewedResourceSha256": "018897d803bbe2053c4943ccbcfad228b7d0e2b820f3340f9459de9b042a2d7d",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-bn-lexicon-expanded-0.2.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 20997,
+      "sha256": "6ac4e02330dc61d5cc19a0c88dcc0c4f3e84275e74964fb191294ae22e623d1d",
+      "languageTag": "bn",
+      "variantTags": [
+        "bn"
+      ],
+      "observedScripts": [
+        "Beng"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:lexicon-expansion-32-concepts:0.2.0",
+      "createdAt": "2026-11-30T23:30:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:bn:2026-12-15",
+        "reviewedAt": "2026-12-15T07:43:22.274Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:bn:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:bn:expanded:2026-12-15",
+          "reviewedResourceSha256": "6ac4e02330dc61d5cc19a0c88dcc0c4f3e84275e74964fb191294ae22e623d1d",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-bn-orthography-unicode-0.1.0",
+      "family": "orthography-unicode",
+      "relativePath": "resources/own-orthography-unicode-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 3212,
+      "sha256": "e0f7d933c3b3dec0be980734df01f6c8ec6f386889b6f9d3ece27f97e7fb4be0",
+      "languageTag": "bn",
+      "variantTags": [
+        "bn"
+      ],
+      "observedScripts": [
+        "Beng"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:orthography-unicode-samples:0.1.0",
+      "createdAt": "2026-11-30T23:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-bn-punctuation-typography-0.1.0",
+      "family": "punctuation-typography",
+      "relativePath": "resources/own-bn-punctuation-typography-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 6068,
+      "sha256": "4304ef5f8feec7f4910ee3457f1330c30dcea5f930f0201864e8e497d3771bde",
+      "languageTag": "bn",
+      "variantTags": [
+        "bn"
+      ],
+      "observedScripts": [
+        "Beng"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-12-01",
+      "sourceReference": "project-original:punctuation-typography-samples:0.1.0",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-and-rights-review"
+      }
+    }
+  ]
+}

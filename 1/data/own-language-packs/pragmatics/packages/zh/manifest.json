@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-zh-pragmatics-data",
+  "packageVersion": "0.1.0",
+  "baseLanguage": "zh",
+  "displayName": "Chinese Mandarin — patrones pragmáticos propios",
+  "targetVariantTags": [
+    "zh"
+  ],
+  "createdAt": "2026-12-17T11:24:23.069Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-zh-pragmatics-acceptance-refusal-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-pragmatics-acceptance-refusal-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 891,
+      "sha256": "e14c958cef171116bab31eea7ca78dc1bba6cae5820df8584e92813bc259ef99",
+      "languageTag": "zh",
+      "variantTags": [
+        "zh"
+      ],
+      "observedScripts": [
+        "Hani"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:project-original-pragmatics:zh",
+      "creatorReference": "assistant-authored:gpt-6:runtime30-pragmatics:2026-12-17",
+      "sourceReference": "project-original:own-original-pragmatics-acceptance-refusal-60-v0.1.0:zh",
+      "createdAt": "2026-12-17T11:24:23.069Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-pragmatics-review-evidence:zh:2026-12-17",
+        "reviewedAt": "2026-12-17T11:24:23.069Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:pragmatics:zh:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:pragmatics:zh:2026-12-17",
+          "reviewedResourceSha256": "e14c958cef171116bab31eea7ca78dc1bba6cae5820df8584e92813bc259ef99",
+          "blockingFindingCount": 0
+        }
+      }
+    }
+  ]
+}

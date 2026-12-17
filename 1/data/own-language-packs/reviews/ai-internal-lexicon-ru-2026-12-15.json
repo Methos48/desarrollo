@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ru",
+  "localeScope": [
+    "ru"
+  ],
+  "reviewedAt": "2026-12-15T09:14:31.896Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Re-reviewed the corrected entries for script integrity, lexical form, grammatical category, concept mapping, Spanish gloss, definition scope and compatibility with the production word-level segmenter; unchanged entries retain their prior review and byte identity.",
+    "adversarialPass": "An adversarial pass checked ambiguity, register, inflection, lemma collisions across core/expanded resources, Unicode orthography and exact single-token boundaries; corrections were tested against all entries in the affected language packages.",
+    "independence": "Two conceptually separated passes performed by the same GPT-6 assistant; not independent statistical review, human review or native-speaker certification.",
+    "sourcePolicy": "Project-original lexicon resources only. Dictionary references were consulted to verify specific lemma forms; no third-party corpus, dictionary text or wordlist was copied or incorporated."
+  },
+  "resources": [
+    {
+      "resourceId": "own-ru-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "da914fd0bbefe583b53f4be3d191b75d91533868f53e011ed5dfaea57ee03b1c",
+      "byteLength": 10211,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ru:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "жилище expresa morada o residencia y se diferencia de дом como casa o edificio.",
+        "друг es masculino; подруга es la forma femenina común."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-ru-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "14ba64d4c8f3c799400e33579dc85f970fd2aa6c01d8171b7fde7837cbaaf459",
+      "byteLength": 23565,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ru:expanded:word-unit-correction:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script integrity",
+          "lemma plausibility",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition scope",
+          "runtime word granularity",
+          "single-token lexical form"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "gender and number",
+          "inflection/aspect",
+          "regional variation",
+          "semantic scope",
+          "definition overreach",
+          "orthographic token boundaries",
+          "cross-resource lemma collisions",
+          "polysemy after lemma normalization"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "кисть руки restringe mano a la parte distal; рука puede abarcar el brazo completo.",
+        "земля, лист y поле son polisémicos y las definiciones limitan los sentidos de planeta/suelo, hoja vegetal y campo físico.",
+        "ходить es imperfectivo y multidireccional/habitual; идти suele marcar desplazamiento en una dirección.",
+        "кисть se limita a la mano anatómica distal; no se confunde con el brazo completo ni con el sentido de pincel."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag ru; no regional tag inherits it.",
+    "Coverage is limited to 48 original lexicon entries and does not establish general morphology, syntax, semantics, pragmatics or comprehension."
+  ]
+}

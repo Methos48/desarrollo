@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "ur",
+  "localeScope": [
+    "ur"
+  ],
+  "reviewedAt": "2026-12-15T07:52:23.911Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed each project-authored entry for Urdu lemma plausibility, Perso-Arabic-script integrity, grammatical category, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged polysemy, homographs, lexical register, semantic overreach, gender assumptions and definitions that could mislead disambiguation.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original resources only; no third-party corpus, dictionary or wordlist copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-ur-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "3210adce38c0433bd436ca2123acf849b4a51da0b8116637f7ecf11e5ed6f826",
+      "byteLength": 10020,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ur:core:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ur:core:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "دریا generally denotes a river but can refer to a large body of water in some contexts; this entry follows the flowing-river definition.",
+        "یادداشت covers memory/retention and also a note or memorandum; یاد is a common everyday alternative for recollection.",
+        "دوست is a common everyday word for friend and is not marked for grammatical gender."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-ur-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "adc4b046d6c283f4b20f56f91b315ee76f7c01cbfff884ca387d4150744e5bbb",
+      "byteLength": 20831,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:ur:expanded:2026-12-15",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ur:expanded:2026-12-15",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "register",
+          "regional variation",
+          "semantic scope",
+          "definition overreach"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "زمین can mean Earth, land or ground; this row was narrowed to the planet Earth, while مٹی denotes soil/material.",
+        "میدان denotes an open field, ground or arena; this row excludes cultivated plots and figurative uses.",
+        "پتا can mean leaf and also address/clue in other contexts; this entry is limited to the plant organ.",
+        "بچہ is grammatically masculine and can be used generically for a child; it does not imply children are exclusively male.",
+        "مکان is a more formal word for a house/building; گھر is the common general home/dwelling term."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "This is AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag ur; no regional tag inherits it.",
+    "Coverage is limited to 48 lexicon entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}

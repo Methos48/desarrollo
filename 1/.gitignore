@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# Corpus externos: datos privados de entrenamiento, nunca versionar
+data/external-corpus/acquired/

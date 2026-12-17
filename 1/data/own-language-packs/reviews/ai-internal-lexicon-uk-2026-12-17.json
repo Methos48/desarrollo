@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "uk",
+  "localeScope": [
+    "uk"
+  ],
+  "reviewedAt": "2026-12-17T10:40:01.914Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada fila original por plausibilidad del lema, categoría gramatical, escritura, correspondencia con el concepto y alcance de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada buscó homógrafos, polisemia, restricciones de registro, formas aspectuales/direccionales, diferencias regionales y falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística ni revisión humana o nativa.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto; no se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-uk-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "f4d1e6b815e00769583e9709ccdbeab4967d849d92243a1844d5c752fcea61ae",
+      "byteLength": 10049,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:uk:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:uk:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag uk. Оселя is a valid dwelling/home term; земля spans earth/ground/land; листок may denote a leaf or a sheet/page, resolved by the botanical concept.",
+        "Приходити is an imperfective come/arrive verb and ходити is a general/repeated walking-going verb. Насінина is a seed; будинок specifically denotes a house/building. No uk-UA-only regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-uk-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "5c9faa2abfadc6f39d2326577b0b95b93cc0852a9bb0a99703a691e3ed0be967",
+      "byteLength": 20968,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:uk:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:uk:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag uk. Оселя is a valid dwelling/home term; земля spans earth/ground/land; листок may denote a leaf or a sheet/page, resolved by the botanical concept.",
+        "Приходити is an imperfective come/arrive verb and ходити is a general/repeated walking-going verb. Насінина is a seed; будинок specifically denotes a house/building. No uk-UA-only regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto uk; no se extiende a tags regionales.",
+    "La cobertura es un lexicón original de 48 conceptos; no demuestra comprensión general de morfología, sintaxis, semántica ni pragmática."
+  ]
+}

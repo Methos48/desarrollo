@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "1.0.0",
+  "packageId": "own-id-linguistic-data",
+  "packageVersion": "0.0.6",
+  "baseLanguage": "id",
+  "displayName": "Indonesio — paquete de datos propios",
+  "targetVariantTags": [
+    "id",
+    "id-ID"
+  ],
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "ownerReference": "project",
+  "resources": [
+    {
+      "resourceId": "own-id-lexicon-core-0.1.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 11109,
+      "sha256": "631e5086a157b73e935abf7190bded7fc63f419a931d76f2c1e8a7bde226601c",
+      "languageTag": "id",
+      "variantTags": [
+        "id"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:core-concept-lexicon:0.1.0",
+      "createdAt": "2026-11-30T23:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:id:2026-12-15:word-unit-correction",
+        "reviewedAt": "2026-12-15T09:14:31.896Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:core:word-unit-correction:2026-12-15",
+          "reviewedResourceSha256": "631e5086a157b73e935abf7190bded7fc63f419a931d76f2c1e8a7bde226601c",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-id-lexicon-expanded-0.2.0",
+      "family": "lexicon",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 20660,
+      "sha256": "cca230b223b5c1edb246604139e86f1cb5c990d00da2d0cb216520e770a3fe7e",
+      "languageTag": "id",
+      "variantTags": [
+        "id"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:lexicon-expansion-32-concepts:0.2.0",
+      "createdAt": "2026-11-30T23:30:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "approved",
+        "mode": "ai-internal",
+        "reviewerReferences": [],
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:id:2026-12-15",
+        "reviewedAt": "2026-12-15T08:23:09.768Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:id:expanded:2026-12-15",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:id:expanded:2026-12-15",
+          "reviewedResourceSha256": "cca230b223b5c1edb246604139e86f1cb5c990d00da2d0cb216520e770a3fe7e",
+          "blockingFindingCount": 0
+        }
+      }
+    },
+    {
+      "resourceId": "own-id-orthography-unicode-0.1.0",
+      "family": "orthography-unicode",
+      "relativePath": "resources/own-orthography-unicode-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 3481,
+      "sha256": "c0d1dd776553327c444104edff6031fd8e01146ba31f264fc31e36f2f3362eb3",
+      "languageTag": "id",
+      "variantTags": [
+        "id"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-11-30",
+      "sourceReference": "project-original:orthography-unicode-samples:0.1.0",
+      "createdAt": "2026-11-30T23:45:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-review"
+      }
+    },
+    {
+      "resourceId": "own-id-punctuation-typography-0.1.0",
+      "family": "punctuation-typography",
+      "relativePath": "resources/own-id-punctuation-typography-0.1.0.jsonl",
+      "format": "jsonl",
+      "byteLength": 6016,
+      "sha256": "c5d8654c96754c2b92f570c691aecc237aede1f0872abdb17542dc62ed292f18",
+      "languageTag": "id",
+      "variantTags": [
+        "id"
+      ],
+      "observedScripts": [
+        "Latn"
+      ],
+      "direction": "ltr",
+      "origin": "project-authored",
+      "rightsHolderReference": "project",
+      "rightsGrantReference": "owner-instruction:2026-11-30-create-original-language-data",
+      "creatorReference": "assistant-authored:gpt-6:project-session-2026-12-01",
+      "sourceReference": "project-original:punctuation-typography-samples:0.1.0",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "privacyStatus": "non-personal",
+      "review": {
+        "status": "pending",
+        "reviewerReferences": [],
+        "evidenceReference": "pending:independent-native-speaker-and-rights-review"
+      }
+    }
+  ]
+}

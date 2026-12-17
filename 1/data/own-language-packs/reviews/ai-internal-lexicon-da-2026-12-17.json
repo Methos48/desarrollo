@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "da",
+  "localeScope": [
+    "da"
+  ],
+  "reviewedAt": "2026-12-17T10:39:12.456Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Se revisó cada una de las filas originales del paquete para plausibilidad del lema, integridad de escritura, categoría gramatical, mapeo con el concepto y coherencia de la glosa/definición española.",
+    "adversarialPass": "Una segunda pasada adversarial buscó homógrafos, polisemia, restricciones de uso, diferencias de registro, género/número implícitos, formas aspectuales o direccionales y posibles falsos equivalentes.",
+    "independence": "Dos pasadas conceptualmente separadas del mismo sistema de IA; no constituyen independencia estadística, revisión humana ni revisión por hablante nativo.",
+    "sourcePolicy": "Solo se revisaron recursos originales del proyecto. No se copió ni se incorporó ningún diccionario o corpus de terceros."
+  },
+  "resources": [
+    {
+      "resourceId": "own-da-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "4b9fffe572d8870aacddfb6231cb5eb712945166be2e7b523f0aa483b0f624c3",
+      "byteLength": 9955,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:da:core:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:da:core:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag da. Hjem is home; vej is road/way; lys, jord and blad are polysemous and may denote light, soil/Earth, and leaf/sheet respectively.",
+        "Gå is a broad motion verb (walk/go), flod denotes a river, and rejse is both journey and travel. These are conventional lemmas; no regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-da-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "663cd3a39add8fe6502235aa3183d83394f37ad0cfc6f6a82163a5efff356906",
+      "byteLength": 20749,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:da:expanded:2026-12-17",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:da:expanded:2026-12-17",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "script",
+          "lemma",
+          "part-of-speech",
+          "concept mapping",
+          "Spanish gloss",
+          "definition"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy",
+          "homographs",
+          "regional variation",
+          "semantic scope",
+          "aspect/register restrictions"
+        ],
+        "blockingFindings": []
+      },
+      "nonBlockingNotes": [
+        "The review covers only the base tag da. Hjem is home; vej is road/way; lys, jord and blad are polysemous and may denote light, soil/Earth, and leaf/sheet respectively.",
+        "Gå is a broad motion verb (walk/go), flod denotes a river, and rejse is both journey and travel. These are conventional lemmas; no regional preference is inferred."
+      ],
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "limitations": [
+    "La aceptación es interna por IA; no es human-gold, independent-gold, certificación nativa ni independencia estadística.",
+    "La aprobación aplica solo al tag exacto da; no se extiende a tags regionales como cs-CZ, da-DK o el-CY.",
+    "La cobertura es un lexicón original de 48 conceptos por idioma; no demuestra comprensión general de morfología, sintaxis, semántica, pragmática ni uso dialectal."
+  ]
+}
