@@ -291,8 +291,8 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
 
 /**
  * Extend a story with the next source segment without losing prior context.
- * The caller must provide the exact previous source text: this verifies that
- * the accumulated story is append-only before rebasing UTF-16 evidence spans.
+ * The caller must provide the exact previous source text. Existing evidence spans
+ * are revalidated against it; unquoted source gaps are not retained by the graph.
  * Reusing a character ID is an explicit identity link; aliases alone never
  * merge people. Event/relation/state IDs remain globally unique per story.
  */
@@ -307,8 +307,14 @@ export function extendRuntime30NarrativeState(
       segment.storyId !== previous.storyId ||
       segment.languageTag !== previous.languageTag ||
       typeof segment.text !== "string" || segment.text.length === 0) {
-    throw new TypeError("Narrative extension requires the exact prior source prefix and matching story identity/locale.");
+    throw new TypeError("Narrative extension requires prior source text matching the stored evidence spans and matching story identity/locale.");
   }
+  // Revalidate all retained evidence against the supplied prefix before appending.
+  // Unquoted source gaps are not retained, so exact-prefix fidelity remains a caller contract.
+  buildRuntime30NarrativeState({
+    storyId:previous.storyId, languageTag:previous.languageTag, text:previousSourceText,
+    characters:previous.characters, events:previous.events, relations:previous.relations, states:previous.states
+  });
   const fullText = previousSourceText + segment.text;
   const offset = previousSourceText.length;
   const rebase = (items: readonly NarrativeEvidenceSpan[]): NarrativeEvidenceSpan[] =>
@@ -336,8 +342,9 @@ export function extendRuntime30NarrativeState(
   assertFreshIds("relation", previous.relations, segment.relations);
   const priorStates = previous.states;
   const nextStates = segment.states ?? [];
-  const stateKeys = new Set(priorStates.map(item => item.characterId + "\\u0000" + item.attribute + "\\u0000" + item.atEventId));
-  if (nextStates.some(item => stateKeys.has(item.characterId + "\\u0000" + item.attribute + "\\u0000" + item.atEventId))) {
+  const stateKey = (item: NarrativeCharacterState): string => JSON.stringify([item.characterId, item.attribute, item.atEventId]);
+  const stateKeys = new Set(priorStates.map(stateKey));
+  if (nextStates.some(item => stateKeys.has(stateKey(item))) {
     throw new TypeError("Narrative extension repeats a character-state assertion.");
   }
   return buildRuntime30NarrativeState({
