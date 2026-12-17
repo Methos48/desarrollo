@@ -370,7 +370,13 @@ export function extendRuntime30NarrativeState(
     languageTag: previous.languageTag,
     text: fullText,
     characters: [...characters.values()],
-    events: [...previous.events, ...segment.events.map(item => ({...item, evidence:rebase(item.evidence)}))],
+    events: [...previous.events, ...segment.events.map(item => ({
+      ...item,
+      ...(item.arguments === undefined ? {} : {
+        arguments:item.arguments.map(argument => ({...argument, evidence:rebase(argument.evidence)}))
+      }),
+      evidence:rebase(item.evidence)
+    }))],
     relations: [...previous.relations, ...segment.relations.map(item => ({...item, evidence:rebase(item.evidence)}))],
     states: [...priorStates, ...nextStates.map(item => ({...item, evidence:rebase(item.evidence)}))]
   });
