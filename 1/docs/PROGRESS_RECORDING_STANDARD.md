@@ -1,7 +1,7 @@
 # Norma permanente de registro de avances — RUNTIME-30 / Área 1
 
 **Estado:** obligatoria para cada tanda de desarrollo.  
-**Repositorio:** `jmpixelapp-jpg/desarrollo` · **Rama de trabajo:** `main`.  
+**Repositorio:** `Methos48/desarrollo` · **Rama de trabajo:** `main`.  
 **Documento maestro de estado:** [`1/ESTADO_FASE_1_30_IDIOMAS.md`](../ESTADO_FASE_1_30_IDIOMAS.md).
 
 ## Regla principal
