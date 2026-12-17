@@ -2617,7 +2617,7 @@ test("bootstrap statistical selection rejects a per-work regression even when an
   });
   const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
     languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0],sourceIds[1]],
-    sourceFamilyKeys:sourceIds.map(()=>"gutenberg"),sourceMetadata,
+    sourceFamilyKeys:sourceIds.map((_,index)=>index%2===0?"gutenberg":"commons"),sourceMetadata,
     buildBaselineProfile:trainingIds=>({candidate:false,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
     buildCandidateProfile:trainingIds=>({candidate:true,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
     evaluateHoldout(profile,sourceId){
