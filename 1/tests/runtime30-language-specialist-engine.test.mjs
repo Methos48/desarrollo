@@ -551,7 +551,11 @@ test("abstains from corpus-derived candidates when the exact language profile ha
  assert.ok(distributional.every(item=>item.status==="abstained"));
  assert.ok(distributional.every(item=>item.payload.profileSourceCount===1));
  assert.ok(distributional.every(item=>item.payload.candidateSupportRequirementsMet===false));
- assert.ok(distributional.every(item=>/at least two authorized source works/u.test(item.abstentionReason??"")));
+ const cultural=distributional.find(item=>item.layer==="cultural-pragmatics");
+ assert.equal(cultural?.abstentionReason,"Self-supervised distributional evidence cannot establish cultural pragmatics without reviewed exact-locale cultural notes.");
+ assert.ok(distributional.filter(item=>item.layer!=="cultural-pragmatics").every(item=>
+  /at least two authorized source works/u.test(item.abstentionReason??"")
+ ));
 });
 
 test("regional variants use an exact base-language profile, never a sibling regional profile",async()=>{
