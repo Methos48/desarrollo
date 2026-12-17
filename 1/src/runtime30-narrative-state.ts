@@ -146,11 +146,15 @@ function hasPath(from: string, to: string, edges: readonly NarrativeRelation[]):
   return false;
 }
 
+interface NarrativeTemporalEdge {
+  readonly to: string;
+  readonly relation: NarrativeRelation;
+}
 /** Build one reusable adjacency index for source-backed temporal assertions. */
 function buildNarrativeTemporalAdjacency(
   relations: readonly NarrativeRelation[]
-): ReadonlyMap<string, readonly string[]> {
-  const adjacency = new Map<string, string[]>();
+): ReadonlyMap<string, readonly NarrativeTemporalEdge[]> {
+  const adjacency = new Map<string, NarrativeTemporalEdge[]>();
   for (const relation of relations) {
     if (relation.status !== "supported") continue;
     let source: string | undefined;
@@ -162,26 +166,72 @@ function buildNarrativeTemporalAdjacency(
     }
     if (source === undefined || target === undefined) continue;
     const targets = adjacency.get(source) ?? [];
-    targets.push(target);
+    targets.push({to:target,relation});
     adjacency.set(source, targets);
   }
   return adjacency;
 }
+function findTemporalRelationPath(
+  from: string,
+  to: string,
+  adjacency: ReadonlyMap<string, readonly NarrativeTemporalEdge[]>
+): readonly NarrativeRelation[] | null {
+  const pending = [from];
+  const parent = new Map<string, {previous:string;relation:NarrativeRelation}>();
+  const seen = new Set<string>([from]);
+  while (pending.length) {
+    const current = pending.shift()!;
+    if (current === to) {
+      const path: NarrativeRelation[] = [];
+      let cursor = to;
+      while (cursor !== from) {
+        const step = parent.get(cursor);
+        if (!step) return null;
+        path.push(step.relation);
+        cursor = step.previous;
+      }
+      return Object.freeze(path.reverse());
+    }
+    for (const edge of adjacency.get(current) ?? []) {
+      if (seen.has(edge.to)) continue;
+      seen.add(edge.to);
+      parent.set(edge.to,{previous:current,relation:edge.relation});
+      pending.push(edge.to);
+    }
+  }
+  return null;
+}
 function hasDirectedPath(
   from: string,
   to: string,
-  adjacency: ReadonlyMap<string, readonly string[]>
+  adjacency: ReadonlyMap<string, readonly NarrativeTemporalEdge[]>
 ): boolean {
-  const pending = [from];
-  const seen = new Set<string>();
-  while (pending.length) {
-    const current = pending.pop()!;
-    if (current === to) return true;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    pending.push(...(adjacency.get(current) ?? []));
+  return findTemporalRelationPath(from,to,adjacency)!==null;
+}
+/** Compare two event positions only when source-backed chronology can order them. */
+function compareNarrativeEventOrder(
+  leftId: string,
+  rightId: string,
+  events: readonly NarrativeEvent[],
+  temporalAdjacency: ReadonlyMap<string, readonly NarrativeTemporalEdge[]>
+): number | null {
+  if (leftId === rightId) return 0;
+  const left = events.find(item => item.id === leftId);
+  const right = events.find(item => item.id === rightId);
+  if (!left || !right) return null;
+  const leftBeforeRight = hasDirectedPath(leftId, rightId, temporalAdjacency);
+  const rightBeforeLeft = hasDirectedPath(rightId, leftId, temporalAdjacency);
+  if (leftBeforeRight && rightBeforeLeft) return null;
+  if (left.timeIndex !== undefined && right.timeIndex !== undefined) {
+    const indexedOrder = Math.sign(left.timeIndex - right.timeIndex);
+    if ((leftBeforeRight && indexedOrder > 0) ||
+        (rightBeforeLeft && indexedOrder < 0) ||
+        (indexedOrder === 0 && (leftBeforeRight || rightBeforeLeft))) return null;
+    if (indexedOrder !== 0) return indexedOrder;
   }
-  return false;
+  if (leftBeforeRight) return -1;
+  if (rightBeforeLeft) return 1;
+  return null;
 }
 /** Compare two event positions only when source-backed chronology can order them. */
 function compareNarrativeEventOrder(
@@ -588,6 +638,12 @@ export function answerRuntime30NarrativeQuestion(
           explanation: "A relevant state assertion cannot be ordered against the requested event using explicit timestamps or supported before/after evidence."
         });
         if (assertionVsTarget > 0) continue;
+        const assertionBeforeTarget = findTemporalRelationPath(
+          assertion.atEventId,event.id,temporalAdjacency
+        );
+        if (assertionBeforeTarget) {
+          stateEvidence.push(...assertionBeforeTarget.flatMap(relation=>relation.evidence));
+        }
         const current = latestByAttribute.get(assertion.attribute);
         if (!current) {
           latestByAttribute.set(assertion.attribute, assertion);
@@ -600,6 +656,12 @@ export function answerRuntime30NarrativeQuestion(
           status: "unknown", answer: null, evidence: Object.freeze([]),
           explanation: "Two relevant state assertions are temporally incomparable; the system will not choose a latest value."
         });
+        const orderPath = currentVsAssertion < 0
+          ? findTemporalRelationPath(current.atEventId,assertion.atEventId,temporalAdjacency)
+          : currentVsAssertion > 0
+            ? findTemporalRelationPath(assertion.atEventId,current.atEventId,temporalAdjacency)
+            : null;
+        if (orderPath) stateEvidence.push(...orderPath.flatMap(relation=>relation.evidence));
         if (currentVsAssertion < 0) {
           latestByAttribute.set(assertion.attribute, assertion);
         } else if (currentVsAssertion === 0 && current.value !== assertion.value) {
