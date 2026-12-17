@@ -1274,7 +1274,6 @@ export function answerRuntime30NarrativeQuestion(
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations, supportedEventIds);
     const pendingStates: NarrativeCharacterState[] = [];
     const supportedStates: NarrativeCharacterState[] = [];
-    const unresolvedEvidence: NarrativeEvidenceSpan[] = [event.evidence[0]!].filter(Boolean);
 
     for (const assertion of matchingStates) {
       const assertionEvent = eventById.get(assertion.atEventId);
@@ -1324,7 +1323,7 @@ export function answerRuntime30NarrativeQuestion(
             ...assertionEvent.evidence,
             ...assertion.evidence,
           ]),
-          explanation: "A relevant character-state assertion cannot be placed before, at, or after the requested event using supported chronology. The trajectory is withheld rather than ordered by input position."
+          explanation: "A relevant character-state assertion is temporally incomparable with the requested event using supported chronology. The trajectory is withheld rather than ordered by input position."
         });
       }
       if (order <= 0) supportedStates.push(assertion);
