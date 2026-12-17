@@ -172,9 +172,9 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan",
-   "commons-ukrainian-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
+ assert.ok(registry.sources.filter(source=>source.sourceType.startsWith("commons-")).every(source=>wholeWorkTypes.has(source.sourceType)),"every pinned Commons scan is a complete work eligible for an independent whole-work holdout");
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
   assert.equal(item.trainingSourceCount,item.availableSourceCount-1,item.languageBase);
@@ -1853,6 +1853,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
   "commons-tamil-public-domain-scan",
   "commons-arabic-public-domain-scan",
   "commons-thai-public-domain-scan",
+  "commons-ukrainian-public-domain-scan",
   "common-voice-sentence-collector",
   "korean-expired-work-plaintext",
   "macocu-parallel-sentence-tsv",
@@ -2132,6 +2133,32 @@ test("statistical cross-work selection rejects a single source family before fit
  });
  assert.equal(selection.accepted,false);assert.equal(selection.reason,"insufficient-cross-source-family-diversity");
  assert.equal(selection.sourceFamilyCount,1);assert.equal(selection.minimumSourceFamilies,2);
+});
+
+test("all eight Commons scan families qualify as complete works in single-family statistical diversity checks",()=>{
+ const sourceTypes=[
+  "commons-public-domain-scan",
+  "commons-hindi-public-domain-scan",
+  "commons-urdu-public-domain-scan",
+  "commons-vietnamese-public-domain-scan",
+  "commons-tamil-public-domain-scan",
+  "commons-arabic-public-domain-scan",
+  "commons-thai-public-domain-scan",
+  "commons-ukrainian-public-domain-scan"
+ ];
+ const sources=sourceTypes.map(sourceType=>registry.sources.find(source=>source.sourceType===sourceType));
+ assert.ok(sources.every(Boolean));
+ const sourceIds=sources.map(source=>source.sourceId+"@commons-family-test");
+ const policy=resolveRuntime30StatisticalSourceDiversityPolicy({
+  sourceIds,
+  sourceFamilyKeys:sources.map(()=>"wikimedia-commons"),
+  sourceMetadata:sources
+ });
+ assert.equal(policy.accepted,true);
+ assert.equal(policy.sourceFamilyCount,1);
+ assert.equal(policy.distinctAuthorCount,8);
+ assert.equal(policy.minimumDistinctAuthors,5);
+ assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
 });
 
 test("single-family batches qualify only with five independent public-domain works by five named authors",()=>{

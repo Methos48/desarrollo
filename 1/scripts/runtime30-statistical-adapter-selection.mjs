@@ -457,6 +457,10 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
     "commons-public-domain-scan",
     "commons-hindi-public-domain-scan",
     "commons-urdu-public-domain-scan",
+    "commons-vietnamese-public-domain-scan",
+    "commons-tamil-public-domain-scan",
+    "commons-arabic-public-domain-scan",
+    "commons-thai-public-domain-scan",
     "commons-ukrainian-public-domain-scan",
   ]);
   const namedAuthors = new Set();
