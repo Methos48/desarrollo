@@ -364,13 +364,11 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       }
     }
   }
+  // A temporal cycle has no valid linear chronology. Never replace it
+  // with an arbitrary input/timeIndex sort that would look authoritative.
   const chronologicalEventIds = orderedIds.length === input.events.length
     ? orderedIds
-    : [...input.events].sort((left, right) => {
-        if (left.timeIndex !== undefined && right.timeIndex !== undefined &&
-            left.timeIndex !== right.timeIndex) return left.timeIndex - right.timeIndex;
-        return inputOrder.get(left.id)! - inputOrder.get(right.id)!;
-      }).map(item => item.id);
+    : [];
   const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
     input.events.reduce((n, item) => n + item.evidence.length +
       (item.arguments ?? []).reduce((argumentCount: number, argument: NarrativeEventArgument) => argumentCount + argument.evidence.length, 0), 0) +
@@ -489,12 +487,39 @@ export function answerRuntime30NarrativeQuestion(
   question: NarrativeQuestion
 ): NarrativeQuestionResult {
   const event = state.events.find(item => item.id === question.eventId);
-  if (!event || event.status !== "supported") return Object.freeze({
+  if (!event) return Object.freeze({
     status: "unknown", answer: null, evidence: Object.freeze([]),
-    explanation: "The requested event is absent or is not supported by source evidence."
+    explanation: "The requested event is absent from the narrative graph."
+  });
+  if (event.status === "disputed") return Object.freeze({
+    status: "ambiguous", answer: null, evidence: freezeEvidence(event.evidence),
+    explanation: "The requested event is explicitly marked disputed; neither reading is selected as fact."
+  });
+  if (event.status !== "supported") return Object.freeze({
+    status: "unknown", answer: null, evidence: Object.freeze([]),
+    explanation: "The requested event exists only as a candidate or unknown assertion, not as a supported fact."
   });
   const relations = state.relations.filter(item => item.status === "supported" &&
     (item.from === event.id || item.to === event.id));
+  const contradictionRelations = state.relations.filter(item =>
+    item.status === "supported" && item.kind === "contradicts" &&
+    (item.from === event.id || item.to === event.id)
+  );
+  if (contradictionRelations.length > 0) {
+    const counterpartEvidence = contradictionRelations.flatMap(relation => {
+      const counterpartId = relation.from === event.id ? relation.to : relation.from;
+      return state.events.find(item => item.id === counterpartId)?.evidence ?? [];
+    });
+    return Object.freeze({
+      status: "ambiguous", answer: null,
+      evidence: freezeEvidence([
+        ...event.evidence,
+        ...contradictionRelations.flatMap(item => item.evidence),
+        ...counterpartEvidence,
+      ]),
+      explanation: "A supported contradiction relation connects this event to an alternative reading; the system retains both instead of answering as if either were settled."
+    });
+  }
   if (question.kind === "what-if-absent") {
     const effects = state.relations.filter(item =>
       item.status === "supported" && item.from === event.id &&
@@ -742,6 +767,12 @@ export function answerRuntime30NarrativeQuestion(
     });
   }
   if (question.kind === "when") {
+    if (state.issues.some(issue =>
+      issue.code === "TEMPORAL_CYCLE" && issue.subjectIds.includes(event.id)
+    )) return Object.freeze({
+      status: "ambiguous", answer: null, evidence: freezeEvidence(event.evidence),
+      explanation: "A supported temporal cycle involves this event; its position cannot be reported as a resolved time."
+    });
     if (event.timeIndex === undefined) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "No explicit or resolved time index is available for this event."

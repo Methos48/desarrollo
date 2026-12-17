@@ -250,7 +250,11 @@ test("detects cycles that are expressed with mixed before and after relations",(
   ];
   const state=buildRuntime30NarrativeState(input);
   assert.ok(state.issues.some(issue=>issue.code==="TEMPORAL_CYCLE"));
-  assert.equal(state.chronologicalEventIds.length,3);
+  assert.deepEqual(state.chronologicalEventIds,[],
+    "a cyclic temporal graph must not expose an arbitrary linear ordering");
+  const when=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"hide"});
+  assert.equal(when.status,"ambiguous");
+  assert.equal(when.answer,null);
 });
 
 test("extends a multi-segment story, rebases evidence, and links only explicitly reused character IDs",()=>{
@@ -367,4 +371,34 @@ test("does not reason counterfactually from unsupported candidate or unknown out
   const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-if-absent", eventId: "find" });
   assert.equal(answer.status, "unknown");
   assert.equal(answer.answer, null);
+});
+
+
+test("returns ambiguous for disputed events instead of collapsing them into unknown", () => {
+  const input = story();
+  input.events[1] = { ...input.events[1], status: "disputed" };
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-happened", eventId: "find" });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "find-evidence"));
+});
+
+test("preserves both readings when a supported contradiction affects the queried event", () => {
+  const input = story();
+  input.relations.push({
+    id: "hide-contradicts-open",
+    from: "hide",
+    to: "open",
+    kind: "contradicts",
+    status: "supported",
+    evidence: [ev("Mira hid the key", "contradiction-link")],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "what-happened", eventId: "open" });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "hide-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "contradiction-link"));
 });
