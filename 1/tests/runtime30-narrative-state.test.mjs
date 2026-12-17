@@ -290,6 +290,7 @@ test("uses a transitive stable tie-break when only some events have ordinal indi
     input.events[1],
     input.events[0]
   ];
+  input.relations=[];
   const state=buildRuntime30NarrativeState(input);
   assert.deepEqual(state.chronologicalEventIds,["open","find","hide"],
     "partial ordinal metadata falls back to stable input order rather than a non-transitive mixed comparator");
