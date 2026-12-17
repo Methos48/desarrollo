@@ -660,6 +660,19 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       (sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&sourceMetadata.languageBase==="uk"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
+     // Wikimedia can briefly return 404 while a pinned file is still listed
+     // in Commons. Retry this only for the closed, individually rights-audited
+     // scan families; a persistent 404 remains a source-local failure.
+     const retryableCommonsFileNotFound=code==="SOURCE_HTTP_404"&&[
+      "commons-public-domain-scan",
+      "commons-hindi-public-domain-scan",
+      "commons-urdu-public-domain-scan",
+      "commons-vietnamese-public-domain-scan",
+      "commons-tamil-public-domain-scan",
+      "commons-arabic-public-domain-scan",
+      "commons-thai-public-domain-scan",
+      "commons-ukrainian-public-domain-scan"
+     ].includes(sourceMetadata.sourceType);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
      // official HTTPS mirrors and the bounded curl fallback inside its adapter.
      // Replaying that entire transport chain at source level duplicated 2-4 minutes
@@ -668,7 +681,7 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
      const sourceLevelRetryAllowed=sourceMetadata.sourceType!=="project-gutenberg";
      const sourceRetryLimit=sourceMetadata.sourceType==="macocu-parallel-sentence-tsv"
       ?maxMacocuSourceRetries:maxSourceRetries;
-     if((retryableNetworkFailure||retryableOcrTimeout)&&sourceLevelRetryAllowed&&sourceRetries<sourceRetryLimit){
+     if((retryableNetworkFailure||retryableOcrTimeout||retryableCommonsFileNotFound)&&sourceLevelRetryAllowed&&sourceRetries<sourceRetryLimit){
       sourceRetries++;
       try{retryOptions.onRetry?.(source,sourceRetries,code);}catch{/* Observers cannot change acquisition outcome. */}
       const retryWaitCompleted=await waitForRuntime30SourceRetry(retryDelayMs,controller.signal);

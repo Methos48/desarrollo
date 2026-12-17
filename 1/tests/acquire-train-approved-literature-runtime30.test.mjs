@@ -3448,6 +3448,31 @@ test("does not retry permanent 404 responses at the source level",async()=>{
   assert.deepEqual(result.failures,[{sourceId:"missing",languageBase:"el",errorCode:"SOURCE_HTTP_404"}]);
 });
 
+test("retries a transient 404 once for an exact authorized Commons PDF and quarantines a persistent 404",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
+ assert.ok(source);
+ let attempts=0;
+ const retryEvents=[];
+ const recovered=await mapSourcesWithConcurrency([source],1,async()=>{
+  attempts++;
+  if(attempts===1)throw Object.assign(new Error("temporary Commons file-not-found response"),{code:"SOURCE_HTTP_404"});
+  return "verified-scan-after-retry";
+ },undefined,{retryDelayMs:0,onRetry:(item,attempt,errorCode)=>retryEvents.push({sourceId:item.sourceId,attempt,errorCode})});
+ assert.equal(attempts,2);
+ assert.deepEqual(recovered.results,["verified-scan-after-retry"]);
+ assert.deepEqual(recovered.failures,[]);
+ assert.deepEqual(retryEvents,[{sourceId:source.sourceId,attempt:1,errorCode:"SOURCE_HTTP_404"}]);
+
+ attempts=0;
+ const missing=await mapSourcesWithConcurrency([source],1,async()=>{
+  attempts++;
+  throw Object.assign(new Error("Commons file remains unavailable"),{code:"SOURCE_HTTP_404"});
+ },undefined,{retryDelayMs:0});
+ assert.equal(attempts,2,"the retry remains bounded to one additional request");
+ assert.deepEqual(missing.results,[undefined]);
+ assert.deepEqual(missing.failures,[{sourceId:source.sourceId,languageBase:"th",errorCode:"SOURCE_HTTP_404"}]);
+});
+
 test("retries exhausted transient 408, 425 and 429 responses once before quarantining",async()=>{
  const sources=[
   {sourceId:"source-timeout",languageBase:"en"},
