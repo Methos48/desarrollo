@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
@@ -172,7 +172,8 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan",
+   "commons-ukrainian-public-domain-scan","commons-ukrainian-public-domain-scan","soranoha-public-domain-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  for(const item of selection.perLanguage){
   assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
@@ -327,6 +328,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "commons-id-manoesia-1930",
   "commons-ur-deewan-e-muneer-1847",
   "commons-th-private-international-law-1936",
+   "commons-uk-zlodii-klenovi-lystky-1928",
   "dracor-ro-carlanii-1849",
   "project-gutenberg-fa-five-selected-short-stories-46740",
   "project-gutenberg-nl-hilda-van-suylenburg-65536",
@@ -1577,9 +1579,12 @@ test("accepts OCR timeouts only for allowlisted public-domain scans in their exa
   registry.sources.find(source=>source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"),
   registry.sources.find(source=>source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"),
   registry.sources.find(source=>source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar"),
-  registry.sources.find(source=>source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th")
+  registry.sources.find(source=>source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th"),
+  registry.sources.find(source=>source.sourceType==="commons-vietnamese-public-domain-scan"&&source.languageBase==="vi"),
+  registry.sources.find(source=>source.sourceType==="commons-tamil-public-domain-scan"&&source.languageBase==="ta"),
+  registry.sources.find(source=>source.sourceType==="commons-ukrainian-public-domain-scan"&&source.languageBase==="uk")
  ];
- const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan"].includes(source.sourceType));
+ const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-ukrainian-public-domain-scan"].includes(source.sourceType));
  assert.ok(scans.every(Boolean));assert.ok(text);
  for(const scan of scans){
   assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:scan.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),true);
@@ -1591,8 +1596,20 @@ test("accepts OCR timeouts only for allowlisted public-domain scans in their exa
   assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"ar",errorCode},allowed),true,errorCode+" is source-local for the exact Arabic scan");
   assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"en",errorCode},allowed),false,errorCode+" cannot cross language identity");
  }
+ const ukrainian=scans.find(source=>source.languageBase==="uk");
+ assert.ok(ukrainian);
+ for(const errorCode of ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"]){
+  assert.equal(isApprovedTransientSourceFailure({sourceId:ukrainian.sourceId,languageBase:"uk",errorCode},allowed),true,errorCode+" is source-local for the exact Ukrainian scan");
+  assert.equal(isApprovedTransientSourceFailure({sourceId:ukrainian.sourceId,languageBase:"en",errorCode},allowed),false,errorCode+" cannot cross language identity");
+ }
  assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
  assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_LANGUAGE_MISMATCH"},allowed),false);
+});
+
+test("all Commons scanned editions share one statistical source-family key",()=>{
+ const commonsScans=registry.sources.filter(source=>source.sourceType.startsWith("commons-"));
+ assert.ok(commonsScans.length>=10);
+ assert.deepEqual([...new Set(commonsScans.map(resolveRuntime30TrainingSourceFamilyKey))],["wikimedia-commons"]);
 });
 
 test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{

@@ -6709,12 +6709,12 @@
       "maxBytes": 10485760,
       "pdfPageRange": {
         "from": 4,
-        "to": 29
+        "to": 28
       },
       "ocrLanguage": "ukr",
       "ocrDpi": 150,
       "sourceVariety": "Historical Ukrainian literary prose from the 1928 Kharkiv edition; preserve early twentieth-century Ukrainian orthography, spelling and punctuation rather than normalizing historical forms into contemporary Ukrainian.",
-      "sourceScope": "Original 30-page Wikimedia Commons scan of Vasyl Stefanyk's 1928 Kharkiv edition Злодій. Кленові листки. OCR only PDF pages 4–29 (26 printed literary pages containing the two Stefanyk works); exclude the front cover, title/imprint leaves and final publisher-advertisement page, which advertises unrelated authors and books. Tesseract Ukrainian OCR remains machine-generated, unreviewed and transient. Acquire only the PDF, apply a 10 MiB transfer ceiling, verify its PDF signature and exact 30-page count, and compute SHA-256 for the source and OCR text at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. Do not ingest the Wikisource transcription or final advertisement page."
+      "sourceScope": "Original 30-page Wikimedia Commons scan of Vasyl Stefanyk's 1928 Kharkiv edition Злодій. Кленові листки. OCR only PDF pages 4–28 inclusive (25 text-bearing literary pages containing the two Stefanyk works); exclude the front cover (page 1), title page (page 2), imprint/colophon (page 3), final blank/separator leaf (page 29) and publisher-advertisement catalogue (page 30), which advertises unrelated authors and books. Tesseract Ukrainian OCR remains machine-generated, unreviewed and transient. Acquire only the PDF, apply a 10 MiB transfer ceiling, verify its PDF signature and exact 30-page count, and compute SHA-256 for the source and OCR text at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. Do not ingest the Wikisource transcription or final advertisement page."
     },
     {
       "sourceId": "kcc-ko-un-su-joeun-nal-1924",

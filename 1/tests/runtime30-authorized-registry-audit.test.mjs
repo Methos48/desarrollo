@@ -102,7 +102,7 @@ test("the closed owner allowlist has exactly 268 item-level authorized sources a
   assert.equal(ukrainian.expectedFileSha1,null);
   assert.equal(ukrainian.expectedFileBytes,null);
   assert.equal(ukrainian.expectedPageCount,30);
-  assert.deepEqual(ukrainian.pdfPageRange,{from:4,to:29});
+  assert.deepEqual(ukrainian.pdfPageRange,{from:4,to:28});
   assert.equal(ukrainian.ocrLanguage,"ukr");
   assert.equal(assertApprovedTestValidationSource(ukrainian),true);
   const arabic=registry.sources.find(source=>source.sourceId==="commons-ar-qatf-alzuhur-1885");

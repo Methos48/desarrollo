@@ -238,7 +238,7 @@ test("Ukrainian Stefanyk rights require the exact Commons work, edition identity
  assert.equal(proof.termExpiryDate,"2006-12-31");
  assert.equal(proof.publicDomainFrom,"2007-01-01");
  assert.equal(proof.ocrPageRange.from,4);
- assert.equal(proof.ocrPageRange.to,29);
+ assert.equal(proof.ocrPageRange.to,28);
  assert.throws(()=>verifyRuntime30UkrainianRightsEvidence(source,rights,author,edition,ukrainianLaw.replace("70 років","50 років"),brazilianLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30UkrainianRightsEvidence(source,rights,author.replace("1936","1937"),edition,ukrainianLaw,brazilianLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30UkrainianRightsEvidence({...source,authorDeathYear:1937},rights,author,edition,ukrainianLaw,brazilianLaw,{currentYear:2026}),{code:"SOURCE_NOT_ALLOWLISTED"});

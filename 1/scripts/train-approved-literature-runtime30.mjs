@@ -50,6 +50,16 @@ const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-litera
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
+const RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE=new Map([
+ ["commons-public-domain-scan","id"],
+ ["commons-hindi-public-domain-scan","hi"],
+ ["commons-urdu-public-domain-scan","ur"],
+ ["commons-vietnamese-public-domain-scan","vi"],
+ ["commons-tamil-public-domain-scan","ta"],
+ ["commons-arabic-public-domain-scan","ar"],
+ ["commons-thai-public-domain-scan","th"],
+ ["commons-ukrainian-public-domain-scan","uk"]
+]);
 function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackages,languageTag){
  const resources={};
  const lexiconEntries=lexiconPackages.entriesByLanguage.get(languageTag);
@@ -318,6 +328,18 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  return Object.freeze({sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+/** Keep all scanned Wikimedia editions in one source-family bucket for cross-work diversity. */
+export function resolveRuntime30TrainingSourceFamilyKey(source){
+ if(!source||typeof source.sourceType!=="string")fail("Training source family requires allowlisted source metadata.","SOURCE_NOT_ALLOWLISTED");
+ if(source.sourceType==="cc0-repository-file")return "cc0-repository:"+String(source.sourceRepo??"unknown");
+ if(source.sourceType==="project-gutenberg")return "project-gutenberg";
+ if(source.sourceType==="common-voice-sentence-collector")return "common-voice";
+ if(source.sourceType==="macocu-parallel-sentence-tsv")return "macocu-clarin-si";
+ if(RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE.has(source.sourceType))return "wikimedia-commons";
+ if(source.sourceType==="soranoha-public-domain-plaintext")return "soranoha-chain";
+ if(source.sourceType==="cc0-bengali-rabichaya-work")return "rabi-chaya";
+ return source.sourceType+":"+String(source.sourceRepo??"unknown");
+}
 /**
  * Internal epoch comparison diagnostics. Per-language regressions do not stop
  * exploration of later epochs, but they disqualify that candidate from becoming
@@ -478,17 +500,12 @@ export function isApprovedTransientSourceFailure(item,allowedSources){
     source.languageBase==="tr"&&
     item.languageBase==="tr"&&
     item.errorCode==="SOURCE_TEXT_TOO_SHORT")return true;
- if(item.errorCode==="SOURCE_OCR_TIMEOUT"&&
-    ((source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id")||
-     (source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
-     (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
-     (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar")||
-     (source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th")))return true;
- return ((source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi")||
-         (source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur")||
-         (source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar")||
-         (source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th"))&&
-  ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(item.errorCode);
+ const exactCommonsScanLanguage=RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE.get(source.sourceType)===source.languageBase;
+ if(item.errorCode==="SOURCE_OCR_TIMEOUT"&&exactCommonsScanLanguage)return true;
+ // Quality failures are source-local for each individually pinned non-Indonesian scan.
+ // The Indonesian scan keeps its stricter existing acquisition/quality semantics.
+ const recoverableCommonsScanQuality=exactCommonsScanLanguage&&source.sourceType!=="commons-public-domain-scan";
+ return recoverableCommonsScanQuality&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(item.errorCode);
 }
 function deduplicateSpecialistTrainingDocuments(documents){
  const seen=new Set(),unique=[];
@@ -1712,14 +1729,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    const sourceFamilyKeys=sourceIds.map(sourceVersionId=>{
     const source=allowedSources.get(sourceVersionId.split("@",1)[0]);
     if(!source)fail("Statistical family audit source is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
-    if(source.sourceType==="cc0-repository-file")return "cc0-repository:"+String(source.sourceRepo??"unknown");
-    if(source.sourceType==="project-gutenberg")return "project-gutenberg";
-    if(source.sourceType==="common-voice-sentence-collector")return "common-voice";
-    if(source.sourceType==="macocu-parallel-sentence-tsv")return "macocu-clarin-si";
-    if(source.sourceType==="commons-public-domain-scan"||source.sourceType==="commons-hindi-public-domain-scan"||source.sourceType==="commons-urdu-public-domain-scan"||source.sourceType==="commons-arabic-public-domain-scan"||source.sourceType==="commons-thai-public-domain-scan")return "wikimedia-commons";
-    if(source.sourceType==="soranoha-public-domain-plaintext")return "soranoha-chain";
-     if(source.sourceType==="cc0-bengali-rabichaya-work")return "rabi-chaya";
-    return source.sourceType+":"+String(source.sourceRepo??"unknown");
+    return resolveRuntime30TrainingSourceFamilyKey(source);
    });
    const distinctSourceFamilyKeys=[...new Set(sourceFamilyKeys)].sort();
    const sourceMetadata=sourceIds.map(sourceVersionId=>{
