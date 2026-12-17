@@ -54,6 +54,10 @@ jobs:
       - name: Build RUNTIME-30
         working-directory: 1
         run: npm run build
+      - name: Verify Common Voice discovery retry, metadata and privacy gates
+        if: matrix.pipeline == 'scripted'
+        working-directory: 1
+        run: node --test tests/common-voice-discovery.test.mjs
       - name: Discover exact-locale CC0 datasets and preserve full public metadata
         working-directory: 1
         env:
