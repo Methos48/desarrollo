@@ -165,7 +165,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   }
   for (const event of input.events) {
     if (!validId(event.id) || typeof event.predicate !== "string" || !event.predicate.trim() ||
-        !Array.isArray(event.participants) || event.participants.some(id => !characterIds.has(id)) ||
+        !Array.isArray(event.participants) || event.participants.some((id: string) => !characterIds.has(id)) ||
         !["supported", "candidate", "disputed", "unknown"].includes(event.status) ||
         (event.timeIndex !== undefined && !Number.isSafeInteger(event.timeIndex)) ||
         !allEvidenceValid(event.evidence, input.text)) {
