@@ -273,7 +273,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
           source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File:ChaharMaqaleh.pdf" ||
           source.authorProofUrl !== "https://www.iranicaonline.org/articles/cahar-maqala/" ||
           source.editorProofUrl !== "https://www.iranicaonline.org/articles/qazvini-mohammad/" ||
-          source.lawProofUrl !== "https://www.gesetze-im-internet.de/urhg/__64.html" ||
+          source.lawProofUrl !== "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html" ||
           source.brazilLawProofUrl !== "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" ||
           source.expectedFileSha1 !== "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3" ||
           source.expectedFileBytes !== 7072810 || source.expectedPageCount !== 139 || source.maxBytes !== 8388608 ||

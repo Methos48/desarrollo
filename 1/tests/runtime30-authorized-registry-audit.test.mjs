@@ -36,6 +36,9 @@ test("the closed owner allowlist has exactly 270 item-level authorized sources a
   assert.equal(farsi.editor, "Mohammad Qazvini");
   assert.equal(farsi.creatorDeathYear, 1949);
   assert.equal(farsi.publicDomainFrom, "2020-01-01");
+  assert.equal(farsi.lawProofUrl, "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html");
+  const alteredFarsiProof = {...farsi, lawProofUrl: "https://www.gesetze-im-internet.de/urhg/__64.html"};
+  assert.throws(() => assertApprovedTestValidationSource(alteredFarsiProof), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.equal(farsi.expectedFileSha1, "37943da7b3c3ef1b260dd6dd26af98d0bc8ccee3");
   assert.equal(farsi.expectedPageCount, 139);
   assert.deepEqual(farsi.pdfPageRange, {from:7,to:139});
