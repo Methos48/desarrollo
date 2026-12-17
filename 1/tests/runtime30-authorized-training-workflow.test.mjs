@@ -11,6 +11,10 @@ const verificationWorkflow = await readFile(
   new URL("../../.github/workflows/runtime30.yml", import.meta.url),
   "utf8",
 );
+const trainingCycleScript = await readFile(
+  new URL("../scripts/run-runtime30-private-training-cycle.mjs", import.meta.url),
+  "utf8",
+);
 
 function inputSection(name, nextName) {
   const start = workflow.indexOf(`      ${name}:\n`);
@@ -66,9 +70,14 @@ test("automatic training is triggered by authorized manifests and selected engin
   const pushConfig = workflow.slice(pushStart, dispatchStart);
 
   assert.match(pushConfig, /branches:\s*\[main\]/u);
+  // Manual dispatch defaults to 120k; the untouched workflow still passes 36k on pushes.
+  // The private-cycle runner promotes that automatic fallback inside folder 1/.
   assert.match(workflow, /default:\s*"120000"/u);
-  assert.match(workflow, /--max-code-points=.*\|\|\s*'120000'/u);
-  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*'36000'/u);
+  assert.match(workflow, /--max-code-points=.*\|\|\s*\x2736000\x27/u);
+  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*\x27120000\x27/u);
+  assert.match(trainingCycleScript, /RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS\s*=\s*120_000/u);
+  assert.match(trainingCycleScript, /resolveRuntime30PrivateCycleTrainingArguments\(args, env\)/u);
+  assert.match(trainingCycleScript, /GITHUB_EVENT_NAME\s*!==\s*"push"/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/authorized-literature-sources-v1\.json/u);
   assert.match(pushConfig, /1\/data\/external-corpus\/runtime30-training-source-authorization-v1\.json/u);
   assert.match(pushConfig, /1\/scripts\/train-approved-literature-runtime30\.mjs/u);
