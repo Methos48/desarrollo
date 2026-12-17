@@ -44,12 +44,15 @@ export interface Runtime30NarrativeReferenceCandidate {
   readonly direction: Runtime30NarrativeReferenceDirection;
   readonly expression: Runtime30NarrativeReferenceMention;
   readonly antecedents: readonly Runtime30NarrativeReferenceAntecedent[];
+  /** Union of character IDs grounded at the candidate antecedent spans; never a confirmed identity fact. */
+  readonly candidateCharacterIds: readonly string[];
+  readonly candidateCharacterIdentityStatus: "unlinked" | "unique-candidate" | "ambiguous";
   readonly evidence: readonly NarrativeEvidenceSpan[];
   readonly explanation: string;
 }
 
 export interface Runtime30NarrativeReferenceResolution {
-  readonly schema: "runtime30-narrative-reference-candidates-v2";
+  readonly schema: "runtime30-narrative-reference-candidates-v3";
   readonly languageTag: string;
   readonly referenceCount: number;
   readonly uniquelyCandidateCount: number;
@@ -148,12 +151,14 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
       const evidence = [...argument.evidence].sort((left, right) => left.startUtf16 - right.startUtf16);
       const span = evidence[0];
       if (!span) continue;
+      // Link only the exact source span selected for this mention. Another span
+      // in the same argument evidence array must not transfer a character ID.
       const matchingCharacterMentions = state.characters.flatMap(character =>
-        character.mentions.filter(mention => evidence.some(item =>
-          item.startUtf16 === mention.startUtf16 &&
-          item.endUtf16 === mention.endUtf16 &&
-          item.quote === mention.quote
-        )).map(mention => ({characterId: character.id, mention}))
+        character.mentions.filter(mention =>
+          span.startUtf16 === mention.startUtf16 &&
+          span.endUtf16 === mention.endUtf16 &&
+          span.quote === mention.quote
+        ).map(mention => ({characterId: character.id, mention}))
       );
       const characterIds = Object.freeze([...new Set(
         matchingCharacterMentions.map(item => item.characterId)
@@ -232,6 +237,16 @@ function resolveOne(
   const ambiguousCharacterIdentity = antecedents.some(item =>
     item.characterIdentityStatus === "ambiguous"
   );
+  const candidateCharacterIds = Object.freeze([...new Set(
+    antecedents.flatMap(item => item.characterIds)
+  )].sort());
+  const allAntecedentsUniquelyLinked = antecedents.length > 0 &&
+    antecedents.every(item => item.characterIdentityStatus === "unique");
+  const candidateCharacterIdentityStatus: Runtime30NarrativeReferenceCandidate["candidateCharacterIdentityStatus"] =
+    candidateCharacterIds.length === 0
+      ? "unlinked"
+      : allAntecedentsUniquelyLinked && candidateCharacterIds.length === 1
+        ? "unique-candidate" : "ambiguous";
   const status: Runtime30NarrativeReferenceStatus = antecedents.length === 0
     ? "unresolved"
     : antecedents.length > 1 || uncertainMorphology || ambiguousCharacterIdentity
@@ -249,8 +264,8 @@ function resolveOne(
     explanation = "The pronoun did not match a reviewed morphology analysis; morphology cannot support a unique antecedent.";
   } else if (selected.uncertainMorphology) {
     explanation = "At least one possible antecedent has ambiguous, conflicting, or unmatched morphology; no unique reference is selected.";
-  } else if (ambiguousCharacterIdentity) {
-    explanation = "A possible antecedent span is registered to multiple character IDs; the reference remains ambiguous.";
+  } else if (ambiguousCharacterIdentity || candidateCharacterIdentityStatus === "ambiguous") {
+    explanation = "One or more possible antecedent spans have multiple or incomplete character links; identity remains ambiguous.";
   } else if (status === "candidate") {
     const shared = antecedents[0]!.sharedFeatures;
     explanation = shared.length > 0
@@ -273,6 +288,8 @@ function resolveOne(
       }))),
       evidence: Object.freeze([...item.evidence])
     }))),
+    candidateCharacterIds,
+    candidateCharacterIdentityStatus,
     evidence: Object.freeze(evidence),
     explanation
   });
@@ -295,7 +312,7 @@ export function resolveRuntime30NarrativeReferences(
     .filter(item => item.mention.upos === "PRON")
     .map(item => resolveOne(item, mentions));
   return Object.freeze({
-    schema: "runtime30-narrative-reference-candidates-v2",
+    schema: "runtime30-narrative-reference-candidates-v3",
     languageTag: state.languageTag,
     referenceCount: candidates.length,
     uniquelyCandidateCount: candidates.filter(item => item.status === "candidate").length,
