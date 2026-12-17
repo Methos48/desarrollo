@@ -583,3 +583,41 @@ test("returns unknown for when if neither a sequence index nor supported tempora
   assert.equal(answer.status,"unknown");
   assert.equal(answer.answer,null);
 });
+
+test("flags a supported temporal relation that contradicts ordinal event indices",()=>{
+  const input=story();
+  input.events=input.events.map(item=>item.id==="find"
+    ? {...item,timeIndex:4}
+    : item.id==="open" ? {...item,timeIndex:2} : item);
+  input.relations.push({
+    id:"find-before-open-index-conflict",from:"find",to:"open",
+    kind:"before",status:"supported",evidence:[ev("Tomas found it","find-before-open-index-conflict")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  assert.ok(state.issues.some(issue=>
+    issue.code==="TEMPORAL_INDEX_CONFLICT" &&
+    issue.subjectIds.includes("find") && issue.subjectIds.includes("open")
+  ));
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="find-before-open-index-conflict"));
+});
+
+test("answers relative chronology when multiple independent supported events precede the target",()=>{
+  const input=story();
+  input.events.push({
+    id:"search",predicate:"searched the room",participants:["mira"],timeIndex:0,
+    status:"supported",evidence:[ev("Mira hid the key","search-event")]
+  });
+  input.relations.push({
+    id:"search-before-open",from:"search",to:"open",kind:"before",
+    status:"supported",evidence:[ev("Mira hid the key","search-before-open")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.match(answer.answer,/after found the key/);
+  assert.match(answer.answer,/after searched the room/);
+  assert.match(answer.explanation,/Multiple preceding or following events are compatible constraints/);
+});

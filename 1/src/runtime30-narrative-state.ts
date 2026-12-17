@@ -368,6 +368,16 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
         explanation: "Supported before-relations form a temporal cycle; chronology is unresolved."
       }));
     }
+    const fromEvent = input.events.find(item => item.id === relation.from);
+    const toEvent = input.events.find(item => item.id === relation.to);
+    if (fromEvent?.timeIndex !== undefined && toEvent?.timeIndex !== undefined &&
+        fromEvent.timeIndex >= toEvent.timeIndex) {
+      issues.push(Object.freeze({
+        code: "TEMPORAL_INDEX_CONFLICT", severity: "error",
+        subjectIds: Object.freeze([relation.from, relation.to]),
+        explanation: "An explicit before/after relation conflicts with the supplied ordinal time indices; neither ordering is silently preferred."
+      }));
+    }
   }
   for (const relation of input.relations.filter(item => item.status === "supported" && item.kind === "contradicts")) {
     issues.push(Object.freeze({
@@ -873,12 +883,30 @@ export function answerRuntime30NarrativeQuestion(
     });
   }
   if (question.kind === "when") {
-    if (state.issues.some(issue =>
-      issue.code === "TEMPORAL_CYCLE" && issue.subjectIds.includes(event.id)
-    )) return Object.freeze({
-      status: "ambiguous", answer: null, evidence: freezeEvidence(event.evidence),
-      explanation: "A supported temporal cycle involves this event; its position cannot be reported as a resolved time."
-    });
+    const temporalConflict = state.issues.find(issue =>
+      (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+      issue.subjectIds.includes(event.id)
+    );
+    if (temporalConflict) {
+      const involved = new Set(temporalConflict.subjectIds);
+      const conflictingRelations = state.relations.filter(relation =>
+        relation.status === "supported" &&
+        (relation.kind === "before" || relation.kind === "after") &&
+        (involved.has(relation.from) || involved.has(relation.to))
+      );
+      const involvedEvents = state.events.filter(item => involved.has(item.id));
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...involvedEvents.flatMap(item => item.evidence),
+          ...conflictingRelations.flatMap(item => item.evidence)
+        ]),
+        explanation: temporalConflict.code === "TEMPORAL_CYCLE"
+          ? "A supported temporal cycle involves this event; its position cannot be reported as a resolved time."
+          : "An explicit temporal relation conflicts with the supplied sequence indices; the system retains both evidence sources instead of selecting one."
+      });
+    }
 
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
     const preceding = state.events.flatMap(candidate => {
@@ -916,13 +944,10 @@ export function answerRuntime30NarrativeQuestion(
       ]),
     ]);
     if (positions.length > 0) return Object.freeze({
-      status: nearestPreceding.length > 1 || nearestFollowing.length > 1 ? "ambiguous" as const : "answered" as const,
-      answer: nearestPreceding.length > 1 || nearestFollowing.length > 1
-        ? null : positions.join("; "),
+      status: "answered",
+      answer: positions.join("; "),
       evidence,
-      explanation: nearestPreceding.length > 1 || nearestFollowing.length > 1
-        ? "Several nearest source-backed temporal neighbors constrain this event; the alternatives are retained without imposing a single position."
-        : "The event's relative position is derived from supported before/after paths. This is narrative order, not a clock time or calendar date."
+      explanation: "The event's relative position is derived from all nearest supported before/after paths. Multiple preceding or following events are compatible constraints, not competing dates; this is narrative order, not a clock time or calendar date."
     });
     if (event.timeIndex === undefined) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
