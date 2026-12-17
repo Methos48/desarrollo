@@ -276,7 +276,7 @@ export function buildRuntime30NarrativeCandidateState(
       id:candidate.id,
       predicate:candidate.predicate,
       participants:Object.freeze([] as string[]),
-      arguments:Object.freeze(candidate.arguments.map(argument => Object.freeze({
+      arguments:Object.freeze(candidate.arguments.map((argument: Runtime30NarrativeRoleArgument) => Object.freeze({
         role:argument.role,
         text:argument.text,
         evidence:Object.freeze([{
