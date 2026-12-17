@@ -31,6 +31,10 @@ import {
   type NarrativeStoryState,
   type NarrativeStoryInput,
 } from "./runtime30-narrative-state.js";
+import {
+  resolveRuntime30NarrativeReferences,
+  type Runtime30NarrativeReferenceResolution,
+} from "./runtime30-narrative-reference-resolution.js";
 
 export type Runtime30NarrativeInterpretationStatus =
   | "evidence-backed-partial"
@@ -43,6 +47,8 @@ export interface Runtime30NarrativeMemory {
   readonly state: NarrativeStoryState;
   /** Exact concatenated source prefix required to validate and rebase later evidence spans. */
   readonly sourceText: string;
+  /** Derived provisional anaphoric/cataphoric links; rebuilt from the graph on restore. */
+  readonly references: Runtime30NarrativeReferenceResolution;
 }
 
 export interface Runtime30NarrativeRuntimeInput {
@@ -64,6 +70,7 @@ export interface Runtime30NarrativeRuntimeResult {
   readonly segmentStartUtf16: number;
   readonly segmentEndUtf16: number;
   readonly segmentEventIds: readonly string[];
+  readonly references: Runtime30NarrativeReferenceResolution;
   /** Story-graph status, separate from engine execution and layer reconciliation. */
   readonly narrativeStatus: Runtime30NarrativeInterpretationStatus;
   readonly capabilityBoundary: string;
@@ -83,7 +90,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph. Clause candidates are not established story facts. Cross-sentence identity, motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph and derives provisional pronoun-reference candidates from preserved morphology. A unique reference candidate is not a confirmed identity; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,
@@ -107,7 +114,11 @@ function validatePreviousMemory(
     relations: previous.state.relations,
     states: previous.state.states,
   });
-  return Object.freeze({ state, sourceText: previous.sourceText });
+  return Object.freeze({
+    state,
+    sourceText: previous.sourceText,
+    references: resolveRuntime30NarrativeReferences(state)
+  });
 }
 
 function interpretationStatus(state: NarrativeStoryState): Runtime30NarrativeInterpretationStatus {
@@ -193,7 +204,8 @@ export async function analyzeRuntime30NarrativeSegment(
     ? segmentState
     : extendRuntime30NarrativeState(previous.state, previous.sourceText, segmentInput);
   const sourceText = (previous?.sourceText ?? "") + input.text;
-  const memory = Object.freeze({ state, sourceText });
+  const references = resolveRuntime30NarrativeReferences(state);
+  const memory = Object.freeze({ state, sourceText, references });
   const segmentEventIds = Object.freeze(events.map(item => item.id));
 
   return Object.freeze({
@@ -203,6 +215,7 @@ export async function analyzeRuntime30NarrativeSegment(
     segmentStartUtf16,
     segmentEndUtf16: sourceText.length,
     segmentEventIds,
+    references,
     narrativeStatus: interpretationStatus(state),
     capabilityBoundary: RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
   });
@@ -295,5 +308,9 @@ export function restoreRuntime30NarrativeMemory(
     relations: collections.relations as NarrativeStoryInput["relations"],
     states: collections.states as NonNullable<NarrativeStoryInput["states"]>,
   });
-  return Object.freeze({ state, sourceText: payload.sourceText });
+  return Object.freeze({
+    state,
+    sourceText: payload.sourceText,
+    references: resolveRuntime30NarrativeReferences(state)
+  });
 }

@@ -8,7 +8,11 @@
  */
 import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engine-contracts.js";
 import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
-import { buildRuntime30NarrativeState, type NarrativeStoryState } from "./runtime30-narrative-state.js";
+import {
+  buildRuntime30NarrativeState,
+  type NarrativeMorphologyAnalysis,
+  type NarrativeStoryState
+} from "./runtime30-narrative-state.js";
 
 export interface Runtime30NarrativeRoleArgument {
   readonly role: string;
@@ -19,6 +23,7 @@ export interface Runtime30NarrativeRoleArgument {
   readonly endUtf16: number;
   readonly quote: string;
   readonly morphologyStatus: string;
+  readonly morphologyAnalyses?: readonly NarrativeMorphologyAnalysis[];
   readonly supportedBySyntax: boolean;
 }
 export interface Runtime30NarrativeEventCandidate {
@@ -75,6 +80,31 @@ function payloadCandidates(payload: unknown): readonly unknown[] {
   const root = record(payload);
   return root && Array.isArray(root.candidates) ? root.candidates : [];
 }
+function morphologyReadings(value: unknown): readonly NarrativeMorphologyAnalysis[] {
+  if (!Array.isArray(value)) return Object.freeze([]);
+  const output: NarrativeMorphologyAnalysis[] = [];
+  for (const raw of value.slice(0, 64)) {
+    const reading = record(raw);
+    const features = record(reading?.features);
+    const lemma = stringField(reading?.lemma);
+    const upos = stringField(reading?.upos);
+    const featureBundle = typeof reading?.featureBundle === "string" ? reading.featureBundle : "";
+    if (!features || !lemma || !upos || !/^[A-Z]+$/u.test(upos)) continue;
+    const normalized: Record<string, readonly string[]> = {};
+    for (const [key, rawValues] of Object.entries(features).slice(0, 64)) {
+      if (!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/u.test(key) || !Array.isArray(rawValues)) continue;
+      const values = rawValues.filter((item): item is string =>
+        typeof item === "string" && item.length > 0 && item.length <= 64
+      ).slice(0, 16);
+      if (values.length > 0) normalized[key] = Object.freeze(values);
+    }
+    output.push(Object.freeze({
+      lemma, upos, featureBundle,
+      features: Object.freeze(normalized)
+    }));
+  }
+  return Object.freeze(output);
+}
 function evidenceFrom(value: unknown, text: string, languageTag: string): Runtime30NarrativeEventCandidate[] {
   const evidence = value as Runtime30Evidence;
   if (evidence.engine !== "linguistic-specialist" ||
@@ -122,6 +152,7 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
         startUtf16:argumentSpan.start, endUtf16:argumentSpan.end,
         quote:argumentSpan.quote,
         morphologyStatus:stringField(argument?.morphologyStatus) ?? "not-supplied",
+        morphologyAnalyses:morphologyReadings(argument?.morphologyAnalyses),
         supportedBySyntax:true
       }));
     }
@@ -279,6 +310,17 @@ export function buildRuntime30NarrativeCandidateState(
       arguments:Object.freeze(candidate.arguments.map((argument: Runtime30NarrativeRoleArgument) => Object.freeze({
         role:argument.role,
         text:argument.text,
+        lemma:argument.lemma,
+        upos:argument.upos,
+        morphologyStatus:argument.morphologyStatus === "confirmed" ||
+          argument.morphologyStatus === "ambiguous" ||
+          argument.morphologyStatus === "conflict" ||
+          argument.morphologyStatus === "unmatched" ||
+          argument.morphologyStatus === "not-supplied"
+            ? argument.morphologyStatus : "not-supplied",
+        ...(argument.morphologyAnalyses === undefined ? {} : {
+          morphologyAnalyses:argument.morphologyAnalyses
+        }),
         evidence:Object.freeze([{
           startUtf16:argument.startUtf16,
           endUtf16:argument.endUtf16,

@@ -267,3 +267,83 @@ test("rejects encrypted narrative memory when ciphertext authentication fails", 
     { ...envelope, ciphertextBase64: corruptCiphertext }, key, "runtime30-narrative:tamper",
   ));
 });
+
+test("derives a cross-segment anaphoric candidate from preserved specialist morphology", async () => {
+  const sourceOne = "Mara entered.";
+  const sourceTwo = "She left.";
+  const fixture = makeBundle(request => {
+    const source = request.text;
+    const isFirst = source === sourceOne;
+    const predicateText = isFirst ? "entered" : "left";
+    const argumentText = isFirst ? "Mara" : "She";
+    const predicateStart = source.indexOf(predicateText);
+    const argumentStart = source.indexOf(argumentText);
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [{
+        evidenceId: "reference-segment-evidence",
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        languageTag: "en",
+        layer: "semantic-relations",
+        status: "candidate",
+        span: { start: 0, end: source.length },
+        payload: {
+          status: "complete",
+          candidates: [{
+            frameId: "REFERENCE_EVENT",
+            frameLabel: "participant performs an event",
+            relations: [{
+              semanticRole: "agent",
+              supported: true,
+              status: "syntax-supported",
+              predicate: {
+                text: predicateText, lemma: predicateText, upos: "VERB",
+                startUtf16: predicateStart, endUtf16: predicateStart + predicateText.length,
+              },
+              argument: {
+                text: argumentText,
+                lemma: isFirst ? "Mara" : "she",
+                upos: isFirst ? "PROPN" : "PRON",
+                startUtf16: argumentStart,
+                endUtf16: argumentStart + argumentText.length,
+                morphologyStatus: "confirmed",
+                morphologyAnalyses: [{
+                  lemma: isFirst ? "Mara" : "she",
+                  upos: isFirst ? "PROPN" : "PRON",
+                  featureBundle: "Gender=Fem|Number=Sing|Person=3",
+                  features: { Gender: ["Fem"], Number: ["Sing"], Person: ["3"] },
+                  entryIds: ["test-morphology"],
+                  resourceIds: ["test-resource"],
+                }],
+              },
+            }],
+          }],
+        },
+        scoreMeaning: "test-only semantic frame",
+        sourceKind: "project-owned",
+        provenance: ["test-fixture:narrative-reference"],
+      }],
+    };
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-reference-integration",
+    languageTag: "en",
+    text: sourceOne,
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-reference-integration",
+    languageTag: "en",
+    text: sourceTwo,
+    previous: first.memory,
+  });
+  assert.equal(second.memory.state.events.length, 2);
+  assert.equal(second.references.referenceCount, 1);
+  assert.equal(second.references.uniquelyCandidateCount, 1);
+  assert.equal(second.references.candidates[0].status, "candidate");
+  assert.equal(second.references.candidates[0].antecedents[0].mention.text, "Mara");
+  assert.equal(second.references.candidates[0].expression.text, "She");
+  assert.equal(second.memory.references.candidates[0].antecedents[0].mention.text, "Mara");
+});

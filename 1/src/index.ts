@@ -1473,6 +1473,8 @@ export type {
   NarrativeRelationKind,
   NarrativeAssertionStatus,
   NarrativeEvidenceSpan,
+  NarrativeMorphologyStatus,
+  NarrativeMorphologyAnalysis,
   NarrativeCharacter,
   NarrativeEvent,
   NarrativeRelation,
@@ -1509,3 +1511,15 @@ export type {
   Runtime30NarrativeRuntimeInput,
   Runtime30NarrativeRuntimeResult,
 } from "./runtime30-narrative-runtime.js";
+
+export {
+  resolveRuntime30NarrativeReferences,
+} from "./runtime30-narrative-reference-resolution.js";
+export type {
+  Runtime30NarrativeReferenceStatus,
+  Runtime30NarrativeReferenceDirection,
+  Runtime30NarrativeReferenceMention,
+  Runtime30NarrativeReferenceAntecedent,
+  Runtime30NarrativeReferenceCandidate,
+  Runtime30NarrativeReferenceResolution,
+} from "./runtime30-narrative-reference-resolution.js";

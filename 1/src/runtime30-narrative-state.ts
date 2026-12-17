@@ -29,10 +29,25 @@ export interface NarrativeCharacter {
   readonly mentions: readonly NarrativeEvidenceSpan[];
   readonly aliases: readonly string[];
 }
+export type NarrativeMorphologyStatus =
+  | "confirmed" | "ambiguous" | "conflict" | "unmatched" | "not-supplied";
+
+export interface NarrativeMorphologyAnalysis {
+  readonly lemma: string;
+  readonly upos: string;
+  readonly featureBundle: string;
+  readonly features: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface NarrativeEventArgument {
   /** Semantic role supplied by the specialist engine; not automatically a person identity. */
   readonly role: string;
   readonly text: string;
+  readonly lemma?: string;
+  readonly upos?: string;
+  readonly morphologyStatus?: NarrativeMorphologyStatus;
+  /** All reviewed morphology readings are retained; ambiguity is not flattened. */
+  readonly morphologyAnalyses?: readonly NarrativeMorphologyAnalysis[];
   readonly evidence: readonly NarrativeEvidenceSpan[];
 }
 export interface NarrativeEvent {
@@ -277,6 +292,24 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
         (event.arguments !== undefined && (!Array.isArray(event.arguments) || event.arguments.some((argument: NarrativeEventArgument) =>
           !argument || typeof argument.role !== "string" || !argument.role.trim() ||
           typeof argument.text !== "string" || !argument.text.trim() ||
+          (argument.lemma !== undefined && (typeof argument.lemma !== "string" || !argument.lemma.trim())) ||
+          (argument.upos !== undefined && (typeof argument.upos !== "string" || !/^[A-Z]+$/u.test(argument.upos))) ||
+          (argument.morphologyStatus !== undefined &&
+            !["confirmed", "ambiguous", "conflict", "unmatched", "not-supplied"].includes(argument.morphologyStatus)) ||
+          (argument.morphologyAnalyses !== undefined &&
+            (!Array.isArray(argument.morphologyAnalyses) || argument.morphologyAnalyses.length > 64 ||
+             argument.morphologyAnalyses.some(reading =>
+               !reading || typeof reading.lemma !== "string" || !reading.lemma.trim() ||
+               typeof reading.upos !== "string" || !/^[A-Z]+$/u.test(reading.upos) ||
+               typeof reading.featureBundle !== "string" ||
+               !reading.features || typeof reading.features !== "object" || Array.isArray(reading.features) ||
+               Object.entries(reading.features).length > 64 ||
+               Object.entries(reading.features).some(([key, values]) =>
+                 !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/u.test(key) ||
+                 !Array.isArray(values) || values.length > 16 ||
+                 values.some(value => typeof value !== "string" || value.length === 0 || value.length > 64)
+               )
+             ))) ||
           !allEvidenceValid(argument.evidence, input.text) ||
           argument.evidence.some((item: NarrativeEvidenceSpan) => item.quote !== argument.text)))) ||
         !["supported", "candidate", "disputed", "unknown"].includes(event.status) ||
@@ -386,7 +419,16 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       ...item,
       participants: Object.freeze([...item.participants]),
       ...(item.arguments === undefined ? {} : {arguments:Object.freeze(item.arguments.map((argument: NarrativeEventArgument) => Object.freeze({
-        ...argument, evidence:freezeEvidence(argument.evidence)
+        ...argument,
+        ...(argument.morphologyAnalyses === undefined ? {} : {
+          morphologyAnalyses: Object.freeze(argument.morphologyAnalyses.map(reading => Object.freeze({
+            ...reading,
+            features: Object.freeze(Object.fromEntries(Object.entries(reading.features).map(
+              ([key, values]) => [key, Object.freeze([...values])]
+            )))
+          })))
+        }),
+        evidence:freezeEvidence(argument.evidence)
       })))}),
       evidence: freezeEvidence(item.evidence)
     }))),
