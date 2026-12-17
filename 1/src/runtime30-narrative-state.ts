@@ -344,7 +344,7 @@ export function extendRuntime30NarrativeState(
   const nextStates = segment.states ?? [];
   const stateKey = (item: NarrativeCharacterState): string => JSON.stringify([item.characterId, item.attribute, item.atEventId]);
   const stateKeys = new Set(priorStates.map(stateKey));
-  if (nextStates.some(item => stateKeys.has(stateKey(item))) {
+  if (nextStates.some(item => stateKeys.has(stateKey(item)))) {
     throw new TypeError("Narrative extension repeats a character-state assertion.");
   }
   return buildRuntime30NarrativeState({
