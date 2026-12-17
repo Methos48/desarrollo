@@ -16,8 +16,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6064,
-      "sha256": "7bc6b9521bec70bdcb2703fcf14864997ab32e7579a5b835224aeba733bd7761",
+      "byteLength": 9968,
+      "sha256": "fe3f2cdaca4aa6733d236484ff985416895850b57446cafd03f50dfafbb11f40",
       "languageTag": "tr",
       "variantTags": [
         "tr"
@@ -34,9 +34,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:tr:2026-12-17",
+        "reviewedAt": "2026-12-17T10:42:19.443Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:tr:core:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:tr:core:2026-12-17",
+          "reviewedResourceSha256": "fe3f2cdaca4aa6733d236484ff985416895850b57446cafd03f50dfafbb11f40",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -44,8 +54,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12729,
-      "sha256": "be81c2428f0c8a4f0cf7e50b98d1555f6d5e52d04681a04cfd69c7014421ef22",
+      "byteLength": 20793,
+      "sha256": "9f5a2f9420dd4fdaec0b3b76691fdc214ae4eb33bacb1ec805e0d8513da38ce6",
       "languageTag": "tr",
       "variantTags": [
         "tr"
@@ -62,9 +72,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:tr:2026-12-17",
+        "reviewedAt": "2026-12-17T10:42:19.443Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:tr:expanded:2026-12-17",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:tr:expanded:2026-12-17",
+          "reviewedResourceSha256": "9f5a2f9420dd4fdaec0b3b76691fdc214ae4eb33bacb1ec805e0d8513da38ce6",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
