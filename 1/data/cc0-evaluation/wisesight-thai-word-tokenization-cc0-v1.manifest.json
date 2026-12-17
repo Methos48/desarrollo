@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "runtime30-cc0-evaluation-corpus/1.0.0",
+  "datasetId": "wisesight-thai-word-tokenization-cc0-v1",
+  "language": {
+    "base": "th",
+    "tag": "th-TH",
+    "name": "Thai"
+  },
+  "usage": {
+    "evaluationAllowed": true,
+    "trainingAllowed": false,
+    "productionLexiconAllowed": false,
+    "semanticLexiconAllowed": false
+  },
+  "isolation": {
+    "policy": "independent-source gold evaluation only; exclude from training, tuning, lexicon extraction and checkpoint updates",
+    "reason": "Human word-token labels from a separate Wisesight social-media sample corpus; the pinned source has a CC0-1.0 directory SPDX declaration.",
+    "split": "independent-source-gold-evaluation"
+  },
+  "upstream": {
+    "repository": "PyThaiNLP/wisesight-sentiment",
+    "commit": "c1d063649abc3a6870b5fd1aae26cd1c64bdde7b",
+    "text": {
+      "path": "word-tokenization/wisesight-1000-samples-tokenised.txt",
+      "gitBlobSha": "ae7bd463ba62c9e86de81309d43164907335d1e3",
+      "sha256": "13cd2bd1b88379e819c0a0b31595e9b4d80c30fa2ed37477f2bb958f148d3573",
+      "utf8Bytes": 200946
+    },
+    "labels": {
+      "path": "word-tokenization/wisesight-1000-samples-tokenised.label",
+      "gitBlobSha": "279aeb2d4323fd8032306160144d33dcb5b2df84",
+      "sha256": "0d3f8f9958bbee6f9fcc9637fc41ca509ff0d42f1f204e7baaf633c1d2390f90",
+      "utf8Bytes": 222691
+    },
+    "licenseEvidence": {
+      "directoryReadmePath": "word-tokenization/README.md",
+      "directoryReadmeBlobSha": "516871205b6c8b6b1f7ed7cbc9f5646257f44737",
+      "spdx": "CC0-1.0",
+      "rootLicensePath": "LICENSE",
+      "rootLicenseBlobSha": "670154e3538863b2d9891fd5483160fbdfc89164"
+    }
+  },
+  "corpus": {
+    "records": 993,
+    "nonWhitespaceGoldTokens": 18807,
+    "whitespaceTokens": 3923,
+    "totalGoldTokens": 22730,
+    "uniqueTextRecords": 991
+  },
+  "validation": {
+    "allRowsReconstructExactly": true,
+    "allRowsExplicitlyLabeled": true,
+    "noTrainingRowsAdmitted": true,
+    "sha256Algorithm": "SHA-256",
+    "labelSeparator": "|",
+    "whitespaceLabel": " ",
+    "trailingEmptySourceLineExcluded": true
+  },
+  "limitations": [
+    "The dataset is a sample of Thai social-media posts and is not a balanced representation of all Thai registers or regional variants.",
+    "Gold labels reflect the upstream human annotation and may contain annotation disagreement.",
+    "This benchmark measures word tokenization only, not sentence segmentation, morphology, syntax, semantic interpretation or general comprehension."
+  ]
+}
