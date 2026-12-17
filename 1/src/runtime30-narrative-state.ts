@@ -288,6 +288,69 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   });
 }
 
+
+/**
+ * Extend a story with the next source segment without losing prior context.
+ * The caller must provide the exact previous source text: this verifies that
+ * the accumulated story is append-only before rebasing UTF-16 evidence spans.
+ * Reusing a character ID is an explicit identity link; aliases alone never
+ * merge people. Event/relation/state IDs remain globally unique per story.
+ */
+export function extendRuntime30NarrativeState(
+  previous: NarrativeStoryState,
+  previousSourceText: string,
+  segment: NarrativeStoryInput
+): NarrativeStoryState {
+  if (!previous || previous.schema !== RUNTIME30_NARRATIVE_SCHEMA ||
+      typeof previousSourceText !== "string" ||
+      previousSourceText.length !== previous.sourceLengthUtf16 ||
+      segment.storyId !== previous.storyId ||
+      segment.languageTag !== previous.languageTag ||
+      typeof segment.text !== "string" || segment.text.length === 0) {
+    throw new TypeError("Narrative extension requires the exact prior source prefix and matching story identity/locale.");
+  }
+  const fullText = previousSourceText + segment.text;
+  const offset = previousSourceText.length;
+  const rebase = (items: readonly NarrativeEvidenceSpan[]): NarrativeEvidenceSpan[] =>
+    items.map(item => ({...item, startUtf16:item.startUtf16 + offset, endUtf16:item.endUtf16 + offset}));
+  const characters = new Map(previous.characters.map(item => [item.id, item]));
+  for (const character of segment.characters) {
+    const existing = characters.get(character.id);
+    if (!existing) {
+      characters.set(character.id, {...character, mentions:rebase(character.mentions)});
+      continue;
+    }
+    characters.set(character.id, {
+      id: existing.id,
+      aliases: [...new Set([...existing.aliases, ...character.aliases])],
+      mentions: [...existing.mentions, ...rebase(character.mentions)]
+    });
+  }
+  const assertFreshIds = (kind: string, oldItems: readonly {readonly id:string}[], newItems: readonly {readonly id:string}[]): void => {
+    const known = new Set(oldItems.map(item => item.id));
+    if (newItems.some(item => known.has(item.id))) {
+      throw new TypeError("Narrative extension contains a duplicate " + kind + " ID.");
+    }
+  };
+  assertFreshIds("event", previous.events, segment.events);
+  assertFreshIds("relation", previous.relations, segment.relations);
+  const priorStates = previous.states;
+  const nextStates = segment.states ?? [];
+  const stateKeys = new Set(priorStates.map(item => item.characterId + "\\u0000" + item.attribute + "\\u0000" + item.atEventId));
+  if (nextStates.some(item => stateKeys.has(item.characterId + "\\u0000" + item.attribute + "\\u0000" + item.atEventId))) {
+    throw new TypeError("Narrative extension repeats a character-state assertion.");
+  }
+  return buildRuntime30NarrativeState({
+    storyId: previous.storyId,
+    languageTag: previous.languageTag,
+    text: fullText,
+    characters: [...characters.values()],
+    events: [...previous.events, ...segment.events.map(item => ({...item, evidence:rebase(item.evidence)}))],
+    relations: [...previous.relations, ...segment.relations.map(item => ({...item, evidence:rebase(item.evidence)}))],
+    states: [...priorStates, ...nextStates.map(item => ({...item, evidence:rebase(item.evidence)}))]
+  });
+}
+
 /** Answer only from supported graph facts; do not turn absence into a guess. */
 export function answerRuntime30NarrativeQuestion(
   state: NarrativeStoryState,
