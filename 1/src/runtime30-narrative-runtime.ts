@@ -279,12 +279,15 @@ export function answerRuntime30NarrativeMemoryQuestion(
   if (question.kind === "what-if-absent" || question.kind === "what-if-consequences") {
     const hypotheses = state.relations.filter(relation =>
       isPending(relation.status) &&
-      relation.from === event.id &&
+      (
+        relation.from === event.id ||
+        (question.kind === "what-if-consequences" && relation.to === event.id)
+      ) &&
       ["causes", "enables", "prevents", "motivates", "causal-context"].includes(relation.kind)
     );
     if (hypotheses.length > 0) {
       return withEvidence(
-        "Potential direct effects are recorded only as candidate or disputed relations. No counterfactual consequence is asserted until the event and relation are independently supported.",
+        "Candidate, disputed or unknown causal relations touch this event. The memory graph preserves these hypotheses, but no counterfactual consequence is asserted until the relevant events and relations are independently supported.",
         hypotheses,
       );
     }
