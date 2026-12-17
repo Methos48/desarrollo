@@ -193,14 +193,14 @@ test("all RUNTIME-30 acquisition and training workflows check out the exact trig
     ["Turkish court candidate audit", turkishAuditWorkflow],
   ];
   for (const [name, content] of workflows) {
-    const checkoutCount = (content.match(/uses:\\s*actions\\/checkout@/gu) ?? []).length;
-    const pinnedRefs = [...content.matchAll(/^\\s+ref:\\s*(.*?)\\s*$/gmu)].map(match => match[1]);
+    const checkoutCount = (content.match(/uses:\s*actions\/checkout@/gu) ?? []).length;
+    const pinnedRefs = [...content.matchAll(/^\s+ref:\s*(.*?)\s*$/gmu)].map(match => match[1]);
     assert.ok(checkoutCount > 0, name + " must contain a checkout step");
     assert.equal(pinnedRefs.length, checkoutCount,
       name + " must explicitly pin every checkout to the triggering SHA");
-    assert.ok(pinnedRefs.every(ref => ref === "${{ github.sha }}"),
+    assert.ok(pinnedRefs.every(ref => ref === "\${{ github.sha }}"),
       name + " must use github.sha rather than a mutable branch name");
-    assert.doesNotMatch(content, /^\\s+ref:\\s*main\\s*$/mu,
+    assert.doesNotMatch(content, /^\s+ref:\s*main\s*$/mu,
       name + " must not check out mutable main");
   }
 });
