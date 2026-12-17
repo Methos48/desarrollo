@@ -3913,7 +3913,7 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
    catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
   }
  }
- assert.equal(registry.sources.length,270);
+ assert.equal(registry.sources.length,271);
  assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });
