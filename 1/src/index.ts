@@ -1459,3 +1459,25 @@ export type {
   Runtime30LiveEvaluationReport,
   Runtime30SpecialistPrePostComparison,
 } from "./runtime30-live-evaluation.js";
+
+export {
+  buildRuntime30NarrativeState,
+  answerRuntime30NarrativeQuestion,
+  RUNTIME30_NARRATIVE_SCHEMA,
+  RUNTIME30_NARRATIVE_MAX_EVENTS,
+  RUNTIME30_NARRATIVE_MAX_CHARACTERS,
+  RUNTIME30_NARRATIVE_MAX_RELATIONS
+} from "./runtime30-narrative-state.js";
+export type {
+  NarrativeRelationKind,
+  NarrativeAssertionStatus,
+  NarrativeEvidenceSpan,
+  NarrativeCharacter,
+  NarrativeEvent,
+  NarrativeRelation,
+  NarrativeCharacterState,
+  NarrativeStoryInput,
+  NarrativeIssue,
+  NarrativeStoryState,
+  NarrativeQuestionResult
+} from "./runtime30-narrative-state.js";
