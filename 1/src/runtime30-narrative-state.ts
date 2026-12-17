@@ -190,7 +190,11 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   const issues: NarrativeIssue[] = [];
-  const supportedBefore = input.relations.filter(item => item.status === "supported" && item.kind === "before");
+  const supportedBefore: NarrativeRelation[] = input.relations
+    .filter(item => item.status === "supported" && (item.kind === "before" || item.kind === "after"))
+    .map(item => item.kind === "before" ? item : {
+      ...item, from: item.to, to: item.from, kind: "before" as const
+    });
   for (const relation of supportedBefore) {
     if (hasPath(relation.to, relation.from, supportedBefore)) {
       issues.push(Object.freeze({
