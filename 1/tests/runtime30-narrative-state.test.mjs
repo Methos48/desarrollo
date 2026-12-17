@@ -36,6 +36,42 @@ test("assembles a multi-event story graph and preserves cross-paragraph characte
   assert.equal(state.coverage.evidenceCount,8);
 });
 
+test("answers character-state questions using the latest supported state before an event",()=>{
+  const input=story();
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"distrustful",atEventId:"find",status:"supported",evidence:[ev("Tomas found it","trust-before")]},
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","trust-after")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"tomas: trust=trusting");
+  assert.deepEqual(answer.evidence.map(item=>item.evidenceId),["open-evidence","trust-after"]);
+});
+
+test("does not use candidate character-state assertions as established narrative facts",()=>{
+  const input=story();
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"find",status:"candidate",evidence:[ev("Tomas found it","candidate-trust")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
+
+test("returns ambiguous for conflicting latest supported character states",()=>{
+  const input=story();
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","trust-one")]},
+    {characterId:"tomas",attribute:"trust",value:"distrustful",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","trust-two")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+});
+
 test("counts semantic argument evidence in narrative coverage",()=>{
   const input=story();
   input.events[2]={
