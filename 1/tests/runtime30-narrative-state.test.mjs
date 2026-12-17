@@ -49,6 +49,49 @@ test("answers character-state questions using the latest supported state before 
   assert.deepEqual(answer.evidence.map(item=>item.evidenceId),["open-evidence","trust-after"]);
 });
 
+test("does not infer character-state chronology from event input order alone",()=>{
+  const input=story();
+  input.events=input.events.map(item=>({...item,timeIndex:undefined}));
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"find",status:"supported",evidence:[ev("Tomas found it","unordered-trust")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/cannot be ordered/i);
+});
+
+test("uses explicit before/after evidence to resolve character state without numeric time indices",()=>{
+  const input=story();
+  input.events=input.events.map(item=>({...item,timeIndex:undefined}));
+  input.relations.push({
+    id:"find-before-open",from:"find",to:"open",kind:"before",status:"supported",
+    evidence:[ev("Tomas found it","find-before-open-evidence")]
+  });
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"find",status:"supported",evidence:[ev("Tomas found it","ordered-trust")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"tomas: trust=trusting");
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="ordered-trust"));
+});
+
+test("does not choose a latest state when two assertions are temporally incomparable",()=>{
+  const input=story();
+  input.events=input.events.map(item=>({...item,timeIndex:undefined}));
+  input.relations=input.relations.filter(item=>item.id!=="hide-before-find");
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"find",status:"supported",evidence:[ev("Tomas found it","trust-first")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
+
 test("does not use candidate character-state assertions as established narrative facts",()=>{
   const input=story();
   input.states=[
