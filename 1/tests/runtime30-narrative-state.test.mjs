@@ -77,6 +77,8 @@ test("uses explicit before/after evidence to resolve character state without num
   assert.equal(answer.status,"answered");
   assert.equal(answer.answer,"tomas: trust=trusting");
   assert.ok(answer.evidence.some(item=>item.evidenceId==="ordered-trust"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="find-before-open-evidence"),
+    "the temporal relation used to order the state must remain in the answer evidence");
 });
 
 test("does not choose a latest state when two assertions are temporally incomparable",()=>{
