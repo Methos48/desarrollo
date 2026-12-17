@@ -29,10 +29,18 @@ export interface NarrativeCharacter {
   readonly mentions: readonly NarrativeEvidenceSpan[];
   readonly aliases: readonly string[];
 }
+export interface NarrativeEventArgument {
+  /** Semantic role supplied by the specialist engine; not automatically a person identity. */
+  readonly role: string;
+  readonly text: string;
+  readonly evidence: readonly NarrativeEvidenceSpan[];
+}
 export interface NarrativeEvent {
   readonly id: string;
   readonly predicate: string;
   readonly participants: readonly string[];
+  /** Source-grounded predicate arguments; roles are retained without inventing character IDs. */
+  readonly arguments?: readonly NarrativeEventArgument[];
   readonly timeIndex?: number;
   readonly status: NarrativeAssertionStatus;
   readonly evidence: readonly NarrativeEvidenceSpan[];
@@ -166,6 +174,11 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   for (const event of input.events) {
     if (!validId(event.id) || typeof event.predicate !== "string" || !event.predicate.trim() ||
         !Array.isArray(event.participants) || event.participants.some((id: string) => !characterIds.has(id)) ||
+        (event.arguments !== undefined && (!Array.isArray(event.arguments) || event.arguments.some(argument =>
+          !argument || typeof argument.role !== "string" || !argument.role.trim() ||
+          typeof argument.text !== "string" || !argument.text.trim() ||
+          !allEvidenceValid(argument.evidence, input.text) ||
+          argument.evidence.some(item => item.quote !== argument.text)))) ||
         !["supported", "candidate", "disputed", "unknown"].includes(event.status) ||
         (event.timeIndex !== undefined && !Number.isSafeInteger(event.timeIndex)) ||
         !allEvidenceValid(event.evidence, input.text)) {
@@ -271,7 +284,12 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       ...item, aliases: Object.freeze([...item.aliases]), mentions: freezeEvidence(item.mentions)
     }))),
     events: Object.freeze(input.events.map(item => Object.freeze({
-      ...item, participants: Object.freeze([...item.participants]), evidence: freezeEvidence(item.evidence)
+      ...item,
+      participants: Object.freeze([...item.participants]),
+      ...(item.arguments === undefined ? {} : {arguments:Object.freeze(item.arguments.map(argument => Object.freeze({
+        ...argument, evidence:freezeEvidence(argument.evidence)
+      })))}),
+      evidence: freezeEvidence(item.evidence)
     }))),
     relations: Object.freeze(input.relations.map(item => Object.freeze({...item, evidence: freezeEvidence(item.evidence)}))),
     states: Object.freeze(states.map(item => Object.freeze({...item, evidence: freezeEvidence(item.evidence)}))),
@@ -415,8 +433,16 @@ export function answerRuntime30NarrativeQuestion(
     });
   }
   return Object.freeze({
-    status: "answered", answer: event.predicate,
-    evidence: freezeEvidence(event.evidence),
-    explanation: "The event predicate is returned with its supporting source spans."
+    status: "answered",
+    answer: event.arguments?.length
+      ? event.predicate + " — " + event.arguments.map(argument => argument.role + ": " + argument.text).join("; ")
+      : event.predicate,
+    evidence: freezeEvidence([
+      ...event.evidence,
+      ...(event.arguments ?? []).flatMap(argument => argument.evidence)
+    ]),
+    explanation: event.arguments?.length
+      ? "The predicate and semantic-role arguments are returned with source-grounded spans; role labels do not imply character identity."
+      : "The event predicate is returned with its supporting source spans."
   });
 }
