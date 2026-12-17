@@ -15,6 +15,11 @@ import {
 } from "./runtime30-multi-engine-orchestrator.js";
 import type { Runtime30EngineBundle, Runtime30Layer } from "./language-engine-contracts.js";
 import {
+  encryptRuntime30PrivateCheckpoint,
+  decryptRuntime30PrivateCheckpoint,
+  type Runtime30PrivateCheckpointEnvelope,
+} from "./runtime30-private-checkpoint-crypto.js";
+import {
   buildRuntime30NarrativeCandidateState,
   extractRuntime30NarrativeCandidatesFromResult,
   type Runtime30NarrativeExtractionResult,
@@ -201,4 +206,94 @@ export async function analyzeRuntime30NarrativeSegment(
     narrativeStatus: interpretationStatus(state),
     capabilityBoundary: RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
   });
+}
+
+
+export const RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA = "runtime30-narrative-memory-aes-snapshot-v1";
+
+interface Runtime30NarrativeMemorySnapshotPayload {
+  readonly schema: typeof RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA;
+  readonly storyId: string;
+  readonly languageTag: string;
+  readonly sourceText: string;
+  readonly graph: {
+    readonly characters: NarrativeStoryState["characters"];
+    readonly events: NarrativeStoryState["events"];
+    readonly relations: NarrativeStoryState["relations"];
+    readonly states: NarrativeStoryState["states"];
+  };
+}
+
+/**
+ * Encrypts a complete, revalidated narrative memory snapshot using the
+ * project's AES-256-GCM envelope. The caller must persist the returned
+ * envelope in its chosen durable store and retain the key separately.
+ */
+export function encryptRuntime30NarrativeMemory(
+  memory: Runtime30NarrativeMemory,
+  key: Uint8Array,
+  artifactId: string,
+): Runtime30PrivateCheckpointEnvelope {
+  if (!memory?.state) throw new TypeError("Narrative memory is required for encrypted snapshot creation.");
+  const validated = validatePreviousMemory(memory.state.storyId, memory.state.languageTag, memory);
+  if (!validated) throw new TypeError("Narrative memory snapshot could not be validated.");
+  const payload: Runtime30NarrativeMemorySnapshotPayload = {
+    schema: RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA,
+    storyId: validated.state.storyId,
+    languageTag: validated.state.languageTag,
+    sourceText: validated.sourceText,
+    graph: {
+      characters: validated.state.characters,
+      events: validated.state.events,
+      relations: validated.state.relations,
+      states: validated.state.states,
+    },
+  };
+  const plaintext = new TextEncoder().encode(JSON.stringify(payload));
+  return encryptRuntime30PrivateCheckpoint(plaintext, key, artifactId);
+}
+
+/**
+ * Authenticates, decrypts and rebuilds a narrative memory snapshot. The
+ * serialized graph is treated as untrusted input and all source spans,
+ * IDs, relations and statuses are revalidated before it is returned.
+ */
+export function restoreRuntime30NarrativeMemory(
+  envelope: Runtime30PrivateCheckpointEnvelope,
+  key: Uint8Array,
+  expectedArtifactId: string,
+): Runtime30NarrativeMemory {
+  const plaintext = decryptRuntime30PrivateCheckpoint(envelope, key, expectedArtifactId);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plaintext));
+  } catch {
+    throw new TypeError("Narrative memory snapshot is not valid UTF-8 JSON.");
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new TypeError("Narrative memory snapshot payload must be an object.");
+  }
+  const payload = parsed as Record<string, unknown>;
+  const graph = payload.graph;
+  if (payload.schema !== RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA ||
+      typeof payload.storyId !== "string" || typeof payload.languageTag !== "string" ||
+      typeof payload.sourceText !== "string" ||
+      graph === null || typeof graph !== "object" || Array.isArray(graph)) {
+    throw new TypeError("Narrative memory snapshot metadata or schema is invalid.");
+  }
+  const collections = graph as Record<string, unknown>;
+  if (!Array.isArray(collections.characters) || !Array.isArray(collections.events) ||
+      !Array.isArray(collections.relations) || !Array.isArray(collections.states)) {
+    throw new TypeError("Narrative memory snapshot graph collections are incomplete.");
+  }
+  const state = buildRuntime30NarrativeState({
+    storyId: payload.storyId,
+    languageTag: payload.languageTag,
+    text: payload.sourceText,
+    characters: collections.characters as NarrativeStoryInput["characters"],
+    events: collections.events as NarrativeStoryInput["events"],
+    relations: collections.relations as NarrativeStoryInput["relations"],
+    states: collections.states as NonNullable<NarrativeStoryInput["states"]>,
+  });
+  return Object.freeze({ state, sourceText: payload.sourceText });
 }

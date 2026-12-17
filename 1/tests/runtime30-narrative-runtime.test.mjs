@@ -215,3 +215,55 @@ test("rejects a corrupted continuation snapshot before sending new text to engin
   }), TypeError);
   assert.equal(fixture.calls.length, callCount);
 });
+
+
+test("encrypts and restores narrative story memory with authenticated source-evidence validation", async () => {
+  const { encryptRuntime30NarrativeMemory, restoreRuntime30NarrativeMemory } =
+    await import("../dist/index.js");
+  const source = "Mara opened the gate.";
+  const fixture = makeBundle(request => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [evidenceFor(request.text, "persist-event", "opened", "Mara")],
+  }));
+  const result = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-private-snapshot",
+    languageTag: "en",
+    text: source,
+  });
+  const key = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
+  const artifactId = "runtime30-narrative:story-private-snapshot";
+  const envelope = encryptRuntime30NarrativeMemory(result.memory, key, artifactId);
+  const recovered = restoreRuntime30NarrativeMemory(envelope, key, artifactId);
+  assert.equal(recovered.sourceText, source);
+  assert.deepEqual(recovered.state.events, result.memory.state.events);
+  assert.deepEqual(recovered.state.coverage, result.memory.state.coverage);
+  assert.equal(recovered.state.events[0].status, "candidate");
+  assert.throws(() => restoreRuntime30NarrativeMemory(envelope, new Uint8Array(32).fill(9), artifactId));
+  assert.throws(() => restoreRuntime30NarrativeMemory(envelope, key, artifactId + ":wrong"));
+});
+
+test("rejects encrypted narrative memory when ciphertext authentication fails", async () => {
+  const { encryptRuntime30NarrativeMemory, restoreRuntime30NarrativeMemory } =
+    await import("../dist/index.js");
+  const source = "Mara opened the gate.";
+  const fixture = makeBundle(request => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [evidenceFor(request.text, "tamper-event", "opened", "Mara")],
+  }));
+  const result = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-tamper-snapshot",
+    languageTag: "en",
+    text: source,
+  });
+  const key = new Uint8Array(32).fill(17);
+  const envelope = encryptRuntime30NarrativeMemory(result.memory, key, "runtime30-narrative:tamper");
+  const corruptCiphertext = (envelope.ciphertextBase64[0] === "A" ? "B" : "A") +
+    envelope.ciphertextBase64.slice(1);
+  assert.throws(() => restoreRuntime30NarrativeMemory(
+    { ...envelope, ciphertextBase64: corruptCiphertext }, key, "runtime30-narrative:tamper",
+  ));
+});

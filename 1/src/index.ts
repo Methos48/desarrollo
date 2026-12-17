@@ -1498,6 +1498,9 @@ export type {
 export {
   analyzeRuntime30NarrativeSegment,
   RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
+  RUNTIME30_NARRATIVE_MEMORY_SNAPSHOT_SCHEMA,
+  encryptRuntime30NarrativeMemory,
+  restoreRuntime30NarrativeMemory,
 } from "./runtime30-narrative-runtime.js";
 export type {
   Runtime30NarrativeInterpretationStatus,
