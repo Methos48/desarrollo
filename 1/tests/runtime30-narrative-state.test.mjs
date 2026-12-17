@@ -124,11 +124,11 @@ test("extends a multi-segment story, rebases evidence, and links only explicitly
   assert.deepEqual(extended.chronologicalEventIds,["hide","find"]);
 });
 
-test("rejects a narrative extension if the supplied source prefix is not exact",()=>{
+test("rejects a narrative extension if the supplied prior text invalidates stored evidence",()=>{
   const input=story();
   const initial=buildRuntime30NarrativeState(input);
   assert.throws(()=>extendRuntime30NarrativeState(initial,"different source",{
     storyId:input.storyId,languageTag:input.languageTag,text:"Next.",
     characters:[],events:[],relations:[]
-  }),/exact prior source prefix/);
+  }),/prior source text matching the stored evidence spans/);
 });
