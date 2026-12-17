@@ -467,3 +467,51 @@ test("regional v26 catalogue discovery audits exact target locales without accep
  ));
 });
 
+
+
+test("Common Voice scripted discovery retries a transient MDC catalog transport failure without weakening source gates", async()=>{
+  const source=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+  let attempts=0;
+  const fetchImpl=async(input,options)=>{
+    attempts++;
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(new URL(String(input)).hostname,"mozilladatacollective.com");
+    if(attempts===1) throw new TypeError("temporary socket reset");
+    return new Response(JSON.stringify({items:[],total:0}),{
+      status:200,headers:{"content-type":"application/json"}
+    });
+  };
+  const report=await source.discoverCommonVoiceCandidates({fetchImpl});
+  assert.equal(attempts,2);
+  assert.equal(report.candidates.length,0);
+  assert.equal(report.trainingAuthorizedCandidateCount,0);
+  assert.equal(report.downloadPerformed,false);
+  assert.equal(report.termsAccepted,false);
+  assert.equal(report.registryType,"discovery-candidates-not-training-allowlist");
+});
+
+test("Common Voice scripted discovery retries transient catalog HTTP 503 but not permanent 403", async()=>{
+  const source=await import("../scripts/discover-common-voice-cc0-candidates.mjs");
+  let attempts=0;
+  const fetchImpl=async()=>{
+    attempts++;
+    return attempts===1
+      ? new Response("temporarily unavailable",{status:503})
+      : new Response(JSON.stringify({items:[],total:0}),{
+          status:200,headers:{"content-type":"application/json"}
+        });
+  };
+  const report=await source.discoverCommonVoiceCandidates({fetchImpl});
+  assert.equal(attempts,2);
+  assert.equal(report.candidates.length,0);
+
+  let forbiddenAttempts=0;
+  await assert.rejects(
+    source.discoverCommonVoiceCandidates({fetchImpl:async()=>{
+      forbiddenAttempts++;
+      return new Response("forbidden",{status:403});
+    }}),
+    {code:"MDC_HTTP_ERROR"}
+  );
+  assert.equal(forbiddenAttempts,1);
+});

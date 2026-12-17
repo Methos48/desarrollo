@@ -22,15 +22,67 @@ function safeApiUrl(value) {
   }
   return url;
 }
+const MDC_REQUEST_TIMEOUT_MS = 60_000;
+const MDC_REQUEST_MAX_ATTEMPTS = 3;
+
+function isTransientMdcTransportError(error, signal) {
+  return signal?.aborted === true ||
+    error?.name === "AbortError" ||
+    error?.name === "TimeoutError" ||
+    error instanceof TypeError;
+}
+function mdcRetryDelay(response, attempt) {
+  const retryAfter = response?.headers?.get?.("retry-after");
+  if (typeof retryAfter === "string" && retryAfter.trim()) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(5_000, seconds * 1_000);
+    const date = Date.parse(retryAfter);
+    if (Number.isFinite(date)) return Math.min(5_000, Math.max(0, date - Date.now()));
+  }
+  return Math.min(2_000, 500 * (2 ** (attempt - 1)));
+}
+async function requestWithBoundedRetry(url, requestOptions, fetchImpl, label, consumeResponse) {
+  let lastTransportError = null;
+  for (let attempt = 1; attempt <= MDC_REQUEST_MAX_ATTEMPTS; attempt++) {
+    const signal = AbortSignal.timeout(MDC_REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(url, {...requestOptions, signal});
+      if (!response.ok) {
+        const retryable = response.status === 408 || response.status === 425 ||
+          response.status === 429 || response.status >= 500;
+        if (retryable && attempt < MDC_REQUEST_MAX_ATTEMPTS) {
+          await new Promise(resolve => setTimeout(resolve, mdcRetryDelay(response, attempt)));
+          continue;
+        }
+        fail(label + " HTTP " + response.status + " for " + url,
+          "MDC_HTTP_ERROR");
+      }
+      // Consume the complete body under the same abort signal. A server that
+      // stalls while streaming JSON/HTML is retried just like a failed connect.
+      return await consumeResponse(response);
+    } catch (error) {
+      if (typeof error?.code === "string" && error.code.startsWith("MDC_")) throw error;
+      if (!isTransientMdcTransportError(error, signal)) throw error;
+      lastTransportError = error;
+      if (attempt < MDC_REQUEST_MAX_ATTEMPTS) {
+        await new Promise(resolve => setTimeout(resolve, mdcRetryDelay(null, attempt)));
+        continue;
+      }
+    }
+  }
+  fail(label + " transport failed after " + MDC_REQUEST_MAX_ATTEMPTS +
+    " bounded attempts: " + String(lastTransportError?.message ?? "request timeout"),
+    "MDC_NETWORK_RETRIES_EXHAUSTED");
+}
+
 async function getJson(url, fetchImpl=fetch) {
-  const response = await fetchImpl(url, {
-    headers: {accept:"application/json", "user-agent":"RUNTIME30-CC0-catalog-audit/1.0"},
-    signal: AbortSignal.timeout(45000)
+  return requestWithBoundedRetry(url, {
+    headers: {accept:"application/json", "user-agent":"RUNTIME30-CC0-catalog-audit/1.0"}
+  }, fetchImpl, "MDC API", async response => {
+    const finalUrl = safeApiUrl(response.url || url);
+    if (finalUrl.pathname.startsWith("/api/") === false) fail("Unexpected MDC API redirect.", "MDC_REDIRECT_REJECTED");
+    return response.json();
   });
-  if (!response.ok) fail("MDC API HTTP "+response.status+" for "+url, "MDC_HTTP_ERROR");
-  const finalUrl = safeApiUrl(response.url || url);
-  if (finalUrl.pathname.startsWith("/api/") === false) fail("Unexpected MDC API redirect.", "MDC_REDIRECT_REJECTED");
-  return response.json();
 }
 
 async function getOfficialDatasetPageHtml(datasetId, fetchImpl) {
@@ -38,24 +90,23 @@ async function getOfficialDatasetPageHtml(datasetId, fetchImpl) {
     fail("MDC public page requires an exact dataset ID.", "MDC_DATASET_PAGE_ID_INVALID");
   }
   const url = new URL("/datasets/" + encodeURIComponent(datasetId), "https://mozilladatacollective.com");
-  const response = await fetchImpl(url, {
+  return requestWithBoundedRetry(url, {
     headers: {
       accept: "text/html",
       "user-agent": "RUNTIME30-CC0-catalog-audit/1.0"
-    },
-    signal: AbortSignal.timeout(45000)
+    }
+  }, fetchImpl, "MDC public dataset page", async response => {
+    const finalUrl = new URL(response.url || url);
+    if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "mozilladatacollective.com" ||
+        finalUrl.pathname !== url.pathname || finalUrl.username || finalUrl.password) {
+      fail("MDC public dataset page redirected outside its exact official dataset URL.", "MDC_DATASET_PAGE_REDIRECT_REJECTED");
+    }
+    const html = await response.text();
+    if (typeof html !== "string" || html.length === 0 || Buffer.byteLength(html, "utf8") > 2 * 1024 * 1024) {
+      fail("MDC public dataset page is empty or exceeds the bounded HTML budget.", "MDC_DATASET_PAGE_SIZE_INVALID");
+    }
+    return html;
   });
-  if (!response.ok) fail("MDC public dataset page HTTP " + response.status + ".", "MDC_DATASET_PAGE_HTTP_ERROR");
-  const finalUrl = new URL(response.url || url);
-  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "mozilladatacollective.com" ||
-      finalUrl.pathname !== url.pathname || finalUrl.username || finalUrl.password) {
-    fail("MDC public dataset page redirected outside its exact official dataset URL.", "MDC_DATASET_PAGE_REDIRECT_REJECTED");
-  }
-  const html = await response.text();
-  if (typeof html !== "string" || html.length === 0 || Buffer.byteLength(html, "utf8") > 2 * 1024 * 1024) {
-    fail("MDC public dataset page is empty or exceeds the bounded HTML budget.", "MDC_DATASET_PAGE_SIZE_INVALID");
-  }
-  return html;
 }
 
 function visibleHtmlText(html) {
