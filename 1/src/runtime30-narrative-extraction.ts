@@ -8,6 +8,7 @@
  */
 import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engine-contracts.js";
 import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
+import { buildRuntime30NarrativeState, type NarrativeStoryState } from "./runtime30-narrative-state.js";
 
 export interface Runtime30NarrativeRoleArgument {
   readonly role: string;
@@ -218,4 +219,67 @@ export function extractRuntime30NarrativeCandidatesFromResult(
     throw new TypeError("Narrative extraction requires a valid multi-engine result.");
   }
   return extractRuntime30NarrativeCandidates(text, languageTag, result.responses);
+}
+
+
+/**
+ * Project extracted clause candidates into the persistent narrative graph.
+ * Only predicate/argument source spans are transferred. Participants, identity
+ * links, time, causal edges and character states stay empty until independent
+ * evidence resolves them; semantic roles are not automatically people.
+ */
+export function buildRuntime30NarrativeCandidateState(
+  storyId: string,
+  text: string,
+  languageTag: string,
+  extraction: Runtime30NarrativeExtractionResult
+): NarrativeStoryState {
+  if (!extraction || extraction.schema !== "runtime30-narrative-candidates-v1" ||
+      extraction.languageTag !== languageTag || extraction.sourceLengthUtf16 !== text.length ||
+      !Array.isArray(extraction.candidates)) {
+    throw new TypeError("Narrative candidate integration requires matching source text and language-tagged extraction.");
+  }
+  const events = extraction.candidates.map(candidate => {
+    if (candidate.languageTag !== languageTag ||
+        candidate.predicateStartUtf16 < 0 ||
+        candidate.predicateEndUtf16 > text.length ||
+        text.slice(candidate.predicateStartUtf16, candidate.predicateEndUtf16) !== candidate.predicateQuote) {
+      throw new TypeError("Narrative candidate does not match the supplied source.");
+    }
+    const spans = [{
+      startUtf16:candidate.predicateStartUtf16,
+      endUtf16:candidate.predicateEndUtf16,
+      quote:candidate.predicateQuote,
+      evidenceId:candidate.evidenceId + ":predicate",
+      engine:"linguistic-specialist",
+      provenance:candidate.provenance
+    }, ...candidate.arguments.map((argument, index) => {
+      if (argument.startUtf16 < 0 || argument.endUtf16 > text.length ||
+          text.slice(argument.startUtf16, argument.endUtf16) !== argument.quote) {
+        throw new TypeError("Narrative argument does not match the supplied source.");
+      }
+      return {
+        startUtf16:argument.startUtf16,
+        endUtf16:argument.endUtf16,
+        quote:argument.quote,
+        evidenceId:candidate.evidenceId + ":argument:" + index,
+        engine:"linguistic-specialist",
+        provenance:candidate.provenance
+      };
+    })];
+    return Object.freeze({
+      id:candidate.id,
+      predicate:candidate.predicate,
+      participants:Object.freeze([] as string[]),
+      status:"candidate" as const,
+      evidence:Object.freeze(spans)
+    });
+  });
+  return buildRuntime30NarrativeState({
+    storyId, languageTag, text,
+    characters:Object.freeze([]),
+    events:Object.freeze(events),
+    relations:Object.freeze([]),
+    states:Object.freeze([])
+  });
 }
