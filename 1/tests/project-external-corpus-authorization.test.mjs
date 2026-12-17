@@ -254,7 +254,7 @@ test("the closed training registry contains only the exact owner-authorized sour
     assert.equal(source.minimumBleualignScore, 0.70);
   }
 
-  assert.equal(registry.sources.filter(item => item.languageBase === "id").length, 5);
+  assert.equal(registry.sources.filter(item => item.languageBase === "id").length, 6);
   assert.equal(registry.sources.filter(item => item.languageBase === "ru").length, 6);
   assert.equal(registry.sources.filter(item => item.languageBase === "pl").length, 9);
   const historicIndonesianPoetryScan = registry.sources.find(item => item.sourceId === "commons-id-sair-rempah-rempah-1918");
