@@ -15,7 +15,6 @@ import {RUNTIME30_BASE_LANGUAGES} from "./audit-runtime30-authorized-registry.mj
 const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const BASE_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","packages");
 const SEMANTIC_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","semantic-context","packages");
-const PRAGMATICS_PACKAGE_ROOT=path.join(AREA,"data","own-language-packs","pragmatics","packages");
 const DRAFT_ROOT=path.join(AREA,"data","own-language-packs","drafts");
 const SPECIALIST_GAP_FAMILIES=Object.freeze(["morphology","syntax","semantic-relations","pragmatics"]);
 const PACKAGE_KINDS=Object.freeze(["base-language","semantic-context","pragmatics"]);
@@ -265,6 +264,7 @@ async function listJsonlFiles(directory){
   return result.sort();
 }
 async function inspectPackage(packageRoot,language,packageKind){
+  if(!PACKAGE_KINDS.includes(packageKind))fail("Unsupported language package kind: "+packageKind,"RUNTIME30_LANGUAGE_PACKAGE_INVALID");
   const manifestPath=path.join(packageRoot,language,"manifest.json");
   const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
   if(manifest.baseLanguage!==language||!Array.isArray(manifest.resources)){
