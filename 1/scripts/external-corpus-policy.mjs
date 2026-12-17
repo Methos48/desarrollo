@@ -1,6 +1,6 @@
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 271-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 272-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -883,6 +883,20 @@ const INDONESIAN_SCANS = new Map([
     sourceVariety:"Historical Low Malay / early Indonesian-Malay continuum (1918); pre-standard orthography. Preserve original spelling; do not treat as contemporary standard Indonesian.",
     publicDomainProofBasis:"commons-pd-mark-origin-country-life-70-plus-indonesia-article-58"
   }],
+  ["commons-id-bwee-hoa-1940", {
+    title:"Bwee Hoa",author:"Chen Wen Zwan",publicationYear:1940,authorDeathYear:1952,
+    sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/0/00/Bwee_Hoa.pdf",
+    rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Bwee_Hoa.pdf",
+    authorProofUrl:"https://id.wikisource.org/wiki/Pengarang:Tan_Boen_Soan",
+    lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/15600",
+    pdfPageRange:{from:1,to:148},ocrLanguage:"ind",maxBytes:60*1024*1024,
+    expectedFileSha1:"02a372fc6fd1f139629fa91dce80e290cfb248ad",expectedFileBytes:53285947,expectedPageCount:148,
+    sourceVariety:"Peranakan Indonesian / historical Sino-Malay prose (1940); preserve historical spelling, lexical forms and any code-switching as a distinct Indonesian variety rather than normalizing it into contemporary standard Indonesian.",
+    sourceScope:"Acquire only the exact original 148-page Bwee Hoa PDF from Wikimedia Commons, sourced from Leiden University Libraries' Gapura record (1940). Verify the 53,285,947-byte file and SHA-1 02a372fc6fd1f139629fa91dce80e290cfb248ad before use; verify Indonesia Article 58 and Brazil Law 9.610/1998 Article 41 rights independently. Run fresh Tesseract Indonesian OCR over PDF pages 1–148; OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any extracted page text.",
+    publicDomainProofBasis:"Indonesia Copyright Act No. 28 of 2014 Article 58(1): Chen Wen Zwan (Tan Boen Soan) died on 12 August 1952; the life-plus-70-year term expired on 31 December 2022, making the work public domain in Indonesia from 1 January 2023. The exact Commons scan identifies Chen Wen Zwan and marks the work public domain in Indonesia under Article 58; the author authority record establishes the author identity and death date; Leiden's Gapura catalogue identifies the 1940 edition.",
+    publicDomainFrom:"2023-01-01",publicDomainVerified:true,
+    additionalRightsEvidence:{jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:"2023-01-01",proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}
+  }],
   ["commons-id-manoesia-1930", {
     title:"Manoesia",author:"Liem Khing Hoo",publicationYear:1930,authorDeathYear:1945,
     sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/7/7e/Manoesia.pdf",
@@ -908,7 +922,7 @@ function rejectSource(sourceId, code, message) {
 /** Reject generic legacy routes; the dedicated RUNTIME-30 registry is closed to its owner-authorized source IDs. */
 export function assertExternalTrainingDisabled(operation = "generic external text model training") {
   const error = new Error(
-    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified 262-item CC0/public-domain source allowlist."
+    "BLOCKED: " + operation + " is not permitted through generic adapters. Use only the dedicated RUNTIME-30 trainer and its individually verified versioned CC0/public-domain source allowlist."
   );
   error.code = "EXTERNAL_TRAINING_DISABLED";
   throw error;
@@ -918,7 +932,7 @@ export function assertExternalTrainingDisabled(operation = "generic external tex
 export function assertExternalCorpusOperationDisabled(operation = "legacy external corpus operation") {
   const error = new Error(
     "BLOCKED: " + operation + " is outside the source-by-source RUNTIME-30 owner grant " +
-    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact 263 source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
+    EXTERNAL_CORPUS_POLICY_ID + ". The dedicated statistical and privately authorized project-owned neural trainers may use only the exact source IDs in the versioned owner authorization snapshot. Generic Tatoeba/UD, LitBank, StorySparkQA and historical adapters remain disabled; admitted source families are the explicitly pinned Common Voice CC0 sentence-collector, MCM works limited to individually verified public-domain texts, the single exact Romanian DraCor CC0/public-domain TEI work, and the three individually pinned MaCoCu CC0 sentence-corpus adapters; raw source text must never be persisted, printed, uploaded or committed."
   );
   error.code = "EXTERNAL_CORPUS_OPERATION_DISABLED";
   throw error;

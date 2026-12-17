@@ -6,17 +6,17 @@ import { assertApprovedTestValidationSource } from "../scripts/external-corpus-p
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 271 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 272 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 271);
+  assert.equal(report.sourceCount, 272);
   assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.hi, 6);
-  assert.equal(report.perLanguage.id, 5);
+  assert.equal(report.perLanguage.id, 6);
   assert.equal(report.perLanguage.it, 6);
   assert.equal(report.perLanguage.ur, 6);
   assert.equal(report.perLanguage.ar, 6);
@@ -78,7 +78,7 @@ test("the closed owner allowlist has exactly 271 item-level authorized sources a
     "cc0-repository-file": 107,
     "common-voice-sentence-collector": 31,
     "project-gutenberg": 53,
-    "commons-public-domain-scan": 4,
+    "commons-public-domain-scan": 5,
     "commons-hindi-public-domain-scan": 2,
     "commons-urdu-public-domain-scan": 2,
     "commons-vietnamese-public-domain-scan": 1,
@@ -206,6 +206,21 @@ test("the authorized Indonesian scan windows are individually pinned", async () 
   assert.deepEqual(scan.pdfPageRange, {from:15,to:22});
   assert.equal(scan.ocrLanguage, "ind");
   assert.equal(scan.rightsJurisdiction, "Indonesia");
+  const bweeHoa = registry.sources.find(item => item.sourceId === "commons-id-bwee-hoa-1940");
+  assert.ok(bweeHoa);
+  assert.equal(bweeHoa.title,"Bwee Hoa");
+  assert.equal(bweeHoa.author,"Chen Wen Zwan");
+  assert.equal(bweeHoa.publicationYear,1940);
+  assert.equal(bweeHoa.authorDeathYear,1952);
+  assert.equal(bweeHoa.publicDomainFrom,"2023-01-01");
+  assert.equal(bweeHoa.publicDomainVerified,true);
+  assert.equal(bweeHoa.workLicense,"Public domain in Indonesia");
+  assert.equal(bweeHoa.expectedFileSha1,"02a372fc6fd1f139629fa91dce80e290cfb248ad");
+  assert.equal(bweeHoa.expectedFileBytes,53285947);
+  assert.equal(bweeHoa.expectedPageCount,148);
+  assert.deepEqual(bweeHoa.pdfPageRange,{from:1,to:148});
+  assert.equal(bweeHoa.ocrLanguage,"ind");
+  assert.equal(assertApprovedTestValidationSource(bweeHoa),true);
   const manoesia = registry.sources.find(item => item.sourceId === "commons-id-manoesia-1930");
   assert.ok(manoesia);
   assert.equal(manoesia.title,"Manoesia");
@@ -452,7 +467,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("267-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("272-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-17-271",
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-17-272",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 271 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
+  "purpose": "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 272 individually verified CC0/public-domain source IDs in the versioned authorization snapshot",
   "requiredLanguageCount": 30,
   "neuralTrainingPolicyId": "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06",
   "neuralTrainingAllowed": true,
@@ -792,6 +792,46 @@
       "maxBytes": 36700160,
       "expectedFileSha1": "ec856c82176d4ee2e51b4c761e67fa5fc8f942cb",
       "expectedFileBytes": 31276632
+    },
+    {
+      "languageBase": "id",
+      "languageName": "Indonesian",
+      "iso6393": "ind",
+      "sourceId": "commons-id-bwee-hoa-1940",
+      "sourceType": "commons-public-domain-scan",
+      "locale": "id",
+      "title": "Bwee Hoa",
+      "author": "Chen Wen Zwan",
+      "publicationYear": 1940,
+      "authorDeathYear": 1952,
+      "publicDomainFrom": "2023-01-01",
+      "publicDomainVerified": true,
+      "publicDomainProofBasis": "Indonesia Copyright Act No. 28 of 2014 Article 58(1): Chen Wen Zwan (Tan Boen Soan) died on 12 August 1952; the life-plus-70-year term expired on 31 December 2022, making the work public domain in Indonesia from 1 January 2023. The exact Commons scan identifies Chen Wen Zwan and marks the work public domain in Indonesia under Article 58; the author authority record establishes the author identity and death date; Leiden's Gapura catalogue identifies the 1940 edition.",
+      "workLicense": "Public domain in Indonesia",
+      "rightsJurisdiction": "Indonesia",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/0/00/Bwee_Hoa.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Bwee_Hoa.pdf",
+      "authorProofUrl": "https://id.wikisource.org/wiki/Pengarang:Tan_Boen_Soan",
+      "lawProofUrl": "https://www.wipo.int/wipolex/en/legislation/details/15600",
+      "pdfPageRange": {
+        "from": 1,
+        "to": 148
+      },
+      "ocrLanguage": "ind",
+      "maxBytes": 62914560,
+      "expectedFileSha1": "02a372fc6fd1f139629fa91dce80e290cfb248ad",
+      "expectedFileBytes": 53285947,
+      "expectedPageCount": 148,
+      "sourceVariety": "Peranakan Indonesian / historical Sino-Malay prose (1940); preserve historical spelling, lexical forms and any code-switching as a distinct Indonesian variety rather than normalizing it into contemporary standard Indonesian.",
+      "sourceScope": "Acquire only the exact original 148-page Bwee Hoa PDF from Wikimedia Commons, sourced from Leiden University Libraries' Gapura record (1940). Verify the 53,285,947-byte file and SHA-1 02a372fc6fd1f139629fa91dce80e290cfb248ad before use; verify Indonesia Article 58 and Brazil Law 9.610/1998 Article 41 rights independently. Run fresh Tesseract Indonesian OCR over PDF pages 1–148; OCR is unreviewed and transient. Do not acquire or train the Wikisource transcription or any extracted page text.",
+      "additionalRightsEvidence": {
+        "jurisdiction": "Brazil",
+        "law": "Lei 9.610/1998",
+        "article": 41,
+        "termYears": 70,
+        "publicDomainFrom": "2023-01-01",
+        "proofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"
+      }
     },
     {
       "languageBase": "id",

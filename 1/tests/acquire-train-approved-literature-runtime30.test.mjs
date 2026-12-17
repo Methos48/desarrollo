@@ -828,6 +828,44 @@ test("Sair rempah-rempah requires pinned origin-country PD status, the author de
  assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author.replace("1932","1933"),law,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
 
+test("Bwee Hoa is rights-checked against its exact Commons scan, Indonesia Article 58 and Brazilian Article 41",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-id-bwee-hoa-1940");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=[
+  "File:Bwee Hoa.pdf","Description Bwee Hoa.pdf","Author Chen Wen Zwan",
+  "Public domain in Indonesia","Article 58 of 2014 Indonesian Copyright Act No. 28",
+  "53,285,947 bytes","02a372fc6fd1f139629fa91dce80e290cfb248ad"
+ ].join(" ");
+ const author="Chen Wen Zwan, also known as Tan Boen Soan, born 25 June 1905, died 12 August 1952";
+ const indonesianLaw="Law No. 28 of 2014 Article 58: books and all other written works are protected for the author's life and 70 years after death, commencing on 1 January of the following year.";
+ const proof=verifyRuntime30IndonesianRightsEvidence(source,rights,author,indonesianLaw,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"2023-01-01");
+ assert.equal(proof.authorDeathYear,1952);
+ assert.equal(verifyRuntime30IndonesianPageCount(source,148),true);
+ assert.throws(()=>verifyRuntime30IndonesianPageCount(source,147),{code:"SOURCE_SCAN_INCOMPLETE"});
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights.replace(source.expectedFileSha1,"0".repeat(40)),author,indonesianLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30IndonesianRightsEvidence(source,rights,author,indonesianLaw,{currentYear:2022}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ const brazilLaw=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join(" ");
+ const calls=[];
+ const brazilProof=await fetchRuntime30BrazilianRightsProof(source,{
+  fetchImpl:async url=>{
+   calls.push(url);
+   return {ok:true,status:200,url,headers:{get:()=>null},
+    arrayBuffer:async()=>new TextEncoder().encode(brazilLaw).buffer};
+  }
+ });
+ assert.deepEqual(calls,[source.additionalRightsEvidence.proofUrl]);
+ const brazilRights=validateRuntime30BrazilianGutenbergRights(source,brazilProof.text);
+ assert.equal(brazilRights.article,41);
+ assert.equal(brazilRights.latestAuthorDeathYear,1952);
+ assert.equal(brazilRights.publicDomainFrom,"2023-01-01");
+});
+
 test("Manoesia is rights-checked against Indonesia Article 58 and its exact 70-page microfilm scan",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-id-manoesia-1930");
  assert.ok(source);
