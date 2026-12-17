@@ -112,6 +112,7 @@ test("Godan verifies exact Commons identity, Premchand dates, India Section 22 a
  assert.equal(india.jurisdiction,"India");
  assert.equal(india.publicDomainFrom,"1997-01-01");
  assert.equal(india.sharedPublicDomainFrom,"2007-01-01");
+ assert.throws(()=>verifyRuntime30HindiRightsEvidence(source,rights,author.replace("died 8 October 1936","died 8 October 1937"),indiaLaw),{code:"SOURCE_LICENSE_UNVERIFIED"});
  const brazilLaw=[
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
   "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",

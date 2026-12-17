@@ -2516,7 +2516,9 @@ export function verifyRuntime30HindiRightsEvidence(source,rightsText,authorText,
   (/India/iu.test(rights)||/country of origin|source country/iu.test(rights));
  const authorYearText=author.replace(/[०-९]/gu,digit=>String("०१२३४५६७८९".indexOf(digit)));
  const authorYearRange=new RegExp(String(source.authorBirthYear)+"\\s*[–—-]\\s*"+String(source.authorDeathYear),"u").test(authorYearText);
- const authorIdentity=author.includes(source.authorNative)&&authorYearRange&&authorYearText.includes(String(source.publicationYear))&&
+ const authorBirthAndDeathYears=authorYearText.includes(String(source.authorBirthYear))&&authorYearText.includes(String(source.authorDeathYear));
+ const authorLifeDatesVerified=authorYearRange||authorBirthAndDeathYears;
+ const authorIdentity=author.includes(source.authorNative)&&authorLifeDatesVerified&&authorYearText.includes(String(source.publicationYear))&&
   (shukla?(author.includes("साहित्य")&&author.includes("इतिहास")):author.includes(source.author));
  const lawMatches=/SECTION 22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&/beginning of the calendar year next following the year in which the author dies/iu.test(law);
