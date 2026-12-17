@@ -76,3 +76,24 @@ test("keeps contradictory and unresolved assertions in the graph",()=>{
   assert.ok(state.issues.some(issue=>issue.code==="EXPLICIT_NARRATIVE_CONTRADICTION"));
   assert.equal(state.relations.length,3);
 });
+
+test("normalizes explicit after-relations into the same stable event chronology",()=>{
+  const input=story();
+  input.relations=[
+    {id:"find-after-hide",from:"find",to:"hide",kind:"after",status:"supported",evidence:[ev("Tomas found it","after-evidence")]},
+    {id:"open-after-find",from:"open",to:"find",kind:"after",status:"supported",evidence:[ev("He opened the gate","after-evidence-2")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  assert.deepEqual(state.chronologicalEventIds,["hide","find","open"]);
+});
+
+test("detects cycles that are expressed with mixed before and after relations",()=>{
+  const input=story();
+  input.relations=[
+    {id:"hide-before-find",from:"hide",to:"find",kind:"before",status:"supported",evidence:[ev("Mira hid the key","mixed-cycle-1")]},
+    {id:"hide-after-find",from:"hide",to:"find",kind:"after",status:"supported",evidence:[ev("Tomas found it","mixed-cycle-2")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  assert.ok(state.issues.some(issue=>issue.code==="TEMPORAL_CYCLE"));
+  assert.equal(state.chronologicalEventIds.length,3);
+});
