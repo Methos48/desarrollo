@@ -390,7 +390,7 @@ test("exposes candidate causal links as unresolved hypotheses for candidate stor
 
   const cascade = answerRuntime30NarrativeMemoryQuestion(memory, {
     kind: "what-if-consequences",
-    eventId: "stopped",
+    eventId: "rain",
   });
   assert.equal(cascade.status, "ambiguous");
   assert.equal(cascade.answer, null);

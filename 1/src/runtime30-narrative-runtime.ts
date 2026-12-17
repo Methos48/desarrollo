@@ -185,7 +185,8 @@ export function answerRuntime30NarrativeMemoryQuestion(
   const event = state.events.find(item => item.id === question.eventId);
   if (!event) return base;
 
-  const isPending = (status: string) => status === "candidate" || status === "disputed";
+  const isPending = (status: string) =>
+    status === "candidate" || status === "disputed" || status === "unknown";
   const relevantArguments = (event.arguments ?? []).filter(argument =>
     ["agent", "actor", "patient", "undergoer", "experiencer", "stimulus", "recipient", "beneficiary", "causer"]
       .includes(argument.role.toLowerCase())
@@ -279,10 +280,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
   if (question.kind === "what-if-absent" || question.kind === "what-if-consequences") {
     const hypotheses = state.relations.filter(relation =>
       isPending(relation.status) &&
-      (
-        relation.from === event.id ||
-        (question.kind === "what-if-consequences" && relation.to === event.id)
-      ) &&
+      relation.from === event.id &&
       ["causes", "enables", "prevents", "motivates", "causal-context"].includes(relation.kind)
     );
     if (hypotheses.length > 0) {
