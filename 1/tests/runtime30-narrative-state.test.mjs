@@ -39,8 +39,8 @@ test("answers causal questions only from supported causal edges and cites source
   const state=buildRuntime30NarrativeState(story());
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"find");
-  assert.equal(answer.evidence[0].quote,"He opened the gate");
+  assert.equal(answer.answer,"found the key");
+  assert.deepEqual(answer.evidence.map(item=>item.quote),["Tomas found it","He opened the gate"]);
   const unknown=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"find"});
   assert.equal(unknown.status,"unknown");
   assert.equal(unknown.answer,null);
