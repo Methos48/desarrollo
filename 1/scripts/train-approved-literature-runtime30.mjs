@@ -32,7 +32,7 @@ import { loadRuntime30OwnApprovedLexiconPackages } from "./load-runtime30-own-ap
 import { loadRuntime30OwnSemanticContextPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { loadRuntime30OwnApprovedPragmaticsPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
 import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
-import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalProfileUsingInternalHoldout } from "./runtime30-statistical-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout, selectRuntime30StatisticalProfileUsingInternalHoldout } from "./runtime30-statistical-adapter-selection.mjs";
 import {
  evaluateRuntime30SpecialistDistributionalHoldout,
  selectRuntime30SpecialistSingleSourceBaselineDocuments,
@@ -2258,7 +2258,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  if(profile.languageCount!==30||profile.languages.length!==30||EXPECTED_LANGUAGES.some(language=>!profile.languages.some(item=>item.languageBase===language))){
   fail("Merged statistical checkpoint does not cover all 30 required languages.","STATISTICAL_TRAINING_COVERAGE_INCOMPLETE");
  }
- statisticalTrainingDocuments.length=0;
  let statisticalBaselineEvaluationKind=baselineStatisticalProfile?"previous-compatible-checkpoint":null;
  if(bootstrapStatisticalAccumulator){
   if(bootstrapStatisticalAccumulator.totalRecords<1||
@@ -2285,6 +2284,159 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    perLanguageCodePoints:Object.freeze(Object.fromEntries(bootstrapStatisticalCodePointsByLanguage))
   }));
  }
+  const bootstrapCrossWorkSelections=[];
+  const acceptedBootstrapLanguages=[];
+  const rolledBackBootstrapLanguages=[];
+  const sourceMetadataByVersion=new Map();
+  for(const source of ownerRegistry.sources){
+   sourceMetadataByVersion.set(source.sourceId,source);
+  }
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const documents=statisticalTrainingDocuments.filter(document=>document.languageTag===languageBase);
+   const sourceIds=[...new Set(documents.map(document=>document.sourceId))].sort();
+   if(sourceIds.length<2){
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:"insufficient-bootstrap-cross-work-source-count",
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:0
+    }));
+    continue;
+   }
+   const sourceMetadata=sourceIds.map(sourceVersionId=>{
+    const sourceId=sourceVersionId.split("@",1)[0];
+    const source=sourceMetadataByVersion.get(sourceId);
+    if(!source)fail("Bootstrap cross-work source is not in the exact owner allowlist: "+sourceId,"SOURCE_NOT_ALLOWLISTED");
+    return source;
+   });
+   const sourceFamilyKeys=sourceMetadata.map(resolveRuntime30TrainingSourceFamilyKey);
+   const sourceHoldoutCountById=new Map();
+   for(const entry of holdoutSamples.get(languageBase)??[]){
+    if(typeof entry?.sourceId==="string"&&typeof entry.text==="string"&&entry.text.length>0){
+     sourceHoldoutCountById.set(entry.sourceId,(sourceHoldoutCountById.get(entry.sourceId)??0)+countUnicodeCodePoints(entry.text));
+    }
+   }
+   const missingSourceHoldouts=sourceIds.filter(sourceId=>(sourceHoldoutCountById.get(sourceId)??0)<1);
+   if(missingSourceHoldouts.length>0){
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:"bootstrap-cross-work-holdout-unavailable",
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:0
+    }));
+    continue;
+   }
+   const buildFoldProfile=(template,trainingSourceIds,heldOutSourceId,baselineOnly)=>{
+    const included=new Set(trainingSourceIds);
+    const foldAccumulator=createCharacterNgramAccumulator();
+    for(const document of documents){
+     if(!included.has(document.sourceId))continue;
+     const sourceId=document.sourceId.split("@",1)[0];
+     const source=sourceMetadataByVersion.get(sourceId);
+     if(!source)fail("Bootstrap fold training source is not in the exact owner allowlist: "+sourceId,"SOURCE_NOT_ALLOWLISTED");
+     const text=baselineOnly
+      ?takeRuntime30UnicodePrefix(document.text,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION)
+      :document.text;
+     if(text.length===0)continue;
+     forEachRuntime30UnicodeChunk(text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+      addCharacterNgramRecord(foldAccumulator,{
+       languageBase,sourceLanguageCode:source.iso6393,text:chunk,
+       source:document.sourceId,license:source.workLicense
+      });
+     });
+    }
+    if(foldAccumulator.totalRecords<1)return null;
+    const foldManifestSha256=sha256(
+     "runtime30-bootstrap-statistical-fold-v1\\u0000"+
+     provenanceSha256+"\\u0000"+languageBase+"\\u0000"+heldOutSourceId+"\\u0000"+
+     (baselineOnly?"baseline":"candidate")+"\\u0000"+[...trainingSourceIds].sort().join("\\u0000")
+    );
+    const foldModel=finalizeCharacterNgramModel(foldAccumulator,{
+     alpha:0.1,manifestSha256:foldManifestSha256
+    });
+    if(foldModel.languages.length!==1||foldModel.languages[0]?.languageBase!==languageBase){
+     fail("Bootstrap fold model did not produce exactly its target language: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_INVALID");
+    }
+    const target=template.languages.find(item=>item.languageBase===languageBase);
+    if(!target)fail("Bootstrap fold template omitted target language: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_INVALID");
+    const languages=template.languages.map(item=>item.languageBase===languageBase?foldModel.languages[0]:item);
+    return {
+     ...template,
+     totalRecords:languages.reduce((total,item)=>total+item.recordCount,0),
+     languageCount:languages.length,
+     manifestSha256:sha256(foldManifestSha256+"\\u0000"+template.manifestSha256),
+     languages
+    };
+   };
+   const evaluateFoldHoldout=(foldProfile,sourceVersionId)=>{
+    const pieces=(holdoutSamples.get(languageBase)??[])
+     .filter(entry=>entry.sourceId===sourceVersionId&&typeof entry.text==="string")
+     .map(entry=>entry.text);
+    if(pieces.length===0)fail("Bootstrap cross-work source holdout disappeared: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
+    const sample=takeRuntime30UnicodePrefixByCodePoints(pieces.join("\\n"),4000);
+    if(sample.length===0)fail("Bootstrap cross-work source holdout is empty: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
+    return evaluateRuntime30StatisticalIndependentHoldout(
+     foldProfile,
+     new Map([[languageBase,sample]]),
+     [{languageBase,sourceId:sourceVersionId,independentHoldout:true}]
+    ).perLanguage;
+   };
+   const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+    languageBase,sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
+    minimumSourceFamilies:2,minimumSingleFamilyWorks:5,
+    minimumSingleFamilyAuthors:5,minimumSingleFamilyTrainingSources:4,
+    buildBaselineProfile:(trainingSourceIds,heldOutSourceId)=>
+     buildFoldProfile(bootstrapProfile,trainingSourceIds,heldOutSourceId,true),
+    buildCandidateProfile:(trainingSourceIds,heldOutSourceId)=>
+     buildFoldProfile(profile,trainingSourceIds,heldOutSourceId,false),
+    evaluateHoldout:evaluateFoldHoldout
+   });
+   if(selection.accepted){
+    acceptedBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:true,reason:selection.reason,
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:selection.sourceHoldoutsCompared,
+     improvedMetrics:selection.improvedMetrics,sourceFamilyPolicy:selection.sourceFamilyPolicy
+    }));
+   }else{
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:selection.reason,
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:selection.sourceHoldoutsCompared,
+     regressionCount:selection.regressions.length,sourceFamilyPolicy:selection.sourceFamilyPolicy
+    }));
+   }
+  }
+  const bootstrapSelectedLanguages=profile.languages.map(candidate=>{
+   if(!rolledBackBootstrapLanguages.includes(candidate.languageBase))return candidate;
+   const baseline=bootstrapProfile.languages.find(item=>item.languageBase===candidate.languageBase);
+   if(!baseline)fail("Bootstrap rollback baseline omitted "+candidate.languageBase,"STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+   return baseline;
+  });
+  profile={
+   ...profile,
+   languages:bootstrapSelectedLanguages,
+   totalRecords:bootstrapSelectedLanguages.reduce((total,item)=>total+item.recordCount,0),
+   languageCount:bootstrapSelectedLanguages.length,
+   manifestSha256:sha256(
+    "runtime30-statistical-bootstrap-cross-work-selection-v1\\u0000"+
+    provenanceSha256+"\\u0000"+
+    acceptedBootstrapLanguages.sort().join("\\u0000")+"\\u0000"+
+    rolledBackBootstrapLanguages.sort().join("\\u0000")
+   )
+  };
+  statisticalBaselineEvaluationKind="source-disjoint-bootstrap-cross-work";
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-bootstrap-cross-work-selection",
+   selectionScope:"bootstrap-leave-one-source-work-out-training-only",
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:EXPECTED_LANGUAGES.length,
+   acceptedLanguageTags:Object.freeze([...acceptedBootstrapLanguages].sort()),
+   rolledBackLanguageTags:Object.freeze([...rolledBackBootstrapLanguages].sort()),
+   foldsCompared:bootstrapCrossWorkSelections.reduce((total,item)=>total+(item.sourceHoldoutsCompared??0),0),
+   selections:Object.freeze(bootstrapCrossWorkSelections)
+  }));
+ }
+
+ statisticalTrainingDocuments.length=0;
  let profileJson=JSON.stringify(profile,null,2)+"\n";
  let profileSha256=sha256(profileJson);
  let profileBytes=Buffer.byteLength(profileJson,"utf8");
