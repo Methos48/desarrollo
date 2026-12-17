@@ -1482,3 +1482,12 @@ export type {
   NarrativeStoryState,
   NarrativeQuestionResult
 } from "./runtime30-narrative-state.js";
+
+export {
+  extractRuntime30NarrativeCandidates
+} from "./runtime30-narrative-extraction.js";
+export type {
+  Runtime30NarrativeRoleArgument,
+  Runtime30NarrativeEventCandidate,
+  Runtime30NarrativeExtractionResult
+} from "./runtime30-narrative-extraction.js";
