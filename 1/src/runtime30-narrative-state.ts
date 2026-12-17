@@ -273,7 +273,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       }).map(item => item.id);
   const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
     input.events.reduce((n, item) => n + item.evidence.length +
-      (item.arguments ?? []).reduce((argumentCount, argument) => argumentCount + argument.evidence.length, 0), 0) +
+      (item.arguments ?? []).reduce((argumentCount: number, argument: NarrativeEventArgument) => argumentCount + argument.evidence.length, 0), 0) +
     input.relations.reduce((n, item) => n + item.evidence.length, 0) +
     states.reduce((n, item) => n + item.evidence.length, 0);
   return Object.freeze({
