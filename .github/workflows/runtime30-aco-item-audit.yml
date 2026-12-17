@@ -49,11 +49,11 @@ jobs:
           AUDIT_FILE: ${{ runner.temp }}/runtime30-aco-item-audit.json
         run: |
           set -euo pipefail
-          node scripts/audit-arabic-collections-online.mjs --input="$CANDIDATE_FILE" --output="$AUDIT_FILE" --max-items=200 --concurrency=2
+          node scripts/audit-arabic-collections-online.mjs --input="$CANDIDATE_FILE" --output="$AUDIT_FILE" --max-items=600 --concurrency=4
           node --input-type=module - "$AUDIT_FILE" <<'NODE'
           import { readFile } from "node:fs/promises";
           const report = JSON.parse(await readFile(process.argv[2], "utf8"));
-          if (report.schemaVersion !== "runtime30-aco-item-audit/1.1.0" || report.candidatesAudited < 1 ||
+          if (report.schemaVersion !== "runtime30-aco-item-audit/1.1.0" || report.candidateCountReceived !== 600 || report.candidatesAudited !== 600 ||
               report.publicDomainVerifiedCount !== 0 || report.trainingAuthorizedCount !== 0 ||
               report.candidates.some(row => row.trainingAuthorized !== false || row.publicDomainVerified !== false ||
                 row.rawBookTextFetched !== false || row.imageBytesFetched !== false || row.ocrPerformed !== false)) {
