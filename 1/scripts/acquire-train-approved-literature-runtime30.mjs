@@ -2877,10 +2877,11 @@ export function verifyRuntime30TamilPdfPins(source,bytes){
  return verifyRuntime30TamilScanPins(source,bytes);
 }
 export function verifyRuntime30TamilDjvuHeader(bytes){
- if(!(bytes instanceof Uint8Array)||bytes.length<12||
+ // IFF/DjVu is AT&TFORM, a four-byte big-endian payload length, then DJVU/DJVM.
+ if(!(bytes instanceof Uint8Array)||bytes.length<16||
     String.fromCharCode(...bytes.subarray(0,8))!=="AT&TFORM"||
-    !["DJVU","DJVM"].includes(String.fromCharCode(...bytes.subarray(8,12)))){
-  fail("Tamil DjVu scan does not have a valid AT&TFORM DJVU/DJVM signature.","SOURCE_SCAN_INVALID");
+    !["DJVU","DJVM"].includes(String.fromCharCode(...bytes.subarray(12,16)))){
+  fail("Tamil DjVu scan does not have a valid AT&TFORM size field and DJVU/DJVM signature.","SOURCE_SCAN_INVALID");
  }
  return true;
 }

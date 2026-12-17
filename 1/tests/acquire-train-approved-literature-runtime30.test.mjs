@@ -240,10 +240,15 @@ test("Tamil scan format, DjVu signature, exact SHA-1 and byte count are checked 
  const source=registry.sources.find(item=>item.sourceId==="commons-ta-thenmozhi-varalaru-1920");
  assert.ok(source);
  assert.equal(source.scanFormat,"djvu");
- const bytes=new TextEncoder().encode("AT&TFORM0000DJVM");
+ const bytes=new Uint8Array([
+  0x41,0x54,0x26,0x54,0x46,0x4f,0x52,0x4d,
+  0x00,0x00,0x00,0x04,0x44,0x4a,0x56,0x4d
+ ]);
  const digest=createHash("sha1").update(bytes).digest("hex");
  assert.equal(verifyRuntime30TamilDjvuHeader(bytes),true);
  assert.equal(verifyRuntime30TamilScanPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:digest},bytes),true);
+ const misplacedTag=new Uint8Array([..."AT&TFORMDJVM0000"].map(c=>c.charCodeAt(0)));
+ assert.throws(()=>verifyRuntime30TamilDjvuHeader(misplacedTag),{code:"SOURCE_SCAN_INVALID"});
  assert.throws(()=>verifyRuntime30TamilDjvuHeader(new TextEncoder().encode("%PDF-1.4")),{code:"SOURCE_SCAN_INVALID"});
  assert.throws(()=>verifyRuntime30TamilScanPins({...source,expectedFileBytes:bytes.length+1,expectedFileSha1:digest},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
  assert.throws(()=>verifyRuntime30TamilScanPins({...source,expectedFileBytes:bytes.length,expectedFileSha1:"0".repeat(40)},bytes),{code:"SOURCE_FILE_HASH_MISMATCH"});
