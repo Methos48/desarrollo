@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildRuntime30NarrativeState,
+  extendRuntime30NarrativeState,
   answerRuntime30NarrativeQuestion
 } from "../dist/runtime30-narrative-state.js";
 
@@ -103,7 +104,7 @@ test("extends a multi-segment story, rebases evidence, and links only explicitly
   const firstInput=story();
   firstInput.text=firstText;
   firstInput.characters=[{id:"mira",aliases:["Mira"],mentions:[{...ev("Mira","first-mira"),startUtf16:0,endUtf16:4,quote:"Mira"}]}];
-  firstInput.events=[{id:"hide",predicate:"hid the key",participants:["mira"],timeIndex:1,status:"supported",evidence:[{...ev("Mira hid the key","first-hide"),startUtf16:0,endUtf16:18,quote:"Mira hid the key."}]}];
+  firstInput.events=[{id:"hide",predicate:"hid the key",participants:["mira"],timeIndex:1,status:"supported",evidence:[{...ev("Mira hid the key","first-hide"),startUtf16:0,endUtf16:17,quote:"Mira hid the key."}]}];
   firstInput.relations=[];
   const first=buildRuntime30NarrativeState(firstInput);
   const secondText="Mira found a map.";
