@@ -79,7 +79,16 @@ test("automatic training is triggered by authorized manifests and selected engin
   // full corpus acquisition / three-engine training cycle.
   assert.doesNotMatch(pushConfig, /1\/src\/runtime30-ai-evaluation-ledger\.ts/u);
   assert.doesNotMatch(pushConfig, /1\/src\/runtime30-live-evaluation\.ts/u);
-  assert.doesNotMatch(pushConfig, /1\/tests\//u);
+  // The training job executes these high-risk gate tests; changing one must rerun it.
+  const trainingTestCommand = workflow.match(/^\s+run: node --test (.+)$/mu);
+  assert.ok(trainingTestCommand, "training regression command must remain discoverable");
+  for (const testPath of trainingTestCommand[1].trim().split(/\s+/u)) {
+    assert.ok(pushConfig.includes('- "1/' + testPath + '"'), 'training gate test must trigger the workflow: ' + testPath);
+  }
+  // Registry audit is also part of the training gate via the registry audit script.
+  assert.ok(pushConfig.includes('- "1/tests/runtime30-authorized-registry-audit.test.mjs"'));
+  assert.doesNotMatch(pushConfig, /1\/tests\/\*\*/u);
+  assert.doesNotMatch(pushConfig, /1\/tests\/(?:runtime30-ai-evaluation-ledger|runtime30-live-evaluation)\.test\.mjs/u);
   assert.doesNotMatch(pushConfig, /1\/package(?:-lock)?\.json/u);
 
   const jobStart = workflow.indexOf("\njobs:\n");

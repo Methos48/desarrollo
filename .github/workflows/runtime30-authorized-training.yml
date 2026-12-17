@@ -77,7 +77,7 @@ concurrency:
 
 jobs:
   verify-and-train:
-    # This job runs for approved source changes, listed training-pipeline changes, or manual dispatch; tests alone never queue training.
+    # Named high-risk training-gate tests also trigger this job; broad and evaluation-only tests do not.
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
