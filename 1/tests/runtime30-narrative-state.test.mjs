@@ -36,6 +36,33 @@ test("assembles a multi-event story graph and preserves cross-paragraph characte
   assert.equal(state.coverage.evidenceCount,8);
 });
 
+test("resolves a semantic event argument to a character only with a unique source-mentioned identity",()=>{
+  const input=story();
+  input.events[2]={
+    ...input.events[2],participants:[],
+    arguments:[{role:"agent",text:"He",evidence:[ev("He","agent-he")]}]
+  };
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"tomas");
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="he-mention"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="agent-he"));
+});
+
+test("does not guess character identity when an argument surface is shared by two characters",()=>{
+  const input=story();
+  input.characters.push({id:"other-tomas",aliases:["Tomas"],mentions:[ev("Tomas","other-tomas-mention")]});
+  input.events[1]={
+    ...input.events[1],participants:[],
+    arguments:[{role:"agent",text:"Tomas",evidence:[ev("Tomas","agent-tomas")]}]
+  };
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+});
+
 test("answers causal questions only from supported causal edges and cites source evidence",()=>{
   const state=buildRuntime30NarrativeState(story());
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
