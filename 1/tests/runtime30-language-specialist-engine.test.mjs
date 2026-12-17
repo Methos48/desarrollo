@@ -675,11 +675,11 @@ test("specialist corpus pretraining rejects an already-aborted signal",()=>{
 test("loads only hash-verified exact-locale own lexicons with explicit review mode and provenance",async()=>{
  const loaded=await loadRuntime30OwnApprovedLexiconPackages();
  assert.equal(loaded.coverage.cataloguedLanguageCount,30);
- assert.ok(loaded.coverage.loadedLanguageCount>=13);
- assert.equal(loaded.coverage.aiInternalLanguageCount,23);
+ assert.equal(loaded.coverage.loadedLanguageCount,30);
+ assert.equal(loaded.coverage.aiInternalLanguageCount,30);
  assert.equal(loaded.coverage.loadedLanguages.length+loaded.coverage.pendingLanguages.length+
   loaded.coverage.unavailableLanguages.length,30);
- for(const languageTag of ["ar","bn","cs","da","el","fa","he","hi","id","it","ko","nl","no","pl","ro","ru","sv","ta","th","tr","uk","ur","vi"]){
+ for(const languageTag of ["ar","bn","cs","da","de","el","en","es","fa","fr","he","hi","id","it","ja","ko","nl","no","pl","pt","ro","ru","sv","ta","th","tr","uk","ur","vi","zh"]){
   assert.ok(loaded.entriesByLanguage.has(languageTag),languageTag+": expected internally reviewed package missing");
  }
  assert.equal(loaded.coverage.loadedEntryCount,[...loaded.entriesByLanguage.values()].reduce((sum,entries)=>sum+entries.length,0));

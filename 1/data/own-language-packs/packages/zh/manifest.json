@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-zh-linguistic-data",
-  "packageVersion": "0.0.4",
+  "packageVersion": "0.0.5",
   "baseLanguage": "zh",
   "displayName": "Chino mandarín — paquete de datos propios",
   "targetVariantTags": [
@@ -23,8 +23,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6053,
-      "sha256": "7e71d03c5cf904f6f58c6ab372612d44c36151060a36041a4d31e57a2dac3dcb",
+      "byteLength": 9797,
+      "sha256": "2c2c9f7abee2ffa1b64382d550208f10c1a344cc0ce820d84d47db2bbc32104c",
       "languageTag": "zh",
       "variantTags": [
         "zh"
@@ -41,9 +41,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:zh:2026-12-17",
+        "reviewedAt": "2026-12-17T11:13:46.267Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:zh:2026-12-17:core",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:zh:2026-12-17:core",
+          "reviewedResourceSha256": "2c2c9f7abee2ffa1b64382d550208f10c1a344cc0ce820d84d47db2bbc32104c",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -51,8 +61,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12698,
-      "sha256": "28cd7000ae23c98aa40edc5ad7b7cb0e5ff8f4ebfe64c32a66387e755fa5c64a",
+      "byteLength": 20186,
+      "sha256": "9cac8748f3ce328c4cadc5ff36898da092acff5e66a4633ca5f5b4ce382b132e",
       "languageTag": "zh",
       "variantTags": [
         "zh"
@@ -69,9 +79,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:zh:2026-12-17",
+        "reviewedAt": "2026-12-17T11:13:46.267Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:zh:2026-12-17:expanded",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:zh:2026-12-17:expanded",
+          "reviewedResourceSha256": "9cac8748f3ce328c4cadc5ff36898da092acff5e66a4633ca5f5b4ce382b132e",
+          "blockingFindingCount": 0
+        }
       }
     },
     {

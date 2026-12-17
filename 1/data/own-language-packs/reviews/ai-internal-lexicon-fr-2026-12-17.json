@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "runtime30-ai-lexicon-review-evidence/1.0.0",
+  "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+  "decision": "accepted-internal",
+  "baseLanguage": "fr",
+  "localeScope": [
+    "fr"
+  ],
+  "reviewedAt": "2026-12-17T11:13:46.267Z",
+  "reviewMode": "ai-internal",
+  "methodology": {
+    "primaryPass": "Reviewed all project-authored entries for Unicode/script integrity, dictionary lemma plausibility, part of speech, concept mapping, Spanish gloss and definition scope.",
+    "adversarialPass": "Challenged polysemy, homographs, regional/register variation, semantic overreach, category mismatch and concept collision.",
+    "independence": "Two conceptually separated passes by the same AI system; not independent statistical review or human/native-speaker certification.",
+    "sourcePolicy": "Project-original lexicon resources only; no third-party dictionary, wordlist or corpus copied."
+  },
+  "resources": [
+    {
+      "resourceId": "own-fr-lexicon-core-0.1.0",
+      "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
+      "sha256": "53e9fac5b98d5c870ee5e446698ab885faad9e4a2dd363a5f238e09042cc32e0",
+      "byteLength": 9970,
+      "entriesReviewed": 16,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fr:2026-12-17:core",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fr:2026-12-17:core",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "Unicode/script integrity",
+          "dictionary lemma plausibility",
+          "part-of-speech consistency",
+          "concept-to-lemma mapping",
+          "Spanish gloss alignment",
+          "definition scope and factual consistency",
+          "entry identity and exact base-locale consistency"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy and homograph challenge",
+          "regional/register variation",
+          "overbroad or narrow semantic mapping",
+          "part-of-speech edge cases",
+          "cross-entry concept collision",
+          "orthographic challenge",
+          "unsupported figurative or cultural inference"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    },
+    {
+      "resourceId": "own-fr-lexicon-expanded-0.2.0",
+      "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
+      "sha256": "7bc84f12897d2f6c817dc9e7140ad17612a9a4e5cbca27aaf6db3a66dc96e4f0",
+      "byteLength": 20790,
+      "entriesReviewed": 32,
+      "primaryReviewReference": "ai-primary:runtime30:lexicon:fr:2026-12-17:expanded",
+      "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:fr:2026-12-17:expanded",
+      "primaryPass": {
+        "status": "passed",
+        "checks": [
+          "Unicode/script integrity",
+          "dictionary lemma plausibility",
+          "part-of-speech consistency",
+          "concept-to-lemma mapping",
+          "Spanish gloss alignment",
+          "definition scope and factual consistency",
+          "entry identity and exact base-locale consistency"
+        ],
+        "blockingFindings": []
+      },
+      "adversarialPass": {
+        "status": "passed",
+        "checks": [
+          "polysemy and homograph challenge",
+          "regional/register variation",
+          "overbroad or narrow semantic mapping",
+          "part-of-speech edge cases",
+          "cross-entry concept collision",
+          "orthographic challenge",
+          "unsupported figurative or cultural inference"
+        ],
+        "blockingFindings": []
+      },
+      "blockingFindingCount": 0,
+      "decision": "approved-ai-internal-review"
+    }
+  ],
+  "nonBlockingNotes": [
+    "FOYER distinguishes the home/household sense from MAISON, which is retained for the physical dwelling/building.",
+    "ROUTE is used for a road intended for transit; CHEMIN is a path/track and is not substituted for the broader road concept.",
+    "RIVIÈRE has a river-channel sense that is not identical to FLEUVE in French geographical usage; the entry is not a hydrological taxonomy."
+  ],
+  "limitations": [
+    "AI-internal acceptance only; not human-gold, independent-gold, native-speaker review or statistical independence.",
+    "Approval applies only to exact base tag fr; no regional or sibling variant inherits it.",
+    "Coverage is limited to 48 lexical entries and does not establish general morphology, syntax, semantics or pragmatics."
+  ]
+}

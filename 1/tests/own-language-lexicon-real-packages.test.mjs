@@ -11,7 +11,7 @@ import {validateLanguageLexiconJsonl,validateLanguageLexiconCollection} from "..
 const AREA_ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const DATA_ROOT=resolve(AREA_ROOT,"data/own-language-packs");
 const LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const AI_REVIEWED_LANGUAGES=new Set(["bn","hi","ta","th","ur","ar","fa","id","vi","nl","pl","ru","ro","cs","da","el","he","ko","uk","it","tr","sv","no"]);
+const AI_REVIEWED_LANGUAGES=new Set(LANGUAGES);
 const RUNTIME30_SAMPLES=Object.freeze({
  en:"house water tree river book",
  zh:"家 水 树 河流 书",
@@ -129,9 +129,9 @@ test("valida los 30 paquetes, carga veintitrés léxicos revisados por IA y mant
  assert.equal(runtimePackageCount,30,"all 30 real packages exercised through RUNTIME-30");
  assert.equal(resourceCount>=60,true);
  assert.equal(entryCount>=1440,true);
- assert.equal(approvedResourceCount,46,"only the two exact-base lexicon resources for the 23 AI-internally reviewed languages are active");
- assert.equal(approvedEntryCount,1104,"AI review covers exactly 1,104 entries across 23 exact-base languages");
- assert.equal(pendingResourceCount>0,true,"unreviewed resources in the other languages remain pending");
+ assert.equal(approvedResourceCount,60,"both exact-base lexicon resources are active for all 30 base languages");
+ assert.equal(approvedEntryCount,1440,"AI review covers exactly 1,440 entries across 30 exact-base languages");
+ assert.equal(pendingResourceCount,0,"every base-language lexicon resource has a hash-bound review attestation");
 });
 
 test("AI-internally reviewed low-coverage lexicons preserve explicit sense and form corrections",async()=>{

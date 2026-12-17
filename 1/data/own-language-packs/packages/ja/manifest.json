@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "packageId": "own-ja-linguistic-data",
-  "packageVersion": "0.0.4",
+  "packageVersion": "0.0.5",
   "baseLanguage": "ja",
   "displayName": "Japonés — paquete de datos propios",
   "targetVariantTags": [
@@ -16,8 +16,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 6044,
-      "sha256": "cb15c0a60763cd5f4ea4a2747c310743d97b3e8403b8c6c0aae21241ee968581",
+      "byteLength": 9948,
+      "sha256": "8d00e7b8c6b930d1f272e52eba0cbfac0de96d99b61ce006bddb4f222a3d0939",
       "languageTag": "ja",
       "variantTags": [
         "ja"
@@ -36,9 +36,19 @@
       "createdAt": "2026-11-30T23:00:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ja:2026-12-17",
+        "reviewedAt": "2026-12-17T11:13:46.267Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ja:2026-12-17:core",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ja:2026-12-17:core",
+          "reviewedResourceSha256": "8d00e7b8c6b930d1f272e52eba0cbfac0de96d99b61ce006bddb4f222a3d0939",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
@@ -46,8 +56,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 12701,
-      "sha256": "800b4cca35397fa3c0a7e850ae6ecdbdde96009b9f571bda24639acddf415b15",
+      "byteLength": 20765,
+      "sha256": "f9673655912c352ab6e32fdac6af412dc5c06ff94b788943e24b7ed796587241",
       "languageTag": "ja",
       "variantTags": [
         "ja"
@@ -66,9 +76,19 @@
       "createdAt": "2026-11-30T23:30:00.000Z",
       "privacyStatus": "non-personal",
       "review": {
-        "status": "pending",
+        "status": "approved",
+        "mode": "ai-internal",
         "reviewerReferences": [],
-        "evidenceReference": "pending:independent-native-speaker-review"
+        "evidenceReference": "runtime30-ai-lexicon-review-evidence:ja:2026-12-17",
+        "reviewedAt": "2026-12-17T11:13:46.267Z",
+        "aiReview": {
+          "schemaVersion": "runtime30-ai-resource-review/1.0.0",
+          "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
+          "primaryReviewReference": "ai-primary:runtime30:lexicon:ja:2026-12-17:expanded",
+          "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:ja:2026-12-17:expanded",
+          "reviewedResourceSha256": "f9673655912c352ab6e32fdac6af412dc5c06ff94b788943e24b7ed796587241",
+          "blockingFindingCount": 0
+        }
       }
     },
     {
