@@ -2407,6 +2407,60 @@ test("Project Gutenberg curl fallback rejects mirror redirects that change the e
  }),{code:"SOURCE_REDIRECT_INVALID"});
 });
 
+test("Stefanyk author authority permits only its exact owner-approved Encyclopedia of Ukraine URL",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+ assert.ok(source);
+ let requested="";
+ const bytes=await getBytes(source.authorProofUrl,"Stefanyk author authority proof",1024,{
+  fetchImpl:async url=>{
+   requested=url;
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode("Vasyl Stefanyk 1936-12-07").buffer};
+  }
+ });
+ assert.equal(requested,source.authorProofUrl);
+ assert.match(new TextDecoder().decode(bytes),/Vasyl Stefanyk/u);
+ await assert.rejects(()=>getBytes(
+  "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5COtherPerson",
+  "unapproved Encyclopedia of Ukraine URL",1024,{
+   fetchImpl:async()=>{throw new Error("must not reach the network");}
+  }
+ ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
+test("approved Tamil and Thai Commons scans use pinned-host curl after an upstream 404",async()=>{
+ for(const sourceId of ["commons-ta-panchathanthiram-1898","commons-th-private-international-law-1936"]){
+  const source=registry.sources.find(item=>item.sourceId===sourceId);
+  assert.ok(source);
+  let fetchCalls=0,curlCalls=0;
+  const bytes=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+   fetchImpl:async url=>{
+    fetchCalls++;
+    return {ok:false,status:404,url,headers:{get:()=>null}};
+   },
+   wikimediaCurlImpl:async(url,maxBytes)=>{
+    curlCalls++;
+    assert.equal(url,source.sourceUrl);
+    assert.equal(maxBytes,source.maxBytes);
+    return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};
+   }
+  });
+  assert.equal(fetchCalls,1,"a pinned 404 proceeds directly to the bounded curl fallback");
+  assert.equal(curlCalls,1);
+  assert.equal(new TextDecoder().decode(bytes),"%PDF-1.4");
+ }
+});
+
+test("Wikimedia 404 fallback is not enabled for unpinned source labels",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ta-panchathanthiram-1898");
+ assert.ok(source);
+ let curlCalls=0;
+ await assert.rejects(()=>getBytes(source.sourceUrl,"unapproved-source-label",source.maxBytes,{
+  fetchImpl:async url=>({ok:false,status:404,url,headers:{get:()=>null}}),
+  wikimediaCurlImpl:async url=>{curlCalls++;return {bytes:new TextEncoder().encode("%PDF-1.4"),finalUrl:url};}
+ }),{code:"SOURCE_HTTP_404"});
+ assert.equal(curlCalls,0);
+});
+
 test("Wikimedia upload uses bounded HTTPS-only fallback after Node fetch network errors",async()=>{
  let calls=0,curlCalls=0;
  const bytes=await getBytes("https://upload.wikimedia.org/wikipedia/commons/3/33/Si_Djamin_dan_si_Djohan.pdf","Indonesian scan",100,{
