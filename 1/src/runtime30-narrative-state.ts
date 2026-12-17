@@ -395,36 +395,90 @@ export function answerRuntime30NarrativeQuestion(
   const relations = state.relations.filter(item => item.status === "supported" &&
     (item.from === event.id || item.to === event.id));
   if (question.kind === "why") {
-    const causes = relations.filter(item => item.kind === "causes" && item.to === event.id);
-    if (causes.length === 0) return Object.freeze({
+    // Traverse only a uniquely supported causal chain. Do not collapse branches,
+    // cycles, or unsupported events into a single invented explanation.
+    const chain: NarrativeEvent[] = [event];
+    const chainEdges: NarrativeRelation[] = [];
+    const visited = new Set<string>([event.id]);
+    let cursor = event;
+    while (true) {
+      const causes = state.relations.filter(item =>
+        item.status === "supported" && item.kind === "causes" && item.to === cursor.id
+      );
+      if (causes.length === 0) break;
+      if (causes.length > 1) return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...causes.flatMap(item => item.evidence)]),
+        explanation: "A causal step has multiple supported antecedents; the system preserves the branch instead of selecting one."
+      });
+      const edge = causes[0]!;
+      const antecedent = state.events.find(item => item.id === edge.from);
+      if (!antecedent || antecedent.status !== "supported") return Object.freeze({
+        status: "unknown", answer: null, evidence: Object.freeze([]),
+        explanation: "A causal chain points to an antecedent that is not independently supported."
+      });
+      if (visited.has(antecedent.id)) return Object.freeze({
+        status: "unknown", answer: null,
+        evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...edge.evidence]),
+        explanation: "A causal cycle prevents a defensible explanation chain."
+      });
+      visited.add(antecedent.id);
+      chainEdges.push(edge);
+      chain.push(antecedent);
+      cursor = antecedent;
+    }
+    if (chain.length === 1) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "No supported causal antecedent is recorded for this event."
     });
-    if (causes.length > 1) return Object.freeze({
-      status: "ambiguous", answer: null, evidence: freezeEvidence(causes.flatMap(item => item.evidence)),
-      explanation: "Multiple supported causal antecedents are recorded; the system does not select one."
-    });
-    const antecedent = state.events.find(item => item.id === causes[0]!.from);
-    if (!antecedent || antecedent.status !== "supported") return Object.freeze({
-      status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "The causal edge points to an antecedent that is not independently supported."
-    });
     return Object.freeze({
-      status: "answered", answer: antecedent.predicate,
-      evidence: freezeEvidence([...antecedent.evidence, ...causes[0]!.evidence]),
-      explanation: "The antecedent event is returned in plain language with evidence for both the event and its causal link."
+      status: "answered",
+      answer: [...chain].reverse().map(item => item.predicate).join(" → "),
+      evidence: freezeEvidence([
+        ...chain.flatMap(item => item.evidence),
+        ...chainEdges.flatMap(item => item.evidence)
+      ]),
+      explanation: "The complete uniquely supported causal chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and causal edge."
     });
   }
   if (question.kind === "who-participated") {
-    const participants = event.participants.map(id => state.characters.find(item => item.id === id)!).filter(Boolean);
+    const participantIds = new Set(event.participants);
+    const identityEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
+    let unresolvedArgument = false;
+    for (const argument of event.arguments ?? []) {
+      const surface = argument.text.normalize("NFKC").toLocaleLowerCase(state.languageTag);
+      const matches = state.characters.filter(character => {
+        const names = [...character.aliases, ...character.mentions.map(item => item.quote)];
+        return names.some(name => name.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface) &&
+          character.mentions.some(mention =>
+            mention.quote.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface
+          );
+      });
+      if (matches.length > 1) {
+        unresolvedArgument = true;
+        identityEvidence.push(...argument.evidence);
+        continue;
+      }
+      if (matches.length === 1) {
+        participantIds.add(matches[0]!.id);
+        identityEvidence.push(...argument.evidence, ...matches[0]!.mentions.filter(mention =>
+          mention.quote.normalize("NFKC").toLocaleLowerCase(state.languageTag) === surface
+        ));
+      }
+    }
+    if (unresolvedArgument) return Object.freeze({
+      status: "ambiguous", answer: null, evidence: freezeEvidence(identityEvidence),
+      explanation: "At least one event argument matches multiple source-mentioned character identities; no identity is selected."
+    });
+    const participants = [...participantIds].map(id => state.characters.find(item => item.id === id)!).filter(Boolean);
     if (!participants.length) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "No supported participant identity is attached to this event."
     });
     return Object.freeze({
       status: "answered", answer: participants.map(item => item.id).join(", "),
-      evidence: freezeEvidence(event.evidence),
-      explanation: "Participants are taken from the event's source-grounded identity links."
+      evidence: freezeEvidence(identityEvidence),
+      explanation: "Participants combine explicit identity links with unique exact-surface matches corroborated by character mention evidence."
     });
   }
   if (question.kind === "when") {
