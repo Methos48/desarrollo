@@ -12,7 +12,7 @@ export const RUNTIME30_NARRATIVE_MAX_CHARACTERS = 10_000;
 export const RUNTIME30_NARRATIVE_MAX_RELATIONS = 40_000;
 
 export type NarrativeRelationKind =
-  | "before" | "after" | "temporal-context"
+  | "before" | "after" | "temporal-context" | "causal-context"
   | "causes" | "enables" | "prevents"
   | "motivates" | "reveals" | "contradicts" | "same-character";
 export type NarrativeAssertionStatus = "supported" | "candidate" | "disputed" | "unknown";
@@ -472,7 +472,7 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   for (const relation of input.relations) {
     if (!validId(relation.id) || !eventIds.has(relation.from) || !eventIds.has(relation.to) ||
         relation.from === relation.to ||
-        !["before", "after", "temporal-context", "causes", "enables", "prevents", "motivates", "reveals", "contradicts", "same-character"].includes(relation.kind) ||
+        !["before", "after", "temporal-context", "causal-context", "causes", "enables", "prevents", "motivates", "reveals", "contradicts", "same-character"].includes(relation.kind) ||
         !["supported", "candidate", "disputed", "unknown"].includes(relation.status) ||
         !allEvidenceValid(relation.evidence, input.text)) {
       throw new TypeError("Narrative relations must connect distinct known events and cite evidence.");
@@ -905,10 +905,33 @@ export function answerRuntime30NarrativeQuestion(
       chain.push(antecedent);
       cursor = antecedent;
     }
-    if (chain.length === 1) return Object.freeze({
-      status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "No supported causal or motivational antecedent is recorded for this event."
-    });
+    if (chain.length === 1) {
+      const causalContextRelations = state.relations.filter(item =>
+        item.status === "supported" && item.kind === "causal-context" &&
+        (item.from === event.id || item.to === event.id)
+      );
+      if (causalContextRelations.length > 0) {
+        const counterpartIds = causalContextRelations.map(item=>
+          item.from===event.id ? item.to : item.from
+        );
+        const counterpartEvidence = counterpartIds.flatMap(id=>
+          state.events.find(item=>item.id===id)?.evidence??[]
+        );
+        return Object.freeze({
+          status:"ambiguous",answer:null,
+          evidence:freezeEvidence([
+            ...event.evidence,
+            ...counterpartEvidence,
+            ...causalContextRelations.flatMap(item=>item.evidence)
+          ]),
+          explanation:"The reviewed source marks a causal clause construction involving this event, but the stored link is direction-neutral. It does not establish which event is the cause or causal antecedent, so no directed why-answer is asserted."
+        });
+      }
+      return Object.freeze({
+        status: "unknown", answer: null, evidence: Object.freeze([]),
+        explanation: "No supported causal or motivational antecedent is recorded for this event."
+      });
+    }
     return Object.freeze({
       status: "answered",
       answer: [...chain].reverse().map(item => item.predicate).join(" → "),

@@ -638,6 +638,23 @@ test("does not publish input order as chronology when events have no temporal ev
     "input order alone is not a source-backed narrative chronology");
 });
 
+test("does not infer a directed why-answer from a supported direction-neutral causal clause link",()=>{
+  const input=story();
+  input.relations=input.relations.filter(item=>item.kind!=="causes");
+  input.relations.push({
+    id:"hide-causal-context-open",from:"hide",to:"open",
+    kind:"causal-context",status:"supported",
+    evidence:[ev("Mira hid the key","causal-context-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/direction-neutral/);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="causal-context-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="hide-evidence"));
+});
+
 test("answers supported temporal context while explicitly leaving event order unspecified",()=>{
   const input=story();
   input.relations.push({

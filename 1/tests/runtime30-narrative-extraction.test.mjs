@@ -117,8 +117,7 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
 });
-function temporalClauseEvidence() {
-  const source="Mara leaves when tides fall";
+function temporalClauseEvidence(relation="temporal", source="Mara leaves when tides fall") {
   return {
     engine:"linguistic-specialist",engineVersion:"test-specialist@1",
     evidenceId:"specialist:grammatical-relations:temporal:1",
@@ -126,7 +125,7 @@ function temporalClauseEvidence() {
     span:{start:0,end:source.length},
     payload:{status:"partial",source:{startUtf16:0,endUtf16:source.length,textLengthUtf16:source.length},
       candidates:[{clauseEvidence:{
-        relation:"temporal",construction:"subordinate-temporal",
+        relation,construction:relation==="causal"?"subordinate-causal":"subordinate-temporal",
         clauses:[
           {text:"Mara leaves",role:"main",startUtf16:0,endUtf16:11},
           {text:"when tides fall",role:"subordinate",startUtf16:12,endUtf16:27}
@@ -191,6 +190,34 @@ test("links two event candidates through a reviewed temporal clause construction
   assert.equal(state.events.every(item=>item.status==="candidate"),true);
   assert.equal(state.chronologicalEventIds.length,0,
     "temporal-context must not be silently converted into before/after order");
+});
+
+test("preserves a reviewed causal-clause link without turning it into a directed cause edge",()=>{
+  const text="Because rain fell, the match stopped";
+  const causalEvidence={
+    ...temporalClauseEvidence("causal",text),
+    evidenceId:"reviewed-causal-clause-en"
+  };
+  causalEvidence.payload.candidates[0].clauseEvidence.clauses=[
+    {text:"Because rain fell",role:"subordinate-causal",startUtf16:0,endUtf16:17},
+    {text:"the match stopped",role:"main",startUtf16:19,endUtf16:36}
+  ];
+  causalEvidence.payload.candidates[0].clauseEvidence.connector={
+    text:"Because",role:"subordinating-conjunction",startUtf16:0,endUtf16:7
+  };
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"fell","rain","event:rain-fell"),
+    temporalEventEvidence(text,"stopped","match","event:match-stopped"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[causalEvidence]}
+  ]);
+  assert.equal(extracted.relations?.length,1);
+  assert.equal(extracted.relations[0].kind,"causal-context");
+  assert.equal(extracted.relations[0].status,"candidate");
+  const state=buildRuntime30NarrativeCandidateState("story-causal-context",text,"en",extracted);
+  assert.equal(state.relations[0].kind,"causal-context");
+  assert.ok(!state.relations.some(item=>item.kind==="causes"),
+    "a clause-level causal label must not be promoted to a directed event cause");
 });
 
 test("abstains when a temporal clause contains more than one possible event candidate",()=>{

@@ -214,9 +214,10 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
 }
 
 /**
- * Map exactly two reviewed temporal clause spans to exactly one event
- * candidate apiece. The relation is direction-neutral: temporal subordination
- * does not by itself establish before/after order or causation.
+ * Map exactly two reviewed temporal or causal clause spans to exactly one
+ * event candidate apiece. The relation is direction-neutral: neither temporal
+ * subordination nor a causal clause label proves before/after order or a
+ * directed event-causation edge.
  */
 function temporalContextRelationsFromEvidence(
   text: string,
@@ -235,7 +236,12 @@ function temporalContextRelationsFromEvidence(
   for (let candidateIndex=0;candidateIndex<analysis.candidates.length;candidateIndex++) {
     const candidate=record(analysis.candidates[candidateIndex]);
     const clauseEvidence=record(candidate?.clauseEvidence);
-    if (!clauseEvidence || clauseEvidence.relation !== "temporal") continue;
+    if (!clauseEvidence) continue;
+    const relationKind = clauseEvidence.relation === "temporal"
+      ? "temporal-context"
+      : clauseEvidence.relation === "causal"
+        ? "causal-context" : undefined;
+    if (relationKind===undefined) continue;
     const clauses=clauseEvidence.clauses;
     if (!Array.isArray(clauses) || clauses.length!==2) {
       abstentions.push("temporal-clause-requires-exactly-two-clauses:"+evidence.evidenceId+":"+candidateIndex);
@@ -345,12 +351,12 @@ function temporalContextRelationsFromEvidence(
       provenance:deduplicatedProvenance
     }));
     output.push(Object.freeze({
-      id:"temporal-context:"+stableNarrativeRelationDigest(
+      id:relationKind+":"+stableNarrativeRelationDigest(
         evidence.evidenceId+"|"+candidateIndex+"|"+left.id+"|"+right.id
       ),
       from:left.id,
       to:right.id,
-      kind:"temporal-context",
+      kind:relationKind,
       status:"candidate",
       evidence:Object.freeze(relationEvidence)
     }));
