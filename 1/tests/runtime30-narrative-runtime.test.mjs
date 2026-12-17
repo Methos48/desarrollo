@@ -184,6 +184,84 @@ test("namespaces extracted temporal clause relations with their events in the st
   ));
 });
 
+test("rebases extracted temporal-clause relation evidence when a later segment is appended", async () => {
+  const firstText = "A bell rang.";
+  const source = "Mara leaves when tides fall";
+  const clauseEvidence = {
+    evidenceId:"local-temporal-clause",
+    engine:"linguistic-specialist",
+    engineVersion:version,
+    languageTag:"en",
+    layer:"grammatical-relations",
+    status:"candidate",
+    span:{start:0,end:source.length},
+    payload:{
+      status:"partial",
+      source:{startUtf16:0,endUtf16:source.length,textLengthUtf16:source.length},
+      candidates:[{clauseEvidence:{
+        relation:"temporal",
+        construction:"subordinate-temporal",
+        clauses:[
+          {text:"Mara leaves",role:"main",startUtf16:0,endUtf16:11},
+          {text:"when tides fall",role:"subordinate",startUtf16:12,endUtf16:27}
+        ],
+        connector:{text:"when",role:"subordinating-conjunction",startUtf16:12,endUtf16:16},
+        connectorAlignmentStatus:"within-clause",
+        provenance:{
+          sourceReference:"project-authored:temporal-en",
+          reviewEvidenceReference:"review:temporal-en",
+          reviewerReferences:["reviewer-a","reviewer-b"],
+          reviewedAt:"2026-12-05T00:00:00.000Z",
+          resourceSha256:"d".repeat(64)
+        }
+      }}]
+    },
+    scoreMeaning:"reviewed clause annotation",
+    sourceKind:"project-owned",
+    provenance:["fixture:temporal-clause-later-segment"]
+  };
+  const fixture=makeBundle(request=>({
+    engine:"linguistic-specialist",
+    engineVersion:version,
+    diagnostics:[],
+    evidence:request.text===firstText
+      ? [evidenceFor(firstText,"first-segment-event","rang","bell")]
+      : [
+          evidenceFor(source,"later-leaves-event","leaves","Mara"),
+          evidenceFor(source,"later-fall-event","fall","tides"),
+          clauseEvidence
+        ]
+  }));
+  const first=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-temporal-later-segment",
+    languageTag:"en",
+    text:firstText
+  });
+  const second=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-temporal-later-segment",
+    languageTag:"en",
+    text:source,
+    previous:first.memory
+  });
+  const fullText=firstText+source;
+  const offset=firstText.length;
+  const relation=second.memory.state.relations[0];
+  assert.ok(relation);
+  assert.equal(relation.kind,"temporal-context");
+  assert.equal(relation.status,"candidate");
+  assert.equal(relation.id,"segment-"+offset+"-relation-0");
+  assert.deepEqual(
+    new Set([relation.from,relation.to]),
+    new Set(second.segmentEventIds)
+  );
+  assert.ok(relation.evidence.every(item=>item.evidenceId.startsWith("segment-"+offset+":")));
+  assert.ok(relation.evidence.every(item=>
+    fullText.slice(item.startUtf16,item.endUtf16)===item.quote
+  ));
+  assert.ok(relation.evidence.some(item=>item.startUtf16===offset));
+  assert.ok(relation.evidence.some(item=>item.startUtf16===offset+12));
+});
+
 test("appends later segments, rebases evidence and supplies bounded prior context without inventing identity", async () => {
   const firstText = "Mara opened the gate.";
   const secondText = "She escaped.";
