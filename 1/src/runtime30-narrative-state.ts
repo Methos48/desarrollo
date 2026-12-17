@@ -272,7 +272,8 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
         return inputOrder.get(left.id)! - inputOrder.get(right.id)!;
       }).map(item => item.id);
   const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
-    input.events.reduce((n, item) => n + item.evidence.length, 0) +
+    input.events.reduce((n, item) => n + item.evidence.length +
+      (item.arguments ?? []).reduce((argumentCount, argument) => argumentCount + argument.evidence.length, 0), 0) +
     input.relations.reduce((n, item) => n + item.evidence.length, 0) +
     states.reduce((n, item) => n + item.evidence.length, 0);
   return Object.freeze({
@@ -445,7 +446,15 @@ export function answerRuntime30NarrativeQuestion(
     const participantIds = new Set(event.participants);
     const identityEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     let unresolvedArgument = false;
+    const participantRoles = new Set([
+      "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
+      "recipient", "beneficiary", "speaker", "addressee", "theme",
+      "protagonist", "antagonist"
+    ]);
     for (const argument of event.arguments ?? []) {
+      // Adjunct roles such as location, time, instrument and manner must never
+      // become character identities merely because their surface matches a name.
+      if (!participantRoles.has(argument.role.normalize("NFKC").toLocaleLowerCase("en"))) continue;
       const surface = argument.text.normalize("NFKC").toLocaleLowerCase(state.languageTag);
       const matches = state.characters.filter(character => {
         const names = [...character.aliases, ...character.mentions.map(item => item.quote)];
