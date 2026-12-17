@@ -1321,6 +1321,21 @@ export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget
   const item=fractional[index];
   if(item)allocations.set(item.tag,allocations.get(item.tag)+1);
  }
+ // Largest-remainder rounding must keep equally weighted language budgets within one code point.
+ const tagsByWeight=new Map();
+ for(const tag of languageTags){
+  const weight=weights.get(tag);
+  const group=tagsByWeight.get(weight)??[];
+  group.push(tag);
+  tagsByWeight.set(weight,group);
+ }
+ for(const tags of tagsByWeight.values()){
+  if(tags.length<2)continue;
+  const values=tags.map(tag=>allocations.get(tag));
+  if(Math.max(...values)-Math.min(...values)>1){
+   fail("Equally weighted languages must receive budgets differing by at most one rounded code point.","NEURAL_SAMPLING_WEIGHT_ROUNDING_INVALID");
+  }
+ }
  for(const tag of languageTags){
   if(allocations.get(tag)<byLanguage.get(tag).size*2){
    fail("Weighted neural budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");

@@ -599,6 +599,11 @@ test("prioritizes the four weakest neural predictors while preserving all 30 lan
   assert.ok(totals.get(languageTag)>totals.get("en"),languageTag+" must receive extra training exposure");
  }
  assert.equal([...totals.values()].reduce((sum,value)=>sum+value,0),budget);
+ const equallyWeighted=languages.filter(languageTag=>!weak.includes(languageTag))
+  .map(languageTag=>capped.perLanguageBudgetByTag[languageTag]);
+ const weakWeighted=weak.map(languageTag=>capped.perLanguageBudgetByTag[languageTag]);
+ assert.ok(Math.max(...equallyWeighted)-Math.min(...equallyWeighted)<=1);
+ assert.ok(Math.max(...weakWeighted)-Math.min(...weakWeighted)<=1);
 });
 
 test("keeps all 30 languages at equal neural code-point budgets despite unequal source counts",()=>{
@@ -1174,7 +1179,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.neuralTrainingBudgetByLanguage.th>report.neuralTrainingBudgetByLanguage.en);
  assert.ok(report.neuralTrainingBudgetByLanguage.zh>report.neuralTrainingBudgetByLanguage.en);
  assert.ok(report.neuralTrainingBudgetByLanguage.tr>report.neuralTrainingBudgetByLanguage.en);
- assert.equal(report.neuralTrainingBudgetByLanguage.ko,report.neuralTrainingBudgetByLanguage.en);
+ // Integer remainder distribution may differ by one between equally weighted languages.
+ assert.ok(Math.abs(report.neuralTrainingBudgetByLanguage.ko-report.neuralTrainingBudgetByLanguage.en)<=1);
  assert.ok(report.sourceLocaleDeclaredLabels.Danish>0);
  assert.ok(report.sourceLocaleDeclaredLabels.Dutch>0);
  assert.equal(report.sourceLocaleCoverage.Danish,undefined);
