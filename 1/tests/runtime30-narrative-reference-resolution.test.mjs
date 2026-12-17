@@ -124,6 +124,56 @@ test("reports a unique later nominal mention as a cataphoric candidate, never as
   assert.equal(candidate.antecedents[0].mention.text, "Mara");
 });
 
+test("does not report a unique antecedent when the pronoun morphology conflicts", () => {
+  const text = "Tom entered. He spoke.";
+  const pronoun = {
+    ...argument(text, "He", "he-pronoun", "agent", "PRON", "Masc"),
+    morphologyStatus: "conflict",
+  };
+  const state = analyze(text, [
+    event(text, "tom-enter", "entered", [argument(text, "Tom", "tom-name", "agent", "PROPN", "Masc")]),
+    event(text, "he-speak", "spoke", [pronoun]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.equal(candidate.antecedents.length, 1);
+  assert.equal(candidate.antecedents[0].mention.text, "Tom");
+  assert.match(candidate.explanation, /conflicting morphology/i);
+});
+
+test("does not use an ambiguous pronoun reading to eliminate otherwise possible participants", () => {
+  const text = "Mara entered. Tom arrived. She spoke.";
+  const ambiguousPronoun = {
+    ...argument(text, "She", "she-pronoun", "agent", "PRON", "Fem"),
+    morphologyStatus: "ambiguous",
+  };
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem")]),
+    event(text, "tom-arrive", "arrived", [argument(text, "Tom", "tom-name", "agent", "PROPN", "Masc")]),
+    event(text, "she-speak", "spoke", [ambiguousPronoun]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara", "Tom"]);
+});
+
+test("does not treat an ambiguous antecedent analysis as confirmed agreement evidence", () => {
+  const text = "Mara entered. She spoke.";
+  const ambiguousAntecedent = {
+    ...argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem"),
+    morphologyStatus: "ambiguous",
+  };
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [ambiguousAntecedent]),
+    event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.equal(candidate.antecedents.length, 1);
+  assert.equal(candidate.antecedents[0].mention.text, "Mara");
+  assert.match(candidate.explanation, /possible antecedent has ambiguous/i);
+});
+
 test("does not use adjunct roles as identity antecedents", () => {
   const text = "Mara entered. In the hall. She spoke.";
   const state = analyze(text, [

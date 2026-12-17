@@ -67,7 +67,15 @@ interface MentionWithArgument {
   readonly evidence: readonly NarrativeEvidenceSpan[];
 }
 
+function morphologyIsUncertain(argument: NarrativeEventArgument): boolean {
+  return argument.morphologyStatus === "ambiguous" ||
+    argument.morphologyStatus === "conflict" ||
+    argument.morphologyStatus === "unmatched";
+}
+
+/** Only an explicitly confirmed reading may eliminate a possible antecedent. */
 function featureReadings(argument: NarrativeEventArgument): readonly Readonly<Record<string, readonly string[]>>[] {
+  if (argument.morphologyStatus !== "confirmed") return Object.freeze([]);
   return (argument.morphologyAnalyses ?? []).map(item => item.features);
 }
 
@@ -170,33 +178,46 @@ function resolveOne(
     ANTECEDENT_UPOS.has(item.mention.upos) &&
     item.mention.startUtf16 > target.mention.startUtf16
   );
-  const toAntecedents = (pool: readonly MentionWithArgument[]) => pool.flatMap(item => {
-    const match = compatibleReadings(target.argument, item.argument);
-    if (!match.compatible) return [];
-    return [{
-      mention: item.mention,
-      sharedFeatures: match.shared,
-      evidence: item.evidence
-    }];
-  });
+  const toAntecedents = (pool: readonly MentionWithArgument[]) => {
+    let uncertainMorphology = false;
+    const items = pool.flatMap(item => {
+      const match = compatibleReadings(target.argument, item.argument);
+      if (!match.compatible) return [];
+      if (morphologyIsUncertain(item.argument)) uncertainMorphology = true;
+      return [{
+        mention: item.mention,
+        sharedFeatures: match.shared,
+        evidence: item.evidence
+      }];
+    });
+    return { items, uncertainMorphology };
+  };
   let direction: Runtime30NarrativeReferenceDirection = "none";
-  let antecedents = toAntecedents(prior);
-  if (antecedents.length > 0) {
+  let selected = toAntecedents(prior);
+  if (selected.items.length > 0) {
     direction = "anaphoric";
   } else {
-    antecedents = toAntecedents(later);
-    if (antecedents.length > 0) direction = "cataphoric";
+    selected = toAntecedents(later);
+    if (selected.items.length > 0) direction = "cataphoric";
   }
-  const status: Runtime30NarrativeReferenceStatus = antecedents.length === 1
-    ? "candidate"
-    : antecedents.length > 1 ? "ambiguous" : "unresolved";
+  const antecedents = selected.items;
+  const uncertainMorphology = morphologyIsUncertain(target.argument) || selected.uncertainMorphology;
+  const status: Runtime30NarrativeReferenceStatus = antecedents.length === 0
+    ? "unresolved"
+    : antecedents.length > 1 || uncertainMorphology ? "ambiguous" : "candidate";
   const evidence = Object.freeze([
     ...target.evidence,
     ...antecedents.flatMap(item => item.evidence)
   ]);
   let explanation: string;
   if (target.argument.morphologyStatus === "conflict") {
-    explanation = "The pronoun has conflicting morphology analyses; candidate links are retained but no antecedent is selected as an identity.";
+    explanation = "The pronoun has conflicting morphology analyses; any retained links remain ambiguous and are not resolved as an identity.";
+  } else if (target.argument.morphologyStatus === "ambiguous") {
+    explanation = "The pronoun has ambiguous morphology; its available readings are not used to eliminate possible antecedents.";
+  } else if (target.argument.morphologyStatus === "unmatched") {
+    explanation = "The pronoun did not match a reviewed morphology analysis; morphology cannot support a unique antecedent.";
+  } else if (selected.uncertainMorphology) {
+    explanation = "At least one possible antecedent has ambiguous, conflicting, or unmatched morphology; no unique reference is selected.";
   } else if (status === "candidate") {
     const shared = antecedents[0]!.sharedFeatures;
     explanation = shared.length > 0
