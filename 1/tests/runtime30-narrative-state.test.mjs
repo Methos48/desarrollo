@@ -752,3 +752,64 @@ test("answers relative chronology when multiple independent supported events pre
   assert.match(answer.answer,/after searched the room/);
   assert.match(answer.explanation,/Multiple preceding or following events are compatible constraints/);
 });
+
+test("ignores a supported contradiction link when the counterpart event is only a candidate", () => {
+  const input = story();
+  input.events = input.events.map(item => item.id === "hide"
+    ? {...item, status:"candidate"}
+    : item);
+  input.relations.push({
+    id:"candidate-hide-contradicts-open",
+    from:"hide",to:"open",kind:"contradicts",status:"supported",
+    evidence:[ev("Mira hid the key","candidate-contradiction-link")]
+  });
+  const state = buildRuntime30NarrativeState(input);
+  assert.equal(state.issues.some(issue => issue.code === "EXPLICIT_NARRATIVE_CONTRADICTION"), false);
+  const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.ok(answer.evidence.some(item => item.evidenceId === "cause-1"));
+  assert.ok(!answer.evidence.some(item => item.evidenceId === "candidate-contradiction-link"));
+});
+
+test("does not let a candidate causal antecedent create a false why ambiguity", () => {
+  const input = story();
+  input.events.push({
+    id:"candidate-antecedent",
+    predicate:"possibly hid the key",
+    participants:["mira"],
+    status:"candidate",
+    evidence:[ev("Mira hid the key","candidate-antecedent-event")]
+  });
+  input.relations.push({
+    id:"candidate-antecedent-causes-open",
+    from:"candidate-antecedent",to:"open",kind:"causes",status:"supported",
+    evidence:[ev("Mira hid the key","candidate-antecedent-cause")]
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.ok(!answer.evidence.some(item => item.evidenceId === "candidate-antecedent-cause"));
+});
+
+test("does not let a candidate counterfactual target poison supported effects", () => {
+  const input = story();
+  input.events.push({
+    id:"candidate-escape",
+    predicate:"escaped",
+    participants:["tomas"],
+    status:"candidate",
+    evidence:[ev("He opened the gate","candidate-escape-event")]
+  });
+  input.relations.push({
+    id:"find-enables-candidate-escape",
+    from:"find",to:"candidate-escape",kind:"enables",status:"supported",
+    evidence:[ev("He opened the gate","find-candidate-escape-link")]
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state,{kind:"what-if-absent",eventId:"find"});
+  assert.equal(answer.status,"answered");
+  assert.match(answer.answer,/opened the gate.*lose its recorded cause/i);
+  assert.ok(!answer.evidence.some(item => item.evidenceId === "find-candidate-escape-link"));
+});

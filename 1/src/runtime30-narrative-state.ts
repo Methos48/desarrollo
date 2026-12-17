@@ -520,7 +520,10 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       explanation: "These events form a strongly connected temporal component; chronology inside the component is unresolved."
     }));
   }
-  for (const relation of input.relations.filter(item => item.status === "supported" && item.kind === "contradicts")) {
+  for (const relation of input.relations.filter(item =>
+    item.status === "supported" && item.kind === "contradicts" &&
+    supportedEventIds.has(item.from) && supportedEventIds.has(item.to)
+  )) {
     issues.push(Object.freeze({
       code: "EXPLICIT_NARRATIVE_CONTRADICTION", severity: "warning",
       subjectIds: Object.freeze([relation.from, relation.to]),
@@ -773,12 +776,20 @@ export function answerRuntime30NarrativeQuestion(
     status: "unknown", answer: null, evidence: Object.freeze([]),
     explanation: "The requested event exists only as a candidate or unknown assertion, not as a supported fact."
   });
-  const relations = state.relations.filter(item => item.status === "supported" &&
-    (item.from === event.id || item.to === event.id));
-  const contradictionRelations = state.relations.filter(item =>
-    item.status === "supported" && item.kind === "contradicts" &&
-    (item.from === event.id || item.to === event.id)
+  const supportedEventIds = new Set(state.events
+    .filter(item => item.status === "supported")
+    .map(item => item.id));
+  // A relation may have reviewed evidence while one endpoint event remains
+  // candidate-only. Such a link must not influence factual answers.
+  const supportedRelations = state.relations.filter(item =>
+    item.status === "supported" &&
+    supportedEventIds.has(item.from) &&
+    supportedEventIds.has(item.to)
   );
+  const relations = supportedRelations.filter(item =>
+    item.from === event.id || item.to === event.id
+  );
+  const contradictionRelations = relations.filter(item => item.kind === "contradicts");
   if (contradictionRelations.length > 0) {
     const counterpartEvidence = contradictionRelations.flatMap(relation => {
       const counterpartId = relation.from === event.id ? relation.to : relation.from;
@@ -795,8 +806,8 @@ export function answerRuntime30NarrativeQuestion(
     });
   }
   if (question.kind === "what-if-absent") {
-    const effects = state.relations.filter(item =>
-      item.status === "supported" && item.from === event.id &&
+    const effects = supportedRelations.filter(item =>
+      item.from === event.id &&
       (item.kind === "causes" || item.kind === "enables" || item.kind === "prevents")
     );
     if (effects.length === 0) return Object.freeze({
@@ -869,8 +880,8 @@ export function answerRuntime30NarrativeQuestion(
     const visited = new Set<string>([event.id]);
     let cursor = event;
     while (true) {
-      const causes = state.relations.filter(item =>
-        item.status === "supported" && (item.kind === "causes" || item.kind === "motivates") && item.to === cursor.id
+      const causes = supportedRelations.filter(item =>
+        (item.kind === "causes" || item.kind === "motivates") && item.to === cursor.id
       );
       if (causes.length === 0) break;
       if (causes.length > 1) {
@@ -915,10 +926,7 @@ export function answerRuntime30NarrativeQuestion(
       cursor = antecedent;
     }
     if (chain.length === 1) {
-      const causalContextRelations = state.relations.filter(item =>
-        item.status === "supported" && item.kind === "causal-context" &&
-        (item.from === event.id || item.to === event.id)
-      );
+      const causalContextRelations = relations.filter(item => item.kind === "causal-context");
       if (causalContextRelations.length > 0) {
         const counterpartIds = causalContextRelations.map(item=>
           item.from===event.id ? item.to : item.from
