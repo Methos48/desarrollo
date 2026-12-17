@@ -2021,6 +2021,22 @@ async function fetchRuntime30RabiChayaRightsProof(deps={}){
  return Object.freeze({text:proof.text,sourceUrl:RABI_CHAYA_README_URL,sha256:hash(proof.bytes)});
 }
 
+/** Build RabiChaya source provenance using the immutable raw Parquet digest. */
+export function buildRuntime30RabiChayaSourceProvenance(source, rawSha256) {
+ assertApprovedTestValidationSource(source);
+ if(source.sourceType !== "cc0-bengali-rabichaya-work" ||
+    typeof rawSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(rawSha256)) {
+  fail("RabiChaya source provenance requires an allowlisted work and the verified raw Parquet SHA-256.", "SOURCE_PROVENANCE_INVALID");
+ }
+ return Object.freeze({
+  sourceVersion:resolveRuntime30SourceVersion(source,rawSha256),
+  sourceCommit:source.sourceCommit??null,
+  sourcePath:source.path??null,
+  sourceBlobSha1:source.blobSha??null,
+  sourceBlobSha256:source.blobSha256??null
+ });
+}
+
 /** Select one exact work only; record/page OCR quality filters never alter another work. */
 export function buildRuntime30RabiChayaWorkText(source,rows){
  assertApprovedTestValidationSource(source);
@@ -2294,14 +2310,14 @@ export async function acquireRuntime30RabiChayaWork(source,proof,deps={}){
  const parquet=await promise;
  const selected=buildRuntime30RabiChayaWorkText(source,parquet.rows);
  const textSha256=hash(new TextEncoder().encode(selected.text));
+ const provenance=buildRuntime30RabiChayaSourceProvenance(source,parquet.rawSha256);
  return {
   text:selected.text,rawSha256:parquet.rawSha256,textSha256,rawBytes:parquet.bytes.length,
   license:"Public domain in the United States",sourceUrl:selected.sourceUrl,
+  acquisitionRoute:"huggingface-pinned-commit-parquet-sha256",
   proofUrl:source.licenseProofUrl,sourceProofUrl:source.sourceProofUrl,
-  sourceCommit:source.sourceCommit,sourcePath:source.path,sourceBlobSha256:parquet.rawSha256,
+  ...provenance,
   sourceXetHash:source.expectedXetHash,
-  sourceVersion:"rabi-chaya:"+source.sourceCommit+":"+source.path+"#work:"+
-   encodeURIComponent(source.workTitleEn)+":"+textSha256,
   acquiredAtUtc:new Date().toISOString(),
   ocr:{engine:"Tesseract (upstream hOCR)",unreviewed:true,sourceWorkId:selected.sourceWorkId,
    firstPublicationYear:source.firstPublicationYear,sourceRecordCount:selected.sourceRecordCount,

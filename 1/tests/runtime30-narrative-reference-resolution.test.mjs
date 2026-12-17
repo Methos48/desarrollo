@@ -70,6 +70,7 @@ test("preserves morphology and resolves a uniquely compatible pronoun to a provi
     event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
   ]);
   const resolution = resolveRuntime30NarrativeReferences(state);
+  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v2");
   assert.equal(resolution.referenceCount, 1);
   assert.equal(resolution.uniquelyCandidateCount, 1);
   assert.equal(resolution.ambiguousCount, 0);

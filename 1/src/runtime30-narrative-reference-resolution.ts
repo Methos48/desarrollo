@@ -49,7 +49,7 @@ export interface Runtime30NarrativeReferenceCandidate {
 }
 
 export interface Runtime30NarrativeReferenceResolution {
-  readonly schema: "runtime30-narrative-reference-candidates-v1";
+  readonly schema: "runtime30-narrative-reference-candidates-v2";
   readonly languageTag: string;
   readonly referenceCount: number;
   readonly uniquelyCandidateCount: number;
@@ -295,7 +295,7 @@ export function resolveRuntime30NarrativeReferences(
     .filter(item => item.mention.upos === "PRON")
     .map(item => resolveOne(item, mentions));
   return Object.freeze({
-    schema: "runtime30-narrative-reference-candidates-v1",
+    schema: "runtime30-narrative-reference-candidates-v2",
     languageTag: state.languageTag,
     referenceCount: candidates.length,
     uniquelyCandidateCount: candidates.filter(item => item.status === "candidate").length,
