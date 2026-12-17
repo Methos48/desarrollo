@@ -2054,19 +2054,32 @@ test("Gutenberg rsync acquisitions share one active request per mirror across bo
  assert.ok(results.every(result=>result.mirror==="ibiblio"));
 });
 
-test("Indonesian OCR subprocesses preserve AbortSignal, enforce a hard timeout and kill hung tools",async()=>{
+test("OCR subprocesses preserve cancellation, bound runtime and cap per-page Tesseract CPU threads",async()=>{
  let captured;
  const controller=new AbortController();
- const result=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",signal:controller.signal},async(command,args,options)=>{
+ const result=await runRuntime30OcrCommand("tesseract",["--version"],{
+  encoding:"utf8",signal:controller.signal,env:{RUNTIME30_OCR_TEST_FLAG:"preserved",OMP_THREAD_LIMIT:"8"}
+ },async(command,args,options)=>{
   captured={command,args,options};
   return {stdout:"tesseract 5.3.0",stderr:""};
  });
  assert.equal(result.stdout,"tesseract 5.3.0");
  assert.equal(captured.command,"tesseract");
  assert.equal(captured.options.signal,controller.signal,"every OCR subprocess must remain cancellable by the acquisition signal");
+ assert.equal(captured.options.env.OMP_THREAD_LIMIT,"1","page workers must not each create a multi-threaded Tesseract pool");
+ assert.equal(captured.options.env.RUNTIME30_OCR_TEST_FLAG,"preserved","caller environment settings must remain available");
  assert.equal(RUNTIME30_OCR_COMMAND_TIMEOUT_MS,900_000,"large scanned books receive a bounded fifteen-minute OCR window");
  assert.equal(captured.options.timeout,RUNTIME30_OCR_COMMAND_TIMEOUT_MS);
  assert.equal(captured.options.killSignal,"SIGKILL");
+
+ let nonOcr;
+ await runRuntime30OcrCommand("pdfinfo",["-v"],{encoding:"utf8",env:{RUNTIME30_TOOL_TEST_FLAG:"unchanged"}},async(command,args,options)=>{
+  nonOcr={command,args,options};
+  return {stdout:"pdfinfo version test",stderr:""};
+ });
+ assert.equal(nonOcr.command,"pdfinfo");
+ assert.deepEqual(nonOcr.options.env,{RUNTIME30_TOOL_TEST_FLAG:"unchanged"},"non-Tesseract tools must keep their original environment");
+
  await assert.rejects(()=>runRuntime30OcrCommand("tesseract",["cancelled"],{signal:controller.signal},async()=>{
   throw Object.assign(new Error("process aborted"),{name:"AbortError",code:"ABORT_ERR"});
  }),{code:"SOURCE_ACQUISITION_ABORTED"});

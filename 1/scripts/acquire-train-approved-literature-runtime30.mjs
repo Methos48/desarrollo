@@ -489,7 +489,14 @@ export async function runRuntime30IndonesianOcrPagesWithConcurrency(
 }
 export async function runRuntime30OcrCommand(command,args,options={},execute=execFile){
  try{
-  return await execute(command,args,{...options,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
+  // Each Tesseract child is one page worker. Limit OpenMP to one thread so
+  // concurrent page/document workers do not oversubscribe the runner's CPUs.
+  // Keep the caller's environment (including PATH and tessdata settings) intact.
+  const executionOptions={...options};
+  if(command==="tesseract"){
+   executionOptions.env={...process.env,...(options.env??{}),OMP_THREAD_LIMIT:"1"};
+  }
+  return await execute(command,args,{...executionOptions,timeout:RUNTIME30_OCR_COMMAND_TIMEOUT_MS,killSignal:"SIGKILL"});
  }catch(error){
   if(options?.signal?.aborted||error?.name==="AbortError"||error?.code==="ABORT_ERR"){
    throw Object.assign(new Error(command+" was cancelled during RUNTIME-30 OCR acquisition."),{code:"SOURCE_ACQUISITION_ABORTED"});
