@@ -46,7 +46,7 @@ const RUNTIME30_SAMPLES=Object.freeze({
 });
 function inside(root,path){const rel=relative(root,path);return rel!==""&&rel!==".."&&!rel.startsWith(".."+"/")&&!isAbsolute(rel);}
 
-test("valida los 30 paquetes, carga veintitrés léxicos revisados por IA y mantiene bloqueados los demás borradores",async()=>{
+test("valida los 30 paquetes y carga los 30 léxicos base con atestaciones IA vinculadas por SHA-256",async()=>{
  const registry=JSON.parse(await readFile(resolve(DATA_ROOT,"registry.json"),"utf8"));
  assert.equal(registry.registryId,"OWN-LANGUAGE-PACKS-30");
  assert.equal(registry.requiredLanguageCount,30);
@@ -80,7 +80,17 @@ test("valida los 30 paquetes, carga veintitrés léxicos revisados por IA y mant
    const result=validateLanguageLexiconJsonl({text,baseLanguage:item.baseLanguage,targetVariantTags:resource.variantTags});
    assert.equal(result.status,"valid","lexicon "+item.baseLanguage+"/"+resource.resourceId);
    if(result.status!=="valid")continue;
-   if(resource.review.status==="approved"){assert.equal(result.reviewStatus,"approved");approvedResourceCount++;approvedEntryCount+=result.entryCount;}
+   if(resource.review.status==="approved"){
+    assert.equal(result.reviewStatus,"approved");approvedResourceCount++;approvedEntryCount+=result.entryCount;
+    const attestation=resource.review.aiReview;
+    assert.ok(attestation,"AI-approved resource has a structured attestation "+resource.resourceId);
+    for(const entry of result.entries){
+     assert.deepEqual(entry.aiReviewReferences,[attestation.primaryReviewReference,attestation.adversarialReviewReference],
+      "entry references must exactly match the resource primary/adversarial passes "+entry.entryId);
+     assert.equal(entry.reviewEvidenceReference,resource.review.evidenceReference,"entry review receipt matches manifest "+entry.entryId);
+     assert.equal(entry.reviewedAt,resource.review.reviewedAt,"entry review timestamp matches manifest "+entry.entryId);
+    }
+   }
    if(resource.review.status!=="approved")pendingResourceCount++;
    groups.push({resourceId:resource.resourceId,entries:result.entries});
    resourceCount++;
@@ -88,9 +98,9 @@ test("valida los 30 paquetes, carga veintitrés léxicos revisados por IA y mant
   }
   assert.equal(validateLanguageLexiconCollection(groups).status,"valid","duplicate entries in "+item.baseLanguage);
 
-  // Exercise the actual RUNTIME-30 package adapter against every repository
-  // manifest. The current resources are drafts: omit asset bytes deliberately
-  // and verify that review-pending packages expose no lexicon rows.
+  // Exercise the actual RUNTIME-30 package adapter against every exact-base
+  // manifest. Pending resources must remain blocked; approved resources must
+  // load only when every row receipt matches the manifest review attestation.
   const runtimeResult=await processLanguageDocumentWithApprovedLexiconPackages({
    document:{
     projectId:"own-language-packages-runtime-30",

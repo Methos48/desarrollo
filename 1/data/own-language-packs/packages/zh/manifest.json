@@ -23,8 +23,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
       "format": "jsonl",
-      "byteLength": 9797,
-      "sha256": "2c2c9f7abee2ffa1b64382d550208f10c1a344cc0ce820d84d47db2bbc32104c",
+      "byteLength": 9957,
+      "sha256": "023bfa2ae80b3628aca2a4d7d63ede4dcd990231bffeb7004c86b275d203a607",
       "languageTag": "zh",
       "variantTags": [
         "zh"
@@ -51,7 +51,7 @@
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:lexicon:zh:2026-12-17:core",
           "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:zh:2026-12-17:core",
-          "reviewedResourceSha256": "2c2c9f7abee2ffa1b64382d550208f10c1a344cc0ce820d84d47db2bbc32104c",
+          "reviewedResourceSha256": "023bfa2ae80b3628aca2a4d7d63ede4dcd990231bffeb7004c86b275d203a607",
           "blockingFindingCount": 0
         }
       }
@@ -61,8 +61,8 @@
       "family": "lexicon",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
       "format": "jsonl",
-      "byteLength": 20186,
-      "sha256": "9cac8748f3ce328c4cadc5ff36898da092acff5e66a4633ca5f5b4ce382b132e",
+      "byteLength": 20762,
+      "sha256": "9ad997288a57fcf4d166a462de542660ae365034ae6a511fdab51bb73e10e615",
       "languageTag": "zh",
       "variantTags": [
         "zh"
@@ -89,7 +89,7 @@
           "policyId": "RUNTIME30_AI_EVALUATION_POLICY",
           "primaryReviewReference": "ai-primary:runtime30:lexicon:zh:2026-12-17:expanded",
           "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:zh:2026-12-17:expanded",
-          "reviewedResourceSha256": "9cac8748f3ce328c4cadc5ff36898da092acff5e66a4633ca5f5b4ce382b132e",
+          "reviewedResourceSha256": "9ad997288a57fcf4d166a462de542660ae365034ae6a511fdab51bb73e10e615",
           "blockingFindingCount": 0
         }
       }

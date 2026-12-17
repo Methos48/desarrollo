@@ -18,8 +18,8 @@
     {
       "resourceId": "own-en-lexicon-core-0.1.0",
       "relativePath": "resources/own-core-lexicon-0.1.0.jsonl",
-      "sha256": "e251518bdb5c2c74704afa4bc2a8b822357704e2605ea99409b01f9aabd76c50",
-      "byteLength": 9801,
+      "sha256": "5a0e22669aa3cbfcab9577f8f9b6a6a31089eb723a1eb38d58141dc86cc9e726",
+      "byteLength": 9961,
       "entriesReviewed": 16,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:en:2026-12-17:core",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:en:2026-12-17:core",
@@ -55,8 +55,8 @@
     {
       "resourceId": "own-en-lexicon-expanded-0.2.0",
       "relativePath": "resources/own-expanded-lexicon-0.2.0.jsonl",
-      "sha256": "f63f5a1b44f19f506498b23d84eab47b83370dbfba41597deaae59928038ac3a",
-      "byteLength": 20181,
+      "sha256": "0350ab034d90f3b056c3530130ab7d1123805a85261cfc78f237a02a645a3f65",
+      "byteLength": 20757,
       "entriesReviewed": 32,
       "primaryReviewReference": "ai-primary:runtime30:lexicon:en:2026-12-17:expanded",
       "adversarialReviewReference": "ai-adversarial:runtime30:lexicon:en:2026-12-17:expanded",
