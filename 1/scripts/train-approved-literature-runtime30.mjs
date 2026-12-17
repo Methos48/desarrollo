@@ -3388,11 +3388,11 @@ const neuralTrainingExamplesByLanguage=new Map();
    ),
   };
   withinWorkHoldoutEvaluation=statisticalScoringAlphaSelection.evaluation;
-  profileJson=JSON.stringify(profile,null,2)+"\\n";
+  profileJson=JSON.stringify(profile,null,2)+"\n";
   profileSha256=sha256(profileJson);
   profileBytes=Buffer.byteLength(profileJson,"utf8");
   checkpointBundle.statisticalProfile=profile;
-  checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\\n";
+  checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
   checkpointBundleSha256=sha256(checkpointBundleJson);
   checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
  }
