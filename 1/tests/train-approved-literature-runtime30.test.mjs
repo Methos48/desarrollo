@@ -247,8 +247,12 @@ test("Manoesia remains in Indonesian training while an existing complete work su
  assert.ok(indonesian);
  assert.ok(manoesia);
  assert.equal(indonesian.holdoutKind,"whole-work");
+ assert.equal(indonesian.wholeWorkSourceCount,5);
+ assert.equal(indonesian.auxiliaryDomainSourceCount,1);
  assert.notEqual(indonesian.holdoutSourceId,manoesia.sourceId);
- assert.equal(indonesian.trainingSourceCount,4);
+ // Four complete books plus the Common Voice auxiliary source remain on the
+ // training side; trainingSourceCount counts both eligible source classes.
+ assert.equal(indonesian.trainingSourceCount,5);
  assert.equal(selection.sourceIds.includes(manoesia.sourceId),false);
 });
 test("does not misclassify sentence-only auxiliary corpora as complete-work holdouts",()=>{
@@ -433,6 +437,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
   "kcc-ko-un-su-joeun-nal-1924",
   "commons-hi-godan-1936",
+  "commons-hi-hindi-sahitya-ka-itihas-1929",
   "commons-fa-chahar-maqaleh-1927",
   "commons-ta-thenmozhi-varalaru-1920"
  ]);
