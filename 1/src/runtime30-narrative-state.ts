@@ -789,6 +789,10 @@ export function answerRuntime30NarrativeQuestion(
   const relations = supportedRelations.filter(item =>
     item.from === event.id || item.to === event.id
   );
+  const pendingRelations = state.relations.filter(item =>
+    (item.status === "candidate" || item.status === "disputed") &&
+    (item.from === event.id || item.to === event.id)
+  );
   const contradictionRelations = relations.filter(item => item.kind === "contradicts");
   if (contradictionRelations.length > 0) {
     const counterpartEvidence = contradictionRelations.flatMap(relation => {
@@ -926,6 +930,26 @@ export function answerRuntime30NarrativeQuestion(
       cursor = antecedent;
     }
     if (chain.length === 1) {
+      const pendingCausalRelations = pendingRelations.filter(item =>
+        item.kind === "causes" || item.kind === "motivates" || item.kind === "causal-context"
+      );
+      if (pendingCausalRelations.length > 0) {
+        const counterpartIds = pendingCausalRelations.map(item =>
+          item.from === event.id ? item.to : item.from
+        );
+        const counterpartEvidence = counterpartIds.flatMap(id =>
+          state.events.find(item => item.id === id)?.evidence ?? []
+        );
+        return Object.freeze({
+          status: "ambiguous", answer: null,
+          evidence: freezeEvidence([
+            ...event.evidence,
+            ...pendingCausalRelations.flatMap(item => item.evidence),
+            ...counterpartEvidence
+          ]),
+          explanation: "A candidate or disputed causal/motivational relation is recorded for this event, but it has not been confirmed as a narrative fact; the possible antecedent is preserved as a hypothesis rather than asserted as the explanation."
+        });
+      }
       const causalContextRelations = relations.filter(item => item.kind === "causal-context");
       if (causalContextRelations.length > 0) {
         const counterpartIds = causalContextRelations.map(item=>
@@ -1229,6 +1253,28 @@ export function answerRuntime30NarrativeQuestion(
       ...pathRelations.flatMap(relation=>relation.evidence),
       ...temporalContextRelations.flatMap(relation=>relation.evidence)
     ]);
+    if (positions.length === 0) {
+      const pendingTemporalRelations = pendingRelations.filter(relation =>
+        relation.kind === "before" || relation.kind === "after" || relation.kind === "temporal-context"
+      );
+      if (pendingTemporalRelations.length > 0) {
+        const counterpartIds = pendingTemporalRelations.map(relation =>
+          relation.from === event.id ? relation.to : relation.from
+        );
+        const counterpartEvidence = counterpartIds.flatMap(id =>
+          eventById.get(id)?.evidence ?? []
+        );
+        return Object.freeze({
+          status: "ambiguous", answer: null,
+          evidence: freezeEvidence([
+            ...event.evidence,
+            ...pendingTemporalRelations.flatMap(relation => relation.evidence),
+            ...counterpartEvidence
+          ]),
+          explanation: "Candidate or disputed temporal relations involve this event, but they are not confirmed ordering facts; the related events and source spans are retained without choosing a chronology."
+        });
+      }
+    }
     if (positions.length > 0) return Object.freeze({
       status: "answered",
       answer: positions.join("; "),

@@ -701,6 +701,44 @@ test("answers supported temporal context while explicitly leaving event order un
   assert.ok(answer.evidence.some(item=>item.evidenceId==="temporal-context-evidence"));
 });
 
+test("surfaces a candidate causal hypothesis as unresolved instead of silently discarding it", () => {
+  const input = story();
+  input.relations = input.relations.filter(item => item.kind !== "causes");
+  input.relations.push({
+    id:"candidate-hide-causes-open",
+    from:"hide",to:"open",kind:"causes",status:"candidate",
+    evidence:[ev("Mira hid the key","candidate-cause-evidence")]
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/not been confirmed as a narrative fact/i);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-cause-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="hide-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="open-evidence"));
+});
+
+test("surfaces a candidate temporal hypothesis without promoting it to chronology", () => {
+  const input = story();
+  input.events = input.events.map(item=>({...item,timeIndex:undefined}));
+  input.relations = [];
+  input.relations.push({
+    id:"candidate-hide-before-open",
+    from:"hide",to:"open",kind:"before",status:"candidate",
+    evidence:[ev("Mira hid the key","candidate-before-evidence")]
+  });
+  const state = buildRuntime30NarrativeState(input);
+  assert.deepEqual(state.chronologicalEventIds,[]);
+  const answer = answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/not confirmed ordering facts/i);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-before-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="hide-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="open-evidence"));
+});
+
 test("returns unknown for when if neither a sequence index nor supported temporal edges exist",()=>{
   const input=story();
   input.events=input.events.map(item=>({...item,timeIndex:undefined}));
