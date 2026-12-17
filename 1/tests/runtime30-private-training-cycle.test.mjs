@@ -8,7 +8,7 @@ import {
   encryptRuntime30PrivateCheckpoint,
   decryptRuntime30PrivateCheckpoint,
 } from "../dist/runtime30-private-checkpoint-crypto.js";
-import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, writeRuntime30PrivateCycleResultFile, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS } from "../scripts/run-runtime30-private-training-cycle.mjs";
+import { deriveRuntime30CheckpointKey, readPrivateStoreConfig, runRuntime30PrivateTrainingCycle, writeRuntime30PrivateCycleResultFile, validateRuntime30SpecialistSubwordSummary, assertRuntime30FullRetrainCompleted, assertRuntime30NewLearningApplied, assertRuntime30PrePostNonRegression, RUNTIME30_BASE_LANGUAGE_TAGS, resolveRuntime30PrivateCycleTrainingArguments, RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS } from "../scripts/run-runtime30-private-training-cycle.mjs";
 import { encryptRuntime30Checkpoint, decryptRuntime30Checkpoint } from "../scripts/runtime30-private-checkpoint-store.mjs";
 import { trainRuntime30SpecialistCorpusProfiles } from "../dist/index.js";
 import {
@@ -37,6 +37,38 @@ const env = {
   RUNTIME30_CHECKPOINT_ENCRYPTION_KEY: key,
 };
 const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+
+test("automatic push training promotes the obsolete 36k fallback to the Bengali-safe 120k budget",()=>{
+ const args=["--max-code-points=36000"];
+ const promoted=resolveRuntime30PrivateCycleTrainingArguments(args,{GITHUB_EVENT_NAME:"push"});
+ assert.deepEqual(promoted,["--max-code-points=120000"]);
+ assert.equal(RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS,120000);
+ assert.deepEqual(args,["--max-code-points=36000"],"normalization must not mutate caller-owned arguments");
+});
+
+test("manual dispatch and direct invocations retain their explicitly selected sample budgets",()=>{
+ for(const env of [
+  {GITHUB_EVENT_NAME:"workflow_dispatch"},
+  {},
+  {GITHUB_EVENT_NAME:"schedule"}
+ ]){
+  assert.deepEqual(resolveRuntime30PrivateCycleTrainingArguments(["--max-code-points=36000"],env),["--max-code-points=36000"]);
+ }
+ assert.deepEqual(
+  resolveRuntime30PrivateCycleTrainingArguments(["--max-code-points=20000"],{GITHUB_EVENT_NAME:"push"}),
+  ["--max-code-points=20000"]
+ );
+ assert.deepEqual(
+  resolveRuntime30PrivateCycleTrainingArguments(["--max-code-points=120000"],{GITHUB_EVENT_NAME:"push"}),
+  ["--max-code-points=120000"]
+ );
+});
+
+test("automatic push budget promotion never rewrites malformed or duplicate budget arguments",()=>{
+ assert.deepEqual(resolveRuntime30PrivateCycleTrainingArguments(["--max-code-points=36000","--max-code-points=20000"],{GITHUB_EVENT_NAME:"push"}),["--max-code-points=36000","--max-code-points=20000"]);
+ assert.deepEqual(resolveRuntime30PrivateCycleTrainingArguments(["--max-code-points=thirty-six-thousand"],{GITHUB_EVENT_NAME:"push"}),["--max-code-points=thirty-six-thousand"]);
+});
 
 test("training-source diversity counts distinct source IDs per base language",()=>{
   const tags=["en","tr"];

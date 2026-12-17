@@ -36,6 +36,11 @@ const KEY_ENV = "RUNTIME30_CHECKPOINT_ENCRYPTION_KEY";
 const URL_ENV = "RUNTIME30_CHECKPOINT_STORE_URL";
 const TOKEN_ENV = "RUNTIME30_CHECKPOINT_STORE_TOKEN";
 const CACHE_ENV = "RUNTIME30_CHECKPOINT_CACHE_PATH";
+// The legacy automatic push workflow still passes 36k explicitly. Promote that
+// one automatic fallback inside the in-scope runner so every language keeps
+// enough post-holdout text for the unchanged two-independent-work floor.
+export const RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS = 120_000;
+const LEGACY_AUTOMATIC_PUSH_MAX_CODE_POINTS = 36_000;
 export const RUNTIME30_BASE_LANGUAGE_TAGS = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
   "tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta",
@@ -570,6 +575,26 @@ function assertTrainingArguments(args) {
   }
 }
 
+/**
+ * Correct the legacy automatic-push sample budget without changing explicit
+ * workflow_dispatch choices or direct/local invocations. The 36k push fallback
+ * yields only 838 points per work for Bengali's 43 sources, below the 1,000
+ * post-holdout diversity floor; 120k yields about 2,093 training points.
+ */
+export function resolveRuntime30PrivateCycleTrainingArguments(args = [], env = process.env) {
+  assertTrainingArguments(args);
+  if (env?.GITHUB_EVENT_NAME !== "push") return Object.freeze([...args]);
+  const budgetIndexes = args.map((arg, index) => /^--max-code-points=\\d+$/u.test(arg) ? index : -1)
+    .filter(index => index >= 0);
+  if (budgetIndexes.length !== 1) return Object.freeze([...args]);
+  const index = budgetIndexes[0];
+  const budget = Number(args[index].slice("--max-code-points=".length));
+  if (budget !== LEGACY_AUTOMATIC_PUSH_MAX_CODE_POINTS) return Object.freeze([...args]);
+  const normalized = [...args];
+  normalized[index] = "--max-code-points=" + RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS;
+  return Object.freeze(normalized);
+}
+
 export async function runRuntime30PrivateTrainingCycle(args = [], env = process.env, dependencies = {}) {
   const config = readPrivateStoreConfig(env);
   assertTrainingArguments(args);
@@ -669,7 +694,16 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       outputPath: resumePlainPath,
       ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
     });
-    const trainingArgs = [...args, "--output=" + outputPath];
+    const effectiveTrainingArgs = resolveRuntime30PrivateCycleTrainingArguments(args, env);
+    if (effectiveTrainingArgs.some((arg, index) => arg !== args[index])) {
+      dependencies.onProgress?.(Object.freeze({
+        event: "automatic-push-sample-budget-promoted",
+        requestedMaxCodePoints: LEGACY_AUTOMATIC_PUSH_MAX_CODE_POINTS,
+        selectedMaxCodePoints: RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS,
+        reason: "preserve the per-work post-holdout minimum for the 43-source Bengali corpus without relaxing source diversity gates",
+      }));
+    }
+    const trainingArgs = [...effectiveTrainingArgs, "--output=" + outputPath];
     if (previous.found) {
       const previousBytes = await read(resumePlainPath);
       const resumeEnvelope = encryptRuntime30PrivateCheckpoint(previousBytes, config.key, "runtime30-checkpoint-bundle");
