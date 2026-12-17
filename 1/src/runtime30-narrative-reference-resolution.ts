@@ -28,6 +28,9 @@ export interface Runtime30NarrativeReferenceAntecedent {
   readonly mention: Runtime30NarrativeReferenceMention;
   /** Whether the source-grounded mention occurs in the same event or another event. */
   readonly scope: "same-event" | "cross-event";
+  /** Character IDs are attached only when an exact source span is already registered. */
+  readonly characterIds: readonly string[];
+  readonly characterIdentityStatus: "unlinked" | "unique" | "ambiguous";
   readonly sharedFeatures: readonly {
     readonly feature: string;
     readonly values: readonly string[];
@@ -67,6 +70,8 @@ interface MentionWithArgument {
   readonly mention: Runtime30NarrativeReferenceMention;
   readonly argument: NarrativeEventArgument;
   readonly evidence: readonly NarrativeEvidenceSpan[];
+  readonly characterIds: readonly string[];
+  readonly characterEvidence: readonly NarrativeEvidenceSpan[];
 }
 
 function morphologyIsUncertain(argument: NarrativeEventArgument): boolean {
@@ -143,6 +148,17 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
       const evidence = [...argument.evidence].sort((left, right) => left.startUtf16 - right.startUtf16);
       const span = evidence[0];
       if (!span) continue;
+      const matchingCharacterMentions = state.characters.flatMap(character =>
+        character.mentions.filter(mention => evidence.some(item =>
+          item.startUtf16 === mention.startUtf16 &&
+          item.endUtf16 === mention.endUtf16 &&
+          item.quote === mention.quote
+        )).map(mention => ({characterId: character.id, mention}))
+      );
+      const characterIds = Object.freeze([...new Set(
+        matchingCharacterMentions.map(item => item.characterId)
+      )].sort());
+      const characterEvidence = Object.freeze(matchingCharacterMentions.map(item => item.mention));
       output.push({
         mention: Object.freeze({
           eventId: event.id,
@@ -154,7 +170,9 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
           endUtf16: span.endUtf16
         }),
         argument,
-        evidence: Object.freeze(evidence)
+        evidence: Object.freeze(evidence),
+        characterIds,
+        characterEvidence
       });
     }
   }
@@ -191,8 +209,12 @@ function resolveOne(
         scope: item.mention.eventId === target.mention.eventId
           ? "same-event" as const
           : "cross-event" as const,
+        characterIds: item.characterIds,
+        characterIdentityStatus: item.characterIds.length === 0
+          ? "unlinked" as const
+          : item.characterIds.length === 1 ? "unique" as const : "ambiguous" as const,
         sharedFeatures: match.shared,
-        evidence: item.evidence
+        evidence: Object.freeze([...item.evidence, ...item.characterEvidence])
       }];
     });
     return { items, uncertainMorphology };
@@ -207,9 +229,13 @@ function resolveOne(
   }
   const antecedents = selected.items;
   const uncertainMorphology = morphologyIsUncertain(target.argument) || selected.uncertainMorphology;
+  const ambiguousCharacterIdentity = antecedents.some(item =>
+    item.characterIdentityStatus === "ambiguous"
+  );
   const status: Runtime30NarrativeReferenceStatus = antecedents.length === 0
     ? "unresolved"
-    : antecedents.length > 1 || uncertainMorphology ? "ambiguous" : "candidate";
+    : antecedents.length > 1 || uncertainMorphology || ambiguousCharacterIdentity
+      ? "ambiguous" : "candidate";
   const evidence = Object.freeze([
     ...target.evidence,
     ...antecedents.flatMap(item => item.evidence)
@@ -223,6 +249,8 @@ function resolveOne(
     explanation = "The pronoun did not match a reviewed morphology analysis; morphology cannot support a unique antecedent.";
   } else if (selected.uncertainMorphology) {
     explanation = "At least one possible antecedent has ambiguous, conflicting, or unmatched morphology; no unique reference is selected.";
+  } else if (ambiguousCharacterIdentity) {
+    explanation = "A possible antecedent span is registered to multiple character IDs; the reference remains ambiguous.";
   } else if (status === "candidate") {
     const shared = antecedents[0]!.sharedFeatures;
     explanation = shared.length > 0

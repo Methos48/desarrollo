@@ -51,12 +51,12 @@ function event(text, id, predicate, args) {
   };
 }
 
-function analyze(text, events) {
+function analyze(text, events, characters = []) {
   return buildRuntime30NarrativeState({
     storyId: "reference-story",
     languageTag: "en",
     text,
-    characters: [],
+    characters,
     events,
     relations: [],
   });
@@ -236,6 +236,58 @@ test("does not connect overlapping argument evidence spans within one event", ()
   const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
   assert.equal(candidate.status, "unresolved");
   assert.equal(candidate.antecedents.length, 0);
+});
+
+test("attaches a character ID only when the antecedent span is already explicitly registered", () => {
+  const text = "Mara entered. She spoke.";
+  const characterMention = sourceEvidence(text, "Mara", "mara-character-mention");
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem")]),
+    event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
+  ], [{
+    id: "mara",
+    aliases: ["Mara"],
+    mentions: [characterMention],
+  }]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.antecedents[0].characterIdentityStatus, "unique");
+  assert.deepEqual(candidate.antecedents[0].characterIds, ["mara"]);
+  assert.ok(candidate.antecedents[0].evidence.some(item =>
+    item.evidenceId === "mara-character-mention"
+  ));
+});
+
+test("keeps a reference ambiguous when the same antecedent span is assigned to multiple characters", () => {
+  const text = "Mara entered. She spoke.";
+  const sharedMention = sourceEvidence(text, "Mara", "shared-character-mention");
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem")]),
+    event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
+  ], [
+    {id:"mara-one",aliases:["Mara"],mentions:[sharedMention]},
+    {id:"mara-two",aliases:["Mara"],mentions:[sharedMention]},
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.equal(candidate.antecedents[0].characterIdentityStatus, "ambiguous");
+  assert.deepEqual(candidate.antecedents[0].characterIds, ["mara-one", "mara-two"]);
+});
+
+test("does not attach a character ID from alias text without a matching source-mentioned span", () => {
+  const text = "Mara entered. She spoke.";
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [argument(text, "Mara", "mara-name", "agent", "PROPN", "Fem")]),
+    event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
+  ], [{
+    id:"mara",
+    aliases:["Mara"],
+    mentions:[sourceEvidence(text,"She","she-mention-only")],
+  }]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.antecedents[0].characterIdentityStatus, "unlinked");
+  assert.deepEqual(candidate.antecedents[0].characterIds, []);
 });
 
 test("does not use adjunct roles as identity antecedents", () => {
