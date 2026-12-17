@@ -243,7 +243,7 @@ test("passes caller-supplied adjacent context and rebases semantic relation offs
 test("rebases reviewed temporal clause spans from adjacent context to target offsets",async()=>{
  const clauseAnalysis={
   status:"partial",
-  source:{startUtf16:6,endUtf16:27,textLengthUtf16:21},
+  source:{startUtf16:6,endUtf16:33,textLengthUtf16:27},
   candidates:[{clauseEvidence:{
    relation:"temporal",
    construction:"subordinate-temporal",
@@ -269,7 +269,7 @@ test("rebases reviewed temporal clause spans from adjacent context to target off
  });
  const grammatical=result.evidence.find(item=>item.layer==="grammatical-relations");
  assert.equal(grammatical?.status,"candidate");
- assert.deepEqual(grammatical?.payload.source,{startUtf16:0,endUtf16:27,textLengthUtf16:21});
+ assert.deepEqual(grammatical?.payload.source,{startUtf16:0,endUtf16:27,textLengthUtf16:27});
  assert.deepEqual(grammatical?.payload.candidates[0].clauseEvidence.clauses.map(item=>[
   item.startUtf16,item.endUtf16
  ]),[[0,11],[12,27]]);

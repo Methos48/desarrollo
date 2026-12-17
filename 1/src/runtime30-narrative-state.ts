@@ -602,7 +602,19 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   }
   // A temporal cycle has no valid linear chronology. Never replace it
   // with an arbitrary input/timeIndex sort that would look authoritative.
-  const chronologicalEventIds = orderedIds.length === input.events.length
+  const completeUniqueTimeIndices = input.events.every(item=>item.timeIndex!==undefined) &&
+    new Set(input.events.map(item=>item.timeIndex)).size===input.events.length;
+  const explicitTemporalAdjacency = buildNarrativeTemporalAdjacency(input.relations);
+  // A topological linear extension is not a factual chronology when independent
+  // events remain incomparable. Publish a sequence only with a complete index
+  // or when every adjacent pair is explicitly ordered by a supported path.
+  const relationOrderIsComplete = orderedIds.length===input.events.length &&
+    orderedIds.slice(1).every((id,index)=>
+      hasDirectedPath(orderedIds[index]!,id,explicitTemporalAdjacency)
+    );
+  const chronologyAccredited = input.events.length<=1 ||
+    completeUniqueTimeIndices || relationOrderIsComplete;
+  const chronologicalEventIds = orderedIds.length === input.events.length && chronologyAccredited
     ? orderedIds
     : [];
   const evidenceCount = input.characters.reduce((n, item) => n + item.mentions.length, 0) +
