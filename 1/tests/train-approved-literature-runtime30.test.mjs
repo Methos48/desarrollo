@@ -2639,7 +2639,7 @@ test("bootstrap statistical selection refuses a fold profile that contains its h
   }));
   assert.throws(()=>selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
     languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0]],
-    sourceFamilyKeys:sourceIds.map(()=>"gutenberg"),sourceMetadata,
+    sourceFamilyKeys:["gutenberg","commons","gutenberg"],sourceMetadata,
     buildBaselineProfile:()=>({languages:[{languageBase:"es",sources:sourceIds}]}),
     buildCandidateProfile:trainingIds=>({languages:[{languageBase:"es",sources:[...trainingIds]}]}),
     evaluateHoldout:()=>[]
