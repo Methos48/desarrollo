@@ -11,6 +11,7 @@ import {assertApprovedTestValidationSource,EXTERNAL_CORPUS_POLICY_ID} from "./ex
 import {resolveRuntime30ContentDispositionFilename} from "./runtime30-content-disposition-filename.mjs";
 import {acquireRuntime30MaCoCuParallelCorpus,verifyRuntime30MaCoCuRightsProof,RUNTIME30_MACOCU_PARSER_POLICY_ID,resolveRuntime30MaCoCuQuarantineLimit} from "./runtime30-macocu-ingest.mjs";
 import {auditRuntime30AuthorizedRegistry,RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "./audit-runtime30-authorized-registry.mjs";
+import {RUNTIME30_THAI_OLDBOOKS_SOURCE,RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE,RUNTIME30_THAI_OLDBOOK_TITLES} from "./runtime30-thai-oldbooks-manifest.mjs";
 
 const execFile=promisify(execCb);
 export const RUNTIME30_OCR_COMMAND_TIMEOUT_MS=900_000;
@@ -33,6 +34,9 @@ const DRACOR_LICENSE_RAW_URL="https://raw.githubusercontent.com/dracor-org/rodra
 const DRACOR_MIN_CODE_POINTS=4000;
 const RABI_CHAYA_DEFAULT_SIGNAL=Object.freeze({});
 const rabiChayaRowsCache=new WeakMap();
+const THAI_OLDBOOK_DEFAULT_SIGNAL=Object.freeze({});
+const thaiOldBooksRowsCache=new WeakMap();
+const verifiedThaiOldBooksRowMaps=new WeakSet();
 
 /** FIFO serialization for requests to public corpus hosts. */
 export function createRuntime30SerialQueue(){
@@ -522,7 +526,7 @@ const SORANOHA_RIGHTS_COMMIT="a14db35a69b81c3cefa088ecc4967be056f6dfd2";
 
 const MIN=4000,MIN_SOURCE_SAMPLE=16,DEFAULT_MAX=120000,RUNTIME_CHUNK=12000;
 const LANGS=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
-const HOSTS=new Set(["raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","ci.nii.ac.jp","pares.cultura.gob.es","boe.es","www.boe.es","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co","gongu.copyright.or.kr","library.ltikorea.or.kr","www.copyright.or.kr"]);
+const HOSTS=new Set(["creativecommons.org","raw.githubusercontent.com","api.github.com","www.gutenberg.org","gutenberg.org","gutenberg.pglaf.org","www.amu.ac.in","www.wikidata.org","ci.nii.ac.jp","pares.cultura.gob.es","boe.es","www.boe.es","www.rekhta.org","mirror.cs.odu.edu","mirror.csclub.uwaterloo.ca","mirrors.xmission.com","upload.wikimedia.org","commons.wikimedia.org","id.wikisource.org","hi.wikisource.org","vi.wikisource.org","ipindia.gov.in","www.wipo.int","commonvoice.mozilla.org","www.planalto.gov.br","www2.camara.leg.br","peraturan.bpk.go.id","www.ipthailand.go.th","www.clarin.si","clarin.si","huggingface.co","us.aws.cdn.hf.co","cdn-lfs.huggingface.co","cas-bridge.xethub.hf.co","transfer.xethub.hf.co","gongu.copyright.or.kr","library.ltikorea.or.kr","www.copyright.or.kr"]);
 // This owner-approved biographical record is allowed by exact URL only; do not open its host broadly.
 const EXACT_APPROVED_HTTPS_URLS=new Set([
  "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl",
@@ -2077,6 +2081,188 @@ export function createRuntime30ParquetArrayBuffer(bytes) {
  return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
 
+/**
+ * Validate the exact title/author/text schema of the 75-row Thai Old Books
+ * Parquet. Duplicate, missing, unlisted or underlength works are rejected.
+ */
+export function validateRuntime30ThaiOldBooksRows(rows){
+ if(!Array.isArray(rows)||rows.length!==RUNTIME30_THAI_OLDBOOKS_SOURCE.rowCount){
+  fail("Thai Old Books Parquet must contain exactly 75 pinned title-level rows.","SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ const allowed=new Set(RUNTIME30_THAI_OLDBOOK_TITLES);
+ const byTitle=new Map();
+ for(const row of rows){
+  if(!row||typeof row!=="object"||typeof row.book!=="string"||
+     typeof row.author!=="string"||typeof row.text!=="string"){
+   fail("Thai Old Books row is missing its book, author or text field.","SOURCE_PARQUET_SCHEMA_INVALID");
+  }
+  const title=row.book.normalize("NFC").trim();
+  const author=row.author.normalize("NFC").trim();
+  const text=row.text.normalize("NFC").trim();
+  if(!title||!allowed.has(title)||byTitle.has(title)){
+   fail("Thai Old Books contains an unlisted, empty or duplicate book title.","SOURCE_METADATA_MISMATCH");
+  }
+  if(!author||Array.from(author).length>256){
+   fail("Thai Old Books row has no usable author field.","SOURCE_METADATA_MISSING");
+  }
+  if(!text||codePointLength(text)<4000||!/[\u0E00-\u0E7F]/u.test(text)){
+   fail("Thai Old Books row is empty, too short or lacks Thai-script text.","SOURCE_TEXT_TOO_SHORT");
+  }
+  byTitle.set(title,Object.freeze({book:title,author,text}));
+ }
+ if(byTitle.size!==allowed.size||RUNTIME30_THAI_OLDBOOK_TITLES.some(title=>!byTitle.has(title))){
+  fail("Thai Old Books Parquet title set does not match the exact 75-work manifest.","SOURCE_METADATA_MISMATCH");
+ }
+ verifiedThaiOldBooksRowMaps.add(byTitle);
+ return byTitle;
+}
+
+/** Verify the pinned CC0 card and Thai statutory term before any work is used. */
+export function verifyRuntime30ThaiOldBooksRightsProof(source,proof){
+ assertApprovedTestValidationSource(source);
+ if(!proof||proof.readmeUrl!==RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl||
+    proof.licenseUrl!==RUNTIME30_THAI_OLDBOOKS_SOURCE.licenseUrl||
+    proof.rightsUrl!==RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsUrl){
+  fail("Thai Old Books rights proof URLs do not match the exact source manifest.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const readme=String(proof.readmeText??"");
+ const license=htmlText(String(proof.licenseText??""));
+ const law=htmlText(String(proof.lawText??"")).replace(/\s+/gu," ");
+ if(!/Thai Old Books dataset/iu.test(readme)||
+    !/Vajirayana library/iu.test(readme)||
+    !/All books:\s*75 books\./iu.test(readme)||
+    !/License:\s*CC-?0/iu.test(readme)||
+    !/all books are copyright expired in Thai law/iu.test(readme)||
+    !/CC0 1\.0 Universal/iu.test(license)||
+    !/19\. Subject to Sections 21 and 22/iu.test(law)||
+    !/lifetime of the author and for 50 years after his death/iu.test(law)||
+    !/20\. Copyright under this Act in a work which is created by a pseudonymous or anonymous author/iu.test(law)||
+    !/50 years as from authorship/iu.test(law)||
+    !/50 years as from first publication/iu.test(law)){
+  fail("Thai Old Books CC0/curator declaration or Thai Copyright Act Sections 19/20 could not be verified.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ for(const [key,value] of Object.entries({
+  readmeSha256:proof.readmeSha256,licenseSha256:proof.licenseSha256,rightsSha256:proof.rightsSha256
+ })){
+  if(typeof value!=="string"||! /^[a-f0-9]{64}$/u.test(value)){
+   fail("Thai Old Books rights evidence is missing a SHA-256 digest: "+key,"SOURCE_PROVENANCE_INVALID");
+  }
+ }
+ return Object.freeze({
+  readmeSha256:proof.readmeSha256,licenseSha256:proof.licenseSha256,rightsSha256:proof.rightsSha256,
+  collectionLicense:"CC0-1.0",workLicense:"Public domain in Thailand",
+  rightsJurisdiction:"Thailand",rightsBasis:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsBasis
+ });
+}
+
+async function fetchRuntime30ThaiOldBooksRightsProof(deps={}){
+ const [readme,license,law]=await Promise.all([
+  getText(RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl,"Thai Old Books pinned dataset card",512*1024,deps),
+  getText(RUNTIME30_THAI_OLDBOOKS_SOURCE.licenseUrl,"Creative Commons CC0 1.0 legal deed",2*1024*1024,deps),
+  getText(RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsUrl,"WIPO Thai Copyright Act Sections 19 and 20",2*1024*1024,deps)
+ ]);
+ const proof=Object.freeze({
+  readmeText:readme.text,licenseText:license.text,lawText:law.text,
+  readmeUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl,
+  licenseUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.licenseUrl,
+  rightsUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsUrl,
+  readmeSha256:hash(readme.bytes),licenseSha256:hash(license.bytes),rightsSha256:hash(law.bytes)
+ });
+ const marker=Object.freeze({
+  sourceId:"thai-oldbooks-001",sourceType:"cc0-thai-oldbooks-work",
+  languageBase:"th",languageName:"Thai",iso6393:"tha",locale:"th",
+  title:RUNTIME30_THAI_OLDBOOK_TITLES[0],author:RUNTIME30_THAI_OLDBOOKS_SOURCE.authorMarker,
+  sourceRepo:RUNTIME30_THAI_OLDBOOKS_SOURCE.repository,sourceCommit:RUNTIME30_THAI_OLDBOOKS_SOURCE.commit,
+  path:RUNTIME30_THAI_OLDBOOKS_SOURCE.path,sourceUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.sourceUrl,
+  sourceCardUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.cardUrl,sourceProofUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl,
+  licenseProofUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl,rightsProofUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsUrl,
+  licenseUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.licenseUrl,blobSha256:RUNTIME30_THAI_OLDBOOKS_SOURCE.sha256,
+  expectedParquetSha256:RUNTIME30_THAI_OLDBOOKS_SOURCE.sha256,expectedParquetBytes:RUNTIME30_THAI_OLDBOOKS_SOURCE.bytes,
+  expectedXetHash:RUNTIME30_THAI_OLDBOOKS_SOURCE.xetHash,expectedRowCount:75,
+  authorSourceField:"author",titleSourceField:"book",textSourceField:"text",
+  workLicense:RUNTIME30_THAI_OLDBOOKS_SOURCE.workLicense,collectionLicense:"CC0-1.0",cc0Verified:true,
+  publicDomainVerified:true,rightsJurisdiction:"Thailand",
+  publicDomainProofBasis:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsBasis,sourceScope:RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE
+ });
+ verifyRuntime30ThaiOldBooksRightsProof(marker,proof);
+ return proof;
+}
+
+/** Select one exact, complete work by the verified title row, never an excerpt. */
+export function buildRuntime30ThaiOldBooksWorkText(source,rows){
+ assertApprovedTestValidationSource(source);
+ const byTitle=rows instanceof Map&&verifiedThaiOldBooksRowMaps.has(rows)
+  ?rows:rows instanceof Map?fail("Thai Old Books work map was not created by the pinned Parquet validator.","SOURCE_PARQUET_SCHEMA_INVALID")
+  :validateRuntime30ThaiOldBooksRows(rows);
+ const row=byTitle.get(source.title);
+ if(!row||row.book!==source.title||!row.author||!row.text){
+  fail("Thai Old Books Parquet has no exact title/author/text row for the allowlisted work.","SOURCE_METADATA_MISMATCH");
+ }
+ return Object.freeze({
+  title:row.book,author:row.author,text:row.text,
+  sampledCodePoints:codePointLength(row.text)
+ });
+}
+
+/** Acquire the Parquet once; each allowlisted source ID receives only its work row. */
+export async function acquireRuntime30ThaiOldBooksWork(source,proof,deps={}){
+ assertApprovedTestValidationSource(source);
+ const rights=verifyRuntime30ThaiOldBooksRightsProof(source,proof);
+ const fetchImpl=deps.fetchImpl??fetch;
+ let bySignal=thaiOldBooksRowsCache.get(fetchImpl);
+ if(!bySignal){bySignal=new Map();thaiOldBooksRowsCache.set(fetchImpl,bySignal);}
+ const signalKey=deps.signal??THAI_OLDBOOK_DEFAULT_SIGNAL;
+ let promise=bySignal.get(signalKey);
+ if(!promise){
+  promise=(async()=>{
+   const bytes=await getBytes(source.sourceUrl,source.sourceId+" pinned Thai Old Books Parquet",source.expectedParquetBytes+1024*1024,deps);
+   if(bytes.length!==source.expectedParquetBytes){
+    fail("Thai Old Books Parquet byte length differs from its pinned pointer.","SOURCE_BYTE_LENGTH_MISMATCH");
+   }
+   const rawSha256=hash(bytes);
+   if(rawSha256!==source.expectedParquetSha256){
+    fail("Thai Old Books Parquet bytes do not match the pinned SHA-256.","SOURCE_HASH_MISMATCH");
+   }
+   let rows;
+   const columns=[source.titleSourceField,source.authorSourceField,source.textSourceField];
+   if(typeof deps.parquetReadObjectsImpl==="function"){
+    rows=await deps.parquetReadObjectsImpl(bytes,columns);
+   }else{
+    const [{parquetReadObjects},{compressors}]=await Promise.all([
+     import("hyparquet"),import("hyparquet-compressors")
+    ]);
+    rows=await parquetReadObjects({file:createRuntime30ParquetArrayBuffer(bytes),columns,compressors});
+   }
+   const byTitle=validateRuntime30ThaiOldBooksRows(rows);
+   return Object.freeze({bytes,rawSha256,byTitle});
+  })();
+  bySignal.set(signalKey,promise);
+  void promise.catch(()=>{if(bySignal.get(signalKey)===promise)bySignal.delete(signalKey);});
+ }
+ const parquet=await promise;
+ const selected=buildRuntime30ThaiOldBooksWorkText(source,parquet.byTitle);
+ const textSha256=hash(new TextEncoder().encode(selected.text));
+ return {
+  text:selected.text,author:selected.author,title:selected.title,
+  rawSha256:parquet.rawSha256,textSha256,rawBytes:parquet.bytes.length,
+  license:source.workLicense,sourceUrl:source.sourceUrl,
+  proofUrl:source.rightsProofUrl,sourceProofUrl:source.sourceProofUrl,
+  licenseProofUrl:source.licenseProofUrl,sourceCommit:source.sourceCommit,sourcePath:source.path,
+  sourceBlobSha256:parquet.rawSha256,
+  sourceVersion:resolveRuntime30SourceVersion(source,parquet.rawSha256),
+  acquiredAtUtc:new Date().toISOString(),
+  rights:Object.freeze({
+   author:selected.author,jurisdiction:source.rightsJurisdiction,
+   workLicense:source.workLicense,collectionLicense:source.collectionLicense,
+   rightsBasis:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsBasis,
+   datasetCardSha256:rights.readmeSha256,cc0LegalDeedSha256:rights.licenseSha256,
+   copyrightLawSha256:rights.rightsSha256
+  }),
+  sourceXetHash:source.expectedXetHash,sourceRowCount:source.expectedRowCount,
+  sampledCodePoints:selected.sampledCodePoints,ocr:null
+ };
+}
+
 export async function acquireRuntime30RabiChayaWork(source,proof,deps={}){
  assertApprovedTestValidationSource(source);
  const rights=verifyRuntime30RabiChayaRightsProof(proof,source);
@@ -3626,6 +3812,7 @@ async function acquireKoreanExpiredWork(source,deps){
 async function acquire(source,proof,deps){
  if(source.sourceType==="korean-expired-work-plaintext")return acquireKoreanExpiredWork(source,deps);
  if(source.sourceType==="cc0-bengali-rabichaya-work")return acquireRuntime30RabiChayaWork(source,proof.rabiChaya,deps);
+ if(source.sourceType==="cc0-thai-oldbooks-work")return acquireRuntime30ThaiOldBooksWork(source,proof.thaiOldBooks,deps);
  if(source.sourceType==="soranoha-public-domain-plaintext")return acquireRuntime30SoranohaWork(source,proof,deps);
  if(source.sourceType==="cc0-repository-file")return acquireCc0(source,proof,deps);
  if(source.sourceType==="common-voice-sentence-collector")return acquireCommonVoiceSentenceCollector(source,proof.commonVoice,deps);
@@ -3876,9 +4063,11 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
  const commonVoice=hasCommonVoice?(deps.commonVoiceProof??(deps.acquireImpl?null:await commonVoiceProof(deps))):null;
  const hasSoranoha=registry.sources.some(source=>source.sourceType==="soranoha-public-domain-plaintext");
   const hasRabiChaya=registry.sources.some(source=>source.sourceType==="cc0-bengali-rabichaya-work");
+ const hasThaiOldBooks=registry.sources.some(source=>source.sourceType==="cc0-thai-oldbooks-work");
  const soranoha=hasSoranoha?(deps.soranohaProof??(deps.acquireImpl?null:await soranohaProof(deps))):null;
   const rabiChaya=hasRabiChaya?(deps.rabiChayaProof??(deps.acquireImpl?null:await fetchRuntime30RabiChayaRightsProof(deps))):null;
-   const proof={...baseProof,commonVoice,soranoha,rabiChaya};
+   const thaiOldBooks=hasThaiOldBooks?(deps.thaiOldBooksProof??(deps.acquireImpl?null:await fetchRuntime30ThaiOldBooksRightsProof(deps))):null;
+   const proof={...baseProof,commonVoice,soranoha,rabiChaya,thaiOldBooks};
  const maxConcurrentSources=options.maxConcurrentSources??RUNTIME30_MAX_CONCURRENT_SOURCES;
  const sources=[];
  let totalBytes=0,totalSampledCodePoints=0,totalSegments=0;
@@ -3947,7 +4136,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,title:acquired.title??source.title,author:acquired.author??source.author,sourceRepo:source.sourceRepo??null,sourceCardUrl:source.sourceCardUrl??null,licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,rightsProofUrl:source.rightsProofUrl??null,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);
@@ -3956,7 +4145,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    }
    const codePoints=checks.reduce((sum,check)=>sum+check.codePointsSubmitted,0);
    const sampleSha256=hash(new TextEncoder().encode(sample));
-   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:source.title,author:source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:source.blobSha256??null,samplingStrategy,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,...(acquired.additionalRightsEvidence?{additionalRightsEvidence:acquired.additionalRightsEvidence}:{}),rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
+   sources[sourceIndex]={languageBase:source.languageBase,languageName:source.languageName,sourceId:source.sourceId,title:acquired.title??source.title,author:acquired.author??source.author,locale:source.locale??source.expectedLanguage??source.languageBase,sourceType:source.sourceType,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceRepo:source.sourceRepo??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,samplingStrategy,acquiredAtUtc,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,rightsProofUrl:acquired.proofUrl,licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,termsProofUrl:source.termsProofUrl??null,license:acquired.license,jurisdiction:source.rightsJurisdiction,...(acquired.additionalRightsEvidence?{additionalRightsEvidence:acquired.additionalRightsEvidence}:{}),rawSourceSha256:acquired.rawSha256,normalizedTextSha256:acquired.textSha256,sampleSha256,rawSourceBytes:acquired.rawBytes,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,sampledCodePoints:samplePoints,ocr:acquired.ocr??null};
    const row={languageBase:source.languageBase,sourceId:source.sourceId,segmentsTested:checks.length,codePointsTested:codePoints,statuses:checks.reduce((counts,check)=>(counts[check.status]=(counts[check.status]??0)+1,counts),{}),allReconstructedExactly:checks.every(check=>check.reconstructionExact),layersByChunk:checks.map((check,index)=>({sourceId:source.sourceId,chunkIndex:index,...(check.layerEvidence??summarizeRuntime30LayerEvidence(null))}))};
    const rows=runtimeByLanguage.get(source.languageBase)??[];
    rows.push(row);runtimeByLanguage.set(source.languageBase,rows);

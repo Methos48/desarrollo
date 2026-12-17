@@ -287,7 +287,7 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
  const baseline=priorIds.size>0||priorContent.size>0;
- const workTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
+ const workTypes=new Set(["cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
  const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
  for(const source of sources){
@@ -344,6 +344,7 @@ export function resolveRuntime30TrainingSourceFamilyKey(source){
  if(RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE.has(source.sourceType))return "wikimedia-commons";
  if(source.sourceType==="soranoha-public-domain-plaintext")return "soranoha-chain";
  if(source.sourceType==="cc0-bengali-rabichaya-work")return "rabi-chaya";
+ if(source.sourceType==="cc0-thai-oldbooks-work")return "pythainlp-thai-oldbooks-vajirayana";
  return source.sourceType+":"+String(source.sourceRepo??"unknown");
 }
 /**
@@ -1020,8 +1021,11 @@ function sourceMetadata(source,acquired){
   languageName:source.languageName,
   locale:source.locale??source.expectedLanguage??source.languageBase,
   sourceId:source.sourceId,
-  title:source.title,
-  author:source.author,
+  title:acquired.title??source.title,
+  author:acquired.author??source.author,
+  sourceRepo:source.sourceRepo??null,
+  sourceCardUrl:source.sourceCardUrl??null,
+  licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,
   sourceVariety:source.sourceVariety??null,
   repositoryBookTitle:source.repositoryBookTitle??null,
   segmentTitle:source.segmentTitle??null,
@@ -2303,7 +2307,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   const acceptedBootstrapLanguages=[];
   const rolledBackBootstrapLanguages=[];
   const sourceMetadataByVersion=new Map();
-  for(const source of ownerRegistry.sources){
+  for(const source of sourceRows){
    sourceMetadataByVersion.set(source.sourceId,source);
   }
   for(const languageBase of EXPECTED_LANGUAGES){
@@ -2410,7 +2414,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
    };
    const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
     languageBase,sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
-    minimumSourceFamilies:2,minimumSingleFamilyWorks:5,
+    minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:3,minimumSingleFamilyWorks:5,
     minimumSingleFamilyAuthors:5,minimumSingleFamilyTrainingSources:4,
     buildBaselineProfile:(trainingSourceIds,heldOutSourceId)=>
      buildFoldProfile(bootstrapProfile,trainingSourceIds,heldOutSourceId,true),

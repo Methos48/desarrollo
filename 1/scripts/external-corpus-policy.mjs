@@ -1,6 +1,7 @@
+import {RUNTIME30_THAI_OLDBOOKS_SOURCE,RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE,RUNTIME30_THAI_OLDBOOK_WORKS} from "./runtime30-thai-oldbooks-manifest.mjs";
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 272-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 347-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -982,6 +983,32 @@ export function assertApprovedTestValidationSource(source) {
         source.originalWorkRightsUrl !== "https://creativecommons.org/share-your-work/public-domain/" ||
         source.sourceScope !== "one complete Romanian stage play; pinned TEI body only; repository and transcription CC0; original printed work independently marked public domain; author and term verified under Romanian law") {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Romanian DraCor source does not match its exact TEI/license blobs, author, publication, original-work term and CC0 provenance.");
+    }
+    return true;
+  }
+  if (source.sourceType === "cc0-thai-oldbooks-work") {
+    const approved = RUNTIME30_THAI_OLDBOOK_WORKS.find(work => work.sourceId === id);
+    const dataset = RUNTIME30_THAI_OLDBOOKS_SOURCE;
+    if (!approved || source.sourceType !== approved.sourceType ||
+        source.languageBase !== dataset.languageBase || source.languageName !== dataset.languageName ||
+        source.iso6393 !== dataset.iso6393 || source.locale !== dataset.locale ||
+        source.title !== approved.title || source.author !== dataset.authorMarker ||
+        source.sourceRepo !== dataset.repository || source.sourceCommit !== dataset.commit ||
+        source.path !== dataset.path || source.sourceUrl !== dataset.sourceUrl ||
+        source.sourceCardUrl !== dataset.cardUrl || source.sourceProofUrl !== dataset.readmeUrl ||
+        source.licenseProofUrl !== dataset.readmeUrl || source.rightsProofUrl !== dataset.rightsUrl ||
+        source.licenseUrl !== dataset.licenseUrl ||
+        source.blobSha256 !== dataset.sha256 || source.expectedParquetSha256 !== dataset.sha256 ||
+        source.expectedParquetBytes !== dataset.bytes || source.expectedXetHash !== dataset.xetHash ||
+        source.expectedRowCount !== dataset.rowCount ||
+        source.authorSourceField !== "author" || source.titleSourceField !== "book" ||
+        source.textSourceField !== "text" ||
+        source.workLicense !== dataset.workLicense || source.collectionLicense !== dataset.collectionLicense ||
+        source.cc0Verified !== true || source.publicDomainVerified !== true ||
+        source.rightsJurisdiction !== dataset.rightsJurisdiction ||
+        source.publicDomainProofBasis !== dataset.rightsBasis ||
+        source.sourceScope !== RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE) {
+      rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Thai Old Books entry differs from its exact pinned title, Parquet bytes, CC0 card or Thai rights proof.");
     }
     return true;
   }

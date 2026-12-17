@@ -388,6 +388,7 @@ export function selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout(
   evaluateHoldout,
   tolerance = 1e-10,
   minimumSourceFamilies = 2,
+  minimumCrossFamilyTrainingSources = 1,
   minimumSingleFamilyWorks = 5,
   minimumSingleFamilyAuthors = 5,
   minimumSingleFamilyTrainingSources = 4,
@@ -417,6 +418,7 @@ export function selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout(
     sourceFamilyKeys,
     sourceMetadata,
     minimumSourceFamilies,
+    minimumCrossFamilyTrainingSources,
     minimumSingleFamilyWorks,
     minimumSingleFamilyAuthors,
     minimumSingleFamilyTrainingSources,
@@ -527,6 +529,7 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
   sourceFamilyKeys,
   sourceMetadata,
   minimumSourceFamilies = 2,
+  minimumCrossFamilyTrainingSources = 1,
   minimumSingleFamilyWorks = 5,
   minimumSingleFamilyAuthors = 5,
   minimumSingleFamilyTrainingSources = 4,
@@ -540,6 +543,8 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
       !Array.isArray(sourceFamilyKeys) || sourceFamilyKeys.length !== sourceIds.length ||
       sourceFamilyKeys.some(key => typeof key !== "string" || key.trim().length === 0) ||
       !Number.isSafeInteger(minimumSourceFamilies) || minimumSourceFamilies < 2 ||
+      !Number.isSafeInteger(minimumCrossFamilyTrainingSources) || minimumCrossFamilyTrainingSources < 1 ||
+      minimumCrossFamilyTrainingSources > 100 ||
       !Number.isSafeInteger(minimumSingleFamilyWorks) || minimumSingleFamilyWorks < 5 ||
       !Number.isSafeInteger(minimumSingleFamilyAuthors) || minimumSingleFamilyAuthors < 5 ||
       !Number.isSafeInteger(minimumSingleFamilyTrainingSources) ||
@@ -549,15 +554,21 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
   }
   const sourceFamilyCount = new Set(sourceFamilyKeys).size;
   if (sourceFamilyCount >= minimumSourceFamilies) {
+    const enoughIndependentWorks = sourceIds.length >= minimumCrossFamilyTrainingSources + 1;
     return Object.freeze({
-      accepted: true,
-      reason: "independent-source-family-diversity",
-      policy: "independent-source-families",
+      accepted: enoughIndependentWorks,
+      reason: enoughIndependentWorks
+        ? "independent-source-family-diversity"
+        : "insufficient-independent-family-training-source-count",
+      policy: enoughIndependentWorks
+        ? "independent-source-families"
+        : "rejected-insufficient-independent-family-training-works",
       sourceFamilyCount,
       minimumSourceFamilies,
-      minimumTrainingSources: 1,
+      minimumTrainingSources: minimumCrossFamilyTrainingSources,
       distinctAuthorCount: null,
       minimumDistinctAuthors: null,
+      sourceCount: sourceIds.length,
     });
   }
 
@@ -594,6 +605,7 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
 
   const wholeWorkTypes = new Set([
     "cc0-repository-file",
+    "cc0-thai-oldbooks-work",
     "project-gutenberg",
     "soranoha-public-domain-plaintext",
     "commons-public-domain-scan",
@@ -605,6 +617,7 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
     "commons-thai-public-domain-scan",
     "commons-ukrainian-public-domain-scan",
     "commons-farsi-public-domain-scan",
+    "cc0-thai-oldbooks-work",
   ]);
   const namedAuthors = new Set();
   const completePublicDomainWorks = works.every(source => {

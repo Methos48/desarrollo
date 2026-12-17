@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { auditRuntime30AuthorizedRegistry, RUNTIME30_BASE_LANGUAGES } from "../scripts/audit-runtime30-authorized-registry.mjs";
 import { assertApprovedTestValidationSource } from "../scripts/external-corpus-policy.mjs";
+import { RUNTIME30_THAI_OLDBOOK_TITLES } from "../scripts/runtime30-thai-oldbooks-manifest.mjs";
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 272 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 347 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 272);
+  assert.equal(report.sourceCount, 347);
   assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.hi, 6);
@@ -22,7 +23,20 @@ test("the closed owner allowlist has exactly 272 item-level authorized sources a
   assert.equal(report.perLanguage.ar, 6);
   assert.equal(report.perLanguage.vi, 5);
   assert.equal(report.perLanguage.ta, 6);
-  assert.equal(report.perLanguage.th, 5);
+  assert.equal(report.perLanguage.th, 80);
+  const thaiOldBooks = registry.sources.filter(source => source.sourceType === "cc0-thai-oldbooks-work");
+  assert.equal(thaiOldBooks.length, 75);
+  assert.deepEqual(thaiOldBooks.map(source => source.title).sort(), [...RUNTIME30_THAI_OLDBOOK_TITLES].sort());
+  assert.equal(thaiOldBooks.every(source =>
+    source.expectedParquetSha256 === "c9c236ab5eb0bb665528327b21bab0f8ed51092c2600bd0400fcf50ec7620314" &&
+    source.expectedParquetBytes === 34710407 &&
+    source.workLicense === "Public domain in Thailand" &&
+    source.collectionLicense === "CC0-1.0" &&
+    source.author === "verified-from-pinned-parquet-row"
+  ), true);
+  assert.equal(thaiOldBooks.every(source => assertApprovedTestValidationSource(source) === true), true);
+  const tamperedThaiOldBook = {...thaiOldBooks[0], expectedXetHash:"0".repeat(64)};
+  assert.throws(() => assertApprovedTestValidationSource(tamperedThaiOldBook), {code:"SOURCE_NOT_ALLOWLISTED"});
   assert.equal(report.perLanguage.fa, 6);
   assert.equal(report.perLanguage.bn, 43);
   assert.equal(report.perLanguage.nl, 9);
@@ -90,6 +104,7 @@ test("the closed owner allowlist has exactly 272 item-level authorized sources a
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39,
+    "cc0-thai-oldbooks-work": 75,
     "korean-expired-work-plaintext": 1
   });
   const korean=registry.sources.find(source=>source.sourceId==="kcc-ko-un-su-joeun-nal-1924");
@@ -298,7 +313,7 @@ test("the fifty-three authorized Project Gutenberg works remain individually pin
     "project-gutenberg-pl-jeden-miesiac-28014",
     "project-gutenberg-pl-moja-beatrice-27871",
     "project-gutenberg-pl-pobudka-27928",
-    "project-gutenberg-pl-threny-27208",
+    "project-gutenberg-pl-threny-34708",
     "project-gutenberg-pl-wieslaw-27835"
   ];
   assert.deepEqual(registry.sources.filter(source => source.sourceType === "project-gutenberg").map(source => source.sourceId).sort(), expected.sort());
@@ -364,7 +379,7 @@ test("the seven new Russian and Polish Project Gutenberg works are individually 
   ["project-gutenberg-pl-jeden-miesiac-28014","pl","Polish","Jeden miesiąc życia: utwory prozą","Ludwik Bruner",1913,28014,"1984-01-01","2009-02-07","2021-01-04"],
   ["project-gutenberg-pl-moja-beatrice-27871","pl","Polish","Moja Beatrice","Zygmunt Krasiński",1859,27871,"1930-01-01","2009-01-22","2021-01-04"],
   ["project-gutenberg-pl-pobudka-27928","pl","Polish","Pobudka: zbiorek poezji","Adam Asnyk",1897,27928,"1968-01-01","2009-01-29","2021-01-25"],
-  ["project-gutenberg-pl-threny-27208","pl","Polish","Threny","Jan Kochanowski",1584,27208,"1655-01-01","2008-11-09","2021-01-04"],
+  ["project-gutenberg-pl-threny-34708","pl","Polish","Threny","Jan Kochanowski",1584,34708,"1655-01-01","2008-11-09","2021-01-04"],
   ["project-gutenberg-pl-wieslaw-27835","pl","Polish","Wiesław","Kazimierz Brodziński",1835,27835,"1906-01-01","2009-01-19","2021-01-04"]
  ];
  const byId=new Map(registry.sources.map(source=>[source.sourceId,source]));
@@ -467,7 +482,7 @@ test("rejects any extra source ID even when its metadata otherwise resembles a p
   copy.sources.push({...source, sourceId:"unauthorized-extra-source"});
   const report = auditRuntime30AuthorizedRegistry(copy);
   assert.equal(report.valid, false);
-  assert.ok(report.errors.some(error => error.includes("272-item owner authorization snapshot")));
+  assert.ok(report.errors.some(error => error.includes("347-item owner authorization snapshot")));
 });
 
 test("rejects sources without individual license evidence", async () => {

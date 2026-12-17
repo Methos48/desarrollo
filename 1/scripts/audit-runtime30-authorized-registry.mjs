@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { assertApprovedTestValidationSource, EXTERNAL_CORPUS_POLICY_ID, RUNTIME30_KCC_KOREAN_EXPIRED_WORK } from "./external-corpus-policy.mjs";
 import { RUNTIME30_MACOCU_PARSER_POLICY_ID, resolveRuntime30MaCoCuQuarantineLimit } from "./runtime30-macocu-ingest.mjs";
+import { RUNTIME30_THAI_OLDBOOKS_SOURCE } from "./runtime30-thai-oldbooks-manifest.mjs";
 
 export const RUNTIME30_BASE_LANGUAGES = Object.freeze([
   "en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur",
@@ -32,18 +33,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-17-272" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-17-347" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 272 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-17-272" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 347 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-17-347" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "2a69f30d40bd35ed02b48d836e9931f543a46193" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 272 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 347 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 272 ||
-      AUTHORIZED_SOURCE_IDS.size !== 272 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 347 ||
+      AUTHORIZED_SOURCE_IDS.size !== 347 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -89,6 +90,22 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       }
       if (!SHA1.test(source.blobSha ?? "")) errors.push(label + " has an invalid Git blob SHA-1.");
       if (!Number.isSafeInteger(source.blobSize) || source.blobSize <= 0) errors.push(label + " has an invalid source blob size.");
+    } else if (source?.sourceType === "cc0-thai-oldbooks-work") {
+      if (source.workLicense !== RUNTIME30_THAI_OLDBOOKS_SOURCE.workLicense ||
+          source.collectionLicense !== RUNTIME30_THAI_OLDBOOKS_SOURCE.collectionLicense ||
+          source.publicDomainVerified !== true || source.cc0Verified !== true ||
+          source.rightsJurisdiction !== "Thailand" ||
+          source.expectedParquetSha256 !== RUNTIME30_THAI_OLDBOOKS_SOURCE.sha256 ||
+          source.expectedParquetBytes !== RUNTIME30_THAI_OLDBOOKS_SOURCE.bytes ||
+          source.expectedRowCount !== RUNTIME30_THAI_OLDBOOKS_SOURCE.rowCount ||
+          source.authorSourceField !== "author" || source.titleSourceField !== "book" ||
+          source.textSourceField !== "text") {
+        errors.push(label + " Thai Old Books row lacks pinned CC0/Thailand rights and Parquet identity.");
+      }
+      if (source.expectedParquetSha256 !== RUNTIME30_THAI_OLDBOOKS_SOURCE.sha256 ||
+          source.expectedXetHash !== RUNTIME30_THAI_OLDBOOKS_SOURCE.xetHash) {
+        errors.push(label + " Thai Old Books source does not match the immutable 75-row Parquet content hash.");
+      }
     } else if (source?.sourceType === "cc0-repository-file") {
       // CC0 applies to the collection/packaging, not automatically to the text.
       if (source.publicDomainVerified !== true || !/^Public domain in /u.test(source.workLicense ?? "") ||
@@ -487,7 +504,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 272-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 347-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

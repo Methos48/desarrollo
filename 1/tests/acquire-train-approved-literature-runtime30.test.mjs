@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,resolveRuntime30AcquiredWorkLicense,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30TamilScanPins,verifyRuntime30TamilDjvuHeader,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30FarsiRightsEvidence,verifyRuntime30FarsiPdfPins,verifyRuntime30FarsiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext,assertRuntime30SourceUrlAllowlisted,decodeRuntime30ApprovedSourceText} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,resolveRuntime30AcquiredWorkLicense,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30TamilScanPins,verifyRuntime30TamilDjvuHeader,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30FarsiRightsEvidence,verifyRuntime30FarsiPdfPins,verifyRuntime30FarsiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext,validateRuntime30ThaiOldBooksRows,verifyRuntime30ThaiOldBooksRightsProof,buildRuntime30ThaiOldBooksWorkText,assertRuntime30SourceUrlAllowlisted,decodeRuntime30ApprovedSourceText} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {resolveRuntime30ContentDispositionFilename} from "../scripts/runtime30-content-disposition-filename.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
 import {verifyRuntime30GutenbergTextHeader} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {RUNTIME30_THAI_OLDBOOKS_SOURCE,RUNTIME30_THAI_OLDBOOK_TITLES} from "../scripts/runtime30-thai-oldbooks-manifest.mjs";
 
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 const runtime30OcrAbortErrorForTest=()=>Object.assign(new Error("test page cancelled"),{code:"SOURCE_ACQUISITION_ABORTED"});
@@ -3977,7 +3978,7 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
    catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
   }
  }
- assert.equal(registry.sources.length,272);
+ assert.equal(registry.sources.length,347);
  assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });
@@ -4477,3 +4478,70 @@ test("Bughyat al-multamis verifies separate medieval authorship, Spanish editor 
  assert.throws(()=>verifyRuntime30ArabicRightsEvidence(source,rights,author,spainLaw,{currentYear:2026,editionText:edition,
   additionalAuthorTexts:[codera,"Ribera, Julián (1858–1935)"],spainTransitionalLawText:transitional}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
+
+function createThaiOldBooksRowsFixture(){
+ return RUNTIME30_THAI_OLDBOOK_TITLES.map((book,index)=>({
+  id:"thai-oldbooks-row-"+String(index+1).padStart(3,"0"),
+  book,
+  author:"ผู้แต่ง "+String(index+1),
+  text:("ภาษาไทยสำหรับการเรียนรู้และการทำความเข้าใจบริบททางภาษา ").repeat(150)
+ }));
+}
+
+test("Thai Old Books Parquet rows require the exact 75-work title manifest, native text and author",()=>{
+ const rows=createThaiOldBooksRowsFixture();
+ const byTitle=validateRuntime30ThaiOldBooksRows(rows);
+ assert.equal(byTitle.size,75);
+ for(const title of RUNTIME30_THAI_OLDBOOK_TITLES)assert.ok(byTitle.has(title),title);
+ const source=registry.sources.find(item=>item.sourceId==="thai-oldbooks-017");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const selected=buildRuntime30ThaiOldBooksWorkText(source,byTitle);
+ assert.equal(selected.title,source.title);
+ assert.equal(selected.author,rows.find(row=>row.book===source.title).author);
+ assert.equal(selected.text,rows.find(row=>row.book===source.title).text.normalize("NFC").trim());
+ assert.ok(selected.sampledCodePoints>=4000);
+ assert.throws(()=>buildRuntime30ThaiOldBooksWorkText(source,new Map(rows.map(row=>[row.book,row]))),
+  {code:"SOURCE_PARQUET_SCHEMA_INVALID"});
+});
+
+test("Thai Old Books row validation rejects missing, duplicate, unlisted, authorless and underlength works",()=>{
+ const rows=createThaiOldBooksRowsFixture();
+ assert.throws(()=>validateRuntime30ThaiOldBooksRows(rows.slice(0,-1)),{code:"SOURCE_PARQUET_SCHEMA_INVALID"});
+ const duplicate=rows.slice();duplicate[74]={...duplicate[74],book:duplicate[0].book};
+ assert.throws(()=>validateRuntime30ThaiOldBooksRows(duplicate),{code:"SOURCE_METADATA_MISMATCH"});
+ const unlisted=rows.slice();unlisted[0]={...unlisted[0],book:"Not in the pinned 75-title catalogue"};
+ assert.throws(()=>validateRuntime30ThaiOldBooksRows(unlisted),{code:"SOURCE_METADATA_MISMATCH"});
+ const noAuthor=rows.slice();noAuthor[0]={...noAuthor[0],author:"   "};
+ assert.throws(()=>validateRuntime30ThaiOldBooksRows(noAuthor),{code:"SOURCE_METADATA_MISSING"});
+ const tooShort=rows.slice();tooShort[0]={...tooShort[0],text:"ภาษาไทย"};
+ assert.throws(()=>validateRuntime30ThaiOldBooksRows(tooShort),{code:"SOURCE_TEXT_TOO_SHORT"});
+});
+
+test("Thai Old Books rights proof binds the exact pinned CC0 card, legal deed and Thai Copyright Act",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="thai-oldbooks-001");
+ assert.ok(source);
+ const proof={
+  readmeUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.readmeUrl,
+  licenseUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.licenseUrl,
+  rightsUrl:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsUrl,
+  readmeText:"Thai Old Books dataset. This dataset collects books from Vajirayana library. All books are copyright expired in Thai law (50 years after the author's death). All books: 75 books. License: CC-0.",
+  licenseText:"Creative Commons Legal Code. CC0 1.0 Universal.",
+  lawText:"19. Subject to Sections 21 and 22, the term is the lifetime of the author and for 50 years after his death. 20. Copyright under this Act in a work which is created by a pseudonymous or anonymous author shall last for 50 years as from authorship or 50 years as from first publication.",
+  readmeSha256:"a".repeat(64),
+  licenseSha256:"b".repeat(64),
+  rightsSha256:"c".repeat(64)
+ };
+ const result=verifyRuntime30ThaiOldBooksRightsProof(source,proof);
+ assert.equal(result.collectionLicense,"CC0-1.0");
+ assert.equal(result.workLicense,"Public domain in Thailand");
+ assert.equal(result.rightsJurisdiction,"Thailand");
+ assert.equal(result.readmeSha256,proof.readmeSha256);
+ assert.throws(()=>verifyRuntime30ThaiOldBooksRightsProof(source,{...proof,rightsSha256:"bad"}),
+  {code:"SOURCE_PROVENANCE_INVALID"});
+ assert.throws(()=>verifyRuntime30ThaiOldBooksRightsProof(source,{...proof,lawText:"Copyright law is unverified"}),
+  {code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,expectedParquetSha256:"0".repeat(64)}),
+  {code:"SOURCE_NOT_ALLOWLISTED"});
+});
+

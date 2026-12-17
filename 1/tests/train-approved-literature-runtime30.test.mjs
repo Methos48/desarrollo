@@ -9,6 +9,7 @@ import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
 import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
+import { RUNTIME30_THAI_OLDBOOK_WORKS } from "../scripts/runtime30-thai-oldbooks-manifest.mjs";
 import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
 
 const hash=value=>createHash("sha256").update(value).digest("hex");
@@ -2572,6 +2573,34 @@ test("statistical cross-work selection refuses a single-work update", () => {
   assert.equal(buildCount, 0);
 });
 
+
+test("Thai Old Books works preserve title-level source identity and qualify only with distinct acquired authors",()=>{
+ assert.equal(RUNTIME30_THAI_OLDBOOK_WORKS.length,75);
+ const works=RUNTIME30_THAI_OLDBOOK_WORKS.slice(0,6);
+ const sources=works.map((work,index)=>({
+  ...work,author:"Thai author "+(index+1),
+  sourceRepo:"pythainlp/thai-oldbooks",
+  workLicense:"Public domain in Thailand",
+  rightsProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/3801",
+  licenseProofUrl:"https://huggingface.co/datasets/pythainlp/thai-oldbooks"
+ }));
+ assert.equal(resolveRuntime30TrainingSourceFamilyKey(sources[0]),"pythainlp-thai-oldbooks-vajirayana");
+ const ids=sources.map(source=>source.sourceId+"@"+String(source.sourceId.length));
+ const family=resolveRuntime30TrainingSourceFamilyKey(sources[0]);
+ const policy=resolveRuntime30StatisticalSourceDiversityPolicy({
+  sourceIds:ids,sourceFamilyKeys:sources.map(()=>family),sourceMetadata:sources
+ });
+ assert.equal(policy.accepted,true);
+ assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
+ assert.equal(policy.minimumTrainingSources,4);
+ assert.equal(policy.distinctAuthorCount,6);
+ const repeated=sources.map(source=>({...source,author:"One author"}));
+ const rejected=resolveRuntime30StatisticalSourceDiversityPolicy({
+  sourceIds:ids,sourceFamilyKeys:sources.map(()=>family),sourceMetadata:repeated
+ });
+ assert.equal(rejected.accepted,false);
+ assert.equal(rejected.reason,"insufficient-single-family-author-and-work-diversity");
+});
 
 test("bootstrap statistical selection rebuilds both sides without the held-out work", () => {
   const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];

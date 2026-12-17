@@ -256,7 +256,7 @@ export function buildRuntime30NarrativeCandidateState(
       evidenceId:candidate.evidenceId + ":predicate",
       engine:"linguistic-specialist",
       provenance:candidate.provenance
-    }, ...candidate.arguments.map((argument, index) => {
+    }, ...candidate.arguments.map((argument: Runtime30NarrativeRoleArgument, index: number) => {
       if (typeof argument.role !== "string" || argument.role.length === 0 ||
           typeof argument.text !== "string" || argument.text !== argument.quote ||
           argument.startUtf16 < 0 || argument.endUtf16 > text.length ||
