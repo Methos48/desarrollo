@@ -36,6 +36,28 @@ test("assembles a multi-event story graph and preserves cross-paragraph characte
   assert.equal(state.coverage.evidenceCount,8);
 });
 
+test("counts semantic argument evidence in narrative coverage",()=>{
+  const input=story();
+  input.events[2]={
+    ...input.events[2],
+    arguments:[{role:"agent",text:"He",evidence:[ev("He","counted-argument")]}]
+  };
+  const state=buildRuntime30NarrativeState(input);
+  assert.equal(state.coverage.evidenceCount,9);
+});
+
+test("does not treat location or other adjunct roles as character participants",()=>{
+  const input=story();
+  input.events[2]={
+    ...input.events[2],participants:[],
+    arguments:[{role:"location",text:"He",evidence:[ev("He","location-argument")]}]
+  };
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
+
 test("resolves a semantic event argument to a character only with a unique source-mentioned identity",()=>{
   const input=story();
   input.events[2]={
