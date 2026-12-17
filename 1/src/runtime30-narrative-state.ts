@@ -205,8 +205,8 @@ function findNarrativeTemporalCycleComponents(
   eventIds: readonly string[],
   edges: readonly NarrativeRelation[]
 ): readonly (readonly string[])[] {
-  const outgoing = new Map<string, string[]>(eventIds.map(id => [id, []]));
-  const incoming = new Map<string, string[]>(eventIds.map(id => [id, []]));
+  const outgoing = new Map<string, string[]>(eventIds.map(id => [id, [] as string[]] as [string, string[]]));
+  const incoming = new Map<string, string[]>(eventIds.map(id => [id, [] as string[]] as [string, string[]]));
   for (const edge of edges) {
     outgoing.get(edge.from)?.push(edge.to);
     incoming.get(edge.to)?.push(edge.from);
@@ -448,13 +448,14 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   const inputOrder = new Map(input.events.map((item, index) => [item.id, index]));
+  const eventById = new Map(input.events.map(item => [item.id, item] as const));
   // Use ordinal indices as a tie-breaker only when every event has one. Mixing
   // indexed and unindexed pairwise fallbacks can create a non-transitive order.
   const hasCompleteTimeIndices = input.events.every(item => item.timeIndex !== undefined);
   const compareReady = (left: string, right: string): number => {
     if (hasCompleteTimeIndices) {
-      const leftIndex = input.events.find(item => item.id === left)!.timeIndex!;
-      const rightIndex = input.events.find(item => item.id === right)!.timeIndex!;
+      const leftIndex = eventById.get(left)!.timeIndex!;
+      const rightIndex = eventById.get(right)!.timeIndex!;
       if (leftIndex < rightIndex) return -1;
       if (leftIndex > rightIndex) return 1;
     }
