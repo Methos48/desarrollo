@@ -67,3 +67,10 @@ test("ignores other engines and non-semantic layers",()=>{
   assert.equal(result.candidates.length,0);
   assert.deepEqual(result.abstentions,[]);
 });
+
+test("keeps extracted roles inside the engine-declared source evidence span",()=>{
+  const bad=response();
+  bad.evidence[0].span={start:7,end:source.length};
+  const result=extractRuntime30NarrativeCandidates(source,"en",[bad]);
+  assert.equal(result.candidates.length,0);
+});
