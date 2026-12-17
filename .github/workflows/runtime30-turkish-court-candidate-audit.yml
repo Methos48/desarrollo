@@ -26,7 +26,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:

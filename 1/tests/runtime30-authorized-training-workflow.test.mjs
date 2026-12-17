@@ -16,6 +16,23 @@ const trainingCycleScript = await readFile(
   "utf8",
 );
 
+const discoveryWorkflow = await readFile(
+  new URL("../../.github/workflows/runtime30-corpus-discovery.yml", import.meta.url),
+  "utf8",
+);
+const bengaliAuditWorkflow = await readFile(
+  new URL("../../.github/workflows/bengali-rabichaya-candidate-audit.yml", import.meta.url),
+  "utf8",
+);
+const arabicAuditWorkflow = await readFile(
+  new URL("../../.github/workflows/runtime30-aco-item-audit.yml", import.meta.url),
+  "utf8",
+);
+const turkishAuditWorkflow = await readFile(
+  new URL("../../.github/workflows/runtime30-turkish-court-candidate-audit.yml", import.meta.url),
+  "utf8",
+);
+
 function inputSection(name, nextName) {
   const start = workflow.indexOf(`      ${name}:\n`);
   assert.notEqual(start, -1, `missing workflow_dispatch input: ${name}`);
@@ -164,4 +181,26 @@ test("code verification coalesces stale main runs without changing training-run 
   assert.ok(verificationWorkflow.includes('      - "1/**"'));
   assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name == 'push'"));
   assert.ok(!workflow.includes("cancel-in-progress: true"));
+});
+
+
+test("all RUNTIME-30 acquisition and training workflows check out the exact triggering commit SHA", () => {
+  const workflows = [
+    ["authorized training", workflow],
+    ["Common Voice and ACO discovery", discoveryWorkflow],
+    ["Bengali candidate audit", bengaliAuditWorkflow],
+    ["Arabic Collections Online item audit", arabicAuditWorkflow],
+    ["Turkish court candidate audit", turkishAuditWorkflow],
+  ];
+  for (const [name, content] of workflows) {
+    const checkoutCount = (content.match(/uses:\\s*actions\\/checkout@/gu) ?? []).length;
+    const pinnedRefs = [...content.matchAll(/^\\s+ref:\\s*(.*?)\\s*$/gmu)].map(match => match[1]);
+    assert.ok(checkoutCount > 0, name + " must contain a checkout step");
+    assert.equal(pinnedRefs.length, checkoutCount,
+      name + " must explicitly pin every checkout to the triggering SHA");
+    assert.ok(pinnedRefs.every(ref => ref === "${{ github.sha }}"),
+      name + " must use github.sha rather than a mutable branch name");
+    assert.doesNotMatch(content, /^\\s+ref:\\s*main\\s*$/mu,
+      name + " must not check out mutable main");
+  }
 });
