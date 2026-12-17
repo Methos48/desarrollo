@@ -129,10 +129,12 @@
   },
   "validation": {
     "allRowsExplicitlyCC0": true,
-    "sentenceReconstructionVerifiedByImportCheck": true,
+    "sentenceReconstructionVerifiedByImportCheck": false,
     "sourceFilesPinnedToImmutableCommit": true,
     "sha256Algorithm": "SHA-256",
-    "noCCBYRowsIncluded": true
+    "noCCBYRowsIncluded": true,
+    "sentenceTokenSequenceVerifiedByImportCheck": true,
+    "sentenceAlignmentPolicy": "exact ordered non-whitespace token sequence; poem line breaks are whitespace separators"
   },
   "limitations": [
     "Small seed benchmark; not a training corpus.",
