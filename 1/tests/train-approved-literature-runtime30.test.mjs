@@ -433,7 +433,8 @@ test("newly authorized full works can supply independent holdouts without reusin
   "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
   "kcc-ko-un-su-joeun-nal-1924",
   "commons-hi-godan-1936",
-  "commons-fa-chahar-maqaleh-1927"
+  "commons-fa-chahar-maqaleh-1927",
+  "commons-ta-thenmozhi-varalaru-1920"
  ]);
  const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
  const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
