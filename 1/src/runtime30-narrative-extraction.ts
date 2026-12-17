@@ -89,24 +89,31 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
       .find(item => item !== undefined);
     const predicate = record(predicateValue);
     const predicateSpan = span(predicate, text);
+    const declaredSpan = evidence.span;
+    const predicateInsideEvidence = predicateSpan !== undefined &&
+      (declaredSpan === undefined || (predicateSpan.start >= declaredSpan.start && predicateSpan.end <= declaredSpan.end));
     const predicateText = stringField(predicate?.text);
     const predicateLemma = stringField(predicate?.lemma);
     const predicateUpos = stringField(predicate?.upos);
     const frameId = stringField(frame.frameId);
     const frameLabel = stringField(frame.frameLabel);
-    if (!predicateSpan || !predicateText || predicateSpan.quote !== predicateText ||
+    if (!predicateSpan || !predicateInsideEvidence || !predicateText || predicateSpan.quote !== predicateText ||
         !predicateLemma || !predicateUpos || !frameId || !frameLabel) continue;
     const args: Runtime30NarrativeRoleArgument[] = [];
     for (const rawRelation of frame.relations) {
       const relation = record(rawRelation);
       if (!relation || relation.supported !== true) continue;
       const role = stringField(relation.semanticRole);
+      const relationPredicate = span(relation.predicate, text);
+      if (!relationPredicate || relationPredicate.start !== predicateSpan.start || relationPredicate.end !== predicateSpan.end) continue;
       const argument = record(relation.argument);
       const argumentSpan = span(argument, text);
       const argumentText = stringField(argument?.text);
       const lemma = stringField(argument?.lemma);
       const upos = stringField(argument?.upos);
-      if (!role || !argumentSpan || !argumentText || argumentSpan.quote !== argumentText ||
+      if (!role || !argumentSpan || (declaredSpan !== undefined &&
+          (argumentSpan.start < declaredSpan.start || argumentSpan.end > declaredSpan.end)) ||
+          !argumentText || argumentSpan.quote !== argumentText ||
           !lemma || !upos) continue;
       args.push(Object.freeze({
         role, text:argumentText, lemma, upos,
