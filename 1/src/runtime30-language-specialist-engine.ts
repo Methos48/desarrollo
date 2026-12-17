@@ -139,6 +139,46 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Semantic relation analyses are produced from the combined context+target
+ * document. Rebase every source-bearing predicate/argument span to the target
+ * segment before publishing it through the engine contract.
+ */
+function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unknown {
+  if (!isRecord(analysis)) return analysis;
+  const rebaseSpan = (value: unknown): unknown => {
+    if (!isRecord(value)) return value;
+    const start = value.startUtf16;
+    const end = value.endUtf16;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        typeof start !== "number" || typeof end !== "number") return value;
+    return { ...value, startUtf16: start - offset, endUtf16: end - offset };
+  };
+  const source = isRecord(analysis.source)
+    ? { ...analysis.source, startUtf16:
+        typeof analysis.source.startUtf16 === "number" ? analysis.source.startUtf16 - offset : analysis.source.startUtf16,
+        endUtf16:
+        typeof analysis.source.endUtf16 === "number" ? analysis.source.endUtf16 - offset : analysis.source.endUtf16 }
+    : analysis.source;
+  const candidates = Array.isArray(analysis.candidates)
+    ? analysis.candidates.map(rawCandidate => {
+        if (!isRecord(rawCandidate) || !Array.isArray(rawCandidate.relations)) return rawCandidate;
+        return {
+          ...rawCandidate,
+          relations: rawCandidate.relations.map(rawRelation => {
+            if (!isRecord(rawRelation)) return rawRelation;
+            return {
+              ...rawRelation,
+              predicate: rebaseSpan(rawRelation.predicate),
+              argument: rebaseSpan(rawRelation.argument),
+            };
+          }),
+        };
+      })
+    : analysis.candidates;
+  return { ...analysis, source, candidates };
+}
+
+/**
  * A completed/partial layer execution is not itself linguistic evidence.
  * Candidate status requires an actual reviewed match or annotation in that
  * layer's result; a no-match/empty partial result must remain an abstention.
@@ -301,7 +341,9 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
           layer: descriptor.layer,
           status: evidenceStatus,
           span: {start:Math.max(profile.startUtf16,targetStartUtf16)-targetStartUtf16,end:Math.min(profile.endUtf16,targetEndUtf16)-targetStartUtf16},
-          payload: profile.analysis,
+          payload: descriptor.layer === "semantic-relations"
+            ? rebaseSemanticRelationPayload(profile.analysis, targetStartUtf16)
+            : profile.analysis,
           scoreMeaning: "resource-backed rule/lexicon analysis status; not a calibrated probability",
           sourceKind: "project-owned",
           provenance: [...new Set([

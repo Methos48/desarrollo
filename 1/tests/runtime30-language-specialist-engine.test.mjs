@@ -193,9 +193,20 @@ test("preserves runtime rejection as a diagnostic rather than inventing evidence
 });
 
 
-test("passes caller-supplied adjacent context into the runtime and clips evidence spans to the requested text",async()=>{
+test("passes caller-supplied adjacent context and rebases semantic relation offsets to the target segment",async()=>{
  let observedText="";
  let observedDocumentId="";
+ const semanticAnalysis={
+  status:"complete",
+  source:{startUtf16:6,endUtf16:10,textLengthUtf16:4},
+  candidates:[{
+   frameId:"WORD_FRAME",
+   relations:[{
+    predicate:{text:"word",lemma:"word",upos:"VERB",startUtf16:6,endUtf16:10},
+    argument:{text:"word",lemma:"word",upos:"PROPN",startUtf16:6,endUtf16:10},
+   }]
+  }]
+ };
  const engine=new Runtime30LanguageDocumentSpecialistEngine({
   runtime:input=>{
    observedText=new TextDecoder().decode(input.bytes);
@@ -204,17 +215,28 @@ test("passes caller-supplied adjacent context into the runtime and clips evidenc
     status:"complete",engineVersion:"context-runtime",warnings:[],limitations:[],
     morphologyProfiles:[{nodeId:"m-context",startUtf16:6,endUtf16:10,analysis:{status:"complete",lemma:"word"}}],
     syntaxProfiles:[],grammaticalRelationProfiles:[],semanticContextProfiles:[],
-    semanticRelationProfiles:[],pragmaticsProfiles:[],interpretationProfiles:[]
+    semanticRelationProfiles:[{nodeId:"sr-context",kind:"text-paragraph",sentenceIndex:0,startUtf16:6,endUtf16:10,analysis:semanticAnalysis}],
+    pragmaticsProfiles:[],interpretationProfiles:[]
    };
   }
  });
  const result=await engine.analyze({
   text:"word",contextBefore:"prior!",contextAfter:"after",
-  languageTag:"en",requestedLayers:["morphology"]
+  languageTag:"en",requestedLayers:["morphology","semantic-relations"]
  });
  assert.equal(observedText,"prior!wordafter");
  assert.ok(observedDocumentId.includes("1"));
- assert.deepEqual(result.evidence[0].span,{start:0,end:4});
+ const morphology=result.evidence.find(item=>item.layer==="morphology");
+ const semantic=result.evidence.find(item=>item.layer==="semantic-relations");
+ assert.deepEqual(morphology.span,{start:0,end:4});
+ assert.deepEqual(semantic.span,{start:0,end:4});
+ assert.deepEqual(semantic.payload.source,{startUtf16:0,endUtf16:4,textLengthUtf16:4});
+ assert.deepEqual(semantic.payload.candidates[0].relations[0].predicate,{
+  text:"word",lemma:"word",upos:"VERB",startUtf16:0,endUtf16:4
+ });
+ assert.deepEqual(semantic.payload.candidates[0].relations[0].argument,{
+  text:"word",lemma:"word",upos:"PROPN",startUtf16:0,endUtf16:4
+ });
  assert.ok(result.diagnostics.some(item=>item.includes("Caller-supplied context")));
 });
 
