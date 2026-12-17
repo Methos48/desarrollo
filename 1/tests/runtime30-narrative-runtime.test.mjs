@@ -359,6 +359,154 @@ test("keeps same-event pronoun references provisional across encrypted memory re
   assert.deepEqual(restored.state.events, result.memory.state.events);
 });
 
+
+test("keeps a registered character as a provisional cross-segment pronoun candidate after encrypted restore", async () => {
+  const {
+    buildRuntime30NarrativeState,
+    resolveRuntime30NarrativeReferences,
+    encryptRuntime30NarrativeMemory,
+    restoreRuntime30NarrativeMemory,
+  } = await import("../dist/index.js");
+
+  const firstText = "Mara entered.";
+  const firstNameStart = firstText.indexOf("Mara");
+  const firstPredicateStart = firstText.indexOf("entered");
+  const nameEvidence = {
+    startUtf16: firstNameStart,
+    endUtf16: firstNameStart + 4,
+    quote: "Mara",
+    evidenceId: "mara-first-segment-name",
+    engine: "reviewed-test-fixture",
+    provenance: ["fixture:registered-character"],
+  };
+  const firstState = buildRuntime30NarrativeState({
+    storyId: "story-registered-character-continuation",
+    languageTag: "en",
+    text: firstText,
+    characters: [{
+      id: "mara",
+      aliases: ["Mara"],
+      mentions: [nameEvidence],
+    }],
+    events: [{
+      id: "first-segment-event",
+      predicate: "entered",
+      participants: [],
+      arguments: [{
+        role: "agent",
+        text: "Mara",
+        lemma: "Mara",
+        upos: "PROPN",
+        morphologyStatus: "confirmed",
+        morphologyAnalyses: [{
+          lemma: "Mara",
+          upos: "PROPN",
+          featureBundle: "Gender=Fem|Number=Sing|Person=3",
+          features: { Gender: ["Fem"], Number: ["Sing"], Person: ["3"] },
+        }],
+        evidence: [nameEvidence],
+      }],
+      status: "candidate",
+      evidence: [{
+        startUtf16: firstPredicateStart,
+        endUtf16: firstPredicateStart + "entered".length,
+        quote: "entered",
+        evidenceId: "first-segment-predicate",
+        engine: "reviewed-test-fixture",
+        provenance: ["fixture:registered-character"],
+      }],
+    }],
+    relations: [],
+  });
+  const previousMemory = Object.freeze({
+    state: firstState,
+    sourceText: firstText,
+    references: resolveRuntime30NarrativeReferences(firstState),
+  });
+
+  const secondText = "She spoke.";
+  const fixture = makeBundle(request => {
+    const predicateStart = request.text.indexOf("spoke");
+    const pronounStart = request.text.indexOf("She");
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [{
+        evidenceId: "second-segment-pronoun-frame",
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        languageTag: "en",
+        layer: "semantic-relations",
+        status: "candidate",
+        span: { start: 0, end: request.text.length },
+        payload: {
+          status: "complete",
+          candidates: [{
+            frameId: "SPEAK_AGENT",
+            frameLabel: "a participant performs a speech event",
+            relations: [{
+              semanticRole: "agent",
+              supported: true,
+              status: "morphology-confirmed",
+              predicate: {
+                text: "spoke",
+                lemma: "speak",
+                upos: "VERB",
+                startUtf16: predicateStart,
+                endUtf16: predicateStart + "spoke".length,
+              },
+              argument: {
+                text: "She",
+                lemma: "she",
+                upos: "PRON",
+                startUtf16: pronounStart,
+                endUtf16: pronounStart + 3,
+                morphologyStatus: "confirmed",
+                morphologyAnalyses: [{
+                  lemma: "she",
+                  upos: "PRON",
+                  featureBundle: "Gender=Fem|Number=Sing|Person=3",
+                  features: { Gender: ["Fem"], Number: ["Sing"], Person: ["3"] },
+                }],
+              },
+            }],
+          }],
+        },
+        scoreMeaning: "test-only source-grounded pronoun frame",
+        sourceKind: "project-owned",
+        provenance: ["test-fixture:cross-segment-character-link"],
+      }],
+    };
+  });
+
+  const result = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-registered-character-continuation",
+    languageTag: "en",
+    text: secondText,
+    previous: previousMemory,
+  });
+  assert.equal(result.references.schema, "runtime30-narrative-reference-candidates-v3");
+  assert.equal(result.memory.state.characters.length, 1);
+  assert.equal(result.references.referenceCount, 1);
+  assert.equal(result.references.candidates[0].status, "candidate");
+  assert.equal(result.references.candidates[0].direction, "anaphoric");
+  assert.equal(result.references.candidates[0].antecedents[0].scope, "cross-event");
+  assert.equal(result.references.candidates[0].antecedents[0].characterIdentityStatus, "unique");
+  assert.deepEqual(result.references.candidates[0].antecedents[0].characterIds, ["mara"]);
+  assert.deepEqual(result.references.candidates[0].candidateCharacterIds, ["mara"]);
+  assert.equal(result.references.candidates[0].candidateCharacterIdentityStatus, "unique-candidate");
+
+  const key = new Uint8Array(32).fill(41);
+  const artifactId = "runtime30-narrative:registered-character-continuation";
+  const envelope = encryptRuntime30NarrativeMemory(result.memory, key, artifactId);
+  const restored = restoreRuntime30NarrativeMemory(envelope, key, artifactId);
+  assert.deepEqual(restored.references, result.references);
+  assert.deepEqual(restored.references.candidates[0].candidateCharacterIds, ["mara"]);
+  assert.equal(restored.references.candidates[0].candidateCharacterIdentityStatus, "unique-candidate");
+  assert.deepEqual(restored.state.characters, result.memory.state.characters);
+});
+
 test("derives a cross-segment anaphoric candidate from preserved specialist morphology", async () => {
   const sourceOne = "Mara entered.";
   const sourceTwo = "She left.";
