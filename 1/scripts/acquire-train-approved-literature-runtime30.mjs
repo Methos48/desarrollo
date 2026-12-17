@@ -1203,6 +1203,10 @@ function safeUrl(value){
  const allowlisted=HOSTS.has(url.hostname)||EXACT_APPROVED_HTTPS_URLS.has(url.href);
  if(url.protocol!=="https:"||!allowlisted||url.username||url.password)fail("Source host is not allowlisted: "+url.hostname,"SOURCE_HOST_NOT_ALLOWLISTED");
 }
+export function assertRuntime30SourceUrlAllowlisted(value){
+ safeUrl(value);
+ return true;
+}
 function validateRuntime30GutenbergMirrorUrl(sourceUrl){
   safeUrl(sourceUrl);
   const url=new URL(sourceUrl);
