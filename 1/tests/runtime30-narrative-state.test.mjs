@@ -257,6 +257,44 @@ test("detects cycles that are expressed with mixed before and after relations",(
   assert.equal(when.answer,null);
 });
 
+test("isolates the actual temporal cycle from downstream events",()=>{
+  const input=story();
+  input.relations=[
+    {id:"hide-before-find",from:"hide",to:"find",kind:"before",status:"supported",evidence:[ev("Mira hid the key","cycle-edge-1")]},
+    {id:"find-before-hide",from:"hide",to:"find",kind:"after",status:"supported",evidence:[ev("Tomas found it","cycle-edge-2")]},
+    {id:"find-before-open",from:"find",to:"open",kind:"before",status:"supported",evidence:[ev("He opened the gate","cycle-exit-edge")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const cycle=state.issues.find(issue=>issue.code==="TEMPORAL_CYCLE");
+  assert.ok(cycle);
+  assert.deepEqual(new Set(cycle.subjectIds),new Set(["hide","find"]));
+  assert.ok(!cycle.subjectIds.includes("open"),
+    "an event downstream from a cycle must not be mislabeled as a cycle member");
+  assert.deepEqual(state.chronologicalEventIds,[],
+    "a cycle still prevents publication of a complete linear chronology");
+  const inside=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"hide"});
+  assert.equal(inside.status,"ambiguous");
+  assert.equal(inside.answer,null);
+  const downstream=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(downstream.status,"answered");
+  assert.match(downstream.answer,/after found the key/);
+  assert.ok(downstream.evidence.some(item=>item.evidenceId==="cycle-exit-edge"));
+  assert.ok(!downstream.evidence.some(item=>item.evidenceId==="cycle-edge-1"),
+    "a downstream relative answer should cite its supported path, not unrelated cycle edges");
+});
+
+test("uses a transitive stable tie-break when only some events have ordinal indices",()=>{
+  const input=story();
+  input.events=[
+    {...input.events[2],timeIndex:undefined},
+    input.events[1],
+    input.events[0]
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  assert.deepEqual(state.chronologicalEventIds,["open","find","hide"],
+    "partial ordinal metadata falls back to stable input order rather than a non-transitive mixed comparator");
+});
+
 test("extends a multi-segment story, rebases evidence, and links only explicitly reused character IDs",()=>{
   const firstText="Mira hid the key. ";
   const firstInput=story();

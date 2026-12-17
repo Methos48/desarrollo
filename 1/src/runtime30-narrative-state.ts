@@ -170,26 +170,6 @@ function freezeEvidence(items: readonly NarrativeEvidenceSpan[]): readonly Narra
     ...item, provenance: Object.freeze([...item.provenance])
   })));
 }
-function hasPath(from: string, to: string, edges: readonly NarrativeRelation[]): boolean {
-  const adjacency = new Map<string, string[]>();
-  for (const edge of edges) {
-    if (edge.status !== "supported" || (edge.kind !== "before" && edge.kind !== "causes")) continue;
-    const list = adjacency.get(edge.from) ?? [];
-    list.push(edge.to);
-    adjacency.set(edge.from, list);
-  }
-  const pending = [from];
-  const seen = new Set<string>();
-  while (pending.length) {
-    const current = pending.pop()!;
-    if (current === to) return true;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    pending.push(...(adjacency.get(current) ?? []));
-  }
-  return false;
-}
-
 interface NarrativeTemporalEdge {
   readonly to: string;
   readonly relation: NarrativeRelation;
@@ -214,6 +194,67 @@ function buildNarrativeTemporalAdjacency(
     adjacency.set(source, targets);
   }
   return adjacency;
+}
+
+/**
+ * Find strongly connected temporal components in O(V + E). Every member of
+ * a component is genuinely part of a cycle; downstream events are excluded.
+ * Iterative Kosaraju traversal avoids call-stack overflow on long stories.
+ */
+function findNarrativeTemporalCycleComponents(
+  eventIds: readonly string[],
+  edges: readonly NarrativeRelation[]
+): readonly (readonly string[])[] {
+  const outgoing = new Map<string, string[]>(eventIds.map(id => [id, []]));
+  const incoming = new Map<string, string[]>(eventIds.map(id => [id, []]));
+  for (const edge of edges) {
+    outgoing.get(edge.from)?.push(edge.to);
+    incoming.get(edge.to)?.push(edge.from);
+  }
+
+  const visited = new Set<string>();
+  const finishOrder: string[] = [];
+  for (const root of eventIds) {
+    if (visited.has(root)) continue;
+    visited.add(root);
+    const stack: {id:string; nextIndex:number}[] = [{id:root,nextIndex:0}];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const neighbors = outgoing.get(frame.id) ?? [];
+      if (frame.nextIndex < neighbors.length) {
+        const next = neighbors[frame.nextIndex]!;
+        frame.nextIndex++;
+        if (!visited.has(next)) {
+          visited.add(next);
+          stack.push({id:next,nextIndex:0});
+        }
+      } else {
+        finishOrder.push(frame.id);
+        stack.pop();
+      }
+    }
+  }
+
+  const assigned = new Set<string>();
+  const cycles: string[][] = [];
+  for (let index = finishOrder.length - 1; index >= 0; index--) {
+    const root = finishOrder[index]!;
+    if (assigned.has(root)) continue;
+    const component: string[] = [];
+    const stack = [root];
+    assigned.add(root);
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      component.push(current);
+      for (const previous of incoming.get(current) ?? []) {
+        if (assigned.has(previous)) continue;
+        assigned.add(previous);
+        stack.push(previous);
+      }
+    }
+    if (component.length > 1) cycles.push(component);
+  }
+  return Object.freeze(cycles.map(component => Object.freeze(component)));
 }
 function findTemporalRelationPath(
   from: string,
@@ -361,13 +402,6 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       ...item, from: item.to, to: item.from, kind: "before" as const
     });
   for (const relation of supportedBefore) {
-    if (hasPath(relation.to, relation.from, supportedBefore)) {
-      issues.push(Object.freeze({
-        code: "TEMPORAL_CYCLE", severity: "error",
-        subjectIds: Object.freeze([relation.from, relation.to]),
-        explanation: "Supported before-relations form a temporal cycle; chronology is unresolved."
-      }));
-    }
     const fromEvent = input.events.find(item => item.id === relation.from);
     const toEvent = input.events.find(item => item.id === relation.to);
     if (fromEvent?.timeIndex !== undefined && toEvent?.timeIndex !== undefined &&
@@ -378,6 +412,15 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
         explanation: "An explicit before/after relation conflicts with the supplied ordinal time indices; neither ordering is silently preferred."
       }));
     }
+  }
+  for (const component of findNarrativeTemporalCycleComponents(
+    input.events.map(item => item.id), supportedBefore
+  )) {
+    issues.push(Object.freeze({
+      code: "TEMPORAL_CYCLE", severity: "error",
+      subjectIds: component,
+      explanation: "These events form a strongly connected temporal component; chronology inside the component is unresolved."
+    }));
   }
   for (const relation of input.relations.filter(item => item.status === "supported" && item.kind === "contradicts")) {
     issues.push(Object.freeze({
@@ -405,25 +448,64 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   const inputOrder = new Map(input.events.map((item, index) => [item.id, index]));
+  // Use ordinal indices as a tie-breaker only when every event has one. Mixing
+  // indexed and unindexed pairwise fallbacks can create a non-transitive order.
+  const hasCompleteTimeIndices = input.events.every(item => item.timeIndex !== undefined);
   const compareReady = (left: string, right: string): number => {
-    const leftEvent = input.events.find(item => item.id === left)!;
-    const rightEvent = input.events.find(item => item.id === right)!;
-    if (leftEvent.timeIndex !== undefined && rightEvent.timeIndex !== undefined &&
-        leftEvent.timeIndex !== rightEvent.timeIndex) return leftEvent.timeIndex - rightEvent.timeIndex;
+    if (hasCompleteTimeIndices) {
+      const leftIndex = input.events.find(item => item.id === left)!.timeIndex!;
+      const rightIndex = input.events.find(item => item.id === right)!.timeIndex!;
+      if (leftIndex < rightIndex) return -1;
+      if (leftIndex > rightIndex) return 1;
+    }
     return inputOrder.get(left)! - inputOrder.get(right)!;
   };
-  const ready = [...indegree.entries()].filter(([, degree]) => degree === 0).map(([id]) => id).sort(compareReady);
+  // Binary min-heap keeps Kahn's stable topological ordering O((V + E) log V)
+  // instead of repeatedly sorting/shifting a growing ready array.
+  const ready: string[] = [];
+  const pushReady = (id: string): void => {
+    let index = ready.length;
+    ready.push(id);
+    while (index > 0) {
+      const parentIndex = Math.floor((index - 1) / 2);
+      const parent = ready[parentIndex]!;
+      if (compareReady(parent, id) <= 0) break;
+      ready[index] = parent;
+      index = parentIndex;
+    }
+    ready[index] = id;
+  };
+  const popReady = (): string | undefined => {
+    if (ready.length === 0) return undefined;
+    const first = ready[0]!;
+    const last = ready.pop()!;
+    if (ready.length > 0) {
+      let index = 0;
+      while (true) {
+        const leftIndex = index * 2 + 1;
+        const rightIndex = leftIndex + 1;
+        if (leftIndex >= ready.length) break;
+        const childIndex = rightIndex < ready.length &&
+          compareReady(ready[rightIndex]!, ready[leftIndex]!) < 0
+          ? rightIndex : leftIndex;
+        if (compareReady(last, ready[childIndex]!) <= 0) break;
+        ready[index] = ready[childIndex]!;
+        index = childIndex;
+      }
+      ready[index] = last;
+    }
+    return first;
+  };
+  for (const [id, degree] of indegree) if (degree === 0) pushReady(id);
   const orderedIds: string[] = [];
-  while (ready.length > 0) {
-    const current = ready.shift()!;
+  let nextReady: string | undefined;
+  while ((nextReady = popReady()) !== undefined) {
+    const current = nextReady;
     orderedIds.push(current);
     for (const target of outgoing.get(current) ?? []) {
       const nextDegree = (indegree.get(target) ?? 0) - 1;
       indegree.set(target, nextDegree);
-      if (nextDegree === 0) {
-        ready.push(target);
-        ready.sort(compareReady);
-      }
+      if (nextDegree === 0) pushReady(target);
     }
   }
   // A temporal cycle has no valid linear chronology. Never replace it
@@ -892,7 +974,7 @@ export function answerRuntime30NarrativeQuestion(
       const conflictingRelations = state.relations.filter(relation =>
         relation.status === "supported" &&
         (relation.kind === "before" || relation.kind === "after") &&
-        (involved.has(relation.from) || involved.has(relation.to))
+        involved.has(relation.from) && involved.has(relation.to)
       );
       const involvedEvents = state.events.filter(item => involved.has(item.id));
       return Object.freeze({
