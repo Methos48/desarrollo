@@ -879,14 +879,59 @@ export function answerRuntime30NarrativeQuestion(
       status: "ambiguous", answer: null, evidence: freezeEvidence(event.evidence),
       explanation: "A supported temporal cycle involves this event; its position cannot be reported as a resolved time."
     });
+
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations);
+    const preceding = state.events.flatMap(candidate => {
+      if (candidate.id === event.id) return [];
+      const path = findTemporalRelationPath(candidate.id, event.id, temporalAdjacency);
+      return path ? [{event:candidate,path}] : [];
+    });
+    const following = state.events.flatMap(candidate => {
+      if (candidate.id === event.id) return [];
+      const path = findTemporalRelationPath(event.id, candidate.id, temporalAdjacency);
+      return path ? [{event:candidate,path}] : [];
+    });
+    // Keep only nearest reachable neighbors. More distant ancestors/descendants
+    // are already implied by these closer source-backed temporal paths.
+    const nearestPreceding = preceding.filter(candidate => !preceding.some(intermediate =>
+      intermediate.event.id !== candidate.event.id &&
+      hasDirectedPath(candidate.event.id, intermediate.event.id, temporalAdjacency)
+    ));
+    const nearestFollowing = following.filter(candidate => !following.some(intermediate =>
+      intermediate.event.id !== candidate.event.id &&
+      hasDirectedPath(intermediate.event.id, candidate.event.id, temporalAdjacency)
+    ));
+
+    const positions = [
+      ...nearestPreceding.map(item => "after " + item.event.predicate),
+      ...nearestFollowing.map(item => "before " + item.event.predicate),
+    ];
+    const evidence = freezeEvidence([
+      ...event.evidence,
+      ...nearestPreceding.flatMap(item => [
+        ...item.event.evidence, ...item.path.flatMap(relation => relation.evidence)
+      ]),
+      ...nearestFollowing.flatMap(item => [
+        ...item.event.evidence, ...item.path.flatMap(relation => relation.evidence)
+      ]),
+    ]);
+    if (positions.length > 0) return Object.freeze({
+      status: nearestPreceding.length > 1 || nearestFollowing.length > 1 ? "ambiguous" as const : "answered" as const,
+      answer: nearestPreceding.length > 1 || nearestFollowing.length > 1
+        ? null : positions.join("; "),
+      evidence,
+      explanation: nearestPreceding.length > 1 || nearestFollowing.length > 1
+        ? "Several nearest source-backed temporal neighbors constrain this event; the alternatives are retained without imposing a single position."
+        : "The event's relative position is derived from supported before/after paths. This is narrative order, not a clock time or calendar date."
+    });
     if (event.timeIndex === undefined) return Object.freeze({
       status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "No explicit or resolved time index is available for this event."
+      explanation: "No explicit timestamp or supported before/after relation is available; narrative order remains unknown."
     });
     return Object.freeze({
-      status: "answered", answer: String(event.timeIndex),
+      status: "answered", answer: "sequence index " + String(event.timeIndex),
       evidence: freezeEvidence(event.evidence),
-      explanation: "The event has a supplied time index backed by its source evidence."
+      explanation: "Only an ordinal sequence index is available. It does not establish a clock time or calendar date."
     });
   }
   return Object.freeze({

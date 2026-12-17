@@ -542,3 +542,44 @@ test("ambiguous causal explanations cite every competing antecedent event and re
   assert.ok(ids.has("cause-1"));
   assert.ok(ids.has("look-open-cause"));
 });
+
+test("answers when from supported before/after paths without inventing a clock time",()=>{
+  const input=story();
+  input.events.push({
+    id:"escape",predicate:"escaped",participants:["tomas"],status:"supported",
+    evidence:[ev("He opened the gate","escape-event")]
+  });
+  input.relations.push(
+    {id:"find-before-open",from:"find",to:"open",kind:"before",status:"supported",evidence:[ev("Tomas found it","find-before-open")]},
+    {id:"open-before-escape",from:"open",to:"escape",kind:"before",status:"supported",evidence:[ev("He opened the gate","open-before-escape")]}
+  );
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"after found the key; before escaped");
+  const ids=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(ids.has("find-before-open"));
+  assert.ok(ids.has("open-before-escape"));
+  assert.ok(ids.has("open-evidence"));
+  assert.ok(ids.has("find-evidence"));
+  assert.ok(ids.has("escape-event"));
+  assert.match(answer.explanation,/not a clock time/i);
+});
+
+test("labels a supplied event timeIndex as ordinal only rather than an actual timestamp",()=>{
+  const state=buildRuntime30NarrativeState(story());
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"sequence index 3");
+  assert.match(answer.explanation,/does not establish a clock time/i);
+});
+
+test("returns unknown for when if neither a sequence index nor supported temporal edges exist",()=>{
+  const input=story();
+  input.events=input.events.map(item=>({...item,timeIndex:undefined}));
+  input.relations=input.relations.filter(item=>item.kind!=="before"&&item.kind!=="after");
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"when",eventId:"open"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+});
