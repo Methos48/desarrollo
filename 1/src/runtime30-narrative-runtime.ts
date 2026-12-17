@@ -190,6 +190,25 @@ export async function analyzeRuntime30NarrativeSegment(
       }))),
     }),
   }));
+  const globalEventIdByCandidateId = new Map(candidateGraph.events.map((event,index)=>[
+    event.id,events[index]!.id
+  ] as const));
+  // Relationships are extracted against segment-local candidate IDs. Remap
+  // both endpoints and evidence IDs with the same story offset as their events.
+  const relations = Object.freeze(candidateGraph.relations.map((relation,index)=>{
+    const from=globalEventIdByCandidateId.get(relation.from);
+    const to=globalEventIdByCandidateId.get(relation.to);
+    if (!from || !to) {
+      throw new TypeError("Narrative relation references an event outside the extracted segment.");
+    }
+    return Object.freeze({
+      ...relation,
+      id:"segment-"+segmentStartUtf16+"-relation-"+index,
+      from,
+      to,
+      evidence:namespaceEvidence(relation.evidence)
+    });
+  }));
   // Entity-mention IDs and evidence IDs are namespaced by the global story
   // offset so later segments cannot accidentally merge local span 0..N with
   // an unrelated mention at the same local offsets in an earlier segment.
@@ -204,7 +223,7 @@ export async function analyzeRuntime30NarrativeSegment(
     text: input.text,
     characters,
     events: Object.freeze(events),
-    relations: candidateGraph.relations,
+    relations,
     states: candidateGraph.states,
   };
   const segmentState = buildRuntime30NarrativeState(segmentInput);
