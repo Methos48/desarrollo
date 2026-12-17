@@ -47,6 +47,27 @@ test("answers causal questions only from supported causal edges and cites source
   assert.equal(unknown.answer,null);
 });
 
+test("traces a multi-step supported causal chain and cites every event and edge",()=>{
+  const input=story();
+  input.events.push({id:"escape",predicate:"escaped",participants:["tomas"],timeIndex:4,status:"supported",evidence:[ev("He opened the gate","escape-event")]});
+  input.relations.push({id:"open-enables-escape",from:"open",to:"escape",kind:"causes",status:"supported",evidence:[ev("opened the gate","escape-link")]});
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"escape"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"hid the key → found the key → opened the gate → escaped");
+  assert.deepEqual(new Set(answer.evidence.map(item=>item.evidenceId)).size,7);
+});
+
+test("returns unknown rather than inventing a causal explanation when a cycle exists",()=>{
+  const input=story();
+  input.relations.push({id:"open-causes-find-cycle",from:"open",to:"find",kind:"causes",status:"supported",evidence:[ev("opened the gate","cycle-link")]});
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/cycle/i);
+});
+
 test("does not promote candidate events into factual answers",()=>{
   const input=story();
   input.events[2]={...input.events[2],status:"candidate"};
