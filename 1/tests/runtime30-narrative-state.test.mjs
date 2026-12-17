@@ -97,3 +97,37 @@ test("detects cycles that are expressed with mixed before and after relations",(
   assert.ok(state.issues.some(issue=>issue.code==="TEMPORAL_CYCLE"));
   assert.equal(state.chronologicalEventIds.length,3);
 });
+
+test("extends a multi-segment story, rebases evidence, and links only explicitly reused character IDs",()=>{
+  const firstText="Mira hid the key. ";
+  const firstInput=story();
+  firstInput.text=firstText;
+  firstInput.characters=[{id:"mira",aliases:["Mira"],mentions:[{...ev("Mira","first-mira"),startUtf16:0,endUtf16:4,quote:"Mira"}]}];
+  firstInput.events=[{id:"hide",predicate:"hid the key",participants:["mira"],timeIndex:1,status:"supported",evidence:[{...ev("Mira hid the key","first-hide"),startUtf16:0,endUtf16:18,quote:"Mira hid the key."}]}];
+  firstInput.relations=[];
+  const first=buildRuntime30NarrativeState(firstInput);
+  const secondText="Mira found a map.";
+  const localSpan={startUtf16:0,endUtf16:17,quote:secondText,evidenceId:"second-find",engine:"test-extractor",provenance:["fixture:story-1"]};
+  const segment={
+    storyId:"story-1",languageTag:"en",text:secondText,
+    characters:[{id:"mira",aliases:["she"],mentions:[{...localSpan,startUtf16:0,endUtf16:4,quote:"Mira",evidenceId:"second-mira"}]}],
+    events:[{id:"find",predicate:"found a map",participants:["mira"],timeIndex:2,status:"supported",evidence:[localSpan]}],
+    relations:[{id:"hide-before-find",from:"hide",to:"find",kind:"before",status:"supported",evidence:[localSpan]}]
+  };
+  const extended=extendRuntime30NarrativeState(first,firstText,segment);
+  assert.equal(extended.sourceLengthUtf16,firstText.length+secondText.length);
+  assert.equal(extended.characters.length,1);
+  assert.deepEqual(extended.characters[0].aliases,["Mira","she"]);
+  assert.equal(extended.characters[0].mentions[1].startUtf16,firstText.length);
+  assert.equal(extended.events[1].evidence[0].quote,secondText);
+  assert.deepEqual(extended.chronologicalEventIds,["hide","find"]);
+});
+
+test("rejects a narrative extension if the supplied source prefix is not exact",()=>{
+  const input=story();
+  const initial=buildRuntime30NarrativeState(input);
+  assert.throws(()=>extendRuntime30NarrativeState(initial,"different source",{
+    storyId:input.storyId,languageTag:input.languageTag,text:"Next.",
+    characters:[],events:[],relations:[]
+  }),/exact prior source prefix/);
+});
