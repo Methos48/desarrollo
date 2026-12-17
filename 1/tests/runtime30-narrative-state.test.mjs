@@ -111,14 +111,18 @@ test("extends a multi-segment story, rebases evidence, and links only explicitly
   const localSpan={startUtf16:0,endUtf16:17,quote:secondText,evidenceId:"second-find",engine:"test-extractor",provenance:["fixture:story-1"]};
   const segment={
     storyId:"story-1",languageTag:"en",text:secondText,
-    characters:[{id:"mira",aliases:["she"],mentions:[{...localSpan,startUtf16:0,endUtf16:4,quote:"Mira",evidenceId:"second-mira"}]}],
+    characters:[
+      {id:"mira",aliases:["she"],mentions:[{...localSpan,startUtf16:0,endUtf16:4,quote:"Mira",evidenceId:"second-mira"}]},
+      {id:"unresolved-lookalike",aliases:["Mira"],mentions:[{...localSpan,startUtf16:0,endUtf16:4,quote:"Mira",evidenceId:"lookalike-mira"}]}
+    ],
     events:[{id:"find",predicate:"found a map",participants:["mira"],timeIndex:2,status:"supported",evidence:[localSpan]}],
     relations:[{id:"hide-before-find",from:"hide",to:"find",kind:"before",status:"supported",evidence:[localSpan]}]
   };
   const extended=extendRuntime30NarrativeState(first,firstText,segment);
   assert.equal(extended.sourceLengthUtf16,firstText.length+secondText.length);
-  assert.equal(extended.characters.length,1);
+  assert.equal(extended.characters.length,2);
   assert.deepEqual(extended.characters[0].aliases,["Mira","she"]);
+  assert.equal(extended.characters[1].id,"unresolved-lookalike");
   assert.equal(extended.characters[0].mentions[1].startUtf16,firstText.length);
   assert.equal(extended.events[1].evidence[0].quote,secondText);
   assert.deepEqual(extended.chronologicalEventIds,["hide","find"]);
