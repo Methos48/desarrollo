@@ -304,7 +304,7 @@ export function renderRuntime30TrainingSummary(result) {
     "| Idiomas del bundle | "+fmt(result.languagesTrained)+"/30 |",
     "| Progreso verificable por idiomas con ganancia independiente | "+verifiableProgress+" ("+fmt(acceptedCount)+"/30) |",
     "| Durabilidad del aprendizaje | "+(durableCheckpoint ? "checkpoint privado persistido y verificado" : "no persistido; el modelo se elimina al finalizar")+" |",
-    "| Idiomas con mejora independiente y delta real | "+fmt(acceptedCount)+"/30 |
+    "| Idiomas con mejora independiente y delta real | "+fmt(acceptedCount)+"/30 |",
     "| Baseline neuronal usado | "+neuralBaselineKind+" |",
     "| Fuentes autorizadas | "+fmt(result.authorizedSourceCount)+" |",
     "| Fuentes adquiridas y validadas | "+fmt(result.worksAcquiredAndValidated)+" |",

@@ -91,11 +91,10 @@ test("automatic training is triggered by authorized manifests and selected engin
   const pushConfig = workflow.slice(pushStart, dispatchStart);
 
   assert.match(pushConfig, /branches:\s*\[main\]/u);
-  // Manual dispatch defaults to 120k; the untouched workflow still passes 36k on pushes.
-  // The private-cycle runner promotes that automatic fallback inside folder 1/.
+  // Both private and ephemeral automatic paths use the same 120k source budget.
   assert.match(workflow, /default:\s*"120000"/u);
-  assert.match(workflow, /--max-code-points=.*\|\|\s*\x27120000\x27/u);
-  assert.doesNotMatch(workflow, /--max-code-points=.*\|\|\s*\x2736000\x27/u);
+  assert.match(workflow, /max_code_points=.*\|\|\s*\x27120000\x27/u);
+  assert.doesNotMatch(workflow, /max_code_points=.*\|\|\s*\x2736000\x27/u);
   assert.match(trainingCycleScript, /RUNTIME30_AUTOMATIC_PUSH_MAX_CODE_POINTS\s*=\s*120_000/u);
   assert.match(trainingCycleScript, /resolveRuntime30PrivateCycleTrainingArguments\(args, env\)/u);
   assert.match(trainingCycleScript, /GITHUB_EVENT_NAME\s*!==\s*"push"/u);
