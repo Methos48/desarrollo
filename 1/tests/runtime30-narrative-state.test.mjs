@@ -502,3 +502,43 @@ test("restores legacy generated mention IDs as mention-only instead of confirmed
   assert.equal(answer.answer,null);
   assert.match(answer.explanation,/mention-only/i);
 });
+
+test("legacy generated mention IDs stay mention-only even when an event argument cites the exact same span",()=>{
+  const input=story();
+  const nameSpan=ev("Tomas","legacy-exact-name-span");
+  input.characters=[{
+    id:"segment-0-mention-"+nameSpan.startUtf16+"-"+nameSpan.endUtf16,
+    aliases:["Tomas"],
+    mentions:[nameSpan]
+  }];
+  input.events=input.events.map(item=>item.id==="find"
+    ? {...item,participants:[],arguments:[{role:"agent",text:"Tomas",evidence:[nameSpan]}]}
+    : item);
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/mention-only/i);
+});
+
+test("ambiguous causal explanations cite every competing antecedent event and relation",()=>{
+  const input=story();
+  input.events.push({
+    id:"look",predicate:"looked for the key",participants:["mira"],timeIndex:0,
+    status:"supported",evidence:[ev("Mira hid the key","look-evidence")]
+  });
+  input.relations.push({
+    id:"look-causes-open",from:"look",to:"open",kind:"causes",status:"supported",
+    evidence:[ev("Mira hid the key","look-open-cause")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  const ids=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(ids.has("open-evidence"));
+  assert.ok(ids.has("find-evidence"));
+  assert.ok(ids.has("look-evidence"));
+  assert.ok(ids.has("cause-1"));
+  assert.ok(ids.has("look-open-cause"));
+});

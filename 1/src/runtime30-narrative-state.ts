@@ -668,21 +668,41 @@ export function answerRuntime30NarrativeQuestion(
         item.status === "supported" && (item.kind === "causes" || item.kind === "motivates") && item.to === cursor.id
       );
       if (causes.length === 0) break;
-      if (causes.length > 1) return Object.freeze({
-        status: "ambiguous", answer: null,
-        evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...causes.flatMap(item => item.evidence)]),
-        explanation: "A causal or motivational step has multiple supported antecedents; the system preserves the branch instead of selecting one."
-      });
+      if (causes.length > 1) {
+        const antecedentEvents = causes.map(relation => state.events.find(item => item.id === relation.from))
+          .filter((item): item is NarrativeEvent => item !== undefined);
+        return Object.freeze({
+          status: "ambiguous", answer: null,
+          evidence: freezeEvidence([
+            ...chain.flatMap(item => item.evidence),
+            ...chainEdges.flatMap(item => item.evidence),
+            ...causes.flatMap(item => item.evidence),
+            ...antecedentEvents.flatMap(item => item.evidence)
+          ]),
+          explanation: "A causal or motivational step has multiple supported antecedents; all competing event and relation evidence is preserved instead of selecting one."
+        });
+      }
       const edge = causes[0]!;
       const antecedent = state.events.find(item => item.id === edge.from);
       if (!antecedent || antecedent.status !== "supported") return Object.freeze({
-        status: "unknown", answer: null, evidence: Object.freeze([]),
-        explanation: "A causal chain points to an antecedent that is not independently supported."
+        status: "unknown", answer: null,
+        evidence: freezeEvidence([
+          ...chain.flatMap(item => item.evidence),
+          ...chainEdges.flatMap(item => item.evidence),
+          ...edge.evidence,
+          ...(antecedent?.evidence ?? [])
+        ]),
+        explanation: "A causal chain points to an antecedent that is not independently supported; the relevant event and relation evidence is returned without asserting the cause as fact."
       });
       if (visited.has(antecedent.id)) return Object.freeze({
         status: "unknown", answer: null,
-        evidence: freezeEvidence([...chainEdges.flatMap(item => item.evidence), ...edge.evidence]),
-        explanation: "A causal cycle prevents a defensible explanation chain."
+        evidence: freezeEvidence([
+          ...chain.flatMap(item => item.evidence),
+          ...chainEdges.flatMap(item => item.evidence),
+          ...edge.evidence,
+          ...antecedent.evidence
+        ]),
+        explanation: "A causal cycle prevents a defensible explanation chain; the cycle's event and relation evidence is retained for inspection."
       });
       visited.add(antecedent.id);
       chainEdges.push(edge);
@@ -743,7 +763,7 @@ export function answerRuntime30NarrativeQuestion(
       }
       if (matches.length === 1) {
         const match = matches[0]!;
-        if ((match.character.identityStatus ?? "confirmed") !== "confirmed") {
+        if (resolveRuntime30NarrativeCharacterIdentityStatus(match.character) !== "confirmed") {
           unresolvedArgument = true;
           identityEvidence.push(...argument.evidence, ...match.mentions);
           continue;
