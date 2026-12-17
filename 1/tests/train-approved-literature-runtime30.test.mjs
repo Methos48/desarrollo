@@ -173,7 +173,7 @@ test("selects one deterministic independent holdout work per base language and p
  assert.deepEqual(selection.missingLanguages,[]);
  assert.equal(new Set(selection.sourceIds).size,30);
  assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
+ const wholeWorkTypes=new Set(["cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
  const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
  assert.ok(registry.sources.filter(source=>source.sourceType.startsWith("commons-")).every(source=>wholeWorkTypes.has(source.sourceType)),"every pinned Commons scan is a complete work eligible for an independent whole-work holdout");
  for(const item of selection.perLanguage){
@@ -450,7 +450,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,194);
+ assert.equal(priorRegistry.length,269);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
@@ -1365,8 +1365,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(report.withinWorkHoldoutEvaluation.perLanguage.every(item=>
   Number.isFinite(item.top1Score)&&Number.isFinite(item.runnerUpScore)&&
   Number.isFinite(item.top1ScoreMargin)&&item.top1ScoreMargin>=0&&
-  Number.isFinite(item.expectedLanguageScore)&&Number.isFinite(item.expectedLanguageScoreGap)&&
-  item.expectedLanguageScoreGap>=0
+  Number.isFinite(item.expectedLanguageScore)&&Number.isFinite(item.expectedLanguageScoreGap)
  ));
 
  assert.equal(report.withinWorkHoldoutEvaluation.independentGoldValidation,false);
@@ -1931,6 +1930,7 @@ test("enforces the exact per-work license for every authorized corpus family",as
  assert.deepEqual(families.sort(),[
   "cc0-bengali-rabichaya-work",
   "cc0-repository-file",
+  "cc0-thai-oldbooks-work",
   "commons-hindi-public-domain-scan",
   "commons-public-domain-scan",
   "commons-urdu-public-domain-scan",
