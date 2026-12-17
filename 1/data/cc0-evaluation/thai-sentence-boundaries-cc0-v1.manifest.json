@@ -1,0 +1,142 @@
+{
+  "schema": "runtime30-cc0-evaluation-corpus/1.0.0",
+  "datasetId": "thai-sentence-boundaries-cc0-v1",
+  "language": {
+    "base": "th",
+    "tag": "th-TH",
+    "name": "Thai"
+  },
+  "usage": {
+    "evaluationAllowed": true,
+    "trainingAllowed": false,
+    "productionLexiconAllowed": false
+  },
+  "isolation": {
+    "policy": "evaluation-only; exclude from training, tuning, lexicon extraction and checkpoint updates",
+    "reason": "Independent gold material is reserved for evaluation to prevent leakage.",
+    "split": "independent-source-gold-evaluation"
+  },
+  "upstream": {
+    "repository": "https://github.com/capytron/thai-sentence-boundaries",
+    "commit": "60defaf5260e4321276798df283edab4d78686c3",
+    "commitUrl": "https://github.com/capytron/thai-sentence-boundaries/commit/60defaf5260e4321276798df283edab4d78686c3",
+    "readmeUrl": "https://github.com/capytron/thai-sentence-boundaries/blob/60defaf5260e4321276798df283edab4d78686c3/README.md",
+    "licenseUrl": "https://github.com/capytron/thai-sentence-boundaries/blob/60defaf5260e4321276798df283edab4d78686c3/LICENSE",
+    "selectedRegisters": [
+      "handgold_prose",
+      "formal_news",
+      "academic_legal",
+      "novel_dialogue",
+      "social_chat",
+      "poetry_lyrics",
+      "tricky_tokens"
+    ],
+    "excludedFiles": [
+      "data/tatoeba_synth.jsonl",
+      "data/all.jsonl"
+    ],
+    "exclusionReason": "Tatoeba-derived rows are CC-BY-2.0-FR and all.jsonl mixes CC0 and CC-BY; neither is admitted by the strict CC0/public-domain policy."
+  },
+  "sources": [
+    {
+      "path": "data/handgold_prose.jsonl",
+      "gitBlobSha": "a6dd255f659f750367c4ed2d49c9773fe10a9fb1",
+      "sha256": "0f4a75f61e5359a89aaf4bf4c5d0c172ac4c01b37edca996c8ad42c71fd6e05d",
+      "utf8Bytes": 143262,
+      "records": 16,
+      "goldSentences": 182,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/formal_news.jsonl",
+      "gitBlobSha": "c08522f897246f62a213d3de3a71aff9e505337d",
+      "sha256": "624f2066dbd20ff9e7e5dac32bb95e84a5cfd009e59f988f782d10b996d13d3a",
+      "utf8Bytes": 12028,
+      "records": 1,
+      "goldSentences": 22,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/academic_legal.jsonl",
+      "gitBlobSha": "64646a9ff18f9daea639a365fc2cea2e9277bf55",
+      "sha256": "5fb51027259af810db20d7c88a6eae41306e54e3c77e8560a6f38ad9b249254b",
+      "utf8Bytes": 11530,
+      "records": 1,
+      "goldSentences": 21,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/novel_dialogue.jsonl",
+      "gitBlobSha": "2112bf2e1d2db889371ad4eb51a01bf9880aba01",
+      "sha256": "8a9dccf3e9ff4fe5a0b24a12eaa2be86e6b4429f31f47b791df4709adab8ceed",
+      "utf8Bytes": 7406,
+      "records": 1,
+      "goldSentences": 23,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/social_chat.jsonl",
+      "gitBlobSha": "0d3a2651269692eb79449ec848501a5270bc9a9e",
+      "sha256": "e1b49292a41b91f2edd487b8e20813afddd4b131b59b91096cb0b0ee784075b5",
+      "utf8Bytes": 3370,
+      "records": 1,
+      "goldSentences": 22,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/poetry_lyrics.jsonl",
+      "gitBlobSha": "863a728095c5c483e084fe65c4089c6e18ae2089",
+      "sha256": "c66aafc85348e0cd02b873240b020a5ff1d4e8bdcf860d4e080eb5c96d0dba09",
+      "utf8Bytes": 5704,
+      "records": 5,
+      "goldSentences": 21,
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "data/tricky_tokens.jsonl",
+      "gitBlobSha": "c81c1282b1d0badaf25606928425dee1a714c9d6",
+      "sha256": "698fb46c8ee337649e6b3eb5be6b615a59df1b18a5e164c684220f19f57a2102",
+      "utf8Bytes": 8146,
+      "records": 1,
+      "goldSentences": 22,
+      "license": "CC0-1.0"
+    }
+  ],
+  "corpus": {
+    "path": "1/data/cc0-evaluation/thai-sentence-boundaries-cc0-v1.jsonl",
+    "sha256": "15421ba88ad52dfc2fbc7ee9b0d24a97889cb14ab39483905080ed8fcafaa4bc",
+    "utf8Bytes": 192981,
+    "records": 26,
+    "goldSentences": 313,
+    "recordsByRegister": {
+      "handgold_prose": 16,
+      "formal_news": 1,
+      "academic_legal": 1,
+      "novel_dialogue": 1,
+      "social_chat": 1,
+      "poetry_lyrics": 5,
+      "tricky_tokens": 1
+    },
+    "goldSentencesByRegister": {
+      "handgold_prose": 182,
+      "formal_news": 22,
+      "academic_legal": 21,
+      "novel_dialogue": 23,
+      "social_chat": 22,
+      "poetry_lyrics": 21,
+      "tricky_tokens": 22
+    }
+  },
+  "validation": {
+    "allRowsExplicitlyCC0": true,
+    "sentenceReconstructionVerifiedByImportCheck": true,
+    "sourceFilesPinnedToImmutableCommit": true,
+    "sha256Algorithm": "SHA-256",
+    "noCCBYRowsIncluded": true
+  },
+  "limitations": [
+    "Small seed benchmark; not a training corpus.",
+    "Single-source annotation; no multi-annotator agreement study.",
+    "Measures sentence-boundary segmentation only, not full language comprehension."
+  ]
+}
