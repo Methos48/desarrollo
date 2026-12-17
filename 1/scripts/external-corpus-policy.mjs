@@ -1065,13 +1065,13 @@ export function assertApprovedTestValidationSource(source) {
     const approved = HINDI_SCANS.get(id);
     if (!approved || source.languageBase !== "hi" || source.languageName !== "Hindi" ||
         source.iso6393 !== "hin" || source.locale !== "hi" ||
-        source.title !== approved.title || source.titleLatin !== (approved.titleLatin ?? null) ||
+        source.title !== approved.title || (source.titleLatin ?? null) !== (approved.titleLatin ?? null) ||
         source.author !== approved.author || source.authorNative !== approved.authorNative ||
         source.authorBirthYear !== approved.authorBirthYear ||
         source.authorDeathYear !== approved.authorDeathYear ||
         source.publicationYear !== approved.publicationYear ||
         source.publicDomainFrom !== approved.publicDomainFrom ||
-        source.publicDomainFromIndia !== (approved.publicDomainFromIndia ?? null) ||
+        (source.publicDomainFromIndia ?? null) !== (approved.publicDomainFromIndia ?? null) ||
         source.workLicense !== approved.workLicense ||
         source.rightsJurisdiction !== approved.rightsJurisdiction ||
         source.publicDomainVerified !== true ||
@@ -1080,7 +1080,7 @@ export function assertApprovedTestValidationSource(source) {
         source.rightsProofUrl !== approved.rightsProofUrl ||
         source.authorProofUrl !== approved.authorProofUrl ||
         source.lawProofUrl !== approved.lawProofUrl ||
-        source.brazilLawProofUrl !== (approved.brazilLawProofUrl ?? null) ||
+        (source.brazilLawProofUrl ?? null) !== (approved.brazilLawProofUrl ?? null) ||
         JSON.stringify(source.additionalRightsEvidence ?? null) !== JSON.stringify(approved.additionalRightsEvidence ?? null) ||
         source.pdfPageRange?.from !== approved.pdfPageRange.from ||
         source.pdfPageRange?.to !== approved.pdfPageRange.to ||
@@ -1089,7 +1089,7 @@ export function assertApprovedTestValidationSource(source) {
         source.maxBytes !== approved.maxBytes ||
         source.expectedFileSha1 !== approved.expectedFileSha1 ||
         source.expectedFileBytes !== approved.expectedFileBytes ||
-        source.sourceVariety !== (approved.sourceVariety ?? null) ||
+        (source.sourceVariety ?? null) !== (approved.sourceVariety ?? null) ||
         source.sourceScope !== approved.sourceScope) {
       rejectSource(id,"SOURCE_NOT_ALLOWLISTED","Hindi scan does not match its exact Commons file, original-work rights, author term, Indian Section 22 evidence or OCR page/hash pins.");
     }

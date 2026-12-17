@@ -184,7 +184,9 @@ export function auditRuntime30AuthorizedRegistry(registry) {
         source.iso6393 === "hin" && source.locale === "hi" && source.publicDomainVerified === true &&
         source.ocrLanguage === "hin" && source.ocrDpi === 150 &&
         Number.isSafeInteger(source.expectedPageCount) && Number.isSafeInteger(source.maxBytes) &&
-        source.pdfPageRange?.from === 1 && source.pdfPageRange?.to === source.expectedPageCount &&
+        Number.isSafeInteger(source.pdfPageRange?.from) && Number.isSafeInteger(source.pdfPageRange?.to) &&
+        source.pdfPageRange.from >= 1 && source.pdfPageRange.to >= source.pdfPageRange.from &&
+        source.pdfPageRange.to <= source.expectedPageCount &&
         Number.isSafeInteger(source.expectedFileBytes) && /^[a-f0-9]{40}$/iu.test(source.expectedFileSha1 ?? "") &&
         present(source.sourceUrl) && present(source.rightsProofUrl) && present(source.authorProofUrl) &&
         present(source.lawProofUrl) && present(source.sourceScope) && present(source.publicDomainProofBasis);
@@ -231,7 +233,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       if (!commonValid || (!exactShukla && !exactGodan)) {
         errors.push(label + " Hindi scan does not match one of the exact individually approved source/author/public-domain records, territorial terms, binary pins or OCR scopes.");
       }
-    } else source?.sourceType === "commons-urdu-public-domain-scan") {
+    } else if (source?.sourceType === "commons-urdu-public-domain-scan") {
       const termStart = Number.isSafeInteger(source.authorDeathYear) ? source.authorDeathYear + 61 : NaN;
       if (source.languageBase !== "ur" || source.languageName !== "Urdu" || source.iso6393 !== "urd" ||
           source.locale !== "ur" || !present(source.title) || !present(source.author) ||
