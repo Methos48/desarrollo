@@ -532,8 +532,9 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
  // Exact Iranica authority records used for the 1927 Persian work; never wildcard this host.
  "https://www.iranicaonline.org/articles/cahar-maqala/",
  "https://www.iranicaonline.org/articles/qazvini-mohammad/",
- // Exact German §64 legal proof used for the 1927 Persian edition; do not wildcard the legal host.
- "https://www.gesetze-im-internet.de/urhg/__64.html"
+ // Exact official German §64 proof URLs; do not wildcard the legal host.
+ "https://www.gesetze-im-internet.de/urhg/__64.html",
+ "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html"
 ]);
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
@@ -1480,11 +1481,11 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 /**
- * Decode source text as strict UTF-8 by default. The exact German §64 endpoint
- * is served in Windows-1252 by the official publisher; permit that legacy
- * encoding only for that single pinned URL and only when the decoded bytes
- * contain the exact legal section and term phrase required by the Persian
- * territorial-rights verifier. No other source gets a legacy-encoding path.
+ * Decode source text as strict UTF-8 by default. The official German publisher
+ * may serve its exact §64 page or consolidated statute text in Windows-1252;
+ * permit that legacy encoding only for those two exact pinned URLs. The
+ * downstream Persian rights verifier still requires the exact §64 term phrase.
+ * No other source or legal-host path gets a legacy-encoding exception.
  */
 export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  if(!(bytes instanceof Uint8Array))fail(label+" bytes must be Uint8Array.","SOURCE_ENCODING_INVALID");
@@ -1492,7 +1493,10 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  catch{
   let canonical;
   try{canonical=new URL(url).href;}catch{fail(label+" URL is invalid.","SOURCE_URL_INVALID");}
-  if(canonical!=="https://www.gesetze-im-internet.de/urhg/__64.html")fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
+  if(canonical!=="https://www.gesetze-im-internet.de/urhg/__64.html"&&
+     canonical!=="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html"){
+   fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
+  }
   let decoded;
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}

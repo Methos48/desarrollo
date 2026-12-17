@@ -2794,7 +2794,7 @@ test("CLI accepts only a bounded sample size and refuses model/output paths",()=
  assert.throws(()=>parseOptions(["--train=true"]),{code:"INVALID_ARGUMENT"});
 });
 
-test("German §64 source accepts the exact pinned Windows-1252 page only after UTF-8 decoding fails",()=>{
+test("German §64 proof accepts only the two exact official URLs and preserves strict Windows-1252 validation",()=>{
  const url="https://www.gesetze-im-internet.de/urhg/__64.html";
  const page="<!doctype html><html><body><h1>§ 64 Allgemeines</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
  const bytes=Uint8Array.from([...page].map(character=>{
@@ -2805,6 +2805,21 @@ test("German §64 source accepts the exact pinned Windows-1252 page only after U
  assert.throws(()=>new TextDecoder("utf-8",{fatal:true}).decode(bytes));
  const decoded=decodeRuntime30ApprovedSourceText(url,bytes,"German Copyright Act §64");
  assert.match(decoded,/§ 64/u);
+ const consolidatedUrl="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html";
+ assert.equal(assertRuntime30SourceUrlAllowlisted(consolidatedUrl),true);
+ const consolidatedPage="<!doctype html><html><body><h2>§ 64 Allgemeines</h2><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
+ const consolidatedBytes=Uint8Array.from([...consolidatedPage].map(character=>{
+  const code=character.codePointAt(0);
+  if(code>255)throw new Error("Fixture must contain only Windows-1252 code points.");
+  return code;
+ }));
+ assert.throws(()=>new TextDecoder("utf-8",{fatal:true}).decode(consolidatedBytes));
+ const consolidatedDecoded=decodeRuntime30ApprovedSourceText(consolidatedUrl,consolidatedBytes,"German consolidated Copyright Act");
+ assert.match(consolidatedDecoded,/§ 64/u);
+ assert.match(consolidatedDecoded,/siebzig Jahre nach dem Tode des Urhebers/u);
+ assert.throws(()=>assertRuntime30SourceUrlAllowlisted(
+  "https://www.gesetze-im-internet.de/urhg/__65.html"
+ ),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
  assert.match(decoded,/siebzig Jahre nach dem Tode des Urhebers/u);
  assert.throws(()=>decodeRuntime30ApprovedSourceText(
   "https://www.iranicaonline.org/articles/cahar-maqala/",
