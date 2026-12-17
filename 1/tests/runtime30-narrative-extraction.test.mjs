@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractRuntime30NarrativeCandidates, buildRuntime30NarrativeCandidateState } from "../dist/index.js";
+import {
+  extractRuntime30NarrativeCandidates,
+  extractRuntime30NarrativeCandidatesFromResult,
+  buildRuntime30NarrativeCandidateState,
+} from "../dist/index.js";
 
 const source = "Mara opened the gate";
 const response = () => ({
@@ -130,4 +134,51 @@ test("rejects fabricated predicate or role text before projecting into the graph
     candidates:extraction.candidates.map(item=>({...item,arguments:item.arguments.map((arg,index)=>index===0?{...arg,text:"Lara"}:arg)}))
   };
   assert.throws(()=>buildRuntime30NarrativeCandidateState("story-1",source,"en",fabricatedRole));
+});
+
+test("keeps identical proper-name surfaces as separate mention nodes when their source spans differ",()=>{
+  const text="Mara greeted Mara";
+  const predicateStart=text.indexOf("greeted");
+  const secondStart=text.lastIndexOf("Mara");
+  const predicate={
+    text:"greeted",lemma:"greet",upos:"VERB",
+    startUtf16:predicateStart,endUtf16:predicateStart+"greeted".length
+  };
+  const evidence={
+    evidenceId:"two-mara-mentions",
+    engine:"linguistic-specialist",
+    engineVersion:"test-specialist@1",
+    languageTag:"en",
+    layer:"semantic-relations",
+    status:"candidate",
+    span:{start:0,end:text.length},
+    payload:{status:"complete",candidates:[{
+      frameId:"GREET_TWO_PARTICIPANTS",
+      frameLabel:"one participant greets another participant",
+      relations:[
+        {semanticRole:"agent",supported:true,predicate,argument:{
+          text:"Mara",lemma:"Mara",upos:"PROPN",startUtf16:0,endUtf16:4,
+          morphologyStatus:"not-supplied"
+        }},
+        {semanticRole:"patient",supported:true,predicate,argument:{
+          text:"Mara",lemma:"Mara",upos:"PROPN",startUtf16:secondStart,endUtf16:secondStart+4,
+          morphologyStatus:"not-supplied"
+        }}
+      ]
+    }]},
+    scoreMeaning:"test-only frame",
+    sourceKind:"project-owned",
+    provenance:["fixture:repeated-name-spans"]
+  };
+  const extraction=extractRuntime30NarrativeCandidates(text,"en",[{
+    engine:"linguistic-specialist",
+    engineVersion:"test-specialist@1",
+    diagnostics:[],
+    evidence:[evidence]
+  }]);
+  const state=buildRuntime30NarrativeCandidateState("repeated-name-story",text,"en",extraction);
+  assert.equal(state.characters.length,2);
+  assert.deepEqual(state.characters.map(item=>item.id),["mention-0-4","mention-"+secondStart+"-"+(secondStart+4)]);
+  assert.deepEqual(state.characters.map(item=>item.aliases),[["Mara"],["Mara"]]);
+  assert.deepEqual(state.characters.map(item=>item.mentions[0].quote),["Mara","Mara"]);
 });
