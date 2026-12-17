@@ -6,13 +6,13 @@ import { assertApprovedTestValidationSource } from "../scripts/external-corpus-p
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 267 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 268 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 267);
+  assert.equal(report.sourceCount, 268);
   assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.id, 5);
@@ -41,7 +41,7 @@ test("the closed owner allowlist has exactly 267 item-level authorized sources a
 
   assert.equal(report.perLanguage.tr, 7);
   assert.equal(report.perLanguage.el, 6);
-  assert.equal(report.perLanguage.uk, 5);
+  assert.equal(report.perLanguage.uk, 6);
   assert.equal(report.perLanguage.da, 6);
   assert.equal(report.perLanguage.el, 6);
   assert.equal(report.perLanguage.no, 7);
@@ -73,6 +73,7 @@ test("the closed owner allowlist has exactly 267 item-level authorized sources a
     "commons-tamil-public-domain-scan": 1,
     "commons-arabic-public-domain-scan": 2,
     "commons-thai-public-domain-scan": 1,
+    "commons-ukrainian-public-domain-scan": 1,
     "macocu-parallel-sentence-tsv": 3,
     "soranoha-public-domain-plaintext": 21,
     "cc0-bengali-rabichaya-work": 39,
@@ -93,6 +94,17 @@ test("the closed owner allowlist has exactly 267 item-level authorized sources a
   assert.equal(thai.expectedFileBytes,null);
   assert.equal(thai.expectedPageCount,193);
   assert.equal(thai.ocrLanguage,"tha");
+  const ukrainian=registry.sources.find(source=>source.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+  assert.ok(ukrainian);
+  assert.equal(ukrainian.workLicense,"Public domain in Ukraine and Brazil");
+  assert.equal(ukrainian.publicDomainFrom,"2007-01-01");
+  assert.equal(ukrainian.authorDeathDate,"1936-12-07");
+  assert.equal(ukrainian.expectedFileSha1,null);
+  assert.equal(ukrainian.expectedFileBytes,null);
+  assert.equal(ukrainian.expectedPageCount,30);
+  assert.deepEqual(ukrainian.pdfPageRange,{from:4,to:29});
+  assert.equal(ukrainian.ocrLanguage,"ukr");
+  assert.equal(assertApprovedTestValidationSource(ukrainian),true);
   const arabic=registry.sources.find(source=>source.sourceId==="commons-ar-qatf-alzuhur-1885");
   assert.ok(arabic);
   assert.equal(arabic.workLicense,"Public domain in Lebanon");

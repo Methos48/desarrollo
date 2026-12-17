@@ -649,7 +649,8 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       (sourceMetadata.sourceType==="commons-vietnamese-public-domain-scan"&&sourceMetadata.languageBase==="vi")||
       (sourceMetadata.sourceType==="commons-tamil-public-domain-scan"&&sourceMetadata.languageBase==="ta")||
       (sourceMetadata.sourceType==="commons-arabic-public-domain-scan"&&sourceMetadata.languageBase==="ar")||
-      (sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&sourceMetadata.languageBase==="th"));
+      (sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&sourceMetadata.languageBase==="th")||
+      (sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&sourceMetadata.languageBase==="uk"));
      const retryableNetworkFailure=code==="SOURCE_NETWORK_RETRIES_EXHAUSTED"||
       /^SOURCE_HTTP_(?:408|425|429|5[0-9]{2})$/u.test(code);
      // Project Gutenberg already exhausts three registered rsync mirrors, two
@@ -698,7 +699,9 @@ export async function mapSourcesWithConcurrency(sources,concurrency,worker,signa
       sourceMetadata.languageBase==="ar"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
      const rejectedThaiOcrQuality=sourceMetadata.sourceType==="commons-thai-public-domain-scan"&&
       sourceMetadata.languageBase==="th"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
-     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality||rejectedThaiOcrQuality){
+     const rejectedUkrainianOcrQuality=sourceMetadata.sourceType==="commons-ukrainian-public-domain-scan"&&
+      sourceMetadata.languageBase==="uk"&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(code);
+     if(/^(?:SOURCE_HTTP_(?:404|408|410|425|429|5[0-9]{2})|SOURCE_NETWORK_RETRIES_EXHAUSTED)$/u.test(code)||retryableOcrTimeout||rejectedGutenbergPayload||insufficientMaCoCuSample||exceededMaCoCuQuarantineLimit||rejectedMcmEditorialQuality||rejectedHindiOcrQuality||rejectedUrduOcrQuality||rejectedVietnameseOcrQuality||rejectedTamilOcrQuality||rejectedArabicOcrQuality||rejectedThaiOcrQuality||rejectedUkrainianOcrQuality){
       failures.push({sourceId:sourceMetadata.sourceId??source.sourceId,languageBase:sourceMetadata.languageBase??source.languageBase,errorCode:code});
       break;
      }
@@ -2764,6 +2767,101 @@ async function acquireTamil(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+/** Verify the exact Stefanyk Commons edition, authority record and Ukraine/Brazil life-plus-70 terms. */
+export function verifyRuntime30UkrainianRightsEvidence(source,rightsText,authorText,editionText,ukrainianLawText,brazilLawText,options={}){
+ assertApprovedTestValidationSource(source);
+ if(source?.sourceType!=="commons-ukrainian-public-domain-scan"||source?.languageBase!=="uk"||
+    source?.rightsJurisdiction!=="Ukraine and Brazil"||![rightsText,authorText,editionText,ukrainianLawText,brazilLawText].every(value=>typeof value==="string")){
+  fail("Ukrainian public-domain verification requires the exact Commons scan, Stefanyk authority, edition index and both territorial statutes.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ const rights=htmlText(rightsText),author=htmlText(authorText),edition=htmlText(editionText),ukLaw=htmlText(ukrainianLawText),brLaw=htmlText(brazilLawText);
+ const fileIdentity=rights.includes(source.title)&&rights.includes("1928")&&rights.includes("Kharkiv")&&/30 pages/iu.test(rights)&&
+  /life plus 80 years or fewer/iu.test(rights)&&/Public Domain Mark 1\.0/iu.test(rights)&&
+  /published[\s\S]*January 1, 1931/iu.test(rights)&&/public domain/iu.test(rights);
+ const authorIdentity=(authorIdentityMatches(author,source.author)||author.includes(source.authorNative))&&
+  /7 December 1936|December 7, 1936|1936-12-07/iu.test(author);
+ const editionIdentity=edition.includes(source.title)&&edition.includes(source.authorNative)&&/1928/iu.test(edition);
+ const ukrainianTerm=/(?:стаття|article)\s*31/iu.test(ukLaw)&&/(?:70|seventy)\s*(?:років|years)/iu.test(ukLaw)&&
+  /1\s*січня/iu.test(ukLaw)&&/смерті автора/iu.test(ukLaw);
+ const brazilianTerm=/Art(?:igo)?\.?\s*41/iu.test(brLaw)&&/(?:70|setenta)\s*(?:anos|years)/iu.test(brLaw)&&
+  /1[º°]?\s*de janeiro/iu.test(brLaw)&&/falecimento/iu.test(brLaw);
+ const publicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+71:NaN;
+ const expectedPublicDomainFrom=Number.isSafeInteger(publicDomainYear)?publicDomainYear+"-01-01":null;
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!authorIdentity||!editionIdentity||!ukrainianTerm||!brazilianTerm||
+    source.authorBirthYear>=source.authorDeathYear||source.publicationYear>=source.authorDeathYear||
+    source.authorBirthDate!=="1871-05-14"||source.authorDeathDate!=="1936-12-07"||
+    expectedPublicDomainFrom!==source.publicDomainFrom||!Number.isSafeInteger(publicDomainYear)||publicDomainYear>currentYear){
+  fail("Stefanyk scan lacks exact Commons/edition identity or current Ukraine and Brazil life-plus-70 evidence.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({jurisdiction:"Ukraine and Brazil",rightsBasis:"ukraine-law-2811-ix-article-31-2-and-brazil-law-9610-article-41-life-plus-70",
+  authorBirthDate:source.authorBirthDate,authorDeathDate:source.authorDeathDate,authorDeathYear:source.authorDeathYear,
+  firstPublicationYear:source.publicationYear,termExpiryDate:"2006-12-31",publicDomainFrom:expectedPublicDomainFrom,
+  expectedPageCount:source.expectedPageCount,ocrPageRange:Object.freeze({...source.pdfPageRange})});
+}
+export function verifyRuntime30UkrainianPdfHeader(source,bytes){
+ if(!source||!(bytes instanceof Uint8Array)||bytes.length<1024)fail("Ukrainian PDF verification requires a source record and non-empty PDF binary.","SOURCE_SCAN_INVALID");
+ if(bytes.length>source.maxBytes||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")fail("Stefanyk Commons scan exceeds its size ceiling or is not a PDF.","SOURCE_SCAN_INVALID");
+ return true;
+}
+async function acquireUkrainian(source,deps){
+ assertApprovedTestValidationSource(source);
+ const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acceptance */}};
+ const [rightsPage,authorPage,editionPage,ukrainianLawPage,brazilLawPage]=await Promise.all([
+  getText(source.rightsProofUrl,"Stefanyk Commons public-domain proof",2_000_000,deps),
+  getText(source.authorProofUrl,"Stefanyk author authority proof",1_500_000,deps),
+  getText(source.editionProofUrl,"Stefanyk 1928 edition index and page-scope proof",2_000_000,deps),
+  getText(source.lawProofUrl,"Ukraine Law No. 2811-IX Article 31(2)",1_500_000,deps),
+  getText(source.brazilLawProofUrl,"Brazil Law No. 9.610/1998 Article 41",1_500_000,deps)
+ ]);
+ const rights=verifyRuntime30UkrainianRightsEvidence(source,rightsPage.text,authorPage.text,editionPage.text,ukrainianLawPage.text,brazilLawPage.text);
+ reportProgress({event:"ukrainian-scan-download-started",maximumBytes:source.maxBytes});
+ const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ reportProgress({event:"ukrainian-scan-download-completed",downloadedBytes:pdf.length});
+ verifyRuntime30UkrainianPdfHeader(source,pdf);
+ return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-uk-"));
+  try{
+   await chmod(directory,0o700);
+   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
+   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
+   if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
+    fail("Stefanyk scan page count differs from its exact 30-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"ukrainian-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+   reportProgress({event:"ukrainian-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
+   await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+   const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
+   if(images.length!==source.pdfPageRange.to-source.pdfPageRange.from+1)fail("Stefanyk OCR did not render every authorized literary page.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"ukrainian-ocr-render-completed",renderedPages:images.length});
+   const textPages=await runRuntime30IndonesianOcrPagesWithConcurrency(images,async(image,_index,signal)=>{
+    const page=await runRuntime30OcrCommand("tesseract",[path.join(directory,image),"stdout","-l",source.ocrLanguage,"--psm","6"],{encoding:"utf8",maxBuffer:4_000_000,signal});
+    return page.stdout;
+   },{signal:deps.signal,pageFrom:source.pdfPageRange.from,
+    onPageStarted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"ukrainian-ocr-page-started",pageNumber,completedPages,totalPages}),
+    onPageCompleted:({pageNumber,completedPages,totalPages})=>reportProgress({event:"ukrainian-ocr-page-completed",pageNumber,completedPages,totalPages})});
+   const text=textPages.join("\n").replace(/\f/gu,"\n").normalize("NFC").trim();
+   const codePoints=Array.from(text).length,letters=Array.from(text).filter(character=>/\p{L}/u.test(character));
+   const cyrillicLetters=letters.filter(character=>/\p{Script=Cyrillic}/u.test(character));
+   const ukrainianLetters=cyrillicLetters.filter(character=>/[іїєґІЇЄҐ]/u.test(character));
+   if(codePoints<MIN||cyrillicLetters.length<MIN||letters.length===0||cyrillicLetters.length/letters.length<0.85||ukrainianLetters.length<8||text.includes("\uFFFD"))
+    fail("Stefanyk OCR did not produce sufficient clean Ukrainian-script text.","SOURCE_LANGUAGE_MISMATCH");
+   reportProgress({event:"ukrainian-ocr-text-validated",codePoints,cyrillicLetterCount:cyrillicLetters.length,ukrainianSpecificLetterCount:ukrainianLetters.length,letterCount:letters.length});
+   const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+    license:"Public domain in Ukraine and Brazil",sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
+    authorProofUrl:source.authorProofUrl,editionProofUrl:source.editionProofUrl,lawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),editionProofSha256:hash(editionPage.bytes),
+    lawProofSha256:hash(ukrainianLawPage.bytes),brazilLawProofSha256:hash(brazilLawPage.bytes),acquiredAtUtc:new Date().toISOString(),
+    rightsVerification:rights,sourceVariety:source.sourceVariety,
+    ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,
+     renderDpi:source.ocrDpi,renderedPages:images.length,cyrillicLetterCount:cyrillicLetters.length,ukrainianSpecificLetterCount:ukrainianLetters.length,
+     letterCount:letters.length,unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}
+   };
+  }finally{await rm(directory,{recursive:true,force:true});}
+ });
+}
 /** Verify the 1936 Commons scan, author identity and Thai Copyright Act Sections 19/25. */
 export function verifyRuntime30ThaiRightsEvidence(source,rightsText,authorText,lawText,options={}){
  assertApprovedTestValidationSource(source);
@@ -3233,6 +3331,7 @@ async function acquire(source,proof,deps){
  if(source.sourceType==="commons-hindi-public-domain-scan")return acquireHindi(source,deps);
  if(source.sourceType==="commons-urdu-public-domain-scan")return acquireUrdu(source,deps);
  if(source.sourceType==="commons-arabic-public-domain-scan")return acquireArabic(source,deps);
+ if(source.sourceType==="commons-ukrainian-public-domain-scan")return acquireUkrainian(source,deps);
  if(source.sourceType==="commons-thai-public-domain-scan")return acquireThai(source,deps);
  if(source.sourceType==="commons-vietnamese-public-domain-scan")return acquireVietnamese(source,deps);
  if(source.sourceType==="commons-tamil-public-domain-scan")return acquireTamil(source,deps);

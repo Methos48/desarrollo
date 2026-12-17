@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
-import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
+import {parseOptions,stripMarkdownFrontmatter,stripProjectGutenberg,sampleTextEvenly,sampleRuntime30SentenceLinesEvenly,sanitizeRuntime30CommonVoiceSentenceCollector,resolveRuntime30BalancedSourceSampleBudget,splitRuntimeChunks,authorIdentityMatches,getBytes,resolveRetryAfterMilliseconds,resolveRuntime30GutenbergMirrorUrl,resolveRuntime30GutenbergWaterlooMirrorUrl,resolveRuntime30GutenbergXmissionMirrorUrl,resolveRuntime30GutenbergFallbackMirrorUrl,resolveRuntime30GutenbergRsyncDirectory,parseRuntime30GutenbergRsyncTextFiles,fetchRuntime30GutenbergSource,fetchRuntime30GutenbergRsyncSource,fetchRuntime30BrazilianRightsProof,validateRuntime30BrazilianGutenbergRights,fetchRuntime30IndonesianLawProof,verifyRuntime30IndonesianCopyrightLawText,verifyRuntime30IndonesianRightsEvidence,verifyRuntime30IndonesianPdfPins,verifyRuntime30IndonesianPageCount,fetchRuntime30PinnedMcmFile,acquireRuntime30McmWork,acquireRuntime30SoranohaWork,createRuntime30KeyedSerialQueue,validateApprovedLiteratureRuntime30,summarizeRuntime30LayerEvidence,summarizeRuntimeLayerCoverage,mapSourcesWithConcurrency,RUNTIME30_MAX_CONCURRENT_SOURCES,createRuntime30CoveragePrioritizedAcquisitionQueue,createRuntime30SerialQueue,createWikimediaCurlArguments,createRuntime30GutenbergMirrorCurlArguments,runRuntime30OcrCommand,RUNTIME30_OCR_COMMAND_TIMEOUT_MS,RUNTIME30_INDONESIAN_OCR_PAGE_WORKERS,runRuntime30IndonesianOcrPagesWithConcurrency,withRuntime30IndonesianOcrSlot,acquireRuntime30GutenbergWork,extractRuntime30McmStorySegment,normalizeRuntime30McmSourceText,assertRuntime30McmSegmentCodePoints,resolveRuntime30SourceVersion,isRuntime30McmEditorialQualityBlocked,buildRuntime30RabiChayaWorkText,verifyRuntime30RabiChayaRightsProof,createRuntime30ParquetArrayBuffer,parseRuntime30DracorTeiDocument,fetchRuntime30PinnedDracorFile,verifyRuntime30HindiRightsEvidence,verifyRuntime30HindiPdfPins,verifyRuntime30UrduRightsEvidence,verifyRuntime30UrduPdfPins,verifyRuntime30VietnameseRightsEvidence,verifyRuntime30VietnamesePdfPins,verifyRuntime30TamilRightsEvidence,verifyRuntime30TamilPdfPins,verifyRuntime30ArabicRightsEvidence,verifyRuntime30ArabicPdfHeader,verifyRuntime30ThaiRightsEvidence,verifyRuntime30ThaiPdfHeader,verifyRuntime30UkrainianRightsEvidence,verifyRuntime30UkrainianPdfHeader,verifyRuntime30KoreanRightsEvidence,verifyRuntime30KoreanPlaintext} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {assertApprovedTestValidationSource,assertExternalTrainingDisabled,EXTERNAL_CORPUS_POLICY_ID} from "../scripts/external-corpus-policy.mjs";
 import {resolveRuntime30ContentDispositionFilename} from "../scripts/runtime30-content-disposition-filename.mjs";
 import {RUNTIME30_AUTHORIZED_REGISTRY_ID,RUNTIME30_AUTHORIZED_REGISTRY_PURPOSE,RUNTIME30_AUTHORIZED_SOURCE_COUNT} from "../scripts/audit-runtime30-authorized-registry.mjs";
@@ -224,6 +224,38 @@ test("Thai scan rights require exact Commons metadata, author dates and current 
  assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights,author,law.replace("SECTION 25","SECTION 24"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
  assert.throws(()=>verifyRuntime30ThaiRightsEvidence(source,rights,author,law.replace("fifty years","seventy years"),{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
 });
+test("Ukrainian Stefanyk rights require the exact Commons work, edition identity and Ukrainian/Brazilian life-plus-70 terms",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+ assert.ok(source);
+ assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights="File: Стефаник В. Злодій. Кленові листки (1928).pdf Vasyl Stefanyk Kharkiv 1928 30 pages. The author died in 1936, so this work is in the public domain in countries where the copyright term is the author's life plus 80 years or fewer. Published before January 1, 1931. Public Domain Mark 1.0.";
+ const author="Stefanyk, Vasyl (Стефаник, Василь), born 14 May 1871, died 7 December 1936.";
+ const edition="Василь Стефаник Злодій. Кленові листки Харків Український Робітник 1928. Усі сторінки індексу перевірені. Повністю включено.";
+ const ukrainianLaw="Стаття 31. Строк чинності майнових прав інтелектуальної власності на твір становить 70 років, що обчислюються з 1 січня року, наступного за роком смерті автора.";
+ const brazilianLaw="Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subsequente ao de seu falecimento.";
+ const proof=verifyRuntime30UkrainianRightsEvidence(source,rights,author,edition,ukrainianLaw,brazilianLaw,{currentYear:2026});
+ assert.equal(proof.jurisdiction,"Ukraine and Brazil");
+ assert.equal(proof.termExpiryDate,"2006-12-31");
+ assert.equal(proof.publicDomainFrom,"2007-01-01");
+ assert.equal(proof.ocrPageRange.from,4);
+ assert.equal(proof.ocrPageRange.to,29);
+ assert.throws(()=>verifyRuntime30UkrainianRightsEvidence(source,rights,author,edition,ukrainianLaw.replace("70 років","50 років"),brazilianLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30UkrainianRightsEvidence(source,rights,author.replace("1936","1937"),edition,ukrainianLaw,brazilianLaw,{currentYear:2026}),{code:"SOURCE_LICENSE_UNVERIFIED"});
+ assert.throws(()=>verifyRuntime30UkrainianRightsEvidence({...source,authorDeathYear:1937},rights,author,edition,ukrainianLaw,brazilianLaw,{currentYear:2026}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+test("Ukrainian Commons PDF validator enforces the signature and 10 MiB size ceiling",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-uk-zlodii-klenovi-lystky-1928");
+ assert.ok(source);
+ const bytes=new Uint8Array(2048);
+ bytes.set(new TextEncoder().encode("%PDF-1.7"));
+ assert.equal(verifyRuntime30UkrainianPdfHeader(source,bytes),true);
+ assert.throws(()=>verifyRuntime30UkrainianPdfHeader({...source,maxBytes:1024},bytes),{code:"SOURCE_SCAN_INVALID"});
+ const invalid=new Uint8Array(2048);
+ invalid.set(new TextEncoder().encode("NOTPDF"));
+ assert.throws(()=>verifyRuntime30UkrainianPdfHeader(source,invalid),{code:"SOURCE_SCAN_INVALID"});
+});
+
 test("Thai PDF validation enforces the PDF header and 12 MiB size ceiling",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-th-private-international-law-1936");
  assert.ok(source);

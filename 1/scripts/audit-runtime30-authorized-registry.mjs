@@ -32,18 +32,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-267" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-16-268" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 267 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-267" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 268 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-16-268" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "51f2e0cb2647f0239ce9c5fdc68d2af0af20aa5f" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 267 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 268 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 267 ||
-      AUTHORIZED_SOURCE_IDS.size !== 267 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 268 ||
+      AUTHORIZED_SOURCE_IDS.size !== 268 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -228,6 +228,30 @@ export function auditRuntime30AuthorizedRegistry(registry) {
     } else if (source?.sourceType === RUNTIME30_KCC_KOREAN_EXPIRED_WORK.sourceType) {
       if (Object.entries(RUNTIME30_KCC_KOREAN_EXPIRED_WORK).some(([key,value]) => source[key] !== value)) {
         errors.push(label + " Korean KCC work/author records, Korean and Brazilian terms or pinned UTF-8 attachment metadata differ from the individually authorized item.");
+      }
+    } else if (source?.sourceType === "commons-ukrainian-public-domain-scan") {
+      if (source.languageBase !== "uk" || source.languageName !== "Ukrainian" || source.iso6393 !== "ukr" || source.locale !== "uk" ||
+          source.title !== "Злодій. Кленові листки" || source.author !== "Vasyl Stefanyk" || source.authorNative !== "Василь Стефаник" ||
+          source.authorBirthYear !== 1871 || source.authorDeathYear !== 1936 || source.authorBirthDate !== "1871-05-14" || source.authorDeathDate !== "1936-12-07" ||
+          source.publicationYear !== 1928 || source.publicationPlace !== "Kharkiv, Ukrainian SSR" || source.publisher !== "Український Робітник" ||
+          source.publicDomainFrom !== "2007-01-01" || source.workLicense !== "Public domain in Ukraine and Brazil" || source.rightsJurisdiction !== "Ukraine and Brazil" || source.publicDomainVerified !== true ||
+          source.publicDomainProofBasis !== "Law of Ukraine No. 2811-IX Article 31(2) provides a seventy-year term counted from 1 January of the year following the author's death. Vasyl Stefanyk died on 7 December 1936, so the Ukrainian economic copyright term ran through 31 December 2006; the work has been public domain in Ukraine since 1 January 2007. Brazil Law No. 9.610/1998 Article 41 provides the same seventy-year term from 1 January following the author's death; by the same conservative calculation the work has been public domain in Brazil since 1 January 2007. Wikimedia Commons records this exact 1928, 30-page, Ukrainian-language Kharkiv edition, identifies Vasyl Stefanyk as author and tags the file Public Domain Mark 1.0; its author-term tag covers countries with life-plus-80-years or shorter terms. The edition index identifies Stefanyk as author, the title and year. OCR excludes front matter and the final page of advertisements for other authors to limit training to the two Stefanyk literary works." ||
+          source.sourceUrl !== "https://upload.wikimedia.org/wikipedia/commons/c/ca/%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf" ||
+          source.rightsProofUrl !== "https://commons.wikimedia.org/wiki/File%3A%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf" ||
+          source.authorProofUrl !== "https://www.encyclopediaofukraine.com/display.asp?linkpath=pagesS%5CT%5CStefanykVasyl" ||
+          source.editionProofUrl !== "https://uk.wikisource.org/wiki/%D0%86%D0%BD%D0%B4%D0%B5%D0%BA%D1%81:%D0%A1%D1%82%D0%B5%D1%84%D0%B0%D0%BD%D0%B8%D0%BA_%D0%92._%D0%97%D0%BB%D0%BE%D0%B4%D1%96%D0%B9._%D0%9A%D0%BB%D0%B5%D0%BD%D0%BE%D0%B2%D1%96_%D0%BB%D0%B8%D1%81%D1%82%D0%BA%D0%B8_%281928%29.pdf" ||
+          source.lawProofUrl !== "https://data.rada.gov.ua/ogd/zak/perv/text/d521966.htm" || source.brazilLawProofUrl !== "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm" ||
+          source.expectedFileSha1 !== null || source.expectedFileBytes !== null || source.expectedPageCount !== 30 || source.maxBytes !== 10485760 ||
+          source.pdfPageRange?.from !== 4 || source.pdfPageRange?.to !== 29 || source.ocrLanguage !== "ukr" || source.ocrDpi !== 150 ||
+          source.sourceVariety !== "Historical Ukrainian literary prose from the 1928 Kharkiv edition; preserve early twentieth-century Ukrainian orthography, spelling and punctuation rather than normalizing historical forms into contemporary Ukrainian." ||
+          source.sourceScope !== "Original 30-page Wikimedia Commons scan of Vasyl Stefanyk's 1928 Kharkiv edition Злодій. Кленові листки. OCR only PDF pages 4–29 (26 printed literary pages containing the two Stefanyk works); exclude the front cover, title/imprint leaves and final publisher-advertisement page, which advertises unrelated authors and books. Tesseract Ukrainian OCR remains machine-generated, unreviewed and transient. Acquire only the PDF, apply a 10 MiB transfer ceiling, verify its PDF signature and exact 30-page count, and compute SHA-256 for the source and OCR text at acquisition; no unverified pre-acquisition SHA-1 or byte-size pin is asserted. Do not ingest the Wikisource transcription or final advertisement page.") {
+        errors.push(label + " Ukrainian Stefanyk scan differs from its exact Commons/edition identity, Ukraine/Brazil rights, PDF scope or OCR constraints.");
+      }
+      for (const key of ["sourceUrl","rightsProofUrl","authorProofUrl","editionProofUrl","lawProofUrl","brazilLawProofUrl","sourceScope","sourceVariety"]) {
+        if (!present(source[key])) errors.push(label + " missing Ukrainian Stefanyk provenance field " + key + ".");
+      }
+      if (source.expectedFileSha1 !== null || source.expectedFileBytes !== null || !Number.isSafeInteger(source.maxBytes) || source.maxBytes !== 10485760) {
+        errors.push(label + " has invalid Ukrainian Commons PDF transfer/integrity constraints.");
       }
     } else if (source?.sourceType === "commons-thai-public-domain-scan") {
       if (source.languageBase !== "th" || source.languageName !== "Thai" || source.iso6393 !== "tha" || source.locale !== "th" ||

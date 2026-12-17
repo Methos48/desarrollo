@@ -457,6 +457,7 @@ export function resolveRuntime30StatisticalSourceDiversityPolicy({
     "commons-public-domain-scan",
     "commons-hindi-public-domain-scan",
     "commons-urdu-public-domain-scan",
+    "commons-ukrainian-public-domain-scan",
   ]);
   const namedAuthors = new Set();
   const completePublicDomainWorks = works.every(source => {
