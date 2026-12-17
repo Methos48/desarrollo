@@ -146,6 +146,59 @@ function hasPath(from: string, to: string, edges: readonly NarrativeRelation[]):
   return false;
 }
 
+/** Compare two event positions only when source-backed chronology can order them. */
+function compareNarrativeEventOrder(
+  leftId: string,
+  rightId: string,
+  events: readonly NarrativeEvent[],
+  relations: readonly NarrativeRelation[]
+): number | null {
+  if (leftId === rightId) return 0;
+  const left = events.find(item => item.id === leftId);
+  const right = events.find(item => item.id === rightId);
+  if (!left || !right) return null;
+  const hasTemporalPath = (from: string, to: string): boolean => {
+    const adjacency = new Map<string, string[]>();
+    for (const relation of relations) {
+      if (relation.status !== "supported") continue;
+      let source: string | undefined;
+      let target: string | undefined;
+      if (relation.kind === "before") {
+        source = relation.from; target = relation.to;
+      } else if (relation.kind === "after") {
+        source = relation.to; target = relation.from;
+      }
+      if (source === undefined || target === undefined) continue;
+      const targets = adjacency.get(source) ?? [];
+      targets.push(target);
+      adjacency.set(source, targets);
+    }
+    const pending = [from];
+    const seen = new Set<string>();
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current === to) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      pending.push(...(adjacency.get(current) ?? []));
+    }
+    return false;
+  };
+  const leftBeforeRight = hasTemporalPath(leftId, rightId);
+  const rightBeforeLeft = hasTemporalPath(rightId, leftId);
+  if (leftBeforeRight && rightBeforeLeft) return null;
+  if (left.timeIndex !== undefined && right.timeIndex !== undefined) {
+    const indexedOrder = Math.sign(left.timeIndex - right.timeIndex);
+    if ((leftBeforeRight && indexedOrder > 0) ||
+        (rightBeforeLeft && indexedOrder < 0) ||
+        (indexedOrder === 0 && (leftBeforeRight || rightBeforeLeft))) return null;
+    if (indexedOrder !== 0) return indexedOrder;
+  }
+  if (leftBeforeRight) return -1;
+  if (rightBeforeLeft) return 1;
+  return null;
+}
+
 /** Validate and assemble a coherent, evidence-linked narrative graph. */
 export function buildRuntime30NarrativeState(input: NarrativeStoryInput): NarrativeStoryState {
   if (!input || !validId(input.storyId) || typeof input.languageTag !== "string" ||
@@ -500,9 +553,7 @@ export function answerRuntime30NarrativeQuestion(
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "A character-state question requires an explicitly identified character or supported event participant."
     });
-    const chronologyIndex = new Map(state.chronologicalEventIds.map((id, index) => [id, index]));
-    const targetIndex = chronologyIndex.get(event.id);
-    if (targetIndex === undefined || state.issues.some(issue =>
+    if (state.issues.some(issue =>
       issue.code === "TEMPORAL_CYCLE" &&
       (issue.subjectIds.includes(event.id) || state.states.some(item =>
         targetCharacterIds.includes(item.characterId) && issue.subjectIds.includes(item.atEventId)
@@ -514,25 +565,41 @@ export function answerRuntime30NarrativeQuestion(
     const resolved: string[] = [];
     const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     for (const characterId of targetCharacterIds) {
-      const eligible = state.states.filter(item =>
-        item.characterId === characterId && item.status === "supported" &&
-        (chronologyIndex.get(item.atEventId) ?? Number.POSITIVE_INFINITY) <= targetIndex
-      );
-      const byAttribute = new Map<string, NarrativeCharacterState[]>();
-      for (const item of eligible) {
-        const list = byAttribute.get(item.attribute) ?? [];
-        list.push(item);
-        byAttribute.set(item.attribute, list);
-      }
-      for (const [attribute, assertions] of byAttribute) {
-        const latestIndex = Math.max(...assertions.map(item => chronologyIndex.get(item.atEventId)!));
-        const latest = assertions.filter(item => chronologyIndex.get(item.atEventId) === latestIndex);
-        const values = new Set(latest.map(item => item.value));
-        if (values.size > 1) return Object.freeze({
-          status: "ambiguous", answer: null, evidence: freezeEvidence(latest.flatMap(item => item.evidence)),
-          explanation: "Conflicting supported values exist for the same character attribute at the latest narrative point."
+      const latestByAttribute = new Map<string, NarrativeCharacterState>();
+      for (const assertion of state.states.filter(item =>
+        item.characterId === characterId && item.status === "supported"
+      )) {
+        const assertionVsTarget = compareNarrativeEventOrder(
+          assertion.atEventId, event.id, state.events, state.relations
+        );
+        if (assertionVsTarget === null) return Object.freeze({
+          status: "unknown", answer: null, evidence: Object.freeze([]),
+          explanation: "A relevant state assertion cannot be ordered against the requested event using explicit timestamps or supported before/after evidence."
         });
-        const selected = latest[0]!;
+        if (assertionVsTarget > 0) continue;
+        const current = latestByAttribute.get(assertion.attribute);
+        if (!current) {
+          latestByAttribute.set(assertion.attribute, assertion);
+          continue;
+        }
+        const currentVsAssertion = compareNarrativeEventOrder(
+          current.atEventId, assertion.atEventId, state.events, state.relations
+        );
+        if (currentVsAssertion === null) return Object.freeze({
+          status: "unknown", answer: null, evidence: Object.freeze([]),
+          explanation: "Two relevant state assertions are temporally incomparable; the system will not choose a latest value."
+        });
+        if (currentVsAssertion < 0) {
+          latestByAttribute.set(assertion.attribute, assertion);
+        } else if (currentVsAssertion === 0 && current.value !== assertion.value) {
+          return Object.freeze({
+            status: "ambiguous", answer: null,
+            evidence: freezeEvidence([...current.evidence, ...assertion.evidence]),
+            explanation: "Conflicting supported values exist for the same character attribute at the same latest narrative point."
+          });
+        }
+      }
+      for (const [attribute, selected] of latestByAttribute) {
         resolved.push(characterId + ": " + attribute + "=" + selected.value);
         stateEvidence.push(...selected.evidence);
       }
