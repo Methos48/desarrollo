@@ -663,8 +663,8 @@ const ARABIC_SCANS = new Map([
   authorBirthYear:null,authorDeathYear:1203,publicationYear:1884,publicationPlace:"Madrid, Spain (added-title-page colophon; CiNii catalogue field shows [Madrid?])",
   publisher:"Printed in Madrid by J. de Rojas per the colophon; Maktabat al-mathná, Baghdad, is recorded on the back cover as an ordering/distribution imprint",
   additionalAuthorProofs:Object.freeze([
-   Object.freeze({author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/157748"}),
-   Object.freeze({author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://pares.cultura.gob.es/ParesBusquedas20/catalogo/autoridad/160986"})
+   Object.freeze({author:"Codera Zaidin, Francisco",birthYear:1836,deathYear:1917,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q5865460"}),
+   Object.freeze({author:"Ribera, Julián",birthYear:1858,deathYear:1934,role:"editor",proofUrl:"https://www.wikidata.org/wiki/Q3780375"})
   ]),
   creatorMetadataField:"Editor",creatorDeathYear:1934,
   publicDomainFrom:"2015-01-01",workLicense:"Public domain in Spain",rightsJurisdiction:"Spain",
