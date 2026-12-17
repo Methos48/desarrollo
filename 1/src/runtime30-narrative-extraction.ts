@@ -7,6 +7,7 @@
  * and argument spans that the semantic-relations engine already grounded.
  */
 import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engine-contracts.js";
+import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
 
 export interface Runtime30NarrativeRoleArgument {
   readonly role: string;
@@ -205,4 +206,16 @@ export function extractRuntime30NarrativeCandidates(
     candidates:Object.freeze([...unique.values()]),
     abstentions:Object.freeze(abstentions)
   });
+}
+
+/** Convenience integration for the orchestrator's canonical multi-engine result. */
+export function extractRuntime30NarrativeCandidatesFromResult(
+  text: string,
+  languageTag: string,
+  result: Pick<Runtime30MultiEngineResult, "responses">
+): Runtime30NarrativeExtractionResult {
+  if (!result || !Array.isArray(result.responses)) {
+    throw new TypeError("Narrative extraction requires a valid multi-engine result.");
+  }
+  return extractRuntime30NarrativeCandidates(text, languageTag, result.responses);
 }
