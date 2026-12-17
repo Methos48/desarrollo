@@ -398,6 +398,34 @@ test("exposes candidate causal links as unresolved hypotheses for candidate stor
   assert.ok(cascade.evidence.some(item => item.evidenceId === "candidate-causal-link"));
 });
 
+test("memory queries do not promote candidate character goals when the target event is provisional", () => {
+  const source = "Mara hid the key.";
+  const start = source.indexOf("Mara hid the key");
+  const evidence = {
+    startUtf16:start,endUtf16:start+"Mara hid the key".length,quote:"Mara hid the key",
+    evidenceId:"candidate-goal-memory",engine:"linguistic-specialist",
+    provenance:["test-fixture:candidate-character-trajectory"]
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId:"candidate-character-trajectory",
+    languageTag:"en",
+    text:source,
+    characters:[{id:"mara",aliases:["Mara"],mentions:[{
+      ...evidence,startUtf16:0,endUtf16:4,quote:"Mara",evidenceId:"mara-mention"
+    }]}],
+    events:[{id:"hide",predicate:"hid the key",participants:["mara"],status:"candidate",evidence:[evidence]}],
+    relations:[],
+    states:[{characterId:"mara",attribute:"goal",value:"keep the key",atEventId:"hide",status:"candidate",evidence:[evidence]}]
+  });
+  const memory = {state,sourceText:source,references:resolveRuntime30NarrativeReferences(state)};
+  const answer = answerRuntime30NarrativeMemoryQuestion(memory,{
+    kind:"character-trajectory",eventId:"hide",characterId:"mara",attribute:"goal"
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-goal-memory"));
+});
+
 test("keeps the story graph empty when no supported semantic-role frame is returned", async () => {
   const fixture = makeBundle(() => ({
     engine: "linguistic-specialist",

@@ -136,6 +136,14 @@ export type NarrativeQuestion =
       readonly characterId?: string;
     }
   | {
+      /** Reconstruct source-backed changes to one confirmed character across the story. */
+      readonly kind: "character-trajectory";
+      readonly eventId: string;
+      readonly characterId: string;
+      /** Optional exact state attribute, e.g. goal, belief, trust or role. */
+      readonly attribute?: string;
+    }
+  | {
       /** Remove a supported event and trace source-supported downstream cause/enabling paths. */
       readonly kind: "what-if-consequences";
       readonly eventId: string;
@@ -1234,6 +1242,199 @@ export function answerRuntime30NarrativeQuestion(
       status: "answered", answer: participants.map(item => item.id).join(", "),
       evidence: freezeEvidence(identityEvidence),
       explanation: "Participants combine explicit confirmed identity links with unique exact source-span matches; aliases and mention-only nodes cannot establish identity."
+    });
+  }
+  if (question.kind === "character-trajectory") {
+    const character = state.characters.find(item => item.id === question.characterId &&
+      resolveRuntime30NarrativeCharacterIdentityStatus(item) === "confirmed");
+    if (!character || !validId(question.characterId) ||
+        (question.attribute !== undefined &&
+          (typeof question.attribute !== "string" || !question.attribute.trim()))) {
+      return Object.freeze({
+        status: "unknown", answer: null, evidence: Object.freeze([]),
+        explanation: "A character trajectory requires a confirmed character identity and, when supplied, a non-empty exact state attribute."
+      });
+    }
+    const normalizeAttribute = (value: string): string =>
+      value.normalize("NFKC").toLocaleLowerCase(state.languageTag);
+    const targetAttribute = question.attribute === undefined
+      ? undefined : normalizeAttribute(question.attribute);
+    const matchingStates = state.states.filter(item =>
+      item.characterId === question.characterId &&
+      (targetAttribute === undefined || normalizeAttribute(item.attribute) === targetAttribute)
+    );
+    if (matchingStates.length === 0) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No source-grounded state assertions are recorded for this character and requested attribute."
+    });
+
+    const eventById = new Map(state.events.map(item => [item.id, item]));
+    const supportedEventIds = new Set(state.events
+      .filter(item => item.status === "supported").map(item => item.id));
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations, supportedEventIds);
+    const pendingStates: NarrativeCharacterState[] = [];
+    const supportedStates: NarrativeCharacterState[] = [];
+    const unresolvedEvidence: NarrativeEvidenceSpan[] = [event.evidence[0]!].filter(Boolean);
+
+    for (const assertion of matchingStates) {
+      const assertionEvent = eventById.get(assertion.atEventId);
+      if (!assertionEvent) continue;
+      const order = compareNarrativeEventOrder(
+        assertion.atEventId, event.id, state.events, temporalAdjacency
+      );
+      const hasTemporalConflict = state.issues.some(issue =>
+        (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+        (issue.subjectIds.includes(event.id) || issue.subjectIds.includes(assertion.atEventId))
+      );
+      if (hasTemporalConflict) {
+        const involved = new Set(state.issues.filter(issue =>
+          (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+          (issue.subjectIds.includes(event.id) || issue.subjectIds.includes(assertion.atEventId))
+        ).flatMap(issue => issue.subjectIds));
+        const relatedEvidence = state.events.filter(item => involved.has(item.id))
+          .flatMap(item => item.evidence);
+        const relationEvidence = state.relations.filter(item =>
+          item.status === "supported" &&
+          involved.has(item.from) && involved.has(item.to) &&
+          (item.kind === "before" || item.kind === "after")
+        ).flatMap(item => item.evidence);
+        return Object.freeze({
+          status: "ambiguous", answer: null,
+          evidence: freezeEvidence([
+            event.evidence,
+            assertion.evidence,
+            assertionEvent.evidence,
+            relatedEvidence,
+            relationEvidence,
+          ].flat()),
+          explanation: "A supported temporal cycle or index conflict affects this character trajectory; the runtime retains the competing evidence instead of choosing a state order."
+        });
+      }
+      if (assertionEvent.status !== "supported" || assertion.status !== "supported") {
+        // A candidate future state can change the trajectory if its temporal
+        // position is unresolved, so it remains an explicit open hypothesis.
+        if (order !== 1) pendingStates.push(assertion);
+        continue;
+      }
+      if (order === null) {
+        return Object.freeze({
+          status: "unknown", answer: null,
+          evidence: freezeEvidence([
+            ...event.evidence,
+            ...assertionEvent.evidence,
+            ...assertion.evidence,
+          ]),
+          explanation: "A relevant character-state assertion cannot be placed before, at, or after the requested event using supported chronology. The trajectory is withheld rather than ordered by input position."
+        });
+      }
+      if (order <= 0) supportedStates.push(assertion);
+    }
+
+    if (pendingStates.length > 0) {
+      const pendingEvents = pendingStates.flatMap(assertion => {
+        const related = eventById.get(assertion.atEventId);
+        return related ? related.evidence : [];
+      });
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...pendingStates.flatMap(item => item.evidence),
+          ...pendingEvents,
+        ]),
+        explanation: "Candidate, disputed or event-unconfirmed character-state changes may alter this trajectory. Their evidence is preserved, but they are not promoted to confirmed goals, beliefs, relationships or other character facts."
+      });
+    }
+    if (supportedStates.length === 0) return Object.freeze({
+      status: "unknown", answer: null, evidence: Object.freeze([]),
+      explanation: "No supported character-state assertions are established at or before the requested event."
+    });
+
+    const byAttribute = new Map<string, NarrativeCharacterState[]>();
+    for (const assertion of supportedStates) {
+      const key = normalizeAttribute(assertion.attribute);
+      const group = byAttribute.get(key) ?? [];
+      group.push(assertion);
+      byAttribute.set(key, group);
+    }
+    const trajectoryLines: string[] = [];
+    const trajectoryEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
+
+    for (const [attribute, assertions] of byAttribute) {
+      // First collapse identical repeated assertions at one event; conflicting
+      // values at the same narrative point are not silently selected.
+      const byEvent = new Map<string, NarrativeCharacterState[]>();
+      for (const assertion of assertions) {
+        const group = byEvent.get(assertion.atEventId) ?? [];
+        group.push(assertion);
+        byEvent.set(assertion.atEventId, group);
+      }
+      const eventAssertions: NarrativeCharacterState[] = [];
+      for (const [eventId, group] of byEvent) {
+        const values = new Set(group.map(item => item.value));
+        if (values.size > 1) {
+          return Object.freeze({
+            status: "ambiguous", answer: null,
+            evidence: freezeEvidence([
+              ...event.evidence,
+              ...group.flatMap(item => item.evidence),
+              ...(eventById.get(eventId)?.evidence ?? []),
+            ]),
+            explanation: "Conflicting supported values for one character attribute occur at the same narrative event; no trajectory is selected."
+          });
+        }
+        eventAssertions.push(group[0]!);
+        trajectoryEvidence.push(...group.flatMap(item => item.evidence));
+      }
+      for (let left = 0; left < eventAssertions.length; left++) {
+        for (let right = left + 1; right < eventAssertions.length; right++) {
+          const order = compareNarrativeEventOrder(
+            eventAssertions[left]!.atEventId,
+            eventAssertions[right]!.atEventId,
+            state.events,
+            temporalAdjacency
+          );
+          if (order === null) {
+            const leftState = eventAssertions[left]!;
+            const rightState = eventAssertions[right]!;
+            return Object.freeze({
+              status: "unknown", answer: null,
+              evidence: freezeEvidence([
+                ...event.evidence,
+                ...leftState.evidence,
+                ...rightState.evidence,
+                ...(eventById.get(leftState.atEventId)?.evidence ?? []),
+                ...(eventById.get(rightState.atEventId)?.evidence ?? []),
+              ]),
+              explanation: "Two supported changes to the same character attribute are temporally incomparable. A coherent trajectory cannot be reconstructed from the available ordering evidence."
+            });
+          }
+        }
+      }
+      eventAssertions.sort((left, right) =>
+        compareNarrativeEventOrder(left.atEventId, right.atEventId, state.events, temporalAdjacency) ?? 0
+      );
+      const parts: string[] = [];
+      for (let index = 0; index < eventAssertions.length; index++) {
+        const assertion = eventAssertions[index]!;
+        const stateEvent = eventById.get(assertion.atEventId)!;
+        parts.push(assertion.value + " (at " + stateEvent.predicate + ")");
+        if (index > 0) {
+          const previous = eventAssertions[index - 1]!;
+          const orderPath = findTemporalRelationPath(previous.atEventId, assertion.atEventId, temporalAdjacency);
+          if (orderPath) trajectoryEvidence.push(...orderPath.flatMap(item => item.evidence));
+        }
+      }
+      const last = eventAssertions[eventAssertions.length - 1]!;
+      const pathToTarget = findTemporalRelationPath(last.atEventId, event.id, temporalAdjacency);
+      if (pathToTarget) trajectoryEvidence.push(...pathToTarget.flatMap(item => item.evidence));
+      trajectoryLines.push(attribute + ": " + parts.join(" → "));
+    }
+    return Object.freeze({
+      status: "answered",
+      answer: character.id + " — " + trajectoryLines.join("; "),
+      evidence: freezeEvidence(trajectoryEvidence),
+      explanation: "The trajectory contains only source-grounded supported state assertions whose events can be ordered against one another and the requested story point. Attribute values such as goals, beliefs, trust or role are reported as recorded assertions, not inferred mental states."
     });
   }
   if (question.kind === "character-state") {

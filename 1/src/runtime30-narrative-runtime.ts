@@ -291,6 +291,33 @@ export function answerRuntime30NarrativeMemoryQuestion(
     }
   }
 
+  if (question.kind === "character-trajectory" && question.characterId !== undefined) {
+    const hypotheses = state.states.filter(item =>
+      item.characterId === question.characterId &&
+      (question.attribute === undefined ||
+        item.attribute.normalize("NFKC").toLocaleLowerCase(state.languageTag) ===
+          question.attribute.normalize("NFKC").toLocaleLowerCase(state.languageTag)) &&
+      (item.atEventId === event.id || isPending(item.status) ||
+        state.events.find(candidate => candidate.id === item.atEventId)?.status !== "supported")
+    );
+    if (hypotheses.some(item => isPending(item.status) ||
+        state.events.find(candidate => candidate.id === item.atEventId)?.status !== "supported")) {
+      const related = hypotheses.flatMap(item =>
+        state.events.find(candidate => candidate.id === item.atEventId)?.evidence ?? []
+      );
+      return Object.freeze({
+        status: "ambiguous",
+        answer: null,
+        evidence: uniqueNarrativeEvidence([
+          event.evidence,
+          ...hypotheses.map(item => item.evidence),
+          related,
+        ]),
+        explanation: "The requested character trajectory contains candidate or event-unconfirmed state assertions. They are retained as hypotheses and are not reported as established changes."
+      });
+    }
+  }
+
   if (question.kind === "character-state" && question.characterId !== undefined) {
     const hypotheses = state.states.filter(item =>
       item.characterId === question.characterId &&

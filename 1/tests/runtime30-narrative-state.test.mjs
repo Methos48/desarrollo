@@ -36,6 +36,75 @@ test("assembles a multi-event story graph and preserves cross-paragraph characte
   assert.equal(state.coverage.evidenceCount,8);
 });
 
+test("reconstructs a character goal trajectory only from chronologically ordered supported state evidence", () => {
+  const input = story();
+  input.states = [
+    {characterId:"mira",attribute:"goal",value:"keep the key hidden",atEventId:"hide",status:"supported",evidence:[ev("Mira hid the key","goal-hidden-evidence")]},
+    {characterId:"mira",attribute:"goal",value:"protect the key",atEventId:"find",status:"supported",evidence:[ev("Tomas found it","goal-protect-evidence")]},
+    {characterId:"mira",attribute:"trust",value:"suspicious",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","trust-suspicious-evidence")]},
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind:"character-trajectory",eventId:"open",characterId:"mira",attribute:"goal"
+  });
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,
+    "mira — goal: keep the key hidden (at hid the key) → protect the key (at found the key)");
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-hidden-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-protect-evidence"));
+  assert.match(answer.explanation,/not inferred mental states/i);
+});
+
+test("withholds a character trajectory when state changes cannot be chronologically compared", () => {
+  const input = story();
+  input.events = input.events.map(item=>({...item,timeIndex:undefined}));
+  input.relations = input.relations.filter(item=>item.id==="hide-before-find");
+  input.states = [
+    {characterId:"mira",attribute:"goal",value:"hide key",atEventId:"hide",status:"supported",evidence:[ev("Mira hid the key","goal-first-evidence")]},
+    {characterId:"mira",attribute:"goal",value:"protect key",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","goal-second-evidence")]},
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind:"character-trajectory",eventId:"open",characterId:"mira",attribute:"goal"
+  });
+  assert.equal(answer.status,"unknown");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/temporally incomparable/i);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-first-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-second-evidence"));
+});
+
+test("surfaces candidate goal changes as ambiguous rather than factual character development", () => {
+  const input = story();
+  input.states = [
+    {characterId:"mira",attribute:"goal",value:"protect Tomas",atEventId:"find",status:"candidate",evidence:[ev("Tomas found it","candidate-goal-evidence")]},
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind:"character-trajectory",eventId:"open",characterId:"mira",attribute:"goal"
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/candidate/i);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-goal-evidence"));
+});
+
+test("returns ambiguous when two supported goal values conflict at the same narrative point", () => {
+  const input = story();
+  input.states = [
+    {characterId:"mira",attribute:"goal",value:"protect Tomas",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","goal-protect-evidence")]},
+    {characterId:"mira",attribute:"goal",value:"hide the key",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","goal-hide-evidence")]},
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, {
+    kind:"character-trajectory",eventId:"open",characterId:"mira",attribute:"goal"
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-protect-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="goal-hide-evidence"));
+});
+
 test("answers character-state questions using the latest supported state before an event",()=>{
   const input=story();
   input.states=[
