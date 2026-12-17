@@ -2797,12 +2797,45 @@ async function acquireUrdu(source,deps){
   }finally{await rm(directory,{recursive:true,force:true});}
  });
 }
+function verifyRuntime30TamilSriLankaRightsEvidence(source,rightsText,authorText,sriLankaLawText,brazilLawText,options={}){
+ const rights=htmlText(rightsText),author=htmlText(authorText),sriLankaLaw=htmlText(sriLankaLawText),brazilLaw=htmlText(brazilLawText);
+ const fileIdentity=rights.includes(source.title)&&rights.includes(source.authorNative)&&
+  rights.includes(String(source.publicationYear))&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
+  rights.toLowerCase().includes(source.expectedFileSha1.toLowerCase())&&/202 pages/iu.test(rights)&&
+  /public domain/iu.test(rights)&&/life plus 70 years/iu.test(rights)&&/public domain mark 1\.0/iu.test(rights);
+ const authorIdentity=author.includes(source.author)&&author.includes("April 18, 1858")&&
+  author.includes("November 2, 1917")&&/Tamil/iu.test(author)&&/Thenmozhi Varalaru\s*\(1920\)/iu.test(author);
+ const sriLankaTerm=/SECTION\s+13/iu.test(sriLankaLaw)&&/seventy years from the date of his death/iu.test(sriLankaLaw)&&
+  /end of the calendar year/iu.test(sriLankaLaw);
+ const brazilTerm=/ART\.\s*41/iu.test(brazilLaw)&&/setenta anos/iu.test(brazilLaw)&&
+  /falecimento/iu.test(brazilLaw)&&/obras póstumas/iu.test(brazilLaw);
+ const sriLankaPublicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+71:NaN;
+ const brazilPublicDomainYear=Number.isSafeInteger(source.authorDeathYear)?source.authorDeathYear+71:NaN;
+ const commonPublicDomainYear=Math.max(sriLankaPublicDomainYear,brazilPublicDomainYear);
+ const expectedPublicDomainFrom=Number.isSafeInteger(commonPublicDomainYear)?commonPublicDomainYear+"-01-01":null;
+ const currentYear=Number.isSafeInteger(options.currentYear)?options.currentYear:new Date().getUTCFullYear();
+ if(!fileIdentity||!authorIdentity||!sriLankaTerm||!brazilTerm||
+    source.publicationYear<=source.authorDeathYear||source.authorDeathDate!=="1917-11-02"||
+    source.authorBirthDate!=="1858-04-18"||source.authorBirthYear!==1858||
+    !Number.isSafeInteger(commonPublicDomainYear)||commonPublicDomainYear>currentYear||
+    expectedPublicDomainFrom!==source.publicDomainFrom||
+    source.publicDomainProofBasis!=="Sri Lanka Intellectual Property Act No. 36 of 2003 Section 13(1) protects literary works during the author's life and seventy years after death; Section 13(6) extends each term through the end of the calendar year. A. Muthuthambi Pillai died on 2 November 1917, so protection expired on 31 December 1987 and the work has been public domain in Sri Lanka since 1 January 1988. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply the same seventy-year post-death term to posthumous works, so the work has been public domain in Brazil since 1 January 1988. Wikimedia Commons identifies the exact 1920 Tamil edition, author and 202-page DjVu scan, records SHA-1 305929ccc99e49586a9fe07900de3ed0682ffb1c and 43,518,910 bytes, and applies Public Domain Mark 1.0 to the scan; the Mark is not relied on as the underlying-text rights basis."){
+  fail("Tamil Thenmozhi Varalaru lacks exact Commons scan identity/hash, author lifespan, Sri Lankan Section 13(1)/(6) or Brazilian Article 41 posthumous-work evidence.","SOURCE_LICENSE_UNVERIFIED");
+ }
+ return Object.freeze({jurisdiction:"Sri Lanka and Brazil",rightsBasis:"sri-lanka-ip-act-2003-section-13-1-6-plus-brazil-law-9610-1998-article-41",
+  authorBirthYear:source.authorBirthYear,authorDeathYear:source.authorDeathYear,authorDeathDate:source.authorDeathDate,
+  publicDomainFrom:expectedPublicDomainFrom,verifiedSha1:source.expectedFileSha1,
+  verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
+}
+
 export function verifyRuntime30TamilRightsEvidence(source,rightsText,authorText,indiaLawText,brazilLawText,options={}){
  assertApprovedTestValidationSource(source);
- if(source?.sourceType!=="commons-tamil-public-domain-scan"||source?.languageBase!=="ta"||source?.rightsJurisdiction!=="India and Brazil"||
+ if(source?.sourceType!=="commons-tamil-public-domain-scan"||source?.languageBase!=="ta"||
     typeof rightsText!=="string"||typeof authorText!=="string"||typeof indiaLawText!=="string"||typeof brazilLawText!=="string"){
   fail("Tamil public-domain verification requires the exact Commons scan, author identity and Indian/Brazilian posthumous-work statutes.","SOURCE_LICENSE_UNVERIFIED");
  }
+ if(source.rightsJurisdiction==="Sri Lanka and Brazil") return verifyRuntime30TamilSriLankaRightsEvidence(source,rightsText,authorText,indiaLawText,brazilLawText,options);
+ if(source.rightsJurisdiction!=="India and Brazil") fail("Tamil scan has an unsupported territorial rights basis.","SOURCE_LICENSE_UNVERIFIED");
  const rights=htmlText(rightsText),author=htmlText(authorText),indiaLaw=htmlText(indiaLawText),brazilLaw=htmlText(brazilLawText);
  const fileIdentity=rights.includes(source.title)&&rights.includes(source.author)&&rights.includes(String(source.publicationYear))&&
   rights.includes(String(source.firstPublicationYear))&&rights.replace(/,/gu,"").includes(String(source.expectedFileBytes))&&
@@ -2830,42 +2863,67 @@ export function verifyRuntime30TamilRightsEvidence(source,rightsText,authorText,
   indiaPublicDomainFrom:indiaPublicDomainYear+"-01-01",brazilPublicDomainFrom:brazilPublicDomainYear+"-01-01",
   publicDomainFrom:expectedPublicDomainFrom,verifiedSha1:source.expectedFileSha1,verifiedFileBytes:source.expectedFileBytes,expectedPageCount:source.expectedPageCount});
 }
-export function verifyRuntime30TamilPdfPins(source,bytes){
+export function verifyRuntime30TamilScanPins(source,bytes){
  if(!source||!(bytes instanceof Uint8Array)||bytes.length===0)
-  fail("Tamil PDF pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
+  fail("Tamil scan pin verification requires a source record and non-empty bytes.","SOURCE_SCAN_INVALID");
  if(!Number.isSafeInteger(source.expectedFileBytes)||bytes.length!==source.expectedFileBytes||
     typeof source.expectedFileSha1!=="string"||!/^[a-f0-9]{40}$/iu.test(source.expectedFileSha1)||
     createHash("sha1").update(bytes).digest("hex")!==source.expectedFileSha1.toLowerCase()){
-  fail("Tamil Commons PDF differs from its exact byte-size or SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
+  fail("Tamil Commons scan differs from its exact byte-size or SHA-1 pin.","SOURCE_FILE_HASH_MISMATCH");
+ }
+ return true;
+}
+export function verifyRuntime30TamilPdfPins(source,bytes){
+ return verifyRuntime30TamilScanPins(source,bytes);
+}
+export function verifyRuntime30TamilDjvuHeader(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<12||
+    String.fromCharCode(...bytes.subarray(0,8))!=="AT&TFORM"||
+    !["DJVU","DJVM"].includes(String.fromCharCode(...bytes.subarray(8,12)))){
+  fail("Tamil DjVu scan does not have a valid AT&TFORM DJVU/DJVM signature.","SOURCE_SCAN_INVALID");
  }
  return true;
 }
 async function acquireTamil(source,deps){
  assertApprovedTestValidationSource(source);
  const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* progress observers cannot change acquisition acceptance */}};
- const [rightsPage,authorPage,indiaLawPage,brazilLawPage]=await Promise.all([
+ const [rightsPage,authorPage,primaryLawPage,secondaryLawPage]=await Promise.all([
   getText(source.rightsProofUrl,"Tamil Commons public-domain proof",2_000_000,deps),
   getText(source.authorProofUrl,"Tamil author identity proof",1_500_000,deps),
-  getText(source.lawProofUrl,"India Copyright Act Section 24",1_500_000,deps),
+  getText(source.lawProofUrl,"Tamil first-territory copyright statute",1_500_000,deps),
   getText(source.brazilLawProofUrl,"Brazil Copyright Law Article 41",1_500_000,deps)
  ]);
- verifyRuntime30TamilRightsEvidence(source,rightsPage.text,authorPage.text,indiaLawPage.text,brazilLawPage.text);
- reportProgress({event:"tamil-scan-download-started",maximumBytes:source.maxBytes});
- const pdf=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
- reportProgress({event:"tamil-scan-download-completed",downloadedBytes:pdf.length});
- if(new TextDecoder().decode(pdf.slice(0,5))!=="%PDF-")fail("Tamil source is not a PDF.","SOURCE_SCAN_INVALID");
- verifyRuntime30TamilPdfPins(source,pdf);
+ verifyRuntime30TamilRightsEvidence(source,rightsPage.text,authorPage.text,primaryLawPage.text,secondaryLawPage.text);
+ const scanFormat=source.scanFormat;
+ if(scanFormat!=="pdf"&&scanFormat!=="djvu")fail("Tamil scan format is not explicitly allowlisted.","SOURCE_SCAN_INVALID");
+ reportProgress({event:"tamil-scan-download-started",maximumBytes:source.maxBytes,scanFormat});
+ const rawScan=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,deps);
+ reportProgress({event:"tamil-scan-download-completed",downloadedBytes:rawScan.length,scanFormat});
+ verifyRuntime30TamilScanPins(source,rawScan);
+ if(scanFormat==="djvu")verifyRuntime30TamilDjvuHeader(rawScan);
+ else if(new TextDecoder().decode(rawScan.slice(0,5))!=="%PDF-")fail("Tamil PDF source is not a PDF.","SOURCE_SCAN_INVALID");
  return withRuntime30IndonesianOcrSlot(deps.signal,async()=>{
   const directory=await mkdtemp(path.join(tmpdir(),"runtime30-test-ta-"));
   try{
    await chmod(directory,0o700);
-   const pdfPath=path.join(directory,"source.pdf"),prefix=path.join(directory,"page");
-   await writeFile(pdfPath,pdf,{flag:"wx",mode:0o600});
+   const scanPath=path.join(directory,scanFormat==="djvu"?"source.djvu":"source.pdf");
+   const pdfPath=scanFormat==="djvu"?path.join(directory,"converted.pdf"):scanPath;
+   const prefix=path.join(directory,"page");
+   await writeFile(scanPath,rawScan,{flag:"wx",mode:0o600});
+   if(scanFormat==="djvu"){
+    const djvuInfo=await runRuntime30OcrCommand("djvused",["-e","n",scanPath],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
+    const djvuPageCount=Number(djvuInfo.stdout.trim());
+    if(!Number.isSafeInteger(djvuPageCount)||djvuPageCount!==source.expectedPageCount)
+     fail("Tamil DjVu page count differs from its exact Commons page-count pin.","SOURCE_SCAN_INCOMPLETE");
+    reportProgress({event:"tamil-djvu-page-count-verified",pageCount:djvuPageCount});
+    await runRuntime30OcrCommand("ddjvu",["-format=pdf",scanPath,pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
+    reportProgress({event:"tamil-djvu-temporary-pdf-conversion-completed",pageCount:djvuPageCount});
+   }
    const info=await runRuntime30OcrCommand("pdfinfo",[pdfPath],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const pageCount=/^Pages:\s*(\d+)/mu.exec(info.stdout);
    if(!pageCount||Number(pageCount[1])!==source.expectedPageCount||Number(pageCount[1])<source.pdfPageRange.to)
-    fail("Tamil scan page count differs from its pinned 124-page Commons PDF.","SOURCE_SCAN_INCOMPLETE");
-   reportProgress({event:"tamil-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1])});
+    fail("Tamil scan page count differs from its pinned "+source.expectedPageCount+"-page edition.","SOURCE_SCAN_INCOMPLETE");
+   reportProgress({event:"tamil-ocr-page-range-verified",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,pdfPageCount:Number(pageCount[1]),scanFormat});
    reportProgress({event:"tamil-ocr-render-started",pageFrom:source.pdfPageRange.from,pageTo:source.pdfPageRange.to,dpi:source.ocrDpi});
    await runRuntime30OcrCommand("pdftoppm",["-f",String(source.pdfPageRange.from),"-l",String(source.pdfPageRange.to),"-r",String(source.ocrDpi),"-jpeg",pdfPath,prefix],{encoding:"utf8",maxBuffer:1_000_000,signal:deps.signal});
    const images=(await readdir(directory)).filter(name=>/^page-\d+\.jpg$/u.test(name)).sort((a,b)=>Number(a.match(/\d+/u)[0])-Number(b.match(/\d+/u)[0]));
@@ -2886,11 +2944,16 @@ async function acquireTamil(source,deps){
     fail("Tamil OCR did not produce sufficient clean Tamil-script text.","SOURCE_LANGUAGE_MISMATCH");
    reportProgress({event:"tamil-ocr-text-validated",codePoints,tamilLetterCount:tamilLetters.length,letterCount:letters.length});
    const version=await runRuntime30OcrCommand("tesseract",["--version"],{encoding:"utf8",maxBuffer:100_000,signal:deps.signal});
-   return {text,rawSha256:hash(pdf),textSha256:hash(new TextEncoder().encode(text)),rawBytes:pdf.length,
+   const isIndiaBrazil=source.rightsJurisdiction==="India and Brazil";
+   return {text,rawSha256:hash(rawScan),textSha256:hash(new TextEncoder().encode(text)),rawBytes:rawScan.length,
     license:resolveRuntime30AcquiredWorkLicense(source),sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
-    authorProofUrl:source.authorProofUrl,indiaLawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
-    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),indiaLawProofSha256:hash(indiaLawPage.bytes),brazilLawProofSha256:hash(brazilLawPage.bytes),
-    acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,
+    authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,secondaryLawProofUrl:source.brazilLawProofUrl,
+    primaryLawProofSha256:hash(primaryLawPage.bytes),secondaryLawProofSha256:hash(secondaryLawPage.bytes),
+    ...(isIndiaBrazil?{indiaLawProofUrl:source.lawProofUrl,brazilLawProofUrl:source.brazilLawProofUrl,
+      indiaLawProofSha256:hash(primaryLawPage.bytes),brazilLawProofSha256:hash(secondaryLawPage.bytes)}:{}),
+    rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),
+    acquiredAtUtc:new Date().toISOString(),sourceVariety:source.sourceVariety,scanFormat,
+    conversion:scanFormat==="djvu"?{engine:"DjVuLibre ddjvu",inputFormat:"DjVu",outputFormat:"temporary PDF",temporaryOnly:true}:null,
     ocr:{engine:"Tesseract",version:version.stdout.split("\n")[0],languageModel:source.ocrLanguage,pageRange:source.pdfPageRange,renderDpi:source.ocrDpi,
      renderedPages:images.length,tamilLetterCount:tamilLetters.length,unreviewed:true,qualityTier:"unreviewed-machine-ocr",sourceVariety:source.sourceVariety}};
   }finally{await rm(directory,{recursive:true,force:true});}

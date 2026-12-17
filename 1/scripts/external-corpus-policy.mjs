@@ -782,6 +782,7 @@ const TAMIL_SCANS = new Map([
  ["commons-ta-panchathanthiram-1898",Object.freeze({
   title:"பஞ்சதந்திரம்",
   author:"Thandavaraya Mudaliar",
+  sourceFormat:"pdf",
   authorNative:"தாண்டவராய முதலியார்",
   publicationYear:1898,
   firstPublicationYear:1858,
@@ -805,6 +806,36 @@ const TAMIL_SCANS = new Map([
   sourceVariety:"Historical Tamil literary prose from a nineteenth-century print edition; preserve pre-standard spelling, graphemic and orthographic forms as historical Tamil rather than normalizing them into modern standardized Tamil.",
   sourceScope:"Original 124-page Commons/Digital Library of India scan of பஞ்சதந்திரம். The printed title page shows 1898 while catalogue metadata includes an earlier citation year 1858; the earlier year is used conservatively for India's posthumous-publication term. Acquire only the PDF, verify the exact SHA-1 and byte size, OCR PDF pages 4–124 with Tesseract Tamil, and keep machine OCR unreviewed/transient. No Wikisource transcription or third-party text is acquired or trained.",
   publicDomainProofBasis:"India Copyright Act 1957 Section 24: posthumous literary work term is sixty years from the beginning of the calendar year following first publication; the Commons/DLI record carries 1858 as the earliest catalogue citation while the scanned edition's title page bears 1898, so 1858 is used conservatively as the first-publication year; the Indian term expired on 31 December 1918 and the work has been public domain in India since 1919-01-01. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply a seventy-year post-death term to posthumous works; Thandavaraya Mudaliar died in 1850, so the term expired on 31 December 1920 and the work has been public domain in Brazil since 1921-01-01. The later common territorial date is 1921-01-01. Wikimedia Commons identifies this 1898 scan as public domain and carries the Public Domain Mark 1.0; Digital Library of India metadata states Out_of_copyright.",
+ })],
+ ["commons-ta-thenmozhi-varalaru-1920",Object.freeze({
+  title:"தென்மொழி வரலாறு",
+  author:"A. Muthuthambi Pillai",
+  authorNative:"ஆ. முத்துத்தம்பிப்பிள்ளை",
+  authorBirthYear:1858,
+  authorBirthDate:"1858-04-18",
+  publicationYear:1920,
+  authorDeathYear:1917,
+  authorDeathDate:"1917-11-02",
+  publicDomainFrom:"1988-01-01",
+  workLicense:"Public domain in Sri Lanka and Brazil",
+  rightsJurisdiction:"Sri Lanka and Brazil",
+  sourceFormat:"djvu",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/c/c0/%E0%AE%A4%E0%AF%86%E0%AE%A9%E0%AF%8D%E0%AE%AE%E0%AF%8A%E0%AE%B4%E0%AE%BF_%E0%AE%B5%E0%AE%B0%E0%AE%B2%E0%AE%BE%E0%AE%B1%E0%AF%81.djvu",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File%3A%E0%AE%A4%E0%AF%86%E0%AE%A9%E0%AF%8D%E0%AE%AE%E0%AF%8A%E0%AE%B4%E0%AE%BF_%E0%AE%B5%E0%AE%B0%E0%AE%B2%E0%AE%BE%E0%AE%B1%E0%AF%81.djvu",
+  authorProofUrl:"https://tamil.wiki/wiki/A._Muthuthambi_Pillai",
+  lawProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/6705",
+  brazilLawProofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+  pdfPageRange:Object.freeze({from:1,to:202}),
+  expectedPageCount:202,
+  ocrLanguage:"tam",
+  ocrDpi:150,
+  maxBytes:52428800,
+  expectedFileSha1:"305929ccc99e49586a9fe07900de3ed0682ffb1c",
+  expectedFileBytes:43518910,
+  scanFormat:"djvu",
+  sourceVariety:"Historical Eelam Tamil linguistic and literary-historical prose (1920); preserve period Tamil orthography, terminology and lexical forms as a distinct historical variety rather than normalizing them into contemporary standard Tamil.",
+  sourceScope:"Original 202-page DjVu scan of தென்மொழி வரலாறு, a Tamil-language history of the Tamil language published in 1920 by Navalar Press at Jaffna and attributed by Wikimedia Commons to A. Muthuthambi Pillai. Acquire only this exact DjVu file; verify its SHA-1, byte count and page count; convert it to PDF only inside a mode-0700 ephemeral directory using DjVuLibre; OCR PDF pages 1–202 with Tesseract Tamil. Machine OCR remains unreviewed and transient. Do not acquire Wikisource transcriptions, later editions or third-party text.",
+  publicDomainProofBasis:"Sri Lanka Intellectual Property Act No. 36 of 2003 Section 13(1) protects literary works during the author's life and seventy years after death; Section 13(6) extends each term through the end of the calendar year. A. Muthuthambi Pillai died on 2 November 1917, so protection expired on 31 December 1987 and the work has been public domain in Sri Lanka since 1 January 1988. Brazil Law No. 9.610/1998 Article 41 and its sole paragraph apply the same seventy-year post-death term to posthumous works, so the work has been public domain in Brazil since 1 January 1988. Wikimedia Commons identifies the exact 1920 Tamil edition, author and 202-page DjVu scan, records SHA-1 305929ccc99e49586a9fe07900de3ed0682ffb1c and 43,518,910 bytes, and applies Public Domain Mark 1.0 to the scan; the Mark is not relied on as the underlying-text rights basis."
  })]
 ]);
 const VIETNAMESE_SCANS = new Map([
@@ -1209,7 +1240,8 @@ export function assertApprovedTestValidationSource(source) {
     const approved = TAMIL_SCANS.get(id);
     if (!approved || source.languageBase !== "ta" || source.languageName !== "Tamil" || source.iso6393 !== "tam" || source.locale !== "ta" ||
         source.title !== approved.title || source.author !== approved.author || source.authorNative !== approved.authorNative ||
-        source.publicationYear !== approved.publicationYear || source.firstPublicationYear !== approved.firstPublicationYear ||
+        source.authorBirthYear !== approved.authorBirthYear || source.authorBirthDate !== approved.authorBirthDate || source.authorDeathDate !== approved.authorDeathDate ||
+        source.scanFormat !== approved.scanFormat || source.publicationYear !== approved.publicationYear || source.firstPublicationYear !== approved.firstPublicationYear ||
         source.catalogueDateCitation !== approved.catalogueDateCitation || source.authorDeathYear !== approved.authorDeathYear ||
         source.publicDomainFrom !== approved.publicDomainFrom || source.workLicense !== approved.workLicense || source.rightsJurisdiction !== approved.rightsJurisdiction ||
         source.publicDomainVerified !== true || source.publicDomainProofBasis !== approved.publicDomainProofBasis ||

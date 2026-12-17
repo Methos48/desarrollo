@@ -6,13 +6,13 @@ import { assertApprovedTestValidationSource } from "../scripts/external-corpus-p
 
 const registryUrl = new URL("../data/external-corpus/authorized-literature-sources-v1.json", import.meta.url);
 
-test("the closed owner allowlist has exactly 270 item-level authorized sources across all 30 languages", async () => {
+test("the closed owner allowlist has exactly 271 item-level authorized sources across all 30 languages", async () => {
   const registry = JSON.parse(await readFile(registryUrl, "utf8"));
   const report = auditRuntime30AuthorizedRegistry(registry);
   assert.equal(report.valid, true, report.errors.join("\n"));
   assert.equal(report.languageCount, 30);
   assert.equal(report.missingLanguages.length, 0);
-  assert.equal(report.sourceCount, 270);
+  assert.equal(report.sourceCount, 271);
   assert.equal(report.perLanguage.ko, 6);
   assert.deepEqual([...report.languagesBelowFourSources].sort(), []);
   assert.equal(report.perLanguage.hi, 6);
@@ -21,7 +21,7 @@ test("the closed owner allowlist has exactly 270 item-level authorized sources a
   assert.equal(report.perLanguage.ur, 6);
   assert.equal(report.perLanguage.ar, 6);
   assert.equal(report.perLanguage.vi, 5);
-  assert.equal(report.perLanguage.ta, 5);
+  assert.equal(report.perLanguage.ta, 6);
   assert.equal(report.perLanguage.th, 5);
   assert.equal(report.perLanguage.fa, 6);
   assert.equal(report.perLanguage.bn, 43);
@@ -82,7 +82,7 @@ test("the closed owner allowlist has exactly 270 item-level authorized sources a
     "commons-hindi-public-domain-scan": 2,
     "commons-urdu-public-domain-scan": 2,
     "commons-vietnamese-public-domain-scan": 1,
-    "commons-tamil-public-domain-scan": 1,
+    "commons-tamil-public-domain-scan": 2,
     "commons-arabic-public-domain-scan": 2,
     "commons-thai-public-domain-scan": 1,
     "commons-ukrainian-public-domain-scan": 1,
@@ -139,6 +139,17 @@ test("the closed owner allowlist has exactly 270 item-level authorized sources a
   assert.equal(tamil.publicDomainFrom,"1921-01-01");
   assert.equal(tamil.expectedFileSha1,"25153a9baf850a54ccb343474bd8130c5ef69ff3");
   assert.equal(tamil.expectedFileBytes,6469148);
+  const thenmozhi=registry.sources.find(source=>source.sourceId==="commons-ta-thenmozhi-varalaru-1920");
+  assert.ok(thenmozhi);
+  assert.equal(thenmozhi.scanFormat,"djvu");
+  assert.equal(thenmozhi.author,"A. Muthuthambi Pillai");
+  assert.equal(thenmozhi.authorDeathDate,"1917-11-02");
+  assert.equal(thenmozhi.publicDomainFrom,"1988-01-01");
+  assert.equal(thenmozhi.workLicense,"Public domain in Sri Lanka and Brazil");
+  assert.equal(thenmozhi.expectedFileSha1,"305929ccc99e49586a9fe07900de3ed0682ffb1c");
+  assert.equal(thenmozhi.expectedFileBytes,43518910);
+  assert.equal(thenmozhi.expectedPageCount,202);
+  assert.equal(assertApprovedTestValidationSource(thenmozhi),true);
   const rabichaya=registry.sources.filter(source=>source.sourceType==="cc0-bengali-rabichaya-work");
   assert.equal(rabichaya.length,39);
   assert.equal(rabichaya.every(source=>source.languageBase==="bn"&&source.firstPublicationYear<1929&&source.authorDeathYear===1941),true);
