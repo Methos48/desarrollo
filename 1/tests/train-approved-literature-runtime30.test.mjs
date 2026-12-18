@@ -60,6 +60,21 @@ test("three new source families allow independent incremental leave-one-work-out
  assert.equal(result.perLanguage[0].statisticalSourceDiversityAccepted,true);
 });
 
+test("a revised version of one work cannot masquerade as two independent training works",()=>{
+ const source={sourceId:"en-single-work",languageBase:"en",sourceType:"project-gutenberg",author:"One Author",workLicense:"Public domain in the United States",rightsProofUrl:"https://example.org/rights"};
+ const allowedSources=new Map([[source.sourceId,source]]);
+ const versionOne=source.sourceId+"@"+hash("version-one");
+ const versionTwo=source.sourceId+"@"+hash("version-two");
+ assert.throws(()=>auditRuntime30IncrementalSourceDiversity({
+  documents:[
+   {languageTag:"en",sourceId:versionOne,text:"private version one"},
+   {languageTag:"en",sourceId:versionTwo,text:"private version two"}
+  ],
+  baselineTrainedSourceIds:new Set(),
+  allowedSources
+ }),{code:"RUNTIME30_INCREMENTAL_SOURCE_VERSION_CONFLICT"});
+});
+
 test("already-trained source versions do not trigger a pointless full rebuild",()=>{
  const version="existing-work@"+hash("existing-version");
  const result=auditRuntime30IncrementalSourceDiversity({
