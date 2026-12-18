@@ -66,7 +66,7 @@ function createRabiChayaRowsFixture(){
   }
  }
  assert.equal(works.length,46);
- assert.equal(rows.length,350;
+ assert.equal(rows.length,350);
  return rows;
 }
 
