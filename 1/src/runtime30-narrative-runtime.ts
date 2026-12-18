@@ -434,7 +434,7 @@ const MAX_NARRATIVE_CONTEXT_STATES = 32;
 const MAX_NARRATIVE_CONTEXT_REFERENCES = 24;
 
 function compactContextField(value: string, maxUnits = 120): string {
-  const compact = value.replace(/[\\r\\n\\t]+/gu, " ").replace(/\\s+/gu, " ").trim();
+  const compact = value.replace(/[\r\n\t]+/gu, " ").replace(/\s+/gu, " ").trim();
   if (compact.length <= maxUnits) return compact;
   let end = maxUnits;
   if (end > 0 && end < compact.length) {
@@ -550,7 +550,7 @@ function buildRuntime30NarrativeContextSummary(
   }
 
   if (lines.length === 2) return "";
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 
 /**
@@ -579,7 +579,7 @@ function buildRuntime30NarrativeEngineContext(
     ? ""
     : buildRuntime30NarrativeContextSummary(previous, summaryBudget);
   const sourceHeader = summary.length > 0 && sourceContext && sourceContext.length > 0
-    ? "\\n\\n[VERBATIM RECENT SOURCE CONTEXT]\\n"
+    ? "\n\n[VERBATIM RECENT SOURCE CONTEXT]\n"
     : "";
   const sourceBudget = Math.max(
     0,

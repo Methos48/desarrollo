@@ -309,7 +309,7 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.equal(second.memory.state.events[1].arguments[0].evidence[0].startUtf16, firstText.length);
   const priorContext = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore;
   assert.match(priorContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE/);
-  assert.match(priorContext, /\\[candidate\\]/);
+  assert.match(priorContext, /\[candidate\]/);
   assert.match(priorContext, /Mara/);
   assert.ok(priorContext.endsWith(firstText),
     "verbatim recent manuscript context must remain at the end of the engine context");
@@ -1273,7 +1273,7 @@ test("provides bounded graph context and reserves specialist context capacity fo
   assert.ok(context.length + secondText.length <= 65_536,
     "prior context plus the target segment must fit the specialist context window");
   assert.match(context, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY/);
-  assert.match(context, /\\[candidate\\].*opened the gate/);
+  assert.match(context, /\[candidate\].*opened the gate/);
   assert.ok(context.endsWith("End."),
     "the source tail must be preserved after the graph summary");
 });
