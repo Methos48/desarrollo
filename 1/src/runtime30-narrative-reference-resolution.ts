@@ -76,6 +76,8 @@ const PARTICIPANT_ROLES = new Set([
 ]);
 const ANTECEDENT_UPOS = new Set(["PROPN", "NOUN"]);
 const AGREEMENT_FEATURES = ["Person", "Number", "Gender", "Animacy"] as const;
+// Two distinct prior spans are sufficient to keep a repeated-name link ambiguous.
+const MAX_REPEATED_NAME_ANTECEDENTS = 2;
 
 interface MentionWithArgument {
   readonly mention: Runtime30NarrativeReferenceMention;
@@ -288,7 +290,7 @@ function resolveOne(
   ]);
   let explanation: string;
   if (kind === "repeated-name" && status === "ambiguous") {
-    explanation = "Several prior participant mentions share the same normalized proper-name form. This is an ambiguous repeated-name hypothesis: different people can share a name, so no character identity is selected or merged.";
+    explanation = "At least two prior participant mentions share the same normalized proper-name form. This is an ambiguous repeated-name hypothesis: different people can share a name, so no character identity is selected or merged.";
   } else if (kind === "repeated-name") {
     explanation = "One prior participant mention shares the same NFKC- and locale-normalized proper-name form. This is only a provisional identity hypothesis; different people can share a name, so the runtime does not merge characters or confirm coreference.";
   } else if (target.argument.morphologyStatus === "conflict") {
@@ -376,7 +378,9 @@ export function resolveRuntime30NarrativeReferences(
     }
     const bySpan = earlierBySpan ?? new Map<string, MentionWithArgument>();
     const spanKey = mention.mention.startUtf16 + ":" + mention.mention.endUtf16;
-    if (!bySpan.has(spanKey)) bySpan.set(spanKey, mention);
+    if (!bySpan.has(spanKey) && bySpan.size < MAX_REPEATED_NAME_ANTECEDENTS) {
+      bySpan.set(spanKey, mention);
+    }
     if (!earlierBySpan) earlierProperNames.set(key, bySpan);
   }
 

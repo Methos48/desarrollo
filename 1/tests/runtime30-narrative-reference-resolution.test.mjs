@@ -440,7 +440,7 @@ test("creates a provisional repeated-name link across events after NFKC normaliz
 });
 
 test("keeps repeated homonyms ambiguous instead of merging characters by name", () => {
-  const text = "Alex entered. Alex waited. Alex left.";
+  const text = "Alex entered. Alex waited. Alex watched. Alex left.";
   const starts = [];
   let cursor = 0;
   while (true) {
@@ -449,7 +449,7 @@ test("keeps repeated homonyms ambiguous instead of merging characters by name", 
     starts.push(start);
     cursor = start + 4;
   }
-  assert.equal(starts.length, 3);
+  assert.equal(starts.length, 4);
   const argumentAt = (start, evidenceId) => ({
     ...argument(text, "Alex", evidenceId, "agent", "PROPN"),
     evidence: [{
@@ -465,18 +465,26 @@ test("keeps repeated homonyms ambiguous instead of merging characters by name", 
     event(text, "alex-wait", "waited", [
       argumentAt(starts[1], "alex-second-mention"),
     ]),
-    event(text, "alex-leave", "left", [
+    event(text, "alex-watch", "watched", [
       argumentAt(starts[2], "alex-third-mention"),
+    ]),
+    event(text, "alex-leave", "left", [
+      argumentAt(starts[3], "alex-fourth-mention"),
     ]),
   ]);
   const repeated = resolveRuntime30NarrativeReferences(state).candidates
     .filter(item => item.kind === "repeated-name");
-  assert.equal(repeated.length, 2);
+  assert.equal(repeated.length, 3);
   assert.equal(repeated[0].status, "candidate");
   assert.equal(repeated[1].status, "ambiguous");
   assert.deepEqual(repeated[1].antecedents.map(item => item.mention.startUtf16), starts.slice(0, 2));
-  assert.match(repeated[1].explanation, /different people can share a name/i);
-  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-first-mention"));
-  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-second-mention"));
-  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-third-mention"));
+  assert.equal(repeated[2].status, "ambiguous");
+  assert.equal(repeated[2].antecedents.length, 2,
+    "repeated-name resolution retains only the minimum evidence needed to preserve ambiguity");
+  assert.deepEqual(repeated[2].antecedents.map(item => item.mention.startUtf16), starts.slice(0, 2));
+  assert.match(repeated[2].explanation, /at least two prior participant mentions/i);
+  assert.match(repeated[2].explanation, /different people can share a name/i);
+  assert.ok(repeated[2].evidence.some(item => item.evidenceId === "alex-first-mention"));
+  assert.ok(repeated[2].evidence.some(item => item.evidenceId === "alex-second-mention"));
+  assert.ok(repeated[2].evidence.some(item => item.evidenceId === "alex-fourth-mention"));
 });

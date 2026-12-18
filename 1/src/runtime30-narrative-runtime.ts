@@ -51,7 +51,7 @@ export interface Runtime30NarrativeMemory {
   readonly state: NarrativeStoryState;
   /** Exact concatenated source prefix required to validate and rebase later evidence spans. */
   readonly sourceText: string;
-  /** Derived provisional anaphoric/cataphoric links; rebuilt from the graph on restore. */
+  /** Derived provisional pronoun and repeated-name links; rebuilt from the graph on restore. */
   readonly references: Runtime30NarrativeReferenceResolution;
 }
 
