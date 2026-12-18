@@ -30,6 +30,10 @@ export interface Runtime30NarrativeRoleArgument {
   readonly supportedBySyntax: boolean;
 }
 export interface Runtime30NarrativeStateCandidate {
+  /** Exact predicate occurrence that owns this state assertion. */
+  readonly predicateStartUtf16: number;
+  readonly predicateEndUtf16: number;
+  readonly predicateQuote: string;
   /** Exact proper-name or pronoun participant span in the same semantic frame. */
   readonly participantStartUtf16: number;
   readonly participantEndUtf16: number;
