@@ -10,6 +10,7 @@ export const RUNTIME30_NARRATIVE_SCHEMA = "runtime30-evidence-narrative-v1";
 export const RUNTIME30_NARRATIVE_MAX_EVENTS = 20_000;
 export const RUNTIME30_NARRATIVE_MAX_CHARACTERS = 10_000;
 export const RUNTIME30_NARRATIVE_MAX_RELATIONS = 40_000;
+export const RUNTIME30_NARRATIVE_MAX_STATES = 40_000;
 
 export type NarrativeRelationKind =
   | "before" | "after" | "temporal-context" | "causal-context"
@@ -172,16 +173,20 @@ function validId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 160;
 }
 function validEvidence(span: NarrativeEvidenceSpan, text: string): boolean {
-  return !!span && Number.isSafeInteger(span.startUtf16) &&
+  return !!span &&
+    typeof span.quote === "string" &&
+    typeof span.evidenceId === "string" && span.evidenceId.length > 0 &&
+    typeof span.engine === "string" && span.engine.length > 0 &&
+    Array.isArray(span.provenance) && span.provenance.length > 0 &&
+    Number.isSafeInteger(span.startUtf16) &&
     Number.isSafeInteger(span.endUtf16) && span.startUtf16 >= 0 &&
     span.endUtf16 > span.startUtf16 && span.endUtf16 <= text.length &&
     text.slice(span.startUtf16, span.endUtf16) === span.quote &&
-    span.evidenceId.length > 0 && span.engine.length > 0 &&
-    Array.isArray(span.provenance) && span.provenance.length > 0 &&
     span.provenance.every(value => typeof value === "string" && value.length > 0);
 }
 function allEvidenceValid(items: readonly NarrativeEvidenceSpan[], text: string): boolean {
-  return items.length > 0 && items.every(item => validEvidence(item, text));
+  return Array.isArray(items) && items.length > 0 &&
+    items.every(item => validEvidence(item, text));
 }
 function freezeEvidence(items: readonly NarrativeEvidenceSpan[]): readonly NarrativeEvidenceSpan[] {
   return Object.freeze(items.map(item => Object.freeze({
@@ -441,7 +446,8 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
   const states = input.states ?? [];
   if (input.events.length > RUNTIME30_NARRATIVE_MAX_EVENTS ||
       input.characters.length > RUNTIME30_NARRATIVE_MAX_CHARACTERS ||
-      input.relations.length > RUNTIME30_NARRATIVE_MAX_RELATIONS) {
+      input.relations.length > RUNTIME30_NARRATIVE_MAX_RELATIONS ||
+      states.length > RUNTIME30_NARRATIVE_MAX_STATES) {
     throw new RangeError("Narrative graph exceeds its configured limits.");
   }
   if (!uniqueById(input.characters) || !uniqueById(input.events) ||
@@ -500,8 +506,11 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
     }
   }
   for (const state of states) {
-    if (!characterIds.has(state.characterId) || !eventIds.has(state.atEventId) ||
-        !state.attribute.trim() || !state.value.trim() ||
+    if (!state || typeof state.characterId !== "string" ||
+        !characterIds.has(state.characterId) ||
+        typeof state.atEventId !== "string" || !eventIds.has(state.atEventId) ||
+        typeof state.attribute !== "string" || !state.attribute.trim() ||
+        typeof state.value !== "string" || !state.value.trim() ||
         !["supported", "candidate", "disputed", "unknown"].includes(state.status) ||
         !allEvidenceValid(state.evidence, input.text)) {
       throw new TypeError("Character states must reference known characters/events and cite evidence.");

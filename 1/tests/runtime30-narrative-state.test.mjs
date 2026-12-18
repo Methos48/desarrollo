@@ -1382,3 +1382,37 @@ test("withholds character state when a relevant temporal index conflicts with ex
   assert.ok(answer.evidence.some(item=>item.evidenceId==="state-before-conflict-evidence"));
   assert.ok(answer.evidence.some(item=>item.evidenceId==="state-index-conflict-evidence"));
 });
+
+
+test("rejects malformed character state field types with the narrative validation error",()=>{
+  const input=story();
+  input.states=[{
+    characterId:"mira",attribute:null,value:"hide the key",atEventId:"hide",
+    status:"supported",evidence:[ev("Mira hid the key","malformed-state-attribute")]
+  }];
+  assert.throws(
+    ()=>buildRuntime30NarrativeState(input),
+    /Character states must reference known characters\/events and cite evidence/
+  );
+});
+
+test("rejects malformed character state evidence fields without leaking a raw runtime exception",()=>{
+  const input=story();
+  input.states=[{
+    characterId:"mira",attribute:"goal",value:"hide the key",atEventId:"hide",
+    status:"supported",evidence:[{...ev("Mira hid the key","malformed-state-evidence"),evidenceId:null}]
+  }];
+  assert.throws(
+    ()=>buildRuntime30NarrativeState(input),
+    /Character states must reference known characters\/events and cite evidence/
+  );
+});
+
+test("bounds the number of character-state assertions independently from relation and event limits",()=>{
+  const input=story();
+  input.states=Array.from({length:40_001},()=>({
+    characterId:"mira",attribute:"goal",value:"hide the key",atEventId:"hide",
+    status:"supported",evidence:[ev("Mira hid the key","oversized-state-evidence")]
+  }));
+  assert.throws(()=>buildRuntime30NarrativeState(input),/Narrative graph exceeds its configured limits/);
+});
