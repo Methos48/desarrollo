@@ -40,17 +40,15 @@ test("statistical bootstrap selection aggregates leave-one-work-out metrics per 
   buildBaselineProfile(trainingIds,heldOut){
    assert.equal(trainingIds.includes(heldOut),false);
    seenFolds.push({kind:"baseline",heldOut,trainingIds});
-   return {languages:[{languageBase:"en",sources:trainingIds}]};
+   return {kind:"baseline",languages:[{languageBase:"en",sources:trainingIds}]};
   },
   buildCandidateProfile(trainingIds,heldOut){
    assert.equal(trainingIds.includes(heldOut),false);
    seenFolds.push({kind:"candidate",heldOut,trainingIds});
-   return {languages:[{languageBase:"en",sources:trainingIds}]};
+   return {kind:"candidate",languages:[{languageBase:"en",sources:trainingIds}]};
   },
   evaluateHoldout(profile,heldOut){
-   const baseline=seenFolds.some(row=>row.kind==="baseline"&&row.heldOut===heldOut&&
-    JSON.stringify(row.trainingIds)===JSON.stringify(profile.languages[0].sources));
-   return [{languageBase:"en",sourceId:heldOut,...(baseline?baselineBySource:candidateBySource)[heldOut]}];
+   return [{languageBase:"en",sourceId:heldOut,...(profile.kind==="baseline"?baselineBySource:candidateBySource)[heldOut]}];
   }
  });
  assert.equal(result.accepted,true);
@@ -76,8 +74,8 @@ test("statistical bootstrap selection rejects a language-level mean regression",
  const result=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
   languageBase:"en",sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
   minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:2,
-  buildBaselineProfile(trainingIds){return {languages:[{languageBase:"en",sources:trainingIds}]}},
-  buildCandidateProfile(trainingIds){return {languages:[{languageBase:"en",sources:trainingIds}]}},
+  buildBaselineProfile(trainingIds){return {kind:"baseline",languages:[{languageBase:"en",sources:trainingIds}]}},
+  buildCandidateProfile(trainingIds){return {kind:"candidate",languages:[{languageBase:"en",sources:trainingIds}]}},
   evaluateHoldout(profile,sourceId){
    const isCandidate=profile.kind==="candidate";
    return [{languageBase:"en",sourceId,...(isCandidate?candidate:baseline)}];
