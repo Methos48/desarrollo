@@ -1973,7 +1973,7 @@ test("does not project a repeated-name event edge when multiple prior name menti
       engine: "linguistic-specialist",
       engineVersion: version,
       diagnostics: [],
-      evidence: [evidenceFor(secondText, "mara-returned-current", "returned", "Mara")],      evidence: [evidenceFor(secondText, "mara-returned-current", "returned", "Mara")],
+      evidence: [evidenceFor(secondText, "mara-returned-current", "returned", "Mara")],
     };
   });
   const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
