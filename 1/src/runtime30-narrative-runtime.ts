@@ -322,7 +322,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
           base.evidence,
           supportedBaselineEvidence,
           ...pendingStates.map(assertion => assertion.evidence),
-          ...pendingStates.flatMap(assertion =>
+          ...pendingStates.map(assertion =>
             indirectReferenceEvidenceByState.get(assertion) ?? []
           ),
           pendingEventEvidence,
