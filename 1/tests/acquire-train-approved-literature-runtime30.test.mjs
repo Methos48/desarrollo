@@ -77,7 +77,6 @@ test("Hindi acquisition provenance does not read an undeclared secondary-author 
  assert.ok(start>=0&&end>start,"Hindi acquisition function boundaries must remain explicit");
  const hindiFunction=source.slice(start,end);
  assert.equal(hindiFunction.includes("secondaryAuthorPage"),false,
-  "Hindi acquisition must never reference an unfetched secondary-author page");
   "Hindi scan allowlist has no secondary-author proof URL; provenance must not reference an unfetched page");
 });
 
