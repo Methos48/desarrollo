@@ -11,7 +11,7 @@ import {selectRuntime30SpecialistProfilesUsingInternalHoldout} from "../scripts/
 const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 
 test("retains cross-document specialist evidence ahead of highly repetitive single-document patterns",()=>{
-  const repeated=Array.from({length:420},(_,index)=>"token"+index).join(" ");
+  const repeated=Array.from({length:900},(_,index)=>"token"+index).join(" ");
   const documents=[
     {sourceId:"long-repetitive-source",languageTag:"en",text:repeated+" repeated repeated repeated repeated repeated"},
     {sourceId:"independent-source-a",languageTag:"en",text:"cross context appears here."},
