@@ -1795,7 +1795,7 @@ test("retains a distant supported motivation that directly explains a recent eve
     previous
   });
   const context=fixture.calls.find(item=>item[0]==="linguistic-specialist")[1].narrativeContext;
-  assert.match(context,/R\|supported\|motivates\|"Event00 happened"\|"Event69 happened"\|id="long-range-motivation"\|src=\[\["Event00 happened","long-range-motivation-evidence"\]\]/u);
+  assert.match(context,/R\|supported\|motivates\|"Event00 happened"\|"Event69 happened"\|id="long-range-motivation"\|src=\[\["Event00 happened\\.","long-range-motivation-evidence"\]\]/u);
   assert.match(context,/R\|supported\|causes\|"Event68 happened"\|"Event69 happened"/u);
   assert.doesNotMatch(context,/R\|supported\|causes\|"Event00 happened"\|"Event01 happened"/u);
 });
