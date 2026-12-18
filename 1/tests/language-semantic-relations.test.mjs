@@ -246,6 +246,46 @@ test("reviewed participant/value role mapping emits an exact narrative goal cand
   assert.equal(noComplement.candidates.length, 1);
   assert.equal(noComplement.candidates[0].narrativeStates, undefined,
     "a subject alone must not generate a goal value");
+
+  const repeatedPredicateSentence = "She wants; wants to hide the key";
+  const repeatedPredicate = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence: {
+      index: 0,
+      startUtf16: 0,
+      endUtf16: repeatedPredicateSentence.length,
+      text: repeatedPredicateSentence,
+      status: "analyzed",
+      candidates: [{
+        entryId: "en:repeated-want-predicates",
+        annotationKind: "dependency-tree",
+        tokens: [
+          { id: 1, startUtf16: 0, endUtf16: 3, text: "She", lemma: "she", upos: "PRON" },
+          { id: 2, startUtf16: 4, endUtf16: 9, text: "wants", lemma: "want", upos: "VERB" },
+          { id: 3, startUtf16: 9, endUtf16: 10, text: ";", lemma: ";", upos: "PUNCT" },
+          { id: 4, startUtf16: 11, endUtf16: 16, text: "wants", lemma: "want", upos: "VERB" },
+          { id: 5, startUtf16: 17, endUtf16: 19, text: "to", lemma: "to", upos: "PART" },
+          { id: 6, startUtf16: 20, endUtf16: 24, text: "hide", lemma: "hide", upos: "VERB" },
+          { id: 7, startUtf16: 25, endUtf16: 28, text: "the", lemma: "the", upos: "DET" },
+          { id: 8, startUtf16: 29, endUtf16: 32, text: "key", lemma: "key", upos: "NOUN" }
+        ],
+        dependencies: [
+          { dependentId: 1, headId: 2, relation: "nsubj" },
+          { dependentId: 2, headId: 0, relation: "root" },
+          { dependentId: 3, headId: 2, relation: "punct" },
+          { dependentId: 4, headId: 2, relation: "conj" },
+          { dependentId: 5, headId: 6, relation: "mark" },
+          { dependentId: 6, headId: 4, relation: "xcomp" },
+          { dependentId: 7, headId: 8, relation: "det" },
+          { dependentId: 8, headId: 6, relation: "obj" }
+        ]
+      }]
+    },
+    entries: loaded.entries
+  });
+  assert.equal(repeatedPredicate.candidates.length, 1);
+  assert.equal(repeatedPredicate.candidates[0].narrativeStates, undefined,
+    "a subject of the first predicate must not combine with a goal complement of the second");
 });
 
 test("semantic frame loader rejects narrative-state mappings whose roles are not declared by the frame", async () => {

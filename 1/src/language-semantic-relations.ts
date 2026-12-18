@@ -748,9 +748,18 @@ function narrativeStateCandidates(
   // Multiple competing role assignments cannot be collapsed into one state.
   if (subjects.length !== 1 || values.length !== 1) return Object.freeze([]);
 
-  const subject = subjects[0]!.argument;
-  const valueRoot = values[0]!.argument;
-  if (subject.tokenId === valueRoot.tokenId) return Object.freeze([]);
+  const subjectRelation = subjects[0]!;
+  const valueRelation = values[0]!;
+  const subject = subjectRelation.argument;
+  const valueRoot = valueRelation.argument;
+  // A frame can contain repeated occurrences of the same lemma. The subject
+  // and state value must be arguments of the exact same predicate occurrence.
+  if (subject.tokenId === valueRoot.tokenId ||
+      subjectRelation.predicate.tokenId !== valueRelation.predicate.tokenId ||
+      subjectRelation.predicate.startUtf16 !== valueRelation.predicate.startUtf16 ||
+      subjectRelation.predicate.endUtf16 !== valueRelation.predicate.endUtf16) {
+    return Object.freeze([]);
+  }
 
   const tokenById = new Map(syntaxCandidate.tokens.map(token => [token.id, token]));
   if (!tokenById.has(subject.tokenId) || !tokenById.has(valueRoot.tokenId)) return Object.freeze([]);

@@ -660,11 +660,14 @@ function reviewedClauseRelationsFromEvidence(
       ] : "")
     ];
     const deduplicatedProvenance=Object.freeze([...new Set(sourceProvenance)]);
+    const clauseEvidenceIdPrefix = relationKind === "causal-context"
+      ? "causal-clause"
+      : "temporal-clause";
     const relationEvidence=orderedClauses.map((clause,index)=>Object.freeze({
       startUtf16:clause.start,
       endUtf16:clause.end,
       quote:clause.quote,
-      evidenceId:evidence.evidenceId+":temporal-clause:"+candidateIndex+":clause:"+index,
+      evidenceId:evidence.evidenceId+":"+clauseEvidenceIdPrefix+":"+candidateIndex+":clause:"+index,
       engine:"linguistic-specialist",
       provenance:deduplicatedProvenance
     }));
@@ -672,7 +675,7 @@ function reviewedClauseRelationsFromEvidence(
       startUtf16:connectorSpan.start,
       endUtf16:connectorSpan.end,
       quote:connectorSpan.quote,
-      evidenceId:evidence.evidenceId+":temporal-clause:"+candidateIndex+":connector",
+      evidenceId:evidence.evidenceId+":"+clauseEvidenceIdPrefix+":"+candidateIndex+":connector",
       engine:"linguistic-specialist",
       provenance:deduplicatedProvenance
     }));
