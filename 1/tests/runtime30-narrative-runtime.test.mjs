@@ -1956,10 +1956,22 @@ test("does not project a repeated-name event edge when multiple prior name menti
         engine: "linguistic-specialist",
         engineVersion: version,
         diagnostics: [],
-        evidence: [
-          evidenceFor(firstText, "mara-entered-prior", "entered", "Mara"),
-          evidenceFor(firstText, "mara-waited-prior", "waited", "Mara"),
-        ],
+        const firstEvidence = evidenceFor(
+          firstText, "mara-entered-prior", "entered", "Mara"
+        );
+        const secondEvidence = evidenceFor(
+          firstText, "mara-waited-prior", "waited", "Mara"
+        );
+        const secondNameStart = firstText.indexOf("Mara", firstText.indexOf("Mara") + 1);
+        secondEvidence.payload.candidates[0].relations[0].argument.startUtf16 = secondNameStart;
+        secondEvidence.payload.candidates[0].relations[0].argument.endUtf16 =
+          secondNameStart + "Mara".length;
+        return {
+          engine: "linguistic-specialist",
+          engineVersion: version,
+          diagnostics: [],
+          evidence: [firstEvidence, secondEvidence],
+        };
       };
     }
     return {
