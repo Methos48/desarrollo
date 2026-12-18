@@ -405,6 +405,18 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  return Object.freeze({policySchema:RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.schema,sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+/**
+ * Training must bind every independent-source holdout to the exact versioned
+ * owner-approved source-type policy. A missing or unknown policy version is
+ * a hard pre-training failure, never a silent fallback.
+ */
+export function assertRuntime30IndependentHoldoutPolicy(selection) {
+ if(!selection || typeof selection!=="object" ||
+    selection.policySchema!==RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.schema) {
+  fail("Independent holdout selection does not declare the exact approved source-type policy version.","INDEPENDENT_HOLDOUT_POLICY_SCHEMA_MISMATCH");
+ }
+ return true;
+}
 /** Keep all scanned Wikimedia editions in one source-family bucket for cross-work diversity. */
 export function resolveRuntime30TrainingSourceFamilyKey(source){
  if(!source||typeof source.sourceType!=="string")fail("Training source family requires allowlisted source metadata.","SOURCE_NOT_ALLOWLISTED");
@@ -1939,6 +1951,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  // Select one complete acquired work per base language, only after transient
  // acquisition failures are known. This prevents accidental source leakage.
  const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds,baselineTrainedContentHashes);
+ assertRuntime30IndependentHoldoutPolicy(independentHoldoutSelection);
  const independentHoldoutSourceByLanguage=new Map();
  for(const holdout of independentHoldoutSelection.perLanguage){
   if(typeof holdout.holdoutSourceId!=="string"||holdout.holdoutSourceId.length===0){
