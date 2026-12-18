@@ -449,6 +449,126 @@ test("end-to-end semantic frame analysis becomes a source-quoted narrative event
   ));
 });
 
+test("end-to-end semantic extraction preserves two character goals from repeated predicate occurrences", async () => {
+  const rows = [{
+    schemaVersion: "1.0.0",
+    entryId: "en:want:goal-repeated-e2e",
+    variantTag: "en",
+    predicateLemma: "want",
+    frameId: "WANT_GOAL_REPEATED_E2E",
+    frameLabel: "a participant wants an action",
+    mappings: [
+      { dependencyRelation: "nsubj", semanticRole: "experiencer", expectedArgumentUpos: ["PRON", "PROPN"] },
+      { dependencyRelation: "xcomp", semanticRole: "goal-content", expectedArgumentUpos: ["VERB"] }
+    ],
+    narrativeStateMapping: {
+      attribute: "goal",
+      subjectRole: "experiencer",
+      valueRole: "goal-content"
+    }
+  }];
+  const { loaded } = await loadFrames(rows);
+  assert.equal(loaded.status, "loaded", loaded.error?.message);
+
+  const text = "She wants to hide; he wants to flee";
+  const firstWant = text.indexOf("wants");
+  const secondWant = text.indexOf("wants", firstWant + 1);
+  const firstTo = text.indexOf("to");
+  const secondTo = text.indexOf("to", firstTo + 2);
+  const hideStart = text.indexOf("hide");
+  const fleeStart = text.indexOf("flee");
+  const semicolon = text.indexOf(";");
+  const heStart = text.indexOf("he");
+  const tokens = [
+    { id: 1, startUtf16: 0, endUtf16: 3, text: "She", lemma: "she", upos: "PRON" },
+    { id: 2, startUtf16: firstWant, endUtf16: firstWant + 5, text: "wants", lemma: "want", upos: "VERB" },
+    { id: 3, startUtf16: firstTo, endUtf16: firstTo + 2, text: "to", lemma: "to", upos: "PART" },
+    { id: 4, startUtf16: hideStart, endUtf16: hideStart + 4, text: "hide", lemma: "hide", upos: "VERB" },
+    { id: 5, startUtf16: semicolon, endUtf16: semicolon + 1, text: ";", lemma: ";", upos: "PUNCT" },
+    { id: 6, startUtf16: heStart, endUtf16: heStart + 2, text: "he", lemma: "he", upos: "PRON" },
+    { id: 7, startUtf16: secondWant, endUtf16: secondWant + 5, text: "wants", lemma: "want", upos: "VERB" },
+    { id: 8, startUtf16: secondTo, endUtf16: secondTo + 2, text: "to", lemma: "to", upos: "PART" },
+    { id: 9, startUtf16: fleeStart, endUtf16: fleeStart + 4, text: "flee", lemma: "flee", upos: "VERB" }
+  ];
+  const sentence = {
+    index: 0,
+    startUtf16: 0,
+    endUtf16: text.length,
+    text,
+    status: "analyzed",
+    candidates: [{
+      entryId: "en:two-goals-e2e-sentence",
+      annotationKind: "dependency-tree",
+      tokens,
+      dependencies: [
+        { dependentId: 1, headId: 2, relation: "nsubj" },
+        { dependentId: 2, headId: 0, relation: "root" },
+        { dependentId: 3, headId: 4, relation: "mark" },
+        { dependentId: 4, headId: 2, relation: "xcomp" },
+        { dependentId: 5, headId: 2, relation: "punct" },
+        { dependentId: 6, headId: 7, relation: "nsubj" },
+        { dependentId: 7, headId: 2, relation: "conj" },
+        { dependentId: 8, headId: 9, relation: "mark" },
+        { dependentId: 9, headId: 7, relation: "xcomp" }
+      ]
+    }]
+  };
+  const { analyzeLanguageSemanticRelations } = await import("../dist/index.js");
+  const semantic = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence,
+    entries: loaded.entries
+  });
+  assert.equal(semantic.status, "complete");
+  assert.equal(semantic.candidates.length, 1);
+  assert.equal(semantic.candidates[0].narrativeStates.length, 2);
+
+  const extraction = extractRuntime30NarrativeCandidates(text, "en", [{
+    evidenceId: "specialist:semantic-relations:two-goals-e2e",
+    engine: "linguistic-specialist",
+    engineVersion: "language-document-runtime@0.6.41",
+    languageTag: "en",
+    layer: "semantic-relations",
+    status: "candidate",
+    span: { start: 0, end: text.length },
+    payload: semantic,
+    scoreMeaning: "reviewed dependency-to-semantic-role mapping",
+    sourceKind: "project-owned",
+    provenance: ["runtime:semantic-frame-e2e"]
+  }]);
+  assert.equal(extraction.candidates.length, 2);
+  assert.deepEqual(extraction.candidates.map(event => [
+    event.predicateStartUtf16,
+    event.arguments.find(argument => argument.role === "experiencer")?.text,
+    event.narrativeStates?.map(state => state.value)
+  ]), [
+    [firstWant, "She", ["to hide"]],
+    [secondWant, "he", ["to flee"]]
+  ]);
+
+  const graph = buildRuntime30NarrativeCandidateState(
+    "two-goals-semantic-e2e",
+    text,
+    "en",
+    extraction
+  );
+  assert.equal(graph.events.length, 2);
+  assert.equal(graph.characters.length, 2);
+  assert.equal(graph.states.length, 2);
+  assert.deepEqual(graph.states.map(state => [
+    state.value,
+    graph.events.find(event => event.id === state.atEventId)?.predicate
+  ]), [
+    ["to hide", "wants"],
+    ["to flee", "wants"]
+  ]);
+  assert.deepEqual(graph.characters.map(character => character.aliases[0]), ["She", "he"]);
+  assert.ok(graph.states.every(state => state.status === "candidate"));
+  assert.ok(graph.states.every(state => state.evidence.every(item =>
+    text.slice(item.startUtf16, item.endUtf16) === item.quote
+  )));
+});
+
 test("semantic frame loader rejects narrative-state mappings whose roles are not declared by the frame", async () => {
   const invalidRows = [{
     schemaVersion: "1.0.0",
