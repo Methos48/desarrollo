@@ -3136,7 +3136,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":5,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":2,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"cc0-thai-oldbooks-work":75,"korean-expired-work-plaintext":1});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":5,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":3,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"cc0-thai-oldbooks-work":75,"korean-expired-work-plaintext":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,53);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,5);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -4089,7 +4089,7 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
    catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
   }
  }
- assert.equal(registry.sources.length,347);
+ assert.equal(registry.sources.length,348);
  assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });
@@ -4575,6 +4575,34 @@ test("Deewan-e-muneer verifies the complete 1847 Urdu edition and dual India/Bra
  assert.equal(brazil.latestAuthorDeathYear,1880);
  assert.equal(brazil.publicDomainFrom,"1951-01-01");
  assert.throws(()=>validateRuntime30BrazilianGutenbergRights({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"1950-01-01"}},brazilLaw),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+
+test("Huqooq-e-Niswan verifies its pinned 1898 Urdu scan and India/Brazil public-domain terms",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-huqooq-e-niswan-1898");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["Huqooq - E - Niswan","1898","15,512,527","463b81f3cec0ae6b284af7e94b25a08cc7cbb497","191 pages",
+  "Public domain in its country of origin","author's life plus 100 years or fewer",
+  "free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const author="Maulwi Syed Mumtaz Ali (1860–1935); born 27 September 1860; died 15 June 1935.";
+ const indiaLaw="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,indiaLaw,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"1996-01-01");
+ assert.equal(proof.verifiedSha1,"463b81f3cec0ae6b284af7e94b25a08cc7cbb497");
+ assert.equal(proof.verifiedFileBytes,15512527);
+ assert.equal(proof.expectedPageCount,191);
+ const brazilLaw=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join(" ");
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.article,41);
+ assert.equal(brazil.latestAuthorDeathYear,1935);
+ assert.equal(brazil.publicDomainFrom,"2006-01-01");
+ assert.equal(resolveRuntime30AcquiredWorkLicense(source),source.workLicense);
+ assert.throws(()=>assertApprovedTestValidationSource({...source,expectedFileBytes:source.expectedFileBytes+1}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2005-01-01"}}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
 test("Bughyat al-multamis verifies separate medieval authorship, Spanish editor rights and Brazilian Article 41",()=>{

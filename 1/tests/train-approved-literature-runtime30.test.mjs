@@ -340,10 +340,11 @@ test("does not misclassify sentence-only auxiliary corpora as complete-work hold
  assert.equal(french.holdoutSourceId,null);
  assert.equal(french.independentHoldoutAvailable,false);
 });
-test("keeps an exact-base Urdu whole-work holdout when both Urdu scan acquisitions fail",()=>{
+test("keeps an exact-base Urdu whole-work holdout when all three Urdu scan acquisitions fail",()=>{
  const unavailable=new Set([
   "commons-ur-asbab-e-baghawat-e-hind-1864",
-  "commons-ur-deewan-e-muneer-1847"
+  "commons-ur-deewan-e-muneer-1847",
+  "commons-ur-huqooq-e-niswan-1898"
  ]);
  const acquired=registry.sources.filter(source=>!unavailable.has(source.sourceId));
  const selection=selectRuntime30IndependentHoldoutSources(acquired);
@@ -462,6 +463,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   "commons-ar-bughyat-al-multamis-1884",
   "commons-id-manoesia-1930",
   "commons-ur-deewan-e-muneer-1847",
+  "commons-ur-huqooq-e-niswan-1898",
   "commons-th-private-international-law-1936",
    "commons-uk-zlodii-klenovi-lystky-1928",
   "dracor-ro-carlanii-1849",

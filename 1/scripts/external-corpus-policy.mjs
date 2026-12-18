@@ -644,7 +644,23 @@ const URDU_SCANS = new Map([
   additionalRightsEvidence:Object.freeze({"jurisdiction":"Brazil","law":"Lei 9.610/1998","article":41,"termYears":70,"publicDomainFrom":"1951-01-01","proofUrl":"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
   sourceVariety:"Classical nineteenth-century Urdu ghazal and lyric poetry from the 1847 Deewan-e-Muneer edition; preserve historical Urdu orthography, Nastaliq-era spelling and lexical forms rather than normalizing the text to modern standard Urdu.",sourceScope:"Complete original 332-page Commons/Digital Library of India scan of Deewan-e-muneer, an Urdu poetry collection published in 1847 during Muneer Shikohabadi's lifetime. Acquire only this exact PDF; verify SHA-1 616c4b92722a9e8a05c0aee4e2734432bedfbd86, 37,595,136 bytes and exactly 332 pages; run fresh Tesseract Urdu OCR on PDF pages 1–332. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire Rekhta transcriptions, later editions, translations or hosted full text.",
   publicDomainProofBasis:"India Copyright Act 1957 Section 22: Deewan-e-muneer was published in 1847 during the lifetime of Muneer Shikohabadi / Syed Ismail Hussain (1814–1880); the sixty-year term counted from 1 January of the following year after his 1880 death expired on 31 December 1940, so the work has been public domain in India since 1941-01-01. Wikimedia Commons identifies the exact 1847 Urdu DLI scan as public domain in its country of origin, marks it with Public Domain Mark 1.0, and states that it is free of known restrictions. Brazilian Lei 9.610/1998 Article 41 separately gives a seventy-year term counted from 1 January following the author's death, making the work public domain in Brazil from 1951-01-01; the official Planalto statute is checked at acquisition."
+ })],
+ ["commons-ur-huqooq-e-niswan-1898",Object.freeze({
+  title:"Huqooq - E - Niswan",author:"Syed Mumtaz Ali",authorBirthYear:1860,authorDeathYear:1935,
+  publicationYear:1898,publicDomainFrom:"1996-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/f/f5/Huqooq_-_E_-_Niswan_%28IA_HuqooqENiswan%29.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Huqooq_-_E_-_Niswan_(IA_HuqooqENiswan).pdf",
+  authorProofUrl:"https://www.rekhta.org/authors/maulwi-syed-mumtaz-ali/profile",
+  lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  pdfPageRange:Object.freeze({from:1,to:191}),expectedPageCount:191,
+  ocrLanguage:"urd",ocrDpi:150,maxBytes:16777216,
+  expectedFileSha1:"463b81f3cec0ae6b284af7e94b25a08cc7cbb497",expectedFileBytes:15512527,
+  additionalRightsEvidence:Object.freeze({jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:"2006-01-01",proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  sourceVariety:"Historical Urdu social-reform and explanatory prose on women's rights, family law and education; preserve the 1898 Urdu vocabulary, register and Nastaliq-era orthography.",
+  sourceScope:"Exact original 1898 Urdu edition of Huqooq - E - Niswan, attributed by Wikimedia Commons to Syed Mumtaz Ali. Acquire only the pinned Commons PDF; verify SHA-1 463b81f3cec0ae6b284af7e94b25a08cc7cbb497, exactly 15,512,527 bytes and exactly 191 PDF pages; run fresh Tesseract Urdu OCR on pages 1–191. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire hosted transcriptions, modern reprints, later editions or translations.",
+  publicDomainProofBasis:"India Copyright Act 1957 Section 22: Huqooq-e-Niswan was published in 1898 during the lifetime of Sayyid Mumtaz Ali (1860–1935); the sixty-year term counted from 1 January of the calendar year following his 1935 death ran through 31 December 1995, so the work has been public domain in India since 1 January 1996. Wikimedia Commons identifies the exact Urdu scan as public domain in its country of origin, applies Public Domain Mark 1.0 and states that the file is free of known restrictions under copyright law. Brazil Law No. 9.610/1998 Article 41 separately gives a seventy-year term counted from 1 January following the author's death, so the work has been public domain in Brazil since 1 January 2006; verify the official Planalto statute at acquisition."
  })]
+
 ]);
 const ARABIC_SCANS = new Map([
  ["commons-ar-qatf-alzuhur-1885",Object.freeze({

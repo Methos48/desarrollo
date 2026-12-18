@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
-  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-17-347",
+  "snapshotId": "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-18-348",
   "policyId": "OWNER-CC0-PD-TRAINING-2026-12-11",
-  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-17-347",
-  "sourceRegistryBaselineCommit": "2a69f30d40bd35ed02b48d836e9931f543a46193",
-  "authorizedSourceCount": 347,
+  "registryId": "RUNTIME-30-LITERATURE-TRAINING-2026-12-18-348",
+  "sourceRegistryBaselineCommit": "b9b5b44dc86207fbfa4a055e100eb1960fda4068",
+  "authorizedSourceCount": 348,
   "sourceIds": [
     "common-voice-sentence-collector-ar",
     "common-voice-sentence-collector-bn",
@@ -53,6 +53,7 @@
     "commons-uk-zlodii-klenovi-lystky-1928",
     "commons-ur-asbab-e-baghawat-e-hind-1864",
     "commons-ur-deewan-e-muneer-1847",
+    "commons-ur-huqooq-e-niswan-1898",
     "commons-vi-co-nhan-dam-luan-1929",
     "dracor-ro-carlanii-1849",
     "kcc-ko-un-su-joeun-nal-1924",
