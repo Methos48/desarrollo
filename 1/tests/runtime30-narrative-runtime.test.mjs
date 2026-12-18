@@ -2117,8 +2117,10 @@ test("passes repeated-name identity candidates and mention IDs into bounded spec
   const context = specialistCalls.at(-1)[1].narrativeContext;
   assert.ok(context.includes('H|candidate|repeated-name|anaphoric|"Mara"'));
   assert.ok(context.includes("candidateIdentity=unique-candidate"));
-  assert.ok(context.includes('candidateIds=["mention-0-4"]'));
-  assert.ok(context.includes('"mention-only",["mention-0-4"]'));
+  const stableMentionId = "segment-0-mention-0-4";
+  assert.ok(context.includes('candidateIds=["' + stableMentionId + '"]'));
+  assert.ok(context.includes('"mention-only",["' + stableMentionId + '"]'));
+  assert.ok(third.memory.state.characters.some(character => character.id === stableMentionId));
   assert.ok(third.memory.state.events.length >= second.memory.state.events.length);
 });
 
