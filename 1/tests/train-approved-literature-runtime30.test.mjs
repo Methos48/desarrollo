@@ -420,15 +420,33 @@ test("keeps an exact-base Urdu whole-work holdout when all three Urdu scan acqui
  const selection=selectRuntime30IndependentHoldoutSources(acquired);
  const urdu=selection.perLanguage.find(item=>item.languageBase==="ur");
  assert.ok(urdu);
- assert.equal(urdu.availableSourceCount,4);
- assert.equal(urdu.wholeWorkSourceCount,3);
- assert.equal(urdu.auxiliaryDomainSourceCount,1);
- assert.equal(urdu.baseWholeWorkSourceCount,3);
- assert.equal(urdu.unseenSourceCount,4);
+ // Derive coverage from the current owner-approved registry: later additions
+ // must not make this regression test stale or encourage deleting valid works.
+ const wholeWorkTypes=new Set([
+  "cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file",
+  "project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan",
+  "commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan",
+  "commons-tamil-public-domain-scan","commons-arabic-public-domain-scan",
+  "commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan",
+  "commons-farsi-public-domain-scan","soranoha-public-domain-plaintext",
+  "korean-expired-work-plaintext"
+ ]);
+ const auxiliaryTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
+ const eligible=acquired.filter(source=>wholeWorkTypes.has(source.sourceType)||auxiliaryTypes.has(source.sourceType));
+ const wholeWorks=eligible.filter(source=>wholeWorkTypes.has(source.sourceType));
+ const auxiliary=eligible.filter(source=>auxiliaryTypes.has(source.sourceType));
+ const baseWholeWorks=wholeWorks.filter(source=>
+  (source.locale??source.expectedLanguage??source.languageBase)===source.languageBase
+ );
+ assert.equal(urdu.availableSourceCount,eligible.length);
+ assert.equal(urdu.wholeWorkSourceCount,wholeWorks.length);
+ assert.equal(urdu.auxiliaryDomainSourceCount,auxiliary.length);
+ assert.equal(urdu.baseWholeWorkSourceCount,baseWholeWorks.length);
+ assert.equal(urdu.unseenSourceCount,eligible.length);
  assert.equal(urdu.holdoutKind,"whole-work");
  assert.equal(urdu.independentHoldoutAvailable,true);
- assert.equal(urdu.trainingSourceCount,3);
- assert.ok(urdu.holdoutSourceId.startsWith("mcm-"));
+ assert.equal(urdu.trainingSourceCount,eligible.length-1);
+ assert.ok(baseWholeWorks.some(source=>source.sourceId===urdu.holdoutSourceId));
  assert.notEqual(urdu.holdoutSourceId,"common-voice-sentence-collector-ur");
 });
 
@@ -614,7 +632,7 @@ test("newly authorized full works can supply independent holdouts without reusin
   .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
  const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
  const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,269);
+ assert.equal(priorRegistry.length,registry.sources.length-addedSourceIds.size);
  assert.equal(expanded.sourceCount,30);
  assert.equal(expanded.languagesEvaluated,30);
  assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
