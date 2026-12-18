@@ -659,9 +659,7 @@ const URDU_SCANS = new Map([
   sourceVariety:"Historical Urdu social-reform and explanatory prose on women's rights, family law and education; preserve the 1898 Urdu vocabulary, register and Nastaliq-era orthography.",
   sourceScope:"Exact original 1898 Urdu edition of Huqooq - E - Niswan, attributed by Wikimedia Commons to Syed Mumtaz Ali. Acquire only the pinned Commons PDF; verify SHA-1 463b81f3cec0ae6b284af7e94b25a08cc7cbb497, exactly 15,512,527 bytes and exactly 191 PDF pages; run fresh Tesseract Urdu OCR on pages 1–191. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 for the private ledger. Do not acquire hosted transcriptions, modern reprints, later editions or translations.",
   publicDomainProofBasis:"India Copyright Act 1957 Section 22: Huqooq-e-Niswan was published in 1898 during the lifetime of Sayyid Mumtaz Ali (1860–1935); the sixty-year term counted from 1 January of the calendar year following his 1935 death ran through 31 December 1995, so the work has been public domain in India since 1 January 1996. Wikimedia Commons identifies the exact Urdu scan as public domain in its country of origin, applies Public Domain Mark 1.0 and states that the file is free of known restrictions under copyright law. Brazil Law No. 9.610/1998 Article 41 separately gives a seventy-year term counted from 1 January following the author's death, so the work has been public domain in Brazil since 1 January 2006; verify the official Planalto statute at acquisition."
- })]
-
-
+ })],
  ["commons-ur-bagh-e-shad-1892",Object.freeze({
   title:"Bagh-E-Shad",author:"Kishan Parashad Shad",authorBirthYear:1864,authorDeathYear:1940,
   publicationYear:1892,publicDomainFrom:"2001-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
