@@ -78,6 +78,87 @@ function personArgument(text, quote, id, role, person, number = "Sing") {
   };
 }
 
+function reflexiveArgument(text, quote, id, role, gender = "Fem", morphologyStatus = "confirmed", number = "Sing") {
+  return {
+    ...argument(text, quote, id, role, "PRON", undefined),
+    morphologyStatus,
+    morphologyAnalyses: [{
+      lemma: quote.toLowerCase(),
+      upos: "PRON",
+      featureBundle: "Reflex=Yes|Gender=" + gender + "|Number=" + number + "|Person=3",
+      features: { Reflex:["Yes"], Gender:[gender], Number:[number], Person:["3"] },
+    }],
+  };
+}
+
+test("a confirmed Reflex=Yes pronoun is restricted to a same-event subject-like antecedent", () => {
+  const text = "Mara saw herself.";
+  const state = analyze(text, [
+    event(text, "mara-see-self", "saw", [
+      argument(text, "Mara", "mara-reflexive-agent", "agent", "PROPN", "Fem"),
+      reflexiveArgument(text, "herself", "herself-reflexive-patient", "patient", "Fem"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates.find(item=>item.expression.text==="herself");
+  assert.ok(candidate);
+  assert.equal(candidate.status,"candidate");
+  assert.equal(candidate.direction,"anaphoric");
+  assert.deepEqual(candidate.antecedents.map(item=>item.mention.text),["Mara"]);
+  assert.equal(candidate.antecedents[0].scope,"same-event");
+  assert.match(candidate.explanation,/confirmed Reflex=Yes/i);
+});
+
+test("a reflexive pronoun cannot resolve to a nominal participant from another event", () => {
+  const text = "Tom entered. He saw himself.";
+  const state = analyze(text, [
+    event(text,"tom-enter","entered",[
+      argument(text,"Tom","tom-prior-agent","agent","PROPN","Masc"),
+    ]),
+    event(text,"he-see-self","saw",[
+      personArgument(text,"He","he-agent","agent","3"),
+      reflexiveArgument(text,"himself","himself-patient","patient","Masc"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates.find(item=>item.expression.text==="himself");
+  assert.ok(candidate);
+  assert.equal(candidate.status,"unresolved");
+  assert.equal(candidate.antecedents.length,0);
+  assert.match(candidate.explanation,/same-event.*subject-like nominal/i);
+});
+
+test("an unconfirmed Reflex=Yes reading keeps same-event links ambiguous", () => {
+  const text = "Mara saw herself.";
+  const state = analyze(text, [
+    event(text,"mara-see-self","saw",[
+      argument(text,"Mara","mara-reflexive-agent","agent","PROPN","Fem"),
+      reflexiveArgument(text,"herself","herself-possible-reflexive-patient","patient","Fem","ambiguous"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates.find(item=>item.expression.text==="herself");
+  assert.ok(candidate);
+  assert.equal(candidate.status,"ambiguous");
+  assert.equal(candidate.antecedents[0].mention.text,"Mara");
+  assert.equal(candidate.antecedents[0].scope,"same-event");
+  assert.match(candidate.explanation,/possible Reflex=Yes/i);
+});
+
+test("plural reflexive pronouns keep same-event members ambiguous without a group identity node", () => {
+  const text = "Mara and Maria saw themselves.";
+  const state = analyze(text, [
+    event(text,"group-see-self","saw",[
+      argument(text,"Mara","group-mara-agent","agent","PROPN","Fem"),
+      argument(text,"Maria","group-maria-co-agent","co-agent","PROPN","Fem"),
+      reflexiveArgument(text,"themselves","themselves-plural-reflexive","patient","Fem","confirmed","Plur"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates.find(item=>item.expression.text==="themselves");
+  assert.ok(candidate);
+  assert.equal(candidate.status,"ambiguous");
+  assert.deepEqual(candidate.antecedents.map(item=>item.mention.text),["Mara","Maria"]);
+  assert.ok(candidate.antecedents.every(item=>item.scope==="same-event"));
+  assert.match(candidate.explanation,/group membership is not uniquely confirmed/i);
+});
+
 test("first-person pronouns require an explicit source-grounded speaker antecedent", () => {
   const text = "Mara spoke. I left.";
   const state = analyze(text, [

@@ -75,6 +75,9 @@ const PARTICIPANT_ROLES = new Set([
   "protagonist", "antagonist", "co-agent", "co-patient", "causer"
 ]);
 const ANTECEDENT_UPOS = new Set(["PROPN", "NOUN"]);
+const REFLEXIVE_SUBJECT_ROLES = new Set([
+  "agent", "actor", "co-agent", "experiencer", "speaker", "causer", "protagonist"
+]);
 const AGREEMENT_FEATURES = ["Person", "Number", "Gender", "Animacy"] as const;
 // Two distinct prior spans are sufficient to keep a repeated-name link ambiguous.
 const MAX_REPEATED_NAME_ANTECEDENTS = 2;
@@ -98,6 +101,33 @@ function morphologyIsUncertain(argument: NarrativeEventArgument): boolean {
 function featureReadings(argument: NarrativeEventArgument): readonly Readonly<Record<string, readonly string[]>>[] {
   if (argument.morphologyStatus !== "confirmed") return Object.freeze([]);
   return (argument.morphologyAnalyses ?? []).map(item => item.features);
+}
+
+interface Runtime30ReflexiveResolution {
+  readonly confirmed: boolean;
+  readonly plural: boolean;
+  readonly uncertain: boolean;
+}
+
+/**
+ * Reflexive restrictions are applied only when reviewed morphology explicitly
+ * contains Reflex=Yes. If readings disagree, retain only local candidates and
+ * keep the result ambiguous; plural reflexives require a group node we do not
+ * currently model.
+ */
+function resolveReflexivePronoun(argument: NarrativeEventArgument): Runtime30ReflexiveResolution | undefined {
+  if (argument.upos !== "PRON") return undefined;
+  const readings = (argument.morphologyAnalyses ?? []).map(item => item.features);
+  if (readings.length === 0 || !readings.some(reading =>
+    Array.isArray(reading.Reflex) && reading.Reflex.includes("Yes")
+  )) return undefined;
+  const plural = readings.some(reading =>
+    Array.isArray(reading.Number) && reading.Number.includes("Plur")
+  );
+  const confirmed = argument.morphologyStatus === "confirmed" && readings.every(reading =>
+    Array.isArray(reading.Reflex) && reading.Reflex.length === 1 && reading.Reflex[0] === "Yes"
+  );
+  return Object.freeze({confirmed,plural,uncertain:!confirmed||plural});
 }
 
 /**
@@ -280,11 +310,17 @@ function resolveOne(
     ))
   );
   const deictic = kind === "pronoun" ? resolveDeicticPerson(target.argument) : undefined;
-  const eligibleAntecedent = (item: MentionWithArgument) =>
-    ANTECEDENT_UPOS.has(item.mention.upos) &&
-    (deictic?.allowedRoles === undefined || deictic.allowedRoles.has(
-      item.mention.role as "speaker" | "addressee"
-    ));
+  const reflexive = kind === "pronoun" ? resolveReflexivePronoun(target.argument) : undefined;
+  const eligibleAntecedent = (item: MentionWithArgument) => {
+    if (reflexive !== undefined && (
+      item.mention.eventId !== target.mention.eventId ||
+      !REFLEXIVE_SUBJECT_ROLES.has(item.mention.role)
+    )) return false;
+    return ANTECEDENT_UPOS.has(item.mention.upos) &&
+      (deictic?.allowedRoles === undefined || deictic.allowedRoles.has(
+        item.mention.role as "speaker" | "addressee"
+      ));
+  };
   const eligiblePrior = prior.filter(eligibleAntecedent);
   const later = kind === "pronoun" ? mentions.filter(item =>
     eligibleAntecedent(item) &&
@@ -295,7 +331,7 @@ function resolveOne(
     const items = pool.flatMap(item => {
       const match = compatibleReadings(target.argument, item.argument, {
         ignorePerson: deictic?.allowedRoles !== undefined,
-        ignoreNumber: deictic?.plural === true
+        ignoreNumber: deictic?.plural === true || reflexive?.plural === true
       });
       if (!match.compatible) return [];
       if (morphologyIsUncertain(item.argument)) uncertainMorphology = true;
@@ -325,7 +361,7 @@ function resolveOne(
   }
   const antecedents = selected.items;
   const uncertainMorphology = morphologyIsUncertain(target.argument) ||
-    selected.uncertainMorphology || deictic?.uncertain === true;
+    selected.uncertainMorphology || deictic?.uncertain === true || reflexive?.uncertain === true;
   const ambiguousCharacterIdentity = antecedents.some(item =>
     item.characterIdentityStatus === "ambiguous"
   );
@@ -358,6 +394,8 @@ function resolveOne(
     explanation = "One prior participant mention shares the same NFKC- and locale-normalized proper-name form. This is only a provisional identity hypothesis; different people can share a name, so the runtime does not merge characters or confirm coreference.";
   } else if (target.argument.morphologyStatus === "conflict") {
     explanation = "The pronoun has conflicting morphology analyses; any retained links remain ambiguous and are not resolved as an identity.";
+  } else if (target.argument.morphologyStatus === "ambiguous" && reflexive !== undefined) {
+    explanation = "Morphology is ambiguous and includes a possible Reflex=Yes reading; only a same-event subject-like nominal remains eligible, and the reference stays ambiguous.";
   } else if (target.argument.morphologyStatus === "ambiguous" && deictic?.possiblePersons.includes("1")) {
     explanation = "The pronoun has ambiguous morphology and a possible first-person reading; only an explicit speaker mention can remain a candidate.";
   } else if (target.argument.morphologyStatus === "ambiguous" && deictic?.possiblePersons.includes("2")) {
@@ -366,6 +404,14 @@ function resolveOne(
     explanation = "The pronoun has ambiguous morphology; its available readings are not used to eliminate possible antecedents.";
   } else if (target.argument.morphologyStatus === "unmatched") {
     explanation = "The pronoun did not match a reviewed morphology analysis; morphology cannot support a unique antecedent.";
+  } else if (reflexive !== undefined && reflexive.uncertain) {
+    explanation = "Morphology includes a possible Reflex=Yes reading, but reflexivity or group membership is not uniquely confirmed; the retained same-event link remains ambiguous.";
+  } else if (reflexive !== undefined && antecedents.length === 0) {
+    explanation = "A confirmed Reflex=Yes pronoun requires a same-event, source-grounded subject-like nominal antecedent; mentions in other events are ineligible.";
+  } else if (reflexive !== undefined && antecedents.length > 1) {
+    explanation = "A confirmed Reflex=Yes pronoun has multiple compatible same-event subject-like nominal candidates; no antecedent is selected.";
+  } else if (reflexive !== undefined) {
+    explanation = "A confirmed Reflex=Yes pronoun has one source-grounded same-event subject-like nominal candidate; this remains provisional, not a confirmed identity.";
   } else if (deictic?.plural) {
     explanation = "A plural first/second-person pronoun can denote a group. A source-grounded speaker/addressee is only a possible group member; group identity is not represented, so the reference remains ambiguous.";
   } else if (deictic?.possiblePersons.includes("1") && deictic.possiblePersons.includes("2")) {

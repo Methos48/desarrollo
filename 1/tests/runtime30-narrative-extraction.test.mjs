@@ -95,6 +95,50 @@ test("accepts the canonical multi-engine orchestration result directly",()=>{
   assert.equal(result.candidates.length,1);
 });
 
+test("preserves Reflex=Yes from specialist morphology through extraction, graph construction and reference resolution", () => {
+  const text = "Mara saw herself.";
+  const fixture = response();
+  const evidence = fixture.evidence[0];
+  evidence.span = {start:0,end:text.length};
+  const predicateStart = text.indexOf("saw");
+  evidence.payload.candidates[0].relations = [
+    {
+      semanticRole:"agent",supported:true,status:"syntax-supported",
+      predicate:{text:"saw",lemma:"see",upos:"VERB",startUtf16:predicateStart,endUtf16:predicateStart+3},
+      argument:{
+        text:"Mara",lemma:"Mara",upos:"PROPN",startUtf16:0,endUtf16:4,
+        morphologyStatus:"confirmed",
+        morphologyAnalyses:[{
+          lemma:"Mara",upos:"PROPN",featureBundle:"Gender=Fem|Number=Sing|Person=3",
+          features:{Gender:["Fem"],Number:["Sing"],Person:["3"]}
+        }]
+      }
+    },
+    {
+      semanticRole:"patient",supported:true,status:"syntax-supported",
+      predicate:{text:"saw",lemma:"see",upos:"VERB",startUtf16:predicateStart,endUtf16:predicateStart+3},
+      argument:{
+        text:"herself",lemma:"herself",upos:"PRON",startUtf16:9,endUtf16:16,
+        morphologyStatus:"confirmed",
+        morphologyAnalyses:[{
+          lemma:"herself",upos:"PRON",featureBundle:"Reflex=Yes|Gender=Fem|Number=Sing|Person=3",
+          features:{Reflex:["Yes"],Gender:["Fem"],Number:["Sing"],Person:["3"]}
+        }]
+      }
+    }
+  ];
+  const extraction=extractRuntime30NarrativeCandidates(text,"en",[fixture]);
+  assert.equal(extraction.candidates.length,1);
+  const extractedPronoun=extraction.candidates[0].arguments.find(item=>item.text==="herself");
+  assert.deepEqual(extractedPronoun.morphologyAnalyses[0].features.Reflex,["Yes"]);
+  const graph=buildRuntime30NarrativeCandidateState("reflexive-end-to-end",text,"en",extraction);
+  const candidate=resolveRuntime30NarrativeReferences(graph).candidates.find(item=>item.expression.text==="herself");
+  assert.ok(candidate);
+  assert.equal(candidate.status,"candidate");
+  assert.deepEqual(candidate.antecedents.map(item=>item.mention.text),["Mara"]);
+  assert.equal(candidate.antecedents[0].scope,"same-event");
+});
+
 test("registers exact proper-noun participant spans as mention-only nodes without asserting identity or relations",()=>{
   const extraction=extractRuntime30NarrativeCandidates(source,"en",[response()]);
   const state=buildRuntime30NarrativeCandidateState("story-1",source,"en",extraction);
