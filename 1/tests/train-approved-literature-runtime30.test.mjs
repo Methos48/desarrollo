@@ -340,6 +340,27 @@ test("does not misclassify sentence-only auxiliary corpora as complete-work hold
  assert.equal(french.holdoutSourceId,null);
  assert.equal(french.independentHoldoutAvailable,false);
 });
+test("keeps an exact-base Urdu whole-work holdout when both Urdu scan acquisitions fail",()=>{
+ const unavailable=new Set([
+  "commons-ur-asbab-e-baghawat-e-hind-1864",
+  "commons-ur-deewan-e-muneer-1847"
+ ]);
+ const acquired=registry.sources.filter(source=>!unavailable.has(source.sourceId));
+ const selection=selectRuntime30IndependentHoldoutSources(acquired);
+ const urdu=selection.perLanguage.find(item=>item.languageBase==="ur");
+ assert.ok(urdu);
+ assert.equal(urdu.availableSourceCount,4);
+ assert.equal(urdu.wholeWorkSourceCount,3);
+ assert.equal(urdu.auxiliaryDomainSourceCount,1);
+ assert.equal(urdu.baseWholeWorkSourceCount,3);
+ assert.equal(urdu.unseenSourceCount,4);
+ assert.equal(urdu.holdoutKind,"whole-work");
+ assert.equal(urdu.independentHoldoutAvailable,true);
+ assert.equal(urdu.trainingSourceCount,3);
+ assert.ok(urdu.holdoutSourceId.startsWith("mcm-"));
+ assert.notEqual(urdu.holdoutSourceId,"common-voice-sentence-collector-ur");
+});
+
 test("prefers an exact-base sentence-domain holdout over withholding a unique regional work",()=>{
   const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
   const french=selection.perLanguage.find(item=>item.languageBase==="fr");

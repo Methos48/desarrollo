@@ -326,7 +326,16 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   if(!acquired.length)fail("No acquired source for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
   const works=acquired.filter(x=>workTypes.has(x.sourceType)),aux=acquired.filter(x=>auxTypes.has(x.sourceType));
   const eligible=[...works,...aux],unsupported=acquired.length-eligible.length;
-  const isBase=x=>{const locale=x.locale??x.expectedLanguage??x.languageBase,resolved=resolveLanguageTag(locale);return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&!resolved.isVariant;};
+  const isBase=x=>{
+   const locale=x.locale??x.expectedLanguage??x.languageBase;
+   // The owner allowlist supplies a canonical base-language code. Preserve
+   // exact base matches even if locale resolution changes; regional tags still
+   // require an explicitly catalogued exact variant and never inherit base status.
+   if(locale===x.languageBase&&EXPECTED_LANGUAGES.includes(x.languageBase))return true;
+   const resolved=resolveLanguageTag(locale);
+   return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&
+    resolved.baseLanguage===x.languageBase&&!resolved.isVariant;
+  };
   const unseen=baseline?eligible.filter(x=>{
    if(priorIds.has(x.sourceId))return false;
    if(priorContent.size&&(typeof x.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(x.normalizedTextSha256)))return false;
@@ -346,7 +355,17 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   if(!pool.length){pool=baseAux;kind="auxiliary-sentence-domain";}
   if(!pool.length){pool=regionalWork;kind="whole-work";}
   if(!pool.length){pool=regionalAux;kind="auxiliary-sentence-domain";}
-  const row={languageBase,availableSourceCount:eligible.length,wholeWorkSourceCount:works.length,auxiliaryDomainSourceCount:aux.length,unsupportedSourceTypeCount:unsupported};
+  const row={
+   languageBase,
+   availableSourceCount:eligible.length,
+   wholeWorkSourceCount:works.length,
+   auxiliaryDomainSourceCount:aux.length,
+   unsupportedSourceTypeCount:unsupported,
+   unseenSourceCount:unseen.length,
+   baseWholeWorkSourceCount:baseWork.length,
+   baseAuxiliarySourceCount:baseAux.length,
+   previouslyTrainedSourceCount:eligible.length-unseen.length
+  };
   if(baseline&&!unseen.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true}));continue;}
   if(eligible.length<2||!pool.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null}));continue;}
   const chosen=pool.map(source=>({source,rank:sha256(languageBase+":"+source.sourceId)})).sort((a,b)=>a.rank.localeCompare(b.rank)||a.source.sourceId.localeCompare(b.source.sourceId))[0]?.source;
@@ -1812,8 +1831,16 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  for(const holdout of independentHoldoutSelection.perLanguage){
   if(typeof holdout.holdoutSourceId!=="string"||holdout.holdoutSourceId.length===0){
    fail("Independent holdout selector did not reserve a source for "+holdout.languageBase+"; "+
-    JSON.stringify({availableSourceCount:holdout.availableSourceCount,wholeWorkSourceCount:holdout.wholeWorkSourceCount,
-     auxiliaryDomainSourceCount:holdout.auxiliaryDomainSourceCount,holdoutKind:holdout.holdoutKind}),
+    JSON.stringify({
+     availableSourceCount:holdout.availableSourceCount,
+     wholeWorkSourceCount:holdout.wholeWorkSourceCount,
+     auxiliaryDomainSourceCount:holdout.auxiliaryDomainSourceCount,
+     unseenSourceCount:holdout.unseenSourceCount,
+     baseWholeWorkSourceCount:holdout.baseWholeWorkSourceCount,
+     baseAuxiliarySourceCount:holdout.baseAuxiliarySourceCount,
+     previouslyTrainedSourceCount:holdout.previouslyTrainedSourceCount,
+     holdoutKind:holdout.holdoutKind
+    }),
     "INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
   }
   const row=sourceRows.find(source=>source.sourceId===holdout.holdoutSourceId);
