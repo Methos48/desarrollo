@@ -62,6 +62,86 @@ function analyze(text, events, characters = []) {
   });
 }
 
+
+function personArgument(text, quote, id, role, person) {
+  return {
+    ...argument(text, quote, id, role, "PRON", undefined),
+    morphologyStatus: "confirmed",
+    morphologyAnalyses: [{
+      lemma: quote.toLowerCase(),
+      upos: "PRON",
+      featureBundle: "Person=" + person + "|Number=Sing",
+      features: { Person: [person], Number: ["Sing"] },
+    }],
+  };
+}
+
+test("first-person pronouns require an explicit source-grounded speaker antecedent", () => {
+  const text = "Mara spoke. I left.";
+  const state = analyze(text, [
+    event(text, "mara-speak", "spoke", [
+      argument(text, "Mara", "mara-speaker", "speaker", "PROPN", "Fem"),
+    ]),
+    event(text, "i-leave", "left", [
+      personArgument(text, "I", "first-person-i", "agent", "1"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.direction, "anaphoric");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
+  assert.equal(candidate.antecedents[0].sharedFeatures.some(item => item.feature === "Person"), false);
+});
+
+test("first-person pronouns do not attach to an arbitrary prior agent when no speaker is marked", () => {
+  const text = "Mara entered. I left.";
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [
+      argument(text, "Mara", "mara-agent", "agent", "PROPN", "Fem"),
+    ]),
+    event(text, "i-leave", "left", [
+      personArgument(text, "I", "first-person-i", "agent", "1"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "unresolved");
+  assert.equal(candidate.antecedents.length, 0);
+  assert.match(candidate.explanation, /explicit source-grounded speaker/i);
+});
+
+test("second-person pronouns require an explicit source-grounded addressee antecedent", () => {
+  const text = "Mara listened. You spoke.";
+  const state = analyze(text, [
+    event(text, "mara-listen", "listened", [
+      argument(text, "Mara", "mara-addressee", "addressee", "PROPN", "Fem"),
+    ]),
+    event(text, "you-speak", "spoke", [
+      personArgument(text, "You", "second-person-you", "agent", "2"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.direction, "anaphoric");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
+  assert.equal(candidate.antecedents[0].sharedFeatures.some(item => item.feature === "Person"), false);
+});
+
+test("second-person pronouns do not attach to arbitrary prior participants without an addressee role", () => {
+  const text = "Mara entered. You spoke.";
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [
+      argument(text, "Mara", "mara-agent", "agent", "PROPN", "Fem"),
+    ]),
+    event(text, "you-speak", "spoke", [
+      personArgument(text, "You", "second-person-you", "agent", "2"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "unresolved");
+  assert.equal(candidate.antecedents.length, 0);
+  assert.match(candidate.explanation, /explicit source-grounded addressee/i);
+});
+
 test("preserves morphology and resolves a uniquely compatible pronoun to a provisional antecedent candidate", () => {
   const text = "Mara entered. Tom arrived. She spoke.";
   const state = analyze(text, [
