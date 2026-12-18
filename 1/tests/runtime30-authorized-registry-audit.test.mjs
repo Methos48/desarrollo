@@ -94,7 +94,7 @@ test("the closed owner allowlist has exactly 348 item-level authorized sources a
     "project-gutenberg": 53,
     "commons-public-domain-scan": 5,
     "commons-hindi-public-domain-scan": 2,
-    "commons-urdu-public-domain-scan": 2,
+    "commons-urdu-public-domain-scan": 3,
     "commons-vietnamese-public-domain-scan": 1,
     "commons-tamil-public-domain-scan": 2,
     "commons-arabic-public-domain-scan": 2,
