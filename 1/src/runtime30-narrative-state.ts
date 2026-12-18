@@ -921,13 +921,31 @@ export function answerRuntime30NarrativeQuestion(
     }
 
     const eventPosition = new Map(orderedEvents.map((item, index) => [item.id, index] as const));
-    const supportedCharacterStates = state.states.filter(item => {
+    const stateGroupKey = (item: NarrativeCharacterState): string => JSON.stringify([
+      item.characterId,
+      item.attribute.normalize("NFKC").toLocaleLowerCase(state.languageTag),
+      item.atEventId,
+    ]);
+    const eligibleStateAssertions = state.states.filter(item => {
       const character = state.characters.find(candidate => candidate.id === item.characterId);
       return item.status === "supported" &&
         supportedEventIds.has(item.atEventId) &&
         character !== undefined &&
         resolveRuntime30NarrativeCharacterIdentityStatus(character) === "confirmed";
-    }).sort((left, right) =>
+    });
+    const stateValuesByKey = new Map<string, Set<string>>();
+    for (const item of eligibleStateAssertions) {
+      const key = stateGroupKey(item);
+      const values = stateValuesByKey.get(key) ?? new Set<string>();
+      values.add(item.value.normalize("NFKC"));
+      stateValuesByKey.set(key, values);
+    }
+    const conflictingStateKeys = new Set([...stateValuesByKey.entries()]
+      .filter(([, values]) => values.size > 1)
+      .map(([key]) => key));
+    const supportedCharacterStates = eligibleStateAssertions.filter(item =>
+      !conflictingStateKeys.has(stateGroupKey(item))
+    ).sort((left, right) =>
       (eventPosition.get(left.atEventId) ?? Number.MAX_SAFE_INTEGER) -
         (eventPosition.get(right.atEventId) ?? Number.MAX_SAFE_INTEGER) ||
       left.characterId.localeCompare(right.characterId) ||
@@ -953,7 +971,9 @@ export function answerRuntime30NarrativeQuestion(
           const stateEvent = state.events.find(candidate => candidate.id === item.atEventId);
           const reason = item.status !== "supported"
             ? item.status
-            : stateEvent?.status !== "supported" ? "event-unconfirmed" : "identity-unconfirmed";
+            : conflictingStateKeys.has(stateGroupKey(item))
+              ? "conflicting-values-at-same-event"
+              : stateEvent?.status !== "supported" ? "event-unconfirmed" : "identity-unconfirmed";
           return reason + " state for " + characterName + ": " + item.attribute + "=" + item.value;
         }).join("; ") + ".");
     }
@@ -985,7 +1005,7 @@ export function answerRuntime30NarrativeQuestion(
         ...unresolvedRelations.flatMap(item => item.evidence),
       ]),
       explanation: unresolvedEvents.length > 0 || unresolvedRelations.length > 0 || unresolvedCharacterStates.length > 0
-        ? "This is a partial story overview. Only supported events, directed relations and character-state records attached to confirmed identities and supported events are stated as facts; other assertions remain explicitly unresolved."
+        ? "This is a partial story overview. Only supported events, directed relations and non-conflicting character-state records attached to confirmed identities and supported events are stated as facts. Conflicting state values and other assertions remain explicitly unresolved; goals, beliefs and relationships are not inferred from actions."
         : "The overview uses only supported event and character-state assertions. Character goals, beliefs and relationships are reported as recorded assertions, not inferred from actions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
     });
   }

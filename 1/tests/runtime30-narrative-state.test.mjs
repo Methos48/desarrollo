@@ -1019,6 +1019,36 @@ test("includes only supported character-state records attached to confirmed iden
   assert.match(answer.explanation, /not inferred from actions/i);
 });
 
+test("does not collapse conflicting supported character states at the same event into one story fact", () => {
+  const input = story();
+  input.states = [
+    {
+      characterId: "mira",
+      attribute: "goal",
+      value: "protect Tomas",
+      atEventId: "hide",
+      status: "supported",
+      evidence: [ev("Mira hid the key", "overview-goal-protect")],
+    },
+    {
+      characterId: "mira",
+      attribute: "goal",
+      value: "destroy the key",
+      atEventId: "hide",
+      status: "supported",
+      evidence: [ev("Mira hid the key", "overview-goal-destroy")],
+    },
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "answered");
+  assert.ok(!answer.answer.includes("Supported character-state records:"));
+  assert.match(answer.answer, /conflicting-values-at-same-event state for Mira: goal=/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "overview-goal-protect"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "overview-goal-destroy"));
+  assert.match(answer.explanation, /not inferred from actions/i);
+});
+
 test("does not invent a global story sequence when supported events are temporally incomparable", () => {
   const input = story();
   input.events = input.events.map(item => ({ ...item, timeIndex: undefined }));
