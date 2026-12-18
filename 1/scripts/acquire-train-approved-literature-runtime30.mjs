@@ -1589,31 +1589,43 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  const germanLaw=canonical==="https://www.gesetze-im-internet.de/urhg/__64.html"||
   canonical==="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html";
  const brazilianLaw=canonical==="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
- let decoded;
+ let decoded,windows1252Fallback=false;
  try{
   decoded=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
  }catch{
   if(!germanLaw&&!brazilianLaw)fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
-  try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
-  catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
+  try{
+   decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);
+   windows1252Fallback=true;
+  }catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
  }
- // Verify the exact German statutory rule regardless of UTF-8 or the
- // narrowly allowlisted Windows-1252 fallback. Brazil's full Article 41/42
- // validation remains in isBrazilianCopyrightStatuteProof, which reports the
- // more specific SOURCE_LICENSE_UNVERIFIED failure for invalid legal content.
+ const normalizeLegalText=text=>htmlText(text)
+  .replace(/&sect;/giu,"§")
+  .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/giu,(match,hex,decimal)=>{
+   const code=Number.parseInt(hex??decimal,hex?16:10);
+   return Number.isSafeInteger(code)&&code>=0&&code<=0x10ffff&&
+    !(code>=0xd800&&code<=0xdfff)?String.fromCodePoint(code):match;
+  })
+  .normalize("NFKC");
+ // The German statute is checked semantically for both UTF-8 and its
+ // narrowly allowlisted Windows-1252 fallback.
  if(germanLaw){
-  const legalText=htmlText(decoded)
-   .replace(/&sect;/giu,"§")
-   .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/giu,(match,hex,decimal)=>{
-    const code=Number.parseInt(hex??decimal,hex?16:10);
-    return Number.isSafeInteger(code)&&code>=0&&code<=0x10ffff&&
-      !(code>=0xd800&&code<=0xdfff)?String.fromCodePoint(code):match;
-   })
-   .normalize("NFKC");
-  const hasSection64=/§\\s*64\\b/iu.test(legalText);
-  const hasLifeTerm=/(?:siebzig|70)\\s+Jahre\\s+nach\\s+dem\\s+Tode\\s+des\\s+Urhebers/iu.test(legalText);
+  const legalText=normalizeLegalText(decoded);
+  const hasSection64=/§\s*64\b/iu.test(legalText);
+  const hasLifeTerm=/(?:siebzig|70)\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText);
   if(!hasSection64||!hasLifeTerm){
    fail(label+" does not contain §64 and its seventy-years-after-death rule.","SOURCE_ENCODING_INVALID");
+  }
+ // Preserve the legacy strict Windows-1252 exception for Brazil, which is
+ // followed by the dedicated full Articles 41/42 verifier on UTF-8 responses.
+ }else if(brazilianLaw&&windows1252Fallback){
+  const legalText=normalizeLegalText(decoded);
+  if(!/Art\.\s*41\b/iu.test(legalText)||
+     !/setenta\s+anos/iu.test(legalText)||
+     !/falecimento/iu.test(legalText)||
+     !/Parágrafo\s+único/iu.test(legalText)||
+     !/obras\s+póstumas/iu.test(legalText)){
+   fail(label+" does not contain the exact Brazilian Article 41 post-death and posthumous-work wording.","SOURCE_ENCODING_INVALID");
   }
  }
  return decoded;
