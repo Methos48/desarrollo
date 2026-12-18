@@ -620,8 +620,7 @@ test("persists a pronoun-subject goal as an unresolved mention hypothesis across
     previous: first.memory,
   });
   const mentionId = "segment-" + firstText.length + "-mention-" +
-    (firstText.length + secondSubjectStart) + "-" +
-    (firstText.length + secondSubjectStart + 3);
+    secondSubjectStart + "-" + (secondSubjectStart + 3);
   const pronounMention = second.memory.state.characters.find(item => item.id === mentionId);
   assert.ok(pronounMention);
   assert.equal(pronounMention.identityStatus, "mention-only");
