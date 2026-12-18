@@ -581,6 +581,7 @@ test("persists a pronoun-subject goal as an unresolved mention hypothesis across
   const firstText = "Mara waits outside.";
   const secondText = "She wants to hide the key.";
   const secondSubjectStart = secondText.indexOf("She");
+  const predicateStart = secondText.indexOf("wants");
   const valueStart = secondText.indexOf("to hide the key");
   const fixture = makeBundle(request => {
     if (request.text === firstText) {
@@ -594,6 +595,10 @@ test("persists a pronoun-subject goal as an unresolved mention hypothesis across
     const evidence = evidenceFor(secondText, "she-goal-event", "wants", "She");
     evidence.span = { start: 0, end: secondText.length };
     evidence.payload.candidates[0].narrativeStates = [{
+      predicate: {
+        text: "wants", lemma: "want", upos: "VERB",
+        startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+      },
       subject: { text: "She", startUtf16: secondSubjectStart, endUtf16: secondSubjectStart + 3 },
       attribute: "goal",
       value: {
@@ -1657,6 +1662,10 @@ test("retains source-grounded candidate character states across segments and enc
   const valueStart = firstText.indexOf("to hide the key");
   const stateEvidence = evidenceFor(firstText, "narrative-state-runtime", "wants", "Mara");
   stateEvidence.payload.candidates[0].narrativeStates = [{
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+    },
     subject: { text: "Mara", startUtf16: 0, endUtf16: 4 },
     attribute: "goal",
     value: {
