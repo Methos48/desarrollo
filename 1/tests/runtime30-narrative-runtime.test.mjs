@@ -5,6 +5,7 @@ import {
   answerRuntime30NarrativeMemoryQuestion,
   buildRuntime30NarrativeState,
   resolveRuntime30NarrativeReferences,
+  inferRuntime30NarrativeDiscourseCueRelations,
   RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,
 } from "../dist/index.js";
 
@@ -129,6 +130,65 @@ test("wires concurrent engines to extraction and a source-grounded candidate sto
   assert.equal(result.memory.state.events[0].arguments[0].text, "Mara");
   assert.match(result.capabilityBoundary, /not a confirmed identity/);
   assert.equal(result.capabilityBoundary, RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY);
+});
+
+test("links two source-grounded events with a provisional English causal connective", async () => {
+  const source = "Mara opened the gate because Tomas knocked.";
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [
+      evidenceFor(source, "segment-open-gate", "opened", "Mara"),
+      evidenceFor(source, "segment-tomas-knock", "knocked", "Tomas"),
+    ],
+  }));
+  const result = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-explicit-because",
+    languageTag: "en",
+    text: source,
+  });
+  assert.equal(result.memory.state.events.length, 2);
+  assert.equal(result.memory.state.relations.length, 1);
+  const relation = result.memory.state.relations[0];
+  assert.equal(relation.kind, "causes");
+  assert.equal(relation.status, "candidate");
+  assert.equal(relation.from, result.memory.state.events[1].id);
+  assert.equal(relation.to, result.memory.state.events[0].id);
+  assert.equal(relation.evidence[0].quote, "because");
+  assert.equal(relation.evidence[0].engine, "project-owned");
+});
+
+test("discourse cue candidates preserve Spanish causal direction and Chinese temporal order", () => {
+  const makeEvent = (id, predicate, text) => {
+    const startUtf16 = text.indexOf(predicate);
+    assert.notEqual(startUtf16, -1);
+    return {
+      id, predicate, participants: [], status: "candidate",
+      evidence: [{
+        startUtf16, endUtf16: startUtf16 + predicate.length, quote: predicate,
+        evidenceId: "fixture:" + id, engine: "linguistic-specialist",
+        provenance: ["fixture:narrative-discourse"],
+      }],
+    };
+  };
+  const spanish = "Mara abrió la puerta porque Tomás llamó.";
+  const spanishRelations = inferRuntime30NarrativeDiscourseCueRelations(spanish, "es", [
+    makeEvent("opened", "abrió", spanish), makeEvent("called", "llamó", spanish),
+  ]);
+  assert.equal(spanishRelations.length, 1);
+  assert.deepEqual([spanishRelations[0].from, spanishRelations[0].to], ["called", "opened"]);
+  assert.equal(spanishRelations[0].kind, "causes");
+  assert.equal(spanish.slice(spanishRelations[0].evidence[0].startUtf16, spanishRelations[0].evidence[0].endUtf16), "porque");
+
+  const chinese = "甲离开之后乙到达";
+  const chineseRelations = inferRuntime30NarrativeDiscourseCueRelations(chinese, "zh", [
+    makeEvent("left", "离开", chinese), makeEvent("arrived", "到达", chinese),
+  ]);
+  assert.equal(chineseRelations.length, 1);
+  assert.deepEqual([chineseRelations[0].from, chineseRelations[0].to], ["left", "arrived"]);
+  assert.equal(chineseRelations[0].kind, "before");
+  assert.equal(chinese.slice(chineseRelations[0].evidence[0].startUtf16, chineseRelations[0].evidence[0].endUtf16), "之后");
 });
 
 test("namespaces extracted temporal clause relations with their events in the story graph",async()=>{

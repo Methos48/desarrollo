@@ -8,6 +8,7 @@
  */
 import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engine-contracts.js";
 import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
+import { inferRuntime30NarrativeDiscourseCueRelations } from "./runtime30-narrative-discourse-cues.js";
 import {
   buildRuntime30NarrativeState,
   type NarrativeCharacter,
@@ -997,11 +998,15 @@ export function buildRuntime30NarrativeCandidateState(
       });
     })
   );
+  const explicitRelations = extraction.relations ?? [];
+  const discourseCueRelations = inferRuntime30NarrativeDiscourseCueRelations(
+    text, languageTag, events, explicitRelations
+  );
   return buildRuntime30NarrativeState({
     storyId, languageTag, text,
     characters:Object.freeze([...mentionNodes.values()]),
     events:Object.freeze(events),
-    relations:Object.freeze([...(extraction.relations??[])]),
+    relations:Object.freeze([...explicitRelations, ...discourseCueRelations]),
     states:Object.freeze(states)
   });
 }

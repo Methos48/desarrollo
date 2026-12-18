@@ -1528,3 +1528,8 @@ export type {
   Runtime30NarrativeReferenceCandidate,
   Runtime30NarrativeReferenceResolution,
 } from "./runtime30-narrative-reference-resolution.js";
+
+export {
+  inferRuntime30NarrativeDiscourseCueRelations,
+  RUNTIME30_NARRATIVE_DISCOURSE_CUE_SCHEMA
+} from "./runtime30-narrative-discourse-cues.js";
