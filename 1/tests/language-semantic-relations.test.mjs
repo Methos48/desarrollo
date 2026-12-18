@@ -6,7 +6,9 @@ import {
   combineApprovedLanguageSemanticRelationEntries,
   loadApprovedLanguageSemanticRelationsFromPackage,
   loadApprovedLanguageSyntaxFromPackage,
-  processLanguageDocument
+  processLanguageDocument,
+  extractRuntime30NarrativeCandidates,
+  buildRuntime30NarrativeCandidateState
 } from "../dist/index.js";
 
 const SENTENCE = "Mara opened the gate";
@@ -346,6 +348,105 @@ test("reviewed participant/value role mapping emits an exact narrative goal cand
   assert.equal(repeatedPredicate.candidates.length, 1);
   assert.equal(repeatedPredicate.candidates[0].narrativeStates, undefined,
     "a subject of the first predicate must not combine with a goal complement of the second");
+});
+
+test("end-to-end semantic frame analysis becomes a source-quoted narrative event and character-goal candidate", async () => {
+  const rows = [{
+    schemaVersion: "1.0.0",
+    entryId: "en:want:goal-e2e",
+    variantTag: "en",
+    predicateLemma: "want",
+    frameId: "WANT_GOAL_E2E",
+    frameLabel: "a participant wants an action",
+    mappings: [
+      { dependencyRelation: "nsubj", semanticRole: "experiencer", expectedArgumentUpos: ["PRON", "PROPN"] },
+      { dependencyRelation: "xcomp", semanticRole: "goal-content", expectedArgumentUpos: ["VERB"] }
+    ],
+    narrativeStateMapping: {
+      attribute: "goal",
+      subjectRole: "experiencer",
+      valueRole: "goal-content"
+    }
+  }];
+  const { loaded } = await loadFrames(rows);
+  assert.equal(loaded.status, "loaded", loaded.error?.message);
+
+  const sentence = {
+    index: 0,
+    startUtf16: 0,
+    endUtf16: GOAL_SENTENCE.length,
+    text: GOAL_SENTENCE,
+    status: "analyzed",
+    candidates: [{
+      entryId: "en:goal-e2e-sentence",
+      annotationKind: "dependency-tree",
+      tokens: GOAL_TOKENS,
+      dependencies: GOAL_DEPENDENCIES
+    }]
+  };
+  const { analyzeLanguageSemanticRelations } = await import("../dist/index.js");
+  const semanticAnalysis = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence,
+    entries: loaded.entries
+  });
+  assert.equal(semanticAnalysis.status, "complete");
+  assert.equal(semanticAnalysis.candidates.length, 1);
+  assert.equal(semanticAnalysis.candidates[0].narrativeStates.length, 1);
+
+  // Exercise the real analyzer payload through the same specialist-evidence
+  // boundary consumed by the narrative runtime, rather than hand-writing a
+  // pre-shaped semantic frame for the extraction fixture.
+  const specialistEvidence = {
+    evidenceId: "specialist:semantic-relations:goal-e2e",
+    engine: "linguistic-specialist",
+    engineVersion: "language-document-runtime@0.6.41",
+    languageTag: "en",
+    layer: "semantic-relations",
+    status: "candidate",
+    span: { start: 0, end: GOAL_SENTENCE.length },
+    payload: semanticAnalysis,
+    scoreMeaning: "reviewed dependency-to-semantic-role mapping",
+    sourceKind: "project-owned",
+    provenance: ["runtime:semantic-frame-e2e"]
+  };
+  const extraction = extractRuntime30NarrativeCandidates(
+    GOAL_SENTENCE,
+    "en",
+    [specialistEvidence]
+  );
+  assert.equal(extraction.candidates.length, 1);
+  const event = extraction.candidates[0];
+  assert.equal(event.status, "candidate");
+  assert.equal(event.predicate, "wants");
+  assert.deepEqual(event.arguments.map(item => [item.role, item.text]), [
+    ["experiencer", "She"],
+    ["goal-content", "hide"]
+  ]);
+  assert.equal(event.narrativeStates.length, 1);
+  assert.equal(event.narrativeStates[0].attribute, "goal");
+  assert.equal(event.narrativeStates[0].value, "to hide the key");
+
+  const graph = buildRuntime30NarrativeCandidateState(
+    "semantic-goal-end-to-end",
+    GOAL_SENTENCE,
+    "en",
+    extraction
+  );
+  assert.equal(graph.events.length, 1);
+  assert.equal(graph.events[0].status, "candidate");
+  assert.equal(graph.characters.length, 1);
+  assert.equal(graph.characters[0].identityStatus, "mention-only");
+  assert.deepEqual(graph.characters[0].aliases, ["She"]);
+  assert.equal(graph.states.length, 1);
+  assert.equal(graph.states[0].characterId, graph.characters[0].id);
+  assert.equal(graph.states[0].attribute, "goal");
+  assert.equal(graph.states[0].value, "to hide the key");
+  assert.equal(graph.states[0].status, "candidate");
+  assert.equal(graph.states[0].atEventId, graph.events[0].id);
+  assert.ok(graph.states[0].evidence.every(item =>
+    GOAL_SENTENCE.slice(item.startUtf16, item.endUtf16) === item.quote
+  ));
 });
 
 test("semantic frame loader rejects narrative-state mappings whose roles are not declared by the frame", async () => {
