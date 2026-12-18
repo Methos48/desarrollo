@@ -522,8 +522,13 @@ function buildRuntime30NarrativeContextSummary(
       for (const id of displayedTimeline) {
         const event = eventById.get(id);
         if (!event) continue;
+        const anchor = event.evidence[0];
+        const anchorText = anchor
+          ? "; source anchor=" + JSON.stringify(compactContextField(anchor.quote, 64)) +
+            " [" + compactContextField(anchor.evidenceId, 72) + "]"
+          : "";
         if (!append("- [supported] " + compactContextField(id, 72) +
-            ": " + compactContextField(event.predicate, 112))) break;
+            ": " + compactContextField(event.predicate, 112) + anchorText)) break;
       }
     }
   } else {
@@ -547,7 +552,12 @@ function buildRuntime30NarrativeContextSummary(
           " (direction not established; relation kind=temporal-context)"
         : left + (relation.kind === "before" ? " occurs before " : " occurs after ") + right +
           " (relation kind=" + relation.kind + ")";
-      if (!append("- [" + relation.status + "] " + description)) break;
+      const anchors = relation.evidence.slice(0, 2).map(item =>
+        JSON.stringify(compactContextField(item.quote, 48)) +
+        " [" + compactContextField(item.evidenceId, 56) + "]"
+      );
+      const evidenceText = anchors.length > 0 ? "; source anchors=" + anchors.join(" | ") : "";
+      if (!append("- [" + relation.status + "] " + description + evidenceText)) break;
     }
   }
 
@@ -556,7 +566,12 @@ function buildRuntime30NarrativeContextSummary(
   ).slice(-8);
   if (temporalIssues.length > 0 && append("TEMPORAL / CONTRADICTION WARNINGS (must remain unresolved):")) {
     for (const issue of temporalIssues) {
-      if (!append("- [" + issue.severity + "] " + issue.code + ": " +
+      const subjects = issue.subjectIds.map(id =>
+        compactContextField(eventById.get(id)?.predicate ?? id, 64) +
+        " [" + compactContextField(id, 48) + "]"
+      );
+      const subjectText = subjects.length > 0 ? "; affected events=" + subjects.join(" | ") : "";
+      if (!append("- [" + issue.severity + "] " + issue.code + subjectText + ": " +
           compactContextField(issue.explanation, 180))) break;
     }
   }

@@ -1348,6 +1348,8 @@ test("passes an accredited chronology to the specialist in verified temporal ord
   const timeline = context.slice(context.indexOf("ACCREDITED CHRONOLOGY"));
   assert.ok(timeline.indexOf("Mara entered") < timeline.indexOf("the door closed"));
   assert.ok(timeline.indexOf("the door closed") < timeline.indexOf("the room emptied"));
+  assert.match(timeline, /source anchor="Mara entered" \[mara-enter-evidence\]/u);
+  assert.match(timeline, /source anchor="the door closed" \[door-close-evidence\]/u);
   assert.doesNotMatch(timeline, /ingestion order is not chronology/u);
 });
 
@@ -1433,7 +1435,90 @@ test("preserves partial temporal constraints and explicitly withholds a complete
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
   assert.match(context, /no complete supported total order is available/u);
   assert.match(context, /event ingestion order is not chronology/u);
-  assert.match(context, /\[supported\] Mara entered occurs before the door closed \(relation kind=before\)/u);
-  assert.match(context, /\[candidate\] the room emptied occurs after the door closed \(relation kind=after\)/u);
+  assert.match(context, /\[supported\] Mara entered occurs before the door closed \(relation kind=before\); source anchors="Mara entered" \[enter-before-door-evidence\]/u);
+  assert.match(context, /\[candidate\] the room emptied occurs after the door closed \(relation kind=after\); source anchors="The door closed" \[door-after-room-candidate-evidence\]/u);
   assert.doesNotMatch(context, /ACCREDITED CHRONOLOGY/u);
+});
+
+
+test("includes affected event identities and evidence anchors for temporal cycles in specialist context", async () => {
+  const source = "Mara entered. The door closed.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "reviewed-test-fixture",
+      provenance: ["fixture:temporal-cycle-context"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-temporal-cycle-context",
+    languageTag: "en",
+    text: source,
+    characters: [],
+    events: [
+      {
+        id: "enter",
+        predicate: "Mara entered",
+        participants: [],
+        status: "supported",
+        evidence: [span("Mara entered", "enter-event-evidence")],
+      },
+      {
+        id: "close",
+        predicate: "the door closed",
+        participants: [],
+        status: "supported",
+        evidence: [span("The door closed", "close-event-evidence")],
+      },
+    ],
+    relations: [
+      {
+        id: "enter-before-close",
+        from: "enter",
+        to: "close",
+        kind: "before",
+        status: "supported",
+        evidence: [span("Mara entered", "enter-before-close-evidence")],
+      },
+      {
+        id: "close-before-enter",
+        from: "close",
+        to: "enter",
+        kind: "before",
+        status: "supported",
+        evidence: [span("The door closed", "close-before-enter-evidence")],
+      },
+    ],
+  });
+  assert.ok(state.issues.some(issue => issue.code === "TEMPORAL_CYCLE"));
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-temporal-cycle-context",
+    languageTag: "en",
+    text: "The room emptied.",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  assert.match(context, /no complete supported total order is available/u);
+  assert.match(context, /TEMPORAL_CYCLE/u);
+  assert.match(context, /affected events=Mara entered \[enter\].*the door closed \[close\]/u);
+  assert.match(context, /Mara entered occurs before the door closed/u);
+  assert.match(context, /the door closed occurs before Mara entered/u);
+  assert.match(context, /enter-before-close-evidence/u);
+  assert.match(context, /close-before-enter-evidence/u);
 });
