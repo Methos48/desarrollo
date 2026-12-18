@@ -1437,7 +1437,7 @@ export function answerRuntime30NarrativeQuestion(
     const describeEnablingCondition = (relation: NarrativeRelation): string => {
       const antecedent = state.events.find(item => item.id === relation.from)!;
       const enabled = state.events.find(item => item.id === relation.to)!;
-      return "\\"" + antecedent.predicate + "\\" —enables→ \\"" + enabled.predicate + "\\"";
+      return "\"" + antecedent.predicate + "\" —enables→ \"" + enabled.predicate + "\"";
     };
     if (chain.length === 1) {
       if (supportedEnablingConditions.length === 0) {
