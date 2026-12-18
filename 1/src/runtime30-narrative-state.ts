@@ -1512,9 +1512,38 @@ export function answerRuntime30NarrativeQuestion(
     const participantIds = new Set<string>();
     const identityEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     let unresolvedArgument = false;
+    const participantEvidenceSpans = [
+      ...event.evidence,
+      ...(event.arguments ?? []).flatMap(argument => argument.evidence),
+    ];
     for (const participantId of event.participants) {
       const character = state.characters.find(item => item.id === participantId);
-      if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") {
+      if (!character) {
+        unresolvedArgument = true;
+        continue;
+      }
+      // A declared participant ID is not enough by itself. At least one exact
+      // character mention must fall inside this event's own source evidence
+      // (or one of its exact argument spans), otherwise an identity link from
+      // another paragraph could be attached to the wrong event.
+      const linkedMentions = character.mentions.filter(mention =>
+        participantEvidenceSpans.some(span =>
+          span.startUtf16 <= mention.startUtf16 &&
+          span.endUtf16 >= mention.endUtf16
+        )
+      );
+      const conflictingIdentityEvidence = linkedMentions.flatMap(mention =>
+        state.characters.flatMap(other => other.id === character.id ? [] :
+          other.mentions.filter(otherMention =>
+            otherMention.startUtf16 === mention.startUtf16 &&
+            otherMention.endUtf16 === mention.endUtf16 &&
+            otherMention.quote === mention.quote
+          )
+        )
+      );
+      identityEvidence.push(...linkedMentions, ...conflictingIdentityEvidence);
+      if (linkedMentions.length === 0 || conflictingIdentityEvidence.length > 0 ||
+          resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") {
         unresolvedArgument = true;
         continue;
       }
@@ -1559,7 +1588,7 @@ export function answerRuntime30NarrativeQuestion(
     }
     if (unresolvedArgument) return Object.freeze({
       status: "ambiguous", answer: null, evidence: freezeEvidence(identityEvidence),
-      explanation: "At least one participant link is unresolved, candidate-only, mention-only, or spans multiple source-mentioned identities; no unconfirmed identity is selected."
+      explanation: "At least one participant link lacks an event-local source-grounded mention, is candidate-only or mention-only, or shares the exact mention span with another character identity; no unconfirmed identity is selected."
     });
     const participants = [...participantIds].map(id => state.characters.find(item => item.id === id)!).filter(Boolean);
     if (!participants.length) return Object.freeze({

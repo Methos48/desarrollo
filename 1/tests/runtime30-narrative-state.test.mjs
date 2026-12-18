@@ -297,6 +297,34 @@ test("resolves a semantic event argument to a character only with a unique sourc
   assert.equal(answer.answer,"tomas");
   assert.ok(answer.evidence.some(item=>item.evidenceId==="he-mention"));
   assert.ok(answer.evidence.some(item=>item.evidenceId==="agent-he"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="he-mention"),
+    "the exact event-local character mention must be included in the participant evidence");
+});
+
+test("does not accept a declared participant without an event-local source-grounded mention",()=>{
+  const input=story();
+  input.events[2]={
+    ...input.events[2],
+    evidence:[ev("Mira hid the key","unrelated-event-evidence")]
+  };
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/lacks an event-local source-grounded mention/i);
+});
+
+test("does not accept an event participant when the exact source mention maps to multiple character identities",()=>{
+  const input=story();
+  input.characters.push({
+    id:"other-he",aliases:["He"],mentions:[ev("He","other-he-mention")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="he-mention"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="other-he-mention"));
 });
 
 test("does not guess character identity when an argument surface is shared by two characters",()=>{
