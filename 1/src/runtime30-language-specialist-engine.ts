@@ -522,7 +522,7 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         ? ["Corpus-pretraining checkpoint digest was not supplied; distributional evidence is provisional and its artifact integrity is not independently verified by this adapter."]
         : []),
       ...(!contextAccepted ? ["External context was omitted because the combined context window exceeded the configured UTF-16 limit."] : []),
-      ...((contextBefore.length > 0 || contextAfter.length > 0) ? ["Caller-supplied text context is interpreted as belonging to the exact requested languageTag; mixed-locale context is not detected automatically."] : []),
+      ...((contextBefore.length > 0 || contextAfter.length > 0) ? ["Caller-supplied context text is interpreted as belonging to the exact requested languageTag; mixed-locale context is not detected automatically."] : []),
       ...(narrativeContext.length > 0 ? ["A derived prior-story graph was supplied as structured context; it is not source evidence and is kept separate from statistical scoring."] : []),
       ...(evidence.length === 0 || evidence.every(item => item.status === "unavailable") ? ["Requested linguistic layers have no reviewed matching resource; explicit abstentions are preserved."] : []),
     ];
