@@ -447,46 +447,13 @@ function crossSegmentRelationsFromEvidence(
       abstentions.push("cross-segment-relation-collection-invalid:"+evidence.evidenceId+":"+frameIndex);
       continue;
     }
-    const rawRelations=Array.isArray(frame.relations)?frame.relations:[];
-    const predicateOccurrences=new Map<string,{start:number;end:number}>();
-    let unresolvedPredicate=false;
-    for (const rawRelation of rawRelations) {
-      const relation=record(rawRelation);
-      if (!relation || relation.predicate===undefined) continue;
-      const predicate=record(relation.predicate);
-      const predicateSpan=span(predicate,text);
-      const predicateText=stringField(predicate?.text);
-      if (!predicateSpan || !predicateText || predicateSpan.quote!==predicateText) {
-        unresolvedPredicate=true;
-        continue;
-      }
-      predicateOccurrences.set(
-        predicateSpan.start+":"+predicateSpan.end,
-        {start:predicateSpan.start,end:predicateSpan.end}
-      );
-    }
     const frameId=stringField(frame.frameId);
-    // The legacy frame-level narrativeRelations array has no per-link target
-    // predicate field. It is safe only when this frame identifies exactly one
-    // event predicate; multi-predicate frames must abstain rather than attach
-    // every prior-event link to whichever predicate happened to appear first.
-    if (unresolvedPredicate || predicateOccurrences.size!==1) {
-      abstentions.push("cross-segment-target-predicate-ambiguous:"+evidence.evidenceId+":"+frameIndex);
-      continue;
-    }
-    const predicateSpan=[...predicateOccurrences.values()][0]!;
-    const targetCandidates=frameId
+    const frameTargetEvents=frameId
       ? events.filter(event=>
           event.evidenceId===evidence.evidenceId &&
-          event.frameId===frameId &&
-          event.predicateStartUtf16===predicateSpan.start &&
-          event.predicateEndUtf16===predicateSpan.end
+          event.frameId===frameId
         )
       : [];
-    if (targetCandidates.length!==1) {
-      abstentions.push("cross-segment-target-event-not-unique:"+evidence.evidenceId+":"+frameIndex);
-      continue;
-    }
     for (let relationIndex=0;relationIndex<frame.narrativeRelations.length;relationIndex++) {
       const raw=record(frame.narrativeRelations[relationIndex]);
       const fromEventId=stringField(raw?.fromEventId);
@@ -504,6 +471,33 @@ function crossSegmentRelationsFromEvidence(
           !evidenceSpan || !evidenceText || evidenceSpan.quote!==evidenceText ||
           !insideDeclaredEvidence) {
         abstentions.push("cross-segment-relation-source-evidence-invalid:"+evidence.evidenceId+":"+frameIndex+":"+relationIndex);
+        continue;
+      }
+      // Legacy single-predicate frames need no extra target annotation.
+      // Multi-predicate frames must supply an exact source-quoted target span
+      // on each relation so the link cannot drift to the first event in order.
+      let targetCandidates: readonly Runtime30NarrativeEventCandidate[] = [];
+      if (raw.targetPredicate === undefined) {
+        if (frameTargetEvents.length === 1) targetCandidates=frameTargetEvents;
+      } else {
+        const targetPredicate=record(raw.targetPredicate);
+        const targetPredicateSpan=span(targetPredicate,text);
+        const targetPredicateText=stringField(targetPredicate?.text);
+        if (!targetPredicateSpan || !targetPredicateText ||
+            targetPredicateSpan.quote!==targetPredicateText) {
+          abstentions.push("cross-segment-target-predicate-source-span-invalid:"+
+            evidence.evidenceId+":"+frameIndex+":"+relationIndex);
+          continue;
+        }
+        targetCandidates=frameTargetEvents.filter(event=>
+          event.predicateStartUtf16===targetPredicateSpan.start &&
+          event.predicateEndUtf16===targetPredicateSpan.end &&
+          event.predicateQuote===targetPredicateText
+        );
+      }
+      if (targetCandidates.length!==1) {
+        abstentions.push("cross-segment-target-predicate-ambiguous:"+
+          evidence.evidenceId+":"+frameIndex+":"+relationIndex);
         continue;
       }
       const target=targetCandidates[0]!;

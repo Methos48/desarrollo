@@ -499,6 +499,86 @@ test("abstains from frame-level cross-segment links when one semantic frame cont
   ));
 });
 
+test("resolves a multi-predicate frame-level narrative link only through its exact targetPredicate span", async () => {
+  const firstText = "Mara warned Tom.";
+  const secondText = "Tom left, and the guard watched because of that warning.";
+  const evidenceQuote = "because of that warning";
+  const evidenceStart = secondText.indexOf(evidenceQuote);
+  const watchedStart = secondText.indexOf("watched");
+  let priorEventId = "";
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [evidenceFor(firstText, "prior-warning-explicit-target", "warned", "Mara")],
+      };
+    }
+    const current = evidenceFor(secondText, "explicit-target-frame", "left", "Tom");
+    const existing = current.payload.candidates[0].relations[0];
+    current.payload.candidates[0].relations.push({
+      ...existing,
+      predicate: {
+        text: "watched",
+        lemma: "watch",
+        upos: "VERB",
+        startUtf16: watchedStart,
+        endUtf16: watchedStart + "watched".length,
+      },
+      argument: {
+        text: "guard",
+        lemma: "guard",
+        upos: "NOUN",
+        startUtf16: secondText.indexOf("guard"),
+        endUtf16: secondText.indexOf("guard") + "guard".length,
+        morphologyStatus: "not-supplied",
+      },
+    });
+    current.payload.candidates[0].narrativeRelations = [{
+      fromEventId: priorEventId,
+      kind: "motivates",
+      targetPredicate: {
+        text: "watched",
+        startUtf16: watchedStart,
+        endUtf16: watchedStart + "watched".length,
+      },
+      evidence: {
+        text: evidenceQuote,
+        startUtf16: evidenceStart,
+        endUtf16: evidenceStart + evidenceQuote.length,
+      },
+    }];
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [current],
+    };
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-explicit-multi-predicate-target",
+    languageTag: "en",
+    text: firstText,
+  });
+  priorEventId = first.segmentEventIds[0];
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-explicit-multi-predicate-target",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  assert.equal(second.segmentEventIds.length, 2);
+  assert.equal(second.crossSegmentRelationsApplied, 1);
+  assert.deepEqual(second.crossSegmentRelationAbstentions, []);
+  assert.equal(second.memory.state.relations.length, 1);
+  const target = second.memory.state.events.find(event => event.predicate === "watched");
+  assert.ok(target);
+  assert.equal(second.memory.state.relations[0].from, first.segmentEventIds[0]);
+  assert.equal(second.memory.state.relations[0].to, target.id);
+  assert.equal(second.memory.state.relations[0].kind, "motivates");
+});
+
 test("connects same-segment events through an explicit source-grounded narrative relation", async () => {
   const text="Mara warned Tom. Tom left because of that warning.";
   const evidenceQuote="because of that warning";
