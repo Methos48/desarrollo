@@ -243,6 +243,7 @@ test("uses reviewed cause/effect direction to connect candidate events and keeps
   causalEvidence.payload.candidates[0].clauseEvidence.causalDirection={
     causeClauseIndex:0,effectClauseIndex:1
   };
+  causalEvidence.payload.candidates[0].clauseEvidence.connectorAlignmentStatus="between-clauses";
   causalEvidence.payload.candidates[0].clauseEvidence.connectorClauseIndexes=[1,0];
   const extracted=extractRuntime30NarrativeCandidates(text,"en",[
     temporalEventEvidence(text,"stopped","match","event:match-stopped"),
