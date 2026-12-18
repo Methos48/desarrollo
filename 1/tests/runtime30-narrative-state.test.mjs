@@ -163,15 +163,17 @@ test("does not choose a latest state when two assertions are temporally incompar
   assert.equal(answer.answer,null);
 });
 
-test("does not use candidate character-state assertions as established narrative facts",()=>{
+test("preserves candidate character-state assertions as ambiguous when they may affect the requested state",()=>{
   const input=story();
   input.states=[
     {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"find",status:"candidate",evidence:[ev("Tomas found it","candidate-trust")]}
   ];
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
-  assert.equal(answer.status,"unknown");
+  assert.equal(answer.status,"ambiguous");
   assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-trust"));
+  assert.match(answer.explanation,/unresolved hypothesis/i);
 });
 
 test("returns ambiguous for conflicting latest supported character states",()=>{
@@ -766,7 +768,7 @@ test("does not use a supported temporal edge to promote a candidate event into a
   assert.equal(answer.answer,null);
 });
 
-test("does not resolve character state from an assertion anchored to a candidate event",()=>{
+test("keeps a state assertion ambiguous when its supporting event is only a candidate",()=>{
   const input=story();
   input.events=input.events.map(item=>item.id==="find"?{...item,status:"candidate"}:item);
   input.states=[{
@@ -778,8 +780,10 @@ test("does not resolve character state from an assertion anchored to a candidate
   const answer=answerRuntime30NarrativeQuestion(state,{
     kind:"character-state",eventId:"open",characterId:"tomas"
   });
-  assert.equal(answer.status,"unknown");
+  assert.equal(answer.status,"ambiguous");
   assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-event-state"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="find-evidence"));
 });
 
 test("does not publish input order as chronology when events have no temporal evidence",()=>{
@@ -1323,4 +1327,58 @@ test("normalizes character-state attribute keys before detecting same-event conf
   assert.ok(evidenceIds.has("goal-uppercase-evidence"));
   assert.ok(evidenceIds.has("goal-lowercase-evidence"));
   assert.match(answer.explanation,/same latest narrative point/i);
+});
+
+
+test("does not let a candidate future character state alter an earlier supported state answer",()=>{
+  const input=story();
+  const future="Tomas left the house.";
+  input.text += " " + future;
+  const start=input.text.indexOf(future);
+  input.events.push({
+    id:"leave",
+    predicate:"left the house",
+    participants:["tomas"],
+    timeIndex:4,
+    status:"supported",
+    evidence:[{
+      startUtf16:start,endUtf16:start+future.length,quote:future,
+      evidenceId:"leave-event-evidence",engine:"test-extractor",
+      provenance:["fixture:future-state"]
+    }]
+  });
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"trusting",atEventId:"open",status:"supported",evidence:[ev("He opened the gate","open-trust-state")]},
+    {characterId:"tomas",attribute:"trust",value:"fearful",atEventId:"leave",status:"candidate",evidence:[{
+      startUtf16:start,endUtf16:start+future.length,quote:future,
+      evidenceId:"future-candidate-trust",engine:"test-extractor",
+      provenance:["fixture:future-state"]
+    }]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"tomas: trust=trusting");
+  assert.ok(!answer.evidence.some(item=>item.evidenceId==="future-candidate-trust"));
+});
+
+test("withholds character state when a relevant temporal index conflicts with explicit before evidence",()=>{
+  const input=story();
+  input.events=input.events.map(item=>item.id==="find"?{...item,timeIndex:5}:item);
+  input.relations.push({
+    id:"find-before-open-conflicting-index",
+    from:"find",to:"open",kind:"before",status:"supported",
+    evidence:[ev("Tomas found it","state-index-conflict-evidence")]
+  });
+  input.states=[
+    {characterId:"tomas",attribute:"trust",value:"distrustful",atEventId:"find",
+      status:"supported",evidence:[ev("Tomas found it","state-before-conflict-evidence")]}
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  assert.ok(state.issues.some(issue=>issue.code==="TEMPORAL_INDEX_CONFLICT"));
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"tomas"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="state-before-conflict-evidence"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="state-index-conflict-evidence"));
 });

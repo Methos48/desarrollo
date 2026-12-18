@@ -1766,18 +1766,66 @@ export function answerRuntime30NarrativeQuestion(
       status: "unknown", answer: null, evidence: Object.freeze([]),
       explanation: "A character-state question requires an explicitly confirmed identity or supported event participant; a mention-only node is insufficient."
     });
-    if (state.issues.some(issue =>
-      issue.code === "TEMPORAL_CYCLE" &&
-      (issue.subjectIds.includes(event.id) || state.states.some(item =>
-        targetCharacterIds.includes(item.characterId) && issue.subjectIds.includes(item.atEventId)
-      ))
-    )) return Object.freeze({
-      status: "unknown", answer: null, evidence: Object.freeze([]),
-      explanation: "A temporal contradiction prevents reliable ordering of the requested character state."
-    });
+    const eventById = new Map(state.events.map(item => [item.id, item] as const));
+    const relevantStateAssertions = state.states.filter(item =>
+      targetCharacterIds.includes(item.characterId)
+    );
     const supportedEventIds = new Set(state.events
       .filter(item=>item.status==="supported").map(item=>item.id));
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations,supportedEventIds);
+
+    // Do not silently discard uncertain state evidence. A candidate/disputed/
+    // unknown value, or an assertion anchored to an unconfirmed event, keeps
+    // the answer open whenever it is not proven to occur after the query point.
+    const pendingStateAssertions = relevantStateAssertions.filter(assertion => {
+      const assertionEvent = eventById.get(assertion.atEventId);
+      if (!assertionEvent) return false;
+      const order = compareNarrativeEventOrder(
+        assertion.atEventId, event.id, state.events, temporalAdjacency
+      );
+      return (assertion.status !== "supported" || assertionEvent.status !== "supported") &&
+        order !== 1;
+    });
+    if (pendingStateAssertions.length > 0) {
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...pendingStateAssertions.flatMap(assertion => [
+            ...assertion.evidence,
+            ...(eventById.get(assertion.atEventId)?.evidence ?? []),
+          ]),
+        ]),
+        explanation: "Candidate, disputed, unknown or event-unconfirmed character-state evidence may alter the requested state. It is preserved as an unresolved hypothesis; only assertions proven to occur after the requested event are excluded."
+      });
+    }
+
+    const temporalConflicts = state.issues.filter(issue =>
+      (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+      (issue.subjectIds.includes(event.id) || relevantStateAssertions.some(item =>
+        issue.subjectIds.includes(item.atEventId)
+      ))
+    );
+    if (temporalConflicts.length > 0) {
+      const involved = new Set(temporalConflicts.flatMap(issue => issue.subjectIds));
+      const affectedEvents = state.events.filter(item => involved.has(item.id));
+      const affectedStates = relevantStateAssertions.filter(item => involved.has(item.atEventId));
+      const conflictingRelations = state.relations.filter(relation =>
+        relation.status === "supported" &&
+        (relation.kind === "before" || relation.kind === "after") &&
+        involved.has(relation.from) && involved.has(relation.to)
+      );
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...affectedEvents.flatMap(item => item.evidence),
+          ...affectedStates.flatMap(item => item.evidence),
+          ...conflictingRelations.flatMap(item => item.evidence),
+        ]),
+        explanation: "A supported temporal cycle or ordinal-index conflict affects the requested character state. The system retains the state, event and conflicting chronology evidence instead of choosing a latest value."
+      });
+    }
     const resolved: string[] = [];
     const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
     const normalizeStateAttribute = (value: string): string =>
@@ -1787,7 +1835,7 @@ export function answerRuntime30NarrativeQuestion(
       // them exactly as character-trajectory does so case/compatibility
       // variants cannot evade same-attribute conflict detection.
       const latestByAttribute = new Map<string, NarrativeCharacterState>();
-      for (const assertion of state.states.filter(item =>
+      for (const assertion of relevantStateAssertions.filter(item =>
         item.characterId === characterId && item.status === "supported" &&
         supportedEventIds.has(item.atEventId)
       )) {
@@ -1795,8 +1843,13 @@ export function answerRuntime30NarrativeQuestion(
           assertion.atEventId, event.id, state.events, temporalAdjacency
         );
         if (assertionVsTarget === null) return Object.freeze({
-          status: "unknown", answer: null, evidence: Object.freeze([]),
-          explanation: "A relevant state assertion cannot be ordered against the requested event using explicit timestamps or supported before/after evidence."
+          status: "unknown", answer: null,
+          evidence: freezeEvidence([
+            ...event.evidence,
+            ...assertion.evidence,
+            ...(eventById.get(assertion.atEventId)?.evidence ?? []),
+          ]),
+          explanation: "A relevant state assertion cannot be ordered against the requested event using explicit timestamps or supported before/after evidence; its source evidence is retained without selecting it as the latest value."
         });
         if (assertionVsTarget > 0) continue;
         const assertionBeforeTarget = findTemporalRelationPath(
