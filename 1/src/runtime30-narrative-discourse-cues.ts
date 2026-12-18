@@ -15,7 +15,7 @@ type CueSpec = readonly [phrase:string, kind:CueKind, direction:Direction];
 /** Hand-authored explicit cue forms. Unlisted/ambiguous forms abstain. */
 const RAW_CUES: Readonly<Record<string, readonly CueSpec[]>> = Object.freeze({
   en:[["because","causes","right-to-left"],["as a result","causes","left-to-right"],["therefore","causes","left-to-right"],["before","before","left-to-right"],["after","before","right-to-left"],["then","before","left-to-right"]],
-  zh:[["因为","causes","right-to-left"],["因此","causes","left-to-right"],["所以","causes","left-to-right"],["之前","before","left-to-right"],["之后","before","left-to-right"],["然后","before","left-to-right"]],
+  zh:[["因为","causes","right-to-left"],["因此","causes","left-to-right"],["所以","causes","left-to-right"],["之前","before","right-to-left"],["之后","before","left-to-right"],["然后","before","left-to-right"]],
   es:[["porque","causes","right-to-left"],["por lo tanto","causes","left-to-right"],["por consiguiente","causes","left-to-right"],["antes de","before","left-to-right"],["después de","before","right-to-left"],["luego","before","left-to-right"]],
   fr:[["parce que","causes","right-to-left"],["par conséquent","causes","left-to-right"],["donc","causes","left-to-right"],["avant","before","left-to-right"],["après","before","right-to-left"],["ensuite","before","left-to-right"]],
   de:[["weil","causes","right-to-left"],["deshalb","causes","left-to-right"],["folglich","causes","left-to-right"],["bevor","before","left-to-right"],["nachdem","before","right-to-left"],["danach","before","left-to-right"]],
@@ -23,8 +23,8 @@ const RAW_CUES: Readonly<Record<string, readonly CueSpec[]>> = Object.freeze({
   ja:[["なぜなら","causes","right-to-left"],["そのため","causes","left-to-right"],["だから","causes","left-to-right"],["前に","before","right-to-left"],["後で","before","left-to-right"],["その後","before","left-to-right"]],
   pt:[["porque","causes","right-to-left"],["portanto","causes","left-to-right"],["por isso","causes","left-to-right"],["antes de","before","left-to-right"],["depois de","before","right-to-left"],["então","before","left-to-right"]],
   it:[["perché","causes","right-to-left"],["quindi","causes","left-to-right"],["perciò","causes","left-to-right"],["prima di","before","left-to-right"],["dopo","before","right-to-left"],["poi","before","left-to-right"]],
-  ar:[["لأن","causes","right-to-left"],["لذلك","causes","left-to-right"],["قبل","before","left-to-right"],["بعد","before","right-to-left"],["ثم","before","left-to-right"]],
-  ko:[["왜냐하면","causes","right-to-left"],["따라서","causes","left-to-right"],["그래서","causes","left-to-right"],["전에","before","left-to-right"],["후에","before","right-to-left"],["그 후","before","left-to-right"]],
+  ar:[["لأن","causes","right-to-left"],["لذلك","causes","left-to-right"],["قبل","before","left-to-right"],["کے بعد","before","left-to-right"],["ثم","before","left-to-right"]],
+  ko:[["왜냐하면","causes","right-to-left"],["따라서","causes","left-to-right"],["그래서","causes","left-to-right"],["전에","before","right-to-left"],["후에","before","right-to-left"],["그 후","before","left-to-right"]],
   nl:[["omdat","causes","right-to-left"],["daarom","causes","left-to-right"],["dus","causes","left-to-right"],["voordat","before","left-to-right"],["nadat","before","right-to-left"],["daarna","before","left-to-right"]],
   hi:[["क्योंकि","causes","right-to-left"],["इसलिए","causes","left-to-right"],["से पहले","before","right-to-left"],["के बाद","before","left-to-right"],["फिर","before","left-to-right"]],
   bn:[["কারণ","causes","right-to-left"],["তাই","causes","left-to-right"],["আগে","before","left-to-right"],["পরে","before","right-to-left"],["তারপর","before","left-to-right"]],

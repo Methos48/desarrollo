@@ -189,6 +189,24 @@ test("discourse cue candidates preserve Spanish causal direction and Chinese tem
   assert.deepEqual([chineseRelations[0].from, chineseRelations[0].to], ["left", "arrived"]);
   assert.equal(chineseRelations[0].kind, "before");
   assert.equal(chinese.slice(chineseRelations[0].evidence[0].startUtf16, chineseRelations[0].evidence[0].endUtf16), "之后");
+
+  const chineseBefore = "甲离开之前乙到达";
+  const chineseBeforeRelations = inferRuntime30NarrativeDiscourseCueRelations(chineseBefore, "zh", [
+    makeEvent("left-before", "离开", chineseBefore),
+    makeEvent("arrived-before", "到达", chineseBefore),
+  ]);
+  assert.equal(chineseBeforeRelations.length, 1);
+  assert.deepEqual([chineseBeforeRelations[0].from, chineseBeforeRelations[0].to], ["arrived-before", "left-before"]);
+  assert.equal(chineseBeforeRelations[0].kind, "before");
+
+  const korean = "미라가 떠나기 전에 토마스가 도착했다";
+  const koreanRelations = inferRuntime30NarrativeDiscourseCueRelations(korean, "ko", [
+    makeEvent("left-later", "떠나기", korean),
+    makeEvent("arrived-earlier", "도착했다", korean),
+  ]);
+  assert.equal(koreanRelations.length, 1);
+  assert.deepEqual([koreanRelations[0].from, koreanRelations[0].to], ["arrived-earlier", "left-later"]);
+  assert.equal(koreanRelations[0].kind, "before");
 });
 
 test("namespaces extracted temporal clause relations with their events in the story graph",async()=>{
