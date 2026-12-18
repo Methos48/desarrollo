@@ -119,6 +119,21 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
 });
+test("preserves co-agent and co-patient roles through extraction without promoting mention nodes to identities",()=>{
+  const engineResponse=response();
+  engineResponse.evidence[0].payload.candidates[0].relations[0].semanticRole="co-agent";
+  engineResponse.evidence[0].payload.candidates[0].relations[1].semanticRole="co-patient";
+  const extraction=extractRuntime30NarrativeCandidates(source,"en",[engineResponse]);
+  const state=buildRuntime30NarrativeCandidateState("story-co-roles",source,"en",extraction);
+  assert.deepEqual(state.events[0].arguments.map(item=>[item.role,item.text]),[
+    ["co-agent","Mara"],["co-patient","gate"]
+  ]);
+  assert.deepEqual(state.characters.map(item=>[item.aliases[0],item.identityStatus]),[
+    ["Mara","mention-only"]
+  ]);
+  assert.deepEqual(state.events[0].participants,[]);
+});
+
 test("splits repeated predicate occurrences and attaches each narrative state to its own event", () => {
   const text = "She wants to hide; he wants to flee";
   const firstStart = text.indexOf("wants");
