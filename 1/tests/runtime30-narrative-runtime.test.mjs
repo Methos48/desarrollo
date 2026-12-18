@@ -1054,6 +1054,60 @@ test("does not let a demonstrably future candidate state contaminate an earlier 
   assert.ok(!answer.evidence.some(item => item.evidenceId === "future-candidate-mood"));
 });
 
+
+test("uses transitive temporal paths once to isolate later candidate states from earlier queries", () => {
+  const source = "Mara hid the key. Mara found the map. Mara opened the gate.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "test-extractor",
+      provenance: ["fixture:transitive-temporal-state"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "transitive-temporal-state",
+    languageTag: "en",
+    text: source,
+    characters: [{
+      id: "mara",
+      aliases: ["Mara"],
+      identityStatus: "confirmed",
+      mentions: [span("Mara", "mara-transitive-mention")],
+    }],
+    events: [
+      {id:"hide",predicate:"hid the key",participants:["mara"],status:"supported",evidence:[span("Mara hid the key.","hide-transitive-event")]},
+      {id:"find",predicate:"found the map",participants:["mara"],status:"supported",evidence:[span("Mara found the map.","find-transitive-event")]},
+      {id:"open",predicate:"opened the gate",participants:["mara"],status:"supported",evidence:[span("Mara opened the gate.","open-transitive-event")]},
+    ],
+    relations: [
+      {id:"hide-before-find",from:"hide",to:"find",kind:"before",status:"supported",evidence:[span("hid the key","hide-before-find-evidence")]},
+      {id:"find-before-open",from:"find",to:"open",kind:"before",status:"supported",evidence:[span("opened the gate","find-before-open-evidence")]},
+    ],
+    states: [
+      {characterId:"mara",attribute:"mood",value:"calm",atEventId:"hide",status:"supported",evidence:[span("hid the key","hide-supported-mood")]},
+      {characterId:"mara",attribute:"mood",value:"determined",atEventId:"open",status:"candidate",evidence:[span("opened the gate","open-candidate-mood")]},
+    ],
+  });
+  const memory = {
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  };
+  const answer = answerRuntime30NarrativeMemoryQuestion(memory, {
+    kind:"character-state",
+    eventId:"hide",
+    characterId:"mara",
+  });
+  assert.equal(answer.status,"answered");
+  assert.match(answer.answer,/mood=calm/);
+  assert.ok(!answer.evidence.some(item=>item.evidenceId==="open-candidate-mood"));
+});
+
 test("routes story-wide overview questions through validated narrative memory", () => {
   const source = "Mara hid the key. Mara found the map.";
   const span = (quote, evidenceId) => {

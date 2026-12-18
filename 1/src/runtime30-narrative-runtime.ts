@@ -189,77 +189,86 @@ export function answerRuntime30NarrativeMemoryQuestion(
   const isPending = (status: string) =>
     status === "candidate" || status === "disputed" || status === "unknown";
 
-  // A supported value is not a complete character-state answer when a
-  // source-grounded candidate for the same character may already apply.
-  // Ignore a pending assertion only when its event is demonstrably later
-  // than the query event; incomparable chronology remains unresolved.
-  const isProvablyAfter = (targetEventId: string, pendingEventId: string): boolean => {
-    if (targetEventId === pendingEventId) return false;
-    const targetEvent = state.events.find(item => item.id === targetEventId);
-    const pendingEvent = state.events.find(item => item.id === pendingEventId);
-    if (!targetEvent || !pendingEvent) return false;
-    const affectedByTemporalConflict = state.issues.some(issue =>
-      (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
-      (issue.subjectIds.includes(targetEventId) || issue.subjectIds.includes(pendingEventId))
-    );
-    if (affectedByTemporalConflict) return false;
-
-    const supportedEventIds = new Set(state.events
-      .filter(item => item.status === "supported").map(item => item.id));
-    const outgoing = new Map<string, Set<string>>();
-    for (const relation of state.relations) {
-      if (relation.status !== "supported" ||
-          !supportedEventIds.has(relation.from) || !supportedEventIds.has(relation.to) ||
-          (relation.kind !== "before" && relation.kind !== "after")) continue;
-      const from = relation.kind === "before" ? relation.from : relation.to;
-      const to = relation.kind === "before" ? relation.to : relation.from;
-      const targets = outgoing.get(from) ?? new Set<string>();
-      targets.add(to);
-      outgoing.set(from, targets);
-    }
-    const reaches = (from: string, to: string): boolean => {
-      const visited = new Set<string>([from]);
-      const queue = [from];
-      for (let index = 0; index < queue.length; index++) {
-        for (const next of outgoing.get(queue[index]!) ?? []) {
-          if (next === to) return true;
-          if (!visited.has(next)) {
-            visited.add(next);
-            queue.push(next);
-          }
-        }
-      }
-      return false;
-    };
-    const targetBeforePending = reaches(targetEventId, pendingEventId);
-    const pendingBeforeTarget = reaches(pendingEventId, targetEventId);
-    if (targetBeforePending && pendingBeforeTarget) return false;
-    if (targetBeforePending) {
-      return targetEvent.timeIndex === undefined || pendingEvent.timeIndex === undefined ||
-        pendingEvent.timeIndex > targetEvent.timeIndex;
-    }
-    if (pendingBeforeTarget) return false;
-
-    const indexedEvents = state.events.filter(item => item.timeIndex !== undefined);
-    const indicesAreUnique = new Set(indexedEvents.map(item => item.timeIndex)).size === indexedEvents.length;
-    return indicesAreUnique &&
-      targetEvent.timeIndex !== undefined && pendingEvent.timeIndex !== undefined &&
-      pendingEvent.timeIndex > targetEvent.timeIndex;
-  };
-
   if (question.kind === "character-state") {
     const characterIds = question.characterId === undefined
       ? event.participants : [question.characterId];
-    const pendingStates = state.states.filter(assertion => {
+    const eventById = new Map(state.events.map(item => [item.id, item] as const));
+    const pendingCandidates = state.states.filter(assertion => {
       if (!characterIds.includes(assertion.characterId)) return false;
-      const assertionEvent = state.events.find(item => item.id === assertion.atEventId);
-      const assertionIsPending = isPending(assertion.status) ||
-        assertionEvent?.status !== "supported";
-      return assertionIsPending && !isProvablyAfter(event.id, assertion.atEventId);
+      const assertionEvent = eventById.get(assertion.atEventId);
+      return isPending(assertion.status) || assertionEvent?.status !== "supported";
     });
+
+    // Build the supported temporal index once per query, not once per pending
+    // assertion. Two traversals from the target answer every future/past test.
+    let pendingStates: typeof pendingCandidates = [];
+    if (pendingCandidates.length > 0) {
+      const supportedEventIds = new Set(state.events
+        .filter(item => item.status === "supported").map(item => item.id));
+      const outgoing = new Map<string, Set<string>>();
+      const incoming = new Map<string, Set<string>>();
+      for (const relation of state.relations) {
+        if (relation.status !== "supported" ||
+            !supportedEventIds.has(relation.from) || !supportedEventIds.has(relation.to) ||
+            (relation.kind !== "before" && relation.kind !== "after")) continue;
+        const from = relation.kind === "before" ? relation.from : relation.to;
+        const to = relation.kind === "before" ? relation.to : relation.from;
+        const targets = outgoing.get(from) ?? new Set<string>();
+        targets.add(to);
+        outgoing.set(from, targets);
+        const sources = incoming.get(to) ?? new Set<string>();
+        sources.add(from);
+        incoming.set(to, sources);
+      }
+      const collectReachable = (
+        start: string,
+        adjacency: ReadonlyMap<string, ReadonlySet<string>>,
+      ): Set<string> => {
+        const reached = new Set<string>();
+        const visited = new Set<string>([start]);
+        const queue = [start];
+        for (let index = 0; index < queue.length; index++) {
+          for (const next of adjacency.get(queue[index]!) ?? []) {
+            if (visited.has(next)) continue;
+            visited.add(next);
+            reached.add(next);
+            queue.push(next);
+          }
+        }
+        return reached;
+      };
+      const targetBefore = collectReachable(event.id, outgoing);
+      const targetAfter = collectReachable(event.id, incoming);
+      const temporalConflictSubjects = new Set(state.issues
+        .filter(issue => issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT")
+        .flatMap(issue => issue.subjectIds));
+      const indexedEvents = state.events.filter(item => item.timeIndex !== undefined);
+      const indicesAreUnique = new Set(indexedEvents.map(item => item.timeIndex)).size === indexedEvents.length;
+      const isProvablyAfter = (pendingEventId: string): boolean => {
+        if (event.id === pendingEventId) return false;
+        const pendingEvent = eventById.get(pendingEventId);
+        if (!pendingEvent ||
+            temporalConflictSubjects.has(event.id) ||
+            temporalConflictSubjects.has(pendingEventId)) return false;
+        const targetBeforePending = targetBefore.has(pendingEventId);
+        const pendingBeforeTarget = targetAfter.has(pendingEventId);
+        if (targetBeforePending && pendingBeforeTarget) return false;
+        if (targetBeforePending) {
+          return event.timeIndex === undefined || pendingEvent.timeIndex === undefined ||
+            pendingEvent.timeIndex > event.timeIndex;
+        }
+        if (pendingBeforeTarget) return false;
+        return indicesAreUnique &&
+          event.timeIndex !== undefined && pendingEvent.timeIndex !== undefined &&
+          pendingEvent.timeIndex > event.timeIndex;
+      };
+      pendingStates = pendingCandidates.filter(assertion =>
+        !isProvablyAfter(assertion.atEventId)
+      );
+    }
     if (pendingStates.length > 0) {
       const pendingEventEvidence = pendingStates.flatMap(assertion =>
-        state.events.find(item => item.id === assertion.atEventId)?.evidence ?? []
+        eventById.get(assertion.atEventId)?.evidence ?? []
       );
       return Object.freeze({
         status: "ambiguous",

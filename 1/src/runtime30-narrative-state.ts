@@ -1782,6 +1782,89 @@ export function answerRuntime30NarrativeQuestion(
     const supportedEventIds = new Set(state.events
       .filter(item=>item.status==="supported").map(item=>item.id));
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations,supportedEventIds);
+    const temporalReverseAdjacency = reverseNarrativeTemporalAdjacency(temporalAdjacency);
+    // One forward and one reverse traversal from the query event establish
+    // reachability for every assertion-to-query comparison in this request.
+    const reachableAfterTarget = collectNarrativeTemporalReachability(event.id,temporalAdjacency);
+    const reachableBeforeTarget = collectNarrativeTemporalReachability(event.id,temporalReverseAdjacency);
+    const compareEventToTarget = (candidateId: string): number | null => {
+      if (candidateId === event.id) return 0;
+      const candidate = eventById.get(candidateId);
+      if (!candidate) return null;
+      const candidateBeforeTarget = reachableBeforeTarget.has(candidateId);
+      const targetBeforeCandidate = reachableAfterTarget.has(candidateId);
+      if (candidateBeforeTarget && targetBeforeCandidate) return null;
+      if (candidate.timeIndex !== undefined && event.timeIndex !== undefined) {
+        const indexedOrder = Math.sign(candidate.timeIndex - event.timeIndex);
+        if ((candidateBeforeTarget && indexedOrder > 0) ||
+            (targetBeforeCandidate && indexedOrder < 0) ||
+            (indexedOrder === 0 && (candidateBeforeTarget || targetBeforeCandidate))) return null;
+        if (indexedOrder !== 0) return indexedOrder;
+      }
+      if (candidateBeforeTarget) return -1;
+      if (targetBeforeCandidate) return 1;
+      return null;
+    };
+    const pathToQuery = (from: string): readonly NarrativeRelation[] | null => {
+      if (!reachableBeforeTarget.has(from)) return null;
+      const path: NarrativeRelation[] = [];
+      const seen = new Set<string>([from]);
+      let cursor = from;
+      while (cursor !== event.id) {
+        const step = reachableBeforeTarget.get(cursor);
+        if (!step || seen.has(step.previous)) return null;
+        path.push(step.relation);
+        cursor = step.previous;
+      }
+      return Object.freeze(path);
+    };
+    const reachabilityCache = new Map<string,ReadonlyMap<string,NarrativeTemporalReachabilityStep>>([
+      [event.id,reachableAfterTarget],
+    ]);
+    const reachableFrom = (start: string) => {
+      const cached = reachabilityCache.get(start);
+      if (cached) return cached;
+      const collected = collectNarrativeTemporalReachability(start,temporalAdjacency);
+      reachabilityCache.set(start,collected);
+      return collected;
+    };
+    const compareCachedEvents = (leftId: string,rightId: string): number | null => {
+      if (leftId === rightId) return 0;
+      const left = eventById.get(leftId);
+      const right = eventById.get(rightId);
+      if (!left || !right) return null;
+      const leftBeforeRight = reachableFrom(leftId).has(rightId);
+      const rightBeforeLeft = reachableFrom(rightId).has(leftId);
+      if (leftBeforeRight && rightBeforeLeft) return null;
+      if (left.timeIndex !== undefined && right.timeIndex !== undefined) {
+        const indexedOrder = Math.sign(left.timeIndex - right.timeIndex);
+        if ((leftBeforeRight && indexedOrder > 0) ||
+            (rightBeforeLeft && indexedOrder < 0) ||
+            (indexedOrder === 0 && (leftBeforeRight || rightBeforeLeft))) return null;
+        if (indexedOrder !== 0) return indexedOrder;
+      }
+      if (leftBeforeRight) return -1;
+      if (rightBeforeLeft) return 1;
+      return null;
+    };
+    const pathFromCache = (
+      from: string,
+      to: string,
+      cache: ReadonlyMap<string,NarrativeTemporalReachabilityStep>,
+    ): readonly NarrativeRelation[] | null => {
+      if (!cache.has(to)) return null;
+      const path: NarrativeRelation[] = [];
+      let cursor = to;
+      const seen = new Set<string>([to]);
+      while (cursor !== from) {
+        const step = cache.get(cursor);
+        if (!step || seen.has(step.previous)) return null;
+        seen.add(step.previous);
+        path.push(step.relation);
+        cursor = step.previous;
+      }
+      return Object.freeze(path.reverse());
+    };
 
     // Do not silently discard uncertain state evidence. A candidate/disputed/
     // unknown value, or an assertion anchored to an unconfirmed event, keeps
@@ -1789,9 +1872,7 @@ export function answerRuntime30NarrativeQuestion(
     const pendingStateAssertions = relevantStateAssertions.filter(assertion => {
       const assertionEvent = eventById.get(assertion.atEventId);
       if (!assertionEvent) return false;
-      const order = compareNarrativeEventOrder(
-        assertion.atEventId, event.id, state.events, temporalAdjacency
-      );
+      const order = compareEventToTarget(assertion.atEventId);
       return (assertion.status !== "supported" || assertionEvent.status !== "supported") &&
         order !== 1;
     });
@@ -1848,9 +1929,7 @@ export function answerRuntime30NarrativeQuestion(
         item.characterId === characterId && item.status === "supported" &&
         supportedEventIds.has(item.atEventId)
       )) {
-        const assertionVsTarget = compareNarrativeEventOrder(
-          assertion.atEventId, event.id, state.events, temporalAdjacency
-        );
+        const assertionVsTarget = compareEventToTarget(assertion.atEventId);
         if (assertionVsTarget === null) return Object.freeze({
           status: "unknown", answer: null,
           evidence: freezeEvidence([
@@ -1861,9 +1940,7 @@ export function answerRuntime30NarrativeQuestion(
           explanation: "A relevant state assertion cannot be ordered against the requested event using explicit timestamps or supported before/after evidence; its source evidence is retained without selecting it as the latest value."
         });
         if (assertionVsTarget > 0) continue;
-        const assertionBeforeTarget = findTemporalRelationPath(
-          assertion.atEventId,event.id,temporalAdjacency
-        );
+        const assertionBeforeTarget = pathToQuery(assertion.atEventId);
         if (assertionBeforeTarget) {
           stateEvidence.push(...assertionBeforeTarget.flatMap(relation=>relation.evidence));
         }
@@ -1873,17 +1950,15 @@ export function answerRuntime30NarrativeQuestion(
           latestByAttribute.set(attributeKey, assertion);
           continue;
         }
-        const currentVsAssertion = compareNarrativeEventOrder(
-          current.atEventId, assertion.atEventId, state.events, temporalAdjacency
-        );
+        const currentVsAssertion = compareCachedEvents(current.atEventId, assertion.atEventId);
         if (currentVsAssertion === null) return Object.freeze({
           status: "unknown", answer: null, evidence: Object.freeze([]),
           explanation: "Two relevant state assertions are temporally incomparable; the system will not choose a latest value."
         });
         const orderPath = currentVsAssertion < 0
-          ? findTemporalRelationPath(current.atEventId,assertion.atEventId,temporalAdjacency)
+          ? pathFromCache(current.atEventId,assertion.atEventId,reachableFrom(current.atEventId))
           : currentVsAssertion > 0
-            ? findTemporalRelationPath(assertion.atEventId,current.atEventId,temporalAdjacency)
+            ? pathFromCache(assertion.atEventId,current.atEventId,reachableFrom(assertion.atEventId))
             : null;
         if (orderPath) stateEvidence.push(...orderPath.flatMap(relation=>relation.evidence));
         if (currentVsAssertion < 0) {
