@@ -313,3 +313,105 @@ test("keeps identical proper-name surfaces as separate mention nodes when their 
   assert.deepEqual(state.characters.map(item=>item.identityStatus),["mention-only","mention-only"]);
   assert.deepEqual(state.characters.map(item=>item.mentions[0].quote),["Mara","Mara"]);
 });
+
+
+test("projects explicit specialist narrative-state assertions only when participant and statement spans are exact", () => {
+  const text = "Mara wants to hide the key.";
+  const predicateStart = text.indexOf("wants");
+  const subjectStart = text.indexOf("Mara");
+  const valueStart = text.indexOf("to hide the key");
+  const fixture = response();
+  const evidence = fixture.evidence[0];
+  evidence.span = { start: 0, end: text.length };
+  evidence.payload.candidates[0].relations = [{
+    semanticRole: "agent",
+    supported: true,
+    status: "syntax-supported",
+    predicate: {
+      text: "wants",
+      lemma: "want",
+      upos: "VERB",
+      startUtf16: predicateStart,
+      endUtf16: predicateStart + "wants".length,
+    },
+    argument: {
+      text: "Mara",
+      lemma: "Mara",
+      upos: "PROPN",
+      startUtf16: subjectStart,
+      endUtf16: subjectStart + "Mara".length,
+      morphologyStatus: "not-supplied",
+    },
+  }];
+  evidence.payload.candidates[0].narrativeStates = [{
+    subject: {
+      text: "Mara",
+      startUtf16: subjectStart,
+      endUtf16: subjectStart + "Mara".length,
+    },
+    attribute: "goal",
+    value: {
+      text: "to hide the key",
+      startUtf16: valueStart,
+      endUtf16: valueStart + "to hide the key".length,
+    },
+    evidence: { startUtf16: 0, endUtf16: text.length },
+  }];
+
+  const extraction = extractRuntime30NarrativeCandidates(text, "en", [fixture]);
+  assert.equal(extraction.candidates.length, 1);
+  assert.equal(extraction.candidates[0].narrativeStates.length, 1);
+  assert.equal(extraction.candidates[0].narrativeStates[0].attribute, "goal");
+  assert.equal(extraction.candidates[0].narrativeStates[0].value, "to hide the key");
+  assert.equal(extraction.candidates[0].status, "candidate");
+
+  const graph = buildRuntime30NarrativeCandidateState("state-candidate-story", text, "en", extraction);
+  assert.equal(graph.characters.length, 1);
+  assert.equal(graph.characters[0].identityStatus, "mention-only");
+  assert.equal(graph.states.length, 1);
+  assert.equal(graph.states[0].characterId, "mention-0-4");
+  assert.equal(graph.states[0].attribute, "goal");
+  assert.equal(graph.states[0].value, "to hide the key");
+  assert.equal(graph.states[0].status, "candidate");
+  assert.equal(graph.states[0].atEventId, graph.events[0].id);
+  assert.equal(graph.states[0].evidence[0].quote, text);
+});
+
+test("abstains from narrative-state assertions whose evidence does not quote the participant and state value", () => {
+  const text = "Mara wants to hide the key.";
+  const predicateStart = text.indexOf("wants");
+  const subjectStart = text.indexOf("Mara");
+  const valueStart = text.indexOf("to hide the key");
+  const fixture = response();
+  const evidence = fixture.evidence[0];
+  evidence.span = { start: 0, end: text.length };
+  evidence.payload.candidates[0].relations = [{
+    semanticRole: "agent",
+    supported: true,
+    status: "syntax-supported",
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: predicateStart, endUtf16: predicateStart + 5,
+    },
+    argument: {
+      text: "Mara", lemma: "Mara", upos: "PROPN",
+      startUtf16: subjectStart, endUtf16: subjectStart + 4,
+    },
+  }];
+  evidence.payload.candidates[0].narrativeStates = [{
+    subject: { text: "Mara", startUtf16: subjectStart, endUtf16: subjectStart + 4 },
+    attribute: "goal",
+    value: {
+      text: "to hide the key",
+      startUtf16: valueStart,
+      endUtf16: valueStart + "to hide the key".length,
+    },
+    evidence: { startUtf16: valueStart, endUtf16: text.length },
+  }];
+  const extraction = extractRuntime30NarrativeCandidates(text, "en", [fixture]);
+  assert.equal(extraction.candidates.length, 1);
+  assert.equal(extraction.candidates[0].narrativeStates, undefined);
+  assert.ok(extraction.abstentions.some(item => item.startsWith("narrative-state-source-span-mismatch:")));
+  const graph = buildRuntime30NarrativeCandidateState("invalid-state-story", text, "en", extraction);
+  assert.equal(graph.states.length, 0);
+});

@@ -1493,6 +1493,7 @@ export {
 } from "./runtime30-narrative-extraction.js";
 export type {
   Runtime30NarrativeRoleArgument,
+  Runtime30NarrativeStateCandidate,
   Runtime30NarrativeEventCandidate,
   Runtime30NarrativeExtractionResult
 } from "./runtime30-narrative-extraction.js";

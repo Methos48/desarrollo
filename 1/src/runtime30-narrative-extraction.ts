@@ -11,6 +11,7 @@ import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orches
 import {
   buildRuntime30NarrativeState,
   type NarrativeCharacter,
+  type NarrativeCharacterState,
   type NarrativeMorphologyAnalysis,
   type NarrativeRelation,
   type NarrativeStoryState
@@ -28,6 +29,25 @@ export interface Runtime30NarrativeRoleArgument {
   readonly morphologyAnalyses?: readonly NarrativeMorphologyAnalysis[];
   readonly supportedBySyntax: boolean;
 }
+export interface Runtime30NarrativeStateCandidate {
+  /** Exact PROPN participant argument span in the same semantic frame. */
+  readonly participantStartUtf16: number;
+  readonly participantEndUtf16: number;
+  readonly participantQuote: string;
+  /** State category supplied by the specialist; never inferred from the event verb. */
+  readonly attribute: string;
+  /** Exact source quote expressing the state value. */
+  readonly value: string;
+  readonly valueStartUtf16: number;
+  readonly valueEndUtf16: number;
+  readonly valueQuote: string;
+  /** Source span that explicitly links the participant to the state assertion. */
+  readonly evidenceStartUtf16: number;
+  readonly evidenceEndUtf16: number;
+  readonly evidenceQuote: string;
+  readonly evidenceId: string;
+  readonly provenance: readonly string[];
+}
 export interface Runtime30NarrativeEventCandidate {
   readonly id: string;
   readonly status: "candidate";
@@ -41,6 +61,8 @@ export interface Runtime30NarrativeEventCandidate {
   readonly frameId: string;
   readonly frameLabel: string;
   readonly arguments: readonly Runtime30NarrativeRoleArgument[];
+  /** Optional source-grounded state assertions explicitly attached to this frame. */
+  readonly narrativeStates?: readonly Runtime30NarrativeStateCandidate[];
   readonly evidenceId: string;
   readonly engineVersion: string;
   readonly provenance: readonly string[];
@@ -97,6 +119,12 @@ function payloadCandidates(payload: unknown): readonly unknown[] {
   const root = record(payload);
   return root && Array.isArray(root.candidates) ? root.candidates : [];
 }
+const NARRATIVE_PARTICIPANT_ROLES = new Set([
+  "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
+  "recipient", "beneficiary", "speaker", "addressee", "theme",
+  "protagonist", "antagonist", "co-agent", "co-patient"
+]);
+
 function morphologyReadings(value: unknown): readonly NarrativeMorphologyAnalysis[] {
   if (!Array.isArray(value)) return Object.freeze([]);
   const output: NarrativeMorphologyAnalysis[] = [];
@@ -122,7 +150,12 @@ function morphologyReadings(value: unknown): readonly NarrativeMorphologyAnalysi
   }
   return Object.freeze(output);
 }
-function evidenceFrom(value: unknown, text: string, languageTag: string): Runtime30NarrativeEventCandidate[] {
+function evidenceFrom(
+  value: unknown,
+  text: string,
+  languageTag: string,
+  abstentions: string[]
+): Runtime30NarrativeEventCandidate[] {
   const evidence = value as Runtime30Evidence;
   if (evidence.engine !== "linguistic-specialist" ||
       evidence.layer !== "semantic-relations" ||
@@ -191,6 +224,66 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
         }
       }
     }
+    const narrativeStates: Runtime30NarrativeStateCandidate[] = [];
+    if (frame.narrativeStates !== undefined && !Array.isArray(frame.narrativeStates)) {
+      abstentions.push("narrative-state-collection-invalid:" + evidence.evidenceId + ":" + frameIndex);
+    } else if (Array.isArray(frame.narrativeStates)) {
+      for (let stateIndex = 0; stateIndex < frame.narrativeStates.length; stateIndex++) {
+        const rawState = record(frame.narrativeStates[stateIndex]);
+        const subjectRecord = record(rawState?.subject);
+        const valueRecord = record(rawState?.value);
+        const subjectSpan = span(subjectRecord, text);
+        const valueSpan = span(valueRecord, text);
+        const evidenceSpan = span(rawState?.evidence, text);
+        const subjectText = stringField(subjectRecord?.text);
+        const valueText = stringField(valueRecord?.text);
+        const attribute = stringField(rawState?.attribute);
+        const attributeValid = attribute !== undefined &&
+          /^[\\p{L}][\\p{L}\\p{N} _.-]{0,63}$/u.test(attribute.trim());
+        const subjectIsParticipant = subjectSpan !== undefined && subjectText !== undefined &&
+          subjectSpan.quote === subjectText &&
+          args.some(argument =>
+            argument.upos === "PROPN" &&
+            NARRATIVE_PARTICIPANT_ROLES.has(argument.role.normalize("NFKC").toLocaleLowerCase(languageTag)) &&
+            argument.startUtf16 === subjectSpan.start &&
+            argument.endUtf16 === subjectSpan.end &&
+            argument.quote === subjectText
+          );
+        const insideDeclaredEvidence = (candidateSpan: {start:number;end:number} | undefined) =>
+          candidateSpan !== undefined && (declaredSpan === undefined ||
+            (candidateSpan.start >= declaredSpan.start && candidateSpan.end <= declaredSpan.end));
+        const statementConnectsSubjectAndValue = subjectSpan !== undefined &&
+          valueSpan !== undefined && evidenceSpan !== undefined &&
+          evidenceSpan.start <= subjectSpan.start && evidenceSpan.end >= subjectSpan.end &&
+          evidenceSpan.start <= valueSpan.start && evidenceSpan.end >= valueSpan.end;
+        if (!rawState || !subjectSpan || !valueSpan || !evidenceSpan ||
+            !subjectIsParticipant || !attributeValid ||
+            !valueText || valueSpan.quote !== valueText ||
+            !statementConnectsSubjectAndValue ||
+            !insideDeclaredEvidence(subjectSpan) ||
+            !insideDeclaredEvidence(valueSpan) ||
+            !insideDeclaredEvidence(evidenceSpan)) {
+          abstentions.push("narrative-state-source-span-mismatch:" +
+            evidence.evidenceId + ":" + frameIndex + ":" + stateIndex);
+          continue;
+        }
+        narrativeStates.push(Object.freeze({
+          participantStartUtf16: subjectSpan.start,
+          participantEndUtf16: subjectSpan.end,
+          participantQuote: subjectText!,
+          attribute: attribute!.trim(),
+          value: valueText,
+          valueStartUtf16: valueSpan.start,
+          valueEndUtf16: valueSpan.end,
+          valueQuote: valueSpan.quote,
+          evidenceStartUtf16: evidenceSpan.start,
+          evidenceEndUtf16: evidenceSpan.end,
+          evidenceQuote: evidenceSpan.quote,
+          evidenceId: evidence.evidenceId + ":narrative-state:" + stateIndex,
+          provenance: Object.freeze([...provenance]),
+        }));
+      }
+    }
     output.push(Object.freeze({
       id:evidence.evidenceId + ":frame:" + frameIndex + ":" + predicateSpan.start,
       status:"candidate",
@@ -204,6 +297,9 @@ function evidenceFrom(value: unknown, text: string, languageTag: string): Runtim
       frameId,
       frameLabel,
       arguments:Object.freeze(args),
+      ...(narrativeStates.length === 0 ? {} : {
+        narrativeStates:Object.freeze(narrativeStates)
+      }),
       evidenceId:evidence.evidenceId,
       engineVersion:evidence.engineVersion,
       provenance:Object.freeze([...provenance]),
@@ -400,7 +496,7 @@ export function extractRuntime30NarrativeCandidates(
         continue;
       }
       if (evidence.layer !== "semantic-relations") continue;
-      const extracted = evidenceFrom(evidence, text, languageTag);
+      const extracted = evidenceFrom(evidence, text, languageTag, abstentions);
       if (extracted.length === 0) abstentions.push("no-source-grounded-supported-role-frame:" + evidence.evidenceId);
       candidates.push(...extracted);
     }
@@ -438,9 +534,10 @@ export function extractRuntime30NarrativeCandidatesFromResult(
 
 /**
  * Project extracted clause candidates into the persistent narrative graph.
- * Predicate/argument spans and provisional reviewed clause-context links
- * are transferred. Participant identity, event order, causal edges and character
- * states remain unresolved; semantic roles are not automatically people.
+ * Predicate/argument spans and provisional clause-context links are transferred.
+ * Explicit specialist-supplied character-state assertions are retained only as
+ * candidates when exact participant, value and statement spans all match source text.
+ * Semantic roles and mention nodes never establish a confirmed person identity.
  */
 export function buildRuntime30NarrativeCandidateState(
   storyId: string,
@@ -521,16 +618,12 @@ export function buildRuntime30NarrativeCandidateState(
   // span. These records make source-grounded antecedents addressable by the
   // reference resolver; they are deliberately NOT merged by alias text and do
   // not assert that two mentions refer to the same person or even to a person.
-  const participantRoles = new Set([
-    "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
-    "recipient", "beneficiary", "speaker", "addressee", "theme",
-    "protagonist", "antagonist", "co-agent", "co-patient"
-  ]);
+
   const mentionNodes = new Map<string, NarrativeCharacter>();
   for (const event of events) {
     for (const argument of event.arguments ?? []) {
       const role = argument.role.normalize("NFKC").toLocaleLowerCase(languageTag);
-      if (argument.upos !== "PROPN" || !participantRoles.has(role)) continue;
+      if (argument.upos !== "PROPN" || !NARRATIVE_PARTICIPANT_ROLES.has(role)) continue;
       const mention = argument.evidence[0];
       if (!mention) continue;
       const key = mention.startUtf16 + ":" + mention.endUtf16;
@@ -552,11 +645,40 @@ export function buildRuntime30NarrativeCandidateState(
     }
   }
 
+  const states: NarrativeCharacterState[] = extraction.candidates.flatMap(candidate =>
+    (candidate.narrativeStates ?? []).map(assertion => {
+      const mentionKey = assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16;
+      const characterId = mentionNodes.get(mentionKey)?.id;
+      if (!characterId ||
+          text.slice(assertion.participantStartUtf16, assertion.participantEndUtf16) !== assertion.participantQuote ||
+          text.slice(assertion.valueStartUtf16, assertion.valueEndUtf16) !== assertion.valueQuote ||
+          text.slice(assertion.evidenceStartUtf16, assertion.evidenceEndUtf16) !== assertion.evidenceQuote ||
+          !assertion.evidenceQuote.includes(assertion.participantQuote) ||
+          !assertion.evidenceQuote.includes(assertion.valueQuote)) {
+        throw new TypeError("Narrative state candidate lost its exact participant, value or statement evidence.");
+      }
+      return Object.freeze({
+        characterId,
+        attribute: assertion.attribute,
+        value: assertion.value,
+        atEventId: candidate.id,
+        status: "candidate" as const,
+        evidence: Object.freeze([Object.freeze({
+          startUtf16: assertion.evidenceStartUtf16,
+          endUtf16: assertion.evidenceEndUtf16,
+          quote: assertion.evidenceQuote,
+          evidenceId: assertion.evidenceId,
+          engine: "linguistic-specialist",
+          provenance: assertion.provenance,
+        })]),
+      });
+    })
+  );
   return buildRuntime30NarrativeState({
     storyId, languageTag, text,
     characters:Object.freeze([...mentionNodes.values()]),
     events:Object.freeze(events),
     relations:Object.freeze([...(extraction.relations??[])]),
-    states:Object.freeze([])
+    states:Object.freeze(states)
   });
 }

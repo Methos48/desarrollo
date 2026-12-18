@@ -985,3 +985,64 @@ test("routes story-wide overview questions through validated narrative memory", 
   assert.ok(answer.evidence.some(item => item.evidenceId === "memory-find-event"));
   assert.match(answer.explanation, /supported event and character-state assertions/i);
 });
+
+
+test("retains source-grounded candidate character states across segments and encrypted recovery", async () => {
+  const firstText = "Mara wants to hide the key.";
+  const predicateStart = firstText.indexOf("wants");
+  const valueStart = firstText.indexOf("to hide the key");
+  const stateEvidence = evidenceFor(firstText, "narrative-state-runtime", "wants", "Mara");
+  stateEvidence.payload.candidates[0].narrativeStates = [{
+    subject: { text: "Mara", startUtf16: 0, endUtf16: 4 },
+    attribute: "goal",
+    value: {
+      text: "to hide the key",
+      startUtf16: valueStart,
+      endUtf16: valueStart + "to hide the key".length,
+    },
+    evidence: { startUtf16: 0, endUtf16: firstText.length },
+  }];
+  const firstFixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [stateEvidence],
+  }));
+  const first = await analyzeRuntime30NarrativeSegment(firstFixture.bundle, {
+    storyId: "runtime-narrative-state-persistence",
+    languageTag: "en",
+    text: firstText,
+  });
+  assert.equal(first.memory.state.states.length, 1);
+  assert.equal(first.memory.state.states[0].status, "candidate");
+  assert.equal(first.memory.state.states[0].characterId, "segment-0-mention-0-4");
+  assert.equal(first.memory.state.states[0].atEventId, first.segmentEventIds[0]);
+  assert.equal(first.memory.state.characters[0].identityStatus, "mention-only");
+  assert.equal(first.memory.state.states[0].evidence[0].quote, firstText);
+
+  const secondFixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  const second = await analyzeRuntime30NarrativeSegment(secondFixture.bundle, {
+    storyId: "runtime-narrative-state-persistence",
+    languageTag: "en",
+    text: " She remembers the promise.",
+    previous: first.memory,
+  });
+  assert.equal(second.memory.state.states.length, 1);
+  assert.equal(second.memory.state.states[0].evidence[0].startUtf16, 0);
+  assert.equal(second.memory.state.states[0].evidence[0].quote, firstText);
+  assert.equal(second.memory.state.states[0].status, "candidate");
+
+  const { encryptRuntime30NarrativeMemory, restoreRuntime30NarrativeMemory } =
+    await import("../dist/index.js");
+  const key = new Uint8Array(32).fill(7);
+  const artifactId = "runtime30-narrative-state-candidate-persistence";
+  const envelope = encryptRuntime30NarrativeMemory(second.memory, key, artifactId);
+  const restored = restoreRuntime30NarrativeMemory(envelope, key, artifactId);
+  assert.deepEqual(restored.state.states, second.memory.state.states);
+  assert.equal(restored.state.characters[0].identityStatus, "mention-only");
+});

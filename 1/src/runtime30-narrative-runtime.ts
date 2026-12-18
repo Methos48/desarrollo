@@ -94,7 +94,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, and derives provisional pronoun-reference candidates from preserved morphology. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, retains explicit specialist-supplied character-state assertions only as source-quoted candidates, and derives provisional pronoun-reference candidates from preserved morphology. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,
@@ -421,6 +421,21 @@ export async function analyzeRuntime30NarrativeSegment(
     id: "segment-" + segmentStartUtf16 + "-" + character.id,
     mentions: namespaceEvidence(character.mentions)
   })));
+  // Candidate character states must follow the same event/identity namespace
+  // and UTF-16 rebasing rules as their source-grounded event and mention nodes.
+  const states = Object.freeze(candidateGraph.states.map(assertion => {
+    const characterId = "segment-" + segmentStartUtf16 + "-" + assertion.characterId;
+    const atEventId = globalEventIdByCandidateId.get(assertion.atEventId);
+    if (!candidateGraph.characters.some(item => item.id === assertion.characterId) || !atEventId) {
+      throw new TypeError("Narrative state candidate references a character or event outside its extracted segment.");
+    }
+    return Object.freeze({
+      ...assertion,
+      characterId,
+      atEventId,
+      evidence: namespaceEvidence(assertion.evidence),
+    });
+  }));
   const segmentInput: NarrativeStoryInput = {
     storyId: input.storyId,
     languageTag: input.languageTag,
@@ -428,7 +443,7 @@ export async function analyzeRuntime30NarrativeSegment(
     characters,
     events: Object.freeze(events),
     relations,
-    states: candidateGraph.states,
+    states,
   };
   const segmentState = buildRuntime30NarrativeState(segmentInput);
   const state = previous === undefined
