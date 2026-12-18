@@ -404,6 +404,7 @@ test("connects an explicitly annotated prior story event to a current event with
   const targetId=second.segmentEventIds[0];
   const sourceId=first.segmentEventIds[0];
   assert.equal(second.crossSegmentRelationsApplied,1);
+  assert.equal(second.sameSegmentRelationsApplied,0);
   assert.deepEqual(second.crossSegmentRelationAbstentions,[]);
   assert.equal(second.memory.state.relations.length,1);
   const relation=second.memory.state.relations[0];
@@ -457,7 +458,8 @@ test("connects same-segment events through an explicit source-grounded narrative
     text
   });
   assert.equal(result.memory.state.events.length,2);
-  assert.equal(result.crossSegmentRelationsApplied,1);
+  assert.equal(result.crossSegmentRelationsApplied,0);
+  assert.equal(result.sameSegmentRelationsApplied,1);
   assert.deepEqual(result.crossSegmentRelationAbstentions,[]);
   assert.equal(result.memory.state.relations.length,1);
   const sourceEvent=result.memory.state.events.find(item=>item.predicate==="warned");
@@ -645,6 +647,17 @@ test("persists a pronoun-subject goal as an unresolved mention hypothesis across
   assert.equal(query.status, "ambiguous");
   assert.equal(query.answer, null);
   assert.ok(query.evidence.some(item => item.quote === "She wants to hide the key."));
+  // The possible antecedent may see the hypothesis, but cannot inherit it as
+  // a confirmed goal while the pronoun-to-character link remains provisional.
+  const maraQuery = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "character-state",
+    eventId: second.segmentEventIds[0],
+    characterId: "segment-0-mention-0-4",
+  });
+  assert.equal(maraQuery.status, "ambiguous");
+  assert.equal(maraQuery.answer, null);
+  assert.ok(maraQuery.evidence.some(item => item.quote === "Mara"));
+  assert.ok(maraQuery.evidence.some(item => item.quote === "She wants to hide the key."));
   const thirdText = "The guard arrived.";
   await analyzeRuntime30NarrativeSegment(fixture.bundle, {
     storyId: "story-pronoun-goal-continuation",

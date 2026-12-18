@@ -75,8 +75,10 @@ export interface Runtime30NarrativeRuntimeResult {
   readonly segmentStartUtf16: number;
   readonly segmentEndUtf16: number;
   readonly segmentEventIds: readonly string[];
-  /** Explicit prior-event or same-segment links admitted after graph-ID and source-span validation. */
+  /** Explicit links from a previous story segment admitted after graph-ID and source-span validation. */
   readonly crossSegmentRelationsApplied: number;
+  /** Explicit links between events extracted from the current segment. */
+  readonly sameSegmentRelationsApplied: number;
   readonly crossSegmentRelationAbstentions: readonly string[];
   /** Candidate same-character edges projected only from unique cross-event anaphoric references. */
   readonly sameCharacterRelationsApplied: number;
@@ -100,7 +102,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, retains explicit specialist-supplied character-state assertions only as source-quoted candidates, and derives provisional pronoun-reference candidates from preserved morphology. A unique cross-event anaphoric candidate may be represented as a candidate same-character event link, but mention nodes are never merged and identity is never confirmed by this projection. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph, registers exact proper-name participants and state-bearing pronouns as separate mention-only nodes, and retains specialist-supplied character-state assertions only as source-quoted candidates. A state attached to a pronoun mention may be surfaced as ambiguous for a proposed antecedent, but it is never transferred to that character or used to confirm identity. Explicit same-segment and prior-segment specialist relations are preserved as candidate edges only after graph-ID and exact-source-span validation. Candidate relations, mention nodes and provisional references are not confirmed facts; autonomous motives, implicit meanings, perspective shifts and long-range coherence remain unproven unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,
@@ -198,10 +200,37 @@ export function answerRuntime30NarrativeMemoryQuestion(
     const characterIds = question.characterId === undefined
       ? event.participants : [question.characterId];
     const eventById = new Map(state.events.map(item => [item.id, item] as const));
+    // A pronoun-bound state is not a state of its possible antecedent. Still,
+    // surface it as an ambiguity when an exact, source-grounded reference
+    // candidate links that mention to the character being queried.
+    const indirectReferenceEvidenceByState = new Map<
+      NarrativeStoryState["states"][number],
+      readonly NarrativeEvidenceSpan[]
+    >();
+    for (const assertion of state.states) {
+      if (characterIds.includes(assertion.characterId)) continue;
+      const mentionCharacter = state.characters.find(item => item.id === assertion.characterId);
+      if (!mentionCharacter ||
+          resolveRuntime30NarrativeCharacterIdentityStatus(mentionCharacter) !== "mention-only") continue;
+      const reference = validated.references.candidates.find(candidate =>
+        candidate.kind === "pronoun" &&
+        candidate.status !== "unresolved" &&
+        candidate.expression.eventId === assertion.atEventId &&
+        mentionCharacter.mentions.some(mention =>
+          mention.startUtf16 === candidate.expression.startUtf16 &&
+          mention.endUtf16 === candidate.expression.endUtf16 &&
+          mention.quote === candidate.expression.text
+        ) &&
+        (characterIds.length === 0 ||
+          candidate.candidateCharacterIds.some(id => characterIds.includes(id)))
+      );
+      if (reference) indirectReferenceEvidenceByState.set(assertion, reference.evidence);
+    }
     const pendingCandidates = state.states.filter(assertion => {
-      if (!characterIds.includes(assertion.characterId)) return false;
+      const indirectReference = indirectReferenceEvidenceByState.has(assertion);
+      if (!characterIds.includes(assertion.characterId) && !indirectReference) return false;
       const assertionEvent = eventById.get(assertion.atEventId);
-      return isPending(assertion.status) || assertionEvent?.status !== "supported";
+      return indirectReference || isPending(assertion.status) || assertionEvent?.status !== "supported";
     });
 
     // Build the supported temporal index once per query, not once per pending
@@ -293,9 +322,12 @@ export function answerRuntime30NarrativeMemoryQuestion(
           base.evidence,
           supportedBaselineEvidence,
           ...pendingStates.map(assertion => assertion.evidence),
+          ...pendingStates.flatMap(assertion =>
+            indirectReferenceEvidenceByState.get(assertion) ?? []
+          ),
           pendingEventEvidence,
         ]),
-        explanation: "The requested character state has source-grounded candidate or event-unconfirmed assertions that are not demonstrably later than the requested event. A supported value is withheld rather than presented as a complete state while relevant hypotheses remain unresolved."
+        explanation: "The requested character state has source-grounded candidate assertions, event-unconfirmed assertions, or unresolved pronoun-to-character links that are not demonstrably later than the requested event. A supported value is withheld rather than presenting a mention-bound hypothesis as a confirmed character fact."
       });
     }
   }
@@ -959,6 +991,8 @@ export async function analyzeRuntime30NarrativeSegment(
   // spans. Every link remains a candidate; relation syntax never proves truth.
   const crossSegmentRelationAbstentions:string[]=[];
   const crossSegmentRelations:NarrativeStoryState["relations"][number][]=[];
+  let crossSegmentRelationsApplied=0;
+  let sameSegmentRelationsApplied=0;
   const crossSegmentProposals=extraction.crossSegmentRelations??[];
   for (let index=0;index<crossSegmentProposals.length;index++) {
     const proposal=crossSegmentProposals[index]!;
@@ -1015,6 +1049,8 @@ export async function analyzeRuntime30NarrativeSegment(
       status:"candidate",
       evidence:relationEvidence
     }));
+    if (priorSourceEvent) crossSegmentRelationsApplied++;
+    else sameSegmentRelationsApplied++;
   }
   const stateWithExplicitCrossSegmentRelations=crossSegmentRelations.length===0
     ? appendedState
@@ -1101,7 +1137,8 @@ export async function analyzeRuntime30NarrativeSegment(
     segmentStartUtf16,
     segmentEndUtf16: sourceText.length,
     segmentEventIds,
-    crossSegmentRelationsApplied:crossSegmentRelations.length,
+    crossSegmentRelationsApplied,
+    sameSegmentRelationsApplied,
     crossSegmentRelationAbstentions:Object.freeze(crossSegmentRelationAbstentions),
     sameCharacterRelationsApplied:sameCharacterRelations.length,
     references,

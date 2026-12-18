@@ -95,7 +95,7 @@ export interface Runtime30NarrativeExtractionResult {
   readonly candidates: readonly Runtime30NarrativeEventCandidate[];
   /** Provisional links derived from exact, reviewed clause-level annotations inside this segment. */
   readonly relations?: readonly NarrativeRelation[];
-  /** Explicit specialist cross-segment proposals; the runtime validates previous event IDs. */
+  /** Explicit specialist event-link proposals; the runtime validates prior-memory and current-segment IDs. */
   readonly crossSegmentRelations?: readonly Runtime30NarrativeCrossSegmentRelationCandidate[];
   readonly abstentions: readonly string[];
 }
