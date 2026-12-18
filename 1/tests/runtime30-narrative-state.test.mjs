@@ -1158,3 +1158,43 @@ test("keeps a multi-step why answer ambiguous when an upstream causal relation h
   assert.ok(ids.has("hide-find-neutral-link-evidence"));
   assert.match(answer.explanation,/direction-neutral/i);
 });
+
+
+test("does not let an unresolved downstream effect contaminate an otherwise supported why answer",()=>{
+  const input=story();
+  const extra="Mira smiled.";
+  input.text += " " + extra;
+  const startUtf16=input.text.indexOf(extra);
+  input.events.push({
+    id:"smile",
+    predicate:"smiled",
+    participants:["mira"],
+    timeIndex:4,
+    status:"supported",
+    evidence:[{
+      startUtf16,endUtf16:startUtf16+extra.length,quote:extra,
+      evidenceId:"smile-event-evidence",engine:"test-extractor",
+      provenance:["fixture:downstream-non-alternative"]
+    }]
+  });
+  const relationQuote="Mira smiled";
+  const relationStart=input.text.indexOf(relationQuote);
+  input.relations.push({
+    id:"candidate-find-causes-smile",
+    from:"find",
+    to:"smile",
+    kind:"causes",
+    status:"candidate",
+    evidence:[{
+      startUtf16:relationStart,endUtf16:relationStart+relationQuote.length,
+      quote:relationQuote,evidenceId:"candidate-downstream-link",
+      engine:"test-extractor",provenance:["fixture:downstream-non-alternative"]
+    }]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="cause-1"));
+  assert.ok(!answer.evidence.some(item=>item.evidenceId==="candidate-downstream-link"));
+});

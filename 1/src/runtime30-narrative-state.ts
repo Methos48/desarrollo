@@ -1364,11 +1364,16 @@ export function answerRuntime30NarrativeQuestion(
     // A pending alternative on an upstream/intermediate event can change the
     // explanation just as much as one attached directly to the requested event.
     const chainEventIds = new Set(chain.map(item => item.id));
-    const unresolvedCausalAlternatives = state.relations.filter(item =>
-      (chainEventIds.has(item.from) || chainEventIds.has(item.to)) &&
-      (item.kind === "causes" || item.kind === "motivates" || item.kind === "causal-context") &&
-      (item.status !== "supported" || item.kind === "causal-context")
-    );
+    const unresolvedCausalAlternatives = state.relations.filter(item => {
+      if (item.kind === "causal-context") {
+        return chainEventIds.has(item.from) || chainEventIds.has(item.to);
+      }
+      // A directed alternative matters only when it points into a step of
+      // the explanation. Candidate downstream effects do not explain why the
+      // current event happened and must not poison the requested answer.
+      return (item.kind === "causes" || item.kind === "motivates") &&
+        item.status !== "supported" && chainEventIds.has(item.to);
+    });
     if (unresolvedCausalAlternatives.length > 0) {
       const counterpartIds = new Set(unresolvedCausalAlternatives.flatMap(item =>
         [item.from, item.to]
