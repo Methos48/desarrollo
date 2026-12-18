@@ -51,6 +51,7 @@ const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-litera
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
 export const RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES = Object.freeze({
+  schema: "runtime30-independent-holdout-source-types/1",
   wholeWork: Object.freeze([
     "cc0-thai-oldbooks-work",
     "cc0-bengali-rabichaya-work",
@@ -401,7 +402,7 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
   perLanguage.push(Object.freeze({...row,holdoutSourceId:chosen.sourceId,holdoutSourceType:chosen.sourceType,holdoutKind:kind,trainingSourceCount:eligible.length-1,independentHoldoutAvailable:true,baselineIndependentHoldoutAvailable:baseline?unseen.length>0:null,holdoutSourcePreviouslyTrained:wasTrained}));
  }
  const sourceIds=selected.sort(),wholeWorkLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="whole-work").length,auxiliaryDomainLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="auxiliary-sentence-domain").length;
- return Object.freeze({sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
+ return Object.freeze({policySchema:RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.schema,sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
 }
 const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
 /** Keep all scanned Wikimedia editions in one source-family bucket for cross-work diversity. */
