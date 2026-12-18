@@ -1583,17 +1583,23 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  */
 export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
  if(!(bytes instanceof Uint8Array))fail(label+" bytes must be Uint8Array.","SOURCE_ENCODING_INVALID");
- try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
- catch{
-  let canonical;
-  try{canonical=new URL(url).href;}catch{fail(label+" URL is invalid.","SOURCE_URL_INVALID");}
-  const germanLaw=canonical==="https://www.gesetze-im-internet.de/urhg/__64.html"||
-   canonical==="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html";
-  const brazilianLaw=canonical==="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
+ let canonical;
+ try{canonical=new URL(url).href;}
+ catch{fail(label+" URL is invalid.","SOURCE_URL_INVALID");}
+ const germanLaw=canonical==="https://www.gesetze-im-internet.de/urhg/__64.html"||
+  canonical==="https://www.gesetze-im-internet.de/urhg/BJNR012730965.html";
+ const brazilianLaw=canonical==="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
+ let decoded;
+ try{
+  decoded=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+ }catch{
   if(!germanLaw&&!brazilianLaw)fail(label+" is not UTF-8.","SOURCE_ENCODING_INVALID");
-  let decoded;
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
+ }
+ // Official statute wording is verified for both UTF-8 and the narrowly
+ // allowlisted Windows-1252 fallback. A valid encoding alone is not legal proof.
+ if(germanLaw||brazilianLaw){
   const legalText=htmlText(decoded)
    .replace(/&sect;/giu,"§")
    .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/giu,(match,hex,decimal)=>{
@@ -1608,15 +1614,15 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
    if(!hasSection64||!hasLifeTerm){
     fail(label+" does not contain §64 and its seventy-years-after-death rule.","SOURCE_ENCODING_INVALID");
    }
-  }else if(!/Art\.\s*41/iu.test(legalText)||
+  }else if(!/Art\.\s*41\b/iu.test(legalText)||
            !/setenta\s+anos/iu.test(legalText)||
            !/falecimento/iu.test(legalText)||
            !/Parágrafo\s+único/iu.test(legalText)||
            !/obras\s+póstumas/iu.test(legalText)){
    fail(label+" does not contain the exact Brazilian Article 41 post-death and posthumous-work wording.","SOURCE_ENCODING_INVALID");
   }
-  return decoded;
  }
+ return decoded;
 }
 async function getText(url,label,max=12*1024*1024,deps={}){
  const bytes=await getBytes(url,label,max,deps);

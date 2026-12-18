@@ -3053,12 +3053,13 @@ test("German §64 proof accepts only the two exact official URLs and preserves s
  ),{code:"SOURCE_ENCODING_INVALID"});
 });
 
-test("German §64 proof accepts numeric HTML section entities and semantically identical 70-year wording only on exact official URLs",()=>{
+test("German §64 proof accepts numeric HTML section entities and verifies legal wording under UTF-8 and Windows-1252",()=>{
  const url="https://www.gesetze-im-internet.de/urhg/__64.html";
- for(const page of [
+ const windows1252Pages=[
   "<!doctype html><html><head><title>Über das Urheberrecht</title></head><body><h1>&#167;&#160;64 Allgemeines</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>",
   "<!doctype html><html><head><title>Über das Urheberrecht</title></head><body><h1>&#xA7;&nbsp;64 Allgemeines</h1><p>Das Urheberrecht erlischt 70 Jahre nach dem Tode des Urhebers.</p></body></html>"
- ]) {
+ ];
+ for(const page of windows1252Pages){
   const bytes=Uint8Array.from([...page].map(character=>{
    const code=character.codePointAt(0);
    if(code>255)throw new Error("Fixture must contain only Windows-1252 code points.");
@@ -3068,9 +3069,13 @@ test("German §64 proof accepts numeric HTML section entities and semantically i
   const decoded=decodeRuntime30ApprovedSourceText(url,bytes,"German statute with numeric HTML references");
   assert.match(decoded,/Über/u);
  }
- const wrongText="<!doctype html><html><body><h1>&#167; 65</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
+ const utf8Correct=new TextEncoder().encode("<html><body><h2>§ 64 Allgemeines</h2><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>");
+ assert.doesNotThrow(()=>decodeRuntime30ApprovedSourceText(url,utf8Correct,"German UTF-8 §64 proof"));
+ const utf8Wrong=new TextEncoder().encode("<html><body><h2>§ 65 Miturheber</h2><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>");
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(url,utf8Wrong,"Wrong UTF-8 German statute section"),{code:"SOURCE_ENCODING_INVALID"});
+ const wrongText="<html><head><title>Über</title></head><body><h1>&#167; 65</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
  const wrongBytes=Uint8Array.from([...wrongText].map(character=>character.codePointAt(0)));
- assert.throws(()=>decodeRuntime30ApprovedSourceText(url,wrongBytes,"Wrong German statute section"),{code:"SOURCE_ENCODING_INVALID"});
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(url,wrongBytes,"Wrong Windows-1252 German statute section"),{code:"SOURCE_ENCODING_INVALID"});
 });
 
 test("Brazilian Article 41 supports Windows-1252 only for the exact official statute URL and exact posthumous-work wording",()=>{
