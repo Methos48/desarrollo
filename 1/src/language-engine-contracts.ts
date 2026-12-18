@@ -58,6 +58,8 @@ export interface Runtime30EngineRequest {
   readonly text: string;
   readonly languageTag: string;
   readonly contextBefore?: string;
+  /** Structured prior-story graph context; consumed only by the linguistic specialist. */
+  readonly narrativeContext?: string;
   readonly contextAfter?: string;
   readonly requestedLayers: readonly Runtime30Layer[];
 }

@@ -917,3 +917,53 @@ test("loads and executes two exact-locale speech-act patterns for every base lan
   }
  }
 });
+
+
+test("uses structured narrative context without shifting target evidence offsets", async () => {
+  let observedText = "";
+  const narrativeContext = "[PRIOR STORY GRAPH] [candidate] Mara opened the gate.";
+  const targetStart = "prior!".length + 2 + narrativeContext.length + 2;
+  const semanticAnalysis = {
+    status: "complete",
+    source: { startUtf16: targetStart, endUtf16: targetStart + 4, textLengthUtf16: targetStart + 4 },
+    candidates: [{
+      frameId: "WORD_FRAME",
+      relations: [{
+        predicate: { text: "word", lemma: "word", upos: "VERB", startUtf16: targetStart, endUtf16: targetStart + 4 },
+        argument: { text: "word", lemma: "word", upos: "PROPN", startUtf16: targetStart, endUtf16: targetStart + 4 },
+      }],
+    }],
+  };
+  const engine = new Runtime30LanguageDocumentSpecialistEngine({
+    runtime: input => {
+      observedText = new TextDecoder().decode(input.bytes);
+      return {
+        status: "complete", engineVersion: "structured-narrative-context", warnings: [], limitations: [],
+        morphologyProfiles: [{
+          nodeId: "m-context", startUtf16: targetStart, endUtf16: targetStart + 4,
+          analysis: { status: "complete", lemma: "word" },
+        }],
+        syntaxProfiles: [], grammaticalRelationProfiles: [], semanticContextProfiles: [],
+        semanticRelationProfiles: [{
+          nodeId: "sr-context", kind: "text-paragraph", sentenceIndex: 0,
+          startUtf16: targetStart, endUtf16: targetStart + 4, analysis: semanticAnalysis,
+        }],
+        pragmaticsProfiles: [], interpretationProfiles: [],
+      };
+    },
+  });
+  const result = await engine.analyze({
+    text: "word",
+    contextBefore: "prior!",
+    narrativeContext,
+    contextAfter: "after",
+    languageTag: "en",
+    requestedLayers: ["morphology", "semantic-relations"],
+  });
+  assert.equal(observedText, "prior!\\n\\n" + narrativeContext + "\\n\\nwordafter");
+  const morphology = result.evidence.find(item => item.layer === "morphology");
+  const semantic = result.evidence.find(item => item.layer === "semantic-relations");
+  assert.deepEqual(morphology.span, { start: 0, end: 4 });
+  assert.deepEqual(semantic.span, { start: 0, end: 4 });
+  assert.deepEqual(semantic.payload.source, { startUtf16: 0, endUtf16: 4, textLengthUtf16: 4 });
+});

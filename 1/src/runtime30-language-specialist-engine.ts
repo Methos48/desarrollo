@@ -318,11 +318,20 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
       };
     }
     const contextBefore = request.contextBefore ?? "";
+    const narrativeContext = request.narrativeContext ?? "";
     const contextAfter = request.contextAfter ?? "";
-    const combinedText = contextBefore + request.text + contextAfter;
+    const narrativeContextSeparator = narrativeContext.length > 0
+      ? "\n\n" + narrativeContext + "\n\n"
+      : "";
+    const combinedText = contextBefore + narrativeContextSeparator + request.text + contextAfter;
     const contextAccepted = combinedText.length <= MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS;
     const analysisText = contextAccepted ? combinedText : request.text;
-    const targetStartUtf16 = contextAccepted ? contextBefore.length : 0;
+    const targetStartUtf16 = contextAccepted
+      ? contextBefore.length + narrativeContextSeparator.length
+      : 0;
+    const distributionalText = contextBefore + request.text + contextAfter;
+    const distributionalContextAccepted = contextAccepted &&
+      distributionalText.length <= MAX_LANGUAGE_PRAGMATICS_CONTEXT_WINDOW_UNITS;
     const targetEndUtf16 = targetStartUtf16 + request.text.length;
     const bytes = new TextEncoder().encode(analysisText);
     const requestSequence = ++this.#requestSequence;
@@ -499,8 +508,8 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         request,
         requestSequence,
         complete.engineVersion,
-        analysisText,
-        contextAccepted,
+        distributionalText,
+        distributionalContextAccepted,
         contextBefore.length,
         contextAfter.length,
       );
@@ -513,7 +522,8 @@ export class Runtime30LanguageDocumentSpecialistEngine implements Runtime30Lingu
         ? ["Corpus-pretraining checkpoint digest was not supplied; distributional evidence is provisional and its artifact integrity is not independently verified by this adapter."]
         : []),
       ...(!contextAccepted ? ["External context was omitted because the combined context window exceeded the configured UTF-16 limit."] : []),
-      ...((contextBefore.length > 0 || contextAfter.length > 0) ? ["Caller-supplied context is interpreted as belonging to the exact requested languageTag; mixed-locale context is not detected automatically."] : []),
+      ...((contextBefore.length > 0 || contextAfter.length > 0) ? ["Caller-supplied text context is interpreted as belonging to the exact requested languageTag; mixed-locale context is not detected automatically."] : []),
+      ...(narrativeContext.length > 0 ? ["A derived prior-story graph was supplied as structured context; it is not source evidence and is kept separate from statistical scoring."] : []),
       ...(evidence.length === 0 || evidence.every(item => item.status === "unavailable") ? ["Requested linguistic layers have no reviewed matching resource; explicit abstentions are preserved."] : []),
     ];
     return {

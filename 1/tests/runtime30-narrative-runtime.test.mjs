@@ -307,12 +307,12 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.equal(second.memory.state.events[1].evidence[0].startUtf16,
     firstText.length + secondText.indexOf("escaped"));
   assert.equal(second.memory.state.events[1].arguments[0].evidence[0].startUtf16, firstText.length);
-  const priorContext = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore;
-  assert.match(priorContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE/);
-  assert.match(priorContext, /\[candidate\]/);
-  assert.match(priorContext, /Mara/);
-  assert.ok(priorContext.endsWith(firstText),
-    "verbatim recent manuscript context must remain at the end of the engine context");
+  const priorRequest = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1];
+  assert.equal(priorRequest.contextBefore, firstText,
+    "text-only engines retain the exact verbatim source context");
+  assert.match(priorRequest.narrativeContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE/);
+  assert.match(priorRequest.narrativeContext, /\[candidate\]/);
+  assert.match(priorRequest.narrativeContext, /Mara/);
   assert.equal(second.narrativeStatus, "candidate-only");
   assert.equal(second.memory.state.characters.length, 1,
     "the first segment's proper-name mention is retained as a mention node");
@@ -1269,11 +1269,11 @@ test("provides bounded graph context and reserves specialist context capacity fo
     text: secondText,
     previous: first.memory,
   });
-  const context = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore;
-  assert.ok(context.length + secondText.length <= 65_536,
-    "prior context plus the target segment must fit the specialist context window");
-  assert.match(context, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY/);
-  assert.match(context, /\[candidate\].*opened the gate/);
-  assert.ok(context.endsWith("End."),
-    "the source tail must be preserved after the graph summary");
+  const request = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1];
+  assert.ok(request.contextBefore.length + request.narrativeContext.length + 4 + secondText.length <= 65_536,
+    "source context, structured graph context and target segment must fit the specialist context window");
+  assert.match(request.narrativeContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY/);
+  assert.match(request.narrativeContext, /\[candidate\].*opened the gate/);
+  assert.ok(request.contextBefore.endsWith("End."),
+    "the most recent verbatim source tail remains intact");
 });

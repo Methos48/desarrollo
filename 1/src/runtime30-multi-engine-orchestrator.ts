@@ -102,6 +102,7 @@ function sanitizeDiagnostics(
   const privateFragments = [
     request.text,
     request.contextBefore ?? "",
+    request.narrativeContext ?? "",
     request.contextAfter ?? "",
   ].filter(fragment => fragment.length >= 8);
   return diagnostics.map(diagnostic =>
@@ -285,6 +286,7 @@ export function createRuntime30EngineRequest(input: {
   readonly languageTag: string;
   readonly requestedLayers: readonly Runtime30Layer[];
   readonly contextBefore?: string;
+  readonly narrativeContext?: string;
   readonly contextAfter?: string;
 }): Runtime30EngineRequest {
   if (typeof input.text !== "string" || input.text.length === 0) throw new TypeError("Runtime text must not be empty.");
@@ -298,8 +300,9 @@ export function createRuntime30EngineRequest(input: {
     throw new TypeError("A requested analysis layer is not supported by RUNTIME-30.");
   }
   if (input.contextBefore !== undefined && typeof input.contextBefore !== "string") throw new TypeError("contextBefore must be a string.");
+  if (input.narrativeContext !== undefined && typeof input.narrativeContext !== "string") throw new TypeError("narrativeContext must be a string.");
   if (input.contextAfter !== undefined && typeof input.contextAfter !== "string") throw new TypeError("contextAfter must be a string.");
-  if ((input.contextBefore?.length ?? 0) + (input.contextAfter?.length ?? 0) > RUNTIME30_MAX_CONTEXT_TEXT_UNITS) {
+  if ((input.contextBefore?.length ?? 0) + (input.narrativeContext?.length ?? 0) + (input.contextAfter?.length ?? 0) > RUNTIME30_MAX_CONTEXT_TEXT_UNITS) {
     throw new RangeError("Caller-supplied context exceeds the configured context limit.");
   }
   return Object.freeze({
@@ -307,6 +310,7 @@ export function createRuntime30EngineRequest(input: {
     languageTag: input.languageTag,
     requestedLayers: Object.freeze([...new Set(input.requestedLayers)]),
     ...(input.contextBefore === undefined ? {} : { contextBefore: input.contextBefore }),
+    ...(input.narrativeContext === undefined ? {} : { narrativeContext: input.narrativeContext }),
     ...(input.contextAfter === undefined ? {} : { contextAfter: input.contextAfter }),
   });
 }

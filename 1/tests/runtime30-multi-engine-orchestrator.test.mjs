@@ -515,3 +515,25 @@ test("does not invoke engine analyze getters and still accepts prototype data me
   assert.deepEqual(result.unavailableEngines,["statistical"]);
   assert.equal(result.status,"partial");
 });
+
+
+test("retains structured narrative context as a separate bounded request field", () => {
+  const contextual = createRuntime30EngineRequest({
+    text: "Mara returned.",
+    languageTag: "en",
+    requestedLayers: ["semantic-relations"],
+    contextBefore: "The prior source sentence.",
+    narrativeContext: "[PRIOR STORY GRAPH] [candidate] Mara entered.",
+  });
+  assert.equal(contextual.contextBefore, "The prior source sentence.");
+  assert.match(contextual.narrativeContext, /PRIOR STORY GRAPH/);
+  assert.throws(
+    () => createRuntime30EngineRequest({
+      text: "target",
+      languageTag: "en",
+      requestedLayers: ["semantic-relations"],
+      narrativeContext: "x".repeat(65_537),
+    }),
+    /context limit/,
+  );
+});

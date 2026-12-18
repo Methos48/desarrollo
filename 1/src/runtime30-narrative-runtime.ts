@@ -62,7 +62,7 @@ export interface Runtime30NarrativeRuntimeInput {
   /** One non-empty segment. Segment boundaries are supplied by the caller. */
   readonly text: string;
   readonly previous?: Runtime30NarrativeMemory;
-  /** Overrides the default previous-segment tail when supplied. */
+  /** Overrides the verbatim previous-source tail; derived graph context remains separate. */
   readonly contextBefore?: string;
   readonly contextAfter?: string;
   readonly requestedLayers?: readonly Runtime30Layer[];
@@ -553,23 +553,28 @@ function buildRuntime30NarrativeContextSummary(
   return lines.join("\n");
 }
 
+interface Runtime30NarrativeEngineContext {
+  readonly contextBefore?: string;
+  readonly narrativeContext?: string;
+}
+
 /**
- * Compose a bounded context window. The graph summary is placed before the
- * verbatim source tail so character-level models still end on real manuscript
- * text. Reserve room for the current segment and any caller-supplied future
- * context, preventing long inputs from silently disabling specialist context.
+ * Keep source context and graph-derived context in separate request fields.
+ * Neural and statistical engines therefore see only manuscript text, while the
+ * specialist can consume the explicit status-labelled story graph. Reserve
+ * room for both contexts and the current segment in its UTF-16 context window.
  */
 function buildRuntime30NarrativeEngineContext(
   previous: Runtime30NarrativeMemory | undefined,
   sourceContext: string | undefined,
   currentTextLength: number,
   contextAfterLength: number,
-): string | undefined {
+): Runtime30NarrativeEngineContext {
   const availableBeforeUnits = Math.max(
     0,
     RUNTIME30_MAX_CONTEXT_TEXT_UNITS - currentTextLength - contextAfterLength,
   );
-  if (availableBeforeUnits === 0) return undefined;
+  if (availableBeforeUnits === 0) return Object.freeze({});
 
   const summaryBudget = Math.min(
     MAX_NARRATIVE_CONTEXT_SUMMARY_UNITS,
@@ -578,16 +583,16 @@ function buildRuntime30NarrativeEngineContext(
   const summary = previous === undefined
     ? ""
     : buildRuntime30NarrativeContextSummary(previous, summaryBudget);
-  const sourceHeader = summary.length > 0 && sourceContext && sourceContext.length > 0
-    ? "\n\n[VERBATIM RECENT SOURCE CONTEXT]\n"
-    : "";
+  const specialistSeparatorsLength = summary.length > 0 ? 4 : 0;
   const sourceBudget = Math.max(
     0,
-    availableBeforeUnits - summary.length - sourceHeader.length,
+    availableBeforeUnits - summary.length - specialistSeparatorsLength,
   );
   const sourceTail = recentContextTail(sourceContext ?? "", sourceBudget);
-  const result = summary + sourceHeader + sourceTail;
-  return result.length > 0 ? result : undefined;
+  return Object.freeze({
+    ...(sourceTail.length === 0 ? {} : { contextBefore: sourceTail }),
+    ...(summary.length === 0 ? {} : { narrativeContext: summary }),
+  });
 }
 
 /**
@@ -608,7 +613,7 @@ export async function analyzeRuntime30NarrativeSegment(
   const previous = validatePreviousMemory(input.storyId, input.languageTag, input.previous);
   const segmentStartUtf16 = previous?.sourceText.length ?? 0;
   const inheritedContext = previous?.sourceText;
-  const contextBefore = buildRuntime30NarrativeEngineContext(
+  const engineContext = buildRuntime30NarrativeEngineContext(
     previous,
     input.contextBefore ?? inheritedContext,
     input.text.length,
@@ -618,7 +623,8 @@ export async function analyzeRuntime30NarrativeSegment(
     text: input.text,
     languageTag: input.languageTag,
     requestedLayers: input.requestedLayers ?? DEFAULT_NARRATIVE_LAYERS,
-    ...(contextBefore === undefined ? {} : { contextBefore }),
+    ...(engineContext.contextBefore === undefined ? {} : { contextBefore: engineContext.contextBefore }),
+    ...(engineContext.narrativeContext === undefined ? {} : { narrativeContext: engineContext.narrativeContext }),
     ...(input.contextAfter === undefined ? {} : { contextAfter: input.contextAfter }),
   });
 
