@@ -2115,10 +2115,10 @@ test("passes repeated-name identity candidates and mention IDs into bounded spec
   });
   const specialistCalls = fixture.calls.filter(item=>item[0]==="linguistic-specialist");
   const context = specialistCalls.at(-1)[1].narrativeContext;
-  assert.match(context,/H\\|candidate\\|repeated-name\\|anaphoric\\|"Mara"/u);
-  assert.match(context,/candidateIdentity=unique-candidate/u);
-  assert.match(context,/candidateIds=\\["mention-0-4"\\]/u);
-  assert.match(context,/mention-only/u);
+  assert.ok(context.includes('H|candidate|repeated-name|anaphoric|"Mara"'));
+  assert.ok(context.includes("candidateIdentity=unique-candidate"));
+  assert.ok(context.includes('candidateIds=["mention-0-4"]'));
+  assert.ok(context.includes('"mention-only",["mention-0-4"]'));
   assert.ok(third.memory.state.events.length >= second.memory.state.events.length);
 });
 
