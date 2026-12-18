@@ -1277,3 +1277,163 @@ test("provides bounded graph context and reserves specialist context capacity fo
   assert.ok(request.contextBefore.endsWith("End."),
     "the most recent verbatim source tail remains intact");
 });
+
+
+test("passes an accredited chronology to the specialist in verified temporal order, not event-ingestion order", async () => {
+  const source = "Mara entered. Later the door closed. Finally the room emptied.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "reviewed-test-fixture",
+      provenance: ["fixture:chronology-summary"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-accredited-chronology-context",
+    languageTag: "en",
+    text: source,
+    characters: [],
+    events: [
+      {
+        id: "room-empty",
+        predicate: "the room emptied",
+        participants: [],
+        timeIndex: 3,
+        status: "supported",
+        evidence: [span("the room emptied", "room-empty-evidence")],
+      },
+      {
+        id: "door-close",
+        predicate: "the door closed",
+        participants: [],
+        timeIndex: 2,
+        status: "supported",
+        evidence: [span("the door closed", "door-close-evidence")],
+      },
+      {
+        id: "mara-enter",
+        predicate: "Mara entered",
+        participants: [],
+        timeIndex: 1,
+        status: "supported",
+        evidence: [span("Mara entered", "mara-enter-evidence")],
+      },
+    ],
+    relations: [],
+  });
+  assert.deepEqual(state.chronologicalEventIds, ["mara-enter", "door-close", "room-empty"]);
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-accredited-chronology-context",
+    languageTag: "en",
+    text: "The lights went out.",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  const timeline = context.slice(context.indexOf("ACCREDITED CHRONOLOGY"));
+  assert.ok(timeline.indexOf("Mara entered") < timeline.indexOf("the door closed"));
+  assert.ok(timeline.indexOf("the door closed") < timeline.indexOf("the room emptied"));
+  assert.doesNotMatch(timeline, /ingestion order is not chronology/u);
+});
+
+test("preserves partial temporal constraints and explicitly withholds a complete chronology", async () => {
+  const source = "Mara entered. The door closed. The room emptied.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "reviewed-test-fixture",
+      provenance: ["fixture:partial-chronology-summary"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-partial-chronology-context",
+    languageTag: "en",
+    text: source,
+    characters: [],
+    events: [
+      {
+        id: "room-empty",
+        predicate: "the room emptied",
+        participants: [],
+        status: "supported",
+        evidence: [span("The room emptied", "room-empty-evidence")],
+      },
+      {
+        id: "door-close",
+        predicate: "the door closed",
+        participants: [],
+        status: "supported",
+        evidence: [span("The door closed", "door-close-evidence")],
+      },
+      {
+        id: "mara-enter",
+        predicate: "Mara entered",
+        participants: [],
+        status: "supported",
+        evidence: [span("Mara entered", "mara-enter-evidence")],
+      },
+    ],
+    relations: [
+      {
+        id: "enter-before-door",
+        from: "mara-enter",
+        to: "door-close",
+        kind: "before",
+        status: "supported",
+        evidence: [span("Mara entered", "enter-before-door-evidence")],
+      },
+      {
+        id: "door-after-room-candidate",
+        from: "room-empty",
+        to: "door-close",
+        kind: "after",
+        status: "candidate",
+        evidence: [span("The door closed", "door-after-room-candidate-evidence")],
+      },
+    ],
+  });
+  assert.deepEqual(state.chronologicalEventIds, []);
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-partial-chronology-context",
+    languageTag: "en",
+    text: "The windows opened.",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  assert.match(context, /no complete supported total order is available/u);
+  assert.match(context, /event ingestion order is not chronology/u);
+  assert.match(context, /Mara entered occurs before the door closed \(relation kind=before\) \(supported\)/u);
+  assert.match(context, /the room emptied occurs after the door closed \(relation kind=after\) \(candidate\)/u);
+  assert.doesNotMatch(context, /ACCREDITED CHRONOLOGY/u);
+});

@@ -508,6 +508,59 @@ function buildRuntime30NarrativeContextSummary(
     }
   }
 
+  const chronologyAccredited = state.events.length > 0 &&
+    state.chronologicalEventIds.length === state.events.length;
+  if (chronologyAccredited) {
+    const displayedTimeline = state.chronologicalEventIds.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
+    const omitted = state.chronologicalEventIds.length - displayedTimeline.length;
+    if (append("ACCREDITED CHRONOLOGY (complete supported total order; event IDs follow the graph's verified sequence):")) {
+      if (omitted > 0) {
+        append("- Displaying the last " + String(displayedTimeline.length) +
+          " events of " + String(state.chronologicalEventIds.length) +
+          " in the accredited chronology; earlier events are omitted from this context window.");
+      }
+      for (const id of displayedTimeline) {
+        const event = eventById.get(id);
+        if (!event) continue;
+        if (!append("- [supported] " + compactContextField(id, 72) +
+            ": " + compactContextField(event.predicate, 112))) break;
+      }
+    }
+  } else {
+    append("CHRONOLOGY STATUS: no complete supported total order is available. Event ingestion order is not chronology; do not infer which event occurred first from the event list above.");
+  }
+
+  const temporalConstraints = state.relations.filter(item =>
+    item.kind === "before" || item.kind === "after" || item.kind === "temporal-context"
+  ).slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
+  if (temporalConstraints.length > 0 &&
+      append(chronologyAccredited
+        ? "ADDITIONAL TEMPORAL RELATIONS (retain their own status):"
+        : "PARTIAL TEMPORAL CONSTRAINTS (these do not establish a complete story chronology):")) {
+    for (const relation of temporalConstraints) {
+      const from = eventById.get(relation.from);
+      const to = eventById.get(relation.to);
+      const left = compactContextField(from?.predicate ?? relation.from, 72);
+      const right = compactContextField(to?.predicate ?? relation.to, 72);
+      const description = relation.kind === "temporal-context"
+        ? left + " is temporally associated with " + right +
+          " (direction not established; relation kind=temporal-context)"
+        : left + (relation.kind === "before" ? " occurs before " : " occurs after ") + right +
+          " (relation kind=" + relation.kind + ")";
+      if (!append("- [" + relation.status + "] " + description)) break;
+    }
+  }
+
+  const temporalIssues = state.issues.filter(issue =>
+    issue.code === "TEMPORAL_CYCLE" || issue.code === "EXPLICIT_NARRATIVE_CONTRADICTION"
+  ).slice(-8);
+  if (temporalIssues.length > 0 && append("TEMPORAL / CONTRADICTION WARNINGS (must remain unresolved):")) {
+    for (const issue of temporalIssues) {
+      if (!append("- [" + issue.severity + "] " + issue.code + ": " +
+          compactContextField(issue.explanation, 180))) break;
+    }
+  }
+
   const recentRelations = state.relations.slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
   if (recentRelations.length > 0 && append("NARRATIVE LINKS (direction and status are preserved):")) {
     for (const relation of recentRelations) {
