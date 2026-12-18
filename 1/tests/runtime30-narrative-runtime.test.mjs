@@ -1348,8 +1348,8 @@ test("passes an accredited chronology to the specialist in verified temporal ord
   const timeline = context.slice(context.indexOf("\nTL|complete|"));
   assert.ok(timeline.indexOf("Mara entered") < timeline.indexOf("the door closed"));
   assert.ok(timeline.indexOf("the door closed") < timeline.indexOf("the room emptied"));
-  assert.match(timeline, /"Mara entered"\]\]\]/u);
-  assert.match(timeline, /"the door closed"\]\]\]/u);
+  assert.match(timeline, /"Mara entered","mara-enter-evidence"/u);
+  assert.match(timeline, /"the door closed","door-close-evidence"/u);
   assert.doesNotMatch(timeline, /ingestion order is not chronology/u);
 });
 
@@ -1434,10 +1434,10 @@ test("preserves partial temporal constraints and explicitly withholds a complete
   });
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
   assert.match(context, /TL\|unaccredited\|no-complete-supported-total-order/u);
-  assert.match(context, /\@R30NCTX1\|/u);
+  assert.match(context, /^@R30NCTX1\|lang="en"/u);
   assert.match(context, /TC\|supported\|before\|"Mara entered"\|"the door closed"\|id="enter-before-door"\|src=\[\["Mara entered","enter-before-door-evidence"\]\]/u);
   assert.match(context, /TC\|candidate\|after\|"the room emptied"\|"the door closed"\|id="door-after-room-candidate"\|src=\[\["The door closed","door-after-room-candidate-evidence"\]\]/u);
-  assert.doesNotMatch(context, /ACCREDITED CHRONOLOGY/u);
+  assert.doesNotMatch(context, /TL\|complete\|/u);
 });
 
 
@@ -1514,7 +1514,7 @@ test("includes affected event identities and evidence anchors for temporal cycle
     previous,
   });
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
-  assert.match(context, /no complete supported total order is available/u);
+  assert.match(context, /TL\|unaccredited\|no-complete-supported-total-order/u);
   assert.match(context, /W\|error\|TEMPORAL_CYCLE/u);
   assert.match(context, /subjects=\[\["Mara entered","enter"\],\["the door closed","close"\]\]/u);
   assert.match(context, /TC\|supported\|before\|"Mara entered"\|"the door closed"/u);
