@@ -1570,6 +1570,14 @@ export function answerRuntime30NarrativeQuestion(
         );
         return matchedMentions.length > 0 ? [{character, mentions:matchedMentions}] : [];
       });
+      if (matches.length === 0) {
+        // A participant-role argument without an exact source-mentioned
+        // character is unresolved. Omitting it would turn a partial list into
+        // an apparently complete answer about who participated.
+        unresolvedArgument = true;
+        identityEvidence.push(...argument.evidence);
+        continue;
+      }
       if (matches.length > 1) {
         unresolvedArgument = true;
         identityEvidence.push(...argument.evidence, ...matches.flatMap(item => item.mentions));
