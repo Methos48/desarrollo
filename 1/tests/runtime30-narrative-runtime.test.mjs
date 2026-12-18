@@ -1433,7 +1433,7 @@ test("preserves partial temporal constraints and explicitly withholds a complete
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
   assert.match(context, /no complete supported total order is available/u);
   assert.match(context, /event ingestion order is not chronology/u);
-  assert.match(context, /Mara entered occurs before the door closed \(relation kind=before\) \(supported\)/u);
-  assert.match(context, /the room emptied occurs after the door closed \(relation kind=after\) \(candidate\)/u);
+  assert.match(context, /\[supported\] Mara entered occurs before the door closed \(relation kind=before\)/u);
+  assert.match(context, /\[candidate\] the room emptied occurs after the door closed \(relation kind=after\)/u);
   assert.doesNotMatch(context, /ACCREDITED CHRONOLOGY/u);
 });
