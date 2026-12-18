@@ -1301,3 +1301,26 @@ test("keeps why ambiguous when a candidate enabling condition points into the ex
   assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-hide-enables-open-evidence"));
   assert.match(answer.explanation,/enabling alternative/i);
 });
+
+
+test("normalizes character-state attribute keys before detecting same-event conflicts",()=>{
+  const input=story();
+  input.states=[
+    {
+      characterId:"mira",attribute:"Goal",value:"hide the key",atEventId:"hide",
+      status:"supported",evidence:[ev("Mira hid the key","goal-uppercase-evidence")]
+    },
+    {
+      characterId:"mira",attribute:"goal",value:"reveal the key",atEventId:"hide",
+      status:"supported",evidence:[ev("Mira hid the key","goal-lowercase-evidence")]
+    }
+  ];
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"character-state",eventId:"open",characterId:"mira"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  const evidenceIds=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(evidenceIds.has("goal-uppercase-evidence"));
+  assert.ok(evidenceIds.has("goal-lowercase-evidence"));
+  assert.match(answer.explanation,/same latest narrative point/i);
+});

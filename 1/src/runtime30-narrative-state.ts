@@ -1780,7 +1780,12 @@ export function answerRuntime30NarrativeQuestion(
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations,supportedEventIds);
     const resolved: string[] = [];
     const stateEvidence: NarrativeEvidenceSpan[] = [...event.evidence];
+    const normalizeStateAttribute = (value: string): string =>
+      value.normalize("NFKC").toLocaleLowerCase(state.languageTag);
     for (const characterId of targetCharacterIds) {
+      // Attribute labels are semantic keys, not display strings. Normalize
+      // them exactly as character-trajectory does so case/compatibility
+      // variants cannot evade same-attribute conflict detection.
       const latestByAttribute = new Map<string, NarrativeCharacterState>();
       for (const assertion of state.states.filter(item =>
         item.characterId === characterId && item.status === "supported" &&
@@ -1800,9 +1805,10 @@ export function answerRuntime30NarrativeQuestion(
         if (assertionBeforeTarget) {
           stateEvidence.push(...assertionBeforeTarget.flatMap(relation=>relation.evidence));
         }
-        const current = latestByAttribute.get(assertion.attribute);
+        const attributeKey = normalizeStateAttribute(assertion.attribute);
+        const current = latestByAttribute.get(attributeKey);
         if (!current) {
-          latestByAttribute.set(assertion.attribute, assertion);
+          latestByAttribute.set(attributeKey, assertion);
           continue;
         }
         const currentVsAssertion = compareNarrativeEventOrder(
@@ -1819,7 +1825,7 @@ export function answerRuntime30NarrativeQuestion(
             : null;
         if (orderPath) stateEvidence.push(...orderPath.flatMap(relation=>relation.evidence));
         if (currentVsAssertion < 0) {
-          latestByAttribute.set(assertion.attribute, assertion);
+          latestByAttribute.set(attributeKey, assertion);
         } else if (currentVsAssertion === 0 && current.value !== assertion.value) {
           return Object.freeze({
             status: "ambiguous", answer: null,
@@ -1828,8 +1834,8 @@ export function answerRuntime30NarrativeQuestion(
           });
         }
       }
-      for (const [attribute, selected] of latestByAttribute) {
-        resolved.push(characterId + ": " + attribute + "=" + selected.value);
+      for (const selected of latestByAttribute.values()) {
+        resolved.push(characterId + ": " + selected.attribute + "=" + selected.value);
         stateEvidence.push(...selected.evidence);
       }
     }
