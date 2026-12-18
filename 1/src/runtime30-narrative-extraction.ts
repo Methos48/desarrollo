@@ -239,7 +239,7 @@ function evidenceFrom(
         const valueText = stringField(valueRecord?.text);
         const attribute = stringField(rawState?.attribute);
         const attributeValid = attribute !== undefined &&
-          /^[\\p{L}][\\p{L}\\p{N} _.-]{0,63}$/u.test(attribute.trim());
+          /^[\p{L}][\p{L}\p{N} _.-]{0,63}$/u.test(attribute.trim());
         const subjectIsParticipant = subjectSpan !== undefined && subjectText !== undefined &&
           subjectSpan.quote === subjectText &&
           args.some(argument =>
