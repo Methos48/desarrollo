@@ -943,7 +943,10 @@ test("uses structured narrative context without shifting target evidence offsets
           nodeId: "m-context", startUtf16: targetStart, endUtf16: targetStart + 4,
           analysis: { status: "complete", lemma: "word" },
         }],
-        syntaxProfiles: [], grammaticalRelationProfiles: [], semanticContextProfiles: [],
+        syntaxProfiles: [], grammaticalRelationProfiles: [{
+          nodeId: "gr-context", kind: "text-paragraph", sentenceIndex: 0,
+          startUtf16: targetStart, endUtf16: targetStart + 4, analysis: semanticAnalysis,
+        }], semanticContextProfiles: [],
         semanticRelationProfiles: [{
           nodeId: "sr-context", kind: "text-paragraph", sentenceIndex: 0,
           startUtf16: targetStart, endUtf16: targetStart + 4, analysis: semanticAnalysis,
@@ -958,7 +961,7 @@ test("uses structured narrative context without shifting target evidence offsets
     narrativeContext,
     contextAfter: "after",
     languageTag: "en",
-    requestedLayers: ["morphology", "semantic-relations"],
+    requestedLayers: ["morphology", "grammatical-relations", "semantic-relations"],
   });
   assert.equal(observedText, "prior!\n\n" + narrativeContext + "\n\nwordafter");
   const morphology = result.evidence.find(item => item.layer === "morphology");
@@ -966,4 +969,7 @@ test("uses structured narrative context without shifting target evidence offsets
   assert.deepEqual(morphology.span, { start: 0, end: 4 });
   assert.deepEqual(semantic.span, { start: 0, end: 4 });
   assert.deepEqual(semantic.payload.source, { startUtf16: 0, endUtf16: 4, textLengthUtf16: 4 });
+  const grammatical = result.evidence.find(item => item.layer === "grammatical-relations");
+  assert.ok(grammatical);
+  assert.deepEqual(grammatical.payload.source, { startUtf16: 0, endUtf16: 4, textLengthUtf16: 4 });
 });
