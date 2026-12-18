@@ -28,6 +28,7 @@ import {
   answerRuntime30NarrativeQuestion,
   buildRuntime30NarrativeState,
   extendRuntime30NarrativeState,
+  resolveRuntime30NarrativeCharacterIdentityStatus,
   RUNTIME30_NARRATIVE_SCHEMA,
   type NarrativeEvidenceSpan,
   type NarrativeQuestion,
@@ -425,6 +426,170 @@ export function answerRuntime30NarrativeMemoryQuestion(
   return base;
 }
 
+const MAX_NARRATIVE_CONTEXT_SUMMARY_UNITS = 8_192;
+const MAX_NARRATIVE_CONTEXT_EVENTS = 48;
+const MAX_NARRATIVE_CONTEXT_CHARACTERS = 32;
+const MAX_NARRATIVE_CONTEXT_RELATIONS = 32;
+const MAX_NARRATIVE_CONTEXT_STATES = 32;
+const MAX_NARRATIVE_CONTEXT_REFERENCES = 24;
+
+function compactContextField(value: string, maxUnits = 120): string {
+  const compact = value.replace(/[\\r\\n\\t]+/gu, " ").replace(/\\s+/gu, " ").trim();
+  if (compact.length <= maxUnits) return compact;
+  let end = maxUnits;
+  if (end > 0 && end < compact.length) {
+    const last = compact.charCodeAt(end - 1);
+    const next = compact.charCodeAt(end);
+    if (last >= 0xD800 && last <= 0xDBFF && next >= 0xDC00 && next <= 0xDFFF) end--;
+  }
+  return compact.slice(0, end) + "…";
+}
+
+/** Slice a recent UTF-16 tail without beginning on a low surrogate. */
+function recentContextTail(value: string, maxUnits: number): string {
+  if (maxUnits <= 0 || value.length === 0) return "";
+  let start = Math.max(0, value.length - maxUnits);
+  if (start > 0 && start < value.length) {
+    const current = value.charCodeAt(start);
+    const previous = value.charCodeAt(start - 1);
+    if (current >= 0xDC00 && current <= 0xDFFF &&
+        previous >= 0xD800 && previous <= 0xDBFF) start++;
+  }
+  return value.slice(start);
+}
+
+/**
+ * Compile only existing graph assertions into a compact engine context.
+ * The labels preserve candidate/disputed/unknown status; this index is context,
+ * never source evidence and never a replacement for the original manuscript.
+ */
+function buildRuntime30NarrativeContextSummary(
+  memory: Runtime30NarrativeMemory,
+  maxUnits: number,
+): string {
+  if (maxUnits < 160) return "";
+  const lines: string[] = [
+    "[RUNTIME-30 PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE]",
+    "Retain each assertion's status. Candidate, disputed and unknown items are hypotheses, not facts.",
+  ];
+  let used = lines.reduce((total, line) => total + line.length + 1, 0);
+  const append = (line: string): boolean => {
+    const added = line.length + 1;
+    if (used + added > maxUnits) return false;
+    lines.push(line);
+    used += added;
+    return true;
+  };
+  const state = memory.state;
+  const eventById = new Map(state.events.map(event => [event.id, event] as const));
+  const characterById = new Map(state.characters.map(character => [character.id, character] as const));
+
+  const recentCharacters = state.characters.slice(-MAX_NARRATIVE_CONTEXT_CHARACTERS);
+  if (recentCharacters.length > 0 && append("CHARACTER MENTIONS (identity status is explicit):")) {
+    for (const character of recentCharacters) {
+      const identity = resolveRuntime30NarrativeCharacterIdentityStatus(character);
+      const aliases = character.aliases.slice(0, 3).map(alias => compactContextField(alias, 48)).join(" / ");
+      if (!append("- [" + identity + "] " + compactContextField(character.id, 72) +
+          (aliases ? " names=" + aliases : "") +
+          "; mentions=" + String(character.mentions.length))) break;
+    }
+  }
+
+  const recentEvents = state.events.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
+  if (recentEvents.length > 0 && append("EVENT ASSERTIONS (listed in source/ingestion order, not presumed chronology):")) {
+    for (const event of recentEvents) {
+      const roles = (event.arguments ?? []).slice(0, 4).map(argument =>
+        compactContextField(argument.role, 24) + "=" + compactContextField(argument.text, 64)
+      ).join(", ");
+      const line = "- [" + event.status + "] " + compactContextField(event.id, 72) +
+        ": " + compactContextField(event.predicate, 112) +
+        (roles ? "; roles: " + roles : "");
+      if (!append(line)) break;
+    }
+  }
+
+  const recentRelations = state.relations.slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
+  if (recentRelations.length > 0 && append("NARRATIVE LINKS (direction and status are preserved):")) {
+    for (const relation of recentRelations) {
+      const from = eventById.get(relation.from);
+      const to = eventById.get(relation.to);
+      const line = "- [" + relation.status + "] " +
+        compactContextField(from?.predicate ?? relation.from, 72) + " --" +
+        relation.kind + "--> " + compactContextField(to?.predicate ?? relation.to, 72);
+      if (!append(line)) break;
+    }
+  }
+
+  const recentStates = state.states.slice(-MAX_NARRATIVE_CONTEXT_STATES);
+  if (recentStates.length > 0 && append("CHARACTER-STATE ASSERTIONS (not inferred from actions):")) {
+    for (const assertion of recentStates) {
+      const character = characterById.get(assertion.characterId);
+      const identity = character
+        ? resolveRuntime30NarrativeCharacterIdentityStatus(character)
+        : "unlinked";
+      const line = "- [" + assertion.status + "; identity=" + identity + "] " +
+        compactContextField(assertion.characterId, 64) + " " +
+        compactContextField(assertion.attribute, 32) + "=" +
+        compactContextField(assertion.value, 96) + " @ " +
+        compactContextField(eventById.get(assertion.atEventId)?.predicate ?? assertion.atEventId, 72);
+      if (!append(line)) break;
+    }
+  }
+
+  const recentReferences = memory.references.candidates.slice(-MAX_NARRATIVE_CONTEXT_REFERENCES);
+  if (recentReferences.length > 0 && append("REFERENCE HYPOTHESES (never automatic identity merges):")) {
+    for (const candidate of recentReferences) {
+      const antecedents = candidate.antecedents.slice(0, 3)
+        .map(item => compactContextField(item.mention.text, 48)).join(" | ");
+      const line = "- [" + candidate.status + "; " + candidate.kind + "; " +
+        candidate.direction + "] " + compactContextField(candidate.expression.text, 56) +
+        " -> " + (antecedents || "no compatible antecedent") +
+        "; identity=" + candidate.candidateCharacterEvidenceStatus;
+      if (!append(line)) break;
+    }
+  }
+
+  if (lines.length === 2) return "";
+  return lines.join("\\n");
+}
+
+/**
+ * Compose a bounded context window. The graph summary is placed before the
+ * verbatim source tail so character-level models still end on real manuscript
+ * text. Reserve room for the current segment and any caller-supplied future
+ * context, preventing long inputs from silently disabling specialist context.
+ */
+function buildRuntime30NarrativeEngineContext(
+  previous: Runtime30NarrativeMemory | undefined,
+  sourceContext: string | undefined,
+  currentTextLength: number,
+  contextAfterLength: number,
+): string | undefined {
+  const availableBeforeUnits = Math.max(
+    0,
+    RUNTIME30_MAX_CONTEXT_TEXT_UNITS - currentTextLength - contextAfterLength,
+  );
+  if (availableBeforeUnits === 0) return undefined;
+
+  const summaryBudget = Math.min(
+    MAX_NARRATIVE_CONTEXT_SUMMARY_UNITS,
+    Math.floor(availableBeforeUnits / 4),
+  );
+  const summary = previous === undefined
+    ? ""
+    : buildRuntime30NarrativeContextSummary(previous, summaryBudget);
+  const sourceHeader = summary.length > 0 && sourceContext && sourceContext.length > 0
+    ? "\\n\\n[VERBATIM RECENT SOURCE CONTEXT]\\n"
+    : "";
+  const sourceBudget = Math.max(
+    0,
+    availableBeforeUnits - summary.length - sourceHeader.length,
+  );
+  const sourceTail = recentContextTail(sourceContext ?? "", sourceBudget);
+  const result = summary + sourceHeader + sourceTail;
+  return result.length > 0 ? result : undefined;
+}
+
 /**
  * Runs the configured engines concurrently for one story segment, extracts
  * only source-quoted semantic-frame candidates, and appends them to a validated
@@ -442,8 +607,13 @@ export async function analyzeRuntime30NarrativeSegment(
   }
   const previous = validatePreviousMemory(input.storyId, input.languageTag, input.previous);
   const segmentStartUtf16 = previous?.sourceText.length ?? 0;
-  const inheritedContext = previous?.sourceText.slice(-RUNTIME30_MAX_CONTEXT_TEXT_UNITS);
-  const contextBefore = input.contextBefore ?? inheritedContext;
+  const inheritedContext = previous?.sourceText;
+  const contextBefore = buildRuntime30NarrativeEngineContext(
+    previous,
+    input.contextBefore ?? inheritedContext,
+    input.text.length,
+    input.contextAfter?.length ?? 0,
+  );
   const request = createRuntime30EngineRequest({
     text: input.text,
     languageTag: input.languageTag,

@@ -307,7 +307,12 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.equal(second.memory.state.events[1].evidence[0].startUtf16,
     firstText.length + secondText.indexOf("escaped"));
   assert.equal(second.memory.state.events[1].arguments[0].evidence[0].startUtf16, firstText.length);
-  assert.equal(fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore, firstText);
+  const priorContext = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore;
+  assert.match(priorContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE/);
+  assert.match(priorContext, /\\[candidate\\]/);
+  assert.match(priorContext, /Mara/);
+  assert.ok(priorContext.endsWith(firstText),
+    "verbatim recent manuscript context must remain at the end of the engine context");
   assert.equal(second.narrativeStatus, "candidate-only");
   assert.equal(second.memory.state.characters.length, 1,
     "the first segment's proper-name mention is retained as a mention node");
@@ -1233,4 +1238,42 @@ test("links repeated proper-name mentions across segments without merging charac
     item.startUtf16 === firstText.indexOf("Mara")));
   assert.ok(who.evidence.some(item => item.quote === "Mara" &&
     item.startUtf16 === firstText.length + secondText.indexOf("Mara")));
+});
+
+
+test("provides bounded graph context and reserves specialist context capacity for long incoming segments", async () => {
+  const firstText = "Mara opened the gate." + " ".repeat(70_000) + "End.";
+  const secondText = "The next chapter begins " + "x".repeat(4_096);
+  const fixture = makeBundle(request => request.text === firstText
+    ? {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [evidenceFor(firstText, "long-story-first-event", "opened", "Mara")],
+      }
+    : {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [],
+      });
+
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "long-story-context-window",
+    languageTag: "en",
+    text: firstText,
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "long-story-context-window",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  const context = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1].contextBefore;
+  assert.ok(context.length + secondText.length <= 65_536,
+    "prior context plus the target segment must fit the specialist context window");
+  assert.match(context, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY/);
+  assert.match(context, /\\[candidate\\].*opened the gate/);
+  assert.ok(context.endsWith("End."),
+    "the source tail must be preserved after the graph summary");
 });
