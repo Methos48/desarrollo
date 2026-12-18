@@ -30,7 +30,7 @@ export interface Runtime30NarrativeRoleArgument {
   readonly supportedBySyntax: boolean;
 }
 export interface Runtime30NarrativeStateCandidate {
-  /** Exact PROPN participant argument span in the same semantic frame. */
+  /** Exact proper-name or pronoun participant span in the same semantic frame. */
   readonly participantStartUtf16: number;
   readonly participantEndUtf16: number;
   readonly participantQuote: string;
@@ -855,10 +855,11 @@ export function buildRuntime30NarrativeCandidateState(
   // pronoun mention when an explicit narrative-state assertion is attached to
   // that exact participant span: its state can then persist as an unresolved
   // mention hypothesis without being assigned to a prior character identity.
-  const stateMentionKeys = new Set(extraction.candidates.flatMap(candidate =>
-    (candidate.narrativeStates ?? []).map(assertion =>
-      assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16
-    )
+  const stateMentionKeys = new Set(extraction.candidates.flatMap(
+    (candidate: Runtime30NarrativeEventCandidate) =>
+      (candidate.narrativeStates ?? []).map((assertion: Runtime30NarrativeStateCandidate) =>
+        assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16
+      )
   ));
   const mentionNodes = new Map<string, NarrativeCharacter>();
   for (const event of events) {
