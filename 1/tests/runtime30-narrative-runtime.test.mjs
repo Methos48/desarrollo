@@ -1327,7 +1327,9 @@ test("provides bounded graph context and reserves specialist context capacity fo
   assert.ok(request.contextBefore.length + request.narrativeContext.length + 4 + secondText.length <= 65_536,
     "source context, structured graph context and target segment must fit the specialist context window");
   assert.match(request.narrativeContext, /^@R30NCTX1\|/u);
-  assert.match(request.narrativeContext, /\nE\|candidate\|.*opened the gate/u);
+  // The specialist supplied the grounded predicate "opened"; do not
+  // synthesize the unannotated object phrase "the gate" into the graph.
+  assert.match(request.narrativeContext, /\nE\|candidate\|.*"opened"/u);
   assert.ok(request.contextBefore.endsWith("End."),
     "the most recent verbatim source tail remains intact");
 });

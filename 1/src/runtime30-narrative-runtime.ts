@@ -202,6 +202,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
     // Build the supported temporal index once per query, not once per pending
     // assertion. Two traversals from the target answer every future/past test.
     let pendingStates: typeof pendingCandidates = [];
+    let supportedBaselineEvidence: readonly NarrativeEvidenceSpan[] = [];
     if (pendingCandidates.length > 0) {
       const supportedEventIds = new Set(state.events
         .filter(item => item.status === "supported").map(item => item.id));
@@ -265,6 +266,15 @@ export function answerRuntime30NarrativeMemoryQuestion(
       pendingStates = pendingCandidates.filter(assertion =>
         !isProvablyAfter(assertion.atEventId)
       );
+      // An ambiguous answer must retain the supported state it is refusing
+      // to call complete. Keep only source-supported assertions that are not
+      // demonstrably later than the requested event.
+      supportedBaselineEvidence = state.states
+        .filter(assertion => characterIds.includes(assertion.characterId) &&
+          assertion.status === "supported" &&
+          eventById.get(assertion.atEventId)?.status === "supported" &&
+          !isProvablyAfter(assertion.atEventId))
+        .flatMap(assertion => assertion.evidence);
     }
     if (pendingStates.length > 0) {
       const pendingEventEvidence = pendingStates.flatMap(assertion =>
@@ -276,6 +286,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
         evidence: uniqueNarrativeEvidence([
           event.evidence,
           base.evidence,
+          supportedBaselineEvidence,
           ...pendingStates.map(assertion => assertion.evidence),
           pendingEventEvidence,
         ]),
@@ -501,7 +512,14 @@ function buildRuntime30NarrativeContextSummary(
     "status=preserve",
   ]);
 
-  const recentEvents = state.events.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
+  // Scale event/timeline rows to the actual summary budget. Repeating dozens
+  // of event rows before relation rows can evict a distant cause or motive
+  // that explains the latest event in a long manuscript.
+  const contextEventLimit = Math.min(
+    MAX_NARRATIVE_CONTEXT_EVENTS,
+    Math.max(1, Math.floor(maxUnits / 1_024)),
+  );
+  const recentEvents = state.events.slice(-contextEventLimit);
   const recentStates = state.states.slice(-MAX_NARRATIVE_CONTEXT_STATES);
   const recentReferences = memory.references.candidates.slice(-MAX_NARRATIVE_CONTEXT_REFERENCES);
   const priorityCharacterIds: string[] = [];
@@ -570,7 +588,7 @@ function buildRuntime30NarrativeContextSummary(
   const chronologyAccredited = state.events.length > 0 &&
     state.chronologicalEventIds.length === state.events.length;
   if (chronologyAccredited) {
-    const displayedTimeline = state.chronologicalEventIds.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
+    const displayedTimeline = state.chronologicalEventIds.slice(-contextEventLimit);
     const omitted = state.chronologicalEventIds.length - displayedTimeline.length;
     append(["TL", "complete", "omitted=" + String(omitted)]);
     for (const id of displayedTimeline) {
