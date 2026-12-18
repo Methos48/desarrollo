@@ -38,7 +38,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
       registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 348 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
       AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-18-348" ||
-      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "2a69f30d40bd35ed02b48d836e9931f543a46193" ||
+      AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "b9b5b44dc86207fbfa4a055e100eb1960fda4068" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
       AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 348 ||
