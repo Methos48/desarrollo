@@ -1329,7 +1329,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     let parsed;
     try{parsed=new URL(value);}catch{throw error;}
     const expectedPathSegment="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
-    if(parsed.protocol==="https:" && /^ia\\d+\\.us\\.archive\\.org$/u.test(parsed.hostname) &&
+    if(parsed.protocol==="https:" && /^ia\d+\.us\.archive\.org$/u.test(parsed.hostname) &&
        !parsed.username && !parsed.password && parsed.port==="" &&
        parsed.pathname.endsWith(expectedPathSegment) && parsed.search==="" && parsed.hash==="") return;
    }
