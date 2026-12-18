@@ -112,6 +112,22 @@ function crossesSentenceBoundary(text: string, start: number, end: number): bool
   return /[.!?。！？\n\r]/u.test(text.slice(start, end));
 }
 
+/**
+ * Temporal prepositions such as "before/after" can take a noun phrase.
+ * If a comma/semicolon closes that phrase before the next predicate, that
+ * predicate may belong to a separate coordinated clause, not the temporal
+ * complement. Without syntax-level attachment evidence, abstain.
+ */
+function crossesTemporalNominalComplementBoundary(
+  text: string,
+  cueEnd: number,
+  rightPredicateStart: number,
+  kind: CueKind
+): boolean {
+  return kind === "before" && rightPredicateStart > cueEnd &&
+    /[,;—–]/u.test(text.slice(cueEnd, rightPredicateStart));
+}
+
 function nearestLeft(items: readonly PredicatePosition[], cueStart: number): readonly PredicatePosition[] {
   let low=0,high=items.length;
   while(low<high){
@@ -178,6 +194,7 @@ export function inferRuntime30NarrativeDiscourseCueRelations(
       // the start of a new sentence cannot attach to an event from the prior one.
       if(crossesSentenceBoundary(text,leftPosition.end,cueStart)||
          crossesSentenceBoundary(text,cueEnd,rightPosition.start))continue;
+      if(crossesTemporalNominalComplementBoundary(text,cueEnd,rightPosition.start,kind))continue;
       const leftEvent=leftPosition.event,rightEvent=rightPosition.event;
       if(leftEvent.id===rightEvent.id)continue;
       const from=direction==="left-to-right"?leftEvent.id:rightEvent.id;
