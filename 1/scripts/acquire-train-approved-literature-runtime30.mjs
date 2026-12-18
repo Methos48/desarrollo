@@ -1594,11 +1594,19 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
   let decoded;
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
-  const legalText=htmlText(decoded).replace(/&sect;/giu,"§");
+  const legalText=htmlText(decoded)
+   .replace(/&sect;/giu,"§")
+   .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/giu,(match,hex,decimal)=>{
+    const code=Number.parseInt(hex??decimal,hex?16:10);
+    return Number.isSafeInteger(code)&&code>=0&&code<=0x10ffff&&
+      !(code>=0xd800&&code<=0xdfff)?String.fromCodePoint(code):match;
+   })
+   .normalize("NFKC");
   if(germanLaw){
-   if(!/§\s*64/iu.test(legalText)||
-      !/siebzig\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText)){
-    fail(label+" does not contain the exact expected German §64 legal wording.","SOURCE_ENCODING_INVALID");
+   const hasSection64=/§\s*64\b/iu.test(legalText);
+   const hasLifeTerm=/(?:siebzig|70)\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText);
+   if(!hasSection64||!hasLifeTerm){
+    fail(label+" does not contain §64 and its seventy-years-after-death rule.","SOURCE_ENCODING_INVALID");
    }
   }else if(!/Art\.\s*41/iu.test(legalText)||
            !/setenta\s+anos/iu.test(legalText)||

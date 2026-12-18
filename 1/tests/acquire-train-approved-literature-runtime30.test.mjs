@@ -3053,6 +3053,26 @@ test("German §64 proof accepts only the two exact official URLs and preserves s
  ),{code:"SOURCE_ENCODING_INVALID"});
 });
 
+test("German §64 proof accepts numeric HTML section entities and semantically identical 70-year wording only on exact official URLs",()=>{
+ const url="https://www.gesetze-im-internet.de/urhg/__64.html";
+ for(const page of [
+  "<!doctype html><html><head><title>Über das Urheberrecht</title></head><body><h1>&#167;&#160;64 Allgemeines</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>",
+  "<!doctype html><html><head><title>Über das Urheberrecht</title></head><body><h1>&#xA7;&nbsp;64 Allgemeines</h1><p>Das Urheberrecht erlischt 70 Jahre nach dem Tode des Urhebers.</p></body></html>"
+ ]) {
+  const bytes=Uint8Array.from([...page].map(character=>{
+   const code=character.codePointAt(0);
+   if(code>255)throw new Error("Fixture must contain only Windows-1252 code points.");
+   return code;
+  }));
+  assert.throws(()=>new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  const decoded=decodeRuntime30ApprovedSourceText(url,bytes,"German statute with numeric HTML references");
+  assert.match(decoded,/Über/u);
+ }
+ const wrongText="<!doctype html><html><body><h1>&#167; 65</h1><p>Das Urheberrecht erlischt siebzig Jahre nach dem Tode des Urhebers.</p></body></html>";
+ const wrongBytes=Uint8Array.from([...wrongText].map(character=>character.codePointAt(0)));
+ assert.throws(()=>decodeRuntime30ApprovedSourceText(url,wrongBytes,"Wrong German statute section"),{code:"SOURCE_ENCODING_INVALID"});
+});
+
 test("Brazilian Article 41 supports Windows-1252 only for the exact official statute URL and exact posthumous-work wording",()=>{
  const url="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
  const page="<!doctype html><html><body><p>Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1 de janeiro do ano subsequente ao de seu falecimento.</p><p>Parágrafo único. Aplica-se às obras póstumas o prazo de proteção a que alude o caput deste artigo.</p></body></html>";
