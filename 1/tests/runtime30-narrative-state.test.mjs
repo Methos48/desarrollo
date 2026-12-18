@@ -353,6 +353,30 @@ test("does not return a partial participant list when a participant argument has
   assert.ok(answer.evidence.some(item=>item.evidenceId==="unlinked-recipient-argument"));
 });
 
+for (const role of ["co-agent","co-patient"]) {
+  test("does not omit an unresolved " + role + " argument from who-participated",()=>{
+    const input=story();
+    const extendedText=text+" They celebrated."; 
+    const startUtf16=extendedText.indexOf("They");
+    input.text=extendedText;
+    input.events[2]={
+      ...input.events[2],
+      arguments:[{
+        role,text:"They",
+        evidence:[{
+          startUtf16,endUtf16:startUtf16+"They".length,quote:"They",
+          evidenceId:"unlinked-"+role,
+          engine:"test-extractor",provenance:["fixture:unlinked-participant"]
+        }]
+      }]
+    };
+    const state=buildRuntime30NarrativeState(input);
+    const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+    assert.equal(answer.status,"ambiguous");
+    assert.equal(answer.answer,null);
+    assert.ok(answer.evidence.some(item=>item.evidenceId==="unlinked-"+role));
+  });
+}
 test("does not accept an event participant when the exact source mention maps to multiple character identities",()=>{
   const input=story();
   input.characters.push({
