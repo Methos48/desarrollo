@@ -1522,3 +1522,81 @@ test("includes affected event identities and evidence anchors for temporal cycle
   assert.match(context, /enter-before-close-evidence/u);
   assert.match(context, /close-before-enter-evidence/u);
 });
+
+
+test("keeps non-English source predicates and evidence in locale-neutral graph context", async () => {
+  const source = "玛拉进入房间。随后门关上。";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "reviewed-test-fixture",
+      provenance: ["fixture:zh-narrative-context"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-zh-context",
+    languageTag: "zh",
+    text: source,
+    characters: [{
+      id: "mala",
+      aliases: ["玛拉"],
+      identityStatus: "confirmed",
+      mentions: [span("玛拉", "zh-mara-mention")],
+    }],
+    events: [
+      {
+        id: "door-close",
+        predicate: "门关上",
+        participants: [],
+        timeIndex: 2,
+        status: "supported",
+        evidence: [span("门关上", "zh-door-close-evidence")],
+      },
+      {
+        id: "mara-enter",
+        predicate: "玛拉进入房间",
+        participants: ["mala"],
+        timeIndex: 1,
+        status: "supported",
+        evidence: [span("玛拉进入房间", "zh-mara-enter-evidence")],
+      },
+    ],
+    relations: [{
+      id: "mara-before-door",
+      from: "mara-enter",
+      to: "door-close",
+      kind: "before",
+      status: "supported",
+      evidence: [span("随后", "zh-temporal-link-evidence")],
+    }],
+  });
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-zh-context",
+    languageTag: "zh",
+    text: "灯熄灭了。",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  assert.match(context, /^@R30NCTX1\|lang="zh"/u);
+  assert.match(context, /"玛拉进入房间"/u);
+  assert.match(context, /"门关上"/u);
+  assert.match(context, /zh-mara-enter-evidence/u);
+  assert.match(context, /TL\|complete\|/u);
+  assert.doesNotMatch(context, /CHARACTER MENTIONS|EVENT ASSERTIONS|supported event sequence|event ingestion order is not chronology/u);
+});
