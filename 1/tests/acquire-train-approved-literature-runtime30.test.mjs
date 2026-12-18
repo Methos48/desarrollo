@@ -70,6 +70,16 @@ function createRabiChayaRowsFixture(){
  return rows;
 }
 
+test("Hindi acquisition provenance does not read an undeclared secondary-author page",async()=>{
+ const source=await readFile(new URL("../scripts/acquire-train-approved-literature-runtime30.mjs",import.meta.url),"utf8");
+ const start=source.indexOf("async function acquireHindi(");
+ const end=source.indexOf("async function acquireUrdu(",start);
+ assert.ok(start>=0&&end>start,"Hindi acquisition function boundaries must remain explicit");
+ const hindiFunction=source.slice(start,end);
+ assert.doesNotMatch(hindiFunction,/\\bsecondaryAuthorPage\\b/u,
+  "Hindi scan allowlist has no secondary-author proof URL; provenance must not reference an unfetched page");
+});
+
 test("Hindi scan rights require the exact Commons public-domain mark, author identity, Section 22 term and PDF pins",()=>{
  const source=registry.sources.find(item=>item.sourceId==="commons-hi-hindi-sahitya-ka-itihas-1929");
  assert.ok(source);

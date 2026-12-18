@@ -3075,7 +3075,6 @@ async function acquireHindi(source,deps){
     license:resolveRuntime30AcquiredWorkLicense(source),
     sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
-    ...(secondaryAuthorPage?{secondaryAuthorProofUrl:source.secondaryAuthorProofUrl,secondaryAuthorProofSha256:hash(secondaryAuthorPage.bytes)}:{}),
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
     ...(brazilianLawPage?{
      brazilianLawProofUrl:brazilianLawPage.sourceUrl,
