@@ -265,6 +265,110 @@ test("rebases extracted temporal-clause relation evidence when a later segment i
   assert.ok(relation.evidence.some(item=>item.startUtf16===offset+12));
 });
 
+test("preserves a directed causal hypothesis through long-story segment extension and keeps why-answers provisional", async () => {
+  const firstText = "A bell rang.";
+  const source = "The match stopped because rain fell.";
+  const effectClause = "The match stopped";
+  const causeClause = "rain fell";
+  const span = quote => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {text:quote,startUtf16,endUtf16:startUtf16+quote.length};
+  };
+  const causalEvidence = {
+    evidenceId:"reviewed-directed-causal-segment",
+    engine:"linguistic-specialist",
+    engineVersion:version,
+    languageTag:"en",
+    layer:"grammatical-relations",
+    status:"candidate",
+    span:{start:0,end:source.length},
+    payload:{
+      status:"partial",
+      source:{startUtf16:0,endUtf16:source.length,textLengthUtf16:source.length},
+      candidates:[{clauseEvidence:{
+        relation:"causal",
+        construction:"subordinate-causal",
+        // Deliberately reverse source order: direction indexes refer to the
+        // original annotation order, not the extractor's sorted span order.
+        clauses:[{...span(causeClause),role:"cause"},{...span(effectClause),role:"effect"}],
+        connector:{
+          text:"because",role:"subordinating-conjunction",
+          startUtf16:source.indexOf("because"),
+          endUtf16:source.indexOf("because")+"because".length
+        },
+        connectorAlignmentStatus:"within-clause",
+        causalDirection:{causeClauseIndex:0,effectClauseIndex:1},
+        provenance:{
+          sourceReference:"project-authored:causal-direction-en",
+          reviewEvidenceReference:"review:causal-direction-en",
+          reviewerReferences:["reviewer-a","reviewer-b"],
+          reviewedAt:"2026-12-18T00:00:00.000Z",
+          resourceSha256:"e".repeat(64)
+        }
+      }}]
+    },
+    scoreMeaning:"reviewed cause/effect clause direction",
+    sourceKind:"project-owned",
+    provenance:["fixture:directed-causal-long-story"]
+  };
+  const fixture=makeBundle(request=>({
+    engine:"linguistic-specialist",
+    engineVersion:version,
+    diagnostics:[],
+    evidence:request.text===firstText
+      ? [evidenceFor(firstText,"first-bell-event","rang","bell")]
+      : [
+          evidenceFor(source,"event-match-stopped","stopped","match"),
+          evidenceFor(source,"event-rain-fell","fell","rain"),
+          causalEvidence
+        ]
+  }));
+
+  const first=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-directed-causal-continuation",
+    languageTag:"en",
+    text:firstText
+  });
+  const second=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-directed-causal-continuation",
+    languageTag:"en",
+    text:source,
+    previous:first.memory
+  });
+  const fullText=firstText+source;
+  const offset=firstText.length;
+  const state=second.memory.state;
+  const causeEvent=state.events.find(item=>item.predicate==="fell");
+  const effectEvent=state.events.find(item=>item.predicate==="stopped");
+  assert.ok(causeEvent);
+  assert.ok(effectEvent);
+  assert.equal(state.events.length,3);
+  assert.equal(state.relations.length,1);
+  const relation=state.relations[0];
+  assert.equal(relation.kind,"causes");
+  assert.equal(relation.status,"candidate");
+  assert.equal(relation.from,causeEvent.id);
+  assert.equal(relation.to,effectEvent.id);
+  assert.equal(relation.id,"segment-"+offset+"-relation-0");
+  assert.ok(relation.evidence.some(item=>item.quote==="because"));
+  assert.ok(relation.evidence.every(item=>item.evidenceId.startsWith("segment-"+offset+":")));
+  assert.ok(relation.evidence.every(item=>
+    fullText.slice(item.startUtf16,item.endUtf16)===item.quote
+  ));
+  assert.ok(relation.evidence.some(item=>item.startUtf16===offset+source.indexOf(causeClause)));
+  assert.ok(relation.evidence.some(item=>item.startUtf16===offset+source.indexOf(effectClause)));
+
+  const answer=answerRuntime30NarrativeMemoryQuestion(second.memory,{
+    kind:"why",eventId:effectEvent.id
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.match(answer.explanation,/not been confirmed/i);
+  assert.ok(answer.evidence.some(item=>item.quote==="because"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:clause:0"));
+});
+
 test("appends later segments, rebases evidence and supplies bounded prior context without inventing identity", async () => {
   const firstText = "Mara opened the gate.";
   const secondText = "She escaped.";
