@@ -75,6 +75,9 @@ export interface Runtime30NarrativeRuntimeResult {
   readonly segmentStartUtf16: number;
   readonly segmentEndUtf16: number;
   readonly segmentEventIds: readonly string[];
+  /** Explicit previous-event links admitted only after story-ID and source-span validation. */
+  readonly crossSegmentRelationsApplied: number;
+  readonly crossSegmentRelationAbstentions: readonly string[];
   readonly references: Runtime30NarrativeReferenceResolution;
   /** Story-graph status, separate from engine execution and layer reconciliation. */
   readonly narrativeStatus: Runtime30NarrativeInterpretationStatus;
@@ -942,10 +945,79 @@ export async function analyzeRuntime30NarrativeSegment(
     states,
   };
   const segmentState = buildRuntime30NarrativeState(segmentInput);
-  const state = previous === undefined
+  const appendedState = previous === undefined
     ? segmentState
     : extendRuntime30NarrativeState(previous.state, previous.sourceText, segmentInput);
   const sourceText = (previous?.sourceText ?? "") + input.text;
+
+  // Cross-segment links are admitted only when the specialist explicitly names
+  // a prior event ID in this story's validated graph. The current event and its
+  // relation anchor must also reproduce exact source spans. Every link remains
+  // a candidate assertion; this path never promotes event truth or causation.
+  const crossSegmentRelationAbstentions:string[]=[];
+  const crossSegmentRelations:NarrativeStoryState["relations"][number][]=[];
+  const crossSegmentProposals=extraction.crossSegmentRelations??[];
+  for (let index=0;index<crossSegmentProposals.length;index++) {
+    const proposal=crossSegmentProposals[index]!;
+    if (!previous) {
+      crossSegmentRelationAbstentions.push("cross-segment-requires-previous-memory:"+proposal.id);
+      continue;
+    }
+    const sourceEvent=previous.state.events.find(event=>event.id===proposal.fromEventId);
+    if (!sourceEvent || sourceEvent.status==="disputed" || sourceEvent.status==="unknown") {
+      crossSegmentRelationAbstentions.push("cross-segment-source-event-not-found-or-unresolved:"+proposal.id);
+      continue;
+    }
+    const targetId=globalEventIdByCandidateId.get(proposal.toEventCandidateId);
+    const targetEvent=targetId ? events.find(event=>event.id===targetId) : undefined;
+    if (!targetEvent || targetEvent.id===sourceEvent.id) {
+      crossSegmentRelationAbstentions.push("cross-segment-target-event-not-found-or-not-distinct:"+proposal.id);
+      continue;
+    }
+    const evidenceStart=segmentStartUtf16+proposal.evidenceStartUtf16;
+    const evidenceEnd=segmentStartUtf16+proposal.evidenceEndUtf16;
+    if (evidenceStart<segmentStartUtf16 || evidenceEnd>sourceText.length ||
+        evidenceEnd<=evidenceStart ||
+        sourceText.slice(evidenceStart,evidenceEnd)!==proposal.evidenceQuote) {
+      crossSegmentRelationAbstentions.push("cross-segment-relation-evidence-offset-invalid:"+proposal.id);
+      continue;
+    }
+    const relationEvidence=uniqueNarrativeEvidence([
+      sourceEvent.evidence,
+      targetEvent.evidence,
+      [Object.freeze({
+        startUtf16:evidenceStart,
+        endUtf16:evidenceEnd,
+        quote:proposal.evidenceQuote,
+        evidenceId:"segment-"+segmentStartUtf16+":"+proposal.evidenceId,
+        engine:"linguistic-specialist",
+        provenance:Object.freeze([
+          ...proposal.provenance,
+          "cross-segment-source-event:"+sourceEvent.id,
+          "cross-segment-target-event:"+targetEvent.id
+        ])
+      })]
+    ]);
+    crossSegmentRelations.push(Object.freeze({
+      id:"segment-"+segmentStartUtf16+"-cross-relation-"+index,
+      from:sourceEvent.id,
+      to:targetEvent.id,
+      kind:proposal.kind,
+      status:"candidate",
+      evidence:relationEvidence
+    }));
+  }
+  const state=crossSegmentRelations.length===0
+    ? appendedState
+    : buildRuntime30NarrativeState({
+        storyId:appendedState.storyId,
+        languageTag:appendedState.languageTag,
+        text:sourceText,
+        characters:appendedState.characters,
+        events:appendedState.events,
+        relations:[...appendedState.relations,...crossSegmentRelations],
+        states:appendedState.states
+      });
   const references = resolveRuntime30NarrativeReferences(state);
   const memory = Object.freeze({ state, sourceText, references });
   const segmentEventIds = Object.freeze(events.map(item => item.id));
@@ -957,6 +1029,8 @@ export async function analyzeRuntime30NarrativeSegment(
     segmentStartUtf16,
     segmentEndUtf16: sourceText.length,
     segmentEventIds,
+    crossSegmentRelationsApplied:crossSegmentRelations.length,
+    crossSegmentRelationAbstentions:Object.freeze(crossSegmentRelationAbstentions),
     references,
     narrativeStatus: interpretationStatus(state),
     capabilityBoundary: RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,

@@ -369,6 +369,151 @@ test("preserves a directed causal hypothesis through long-story segment extensio
   assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:temporal-clause:0:clause:0"));
 });
 
+test("connects an explicitly annotated prior story event to a current event without lexical guessing", async () => {
+  const firstText="Mara warned Tom.";
+  const secondText="Tom left because of that warning.";
+  const evidenceQuote="because of that warning";
+  const start=secondText.indexOf(evidenceQuote);
+  let priorEventId="";
+  const fixture=makeBundle(request=>{
+    if(request.text===firstText) {
+      return {
+        engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+        evidence:[evidenceFor(firstText,"prior-warning-event","warned","Mara")]
+      };
+    }
+    const current=evidenceFor(secondText,"current-departure-event","left","Tom");
+    current.payload.candidates[0].narrativeRelations=[{
+      fromEventId:priorEventId,
+      kind:"motivates",
+      evidence:{
+        text:evidenceQuote,
+        startUtf16:start,
+        endUtf16:start+evidenceQuote.length
+      }
+    }];
+    return {engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[current]};
+  });
+  const first=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-motivation",languageTag:"en",text:firstText
+  });
+  priorEventId=first.segmentEventIds[0];
+  const second=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-motivation",languageTag:"en",text:secondText,previous:first.memory
+  });
+  const targetId=second.segmentEventIds[0];
+  const sourceId=first.segmentEventIds[0];
+  assert.equal(second.crossSegmentRelationsApplied,1);
+  assert.deepEqual(second.crossSegmentRelationAbstentions,[]);
+  assert.equal(second.memory.state.relations.length,1);
+  const relation=second.memory.state.relations[0];
+  assert.equal(relation.kind,"motivates");
+  assert.equal(relation.status,"candidate");
+  assert.equal(relation.from,sourceId);
+  assert.equal(relation.to,targetId);
+  assert.equal(relation.id,"segment-"+firstText.length+"-cross-relation-0");
+  const fullText=firstText+secondText;
+  assert.ok(relation.evidence.some(item=>item.quote==="warned"));
+  assert.ok(relation.evidence.some(item=>item.quote==="left"));
+  assert.ok(relation.evidence.some(item=>item.quote===evidenceQuote));
+  assert.ok(relation.evidence.every(item=>
+    fullText.slice(item.startUtf16,item.endUtf16)===item.quote
+  ));
+  const answer=answerRuntime30NarrativeMemoryQuestion(second.memory,{
+    kind:"why",eventId:targetId
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.quote===evidenceQuote));
+});
+
+test("rejects a cross-segment link whose prior event ID is not in the previous graph", async () => {
+  const firstText="Mara warned Tom.";
+  const secondText="Tom left because of that warning.";
+  const evidenceQuote="because of that warning";
+  const start=secondText.indexOf(evidenceQuote);
+  const fixture=makeBundle(request=>{
+    if(request.text===firstText) return {
+      engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+      evidence:[evidenceFor(firstText,"prior-warning-event","warned","Mara")]
+    };
+    const current=evidenceFor(secondText,"current-departure-event","left","Tom");
+    current.payload.candidates[0].narrativeRelations=[{
+      fromEventId:"event-that-never-existed",
+      kind:"causes",
+      evidence:{text:evidenceQuote,startUtf16:start,endUtf16:start+evidenceQuote.length}
+    }];
+    return {engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[current]};
+  });
+  const first=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-unknown-source",languageTag:"en",text:firstText
+  });
+  const second=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-unknown-source",languageTag:"en",text:secondText,previous:first.memory
+  });
+  assert.equal(second.crossSegmentRelationsApplied,0);
+  assert.ok(second.crossSegmentRelationAbstentions.some(item=>
+    item.startsWith("cross-segment-source-event-not-found-or-unresolved:")
+  ));
+  assert.equal(second.memory.state.relations.length,0);
+});
+
+test("does not accept a cross-segment source event when the runtime has no previous memory", async () => {
+  const text="Tom left because of that warning.";
+  const evidenceQuote="because of that warning";
+  const start=text.indexOf(evidenceQuote);
+  const fixture=makeBundle(()=> {
+    const current=evidenceFor(text,"current-event-without-history","left","Tom");
+    current.payload.candidates[0].narrativeRelations=[{
+      fromEventId:"segment-0-event-0",
+      kind:"motivates",
+      evidence:{text:evidenceQuote,startUtf16:start,endUtf16:start+evidenceQuote.length}
+    }];
+    return {engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[current]};
+  });
+  const result=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-no-history",languageTag:"en",text
+  });
+  assert.equal(result.crossSegmentRelationsApplied,0);
+  assert.ok(result.crossSegmentRelationAbstentions.some(item=>
+    item.startsWith("cross-segment-requires-previous-memory:")
+  ));
+  assert.equal(result.memory.state.relations.length,0);
+});
+
+test("abstains from cross-segment relations whose explicit evidence quote does not match the current source", async () => {
+  const firstText="Mara warned Tom.";
+  const secondText="Tom left because of that warning.";
+  const evidenceQuote="because of that warning";
+  let priorEventId="";
+  const start=secondText.indexOf(evidenceQuote);
+  const fixture=makeBundle(request=>{
+    if(request.text===firstText) return {
+      engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+      evidence:[evidenceFor(firstText,"prior-warning-event","warned","Mara")]
+    };
+    const current=evidenceFor(secondText,"current-departure-event","left","Tom");
+    current.payload.candidates[0].narrativeRelations=[{
+      fromEventId:priorEventId,
+      kind:"motivates",
+      evidence:{text:"because of an unrelated cause",startUtf16:start,endUtf16:start+evidenceQuote.length}
+    }];
+    return {engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[current]};
+  });
+  const first=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-bad-quote",languageTag:"en",text:firstText
+  });
+  priorEventId=first.segmentEventIds[0];
+  const second=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-cross-segment-bad-quote",languageTag:"en",text:secondText,previous:first.memory
+  });
+  assert.equal(second.crossSegmentRelationsApplied,0);
+  assert.ok(second.extraction.abstentions.some(item=>
+    item.startsWith("cross-segment-relation-source-evidence-invalid:")
+  ));
+  assert.equal(second.memory.state.relations.length,0);
+});
+
 test("appends later segments, rebases evidence and supplies bounded prior context without inventing identity", async () => {
   const firstText = "Mara opened the gate.";
   const secondText = "She escaped.";

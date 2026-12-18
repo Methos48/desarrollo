@@ -48,6 +48,26 @@ export interface Runtime30NarrativeStateCandidate {
   readonly evidenceId: string;
   readonly provenance: readonly string[];
 }
+export type Runtime30NarrativeCrossSegmentRelationKind =
+  | "causes" | "motivates" | "enables" | "prevents" | "reveals" | "contradicts";
+
+/**
+ * Explicit specialist proposal linking a prior story event to a current
+ * segment event. The runtime resolves the prior ID against validated memory.
+ */
+export interface Runtime30NarrativeCrossSegmentRelationCandidate {
+  readonly id: string;
+  readonly fromEventId: string;
+  readonly toEventCandidateId: string;
+  readonly kind: Runtime30NarrativeCrossSegmentRelationKind;
+  readonly evidenceStartUtf16: number;
+  readonly evidenceEndUtf16: number;
+  readonly evidenceQuote: string;
+  readonly evidenceId: string;
+  readonly engineVersion: string;
+  readonly provenance: readonly string[];
+}
+
 export interface Runtime30NarrativeEventCandidate {
   readonly id: string;
   readonly status: "candidate";
@@ -73,8 +93,10 @@ export interface Runtime30NarrativeExtractionResult {
   readonly languageTag: string;
   readonly sourceLengthUtf16: number;
   readonly candidates: readonly Runtime30NarrativeEventCandidate[];
-  /** Provisional links derived only from exact, reviewed clause-level annotations. */
+  /** Provisional links derived from exact, reviewed clause-level annotations inside this segment. */
   readonly relations?: readonly NarrativeRelation[];
+  /** Explicit specialist cross-segment proposals; the runtime validates previous event IDs. */
+  readonly crossSegmentRelations?: readonly Runtime30NarrativeCrossSegmentRelationCandidate[];
   readonly abstentions: readonly string[];
 }
 
@@ -362,6 +384,89 @@ function alignNarrativeConnectorToClauses(
   };
 }
 
+function crossSegmentRelationsFromEvidence(
+  text: string,
+  languageTag: string,
+  evidence: Runtime30Evidence,
+  events: readonly Runtime30NarrativeEventCandidate[],
+  abstentions: string[]
+): readonly Runtime30NarrativeCrossSegmentRelationCandidate[] {
+  if (evidence.engine !== "linguistic-specialist" ||
+      evidence.layer !== "semantic-relations" ||
+      evidence.languageTag !== languageTag ||
+      (evidence.status !== "candidate" && evidence.status !== "supported")) return [];
+  const output: Runtime30NarrativeCrossSegmentRelationCandidate[] = [];
+  const frames=payloadCandidates(evidence.payload);
+  const allowedKinds=new Set<Runtime30NarrativeCrossSegmentRelationKind>([
+    "causes","motivates","enables","prevents","reveals","contradicts"
+  ]);
+  for (let frameIndex=0;frameIndex<frames.length;frameIndex++) {
+    const frame=record(frames[frameIndex]);
+    if (!frame || frame.narrativeRelations===undefined) continue;
+    if (!Array.isArray(frame.narrativeRelations) || frame.narrativeRelations.length>16) {
+      abstentions.push("cross-segment-relation-collection-invalid:"+evidence.evidenceId+":"+frameIndex);
+      continue;
+    }
+    const rawRelations=Array.isArray(frame.relations)?frame.relations:[];
+    const predicateValue=rawRelations.map(item=>record(item)?.predicate)
+      .find(item=>item!==undefined);
+    const predicate=record(predicateValue);
+    const predicateSpan=span(predicate,text);
+    const frameId=stringField(frame.frameId);
+    const targetCandidates=predicateSpan && frameId
+      ? events.filter(event=>
+          event.evidenceId===evidence.evidenceId &&
+          event.frameId===frameId &&
+          event.predicateStartUtf16===predicateSpan.start &&
+          event.predicateEndUtf16===predicateSpan.end
+        )
+      : [];
+    if (targetCandidates.length!==1) {
+      abstentions.push("cross-segment-target-event-not-unique:"+evidence.evidenceId+":"+frameIndex);
+      continue;
+    }
+    for (let relationIndex=0;relationIndex<frame.narrativeRelations.length;relationIndex++) {
+      const raw=record(frame.narrativeRelations[relationIndex]);
+      const fromEventId=stringField(raw?.fromEventId);
+      const kind=stringField(raw?.kind) as Runtime30NarrativeCrossSegmentRelationKind | undefined;
+      const rawEvidence=record(raw?.evidence);
+      const evidenceSpan=span(rawEvidence,text);
+      const evidenceText=stringField(rawEvidence?.text);
+      const declaredSpan=evidence.span;
+      const insideDeclaredEvidence=evidenceSpan!==undefined && (
+        declaredSpan===undefined ||
+        (evidenceSpan.start>=declaredSpan.start && evidenceSpan.end<=declaredSpan.end)
+      );
+      if (!raw || !fromEventId || fromEventId.length>160 || fromEventId.trim()!==fromEventId ||
+          !kind || !allowedKinds.has(kind) ||
+          !evidenceSpan || !evidenceText || evidenceSpan.quote!==evidenceText ||
+          !insideDeclaredEvidence) {
+        abstentions.push("cross-segment-relation-source-evidence-invalid:"+evidence.evidenceId+":"+frameIndex+":"+relationIndex);
+        continue;
+      }
+      const target=targetCandidates[0]!;
+      output.push(Object.freeze({
+        id:"cross-segment-candidate:"+stableNarrativeRelationDigest(
+          evidence.evidenceId+"|"+frameIndex+"|"+relationIndex+"|"+fromEventId+"|"+target.id+"|"+kind
+        ),
+        fromEventId,
+        toEventCandidateId:target.id,
+        kind,
+        evidenceStartUtf16:evidenceSpan.start,
+        evidenceEndUtf16:evidenceSpan.end,
+        evidenceQuote:evidenceSpan.quote,
+        evidenceId:evidence.evidenceId+":cross-segment-relation:"+frameIndex+":"+relationIndex,
+        engineVersion:evidence.engineVersion,
+        provenance:Object.freeze([...new Set([
+          evidence.evidenceId,evidence.engineVersion,...evidence.provenance,
+          "cross-segment-relation-kind:"+kind
+        ])])
+      }));
+    }
+  }
+  return Object.freeze(output);
+}
+
 /**
  * Map exactly two reviewed clause spans to exactly one event candidate apiece.
  * Temporal links stay direction-neutral. Causal links become directed only
@@ -601,6 +706,7 @@ export function extractRuntime30NarrativeCandidates(
     throw new TypeError("Narrative extraction requires source text, an exact language tag and engine responses.");
   }
   const candidates: Runtime30NarrativeEventCandidate[] = [];
+  const crossSegmentRelations: Runtime30NarrativeCrossSegmentRelationCandidate[] = [];
   const grammaticalEvidence: Runtime30Evidence[] = [];
   const abstentions: string[] = [];
   for (const response of responses) {
@@ -624,6 +730,9 @@ export function extractRuntime30NarrativeCandidates(
       const extracted = evidenceFrom(evidence, text, languageTag, abstentions);
       if (extracted.length === 0) abstentions.push("no-source-grounded-supported-role-frame:" + evidence.evidenceId);
       candidates.push(...extracted);
+      crossSegmentRelations.push(...crossSegmentRelationsFromEvidence(
+        text,languageTag,evidence,extracted,abstentions
+      ));
     }
   }
   const unique = new Map<string, Runtime30NarrativeEventCandidate>();
@@ -634,12 +743,15 @@ export function extractRuntime30NarrativeCandidates(
   );
   const uniqueRelations=new Map<string,NarrativeRelation>();
   for (const relation of relations) uniqueRelations.set(relation.id,relation);
+  const uniqueCrossSegmentRelations=new Map<string,Runtime30NarrativeCrossSegmentRelationCandidate>();
+  for (const relation of crossSegmentRelations) uniqueCrossSegmentRelations.set(relation.id,relation);
   return Object.freeze({
     schema:"runtime30-narrative-candidates-v1",
     languageTag,
     sourceLengthUtf16:text.length,
     candidates:uniqueCandidates,
     relations:Object.freeze([...uniqueRelations.values()]),
+    crossSegmentRelations:Object.freeze([...uniqueCrossSegmentRelations.values()]),
     abstentions:Object.freeze(abstentions)
   });
 }
