@@ -983,5 +983,5 @@ test("routes story-wide overview questions through validated narrative memory", 
   assert.ok(answer.answer.indexOf("hid the key [Mara]") < answer.answer.indexOf("found the map [Mara]"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "memory-hide-event"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "memory-find-event"));
-  assert.match(answer.explanation, /supported event assertions/i);
+  assert.match(answer.explanation, /supported event and character-state assertions/i);
 });

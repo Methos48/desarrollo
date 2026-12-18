@@ -986,7 +986,7 @@ test("reconstructs the supported story-wide narrative sequence and directed caus
   assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "time-1"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "cause-1"));
-  assert.match(answer.explanation, /uniquely supplied ordinal indices/i);
+  assert.match(answer.explanation, /unique supplied ordinal indices/i);
 });
 
 test("includes only supported character-state records attached to confirmed identities and supported events", () => {
