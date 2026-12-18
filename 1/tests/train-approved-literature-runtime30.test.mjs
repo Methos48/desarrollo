@@ -418,6 +418,7 @@ test("keeps an exact-base Urdu whole-work holdout when all three Urdu scan acqui
  ]);
  const acquired=registry.sources.filter(source=>!unavailable.has(source.sourceId));
  const selection=selectRuntime30IndependentHoldoutSources(acquired);
+ assert.equal(selection.policySchema,RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.schema);
  const urdu=selection.perLanguage.find(item=>item.languageBase==="ur");
  assert.ok(urdu);
  // Derive coverage from the current owner-approved registry: later additions
