@@ -581,9 +581,69 @@ function buildRuntime30NarrativeContextSummary(
     append(["TL", "unaccredited", "no-complete-supported-total-order"]);
   }
 
-  const temporalConstraints = state.relations.filter(item =>
+  // Select relations by narrative relevance before recency. A distant goal or
+  // cause that points into a recent event is more useful than an unrelated
+  // relation merely appended later in a long manuscript.
+  const directedContextKinds = new Set([
+    "causes", "enables", "prevents", "motivates", "before", "after",
+  ]);
+  const incomingContextRelations = new Map<string, {index:number; sourceId:string}[]>();
+  const recentEventIds = new Set(recentEvents.map(item => item.id));
+  const contextRelationSeeds = [
+    ...recentEvents.slice().reverse().map(item => item.id),
+    ...recentStates.slice().reverse().map(item => item.atEventId),
+  ];
+  for (let index = 0; index < state.relations.length; index++) {
+    const relation = state.relations[index]!;
+    if (!directedContextKinds.has(relation.kind)) continue;
+    const sourceId = relation.kind === "after" ? relation.to : relation.from;
+    const targetId = relation.kind === "after" ? relation.from : relation.to;
+    const incoming = incomingContextRelations.get(targetId) ?? [];
+    incoming.push({index, sourceId});
+    incomingContextRelations.set(targetId, incoming);
+  }
+  const selectedRelationIndexes = new Set<number>();
+  const visitedContextEvents = new Set<string>();
+  const pendingContextEvents = [...new Set(contextRelationSeeds)];
+  for (let cursor = 0;
+       cursor < pendingContextEvents.length &&
+       selectedRelationIndexes.size < MAX_NARRATIVE_CONTEXT_RELATIONS;
+       cursor++) {
+    const eventId = pendingContextEvents[cursor]!;
+    if (visitedContextEvents.has(eventId)) continue;
+    visitedContextEvents.add(eventId);
+    const incoming = incomingContextRelations.get(eventId) ?? [];
+    // For competing links, prefer the most recently asserted relation while
+    // preserving every status; candidate/disputed edges remain hypotheses.
+    for (const edge of incoming.slice().reverse()) {
+      if (selectedRelationIndexes.size >= MAX_NARRATIVE_CONTEXT_RELATIONS) break;
+      if (selectedRelationIndexes.has(edge.index)) continue;
+      selectedRelationIndexes.add(edge.index);
+      if (!visitedContextEvents.has(edge.sourceId)) pendingContextEvents.push(edge.sourceId);
+    }
+  }
+  // Keep direction-neutral contextual relations and contradictions touching
+  // recent events, then fill remaining capacity with the newest other links.
+  for (let index = state.relations.length - 1;
+       index >= 0 && selectedRelationIndexes.size < MAX_NARRATIVE_CONTEXT_RELATIONS;
+       index--) {
+    const relation = state.relations[index]!;
+    if (recentEventIds.has(relation.from) || recentEventIds.has(relation.to)) {
+      selectedRelationIndexes.add(index);
+    }
+  }
+  for (let index = state.relations.length - 1;
+       index >= 0 && selectedRelationIndexes.size < MAX_NARRATIVE_CONTEXT_RELATIONS;
+       index--) {
+    selectedRelationIndexes.add(index);
+  }
+  const selectedRelations = [...selectedRelationIndexes]
+    .sort((left, right) => left - right)
+    .map(index => state.relations[index]!);
+
+  const temporalConstraints = selectedRelations.filter(item =>
     item.kind === "before" || item.kind === "after" || item.kind === "temporal-context"
-  ).slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
+  );
   for (const relation of temporalConstraints) {
     const from = eventById.get(relation.from);
     const to = eventById.get(relation.to);
@@ -620,7 +680,7 @@ function buildRuntime30NarrativeContextSummary(
     ])) break;
   }
 
-  const recentRelations = state.relations.slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
+  const recentRelations = selectedRelations;
   for (const relation of recentRelations) {
     const from = eventById.get(relation.from);
     const to = eventById.get(relation.to);
@@ -644,6 +704,15 @@ function buildRuntime30NarrativeContextSummary(
     const identity = character
       ? resolveRuntime30NarrativeCharacterIdentityStatus(character)
       : "unlinked";
+    const stateEvent = eventById.get(assertion.atEventId);
+    const stateAnchors = assertion.evidence.slice(0, 2).map(item => [
+      compactContextField(item.quote, 48),
+      compactContextField(item.evidenceId, 56),
+    ]);
+    const eventAnchors = stateEvent?.evidence.slice(0, 1).map(item => [
+      compactContextField(item.quote, 48),
+      compactContextField(item.evidenceId, 56),
+    ]) ?? [];
     if (!append([
       "S",
       assertion.status,
@@ -651,7 +720,9 @@ function buildRuntime30NarrativeContextSummary(
       atom(assertion.characterId, 64),
       atom(assertion.attribute, 32),
       atom(assertion.value, 96),
-      atom(eventById.get(assertion.atEventId)?.predicate ?? assertion.atEventId, 72),
+      atom(stateEvent?.predicate ?? assertion.atEventId, 72),
+      "eventStatus=" + (stateEvent?.status ?? "missing"),
+      "src=" + JSON.stringify({assertion:stateAnchors,event:eventAnchors}),
     ])) break;
   }
 

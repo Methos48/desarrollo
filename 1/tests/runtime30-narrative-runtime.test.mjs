@@ -1668,3 +1668,125 @@ test("retains an older recurrent character when recent story events still refere
   assert.ok(!characters.slice(-32).some(item => item.id === "lead-mara"),
     "the fixture must place the recurring character outside the naive newest-character tail");
 });
+
+
+test("retains a distant supported motivation that directly explains a recent event beyond the recent-relation tail", async () => {
+  const eventCount = 70;
+  const clauses = Array.from({length:eventCount},(_,index)=>
+    "Event" + String(index).padStart(2,"0") + " happened."
+  );
+  const source = clauses.join(" ");
+  const events = clauses.map((clause,index)=>{
+    const startUtf16=source.indexOf(clause);
+    return {
+      id:"event-"+String(index).padStart(2,"0"),
+      predicate:clause.slice(0,-1),
+      participants:[],
+      timeIndex:index+1,
+      status:"supported",
+      evidence:[{
+        startUtf16,endUtf16:startUtf16+clause.length,quote:clause,
+        evidenceId:"event-evidence-"+index,engine:"reviewed-test-fixture",
+        provenance:["fixture:long-causal-memory"]
+      }]
+    };
+  });
+  const eventSpan=(index,evidenceId)=>{
+    const quote=clauses[index];
+    const startUtf16=source.indexOf(quote);
+    return {
+      startUtf16,endUtf16:startUtf16+quote.length,quote,evidenceId,
+      engine:"reviewed-test-fixture",provenance:["fixture:long-causal-memory"]
+    };
+  };
+  const relations=[{
+    id:"long-range-motivation",
+    from:"event-00",
+    to:"event-69",
+    kind:"motivates",
+    status:"supported",
+    evidence:[eventSpan(0,"long-range-motivation-evidence")]
+  }];
+  for(let index=0;index<eventCount-1;index++){
+    relations.push({
+      id:"cause-"+index,
+      from:"event-"+String(index).padStart(2,"0"),
+      to:"event-"+String(index+1).padStart(2,"0"),
+      kind:"causes",
+      status:"supported",
+      evidence:[eventSpan(index,"cause-evidence-"+index)]
+    });
+  }
+  const state=buildRuntime30NarrativeState({
+    storyId:"story-long-causal-memory",
+    languageTag:"en",
+    text:source,
+    characters:[],
+    events,
+    relations
+  });
+  const previous=Object.freeze({
+    state,sourceText:source,
+    references:resolveRuntime30NarrativeReferences(state)
+  });
+  const fixture=makeBundle(()=>({
+    engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[]
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-long-causal-memory",
+    languageTag:"en",
+    text:"The final choice was made.",
+    previous
+  });
+  const context=fixture.calls.find(item=>item[0]==="linguistic-specialist")[1].narrativeContext;
+  assert.match(context,/R\|supported\|motivates\|"Event00 happened"\|"Event69 happened"\|id="long-range-motivation"\|src=\[\["Event00 happened","long-range-motivation-evidence"\]\]/u);
+  assert.match(context,/R\|supported\|causes\|"Event68 happened"\|"Event69 happened"/u);
+  assert.doesNotMatch(context,/R\|supported\|causes\|"Event00 happened"\|"Event01 happened"/u);
+});
+
+test("includes source anchors and event status for provisional character-state hypotheses in context", async () => {
+  const source="Mara wanted the key. Mara reached for it.";
+  const span=(quote,evidenceId)=>{
+    const startUtf16=source.indexOf(quote);
+    assert.notEqual(startUtf16,-1);
+    return {
+      startUtf16,endUtf16:startUtf16+quote.length,quote,evidenceId,
+      engine:"reviewed-test-fixture",provenance:["fixture:state-evidence-context"]
+    };
+  };
+  const state=buildRuntime30NarrativeState({
+    storyId:"story-state-evidence-context",
+    languageTag:"en",
+    text:source,
+    characters:[{
+      id:"mara",aliases:["Mara"],identityStatus:"confirmed",
+      mentions:[span("Mara","mara-state-character")]
+    }],
+    events:[{
+      id:"want-key",predicate:"wanted the key",participants:["mara"],timeIndex:1,
+      status:"candidate",evidence:[span("Mara wanted the key","want-key-event-evidence")]
+    }],
+    relations:[],
+    states:[{
+      characterId:"mara",attribute:"goal",value:"obtain the key",atEventId:"want-key",
+      status:"candidate",evidence:[span("wanted the key","goal-hypothesis-evidence")]
+    }]
+  });
+  const previous=Object.freeze({
+    state,sourceText:source,
+    references:resolveRuntime30NarrativeReferences(state)
+  });
+  const fixture=makeBundle(()=>({
+    engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[]
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-state-evidence-context",
+    languageTag:"en",
+    text:"She looked at the door.",
+    previous
+  });
+  const context=fixture.calls.find(item=>item[0]==="linguistic-specialist")[1].narrativeContext;
+  assert.match(context,/S\|candidate\|confirmed\|"mara"\|"goal"\|"obtain the key"\|"wanted the key"\|eventStatus=candidate/u);
+  assert.match(context,/goal-hypothesis-evidence/u);
+  assert.match(context,/want-key-event-evidence/u);
+});
