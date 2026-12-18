@@ -575,6 +575,89 @@ test("abstains from cross-segment relations whose explicit evidence quote does n
   assert.equal(second.memory.state.relations.length,0);
 });
 
+test("persists a pronoun-subject goal as an unresolved mention hypothesis across story segments", async () => {
+  const firstText = "Mara waits outside.";
+  const secondText = "She wants to hide the key.";
+  const secondSubjectStart = secondText.indexOf("She");
+  const valueStart = secondText.indexOf("to hide the key");
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [evidenceFor(firstText, "prior-mara-wait", "waits", "Mara")],
+      };
+    }
+    const evidence = evidenceFor(secondText, "she-goal-event", "wants", "She");
+    evidence.span = { start: 0, end: secondText.length };
+    evidence.payload.candidates[0].narrativeStates = [{
+      subject: { text: "She", startUtf16: secondSubjectStart, endUtf16: secondSubjectStart + 3 },
+      attribute: "goal",
+      value: {
+        text: "to hide the key",
+        startUtf16: valueStart,
+        endUtf16: valueStart + "to hide the key".length,
+      },
+      evidence: { startUtf16: 0, endUtf16: secondText.length },
+    }];
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [evidence],
+    };
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-pronoun-goal-continuation",
+    languageTag: "en",
+    text: firstText,
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-pronoun-goal-continuation",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  const mentionId = "segment-" + firstText.length + "-mention-" +
+    (firstText.length + secondSubjectStart) + "-" +
+    (firstText.length + secondSubjectStart + 3);
+  const pronounMention = second.memory.state.characters.find(item => item.id === mentionId);
+  assert.ok(pronounMention);
+  assert.equal(pronounMention.identityStatus, "mention-only");
+  assert.deepEqual(pronounMention.aliases, ["She"]);
+  const goal = second.memory.state.states.find(item => item.characterId === mentionId);
+  assert.ok(goal);
+  assert.equal(goal.attribute, "goal");
+  assert.equal(goal.value, "to hide the key");
+  assert.equal(goal.status, "candidate");
+  assert.equal(goal.atEventId, second.segmentEventIds[0]);
+  assert.ok(goal.evidence.every(item =>
+    second.memory.sourceText.slice(item.startUtf16, item.endUtf16) === item.quote
+  ));
+  assert.ok(second.references.candidates.some(item =>
+    item.expression.text === "She" && item.candidateCharacterIds.includes("segment-0-mention-0-4")
+  ));
+  const query = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "character-state",
+    eventId: second.segmentEventIds[0],
+    characterId: mentionId,
+  });
+  assert.equal(query.status, "ambiguous");
+  assert.equal(query.answer, null);
+  assert.ok(query.evidence.some(item => item.quote === "She wants to hide the key."));
+  const thirdText = "The guard arrived.";
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-pronoun-goal-continuation",
+    languageTag: "en",
+    text: thirdText,
+    previous: second.memory,
+  });
+  const thirdRequest = fixture.calls.filter(item => item[0] === "linguistic-specialist")[2][1];
+  assert.match(thirdRequest.narrativeContext, /"goal"\|"to hide the key"/u);
+  assert.match(thirdRequest.narrativeContext, /mention-only/);
+});
+
 test("appends later segments, rebases evidence and supplies bounded prior context without inventing identity", async () => {
   const firstText = "Mara opened the gate.";
   const secondText = "She escaped.";

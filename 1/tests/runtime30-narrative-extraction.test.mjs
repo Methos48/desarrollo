@@ -504,6 +504,68 @@ test("projects explicit specialist narrative-state assertions only when particip
   assert.equal(graph.states[0].evidence[0].quote, text);
 });
 
+test("retains an explicit goal attached to a pronoun as a mention-only state hypothesis", () => {
+  const text = "She wants to hide the key.";
+  const predicateStart = text.indexOf("wants");
+  const subjectStart = text.indexOf("She");
+  const valueStart = text.indexOf("to hide the key");
+  const fixture = response();
+  const evidence = fixture.evidence[0];
+  evidence.span = { start: 0, end: text.length };
+  evidence.payload.candidates[0].relations = [{
+    semanticRole: "experiencer",
+    supported: true,
+    status: "syntax-supported",
+    predicate: {
+      text: "wants",
+      lemma: "want",
+      upos: "VERB",
+      startUtf16: predicateStart,
+      endUtf16: predicateStart + "wants".length,
+    },
+    argument: {
+      text: "She",
+      lemma: "she",
+      upos: "PRON",
+      startUtf16: subjectStart,
+      endUtf16: subjectStart + "She".length,
+      morphologyStatus: "confirmed",
+      morphologyAnalyses: [{
+        lemma: "she",
+        upos: "PRON",
+        featureBundle: "Person=3|Number=Sing|Gender=Fem",
+        features: { Person: ["3"], Number: ["Sing"], Gender: ["Fem"] },
+      }],
+    },
+  }];
+  evidence.payload.candidates[0].narrativeStates = [{
+    subject: { text: "She", startUtf16: subjectStart, endUtf16: subjectStart + 3 },
+    attribute: "goal",
+    value: {
+      text: "to hide the key",
+      startUtf16: valueStart,
+      endUtf16: valueStart + "to hide the key".length,
+    },
+    evidence: { startUtf16: 0, endUtf16: text.length },
+  }];
+
+  const extraction = extractRuntime30NarrativeCandidates(text, "en", [fixture]);
+  assert.equal(extraction.candidates.length, 1);
+  assert.equal(extraction.candidates[0].narrativeStates.length, 1);
+  assert.equal(extraction.candidates[0].narrativeStates[0].participantQuote, "She");
+  assert.equal(extraction.candidates[0].narrativeStates[0].attribute, "goal");
+  const graph = buildRuntime30NarrativeCandidateState("pronoun-goal-story", text, "en", extraction);
+  assert.equal(graph.characters.length, 1);
+  assert.equal(graph.characters[0].aliases[0], "She");
+  assert.equal(graph.characters[0].identityStatus, "mention-only");
+  assert.equal(graph.characters[0].mentions[0].quote, "She");
+  assert.equal(graph.states.length, 1);
+  assert.equal(graph.states[0].characterId, "mention-0-3");
+  assert.equal(graph.states[0].attribute, "goal");
+  assert.equal(graph.states[0].value, "to hide the key");
+  assert.equal(graph.states[0].status, "candidate");
+});
+
 test("abstains from narrative-state assertions whose evidence does not quote the participant and state value", () => {
   const text = "Mara wants to hide the key.";
   const predicateStart = text.indexOf("wants");

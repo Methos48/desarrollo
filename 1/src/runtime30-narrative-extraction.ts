@@ -265,7 +265,7 @@ function evidenceFrom(
         const subjectIsParticipant = subjectSpan !== undefined && subjectText !== undefined &&
           subjectSpan.quote === subjectText &&
           args.some(argument =>
-            argument.upos === "PROPN" &&
+            (argument.upos === "PROPN" || argument.upos === "PRON") &&
             NARRATIVE_PARTICIPANT_ROLES.has(argument.role.normalize("NFKC").toLocaleLowerCase(languageTag)) &&
             argument.startUtf16 === subjectSpan.start &&
             argument.endUtf16 === subjectSpan.end &&
@@ -851,16 +851,26 @@ export function buildRuntime30NarrativeCandidateState(
       evidence:Object.freeze(spans)
     });
   });
-  // Register one provisional mention node per exact proper-noun participant
-  // span. These records make source-grounded antecedents addressable by the
-  // reference resolver; they are deliberately NOT merged by alias text and do
-  // not assert that two mentions refer to the same person or even to a person.
-
+  // Register source-grounded proper-name mentions as before. Also retain a
+  // pronoun mention when an explicit narrative-state assertion is attached to
+  // that exact participant span: its state can then persist as an unresolved
+  // mention hypothesis without being assigned to a prior character identity.
+  const stateMentionKeys = new Set(extraction.candidates.flatMap(candidate =>
+    (candidate.narrativeStates ?? []).map(assertion =>
+      assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16
+    )
+  ));
   const mentionNodes = new Map<string, NarrativeCharacter>();
   for (const event of events) {
     for (const argument of event.arguments ?? []) {
       const role = argument.role.normalize("NFKC").toLocaleLowerCase(languageTag);
-      if (argument.upos !== "PROPN" || !NARRATIVE_PARTICIPANT_ROLES.has(role)) continue;
+      const mentionKey = argument.evidence[0]
+        ? argument.evidence[0]!.startUtf16 + ":" + argument.evidence[0]!.endUtf16
+        : "";
+      const properNameParticipant = argument.upos === "PROPN";
+      const stateBearingPronoun = argument.upos === "PRON" && stateMentionKeys.has(mentionKey);
+      if ((!properNameParticipant && !stateBearingPronoun) ||
+          !NARRATIVE_PARTICIPANT_ROLES.has(role)) continue;
       const mention = argument.evidence[0];
       if (!mention) continue;
       const key = mention.startUtf16 + ":" + mention.endUtf16;
