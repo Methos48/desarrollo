@@ -297,7 +297,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
       (question.attribute === undefined ||
         item.attribute.normalize("NFKC").toLocaleLowerCase(state.languageTag) ===
           question.attribute.normalize("NFKC").toLocaleLowerCase(state.languageTag)) &&
-      (item.atEventId === event.id || isPending(item.status) ||
+      (item.atEventId === event.id ||
         state.events.find(candidate => candidate.id === item.atEventId)?.status !== "supported")
     );
     if (hypotheses.some(item => isPending(item.status) ||

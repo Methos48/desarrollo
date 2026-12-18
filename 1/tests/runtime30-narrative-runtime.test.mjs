@@ -841,3 +841,80 @@ test("derives a cross-segment anaphoric candidate from preserved specialist morp
   assert.equal(second.references.candidates[0].antecedents[0].scope, "cross-event");
   assert.equal(second.memory.references.candidates[0].antecedents[0].mention.text, "Mara");
 });
+
+
+test("future candidate character-state hypotheses do not contaminate earlier trajectory queries", () => {
+  const source = "Mara hid the key. Mara found the map. Mara opened the gate.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "test-extractor",
+      provenance: ["fixture:future-state-isolation"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "future-state-must-not-change-past",
+    languageTag: "en",
+    text: source,
+    characters: [{
+      id: "mara",
+      aliases: ["Mara"],
+      mentions: [span("Mara", "mara-character-mention")],
+    }],
+    events: [
+      {
+        id: "hide",
+        predicate: "hid the key",
+        participants: ["mara"],
+        timeIndex: 0,
+        status: "supported",
+        evidence: [span("Mara hid the key.", "hide-event-evidence")],
+      },
+      {
+        id: "find",
+        predicate: "found the map",
+        participants: ["mara"],
+        timeIndex: 1,
+        status: "supported",
+        evidence: [span("Mara found the map.", "find-event-evidence")],
+      },
+      {
+        id: "open",
+        predicate: "opened the gate",
+        participants: ["mara"],
+        timeIndex: 2,
+        status: "supported",
+        evidence: [span("Mara opened the gate.", "open-event-evidence")],
+      },
+    ],
+    relations: [],
+    states: [{
+      characterId: "mara",
+      attribute: "goal",
+      value: "protect the map",
+      atEventId: "open",
+      status: "candidate",
+      evidence: [span("Mara opened the gate.", "future-goal-candidate")],
+    }],
+  });
+  const memory = {
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  };
+  const answer = answerRuntime30NarrativeMemoryQuestion(memory, {
+    kind: "character-trajectory",
+    eventId: "hide",
+    characterId: "mara",
+    attribute: "goal",
+  });
+  assert.equal(answer.status, "unknown");
+  assert.equal(answer.answer, null);
+  assert.ok(!answer.evidence.some(item => item.evidenceId === "future-goal-candidate"));
+  assert.match(answer.explanation, /No supported character-state assertions are established/i);
+});
