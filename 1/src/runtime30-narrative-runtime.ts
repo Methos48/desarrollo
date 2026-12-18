@@ -75,7 +75,7 @@ export interface Runtime30NarrativeRuntimeResult {
   readonly segmentStartUtf16: number;
   readonly segmentEndUtf16: number;
   readonly segmentEventIds: readonly string[];
-  /** Explicit previous-event links admitted only after story-ID and source-span validation. */
+  /** Explicit prior-event or same-segment links admitted after graph-ID and source-span validation. */
   readonly crossSegmentRelationsApplied: number;
   readonly crossSegmentRelationAbstentions: readonly string[];
   /** Candidate same-character edges projected only from unique cross-event anaphoric references. */
@@ -952,20 +952,26 @@ export async function analyzeRuntime30NarrativeSegment(
     : extendRuntime30NarrativeState(previous.state, previous.sourceText, segmentInput);
   const sourceText = (previous?.sourceText ?? "") + input.text;
 
-  // Cross-segment links are admitted only when the specialist explicitly names
-  // a prior event ID in this story's validated graph. The current event and its
-  // relation anchor must also reproduce exact source spans. Every link remains
-  // a candidate assertion; this path never promotes event truth or causation.
+  // Specialist-declared narrative links may connect an earlier story event
+  // or another event in the current segment. Resolve local candidate IDs only
+  // through this segment's extraction map, and prior IDs only through validated
+  // memory. Both endpoints and the relation anchor must retain exact source
+  // spans. Every link remains a candidate; relation syntax never proves truth.
   const crossSegmentRelationAbstentions:string[]=[];
   const crossSegmentRelations:NarrativeStoryState["relations"][number][]=[];
   const crossSegmentProposals=extraction.crossSegmentRelations??[];
   for (let index=0;index<crossSegmentProposals.length;index++) {
     const proposal=crossSegmentProposals[index]!;
-    if (!previous) {
+    const localSourceId=globalEventIdByCandidateId.get(proposal.fromEventId);
+    const localSourceEvent=localSourceId
+      ? appendedState.events.find(event=>event.id===localSourceId)
+      : undefined;
+    const priorSourceEvent=previous?.state.events.find(event=>event.id===proposal.fromEventId);
+    const sourceEvent=priorSourceEvent ?? localSourceEvent;
+    if (!sourceEvent && previous===undefined) {
       crossSegmentRelationAbstentions.push("cross-segment-requires-previous-memory:"+proposal.id);
       continue;
     }
-    const sourceEvent=previous.state.events.find(event=>event.id===proposal.fromEventId);
     if (!sourceEvent || sourceEvent.status==="disputed" || sourceEvent.status==="unknown") {
       crossSegmentRelationAbstentions.push("cross-segment-source-event-not-found-or-unresolved:"+proposal.id);
       continue;
@@ -996,7 +1002,8 @@ export async function analyzeRuntime30NarrativeSegment(
         provenance:Object.freeze([
           ...proposal.provenance,
           "cross-segment-source-event:"+sourceEvent.id,
-          "cross-segment-target-event:"+targetEvent.id
+          "cross-segment-target-event:"+targetEvent.id,
+          "narrative-link-source-scope:"+(priorSourceEvent ? "prior-segment" : "current-segment")
         ])
       })]
     ]);

@@ -427,6 +427,67 @@ test("connects an explicitly annotated prior story event to a current event with
   assert.ok(answer.evidence.some(item=>item.quote===evidenceQuote));
 });
 
+test("connects same-segment events through an explicit source-grounded narrative relation", async () => {
+  const text="Mara warned Tom. Tom left because of that warning.";
+  const evidenceQuote="because of that warning";
+  const evidenceStart=text.indexOf(evidenceQuote);
+  const sourceEventCandidateId="same-segment-warning-event:frame:0:"+text.indexOf("warned");
+  const fixture=makeBundle(()=>{
+    const source=evidenceFor(text,"same-segment-warning-event","warned","Mara");
+    const target=evidenceFor(text,"same-segment-departure-event","left","Tom");
+    target.payload.candidates[0].narrativeRelations=[{
+      fromEventId:sourceEventCandidateId,
+      kind:"motivates",
+      evidence:{
+        text:evidenceQuote,
+        startUtf16:evidenceStart,
+        endUtf16:evidenceStart+evidenceQuote.length
+      }
+    }];
+    return {
+      engine:"linguistic-specialist",
+      engineVersion:version,
+      diagnostics:[],
+      evidence:[source,target]
+    };
+  });
+  const result=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-same-segment-motivation",
+    languageTag:"en",
+    text
+  });
+  assert.equal(result.memory.state.events.length,2);
+  assert.equal(result.crossSegmentRelationsApplied,1);
+  assert.deepEqual(result.crossSegmentRelationAbstentions,[]);
+  assert.equal(result.memory.state.relations.length,1);
+  const sourceEvent=result.memory.state.events.find(item=>item.predicate==="warned");
+  const targetEvent=result.memory.state.events.find(item=>item.predicate==="left");
+  const relation=result.memory.state.relations[0];
+  assert.ok(sourceEvent);
+  assert.ok(targetEvent);
+  assert.equal(relation.kind,"motivates");
+  assert.equal(relation.status,"candidate",
+    "an explicit specialist relation remains a hypothesis, not a proven motive");
+  assert.equal(relation.from,sourceEvent.id);
+  assert.equal(relation.to,targetEvent.id);
+  assert.ok(relation.evidence.some(item=>item.quote==="warned"));
+  assert.ok(relation.evidence.some(item=>item.quote==="left"));
+  assert.ok(relation.evidence.some(item=>item.quote===evidenceQuote));
+  assert.ok(relation.evidence.every(item=>
+    text.slice(item.startUtf16,item.endUtf16)===item.quote
+  ));
+  assert.ok(relation.evidence.some(item=>
+    item.provenance.includes("narrative-link-source-scope:current-segment")
+  ));
+  const answer=answerRuntime30NarrativeMemoryQuestion(result.memory,{
+    kind:"why",
+    eventId:targetEvent.id
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.quote===evidenceQuote));
+});
+
 test("rejects a cross-segment link whose prior event ID is not in the previous graph", async () => {
   const firstText="Mara warned Tom.";
   const secondText="Tom left because of that warning.";
