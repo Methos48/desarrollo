@@ -918,3 +918,70 @@ test("future candidate character-state hypotheses do not contaminate earlier tra
   assert.ok(!answer.evidence.some(item => item.evidenceId === "future-goal-candidate"));
   assert.match(answer.explanation, /No supported character-state assertions are established/i);
 });
+
+
+test("routes story-wide overview questions through validated narrative memory", () => {
+  const source = "Mara hid the key. Mara found the map.";
+  const span = (quote, evidenceId) => {
+    const startUtf16 = source.indexOf(quote);
+    assert.notEqual(startUtf16, -1);
+    return {
+      startUtf16,
+      endUtf16: startUtf16 + quote.length,
+      quote,
+      evidenceId,
+      engine: "test-extractor",
+      provenance: ["fixture:memory-story-overview"],
+    };
+  };
+  const state = buildRuntime30NarrativeState({
+    storyId: "memory-story-overview",
+    languageTag: "en",
+    text: source,
+    characters: [{
+      id: "mara",
+      aliases: ["Mara"],
+      identityStatus: "confirmed",
+      mentions: [span("Mara", "mara-overview-mention")],
+    }],
+    events: [
+      {
+        id: "hide",
+        predicate: "hid the key",
+        participants: ["mara"],
+        timeIndex: 0,
+        status: "supported",
+        evidence: [span("Mara hid the key.", "memory-hide-event")],
+      },
+      {
+        id: "find",
+        predicate: "found the map",
+        participants: ["mara"],
+        timeIndex: 1,
+        status: "supported",
+        evidence: [span("Mara found the map.", "memory-find-event")],
+      },
+    ],
+    relations: [{
+      id: "hide-before-find",
+      from: "hide",
+      to: "find",
+      kind: "before",
+      status: "supported",
+      evidence: [span("Mara hid the key.", "memory-hide-before-find")],
+    }],
+  });
+  const memory = {
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  };
+  const answer = answerRuntime30NarrativeMemoryQuestion(memory, {
+    kind: "story-overview",
+  });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /hid the key \\[Mara\\].*found the map \\[Mara\\]/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "memory-hide-event"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "memory-find-event"));
+  assert.match(answer.explanation, /supported event assertions/i);
+});
