@@ -297,7 +297,7 @@ test("preserves a directed causal hypothesis through long-story segment extensio
           startUtf16:source.indexOf("because"),
           endUtf16:source.indexOf("because")+"because".length
         },
-        connectorAlignmentStatus:"within-clause",
+        connectorAlignmentStatus:"between-clauses",
         causalDirection:{causeClauseIndex:0,effectClauseIndex:1},
         provenance:{
           sourceReference:"project-authored:causal-direction-en",
@@ -366,7 +366,7 @@ test("preserves a directed causal hypothesis through long-story segment extensio
   assert.equal(answer.answer,null);
   assert.match(answer.explanation,/not been confirmed/i);
   assert.ok(answer.evidence.some(item=>item.quote==="because"));
-  assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:clause:0"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:temporal-clause:0:clause:0"));
 });
 
 test("appends later segments, rebases evidence and supplies bounded prior context without inventing identity", async () => {
