@@ -310,8 +310,8 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   const priorRequest = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1];
   assert.equal(priorRequest.contextBefore, firstText,
     "text-only engines retain the exact verbatim source context");
-  assert.match(priorRequest.narrativeContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE/);
-  assert.match(priorRequest.narrativeContext, /\[candidate\]/);
+  assert.match(priorRequest.narrativeContext, /^@R30NCTX1\|lang=/u);
+  assert.match(priorRequest.narrativeContext, /\nE\|candidate\|/u);
   assert.match(priorRequest.narrativeContext, /Mara/);
   assert.equal(second.narrativeStatus, "candidate-only");
   assert.equal(second.memory.state.characters.length, 1,
@@ -1272,8 +1272,8 @@ test("provides bounded graph context and reserves specialist context capacity fo
   const request = fixture.calls.filter(item => item[0] === "linguistic-specialist")[1][1];
   assert.ok(request.contextBefore.length + request.narrativeContext.length + 4 + secondText.length <= 65_536,
     "source context, structured graph context and target segment must fit the specialist context window");
-  assert.match(request.narrativeContext, /PRIOR STORY GRAPH — DERIVED CONTEXT ONLY/);
-  assert.match(request.narrativeContext, /\[candidate\].*opened the gate/);
+  assert.match(request.narrativeContext, /^@R30NCTX1\|/u);
+  assert.match(request.narrativeContext, /\nE\|candidate\|.*opened the gate/u);
   assert.ok(request.contextBefore.endsWith("End."),
     "the most recent verbatim source tail remains intact");
 });
@@ -1345,11 +1345,11 @@ test("passes an accredited chronology to the specialist in verified temporal ord
     previous,
   });
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
-  const timeline = context.slice(context.indexOf("ACCREDITED CHRONOLOGY"));
+  const timeline = context.slice(context.indexOf("\nTL|complete|"));
   assert.ok(timeline.indexOf("Mara entered") < timeline.indexOf("the door closed"));
   assert.ok(timeline.indexOf("the door closed") < timeline.indexOf("the room emptied"));
-  assert.match(timeline, /source anchor="Mara entered" \[mara-enter-evidence\]/u);
-  assert.match(timeline, /source anchor="the door closed" \[door-close-evidence\]/u);
+  assert.match(timeline, /"Mara entered"\]\]\]/u);
+  assert.match(timeline, /"the door closed"\]\]\]/u);
   assert.doesNotMatch(timeline, /ingestion order is not chronology/u);
 });
 
@@ -1433,10 +1433,10 @@ test("preserves partial temporal constraints and explicitly withholds a complete
     previous,
   });
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
-  assert.match(context, /no complete supported total order is available/u);
-  assert.match(context, /event ingestion order is not chronology/u);
-  assert.match(context, /\[supported\] Mara entered occurs before the door closed \(relation kind=before\); source anchors="Mara entered" \[enter-before-door-evidence\]/u);
-  assert.match(context, /\[candidate\] the room emptied occurs after the door closed \(relation kind=after\); source anchors="The door closed" \[door-after-room-candidate-evidence\]/u);
+  assert.match(context, /TL\|unaccredited\|no-complete-supported-total-order/u);
+  assert.match(context, /\@R30NCTX1\|/u);
+  assert.match(context, /TC\|supported\|before\|"Mara entered"\|"the door closed"\|id="enter-before-door"\|src=\[\["Mara entered","enter-before-door-evidence"\]\]/u);
+  assert.match(context, /TC\|candidate\|after\|"the room emptied"\|"the door closed"\|id="door-after-room-candidate"\|src=\[\["The door closed","door-after-room-candidate-evidence"\]\]/u);
   assert.doesNotMatch(context, /ACCREDITED CHRONOLOGY/u);
 });
 
@@ -1515,10 +1515,10 @@ test("includes affected event identities and evidence anchors for temporal cycle
   });
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
   assert.match(context, /no complete supported total order is available/u);
-  assert.match(context, /TEMPORAL_CYCLE/u);
-  assert.match(context, /affected events=Mara entered \[enter\].*the door closed \[close\]/u);
-  assert.match(context, /Mara entered occurs before the door closed/u);
-  assert.match(context, /the door closed occurs before Mara entered/u);
+  assert.match(context, /W\|error\|TEMPORAL_CYCLE/u);
+  assert.match(context, /subjects=\[\["Mara entered","enter"\],\["the door closed","close"\]\]/u);
+  assert.match(context, /TC\|supported\|before\|"Mara entered"\|"the door closed"/u);
+  assert.match(context, /TC\|supported\|before\|"the door closed"\|"Mara entered"/u);
   assert.match(context, /enter-before-close-evidence/u);
   assert.match(context, /close-before-enter-evidence/u);
 });

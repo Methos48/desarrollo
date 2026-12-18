@@ -468,44 +468,59 @@ function buildRuntime30NarrativeContextSummary(
   maxUnits: number,
 ): string {
   if (maxUnits < 160) return "";
-  const lines: string[] = [
-    "[RUNTIME-30 PRIOR STORY GRAPH — DERIVED CONTEXT ONLY; NOT SOURCE EVIDENCE]",
-    "Retain each assertion's status. Candidate, disputed and unknown items are hypotheses, not facts.",
-  ];
-  let used = lines.reduce((total, line) => total + line.length + 1, 0);
-  const append = (line: string): boolean => {
-    const added = line.length + 1;
+  const state = memory.state;
+  const records: string[] = [];
+  let used = 0;
+  const atom = (value: string, max = 120): string =>
+    JSON.stringify(compactContextField(value, max));
+  const append = (fields: readonly string[]): boolean => {
+    const record = fields.join("|");
+    const added = record.length + 1;
     if (used + added > maxUnits) return false;
-    lines.push(line);
+    records.push(record);
     used += added;
     return true;
   };
-  const state = memory.state;
   const eventById = new Map(state.events.map(event => [event.id, event] as const));
   const characterById = new Map(state.characters.map(character => [character.id, character] as const));
 
+  append([
+    "@R30NCTX1",
+    "lang=" + atom(state.languageTag, 32),
+    "derived=1",
+    "source=graph",
+    "status=preserve",
+  ]);
+
   const recentCharacters = state.characters.slice(-MAX_NARRATIVE_CONTEXT_CHARACTERS);
-  if (recentCharacters.length > 0 && append("CHARACTER MENTIONS (identity status is explicit):")) {
-    for (const character of recentCharacters) {
-      const identity = resolveRuntime30NarrativeCharacterIdentityStatus(character);
-      const aliases = character.aliases.slice(0, 3).map(alias => compactContextField(alias, 48)).join(" / ");
-      if (!append("- [" + identity + "] " + compactContextField(character.id, 72) +
-          (aliases ? " names=" + aliases : "") +
-          "; mentions=" + String(character.mentions.length))) break;
-    }
+  for (const character of recentCharacters) {
+    if (!append([
+      "C",
+      resolveRuntime30NarrativeCharacterIdentityStatus(character),
+      atom(character.id, 72),
+      "aliases=" + JSON.stringify(character.aliases.slice(0, 3).map(alias => compactContextField(alias, 48))),
+      "mentions=" + String(character.mentions.length),
+    ])) break;
   }
 
   const recentEvents = state.events.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
-  if (recentEvents.length > 0 && append("EVENT ASSERTIONS (listed in source/ingestion order, not presumed chronology):")) {
-    for (const event of recentEvents) {
-      const roles = (event.arguments ?? []).slice(0, 4).map(argument =>
-        compactContextField(argument.role, 24) + "=" + compactContextField(argument.text, 64)
-      ).join(", ");
-      const line = "- [" + event.status + "] " + compactContextField(event.id, 72) +
-        ": " + compactContextField(event.predicate, 112) +
-        (roles ? "; roles: " + roles : "");
-      if (!append(line)) break;
-    }
+  for (const event of recentEvents) {
+    const roles = (event.arguments ?? []).slice(0, 4).map(argument => [
+      compactContextField(argument.role, 24),
+      compactContextField(argument.text, 64),
+    ]);
+    const anchors = event.evidence.slice(0, 2).map(item => [
+      compactContextField(item.quote, 48),
+      compactContextField(item.evidenceId, 64),
+    ]);
+    if (!append([
+      "E",
+      event.status,
+      atom(event.id, 72),
+      atom(event.predicate, 112),
+      "args=" + JSON.stringify(roles),
+      "src=" + JSON.stringify(anchors),
+    ])) break;
   }
 
   const chronologyAccredited = state.events.length > 0 &&
@@ -513,112 +528,118 @@ function buildRuntime30NarrativeContextSummary(
   if (chronologyAccredited) {
     const displayedTimeline = state.chronologicalEventIds.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
     const omitted = state.chronologicalEventIds.length - displayedTimeline.length;
-    if (append("ACCREDITED CHRONOLOGY (complete supported total order; event IDs follow the graph's verified sequence):")) {
-      if (omitted > 0) {
-        append("- Displaying the last " + String(displayedTimeline.length) +
-          " events of " + String(state.chronologicalEventIds.length) +
-          " in the accredited chronology; earlier events are omitted from this context window.");
-      }
-      for (const id of displayedTimeline) {
-        const event = eventById.get(id);
-        if (!event) continue;
-        const anchor = event.evidence[0];
-        const anchorText = anchor
-          ? "; source anchor=" + JSON.stringify(compactContextField(anchor.quote, 64)) +
-            " [" + compactContextField(anchor.evidenceId, 72) + "]"
-          : "";
-        if (!append("- [supported] " + compactContextField(id, 72) +
-            ": " + compactContextField(event.predicate, 112) + anchorText)) break;
-      }
+    append(["TL", "complete", "omitted=" + String(omitted)]);
+    for (const id of displayedTimeline) {
+      const event = eventById.get(id);
+      if (!event) continue;
+      const anchor = event.evidence[0];
+      if (!append([
+        "T",
+        atom(id, 72),
+        atom(event.predicate, 112),
+        "src=" + JSON.stringify(anchor
+          ? [compactContextField(anchor.quote, 64), compactContextField(anchor.evidenceId, 72)]
+          : []),
+      ])) break;
     }
   } else {
-    append("CHRONOLOGY STATUS: no complete supported total order is available. Event ingestion order is not chronology; do not infer which event occurred first from the event list above.");
+    append(["TL", "unaccredited", "no-complete-supported-total-order"]);
   }
 
   const temporalConstraints = state.relations.filter(item =>
     item.kind === "before" || item.kind === "after" || item.kind === "temporal-context"
   ).slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
-  if (temporalConstraints.length > 0 &&
-      append(chronologyAccredited
-        ? "ADDITIONAL TEMPORAL RELATIONS (retain their own status):"
-        : "PARTIAL TEMPORAL CONSTRAINTS (these do not establish a complete story chronology):")) {
-    for (const relation of temporalConstraints) {
-      const from = eventById.get(relation.from);
-      const to = eventById.get(relation.to);
-      const left = compactContextField(from?.predicate ?? relation.from, 72);
-      const right = compactContextField(to?.predicate ?? relation.to, 72);
-      const description = relation.kind === "temporal-context"
-        ? left + " is temporally associated with " + right +
-          " (direction not established; relation kind=temporal-context)"
-        : left + (relation.kind === "before" ? " occurs before " : " occurs after ") + right +
-          " (relation kind=" + relation.kind + ")";
-      const anchors = relation.evidence.slice(0, 2).map(item =>
-        JSON.stringify(compactContextField(item.quote, 48)) +
-        " [" + compactContextField(item.evidenceId, 56) + "]"
-      );
-      const evidenceText = anchors.length > 0 ? "; source anchors=" + anchors.join(" | ") : "";
-      if (!append("- [" + relation.status + "] " + description + evidenceText)) break;
-    }
+  for (const relation of temporalConstraints) {
+    const from = eventById.get(relation.from);
+    const to = eventById.get(relation.to);
+    const anchors = relation.evidence.slice(0, 2).map(item => [
+      compactContextField(item.quote, 48),
+      compactContextField(item.evidenceId, 56),
+    ]);
+    if (!append([
+      "TC",
+      relation.status,
+      relation.kind,
+      atom(from?.predicate ?? relation.from, 72),
+      atom(to?.predicate ?? relation.to, 72),
+      "id=" + atom(relation.id, 56),
+      "src=" + JSON.stringify(anchors),
+    ])) break;
   }
 
   const temporalIssues = state.issues.filter(issue =>
-    issue.code === "TEMPORAL_CYCLE" || issue.code === "EXPLICIT_NARRATIVE_CONTRADICTION"
+    issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT" ||
+    issue.code === "EXPLICIT_NARRATIVE_CONTRADICTION"
   ).slice(-8);
-  if (temporalIssues.length > 0 && append("TEMPORAL / CONTRADICTION WARNINGS (must remain unresolved):")) {
-    for (const issue of temporalIssues) {
-      const subjects = issue.subjectIds.map(id =>
-        compactContextField(eventById.get(id)?.predicate ?? id, 64) +
-        " [" + compactContextField(id, 48) + "]"
-      );
-      const subjectText = subjects.length > 0 ? "; affected events=" + subjects.join(" | ") : "";
-      if (!append("- [" + issue.severity + "] " + issue.code + subjectText + ": " +
-          compactContextField(issue.explanation, 180))) break;
-    }
+  for (const issue of temporalIssues) {
+    const subjects = issue.subjectIds.map(id => [
+      compactContextField(eventById.get(id)?.predicate ?? id, 64),
+      compactContextField(id, 48),
+    ]);
+    if (!append([
+      "W",
+      issue.severity,
+      issue.code,
+      "subjects=" + JSON.stringify(subjects),
+      "detail=" + atom(issue.explanation, 180),
+    ])) break;
   }
 
   const recentRelations = state.relations.slice(-MAX_NARRATIVE_CONTEXT_RELATIONS);
-  if (recentRelations.length > 0 && append("NARRATIVE LINKS (direction and status are preserved):")) {
-    for (const relation of recentRelations) {
-      const from = eventById.get(relation.from);
-      const to = eventById.get(relation.to);
-      const line = "- [" + relation.status + "] " +
-        compactContextField(from?.predicate ?? relation.from, 72) + " --" +
-        relation.kind + "--> " + compactContextField(to?.predicate ?? relation.to, 72);
-      if (!append(line)) break;
-    }
+  for (const relation of recentRelations) {
+    const from = eventById.get(relation.from);
+    const to = eventById.get(relation.to);
+    const anchors = relation.evidence.slice(0, 1).map(item => [
+      compactContextField(item.quote, 48),
+      compactContextField(item.evidenceId, 56),
+    ]);
+    if (!append([
+      "R",
+      relation.status,
+      relation.kind,
+      atom(from?.predicate ?? relation.from, 72),
+      atom(to?.predicate ?? relation.to, 72),
+      "id=" + atom(relation.id, 56),
+      "src=" + JSON.stringify(anchors),
+    ])) break;
   }
 
   const recentStates = state.states.slice(-MAX_NARRATIVE_CONTEXT_STATES);
-  if (recentStates.length > 0 && append("CHARACTER-STATE ASSERTIONS (not inferred from actions):")) {
-    for (const assertion of recentStates) {
-      const character = characterById.get(assertion.characterId);
-      const identity = character
-        ? resolveRuntime30NarrativeCharacterIdentityStatus(character)
-        : "unlinked";
-      const line = "- [" + assertion.status + "; identity=" + identity + "] " +
-        compactContextField(assertion.characterId, 64) + " " +
-        compactContextField(assertion.attribute, 32) + "=" +
-        compactContextField(assertion.value, 96) + " @ " +
-        compactContextField(eventById.get(assertion.atEventId)?.predicate ?? assertion.atEventId, 72);
-      if (!append(line)) break;
-    }
+  for (const assertion of recentStates) {
+    const character = characterById.get(assertion.characterId);
+    const identity = character
+      ? resolveRuntime30NarrativeCharacterIdentityStatus(character)
+      : "unlinked";
+    if (!append([
+      "S",
+      assertion.status,
+      identity,
+      atom(assertion.characterId, 64),
+      atom(assertion.attribute, 32),
+      atom(assertion.value, 96),
+      atom(eventById.get(assertion.atEventId)?.predicate ?? assertion.atEventId, 72),
+    ])) break;
   }
 
   const recentReferences = memory.references.candidates.slice(-MAX_NARRATIVE_CONTEXT_REFERENCES);
-  if (recentReferences.length > 0 && append("REFERENCE HYPOTHESES (never automatic identity merges):")) {
-    for (const candidate of recentReferences) {
-      const antecedents = candidate.antecedents.slice(0, 3)
-        .map(item => compactContextField(item.mention.text, 48)).join(" | ");
-      const line = "- [" + candidate.status + "; " + candidate.kind + "; " +
-        candidate.direction + "] " + compactContextField(candidate.expression.text, 56) +
-        " -> " + (antecedents || "no compatible antecedent") +
-        "; identity=" + candidate.candidateCharacterEvidenceStatus;
-      if (!append(line)) break;
-    }
+  for (const candidate of recentReferences) {
+    const antecedents = candidate.antecedents.slice(0, 3).map(item => [
+      compactContextField(item.mention.text, 48),
+      item.scope,
+      item.characterIdentityStatus,
+    ]);
+    if (!append([
+      "H",
+      candidate.status,
+      candidate.kind,
+      candidate.direction,
+      atom(candidate.expression.text, 56),
+      "ante=" + JSON.stringify(antecedents),
+      "identity=" + candidate.candidateCharacterEvidenceStatus,
+    ])) break;
   }
 
-  if (lines.length === 2) return "";
-  return lines.join("\n");
+  return records.length <= 1 ? "" : records.join("\n");
 }
 
 interface Runtime30NarrativeEngineContext {
