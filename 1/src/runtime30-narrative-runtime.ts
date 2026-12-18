@@ -265,7 +265,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
         answer: null,
         evidence: uniqueNarrativeEvidence([
           event.evidence,
-          ...base.evidence,
+          base.evidence,
           ...pendingStates.map(assertion => assertion.evidence),
           pendingEventEvidence,
         ]),
