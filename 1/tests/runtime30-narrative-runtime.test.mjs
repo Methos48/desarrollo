@@ -909,6 +909,26 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.ok(happened.evidence.some(item => item.quote === "escaped"));
 });
 
+for (const role of ["co-agent","co-patient"]) {
+  test("retains candidate " + role + " evidence in who-participated runtime answers",async()=>{
+    const source="Mara helped Tom."; 
+    const evidence=evidenceFor(source,"cooperative-role-"+role,"helped","Mara");
+    evidence.payload.candidates[0].relations[0].semanticRole=role;
+    const fixture=makeBundle(()=>({
+      engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[evidence]
+    }));
+    const result=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+      storyId:"story-cooperative-role-"+role,languageTag:"en",text:source
+    });
+    const answer=answerRuntime30NarrativeMemoryQuestion(result.memory,{
+      kind:"who-participated",eventId:result.segmentEventIds[0]
+    });
+    assert.equal(result.memory.state.events[0].arguments[0].role,role);
+    assert.equal(answer.status,"ambiguous");
+    assert.equal(answer.answer,null);
+    assert.ok(answer.evidence.some(item=>item.quote==="Mara"));
+  });
+}
 test("exposes candidate causal links as unresolved hypotheses for candidate story events", () => {
   const source = "Because rain fell, the match stopped.";
   const evidence = (quote, evidenceId) => {

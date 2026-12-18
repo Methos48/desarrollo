@@ -335,9 +335,13 @@ export function answerRuntime30NarrativeMemoryQuestion(
 
   if (base.status !== "unknown") return base;
 
+  const relevantParticipantRoles = new Set([
+    "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
+    "recipient", "beneficiary", "speaker", "addressee", "theme",
+    "protagonist", "antagonist", "co-agent", "co-patient", "causer"
+  ]);
   const relevantArguments = (event.arguments ?? []).filter(argument =>
-    ["agent", "actor", "patient", "undergoer", "experiencer", "stimulus", "recipient", "beneficiary", "causer"]
-      .includes(argument.role.toLowerCase())
+    relevantParticipantRoles.has(argument.role.normalize("NFKC").toLowerCase())
   );
   const withEvidence = (
     explanation: string,
