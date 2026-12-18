@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
+import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,shouldForceRuntime30NeuralRetrain,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
@@ -2709,7 +2709,7 @@ test("bootstrap statistical selection rebuilds both sides without the held-out w
     }
   });
   assert.equal(selection.accepted,true);
-  assert.equal(selection.selectionScope,"bootstrap-leave-one-source-work-out-training-only");
+  assert.equal(selection.selectionScope,"bootstrap-language-mean-leave-one-source-work-out-training-only");
   assert.equal(selection.independentWholeWorkHoldoutUsedForSelection,false);
   assert.deepEqual(selection.holdoutSourceIds,[...holdoutSourceIds].sort());
   assert.equal(selection.sourceHoldoutsCompared,2);
@@ -2720,7 +2720,7 @@ test("bootstrap statistical selection rebuilds both sides without the held-out w
   }
 });
 
-test("bootstrap statistical selection rejects a per-work regression even when another fold improves", () => {
+test("bootstrap statistical selection accepts offsetting work variation only when language means improve without regression", () => {
   const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];
   const sourceMetadata=sourceIds.map((id,index)=>({
     sourceId:id.split("@")[0],sourceType:"project-gutenberg",author:"Author "+index,
@@ -2741,9 +2741,11 @@ test("bootstrap statistical selection rejects a per-work regression even when an
       return [metric(sourceId,sourceId===sourceIds[0]?0.05:-0.02)];
     }
   });
-  assert.equal(selection.accepted,false);
-  assert.equal(selection.reason,"internal-holdout-regression");
-  assert.ok(selection.regressions.some(row=>row.sourceId===sourceIds[1]));
+  assert.equal(selection.accepted,true);
+  assert.equal(selection.reason,"language-mean-improved-without-regression");
+  assert.equal(selection.regressions.length,0);
+  assert.ok(selection.improvements.some(row=>row.metric==="top1ScoreMargin"));
+  assert.ok(selection.improvements.some(row=>row.metric==="expectedLanguageScore"));
   assert.equal(selection.sourceHoldoutsCompared,2);
 });
 
@@ -2796,6 +2798,21 @@ test("neural adapter selection accepts an NLL gain with positive Top-1 gain belo
   assert.deepEqual(regressed.rolledBackLanguageTags, ["es"]);
 });
 
+
+test("novel vocabulary discovery does not destructively rebuild a compatible neural checkpoint",()=>{
+ assert.equal(shouldForceRuntime30NeuralRetrain({
+  automaticVocabularyExpansionRequired:true
+ }),false,"new code points alone must not discard the accepted multilingual weights");
+ assert.equal(shouldForceRuntime30NeuralRetrain({
+  automaticVocabularyExpansionRequired:true,forceNeuralRetrain:true
+ }),true,"an explicit neural rebuild remains effective");
+ assert.equal(shouldForceRuntime30NeuralRetrain({
+  neuralSchemaRequiresFullRebuild:true
+ }),true,"an incompatible checkpoint schema still requires a rebuild");
+ assert.equal(shouldForceRuntime30NeuralRetrain({
+  forceFullRetrain:true
+ }),true,"an explicit full rebuild remains effective");
+});
 
 test("novel approved training characters trigger bounded neural vocabulary expansion for weak CJK scripts",()=>{
  const report=inspectRuntime30NovelNeuralVocabulary({

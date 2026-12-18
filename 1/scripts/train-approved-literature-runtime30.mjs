@@ -254,6 +254,29 @@ const NEURAL_NEGATIVE_SAMPLES=256;
 // complete-work holdout remains the final acceptance gate.
 // RUNTIME30-RETRAIN-NEURAL-120K explicitly replays the exact owner-approved source versions.
 export const RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE=1;
+
+/**
+ * A novel-codepoint inventory is not sufficient evidence to discard learned
+ * multilingual weights. Until vocabulary-row migration can preserve the old
+ * tensors, only an explicit rebuild request or an incompatible neural schema
+ * may force initialization from scratch.
+ */
+export function shouldForceRuntime30NeuralRetrain({
+ forceFullRetrain=false,
+ forceNeuralRetrain=false,
+ neuralSchemaRequiresFullRebuild=false,
+ automaticVocabularyExpansionRequired=false
+}={}){
+ for(const [key,value] of Object.entries({
+  forceFullRetrain,forceNeuralRetrain,neuralSchemaRequiresFullRebuild,automaticVocabularyExpansionRequired
+ })){
+  if(typeof value!=="boolean")throw Object.assign(
+   new Error(key+" must be boolean."),
+   {code:"INVALID_NEURAL_REBUILD_DECISION"}
+  );
+ }
+ return forceFullRetrain||forceNeuralRetrain||neuralSchemaRequiresFullRebuild;
+}
 // Adapter selection requires a clear NLL gain and no Top-1 regression on same-source
 // holdout. Final promotion still requires independent complete-work non-regression;
 // at least two distinct training works per language remain mandatory.
@@ -2095,13 +2118,17 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
     maxVocabulary:RUNTIME30_NEURAL_MAX_VOCABULARY
    })
   :null;
- const automaticNeuralVocabularyExpansionRebuild=neuralVocabularyExpansionAudit?.required===true;
- if(automaticNeuralVocabularyExpansionRebuild){
+ const automaticNeuralVocabularyExpansionDetected=neuralVocabularyExpansionAudit?.required===true;
+ if(automaticNeuralVocabularyExpansionDetected){
   dependencies.onProgress?.(Object.freeze({
-   event:"neural-vocabulary-expansion-rebuild-required",
+   event:"neural-vocabulary-expansion-deferred",
    reason:neuralVocabularyExpansionAudit.reason,
+   action:"preserve-checkpoint-and-train-adapters-with-existing-vocabulary",
    trainingPartitionOnly:true,
    holdoutUsedForSelection:false,
+   previousCheckpointPreservedForTraining:baselineNeuralCheckpoint!==null,
+   newCodePointsRemainOutOfVocabularyTargets:baselineNeuralCheckpoint!==null,
+   automaticFullNeuralRebuildTriggered:false,
    existingVocabularySize:neuralVocabularyExpansionAudit.existingVocabularySize,
    maximumVocabulary:neuralVocabularyExpansionAudit.maxVocabulary,
    remainingVocabularySlots:neuralVocabularyExpansionAudit.remainingVocabularySlots,
@@ -2118,9 +2145,12 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   previousNeuralCheckpoint&&previousNeuralCheckpoint.schema!==RUNTIME30_NEURAL_SCHEMA
  );
  const forceFullRetrain=explicitForceFullRetrain;
- const forceNeuralRetrain=forceFullRetrain||options.forceNeuralRetrain===true||
-  resolveRuntime30ForceNeuralRetrain()||neuralSchemaRequiresFullRebuild||
-  automaticNeuralVocabularyExpansionRebuild;
+ const forceNeuralRetrain=shouldForceRuntime30NeuralRetrain({
+  forceFullRetrain,
+  forceNeuralRetrain:options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain(),
+  neuralSchemaRequiresFullRebuild,
+  automaticVocabularyExpansionRequired:automaticNeuralVocabularyExpansionDetected
+ });
  if(neuralSchemaRequiresFullRebuild&&!explicitForceFullRetrain){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-legacy-schema-forced-neural-rebuild",
@@ -4535,7 +4565,9 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   neuralOutputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
   neuralVocabularyLimit:neuralVocabularyLimit,
   neuralVocabularyExpansionAudit,
-  automaticNeuralVocabularyExpansionRebuild,
+  automaticNeuralVocabularyExpansionDetected,
+  neuralVocabularyExpansionStatus:automaticNeuralVocabularyExpansionDetected
+   ?"deferred-preserve-existing-checkpoint-and-adapter-update":"not-required",
    neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
    neuralVocabularySize:neuralCheckpoint.vocabulary.length,
   neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
