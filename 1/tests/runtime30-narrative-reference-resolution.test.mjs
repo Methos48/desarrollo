@@ -70,7 +70,7 @@ test("preserves morphology and resolves a uniquely compatible pronoun to a provi
     event(text, "she-speak", "spoke", [argument(text, "She", "she-pronoun", "agent", "PRON", "Fem")]),
   ]);
   const resolution = resolveRuntime30NarrativeReferences(state);
-  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v4");
+  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v5");
   assert.equal(resolution.referenceCount, 1);
   assert.equal(resolution.uniquelyCandidateCount, 1);
   assert.equal(resolution.ambiguousCount, 0);
@@ -406,4 +406,77 @@ test("keeps pre-v4 generated mention IDs provisional when the status field is ab
   assert.equal(candidate.status,"candidate");
   assert.equal(candidate.antecedents[0].characterEvidenceStatus,"mention-only");
   assert.equal(candidate.candidateCharacterEvidenceStatus,"mention-only");
+});
+
+
+test("creates a provisional repeated-name link across events after NFKC normalization", () => {
+  const firstName = "Élodie";
+  const secondName = "E\u0301LODIE";
+  const text = firstName + " entered. " + secondName + " returned.";
+  const state = analyze(text, [
+    event(text, "elodie-enter", "entered", [
+      argument(text, firstName, "elodie-first-mention", "agent", "PROPN"),
+    ]),
+    event(text, "elodie-return", "returned", [
+      argument(text, secondName, "elodie-second-mention", "agent", "PROPN"),
+    ]),
+  ]);
+  const resolution = resolveRuntime30NarrativeReferences(state);
+  assert.equal(resolution.schema, "runtime30-narrative-reference-candidates-v5");
+  assert.equal(resolution.pronounReferenceCount, 0);
+  assert.equal(resolution.repeatedNameCandidateCount, 1);
+  assert.equal(resolution.referenceCount, 1);
+  const candidate = resolution.candidates[0];
+  assert.equal(candidate.kind, "repeated-name");
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.direction, "anaphoric");
+  assert.equal(candidate.expression.text, secondName);
+  assert.equal(candidate.antecedents.length, 1);
+  assert.equal(candidate.antecedents[0].mention.text, firstName);
+  assert.equal(candidate.antecedents[0].scope, "cross-event");
+  assert.match(candidate.explanation, /different people can share a name/i);
+  assert.ok(candidate.evidence.some(item => item.evidenceId === "elodie-first-mention"));
+  assert.ok(candidate.evidence.some(item => item.evidenceId === "elodie-second-mention"));
+});
+
+test("keeps repeated homonyms ambiguous instead of merging characters by name", () => {
+  const text = "Alex entered. Alex waited. Alex left.";
+  const starts = [];
+  let cursor = 0;
+  while (true) {
+    const start = text.indexOf("Alex", cursor);
+    if (start === -1) break;
+    starts.push(start);
+    cursor = start + 4;
+  }
+  assert.equal(starts.length, 3);
+  const argumentAt = (start, evidenceId) => ({
+    ...argument(text, "Alex", evidenceId, "agent", "PROPN"),
+    evidence: [{
+      ...sourceEvidence(text, "Alex", evidenceId),
+      startUtf16: start,
+      endUtf16: start + 4,
+    }],
+  });
+  const state = analyze(text, [
+    event(text, "alex-enter", "entered", [
+      argumentAt(starts[0], "alex-first-mention"),
+    ]),
+    event(text, "alex-wait", "waited", [
+      argumentAt(starts[1], "alex-second-mention"),
+    ]),
+    event(text, "alex-leave", "left", [
+      argumentAt(starts[2], "alex-third-mention"),
+    ]),
+  ]);
+  const repeated = resolveRuntime30NarrativeReferences(state).candidates
+    .filter(item => item.kind === "repeated-name");
+  assert.equal(repeated.length, 2);
+  assert.equal(repeated[0].status, "candidate");
+  assert.equal(repeated[1].status, "ambiguous");
+  assert.deepEqual(repeated[1].antecedents.map(item => item.mention.startUtf16), starts.slice(0, 2));
+  assert.match(repeated[1].explanation, /different people can share a name/i);
+  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-first-mention"));
+  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-second-mention"));
+  assert.ok(repeated[1].evidence.some(item => item.evidenceId === "alex-third-mention"));
 });

@@ -740,7 +740,7 @@ test("keeps a registered character as a provisional cross-segment pronoun candid
     text: secondText,
     previous: previousMemory,
   });
-  assert.equal(result.references.schema, "runtime30-narrative-reference-candidates-v4");
+  assert.equal(result.references.schema, "runtime30-narrative-reference-candidates-v5");
   assert.equal(result.memory.state.characters.length, 1);
   assert.equal(result.references.referenceCount, 1);
   assert.equal(result.references.candidates[0].status, "candidate");
@@ -1174,4 +1174,63 @@ test("retains source-grounded candidate character states across segments and enc
   const restored = restoreRuntime30NarrativeMemory(envelope, key, artifactId);
   assert.deepEqual(restored.state.states, second.memory.state.states);
   assert.equal(restored.state.characters[0].identityStatus, "mention-only");
+});
+
+
+test("links repeated proper-name mentions across segments without merging character identities", async () => {
+  const firstText = "Mara entered.";
+  const secondText = "Mara returned.";
+  const fixture = makeBundle(request => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [evidenceFor(
+      request.text,
+      "repeated-name-segment-evidence",
+      request.text === firstText ? "entered" : "returned",
+      "Mara",
+    )],
+  }));
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-repeated-name-continuity",
+    languageTag: "en",
+    text: firstText,
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-repeated-name-continuity",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+
+  assert.equal(second.memory.state.events.length, 2);
+  assert.equal(second.memory.state.characters.length, 2);
+  assert.deepEqual(
+    second.memory.state.characters.map(item => item.identityStatus),
+    ["mention-only", "mention-only"],
+  );
+  assert.deepEqual(second.memory.state.events.map(item => item.participants), [[], []]);
+  assert.equal(second.references.pronounReferenceCount, 0);
+  assert.equal(second.references.repeatedNameCandidateCount, 1);
+  const candidate = second.references.candidates[0];
+  assert.equal(candidate.kind, "repeated-name");
+  assert.equal(candidate.status, "candidate");
+  assert.equal(candidate.expression.text, "Mara");
+  assert.equal(candidate.antecedents[0].mention.text, "Mara");
+  assert.equal(candidate.antecedents[0].scope, "cross-event");
+  assert.equal(candidate.candidateCharacterIdentityStatus, "unique-candidate");
+  assert.equal(candidate.candidateCharacterEvidenceStatus, "mention-only");
+  assert.match(candidate.explanation, /different people can share a name/i);
+
+  const who = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "who-participated",
+    eventId: second.segmentEventIds[0],
+  });
+  assert.equal(who.status, "ambiguous");
+  assert.equal(who.answer, null);
+  assert.match(who.explanation, /provisional hypothesis/i);
+  assert.ok(who.evidence.some(item => item.quote === "Mara" &&
+    item.startUtf16 === firstText.indexOf("Mara")));
+  assert.ok(who.evidence.some(item => item.quote === "Mara" &&
+    item.startUtf16 === firstText.length + secondText.indexOf("Mara")));
 });

@@ -1520,6 +1520,7 @@ export {
 export type {
   Runtime30NarrativeReferenceStatus,
   Runtime30NarrativeReferenceDirection,
+  Runtime30NarrativeReferenceKind,
   Runtime30NarrativeReferenceMention,
   Runtime30NarrativeReferenceAntecedent,
   Runtime30NarrativeReferenceCandidate,

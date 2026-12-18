@@ -15,6 +15,7 @@ import type {
 
 export type Runtime30NarrativeReferenceStatus = "candidate" | "ambiguous" | "unresolved";
 export type Runtime30NarrativeReferenceDirection = "anaphoric" | "cataphoric" | "none";
+export type Runtime30NarrativeReferenceKind = "pronoun" | "repeated-name";
 
 export interface Runtime30NarrativeReferenceMention {
   readonly eventId: string;
@@ -43,6 +44,7 @@ export interface Runtime30NarrativeReferenceAntecedent {
 
 export interface Runtime30NarrativeReferenceCandidate {
   readonly id: string;
+  readonly kind: Runtime30NarrativeReferenceKind;
   readonly status: Runtime30NarrativeReferenceStatus;
   readonly direction: Runtime30NarrativeReferenceDirection;
   readonly expression: Runtime30NarrativeReferenceMention;
@@ -56,9 +58,11 @@ export interface Runtime30NarrativeReferenceCandidate {
 }
 
 export interface Runtime30NarrativeReferenceResolution {
-  readonly schema: "runtime30-narrative-reference-candidates-v4";
+  readonly schema: "runtime30-narrative-reference-candidates-v5";
   readonly languageTag: string;
   readonly referenceCount: number;
+  readonly pronounReferenceCount: number;
+  readonly repeatedNameCandidateCount: number;
   readonly uniquelyCandidateCount: number;
   readonly ambiguousCount: number;
   readonly unresolvedCount: number;
@@ -145,6 +149,10 @@ function compatibleReadings(
   };
 }
 
+function normalizedProperName(value: string, languageTag: string): string {
+  return value.normalize("NFKC").trim().toLocaleLowerCase(languageTag);
+}
+
 function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
   const output: MentionWithArgument[] = [];
   for (const event of state.events) {
@@ -202,17 +210,25 @@ function collectMentions(state: NarrativeStoryState): MentionWithArgument[] {
 function resolveOne(
   target: MentionWithArgument,
   mentions: readonly MentionWithArgument[],
+  kind: Runtime30NarrativeReferenceKind,
+  languageTag: string,
 ): Runtime30NarrativeReferenceCandidate {
   // Use disjoint source spans rather than event IDs alone: semantic roles from
   // one clause can establish a provisional intra-event pronoun candidate.
   const prior = mentions.filter(item =>
     ANTECEDENT_UPOS.has(item.mention.upos) &&
-    item.mention.endUtf16 <= target.mention.startUtf16
+    item.mention.eventId !== target.mention.eventId &&
+    item.mention.endUtf16 <= target.mention.startUtf16 &&
+    (kind === "pronoun" || (
+      item.mention.upos === "PROPN" &&
+      normalizedProperName(item.mention.text, languageTag) ===
+        normalizedProperName(target.mention.text, languageTag)
+    ))
   );
-  const later = mentions.filter(item =>
+  const later = kind === "pronoun" ? mentions.filter(item =>
     ANTECEDENT_UPOS.has(item.mention.upos) &&
     item.mention.startUtf16 >= target.mention.endUtf16
-  );
+  ) : [];
   const toAntecedents = (pool: readonly MentionWithArgument[]) => {
     let uncertainMorphology = false;
     const items = pool.flatMap(item => {
@@ -271,7 +287,11 @@ function resolveOne(
     ...antecedents.flatMap(item => item.evidence)
   ]);
   let explanation: string;
-  if (target.argument.morphologyStatus === "conflict") {
+  if (kind === "repeated-name" && status === "ambiguous") {
+    explanation = "Several prior participant mentions share the same normalized proper-name form. This is an ambiguous repeated-name hypothesis: different people can share a name, so no character identity is selected or merged.";
+  } else if (kind === "repeated-name") {
+    explanation = "One prior participant mention shares the same NFKC- and locale-normalized proper-name form. This is only a provisional identity hypothesis; different people can share a name, so the runtime does not merge characters or confirm coreference.";
+  } else if (target.argument.morphologyStatus === "conflict") {
     explanation = "The pronoun has conflicting morphology analyses; any retained links remain ambiguous and are not resolved as an identity.";
   } else if (target.argument.morphologyStatus === "ambiguous") {
     explanation = "The pronoun has ambiguous morphology; its available readings are not used to eliminate possible antecedents.";
@@ -293,6 +313,7 @@ function resolveOne(
   }
   return Object.freeze({
     id: "reference:" + target.mention.eventId + ":argument:" + target.mention.argumentIndex,
+    kind,
     status,
     direction,
     expression: target.mention,
@@ -324,13 +345,48 @@ export function resolveRuntime30NarrativeReferences(
     throw new TypeError("Narrative reference resolution requires a validated story state.");
   }
   const mentions = collectMentions(state);
-  const candidates = mentions
-    .filter(item => item.mention.upos === "PRON")
-    .map(item => resolveOne(item, mentions));
+  // Keep pronoun candidates first to preserve the existing consumer ordering.
+  const pronounMentions = mentions.filter(item => item.mention.upos === "PRON");
+  const pronounCandidates = pronounMentions.map(item =>
+    resolveOne(item, mentions, "pronoun", state.languageTag)
+  );
+
+  // Repeated proper names are useful continuity hypotheses, but identical
+  // spellings are not proof of identity. Keep each source span distinct and
+  // require a prior occurrence in a different event before emitting a link.
+  const earlierProperNames = new Map<string, Map<string, MentionWithArgument>>();
+  const repeatedNameCandidates: Runtime30NarrativeReferenceCandidate[] = [];
+  for (const mention of mentions) {
+    if (mention.mention.upos !== "PROPN") continue;
+    const key = normalizedProperName(mention.mention.text, state.languageTag);
+    if (key.length === 0) continue;
+    const earlierBySpan = earlierProperNames.get(key);
+    if (earlierBySpan) {
+      const priorMentions = [...earlierBySpan.values()].filter(item =>
+        item.mention.eventId !== mention.mention.eventId
+      );
+      if (priorMentions.length > 0) {
+        repeatedNameCandidates.push(resolveOne(
+          mention,
+          priorMentions,
+          "repeated-name",
+          state.languageTag,
+        ));
+      }
+    }
+    const bySpan = earlierBySpan ?? new Map<string, MentionWithArgument>();
+    const spanKey = mention.mention.startUtf16 + ":" + mention.mention.endUtf16;
+    if (!bySpan.has(spanKey)) bySpan.set(spanKey, mention);
+    if (!earlierBySpan) earlierProperNames.set(key, bySpan);
+  }
+
+  const candidates = [...pronounCandidates, ...repeatedNameCandidates];
   return Object.freeze({
-    schema: "runtime30-narrative-reference-candidates-v4",
+    schema: "runtime30-narrative-reference-candidates-v5",
     languageTag: state.languageTag,
     referenceCount: candidates.length,
+    pronounReferenceCount: pronounCandidates.length,
+    repeatedNameCandidateCount: repeatedNameCandidates.length,
     uniquelyCandidateCount: candidates.filter(item => item.status === "candidate").length,
     ambiguousCount: candidates.filter(item => item.status === "ambiguous").length,
     unresolvedCount: candidates.filter(item => item.status === "unresolved").length,
