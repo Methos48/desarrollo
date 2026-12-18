@@ -598,7 +598,7 @@ test("requires complete, consistent subword evidence for all 30 base-language pr
     ...perLanguage.slice(0,29),{...perLanguage[29],languageTag:perLanguage[0].languageTag}
   ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
   assert.throws(()=>validateRuntime30SpecialistSubwordSummary({...summary,perLanguage:[
-    ...perLanguage.slice(0,29),{...perLanguage[29],retainedCheckpointFeatures:257}
+    ...perLanguage.slice(0,29),{...perLanguage[29],retainedCheckpointFeatures:513}
   ]}),{code:"SPECIALIST_SUBWORD_METRICS_INVALID"});
 });
 

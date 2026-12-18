@@ -20,7 +20,7 @@ test("retains cross-document specialist evidence ahead of highly repetitive sing
   const result=trainRuntime30SpecialistCorpusProfiles(documents);
   const syntax=result.languages.find(language=>language.languageTag==="en")?.layers.syntax;
   assert.ok(syntax);
-  assert.ok(syntax.distinctFeatureCount>256,"fixture must exceed the retained feature budget");
+  assert.ok(syntax.distinctFeatureCount>512,"fixture must exceed the retained feature budget");
   const crossContextHash=createHash("sha256").update("adjacent:cross>context").digest("hex");
   assert.ok(syntax.features.some(feature=>feature.keyHash===crossContextHash),
     "a pattern supported by two independent documents must survive the compact profile");
@@ -69,7 +69,7 @@ test("all nine specialist objectives receive language-specific corpus signals in
       assert.ok(layer.observations>0);
       assert.ok(layer.distinctFeatureCount>0);
       assert.ok(layer.retainedFeatureCount>0);
-      assert.ok(layer.retainedFeatureCount<=256);
+      assert.ok(layer.retainedFeatureCount<=512);
       assert.equal(layer.storedFeatureCount,layer.distinctFeatureCount);
       assert.ok(layer.storedFeatureCount<=20_000);
       assert.equal(typeof layer.featureCapacityReached,"boolean");
@@ -366,7 +366,7 @@ test("specialist feature-cap truncation is explicit and visible instead of silen
   assert.ok(syntax);
   assert.equal(syntax.featureCapacityReached,true);
   assert.ok(syntax.truncatedFeatureObservations>0);
-  assert.equal(syntax.retainedFeatureCount,256);
+  assert.equal(syntax.retainedFeatureCount,512);
   assert.equal(syntax.storedFeatureCount,20_000);
   assert.equal(syntax.distinctFeatureCount,20_000);
   const uncapped=result.languages[0]?.layers.pragmatics;
@@ -395,7 +395,7 @@ test("learns hashed prefix, internal and suffix subword candidates across indepe
   assert.ok(morphology.subwordObservations>0);
   assert.ok(morphology.storedSubwordFeatureCount>=3);
   assert.ok(morphology.retainedSubwordFeatureCount>0);
-  assert.ok(morphology.retainedSubwordFeatureCount<=Math.min(256,morphology.storedSubwordFeatureCount));
+  assert.ok(morphology.retainedSubwordFeatureCount<=Math.min(512,morphology.storedSubwordFeatureCount));
   assert.ok(morphology.features.every(feature=>Object.keys(feature).sort().join(",")==="documentSupport,keyHash,occurrences,sourceSupport"),
     "serialized subword features must expose hashes and support counts, never literal subword text");
 });

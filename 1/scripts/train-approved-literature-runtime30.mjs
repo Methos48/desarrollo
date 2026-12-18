@@ -78,6 +78,8 @@ function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackag
 const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 // RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
 const DEFAULT_MAX_CODE_POINTS=24000;
+// Larger source-disjoint specialist probes reduce variance in the hashed feature-coverage comparison.
+export const RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET=4096;
 // RUNTIME30-FULL-RETRAIN-120K: queue a serialized maximum-budget rebuild after the active source-segmentation cycle; do not cancel the running acquisition.
 const MAX_TRAINING_CODE_POINTS=120000;
 const RECORD_CHUNK_CODE_POINTS=1000;
@@ -3664,7 +3666,7 @@ const neuralTrainingExamplesByLanguage=new Map();
   }
   const sourceDisjoint=!specialistDiagnosticTrainingSourceIds.has(source.sourceId);
   if(!sourceDisjoint)fail("Specialist diagnostic holdout source overlaps training: "+source.sourceId,"SPECIALIST_DIAGNOSTIC_HOLDOUT_LEAKAGE");
-  const requestText=Array.from(sample).slice(0,1500).join("");
+  const requestText=Array.from(sample).slice(0,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET).join("");
   try{
    const response=await specialistDiagnosticBundle.linguisticSpecialist.analyze(createRuntime30EngineRequest({
     text:requestText,languageTag:languageBase,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
@@ -3768,7 +3770,7 @@ const neuralTrainingExamplesByLanguage=new Map();
     sourceId:source.sourceId,
     sourceVersionId:createRuntime30TrainingSourceVersionId(source),
     languageTag,
-    text:Array.from(sample).slice(0,1500).join("")
+    text:Array.from(sample).slice(0,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET).join("")
    };
   });
   const candidateSpecialistTrainingSources=trainingSourceRows.map(row=>({

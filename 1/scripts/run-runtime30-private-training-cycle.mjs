@@ -487,7 +487,7 @@ export function validateRuntime30SpecialistSubwordSummary(summary) {
         !Number.isSafeInteger(row.observations) || row.observations < 1 ||
         !Number.isSafeInteger(row.storedUniqueFeatures) || row.storedUniqueFeatures < 1 ||
         !Number.isSafeInteger(row.retainedCheckpointFeatures) || row.retainedCheckpointFeatures < 1 ||
-        row.retainedCheckpointFeatures > Math.min(256, row.storedUniqueFeatures) ||
+        row.retainedCheckpointFeatures > Math.min(512, row.storedUniqueFeatures) ||
         row.storedUniqueFeatures > row.observations || row.storedUniqueFeatures > 20_000) {
       fail("Specialist subword metrics contain a duplicate language or invalid feature counts.", "SPECIALIST_SUBWORD_METRICS_INVALID");
     }

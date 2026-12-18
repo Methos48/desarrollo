@@ -45,7 +45,7 @@ export interface Runtime30SpecialistLayerTrainingSummary {
   readonly observations: number;
   /** Distinct features aggregated in memory; this is capped and may be incomplete when featureCapacityReached is true. */
   readonly distinctFeatureCount: number;
-  /** Features retained in the compact checkpoint after ranking (at most 256). */
+  /** Features retained in the compact checkpoint after ranking (at most 512). */
   readonly retainedFeatureCount: number;
   /** Features held in the bounded in-memory map before checkpoint ranking (at most 20,000). */
   readonly storedFeatureCount: number;
@@ -116,7 +116,7 @@ interface MutableLanguage {
 const MAX_FEATURES_PER_LAYER_LANGUAGE = 20_000;
 // Semantic co-occurrence is bounded to nearby context; whole-sentence pairing adds noisy associations.
 const SEMANTIC_CONTEXT_WINDOW_TOKENS = 4;
-const RETAINED_FEATURES_PER_LAYER_LANGUAGE = 256;
+const RETAINED_FEATURES_PER_LAYER_LANGUAGE = 512;
 // Training must be reproducible across host ICU/CLDR versions; never use Intl.Segmenter here.
 
 const FEATURE_ENCODER = new TextEncoder();
