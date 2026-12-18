@@ -78,6 +78,8 @@ export interface Runtime30NarrativeRuntimeResult {
   /** Explicit previous-event links admitted only after story-ID and source-span validation. */
   readonly crossSegmentRelationsApplied: number;
   readonly crossSegmentRelationAbstentions: readonly string[];
+  /** Candidate same-character edges projected only from unique cross-event anaphoric references. */
+  readonly sameCharacterRelationsApplied: number;
   readonly references: Runtime30NarrativeReferenceResolution;
   /** Story-graph status, separate from engine execution and layer reconciliation. */
   readonly narrativeStatus: Runtime30NarrativeInterpretationStatus;
@@ -98,7 +100,7 @@ const DEFAULT_NARRATIVE_LAYERS: readonly Runtime30Layer[] = Object.freeze([
 ]);
 
 export const RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY =
-  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, retains explicit specialist-supplied character-state assertions only as source-quoted candidates, and derives provisional pronoun-reference candidates from preserved morphology. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
+  "This path integrates concurrent engine output into a source-grounded candidate graph, registers proper-noun participant spans as separate mention-only nodes, retains explicit specialist-supplied character-state assertions only as source-quoted candidates, and derives provisional pronoun-reference candidates from preserved morphology. A unique cross-event anaphoric candidate may be represented as a candidate same-character event link, but mention nodes are never merged and identity is never confirmed by this projection. A mention is not a confirmed identity, and a unique reference candidate remains provisional; motives, causal links, implicit meaning, perspective shifts and long-range coherence remain unresolved unless separately represented by supported evidence.";
 
 function validatePreviousMemory(
   storyId: string,
@@ -1007,7 +1009,7 @@ export async function analyzeRuntime30NarrativeSegment(
       evidence:relationEvidence
     }));
   }
-  const state=crossSegmentRelations.length===0
+  const stateWithExplicitCrossSegmentRelations=crossSegmentRelations.length===0
     ? appendedState
     : buildRuntime30NarrativeState({
         storyId:appendedState.storyId,
@@ -1017,6 +1019,68 @@ export async function analyzeRuntime30NarrativeSegment(
         events:appendedState.events,
         relations:[...appendedState.relations,...crossSegmentRelations],
         states:appendedState.states
+      });
+  const preliminaryReferences=resolveRuntime30NarrativeReferences(stateWithExplicitCrossSegmentRelations);
+
+  // Project only a unique, morphology-compatible, source-grounded cross-event
+  // anaphoric reference into a candidate event edge. The edge never merges
+  // mention nodes or promotes a possible coreference to a confirmed identity.
+  const sameCharacterRelations:NarrativeStoryState["relations"][number][]=[];
+  if (previous) {
+    const currentEventIds=new Set(events.map(event=>event.id));
+    for (const candidate of preliminaryReferences.candidates) {
+      if (candidate.kind!=="pronoun" || candidate.status!=="candidate" ||
+          candidate.direction!=="anaphoric" ||
+          candidate.candidateCharacterIdentityStatus!=="unique-candidate" ||
+          candidate.candidateCharacterIds.length!==1 || candidate.antecedents.length!==1) continue;
+      const antecedent=candidate.antecedents[0]!;
+      if (antecedent.scope!=="cross-event" ||
+          antecedent.characterIdentityStatus!=="unique" ||
+          antecedent.characterEvidenceStatus==="unlinked" ||
+          antecedent.characterEvidenceStatus==="mixed") continue;
+      const sourceEventId=antecedent.mention.eventId;
+      const targetEventId=candidate.expression.eventId;
+      const sourceEvent=previous.state.events.find(event=>event.id===sourceEventId);
+      const targetEvent=stateWithExplicitCrossSegmentRelations.events.find(event=>event.id===targetEventId);
+      if (!sourceEvent || sourceEvent.status==="disputed" || sourceEvent.status==="unknown" ||
+          !currentEventIds.has(targetEventId) || !targetEvent || sourceEvent.id===targetEvent.id) continue;
+      const alreadyLinked=stateWithExplicitCrossSegmentRelations.relations.some(relation=>
+        relation.kind==="same-character" && relation.from===sourceEvent.id && relation.to===targetEvent.id
+      );
+      if (alreadyLinked) continue;
+      const candidateEvidence=candidate.evidence.map(item=>Object.freeze({
+        ...item,
+        provenance:Object.freeze([
+          ...item.provenance,
+          "cross-segment-reference-candidate:"+candidate.id,
+          "cross-segment-character-candidate:"+candidate.candidateCharacterIds[0]
+        ])
+      }));
+      const relationEvidence=uniqueNarrativeEvidence([
+        sourceEvent.evidence,
+        targetEvent.evidence,
+        candidateEvidence
+      ]);
+      sameCharacterRelations.push(Object.freeze({
+        id:"segment-"+segmentStartUtf16+"-reference-link-"+sameCharacterRelations.length,
+        from:sourceEvent.id,
+        to:targetEvent.id,
+        kind:"same-character",
+        status:"candidate",
+        evidence:relationEvidence
+      }));
+    }
+  }
+  const state=sameCharacterRelations.length===0
+    ? stateWithExplicitCrossSegmentRelations
+    : buildRuntime30NarrativeState({
+        storyId:stateWithExplicitCrossSegmentRelations.storyId,
+        languageTag:stateWithExplicitCrossSegmentRelations.languageTag,
+        text:sourceText,
+        characters:stateWithExplicitCrossSegmentRelations.characters,
+        events:stateWithExplicitCrossSegmentRelations.events,
+        relations:[...stateWithExplicitCrossSegmentRelations.relations,...sameCharacterRelations],
+        states:stateWithExplicitCrossSegmentRelations.states
       });
   const references = resolveRuntime30NarrativeReferences(state);
   const memory = Object.freeze({ state, sourceText, references });
@@ -1031,6 +1095,7 @@ export async function analyzeRuntime30NarrativeSegment(
     segmentEventIds,
     crossSegmentRelationsApplied:crossSegmentRelations.length,
     crossSegmentRelationAbstentions:Object.freeze(crossSegmentRelationAbstentions),
+    sameCharacterRelationsApplied:sameCharacterRelations.length,
     references,
     narrativeStatus: interpretationStatus(state),
     capabilityBoundary: RUNTIME30_NARRATIVE_CAPABILITY_BOUNDARY,

@@ -1094,8 +1094,76 @@ test("derives a cross-segment anaphoric candidate from preserved specialist morp
   assert.equal(second.references.candidates[0].expression.text, "She");
   assert.equal(second.references.candidates[0].antecedents[0].scope, "cross-event");
   assert.equal(second.memory.references.candidates[0].antecedents[0].mention.text, "Mara");
+  assert.equal(second.sameCharacterRelationsApplied,1);
+  const link=second.memory.state.relations.find(item=>item.kind==="same-character");
+  assert.ok(link);
+  assert.equal(link.status,"candidate");
+  assert.equal(link.from,first.segmentEventIds[0]);
+  assert.equal(link.to,second.segmentEventIds[0]);
+  assert.ok(link.evidence.some(item=>item.quote==="Mara"));
+  assert.ok(link.evidence.some(item=>item.quote==="She"));
+  assert.ok(link.evidence.every(item=>
+    (first.memory.sourceText+sourceTwo).slice(item.startUtf16,item.endUtf16)===item.quote
+  ));
+  assert.equal(second.memory.state.characters.every(item=>item.identityStatus!=="confirmed"),true,
+    "a candidate same-character edge must not confirm a character identity");
 });
 
+
+test("does not create a same-character edge when a cross-event pronoun has multiple compatible antecedents", async () => {
+  const previousText="Mara entered. Maria arrived.";
+  const span=(quote,evidenceId)=>{
+    const startUtf16=previousText.indexOf(quote);
+    assert.notEqual(startUtf16,-1);
+    return {
+      startUtf16,endUtf16:startUtf16+quote.length,quote,evidenceId,
+      engine:"reviewed-test-fixture",provenance:["fixture:ambiguous-cross-event-reference"]
+    };
+  };
+  const maraMention=span("Mara","mara-mention");
+  const mariaMention=span("Maria","maria-mention");
+  const state=buildRuntime30NarrativeState({
+    storyId:"story-ambiguous-cross-event-reference",
+    languageTag:"en",
+    text:previousText,
+    characters:[
+      {id:"mara-mention-node",aliases:["Mara"],identityStatus:"mention-only",mentions:[maraMention]},
+      {id:"maria-mention-node",aliases:["Maria"],identityStatus:"mention-only",mentions:[mariaMention]}
+    ],
+    events:[
+      {
+        id:"mara-entered",predicate:"entered",participants:[],
+        arguments:[{role:"agent",text:"Mara",lemma:"Mara",upos:"PROPN",
+          morphologyStatus:"not-supplied",evidence:[maraMention]}],
+        status:"candidate",evidence:[span("entered","mara-entered-event")]
+      },
+      {
+        id:"maria-arrived",predicate:"arrived",participants:[],
+        arguments:[{role:"agent",text:"Maria",lemma:"Maria",upos:"PROPN",
+          morphologyStatus:"not-supplied",evidence:[mariaMention]}],
+        status:"candidate",evidence:[span("arrived","maria-arrived-event")]
+      }
+    ],
+    relations:[]
+  });
+  const previous=Object.freeze({
+    state,sourceText:previousText,references:resolveRuntime30NarrativeReferences(state)
+  });
+  const currentText="She laughed.";
+  const fixture=makeBundle(()=>({
+    engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+    evidence:[evidenceFor(currentText,"current-laugh-event","laughed","She")]
+  }));
+  const result=await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-ambiguous-cross-event-reference",
+    languageTag:"en",text:currentText,previous
+  });
+  assert.equal(result.references.candidates.length,1);
+  assert.equal(result.references.candidates[0].status,"ambiguous");
+  assert.equal(result.references.candidates[0].antecedents.length,2);
+  assert.equal(result.sameCharacterRelationsApplied,0);
+  assert.equal(result.memory.state.relations.length,0);
+});
 
 test("future candidate character-state hypotheses do not contaminate earlier trajectory queries", () => {
   const source = "Mara hid the key. Mara found the map. Mara opened the gate.";
