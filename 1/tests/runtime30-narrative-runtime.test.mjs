@@ -207,6 +207,24 @@ test("discourse cue candidates preserve Spanish causal direction and Chinese tem
   assert.equal(koreanRelations.length, 1);
   assert.deepEqual([koreanRelations[0].from, koreanRelations[0].to], ["arrived-earlier", "left-later"]);
   assert.equal(koreanRelations[0].kind, "before");
+
+  const japanese = "彼が去った後で彼女が来た";
+  const japaneseRelations = inferRuntime30NarrativeDiscourseCueRelations(japanese, "ja", [
+    makeEvent("left-ja", "去った", japanese),
+    makeEvent("came-ja", "来た", japanese),
+  ]);
+  assert.equal(japaneseRelations.length, 1);
+  assert.deepEqual([japaneseRelations[0].from, japaneseRelations[0].to], ["left-ja", "came-ja"]);
+  assert.equal(japaneseRelations[0].kind, "before");
+
+  const thai = "เขาออกไปก่อนฉันมาถึง";
+  const thaiRelations = inferRuntime30NarrativeDiscourseCueRelations(thai, "th", [
+    makeEvent("left-th", "ออกไป", thai),
+    makeEvent("arrived-th", "มาถึง", thai),
+  ]);
+  assert.equal(thaiRelations.length, 1);
+  assert.deepEqual([thaiRelations[0].from, thaiRelations[0].to], ["left-th", "arrived-th"]);
+  assert.equal(thaiRelations[0].kind, "before");
 });
 
 test("namespaces extracted temporal clause relations with their events in the story graph",async()=>{

@@ -57,8 +57,16 @@ function escapeRegex(value: string): string {
   return [...value].map(character => special.has(character) ? "\\" + character : character).join("");
 }
 
-function cuePattern(phrase: string): RegExp {
+// Chinese, Japanese and Thai do not normally separate words with spaces.
+ // Their explicitly listed connectives are matched inside continuous script text;
+ // the source-anchored predicate pair still constrains attachment.
+const NO_INTERWORD_SPACE_LANGUAGES = new Set(["zh", "ja", "th"]);
+
+function cuePattern(phrase: string, languageBase: string): RegExp {
   const body = phrase.trim().split(/\s+/u).map(escapeRegex).join("\\s+");
+  if (NO_INTERWORD_SPACE_LANGUAGES.has(languageBase)) {
+    return new RegExp(body, "giu");
+  }
   return new RegExp(
     "(?<![\\p{L}\\p{M}\\p{N}])" + body + "(?![\\p{L}\\p{M}\\p{N}])",
     "giu"
@@ -137,7 +145,7 @@ export function inferRuntime30NarrativeDiscourseCueRelations(
   let matchCount=0;
   for(let cueIndex=0;cueIndex<ordered.length;cueIndex++){
     const [phrase,kind,direction]=ordered[cueIndex]!;
-    const pattern=cuePattern(phrase);
+    const pattern=cuePattern(phrase,languageBase);
     let match:RegExpExecArray|null;
     while((match=pattern.exec(text))!==null){
       if(++matchCount>1024)break;
