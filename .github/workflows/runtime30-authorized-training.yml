@@ -1,4 +1,5 @@
 name: RUNTIME-30 authorized corpus training (private persistent or ephemeral encrypted)
+# Explicit operator-requested neural retrains are triggered by a main-branch commit containing RUNTIME30-RETRAIN-NEURAL-120K.
 
 on:
   push:
