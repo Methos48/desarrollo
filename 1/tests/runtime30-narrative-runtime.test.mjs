@@ -208,6 +208,15 @@ test("discourse cue candidates preserve Spanish causal direction and Chinese tem
   assert.deepEqual([koreanRelations[0].from, koreanRelations[0].to], ["arrived-earlier", "left-later"]);
   assert.equal(koreanRelations[0].kind, "before");
 
+  const regionalChinese = "甲离开之后乙到达";
+  const regionalRelations = inferRuntime30NarrativeDiscourseCueRelations(regionalChinese, "zh-Hans", [
+    makeEvent("left-zh-hans", "离开", regionalChinese),
+    makeEvent("arrived-zh-hans", "到达", regionalChinese),
+  ]);
+  assert.equal(regionalRelations.length, 1);
+  assert.deepEqual([regionalRelations[0].from, regionalRelations[0].to], ["left-zh-hans", "arrived-zh-hans"]);
+  assert.equal(regionalRelations[0].kind, "before");
+
   const japanese = "彼が去った後で彼女が来た";
   const japaneseRelations = inferRuntime30NarrativeDiscourseCueRelations(japanese, "ja", [
     makeEvent("left-ja", "去った", japanese),

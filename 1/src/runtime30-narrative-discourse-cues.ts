@@ -132,7 +132,8 @@ export function inferRuntime30NarrativeDiscourseCueRelations(
      !Array.isArray(events)||!Array.isArray(existingRelations)){
     throw new TypeError("Narrative discourse-cue inference requires text, a language tag and graph arrays.");
   }
-  const cues=RAW_CUES[languageTag.split("-")[0]!.toLowerCase()];
+  const languageBase=languageTag.split("-")[0]!.toLowerCase();
+  const cues=RAW_CUES[languageBase];
   if(!cues||events.length<2||text.length===0)return Object.freeze([]);
   const positions=predicatePositions(text,events);
   if(positions.length<2)return Object.freeze([]);
