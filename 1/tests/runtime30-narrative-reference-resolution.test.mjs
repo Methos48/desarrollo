@@ -97,7 +97,7 @@ for (const role of ["co-agent","co-patient","causer"]) {
         argument(text,"Mara","mara-name","agent","PROPN","Fem")
       ]),
       event(text,"she-speak","spoke",[
-        argument(text,"She",role,"pronoun-"+role,"PRON","Fem")
+        argument(text,"She","pronoun-"+role,role,"PRON","Fem")
       ])
     ]);
     const resolution=resolveRuntime30NarrativeReferences(state);
