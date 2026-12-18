@@ -179,11 +179,102 @@ export function answerRuntime30NarrativeMemoryQuestion(
   }
 
   const base = answerRuntime30NarrativeQuestion(validated.state, question);
-  if (question.kind === "story-overview" || base.status !== "unknown") return base;
+  if (question.kind === "story-overview") return base;
 
   const state = validated.state;
   const event = state.events.find(item => item.id === question.eventId);
   if (!event) return base;
+
+  const isPending = (status: string) =>
+    status === "candidate" || status === "disputed" || status === "unknown";
+
+  // A supported value is not a complete character-state answer when a
+  // source-grounded candidate for the same character may already apply.
+  // Ignore a pending assertion only when its event is demonstrably later
+  // than the query event; incomparable chronology remains unresolved.
+  const isProvablyAfter = (targetEventId: string, pendingEventId: string): boolean => {
+    if (targetEventId === pendingEventId) return false;
+    const targetEvent = state.events.find(item => item.id === targetEventId);
+    const pendingEvent = state.events.find(item => item.id === pendingEventId);
+    if (!targetEvent || !pendingEvent) return false;
+    const affectedByTemporalConflict = state.issues.some(issue =>
+      (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+      (issue.subjectIds.includes(targetEventId) || issue.subjectIds.includes(pendingEventId))
+    );
+    if (affectedByTemporalConflict) return false;
+
+    const supportedEventIds = new Set(state.events
+      .filter(item => item.status === "supported").map(item => item.id));
+    const outgoing = new Map<string, Set<string>>();
+    for (const relation of state.relations) {
+      if (relation.status !== "supported" ||
+          !supportedEventIds.has(relation.from) || !supportedEventIds.has(relation.to) ||
+          (relation.kind !== "before" && relation.kind !== "after")) continue;
+      const from = relation.kind === "before" ? relation.from : relation.to;
+      const to = relation.kind === "before" ? relation.to : relation.from;
+      const targets = outgoing.get(from) ?? new Set<string>();
+      targets.add(to);
+      outgoing.set(from, targets);
+    }
+    const reaches = (from: string, to: string): boolean => {
+      const visited = new Set<string>([from]);
+      const queue = [from];
+      for (let index = 0; index < queue.length; index++) {
+        for (const next of outgoing.get(queue[index]!) ?? []) {
+          if (next === to) return true;
+          if (!visited.has(next)) {
+            visited.add(next);
+            queue.push(next);
+          }
+        }
+      }
+      return false;
+    };
+    const targetBeforePending = reaches(targetEventId, pendingEventId);
+    const pendingBeforeTarget = reaches(pendingEventId, targetEventId);
+    if (targetBeforePending && pendingBeforeTarget) return false;
+    if (targetBeforePending) {
+      return targetEvent.timeIndex === undefined || pendingEvent.timeIndex === undefined ||
+        pendingEvent.timeIndex > targetEvent.timeIndex;
+    }
+    if (pendingBeforeTarget) return false;
+
+    const indexedEvents = state.events.filter(item => item.timeIndex !== undefined);
+    const indicesAreUnique = new Set(indexedEvents.map(item => item.timeIndex)).size === indexedEvents.length;
+    return indicesAreUnique &&
+      targetEvent.timeIndex !== undefined && pendingEvent.timeIndex !== undefined &&
+      pendingEvent.timeIndex > targetEvent.timeIndex;
+  };
+
+  if (question.kind === "character-state") {
+    const characterIds = question.characterId === undefined
+      ? event.participants : [question.characterId];
+    const pendingStates = state.states.filter(assertion => {
+      if (!characterIds.includes(assertion.characterId)) return false;
+      const assertionEvent = state.events.find(item => item.id === assertion.atEventId);
+      const assertionIsPending = isPending(assertion.status) ||
+        assertionEvent?.status !== "supported";
+      return assertionIsPending && !isProvablyAfter(event.id, assertion.atEventId);
+    });
+    if (pendingStates.length > 0) {
+      const pendingEventEvidence = pendingStates.flatMap(assertion =>
+        state.events.find(item => item.id === assertion.atEventId)?.evidence ?? []
+      );
+      return Object.freeze({
+        status: "ambiguous",
+        answer: null,
+        evidence: uniqueNarrativeEvidence([
+          event.evidence,
+          ...base.evidence,
+          ...pendingStates.map(assertion => assertion.evidence),
+          pendingEventEvidence,
+        ]),
+        explanation: "The requested character state has source-grounded candidate or event-unconfirmed assertions that are not demonstrably later than the requested event. A supported value is withheld rather than presented as a complete state while relevant hypotheses remain unresolved."
+      });
+    }
+  }
+
+  if (base.status !== "unknown") return base;
 
   const isPending = (status: string) =>
     status === "candidate" || status === "disputed" || status === "unknown";
