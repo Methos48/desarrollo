@@ -2098,6 +2098,29 @@ export function createRuntime30ParquetArrayBuffer(bytes) {
 }
 
 /**
+ * Validate the named top-level columns in the pinned Thai Old Books Parquet.
+ * The dataset is a 75-row table; read it as complete row objects after checking
+ * its physical schema instead of relying on a projected column read.
+ */
+export function validateRuntime30ThaiOldBooksParquetSchema(columnNames,source){
+ assertApprovedTestValidationSource(source);
+ if(!Array.isArray(columnNames)||columnNames.some(name=>typeof name!=="string"||name.length===0)){
+  fail("Thai Old Books Parquet metadata does not expose valid top-level column names.","SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ const required=[source.titleSourceField,source.authorSourceField,source.textSourceField];
+ if(required.some(name=>typeof name!=="string"||name.length===0)){
+  fail("Thai Old Books source manifest omits its exact title, author or text field name.","SOURCE_REGISTRY_INVALID");
+ }
+ const observed=new Set(columnNames);
+ const missing=required.filter(name=>!observed.has(name));
+ if(missing.length>0){
+  fail("Thai Old Books Parquet schema is missing required columns: "+missing.join(", ")+
+   ". Observed top-level columns: "+columnNames.join(", ")+".","SOURCE_PARQUET_SCHEMA_INVALID");
+ }
+ return Object.freeze([...columnNames]);
+}
+
+/**
  * Validate the exact title/author/text schema of the 75-row Thai Old Books
  * Parquet. Duplicate, missing, unlisted or underlength works are rejected.
  */
@@ -2107,10 +2130,15 @@ export function validateRuntime30ThaiOldBooksRows(rows){
  }
  const allowed=new Set(RUNTIME30_THAI_OLDBOOK_TITLES);
  const byTitle=new Map();
- for(const row of rows){
-  if(!row||typeof row!=="object"||typeof row.book!=="string"||
+ for(let rowIndex=0;rowIndex<rows.length;rowIndex++){
+  const row=rows[rowIndex];
+  if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.book!=="string"||
      typeof row.author!=="string"||typeof row.text!=="string"){
-   fail("Thai Old Books row is missing its book, author or text field.","SOURCE_PARQUET_SCHEMA_INVALID");
+   const observedFields=row&&typeof row==="object"&&!Array.isArray(row)
+    ?Object.keys(row).sort().join(", "):typeof row;
+   fail("Thai Old Books row "+String(rowIndex+1)+
+    " is missing its book, author or text field. Observed row fields: "+
+    (observedFields||"(none)")+".","SOURCE_PARQUET_SCHEMA_INVALID");
   }
   const title=row.book.normalize("NFC").trim();
   const author=row.author.normalize("NFC").trim();
@@ -2244,10 +2272,19 @@ export async function acquireRuntime30ThaiOldBooksWork(source,proof,deps={}){
    if(typeof deps.parquetReadObjectsImpl==="function"){
     rows=await deps.parquetReadObjectsImpl(bytes,columns);
    }else{
-    const [{parquetReadObjects},{compressors}]=await Promise.all([
+    const [{parquetReadObjects,parquetMetadataAsync,parquetSchema},{compressors}]=await Promise.all([
      import("hyparquet"),import("hyparquet-compressors")
     ]);
-    rows=await parquetReadObjects({file:createRuntime30ParquetArrayBuffer(bytes),columns,compressors});
+    const file=createRuntime30ParquetArrayBuffer(bytes);
+    const metadata=await parquetMetadataAsync(file);
+    const schema=parquetSchema(metadata);
+    const columnNames=Array.isArray(schema?.children)
+     ?schema.children.map(child=>child?.element?.name).filter(name=>typeof name==="string")
+     :[];
+    validateRuntime30ThaiOldBooksParquetSchema(columnNames,source);
+    // The pinned file is only 75 rows. Read complete named row objects after
+    // validating the physical schema; avoid projection and validate every row.
+    rows=await parquetReadObjects({file,compressors});
    }
    const byTitle=validateRuntime30ThaiOldBooksRows(rows);
    return Object.freeze({bytes,rawSha256,byTitle});
