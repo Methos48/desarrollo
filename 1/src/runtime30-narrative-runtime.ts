@@ -200,9 +200,10 @@ export function answerRuntime30NarrativeMemoryQuestion(
     const characterIds = question.characterId === undefined
       ? event.participants : [question.characterId];
     const eventById = new Map(state.events.map(item => [item.id, item] as const));
-    // A pronoun-bound state is not a state of its possible antecedent. Still,
-    // surface it as an ambiguity when an exact, source-grounded reference
-    // candidate links that mention to the character being queried.
+    // A pronoun- or repeated-name-bound state is not automatically a state
+    // of its possible antecedent. Surface it as ambiguous when the exact,
+    // source-grounded reference candidate links that mention to the queried
+    // character; repeated names can still belong to different people.
     const indirectReferenceEvidenceByState = new Map<
       NarrativeStoryState["states"][number],
       readonly NarrativeEvidenceSpan[]
@@ -213,7 +214,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
       if (!mentionCharacter ||
           resolveRuntime30NarrativeCharacterIdentityStatus(mentionCharacter) !== "mention-only") continue;
       const reference = validated.references.candidates.find(candidate =>
-        candidate.kind === "pronoun" &&
+        (candidate.kind === "pronoun" || candidate.kind === "repeated-name") &&
         candidate.status !== "unresolved" &&
         candidate.expression.eventId === assertion.atEventId &&
         mentionCharacter.mentions.some(mention =>
@@ -327,7 +328,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
           ),
           pendingEventEvidence,
         ]),
-        explanation: "The requested character state has source-grounded candidate assertions, event-unconfirmed assertions, or unresolved pronoun-to-character links that are not demonstrably later than the requested event. A supported value is withheld rather than presenting a mention-bound hypothesis as a confirmed character fact."
+        explanation: "The requested character state has source-grounded candidate assertions, event-unconfirmed assertions, or unresolved pronoun/repeated-name-to-character links that are not demonstrably later than the requested event. A supported value is withheld rather than presenting a mention-bound hypothesis as a confirmed character fact."
       });
     }
   }

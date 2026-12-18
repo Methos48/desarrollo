@@ -1947,6 +1947,80 @@ test("links repeated proper-name mentions across segments without merging charac
 });
 
 
+test("surfaces a repeated-name character goal as ambiguous without transferring the state to the prior mention", async () => {
+  const firstText = "Mara waits outside.";
+  const secondText = "Mara wants to hide the key.";
+  const predicateStart = secondText.indexOf("wants");
+  const subjectStart = secondText.indexOf("Mara");
+  const valueStart = secondText.indexOf("to hide the key");
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [evidenceFor(firstText, "mara-prior-wait", "waits", "Mara")],
+      };
+    }
+    const evidence = evidenceFor(secondText, "mara-current-goal", "wants", "Mara");
+    evidence.payload.candidates[0].narrativeStates = [{
+      predicate: {
+        text: "wants", lemma: "want", upos: "VERB",
+        startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+      },
+      subject: {
+        text: "Mara", startUtf16: subjectStart, endUtf16: subjectStart + "Mara".length,
+      },
+      attribute: "goal",
+      value: {
+        text: "to hide the key",
+        startUtf16: valueStart,
+        endUtf16: valueStart + "to hide the key".length,
+      },
+      evidence: { startUtf16: 0, endUtf16: secondText.length },
+    }];
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [evidence],
+    };
+  });
+
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-repeated-name-state",
+    languageTag: "en",
+    text: firstText,
+  });
+  const priorCharacterId = first.memory.state.characters[0].id;
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-repeated-name-state",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  const stateHypothesis = second.memory.state.states.find(item => item.attribute === "goal");
+  assert.ok(stateHypothesis);
+  assert.equal(stateHypothesis.status, "candidate");
+  assert.notEqual(stateHypothesis.characterId, priorCharacterId);
+  const currentMention = second.memory.state.characters.find(item =>
+    item.id === stateHypothesis.characterId
+  );
+  assert.ok(currentMention);
+  assert.equal(currentMention.identityStatus, "mention-only");
+  assert.equal(second.sameCharacterRelationsApplied, 1);
+
+  const answer = answerRuntime30NarrativeMemoryQuestion(second.memory, {
+    kind: "character-state",
+    eventId: second.segmentEventIds[0],
+    characterId: priorCharacterId,
+  });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+  assert.ok(answer.evidence.some(item => item.quote === "Mara"));
+  assert.ok(answer.evidence.some(item => item.quote === "Mara wants to hide the key."));
+});
+
 test("does not project a repeated-name event edge when multiple prior name mentions are possible", async () => {
   const firstText = "Mara entered. Mara waited.";
   const secondText = "Mara returned.";
