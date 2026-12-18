@@ -15,6 +15,79 @@ import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30Statis
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds,buildRuntime30EngineSourcePartition} from "../scripts/train-approved-literature-runtime30.mjs";
+
+test("statistical bootstrap selection aggregates leave-one-work-out metrics per language",()=>{
+ const sourceIds=["work-a","work-b","work-c"];
+ const sourceFamilyKeys=["family-a","family-b","family-b"];
+ const sourceMetadata=sourceIds.map((sourceId,index)=>({
+  sourceId,author:"Author "+index,workLicense:"Public domain in the United States",
+  sourceType:"project-gutenberg",rightsProofUrl:"https://example.invalid/rights"
+ }));
+ const seenFolds=[];
+ const baselineBySource={
+  "work-a":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1,expectedLanguageScoreGap:0.2},
+  "work-b":{correctTop1:false,correctTop3:true,top1ScoreMargin:0.1,expectedLanguageScore:-2,expectedLanguageScoreGap:0.1},
+  "work-c":{correctTop1:false,correctTop3:false,top1ScoreMargin:0.05,expectedLanguageScore:-3,expectedLanguageScoreGap:0.05}
+ };
+ const candidateBySource={
+  "work-a":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-1.1,expectedLanguageScoreGap:0.19},
+  "work-b":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1.8,expectedLanguageScoreGap:0.15},
+  "work-c":{correctTop1:false,correctTop3:false,top1ScoreMargin:0.25,expectedLanguageScore:-2.8,expectedLanguageScoreGap:0.1}
+ };
+ const result=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+  languageBase:"en",sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
+  minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:2,
+  buildBaselineProfile(trainingIds,heldOut){
+   assert.equal(trainingIds.includes(heldOut),false);
+   seenFolds.push({kind:"baseline",heldOut,trainingIds});
+   return {languages:[{languageBase:"en",sources:trainingIds}]};
+  },
+  buildCandidateProfile(trainingIds,heldOut){
+   assert.equal(trainingIds.includes(heldOut),false);
+   seenFolds.push({kind:"candidate",heldOut,trainingIds});
+   return {languages:[{languageBase:"en",sources:trainingIds}]};
+  },
+  evaluateHoldout(profile,heldOut){
+   const baseline=seenFolds.some(row=>row.kind==="baseline"&&row.heldOut===heldOut&&
+    JSON.stringify(row.trainingIds)===JSON.stringify(profile.languages[0].sources));
+   return [{languageBase:"en",sourceId:heldOut,...(baseline?baselineBySource:candidateBySource)[heldOut]}];
+  }
+ });
+ assert.equal(result.accepted,true);
+ assert.equal(result.reason,"language-mean-improved-without-regression");
+ assert.equal(result.sourceHoldoutsCompared,3);
+ assert.equal(result.independentWholeWorkHoldoutUsedForSelection,false);
+ assert.ok(result.regressions.length===0);
+ assert.ok(result.improvedMetrics>=1);
+ assert.equal(result.candidateMean.correctTop1,2/3);
+ assert.ok(result.candidateMean.top1ScoreMargin>result.baselineMean.top1ScoreMargin);
+ assert.equal(seenFolds.length,6);
+});
+
+test("statistical bootstrap selection rejects a language-level mean regression",()=>{
+ const sourceIds=["work-a","work-b","work-c"];
+ const sourceFamilyKeys=["family-a","family-b","family-b"];
+ const sourceMetadata=sourceIds.map((sourceId,index)=>({
+  sourceId,author:"Author "+index,workLicense:"Public domain in the United States",
+  sourceType:"project-gutenberg",rightsProofUrl:"https://example.invalid/rights"
+ }));
+ const baseline={correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1,expectedLanguageScoreGap:0.2};
+ const candidate={correctTop1:true,correctTop3:true,top1ScoreMargin:0.4,expectedLanguageScore:-2,expectedLanguageScoreGap:0.3};
+ const result=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+  languageBase:"en",sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
+  minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:2,
+  buildBaselineProfile(trainingIds){return {languages:[{languageBase:"en",sources:trainingIds}]}},
+  buildCandidateProfile(trainingIds){return {languages:[{languageBase:"en",sources:trainingIds}]}},
+  evaluateHoldout(profile,sourceId){
+   const isCandidate=profile.kind==="candidate";
+   return [{languageBase:"en",sourceId,...(isCandidate?candidate:baseline)}];
+  }
+ });
+ assert.equal(result.accepted,false);
+ assert.equal(result.reason,"language-mean-internal-holdout-regression");
+ assert.ok(result.regressions.some(row=>row.metric==="expectedLanguageScore"));
+});
+
 const SPECIALIST_DIAGNOSTIC_LAYER_NAMES=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
 
 test("stable source IDs do not change with sampling budget but do change with source content or rights",()=>{
