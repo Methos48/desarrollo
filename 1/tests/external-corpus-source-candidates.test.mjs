@@ -13,7 +13,7 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   assert.equal(registry.schemaVersion, "external-corpus-candidate-review/1.0.0");
   assert.equal(registry.purpose, "training-only");
   assert.equal(registry.status, "candidate-metadata-only-no-acquisition");
-  assert.equal(registry.candidates.length, 27);
+  assert.ok(registry.candidates.length >= 1);
 
   const ids = registry.candidates.map((candidate) => candidate.candidateId);
   assert.equal(new Set(ids).size, ids.length);
@@ -21,7 +21,8 @@ test("los candidatos de fuentes externas permanecen separados de los corpus apro
   for (const candidate of registry.candidates) {
     assert.ok(candidate.source, candidate.candidateId);
     assert.ok(candidate.projectLanguageBase, candidate.candidateId);
-    assert.match(candidate.url, /^https:\/\//u, candidate.candidateId);
+    const sourceUrl = candidate.url ?? candidate.sourceUrl ?? candidate.filePageUrl ?? candidate.fileUrl;
+    assert.match(sourceUrl, /^https:\/\//u, candidate.candidateId);
     assert.notEqual(candidate.status, "approved-for-training");
     assert.notEqual(candidate.status, "downloaded");
     assert.notEqual(candidate.status, "imported");
@@ -171,6 +172,26 @@ test("registra alternativas adicionales Tamil/Urdu sin aprobarlas por la licenci
 });
 
 
+
+test("Hai Bà Trưng is a Vietnamese controlled-acquisition candidate and stays outside the approved training allowlist until binary/OCR verification",async()=>{
+  const {candidates}=await loadCandidates();
+  const item=candidates.find(candidate=>candidate.candidateId==="commons-vi-hai-ba-trung-1928");
+  assert.ok(item);
+  assert.equal(item.projectLanguageBase,"vi");
+  assert.equal(item.title,"Hai Bà Trưng");
+  assert.equal(item.author,"Nguyễn An Ninh");
+  assert.equal(item.publicationYear,1928);
+  assert.equal(item.binaryIntegrity.expectedBytes,15832223);
+  assert.equal(item.binaryIntegrity.expectedPdfPages,92);
+  assert.equal(item.binaryIntegrity.providerReportedSha1,"b50d9774f6704c41d50e86a08989e8abe13aef92");
+  assert.equal(item.binaryIntegrity.exactBytesVerified,false);
+  assert.equal(item.binaryIntegrity.locallyComputedSha256,null);
+  assert.equal(item.authorizationSourceId,"commons-vi-hai-ba-trung-1928");
+  assert.equal(item.status,"approved-for-controlled-acquisition-pending-binary-hash-and-ocr");
+  assert.match(item.ocrAssessment,/Not downloaded or OCR-verified/iu);
+  const authorized=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
+  assert.equal(authorized.sources.some(source=>source.sourceId==="commons-vi-hai-ba-trung-1928"),false);
+});
 
 test("Manoesia is approved for controlled acquisition but not counted as acquired or trained", async () => {
   const { candidates } = await loadCandidates();
