@@ -1818,14 +1818,27 @@ export function answerRuntime30NarrativeQuestion(
       }
       return Object.freeze(path);
     };
+    // Keep pairwise state-comparison traversals bounded: retaining one full
+    // reachability map per historical state event could grow quadratically.
+    const MAX_TEMPORAL_REACHABILITY_CACHE_ENTRIES = 4;
     const reachabilityCache = new Map<string,ReadonlyMap<string,NarrativeTemporalReachabilityStep>>([
       [event.id,reachableAfterTarget],
     ]);
     const reachableFrom = (start: string) => {
       const cached = reachabilityCache.get(start);
-      if (cached) return cached;
+      if (cached) {
+        // Refresh insertion order so the active comparison pair stays cached.
+        reachabilityCache.delete(start);
+        reachabilityCache.set(start,cached);
+        return cached;
+      }
       const collected = collectNarrativeTemporalReachability(start,temporalAdjacency);
       reachabilityCache.set(start,collected);
+      while (reachabilityCache.size > MAX_TEMPORAL_REACHABILITY_CACHE_ENTRIES) {
+        const oldest = reachabilityCache.keys().next().value;
+        if (oldest === undefined) break;
+        reachabilityCache.delete(oldest);
+      }
       return collected;
     };
     const compareCachedEvents = (leftId: string,rightId: string): number | null => {

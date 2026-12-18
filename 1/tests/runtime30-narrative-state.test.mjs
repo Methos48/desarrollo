@@ -839,7 +839,7 @@ test("surfaces a candidate causal hypothesis as unresolved instead of silently d
   const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"ambiguous");
   assert.equal(answer.answer,null);
-  assert.match(answer.explanation,/not been confirmed as a narrative fact/i);
+  assert.match(answer.explanation,/candidate, disputed or unknown causal.*touches the supported explanation chain/i);
   assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-cause-evidence"));
   assert.ok(answer.evidence.some(item=>item.evidenceId==="hide-evidence"));
   assert.ok(answer.evidence.some(item=>item.evidenceId==="open-evidence"));
@@ -1243,7 +1243,8 @@ test("preserves mixed motivational and causal semantics along one supported expl
   const evidenceIds=new Set(answer.evidence.map(item=>item.evidenceId));
   assert.ok(evidenceIds.has("mixed-motivation-evidence"));
   assert.ok(evidenceIds.has("cause-1"));
-  assert.match(answer.explanation,/motivational evidence is not presented as physical causation/i);
+  assert.match(answer.explanation,/Each edge is explicitly labeled as a cause or a motivation/i);
+  assert.match(answer.explanation,/not presented as sufficient causes/i);
 });
 
 
