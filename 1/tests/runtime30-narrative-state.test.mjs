@@ -780,8 +780,9 @@ test("does not attach identity from an alias or a different same-surface source 
   }));
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"find"});
-  assert.equal(answer.status,"unknown");
+  assert.equal(answer.status,"ambiguous");
   assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="first-tomas-argument"));
 });
 
 test("restores legacy generated mention IDs as mention-only instead of confirmed characters",()=>{
