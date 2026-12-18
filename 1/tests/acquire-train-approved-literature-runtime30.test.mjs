@@ -66,7 +66,7 @@ function createRabiChayaRowsFixture(){
   }
  }
  assert.equal(works.length,46);
- assert.equal(rows.length,348);
+ assert.equal(rows.length,350;
  return rows;
 }
 
@@ -3171,7 +3171,7 @@ test("registry has the exact 30 base languages and only allowlisted source famil
  assert.equal(tamil.expectedFileBytes,6469148);
  assert.deepEqual(tamil.pdfPageRange,{from:4,to:124});
  const types=registry.sources.reduce((counts,source)=>(counts[source.sourceType]=(counts[source.sourceType]??0)+1,counts),{});
- assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":5,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":3,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"cc0-thai-oldbooks-work":75,"korean-expired-work-plaintext":1});
+ assert.deepEqual(types,{"cc0-repository-file":107,"common-voice-sentence-collector":31,"project-gutenberg":53,"commons-public-domain-scan":5,"commons-hindi-public-domain-scan":2,"commons-urdu-public-domain-scan":5,"commons-vietnamese-public-domain-scan":1,"commons-tamil-public-domain-scan":2,"commons-arabic-public-domain-scan":2,"commons-thai-public-domain-scan":1,"commons-ukrainian-public-domain-scan":1,"commons-farsi-public-domain-scan":1,"macocu-parallel-sentence-tsv":3,"soranoha-public-domain-plaintext":21,"cc0-bengali-rabichaya-work":39,"cc0-thai-oldbooks-work":75,"korean-expired-work-plaintext":1});
  assert.equal(registry.sources.filter(source=>source.sourceType==="project-gutenberg").length,53);
  assert.equal(registry.sources.filter(source=>source.sourceType==="commons-public-domain-scan").length,5);
  const historicIndonesianPoetryScan=registry.sources.find(source=>source.sourceId==="commons-id-sair-rempah-rempah-1918");
@@ -4124,7 +4124,7 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
    catch(error){rejected.push({sourceId:source.sourceId,field:"additionalRightsEvidence.proofUrl",code:error?.code??"UNKNOWN"});}
   }
  }
- assert.equal(registry.sources.length,348);
+ assert.equal(registry.sources.length,350);
  assert.ok(checked>=200,"the audit must cover the complete set of direct scan/statutory/Gutenberg endpoints");
  assert.deepEqual(rejected,[]);
 });
@@ -4638,6 +4638,48 @@ test("Huqooq-e-Niswan verifies its pinned 1898 Urdu scan and India/Brazil public
  assert.equal(resolveRuntime30AcquiredWorkLicense(source),source.workLicense);
  assert.throws(()=>assertApprovedTestValidationSource({...source,expectedFileBytes:source.expectedFileBytes+1}),{code:"SOURCE_NOT_ALLOWLISTED"});
  assert.throws(()=>assertApprovedTestValidationSource({...source,additionalRightsEvidence:{...source.additionalRightsEvidence,publicDomainFrom:"2005-01-01"}}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+
+test("Bagh-E-Shad verifies its exact 1892 Urdu edition, Commons pins and India/Brazil terms",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-bagh-e-shad-1892");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ const rights=["Bagh-E-Shad","1892","18,778,973","c2f13d138146d6cb79515069eafb017b3f729c05","152 pages",
+  "Public domain in its country of origin","author's life plus 100 years or fewer",
+  "free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const author="Maharaja Sir Kishan Parashad Shad (1864–1940); Real Name: Kishan Parashad; Born 28 Jan 1864; Died 09 May 1940.";
+ const indiaLaw="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,indiaLaw,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"2001-01-01");
+ assert.equal(proof.verifiedSha1,"c2f13d138146d6cb79515069eafb017b3f729c05");
+ assert.equal(proof.verifiedFileBytes,18778973);assert.equal(proof.expectedPageCount,152);
+ const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil."].join(" ");
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.latestAuthorDeathYear,1940);assert.equal(brazil.publicDomainFrom,"2011-01-01");
+ assert.throws(()=>assertApprovedTestValidationSource({...source,expectedFileSha1:"0".repeat(40)}),{code:"SOURCE_NOT_ALLOWLISTED"});
+});
+
+test("Tota kahani uses the later 1828 authority death year and records its unavailable birth year",()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-tota-kahani-1801");
+ assert.ok(source);assert.equal(assertApprovedTestValidationSource(source),true);
+ assert.equal(source.authorBirthYear,null);assert.equal(source.authorDeathYear,1828);
+ const rights=["Tota kahani","1801","8,131,399","7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad","84 pages",
+  "Public domain in its country of origin","author's life plus 70 years or fewer",
+  "free of known restrictions under copyright law","Creative Commons Public Domain Mark 1.0"].join(" ");
+ const author=[
+  "Sayad Haider Bakhsh Haidri; birth 1768/69; Rekhta lists death in 1823.",
+  "CiNii authority DA15193655: Ḥaidarī, Ḥaidar Bak̲h̲sh, d. 1828; aliases include Ḥaidar Bak̲h̲sh Ḥaidarī and Sayyid Ḥaidar Bak̲h̲sh Ḥaidarī."
+ ].join(" ");
+ const indiaLaw="SECTION 22. Published within the lifetime of the author until sixty years from the beginning of the calendar year next following the year in which the author dies.";
+ const proof=verifyRuntime30UrduRightsEvidence(source,rights,author,indiaLaw,{currentYear:2026});
+ assert.equal(proof.publicDomainFrom,"1889-01-01");
+ assert.equal(proof.verifiedSha1,"7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad");
+ assert.equal(proof.verifiedFileBytes,8131399);assert.equal(proof.expectedPageCount,84);
+ const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil."].join(" ");
+ const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
+ assert.equal(brazil.latestAuthorDeathYear,1828);assert.equal(brazil.publicDomainFrom,"1899-01-01");
+ assert.throws(()=>assertApprovedTestValidationSource({...source,authorBirthYear:1768}),{code:"SOURCE_NOT_ALLOWLISTED"});
+ assert.throws(()=>assertApprovedTestValidationSource({...source,authorDeathYear:1823}),{code:"SOURCE_NOT_ALLOWLISTED"});
 });
 
 test("Bughyat al-multamis verifies separate medieval authorship, Spanish editor rights and Brazilian Article 41",()=>{

@@ -33,18 +33,18 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   if (!registry || typeof registry !== "object" || !Array.isArray(registry.sources)) {
     return Object.freeze({valid:false,errors:Object.freeze(["Registry must contain a sources array."]),warnings:Object.freeze([]),sourceCount:0,languageCount:0,perLanguage:Object.freeze({})});
   }
-  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-18-348" ||
+  if (registry.registryId !== "RUNTIME-30-LITERATURE-TRAINING-2026-12-18-350" ||
       registry.policyId !== EXTERNAL_CORPUS_POLICY_ID ||
       registry.neuralTrainingPolicyId !== "OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06" ||
-      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 348 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
-      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-18-348" ||
+      registry.purpose !== "private statistical, own-neural-model and specialist pretraining for RUNTIME-30 across 30 target languages, restricted to the exact 350 individually verified CC0/public-domain source IDs in the versioned authorization snapshot" ||
+      AUTHORIZATION_SNAPSHOT.snapshotId !== "RUNTIME30-TRAINING-SOURCE-AUTHORIZATION-2026-12-18-350" ||
       AUTHORIZATION_SNAPSHOT.sourceRegistryBaselineCommit !== "b9b5b44dc86207fbfa4a055e100eb1960fda4068" ||
       AUTHORIZATION_SNAPSHOT.policyId !== registry.policyId ||
       AUTHORIZATION_SNAPSHOT.registryId !== registry.registryId ||
-      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 348 ||
+      AUTHORIZATION_SNAPSHOT.authorizedSourceCount !== 350 ||
       !Array.isArray(AUTHORIZATION_SNAPSHOT.sourceIds) ||
-      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 348 ||
-      AUTHORIZED_SOURCE_IDS.size !== 348 ||
+      AUTHORIZATION_SNAPSHOT.sourceIds.length !== 350 ||
+      AUTHORIZED_SOURCE_IDS.size !== 350 ||
       registry.requiredLanguageCount !== 30 ||
       registry.trainingAllowed !== true || registry.modelCreationAllowed !== true ||
       registry.derivedProfileCreationAllowed !== true || registry.neuralTrainingAllowed !== true ||
@@ -254,8 +254,11 @@ export function auditRuntime30AuthorizedRegistry(registry) {
       const termStart = Number.isSafeInteger(source.authorDeathYear) ? source.authorDeathYear + 61 : NaN;
       if (source.languageBase !== "ur" || source.languageName !== "Urdu" || source.iso6393 !== "urd" ||
           source.locale !== "ur" || !present(source.title) || !present(source.author) ||
-          !Number.isSafeInteger(source.authorBirthYear) || !Number.isSafeInteger(source.authorDeathYear) ||
-          source.authorBirthYear >= source.authorDeathYear || source.publicationYear > source.authorDeathYear ||
+          !(Number.isSafeInteger(source.authorBirthYear)
+            ? source.authorBirthYear < source.authorDeathYear
+            : source.sourceId==="commons-ur-tota-kahani-1801" && source.authorBirthYear===null &&
+              source.authorBirthYearUnavailableBasis==="Haidar Bakhsh Haidari's precise birth year is not established in the retrieved author authorities: Rekhta records a birth interval of 1768/69, not one calendar year, and the CiNii authority record DA15193655 records his identity and death year 1828 without a birth year. The registry therefore leaves authorBirthYear null rather than inventing a year. Commons' file authority and the CiNii authority record identify the work's author as deceased in 1828; Rekhta gives an earlier conflicting death year, 1823. The later documented year, 1828, is used conservatively for both territorial term calculations.") ||
+          !Number.isSafeInteger(source.authorDeathYear) || source.publicationYear > source.authorDeathYear ||
           source.publicDomainFrom !== termStart + "-01-01" ||
           source.workLicense !== "Public domain in India" || source.rightsJurisdiction !== "India" ||
           source.publicDomainVerified !== true || !present(source.publicDomainProofBasis) ||
@@ -504,7 +507,7 @@ export function auditRuntime30AuthorizedRegistry(registry) {
   const missingAuthorizedSourceIds = [...AUTHORIZED_SOURCE_IDS].filter(id => !ids.has(id));
   if (registry.sources.length !== AUTHORIZATION_SNAPSHOT.authorizedSourceCount ||
       unexpectedSourceIds.length > 0 || missingAuthorizedSourceIds.length > 0) {
-    errors.push("Registry source IDs do not exactly match the 348-item owner authorization snapshot (unexpected=" +
+    errors.push("Registry source IDs do not exactly match the 350-item owner authorization snapshot (unexpected=" +
       unexpectedSourceIds.length + ", missing=" + missingAuthorizedSourceIds.length + ").");
   }
   const missingLanguages = RUNTIME30_BASE_LANGUAGES.filter(code => perLanguage[code] === 0);

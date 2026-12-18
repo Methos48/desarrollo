@@ -87,6 +87,34 @@
       ]
     },
     {
+      "candidateId": "commons-ur-bagh-e-shad-1892",
+      "source": "Wikimedia Commons / Internet Archive",
+      "sourceVersion": "Commons scan; IA item BaghEShad",
+      "projectLanguageBase": "ur",
+      "sourceLocale": "ur",
+      "language": "Urdu",
+      "format": "152-page PDF scan",
+      "packageLicense": "Public Domain Mark 1.0 (public-domain scan; not a CC0 content grant)",
+      "publicationYear": 1892,
+      "author": "Kishan Parashad Shad",
+      "authorBirthYear": 1864,
+      "authorDeathYear": 1940,
+      "publicDomainFromIndia": "2001-01-01",
+      "publicDomainFromBrazil": "2011-01-01",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/1/18/Bagh-E-Shad_%28IA_BaghEShad%29.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Bagh-E-Shad_(IA_BaghEShad).pdf",
+      "authorProofUrl": "https://www.rekhta.org/poets/maharaja-sir-kishan-parashad-shad/profile",
+      "sha1": "c2f13d138146d6cb79515069eafb017b3f729c05",
+      "bytes": 18778973,
+      "pageCount": 152,
+      "status": "approved-for-controlled-acquisition-pending-download-and-ocr",
+      "underlyingTextRights": "The Commons record identifies the exact Urdu Bagh-E-Shad edition as published in 1892, names Krishan Prashad Shad, applies Creative Commons Public Domain Mark 1.0 and states that the file is free of known restrictions under copyright law. Rekhta's author profile identifies Maharaja Sir Kishan Parashad Shad (real name Kishan Parashad), born 28 January 1864 and died 9 May 1940. The work was published during the author's lifetime. India Copyright Act 1957 Section 22 gives sixty years from the beginning of the calendar year following death: the term ran through 31 December 2000 and the work has been public domain in India since 1 January 2001. Brazil Law 9.610/1998 Article 41 independently gives seventy years from 1 January following death: public domain in Brazil from 1 January 2011.",
+      "notes": [
+        "Only the exact original 1892 Urdu scan is authorized.",
+        "Fresh OCR and checksum verification are required before any training claim."
+      ]
+    },
+    {
       "candidateId": "commons-ur-deewan-e-muneer-1847",
       "source": "Wikimedia Commons / Digital Library of India / Internet Archive",
       "sourceVersion": "Commons file revision 2021-06-17; DLI item in.ernet.dli.2015.398193",
@@ -117,6 +145,37 @@
         "The author profile identifies Muneer Shikohabadi / Syed Ismail Hussain as 1814–1880; the 1847 first edition was published during his lifetime.",
         "Acquire only the exact Commons PDF, verify all binary/page pins and perform fresh Tesseract Urdu OCR; do not ingest Rekhta's hosted text, translations or later editions.",
         "Separate Indian Section 22 and Brazilian Article 41 proofs are mandatory; no training claim before OCR quality, source hash and parameter/evaluation deltas are verified."
+      ]
+    },
+    {
+      "candidateId": "commons-ur-tota-kahani-1801",
+      "source": "Wikimedia Commons / Internet Archive",
+      "sourceVersion": "Commons scan; IA item totakahani00haiduoft",
+      "projectLanguageBase": "ur",
+      "sourceLocale": "ur",
+      "language": "Urdu",
+      "format": "84-page PDF scan",
+      "packageLicense": "Public Domain Mark 1.0 (public-domain scan; not a CC0 content grant)",
+      "publicationYear": 1801,
+      "author": "Sayad Haider Bakhsh Haidri",
+      "authorBirthYear": null,
+      "authorDeathYear": 1828,
+      "publicDomainFromIndia": "1889-01-01",
+      "publicDomainFromBrazil": "1899-01-01",
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/8/89/Tota_Kahani_-_Haidar_Bakhsh_Haidari.pdf",
+      "rightsProofUrl": "https://commons.wikimedia.org/wiki/File:Tota_Kahani_-_Haidar_Bakhsh_Haidari.pdf",
+      "authorProofUrl": "https://www.rekhta.org/poets/sayad-haider-bakhsh-haidri/profile",
+      "secondaryAuthorProofUrl": "https://ci.nii.ac.jp/author/DA15193655?l=en",
+      "sha1": "7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad",
+      "bytes": 8131399,
+      "pageCount": 84,
+      "status": "approved-for-controlled-acquisition-pending-download-and-ocr",
+      "underlyingTextRights": "Wikimedia Commons identifies the exact 1801 Urdu Tota kahani scan, attributes it to Haidar Bakhsh Haidari, records SHA-1 7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad, 8,131,399 bytes and 84 pages, applies Creative Commons Public Domain Mark 1.0, and states that the scan is free of known restrictions. The work was published in 1801 during Haidari's lifetime. Rekhta records the author's birth as 1768/69 and death as 1823, while the CiNii author authority DA15193655 records death as 1828; the later documented year 1828 is used conservatively. Under India Copyright Act 1957 Section 22 the term expired on 31 December 1888 and the work has been public domain in India since 1 January 1889. Brazil Law No. 9.610/1998 Article 41 independently places the work in the public domain from 1 January 1899.",
+      "notes": [
+        "Rekhta records birth as 1768/69 and death as 1823; CiNii authority DA15193655 records death as 1828.",
+        "The later 1828 death year is used for both territorial term calculations; birth year remains null because the evidence gives an interval rather than a single year.",
+        "Only the exact 1801 edition is authorized; later 1852, 1862 and 1875 editions are excluded.",
+        "Fresh OCR and checksum verification are required before any training claim."
       ]
     },
     {

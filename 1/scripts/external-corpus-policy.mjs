@@ -1,7 +1,7 @@
 import {RUNTIME30_THAI_OLDBOOKS_SOURCE,RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE,RUNTIME30_THAI_OLDBOOK_WORKS} from "./runtime30-thai-oldbooks-manifest.mjs";
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 348-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 350-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
@@ -661,6 +661,30 @@ const URDU_SCANS = new Map([
   publicDomainProofBasis:"India Copyright Act 1957 Section 22: Huqooq-e-Niswan was published in 1898 during the lifetime of Sayyid Mumtaz Ali (1860–1935); the sixty-year term counted from 1 January of the calendar year following his 1935 death ran through 31 December 1995, so the work has been public domain in India since 1 January 1996. Wikimedia Commons identifies the exact Urdu scan as public domain in its country of origin, applies Public Domain Mark 1.0 and states that the file is free of known restrictions under copyright law. Brazil Law No. 9.610/1998 Article 41 separately gives a seventy-year term counted from 1 January following the author's death, so the work has been public domain in Brazil since 1 January 2006; verify the official Planalto statute at acquisition."
  })]
 
+
+ ["commons-ur-bagh-e-shad-1892",Object.freeze({
+  title:"Bagh-E-Shad",author:"Kishan Parashad Shad",authorBirthYear:1864,authorDeathYear:1940,
+  publicationYear:1892,publicDomainFrom:"2001-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/1/18/Bagh-E-Shad_%28IA_BaghEShad%29.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Bagh-E-Shad_(IA_BaghEShad).pdf",
+  authorProofUrl:"https://www.rekhta.org/poets/maharaja-sir-kishan-parashad-shad/profile",lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  pdfPageRange:Object.freeze({from:1,to:152}),expectedPageCount:152,ocrLanguage:"urd",ocrDpi:150,maxBytes:20971520,
+  expectedFileSha1:"c2f13d138146d6cb79515069eafb017b3f729c05",expectedFileBytes:18778973,
+  additionalRightsEvidence:Object.freeze({jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:"2011-01-01",proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  sourceVariety:"Urdu poetry from the 1892 Bagh-E-Shad collection by Kishan Parashad Shad; preserve the edition's historical Urdu orthography, Persianate poetic vocabulary and metre-bearing lineation.",sourceScope:"Exact 152-page Commons/Internet Archive scan of Bagh-E-Shad, an Urdu literary collection published in 1892 by Krishan Prashad Shad (Kishan Parashad Shad). Acquire only this Commons PDF; verify SHA-1 c2f13d138146d6cb79515069eafb017b3f729c05, exactly 18,778,973 bytes and exactly 152 PDF pages; OCR pages 1–152 with Tesseract Urdu at 150 dpi. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 in the private ledger. Do not acquire hosted transcriptions, later editions, translations or other files from the Internet Archive item.",publicDomainProofBasis:"The Commons record identifies the exact Urdu Bagh-E-Shad edition as published in 1892, names Krishan Prashad Shad, applies Creative Commons Public Domain Mark 1.0 and states that the file is free of known restrictions under copyright law. Rekhta's author profile identifies Maharaja Sir Kishan Parashad Shad (real name Kishan Parashad), born 28 January 1864 and died 9 May 1940. The work was published during the author's lifetime. India Copyright Act 1957 Section 22 gives sixty years from the beginning of the calendar year following death: the term ran through 31 December 2000 and the work has been public domain in India since 1 January 2001. Brazil Law 9.610/1998 Article 41 independently gives seventy years from 1 January following death: public domain in Brazil from 1 January 2011."
+ })],
+ ["commons-ur-tota-kahani-1801",Object.freeze({
+  title:"Tota kahani",author:"Sayad Haider Bakhsh Haidri",authorBirthYear:null,authorDeathYear:1828,
+  authorBirthYearUnavailableBasis:"Haidar Bakhsh Haidari's precise birth year is not established in the retrieved author authorities: Rekhta records a birth interval of 1768/69, not one calendar year, and the CiNii authority record DA15193655 records his identity and death year 1828 without a birth year. The registry therefore leaves authorBirthYear null rather than inventing a year. Commons' file authority and the CiNii authority record identify the work's author as deceased in 1828; Rekhta gives an earlier conflicting death year, 1823. The later documented year, 1828, is used conservatively for both territorial term calculations.",secondaryAuthorProofUrl:"https://ci.nii.ac.jp/author/DA15193655?l=en",
+  publicationYear:1801,publicDomainFrom:"1889-01-01",workLicense:"Public domain in India",rightsJurisdiction:"India",
+  sourceUrl:"https://upload.wikimedia.org/wikipedia/commons/8/89/Tota_Kahani_-_Haidar_Bakhsh_Haidari.pdf",
+  rightsProofUrl:"https://commons.wikimedia.org/wiki/File:Tota_Kahani_-_Haidar_Bakhsh_Haidari.pdf",
+  authorProofUrl:"https://www.rekhta.org/poets/sayad-haider-bakhsh-haidri/profile",lawProofUrl:"https://ipindia.gov.in/acts/copyright-act-1957/section-22",
+  pdfPageRange:Object.freeze({from:1,to:84}),expectedPageCount:84,ocrLanguage:"urd",ocrDpi:150,maxBytes:9437184,
+  expectedFileSha1:"7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad",expectedFileBytes:8131399,
+  additionalRightsEvidence:Object.freeze({jurisdiction:"Brazil",law:"Lei 9.610/1998",article:41,termYears:70,publicDomainFrom:"1899-01-01",proofUrl:"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm"}),
+  sourceVariety:"Early nineteenth-century Urdu prose and storytelling from Haidar Bakhsh Haidari's 1801 Hindustani adaptation of the Tuti-nama tradition; preserve the original early Urdu register, orthography and narrative sequence without normalizing it to modern Urdu.",sourceScope:"Exact 84-page Commons scan of Tota kahani, the Urdu-language work published in 1801 and attributed to Haidar Bakhsh Haidari. Acquire only this pinned Commons PDF; verify SHA-1 7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad, exactly 8,131,399 bytes and exactly 84 PDF pages; OCR pages 1–84 with Tesseract Urdu at 150 dpi. OCR is unreviewed, transient and quality-gated; compute a separate OCR-text SHA-256 in the private ledger. Do not acquire Wikisource transcriptions, the later 1852/1862/1875 editions, translations or other hosted text.",publicDomainProofBasis:"Wikimedia Commons identifies the exact 1801 Urdu Tota kahani scan, attributes it to Haidar Bakhsh Haidari, records SHA-1 7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad, 8,131,399 bytes and 84 pages, applies Creative Commons Public Domain Mark 1.0, and states that the scan is free of known restrictions. The work was published in 1801 during Haidari's lifetime. Rekhta records the author's birth as 1768/69 and death as 1823, while the CiNii author authority DA15193655 records death as 1828; the later documented year 1828 is used conservatively. Under India Copyright Act 1957 Section 22 the term expired on 31 December 1888 and the work has been public domain in India since 1 January 1889. Brazil Law No. 9.610/1998 Article 41 independently places the work in the public domain from 1 January 1899."
+ })]
 ]);
 const ARABIC_SCANS = new Map([
  ["commons-ar-qatf-alzuhur-1885",Object.freeze({
@@ -1243,6 +1267,8 @@ export function assertApprovedTestValidationSource(source) {
         source.publicDomainVerified !== true || source.publicDomainProofBasis !== approved.publicDomainProofBasis ||
         source.sourceUrl !== approved.sourceUrl || source.rightsProofUrl !== approved.rightsProofUrl ||
         source.authorProofUrl !== approved.authorProofUrl || source.lawProofUrl !== approved.lawProofUrl ||
+        (source.secondaryAuthorProofUrl ?? null) !== (approved.secondaryAuthorProofUrl ?? null) ||
+        (source.authorBirthYearUnavailableBasis ?? null) !== (approved.authorBirthYearUnavailableBasis ?? null) ||
         source.pdfPageRange?.from !== approved.pdfPageRange.from || source.pdfPageRange?.to !== approved.pdfPageRange.to ||
         source.expectedPageCount !== approved.expectedPageCount || source.ocrLanguage !== approved.ocrLanguage ||
         source.ocrDpi !== approved.ocrDpi || source.maxBytes !== approved.maxBytes ||

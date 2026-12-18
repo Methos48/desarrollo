@@ -2942,8 +2942,12 @@ export function verifyRuntime30UrduRightsEvidence(source,rightsText,authorText,l
   /author.{0,2}s life plus \d+ years or fewer/iu.test(rights)&&
   /free of known restrictions under copyright law/iu.test(rights)&&
   /Creative Commons Public Domain Mark 1\.0/iu.test(rights);
- const authorEvidence=authorIdentityMatches(author,source.author)&&
-  author.includes(String(source.authorBirthYear))&&author.includes(String(source.authorDeathYear));
+ const authorBirthEvidence=Number.isSafeInteger(source.authorBirthYear)
+  ?author.includes(String(source.authorBirthYear))
+  :source.sourceId==="commons-ur-tota-kahani-1801"&&source.authorBirthYear===null&&
+   source.authorBirthYearUnavailableBasis==="Haidar Bakhsh Haidari's precise birth year is not established in the retrieved author authorities: Rekhta records a birth interval of 1768/69, not one calendar year, and the CiNii authority record DA15193655 records his identity and death year 1828 without a birth year. The registry therefore leaves authorBirthYear null rather than inventing a year. Commons' file authority and the CiNii authority record identify the work's author as deceased in 1828; Rekhta gives an earlier conflicting death year, 1823. The later documented year, 1828, is used conservatively for both territorial term calculations."&&author.includes("1768/69")&&author.includes("1828");
+ const authorEvidence=authorIdentityMatches(author,source.author)&&authorBirthEvidence&&
+  author.includes(String(source.authorDeathYear));
  const lawEvidence=/SECTION\s+22/iu.test(law)&&/published within the lifetime of the author/iu.test(law)&&
   /sixty years/iu.test(law)&&
   /beginning of the calendar year next following the year in which the author dies/iu.test(law);
@@ -3051,6 +3055,7 @@ async function acquireHindi(source,deps){
     license:resolveRuntime30AcquiredWorkLicense(source),
     sourceUrl:source.sourceUrl,proofUrl:source.rightsProofUrl,
     authorProofUrl:source.authorProofUrl,lawProofUrl:source.lawProofUrl,
+    ...(secondaryAuthorPage?{secondaryAuthorProofUrl:source.secondaryAuthorProofUrl,secondaryAuthorProofSha256:hash(secondaryAuthorPage.bytes)}:{}),
     rightsProofSha256:hash(rightsPage.bytes),authorProofSha256:hash(authorPage.bytes),lawProofSha256:hash(lawPage.bytes),
     ...(brazilianLawPage?{
      brazilianLawProofUrl:brazilianLawPage.sourceUrl,
@@ -3069,13 +3074,15 @@ async function acquireHindi(source,deps){
 async function acquireUrdu(source,deps){
  assertApprovedTestValidationSource(source);
  const reportProgress=detail=>{try{deps.onProgress?.(Object.freeze({sourceId:source.sourceId,...detail}));}catch{/* observers do not change acceptance */}};
- const [rightsPage,authorPage,lawPage,brazilianLawPage]=await Promise.all([
+ const [rightsPage,authorPage,secondaryAuthorPage,lawPage,brazilianLawPage]=await Promise.all([
   getText(source.rightsProofUrl,"Urdu Commons public-domain proof",2_000_000,deps),
   getText(source.authorProofUrl,"Urdu author identity proof",1_500_000,deps),
+  source.secondaryAuthorProofUrl?getText(source.secondaryAuthorProofUrl,"Urdu secondary author authority proof",1_000_000,deps):Promise.resolve(null),
   getText(source.lawProofUrl,"Indian Copyright Act Section 22",1_000_000,deps),
   source.additionalRightsEvidence?getCachedBrazilianRightsProof(source,deps):Promise.resolve(null)
  ]);
- verifyRuntime30UrduRightsEvidence(source,rightsPage.text,authorPage.text,lawPage.text);
+ const combinedAuthorEvidence=[authorPage.text,secondaryAuthorPage?.text??""].join("\\n");
+ verifyRuntime30UrduRightsEvidence(source,rightsPage.text,combinedAuthorEvidence,lawPage.text);
  const brazilianRightsEvidence=brazilianLawPage
   ?validateRuntime30BrazilianGutenbergRights(source,brazilianLawPage.text)
   :null;
