@@ -89,6 +89,24 @@ test("preserves morphology and resolves a uniquely compatible pronoun to a provi
   assert.ok(candidate.evidence.some(item => item.evidenceId === "mara-name"));
 });
 
+for (const role of ["co-agent","co-patient"]) {
+  test("resolves pronoun candidates carried by the " + role + " role",()=>{
+    const text="Mara entered. She spoke."; 
+    const state=analyze(text,[
+      event(text,"mara-enter","entered",[
+        argument(text,"Mara","mara-name","agent","PROPN","Fem")
+      ]),
+      event(text,"she-speak","spoke",[
+        argument(text,"She",role,"pronoun-"+role,"PRON","Fem")
+      ])
+    ]);
+    const resolution=resolveRuntime30NarrativeReferences(state);
+    assert.equal(resolution.referenceCount,1);
+    assert.equal(resolution.candidates[0].status,"candidate");
+    assert.equal(resolution.candidates[0].antecedents[0].mention.text,"Mara");
+    assert.ok(resolution.candidates[0].evidence.some(item=>item.evidenceId==="pronoun-"+role));
+  });
+}
 test("retains ambiguity when multiple prior mentions share the pronoun's morphology", () => {
   const text = "Mara entered. Maria arrived. She spoke.";
   const state = analyze(text, [
