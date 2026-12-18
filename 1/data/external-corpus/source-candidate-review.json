@@ -884,14 +884,13 @@
       "underlyingTextRights": "The exact work is identified as Hai Bà Trưng, published in Saigon in 1928 by Nhà In Bảo Tồn, in Vietnamese, with Nguyễn An Ninh named as author. Wikimedia Commons marks the underlying work public domain in Vietnam because the author died in 1943 and also supplies a United States public-domain tag under its URAA rationale for this pre-1931 foreign publication. Brazil: Lei 9.610/1998 Article 41 grants 70 years from 1 January following the author's death; with death in 1943, the term ended 31 December 2013 and the work entered the public domain on 1 January 2014. The Commons page and official Ho Chi Minh City historical/research biography agree on the author’s 1900–1943 lifespan. This is a public-domain work, not a CC0 grant; preserve the original edition only.",
       "rightsAssessment": "Rights appear verifiable for Vietnam and the United States from the Commons file record; Brazil life-plus-70 term expired 1 January 2014 under Article 41. Controlled acquisition is permitted only after the exact PDF is downloaded, byte count and SHA-256 are pinned, and OCR/source-language quality are inspected. This candidate is not yet in the owner-approved training allowlist.",
       "binaryIntegrity": {
-        "expectedBytes": null,
-        "exactBytesVerified": false,
-        "sha1": null,
-        "sha256": null,
+        "expectedBytes": 15832223,
         "expectedPdfPages": 92,
-        "maximumBytes": 20971520,
-        "reportedFileSize": "15.1 MB",
-        "hashPolicy": "At controlled acquisition, verify PDF signature and exact 92-page count, record actual bytes, compute SHA-256 of the original PDF and extracted OCR text, and retain both digests and retrieval provenance."
+        "providerReportedSha1": "b50d9774f6704c41d50e86a08989e8abe13aef92",
+        "exactBytesVerified": false,
+        "locallyComputedSha256": null,
+        "maxBytes": 20971520,
+        "hashPolicy": "The Commons page reports 15,832,223 bytes, 92 pages and SHA-1 b50d9774f6704c41d50e86a08989e8abe13aef92. The acquisition runner must re-download the exact original file, verify byte count and SHA-1 against this provider pin, compute a new local SHA-256, and hash extracted OCR text separately."
       },
       "ocrAssessment": "Not downloaded or OCR-verified. Run Vietnamese OCR (`vie`) over all 92 pages; check diacritics, page order, missing pages, columns and text coverage. Keep OCR transient until the owner-approved source audit accepts the binary and extraction.",
       "status": "approved-for-controlled-acquisition-pending-binary-hash-and-ocr",
@@ -899,9 +898,17 @@
         "Commons identifies the 1928 Saigon edition, author Nguyễn An Ninh, publisher Nhà In Bảo Tồn, Vietnamese language, Gallica Digital Library source record bpt6k4229831x, and a 92-page PDF of approximately 15.1 MB.",
         "Commons marks the work public domain in Vietnam (creator died more than 50 years ago) and carries a United States public-domain tag. The file is a scan from Gallica; no CC0 license is claimed.",
         "The Ho Chi Minh City National Science and Technology Center biography gives Nguyễn An Ninh's dates as 1900–1943. Under Brazil Lei 9.610/1998 Article 41, the 70-year patrimonial term ended on 31 December 2013; public-domain status began on 1 January 2014.",
-        "This is metadata review only. No file has been downloaded, hashed, OCRed, added to the owner allowlist, or used for training. After download, verify the exact 92 pages, byte count, SHA-256 and OCR quality before authorization."
+        "This is metadata review only. No file has been downloaded, hashed, OCRed, added to the owner allowlist, or used for training. After download, verify the exact 92 pages, byte count, SHA-256 and OCR quality before authorization.",
+        "Commons metadata now supplies a provider-reported SHA-1 (b50d9774f6704c41d50e86a08989e8abe13aef92), exact byte count (15,832,223) and page count (92). These are expected download pins only; the model-side acquisition process has not downloaded or independently verified the binary."
       ],
-      "authorizationSourceId": "commons-vi-hai-ba-trung-1928"
+      "authorizationSourceId": "commons-vi-hai-ba-trung-1928",
+      "authorDateEvidenceConflict": {
+        "commonsStructuredCreator": "Nguyễn An Ninh (1900–1943)",
+        "embeddedPdfAuthorMetadata": "Nguyêñ, An Ninh (1899–1943)",
+        "rightsCalculation": "Both records agree on death year 1943; use the later/conservative year 1943. The birth-year discrepancy does not change the death-based term."
+      },
+      "usPublicDomainProofBasis": "The Commons file page applies the United States public-domain tag for a foreign work first published before 1 March 1989 without a U.S. copyright notice, and states the work was public domain in Vietnam on the URAA date (23 December 1998). The Commons page categorizes the file PD-1996. Verify and preserve the exact tag basis in the item-level audit.",
+      "brazilRightsProofBasis": "Brazil Lei 9.610/1998 Article 41: patrimonial rights last 70 years counted from 1 January following the author's death. With death in 1943, the term ended 31 December 2013; public domain began 1 January 2014. The official Planalto statute and Article 41 text must be retrieved and SHA-256 hashed before allowlist authorization."
     }
   ],
   "updatedAt": "2026-12-18"
