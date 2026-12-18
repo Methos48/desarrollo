@@ -206,6 +206,7 @@ test("passes caller-supplied adjacent context and rebases semantic relation offs
     argument:{text:"word",lemma:"word",upos:"PROPN",startUtf16:6,endUtf16:10},
    }],
    narrativeStates:[{
+    predicate:{text:"word",lemma:"word",upos:"VERB",startUtf16:6,endUtf16:10},
     attribute:"goal",
     subject:{text:"word",lemma:"word",upos:"PROPN",startUtf16:6,endUtf16:10},
     value:{text:"word",startUtf16:6,endUtf16:10},
@@ -242,6 +243,9 @@ test("passes caller-supplied adjacent context and rebases semantic relation offs
  });
  assert.deepEqual(semantic.payload.candidates[0].relations[0].argument,{
   text:"word",lemma:"word",upos:"PROPN",startUtf16:0,endUtf16:4
+ });
+ assert.deepEqual(semantic.payload.candidates[0].narrativeStates[0].predicate,{
+  text:"word",lemma:"word",upos:"VERB",startUtf16:0,endUtf16:4
  });
  assert.deepEqual(semantic.payload.candidates[0].narrativeStates[0].subject,{
   text:"word",lemma:"word",upos:"PROPN",startUtf16:0,endUtf16:4

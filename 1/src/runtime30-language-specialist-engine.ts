@@ -200,6 +200,7 @@ function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unkno
                   if (!isRecord(rawState)) return rawState;
                   return {
                     ...rawState,
+                    predicate: rebaseSpan(rawState.predicate),
                     subject: rebaseSpan(rawState.subject),
                     value: rebaseSpan(rawState.value),
                     evidence: rebaseSpan(rawState.evidence),
