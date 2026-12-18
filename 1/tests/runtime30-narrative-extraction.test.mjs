@@ -119,6 +119,17 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
 });
+test("preserves causer role through extraction without promoting the cause to a confirmed identity",()=>{
+  const engineResponse=response();
+  engineResponse.evidence[0].payload.candidates[0].relations[0].semanticRole="causer";
+  const extraction=extractRuntime30NarrativeCandidates(source,"en",[engineResponse]);
+  const state=buildRuntime30NarrativeCandidateState("story-causer-role",source,"en",extraction);
+  assert.equal(state.events[0].arguments[0].role,"causer");
+  assert.equal(state.events[0].arguments[0].text,"Mara");
+  assert.equal(state.characters[0].identityStatus,"mention-only");
+  assert.deepEqual(state.events[0].participants,[]);
+});
+
 test("preserves co-agent and co-patient roles through extraction without promoting mention nodes to identities",()=>{
   const engineResponse=response();
   engineResponse.evidence[0].payload.candidates[0].relations[0].semanticRole="co-agent";

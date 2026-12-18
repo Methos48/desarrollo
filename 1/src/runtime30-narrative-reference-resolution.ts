@@ -72,7 +72,7 @@ export interface Runtime30NarrativeReferenceResolution {
 const PARTICIPANT_ROLES = new Set([
   "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
   "recipient", "beneficiary", "speaker", "addressee", "theme",
-  "protagonist", "antagonist", "co-agent", "co-patient"
+  "protagonist", "antagonist", "co-agent", "co-patient", "causer"
 ]);
 const ANTECEDENT_UPOS = new Set(["PROPN", "NOUN"]);
 const AGREEMENT_FEATURES = ["Person", "Number", "Gender", "Animacy"] as const;

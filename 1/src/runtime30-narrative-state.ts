@@ -1552,7 +1552,7 @@ export function answerRuntime30NarrativeQuestion(
     const participantRoles = new Set([
       "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
       "recipient", "beneficiary", "speaker", "addressee", "theme",
-      "protagonist", "antagonist", "co-agent", "co-patient"
+      "protagonist", "antagonist", "co-agent", "co-patient", "causer"
     ]);
     for (const argument of event.arguments ?? []) {
       // Adjunct roles such as location, time, instrument and manner must never

@@ -148,7 +148,7 @@ function payloadCandidates(payload: unknown): readonly unknown[] {
 const NARRATIVE_PARTICIPANT_ROLES = new Set([
   "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
   "recipient", "beneficiary", "speaker", "addressee", "theme",
-  "protagonist", "antagonist", "co-agent", "co-patient"
+  "protagonist", "antagonist", "co-agent", "co-patient", "causer"
 ]);
 
 function morphologyReadings(value: unknown): readonly NarrativeMorphologyAnalysis[] {

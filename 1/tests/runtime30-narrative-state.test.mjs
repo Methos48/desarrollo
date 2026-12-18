@@ -301,7 +301,7 @@ test("resolves a semantic event argument to a character only with a unique sourc
     "the exact event-local character mention must be included in the participant evidence");
 });
 
-for (const role of ["co-agent","co-patient"]) {
+for (const role of ["co-agent","co-patient","causer"]) {
   test(`includes ${role} arguments in the final who-participated answer`,()=>{
     const input=story();
     input.events[2]={

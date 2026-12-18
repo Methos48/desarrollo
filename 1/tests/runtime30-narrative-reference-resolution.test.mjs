@@ -89,7 +89,7 @@ test("preserves morphology and resolves a uniquely compatible pronoun to a provi
   assert.ok(candidate.evidence.some(item => item.evidenceId === "mara-name"));
 });
 
-for (const role of ["co-agent","co-patient"]) {
+for (const role of ["co-agent","co-patient","causer"]) {
   test("resolves pronoun candidates carried by the " + role + " role",()=>{
     const text="Mara entered. She spoke."; 
     const state=analyze(text,[

@@ -909,7 +909,7 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.ok(happened.evidence.some(item => item.quote === "escaped"));
 });
 
-for (const role of ["co-agent","co-patient"]) {
+for (const role of ["co-agent","co-patient","causer"]) {
   test("retains candidate " + role + " evidence in who-participated runtime answers",async()=>{
     const source="Mara helped Tom."; 
     const evidence=evidenceFor(source,"cooperative-role-"+role,"helped","Mara");
