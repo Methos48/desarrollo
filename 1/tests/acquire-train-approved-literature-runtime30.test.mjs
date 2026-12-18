@@ -66,7 +66,7 @@ function createRabiChayaRowsFixture(){
   }
  }
  assert.equal(works.length,46);
- assert.equal(rows.length,350);
+ assert.equal(rows.length,348);
  return rows;
 }
 
@@ -4653,7 +4653,7 @@ test("Bagh-E-Shad verifies its exact 1892 Urdu edition, Commons pins and India/B
  assert.equal(proof.publicDomainFrom,"2001-01-01");
  assert.equal(proof.verifiedSha1,"c2f13d138146d6cb79515069eafb017b3f729c05");
  assert.equal(proof.verifiedFileBytes,18778973);assert.equal(proof.expectedPageCount,152);
- const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil."].join(" ");
+ const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.","Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."].join(" ");
  const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
  assert.equal(brazil.latestAuthorDeathYear,1940);assert.equal(brazil.publicDomainFrom,"2011-01-01");
  assert.throws(()=>assertApprovedTestValidationSource({...source,expectedFileSha1:"0".repeat(40)}),{code:"SOURCE_NOT_ALLOWLISTED"});
@@ -4675,7 +4675,7 @@ test("Tota kahani uses the later 1828 authority death year and records its unava
  assert.equal(proof.publicDomainFrom,"1889-01-01");
  assert.equal(proof.verifiedSha1,"7a3d736fc18b2c8a4a2dc2df1c93811d4155a6ad");
  assert.equal(proof.verifiedFileBytes,8131399);assert.equal(proof.expectedPageCount,84);
- const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil."].join(" ");
+ const brazilLaw=["LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.","Art. 41. Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.","Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."].join(" ");
  const brazil=validateRuntime30BrazilianGutenbergRights(source,brazilLaw);
  assert.equal(brazil.latestAuthorDeathYear,1828);assert.equal(brazil.publicDomainFrom,"1899-01-01");
  assert.throws(()=>assertApprovedTestValidationSource({...source,authorBirthYear:1768}),{code:"SOURCE_NOT_ALLOWLISTED"});
