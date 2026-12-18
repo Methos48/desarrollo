@@ -860,6 +860,49 @@
         "Never present auto-generated tags as gold or human-reviewed validation.",
         "The published archive and documentation have not been downloaded or hashed by RUNTIME-30."
       ]
+    },
+    {
+      "candidateId": "commons-vi-hai-ba-trung-1928",
+      "source": "Gallica Digital Library / Bibliothèque nationale de France via Wikimedia Commons",
+      "sourceVersion": "Saigon edition dated 1928; Gallica ARK bpt6k4229831x; 92-page source PDF",
+      "projectLanguageBase": "vi",
+      "sourceLocale": "vi",
+      "language": "Vietnamese",
+      "title": "Hai Bà Trưng",
+      "author": "Nguyễn An Ninh",
+      "publicationYear": 1928,
+      "publisher": "Nhà In Bảo Tồn",
+      "format": "92-page scanned PDF, reported 15.1 MB; exact downloaded bytes and SHA-256 not yet verified",
+      "sourceUrl": "https://gallica.bnf.fr/ark:/12148/bpt6k4229831x",
+      "filePageUrl": "https://commons.wikimedia.org/wiki/File:Hai_B%C3%A0_Tr%C6%B0ng_(1928)_Nguy%E1%BB%85n_An_Ninh.pdf",
+      "fileUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Hai_B%C3%A0_Tr%C6%B0ng_%281928%29_Nguy%E1%BB%85n_An_Ninh.pdf",
+      "authorProofUrl": "https://hochiminh.nssc.gov.vn/nguyen-an-ninh/",
+      "vietnamRightsProofUrl": "https://commons.wikimedia.org/wiki/File:Hai_B%C3%A0_Tr%C6%B0ng_(1928)_Nguy%E1%BB%85n_An_Ninh.pdf",
+      "unitedStatesRightsProofUrl": "https://commons.wikimedia.org/wiki/File:Hai_B%C3%A0_Tr%C6%B0ng_(1928)_Nguy%E1%BB%85n_An_Ninh.pdf",
+      "brazilRightsProofUrl": "https://www.planalto.gov.br/ccivil_03/leis/l9610.htm",
+      "packageLicense": "Public domain claim for the underlying 1928 work in Vietnam and the United States; not CC0",
+      "underlyingTextRights": "The exact work is identified as Hai Bà Trưng, published in Saigon in 1928 by Nhà In Bảo Tồn, in Vietnamese, with Nguyễn An Ninh named as author. Wikimedia Commons marks the underlying work public domain in Vietnam because the author died in 1943 and also supplies a United States public-domain tag under its URAA rationale for this pre-1931 foreign publication. Brazil: Lei 9.610/1998 Article 41 grants 70 years from 1 January following the author's death; with death in 1943, the term ended 31 December 2013 and the work entered the public domain on 1 January 2014. The Commons page and official Ho Chi Minh City historical/research biography agree on the author’s 1900–1943 lifespan. This is a public-domain work, not a CC0 grant; preserve the original edition only.",
+      "rightsAssessment": "Rights appear verifiable for Vietnam and the United States from the Commons file record; Brazil life-plus-70 term expired 1 January 2014 under Article 41. Controlled acquisition is permitted only after the exact PDF is downloaded, byte count and SHA-256 are pinned, and OCR/source-language quality are inspected. This candidate is not yet in the owner-approved training allowlist.",
+      "binaryIntegrity": {
+        "expectedBytes": null,
+        "exactBytesVerified": false,
+        "sha1": null,
+        "sha256": null,
+        "expectedPdfPages": 92,
+        "maximumBytes": 20971520,
+        "reportedFileSize": "15.1 MB",
+        "hashPolicy": "At controlled acquisition, verify PDF signature and exact 92-page count, record actual bytes, compute SHA-256 of the original PDF and extracted OCR text, and retain both digests and retrieval provenance."
+      },
+      "ocrAssessment": "Not downloaded or OCR-verified. Run Vietnamese OCR (`vie`) over all 92 pages; check diacritics, page order, missing pages, columns and text coverage. Keep OCR transient until the owner-approved source audit accepts the binary and extraction.",
+      "status": "approved-for-controlled-acquisition-pending-binary-hash-and-ocr",
+      "notes": [
+        "Commons identifies the 1928 Saigon edition, author Nguyễn An Ninh, publisher Nhà In Bảo Tồn, Vietnamese language, Gallica Digital Library source record bpt6k4229831x, and a 92-page PDF of approximately 15.1 MB.",
+        "Commons marks the work public domain in Vietnam (creator died more than 50 years ago) and carries a United States public-domain tag. The file is a scan from Gallica; no CC0 license is claimed.",
+        "The Ho Chi Minh City National Science and Technology Center biography gives Nguyễn An Ninh's dates as 1900–1943. Under Brazil Lei 9.610/1998 Article 41, the 70-year patrimonial term ended on 31 December 2013; public-domain status began on 1 January 2014.",
+        "This is metadata review only. No file has been downloaded, hashed, OCRed, added to the owner allowlist, or used for training. After download, verify the exact 92 pages, byte count, SHA-256 and OCR quality before authorization."
+      ],
+      "authorizationSourceId": "commons-vi-hai-ba-trung-1928"
     }
-  ]
+  ],
+  "updatedAt": "2026-12-18"
 }
