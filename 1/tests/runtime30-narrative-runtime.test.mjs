@@ -428,6 +428,77 @@ test("connects an explicitly annotated prior story event to a current event with
   assert.ok(answer.evidence.some(item=>item.quote===evidenceQuote));
 });
 
+test("abstains from frame-level cross-segment links when one semantic frame contains multiple target predicates", async () => {
+  const firstText = "Mara warned Tom.";
+  const secondText = "Tom left because of that warning, and the guard watched.";
+  const evidenceQuote = "because of that warning";
+  const evidenceStart = secondText.indexOf(evidenceQuote);
+  let priorEventId = "";
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [evidenceFor(firstText, "prior-multi-target-warning", "warned", "Mara")],
+      };
+    }
+    const current = evidenceFor(secondText, "multi-target-frame", "left", "Tom");
+    const existing = current.payload.candidates[0].relations[0];
+    current.payload.candidates[0].relations.push({
+      ...existing,
+      predicate: {
+        text: "watched",
+        lemma: "watch",
+        upos: "VERB",
+        startUtf16: secondText.indexOf("watched"),
+        endUtf16: secondText.indexOf("watched") + "watched".length,
+      },
+      argument: {
+        text: "guard",
+        lemma: "guard",
+        upos: "NOUN",
+        startUtf16: secondText.indexOf("guard"),
+        endUtf16: secondText.indexOf("guard") + "guard".length,
+        morphologyStatus: "not-supplied",
+      },
+    });
+    current.payload.candidates[0].narrativeRelations = [{
+      fromEventId: priorEventId,
+      kind: "motivates",
+      evidence: {
+        text: evidenceQuote,
+        startUtf16: evidenceStart,
+        endUtf16: evidenceStart + evidenceQuote.length,
+      },
+    }];
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [current],
+    };
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-multiple-target-predicates",
+    languageTag: "en",
+    text: firstText,
+  });
+  priorEventId = first.segmentEventIds[0];
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-multiple-target-predicates",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  assert.equal(second.segmentEventIds.length, 2);
+  assert.equal(second.crossSegmentRelationsApplied, 0);
+  assert.equal(second.memory.state.relations.length, 0);
+  assert.ok(second.extraction.abstentions.some(item =>
+    item.startsWith("cross-segment-target-predicate-ambiguous:")
+  ));
+});
+
 test("connects same-segment events through an explicit source-grounded narrative relation", async () => {
   const text="Mara warned Tom. Tom left because of that warning.";
   const evidenceQuote="because of that warning";

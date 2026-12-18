@@ -448,12 +448,34 @@ function crossSegmentRelationsFromEvidence(
       continue;
     }
     const rawRelations=Array.isArray(frame.relations)?frame.relations:[];
-    const predicateValue=rawRelations.map(item=>record(item)?.predicate)
-      .find(item=>item!==undefined);
-    const predicate=record(predicateValue);
-    const predicateSpan=span(predicate,text);
+    const predicateOccurrences=new Map<string,{start:number;end:number}>();
+    let unresolvedPredicate=false;
+    for (const rawRelation of rawRelations) {
+      const relation=record(rawRelation);
+      if (!relation || relation.predicate===undefined) continue;
+      const predicate=record(relation.predicate);
+      const predicateSpan=span(predicate,text);
+      const predicateText=stringField(predicate?.text);
+      if (!predicateSpan || !predicateText || predicateSpan.quote!==predicateText) {
+        unresolvedPredicate=true;
+        continue;
+      }
+      predicateOccurrences.set(
+        predicateSpan.start+":"+predicateSpan.end,
+        {start:predicateSpan.start,end:predicateSpan.end}
+      );
+    }
     const frameId=stringField(frame.frameId);
-    const targetCandidates=predicateSpan && frameId
+    // The legacy frame-level narrativeRelations array has no per-link target
+    // predicate field. It is safe only when this frame identifies exactly one
+    // event predicate; multi-predicate frames must abstain rather than attach
+    // every prior-event link to whichever predicate happened to appear first.
+    if (unresolvedPredicate || predicateOccurrences.size!==1) {
+      abstentions.push("cross-segment-target-predicate-ambiguous:"+evidence.evidenceId+":"+frameIndex);
+      continue;
+    }
+    const predicateSpan=[...predicateOccurrences.values()][0]!;
+    const targetCandidates=frameId
       ? events.filter(event=>
           event.evidenceId===evidence.evidenceId &&
           event.frameId===frameId &&
