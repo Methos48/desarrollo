@@ -217,6 +217,10 @@ test("reviewed participant/value role mapping emits an exact narrative goal cand
   assert.equal(result.status, "complete");
   assert.equal(result.candidates.length, 1);
   assert.deepEqual(result.candidates[0].narrativeStates, [{
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: 4, endUtf16: 9
+    },
     attribute: "goal",
     subject: {
       text: "She", lemma: "she", upos: "PRON",
@@ -246,6 +250,56 @@ test("reviewed participant/value role mapping emits an exact narrative goal cand
   assert.equal(noComplement.candidates.length, 1);
   assert.equal(noComplement.candidates[0].narrativeStates, undefined,
     "a subject alone must not generate a goal value");
+
+  const twoGoalSentence = "She wants to hide; he wants to flee";
+  const firstWant = twoGoalSentence.indexOf("wants");
+  const secondWant = twoGoalSentence.indexOf("wants", firstWant + 1);
+  const twoGoalTokens = [
+    { id: 1, startUtf16: 0, endUtf16: 3, text: "She", lemma: "she", upos: "PRON" },
+    { id: 2, startUtf16: firstWant, endUtf16: firstWant + 5, text: "wants", lemma: "want", upos: "VERB" },
+    { id: 3, startUtf16: 10, endUtf16: 12, text: "to", lemma: "to", upos: "PART" },
+    { id: 4, startUtf16: 13, endUtf16: 17, text: "hide", lemma: "hide", upos: "VERB" },
+    { id: 5, startUtf16: 17, endUtf16: 18, text: ";", lemma: ";", upos: "PUNCT" },
+    { id: 6, startUtf16: 19, endUtf16: 21, text: "he", lemma: "he", upos: "PRON" },
+    { id: 7, startUtf16: secondWant, endUtf16: secondWant + 5, text: "wants", lemma: "want", upos: "VERB" },
+    { id: 8, startUtf16: 29, endUtf16: 31, text: "to", lemma: "to", upos: "PART" },
+    { id: 9, startUtf16: 32, endUtf16: 36, text: "flee", lemma: "flee", upos: "VERB" }
+  ];
+  const twoGoals = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence: {
+      index: 0,
+      startUtf16: 0,
+      endUtf16: twoGoalSentence.length,
+      text: twoGoalSentence,
+      status: "analyzed",
+      candidates: [{
+        entryId: "en:two-independent-want-predicates",
+        annotationKind: "dependency-tree",
+        tokens: twoGoalTokens,
+        dependencies: [
+          { dependentId: 1, headId: 2, relation: "nsubj" },
+          { dependentId: 2, headId: 0, relation: "root" },
+          { dependentId: 3, headId: 4, relation: "mark" },
+          { dependentId: 4, headId: 2, relation: "xcomp" },
+          { dependentId: 5, headId: 2, relation: "punct" },
+          { dependentId: 6, headId: 7, relation: "nsubj" },
+          { dependentId: 7, headId: 2, relation: "conj" },
+          { dependentId: 8, headId: 9, relation: "mark" },
+          { dependentId: 9, headId: 7, relation: "xcomp" }
+        ]
+      }]
+    },
+    entries: loaded.entries
+  });
+  assert.equal(twoGoals.candidates.length, 1);
+  assert.equal(twoGoals.candidates[0].narrativeStates.length, 2);
+  assert.deepEqual(twoGoals.candidates[0].narrativeStates.map(item => [
+    item.predicate.startUtf16, item.subject.text, item.value.text
+  ]), [
+    [firstWant, "She", "to hide"],
+    [secondWant, "he", "to flee"]
+  ]);
 
   const repeatedPredicateSentence = "She wants; wants to hide the key";
   const repeatedPredicate = analyzeLanguageSemanticRelations({

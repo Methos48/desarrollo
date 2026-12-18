@@ -119,6 +119,88 @@ test("registers exact proper-noun participant spans as mention-only nodes withou
     assert.equal(source.slice(item.startUtf16,item.endUtf16),item.quote);
   }
 });
+test("splits repeated predicate occurrences and attaches each narrative state to its own event", () => {
+  const text = "She wants to hide; he wants to flee";
+  const firstStart = text.indexOf("wants");
+  const secondStart = text.indexOf("wants", firstStart + 1);
+  const predicate = start => ({
+    text: "wants", lemma: "want", upos: "VERB",
+    startUtf16: start, endUtf16: start + "wants".length
+  });
+  const frameEvidence = response();
+  const evidence = frameEvidence.evidence[0];
+  evidence.span = { start: 0, end: text.length };
+  evidence.payload.candidates = [{
+    frameId: "WANT_GOAL",
+    frameLabel: "a participant wants an action",
+    relations: [
+      {
+        semanticRole: "experiencer", supported: true, status: "syntax-supported",
+        predicate: predicate(firstStart),
+        argument: { text: "She", lemma: "she", upos: "PRON",
+          startUtf16: 0, endUtf16: 3, morphologyStatus: "not-supplied" }
+      },
+      {
+        semanticRole: "goal-content", supported: true, status: "syntax-supported",
+        predicate: predicate(firstStart),
+        argument: { text: "hide", lemma: "hide", upos: "VERB",
+          startUtf16: 13, endUtf16: 17, morphologyStatus: "not-supplied" }
+      },
+      {
+        semanticRole: "experiencer", supported: true, status: "syntax-supported",
+        predicate: predicate(secondStart),
+        argument: { text: "he", lemma: "he", upos: "PRON",
+          startUtf16: 19, endUtf16: 21, morphologyStatus: "not-supplied" }
+      },
+      {
+        semanticRole: "goal-content", supported: true, status: "syntax-supported",
+        predicate: predicate(secondStart),
+        argument: { text: "flee", lemma: "flee", upos: "VERB",
+          startUtf16: 32, endUtf16: 36, morphologyStatus: "not-supplied" }
+      }
+    ],
+    narrativeStates: [
+      {
+        predicate: predicate(firstStart),
+        attribute: "goal",
+        subject: { text: "She", startUtf16: 0, endUtf16: 3 },
+        value: { text: "to hide", startUtf16: 10, endUtf16: 17 },
+        evidence: { text: "She wants to hide", startUtf16: 0, endUtf16: 17 }
+      },
+      {
+        predicate: predicate(secondStart),
+        attribute: "goal",
+        subject: { text: "he", startUtf16: 19, endUtf16: 21 },
+        value: { text: "to flee", startUtf16: 29, endUtf16: 36 },
+        evidence: { text: "he wants to flee", startUtf16: 19, endUtf16: 36 }
+      }
+    ]
+  }];
+
+  const extraction = extractRuntime30NarrativeCandidates(text, "en", [frameEvidence]);
+  assert.equal(extraction.candidates.length, 2);
+  assert.deepEqual(extraction.candidates.map(item => [
+    item.predicateStartUtf16, item.arguments.find(arg => arg.role === "experiencer")?.text,
+    item.narrativeStates?.map(state => state.value)
+  ]), [
+    [firstStart, "She", ["to hide"]],
+    [secondStart, "he", ["to flee"]]
+  ]);
+
+  const graph = buildRuntime30NarrativeCandidateState("two-goals-one-frame", text, "en", extraction);
+  assert.equal(graph.events.length, 2);
+  assert.equal(graph.states.length, 2);
+  assert.deepEqual(graph.states.map(state => [
+    state.value,
+    graph.events.find(event => event.id === state.atEventId)?.predicate
+  ]), [
+    ["to hide", "wants"],
+    ["to flee", "wants"]
+  ]);
+  assert.equal(graph.states.every(state => state.status === "candidate"), true);
+  assert.equal(graph.characters.every(character => character.identityStatus === "mention-only"), true);
+});
+
 function temporalClauseEvidence(relation="temporal", source="Mara leaves when tides fall") {
   return {
     engine:"linguistic-specialist",engineVersion:"test-specialist@1",

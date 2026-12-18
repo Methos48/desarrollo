@@ -188,149 +188,185 @@ function evidenceFrom(
   for (let frameIndex = 0; frameIndex < candidates.length; frameIndex++) {
     const frame = record(candidates[frameIndex]);
     if (!frame || !Array.isArray(frame.relations)) continue;
-    const predicateValue = frame.relations
-      .map(item => record(item)?.predicate)
-      .find(item => item !== undefined);
-    const predicate = record(predicateValue);
-    const predicateSpan = span(predicate, text);
     const declaredSpan = evidence.span;
-    const predicateInsideEvidence = predicateSpan !== undefined &&
-      (declaredSpan === undefined || (predicateSpan.start >= declaredSpan.start && predicateSpan.end <= declaredSpan.end));
-    const predicateText = stringField(predicate?.text);
-    const predicateLemma = stringField(predicate?.lemma);
-    const predicateUpos = stringField(predicate?.upos);
-    const frameId = stringField(frame.frameId);
-    const frameLabel = stringField(frame.frameLabel);
-    if (!predicateSpan || !predicateInsideEvidence || !predicateText || predicateSpan.quote !== predicateText ||
-        !predicateLemma || !predicateUpos || !frameId || !frameLabel) continue;
-    const args: Runtime30NarrativeRoleArgument[] = [];
+    const predicateOccurrences = new Map<string, {
+      predicate: Record<string, unknown>;
+      sourceSpan: {start:number;end:number;quote:string};
+    }>();
     for (const rawRelation of frame.relations) {
       const relation = record(rawRelation);
-      if (!relation || relation.supported !== true) continue;
-      const role = stringField(relation.semanticRole);
-      const relationPredicate = span(relation.predicate, text);
-      if (!relationPredicate || relationPredicate.start !== predicateSpan.start || relationPredicate.end !== predicateSpan.end) continue;
-      const argument = record(relation.argument);
-      const argumentSpan = span(argument, text);
-      const argumentText = stringField(argument?.text);
-      const lemma = stringField(argument?.lemma);
-      const upos = stringField(argument?.upos);
-      if (!role || !argumentSpan || (declaredSpan !== undefined &&
-          (argumentSpan.start < declaredSpan.start || argumentSpan.end > declaredSpan.end)) ||
-          !argumentText || argumentSpan.quote !== argumentText ||
-          !lemma || !upos) continue;
-      args.push(Object.freeze({
-        role, text:argumentText, lemma, upos,
-        startUtf16:argumentSpan.start, endUtf16:argumentSpan.end,
-        quote:argumentSpan.quote,
-        morphologyStatus:stringField(argument?.morphologyStatus) ?? "not-supplied",
-        morphologyAnalyses:morphologyReadings(argument?.morphologyAnalyses),
-        supportedBySyntax:true
-      }));
-    }
-    if (args.length === 0) continue;
-    const provenance = new Set<string>([
-      evidence.evidenceId, evidence.engineVersion, ...evidence.provenance
-    ]);
-    const frameProvenance = record(frame.provenance);
-    if (frameProvenance) {
-      for (const key of ["resourceId","resourceSha256","sourceReference","reviewEvidenceReference","reviewMode","reviewedAt"]) {
-        const item = stringField(frameProvenance[key]);
-        if (item) provenance.add(item);
-      }
-      for (const key of ["reviewerReferences","aiReviewReferences"]) {
-        const refs = frameProvenance[key];
-        if (Array.isArray(refs)) for (const ref of refs) {
-          const item = stringField(ref);
-          if (item) provenance.add(item);
-        }
+      const predicate = record(relation?.predicate);
+      const predicateSpan = span(predicate, text);
+      const predicateText = stringField(predicate?.text);
+      if (!predicate || !predicateSpan || !predicateText ||
+          predicateSpan.quote !== predicateText ||
+          (declaredSpan !== undefined &&
+            (predicateSpan.start < declaredSpan.start || predicateSpan.end > declaredSpan.end))) continue;
+      const key = predicateSpan.start + ":" + predicateSpan.end;
+      if (!predicateOccurrences.has(key)) {
+        predicateOccurrences.set(key, {predicate, sourceSpan:predicateSpan});
       }
     }
-    const narrativeStates: Runtime30NarrativeStateCandidate[] = [];
-    if (frame.narrativeStates !== undefined && !Array.isArray(frame.narrativeStates)) {
-      abstentions.push("narrative-state-collection-invalid:" + evidence.evidenceId + ":" + frameIndex);
-    } else if (Array.isArray(frame.narrativeStates)) {
-      for (let stateIndex = 0; stateIndex < frame.narrativeStates.length; stateIndex++) {
-        const rawState = record(frame.narrativeStates[stateIndex]);
-        const subjectRecord = record(rawState?.subject);
-        const valueRecord = record(rawState?.value);
-        const subjectSpan = span(subjectRecord, text);
-        const valueSpan = span(valueRecord, text);
-        const evidenceSpan = span(rawState?.evidence, text);
-        const subjectText = stringField(subjectRecord?.text);
-        const valueText = stringField(valueRecord?.text);
-        const attribute = stringField(rawState?.attribute);
-        const attributeValid = attribute !== undefined &&
-          /^[\p{L}][\p{L}\p{N} _.-]{0,63}$/u.test(attribute.trim());
-        const subjectIsParticipant = subjectSpan !== undefined && subjectText !== undefined &&
-          subjectSpan.quote === subjectText &&
-          args.some(argument =>
-            (argument.upos === "PROPN" || argument.upos === "PRON") &&
-            NARRATIVE_PARTICIPANT_ROLES.has(argument.role.normalize("NFKC").toLocaleLowerCase(languageTag)) &&
-            argument.startUtf16 === subjectSpan.start &&
-            argument.endUtf16 === subjectSpan.end &&
-            argument.quote === subjectText
-          );
-        const insideDeclaredEvidence = (candidateSpan: {start:number;end:number} | undefined) =>
-          candidateSpan !== undefined && (declaredSpan === undefined ||
-            (candidateSpan.start >= declaredSpan.start && candidateSpan.end <= declaredSpan.end));
-        const statementConnectsSubjectAndValue = subjectSpan !== undefined &&
-          valueSpan !== undefined && evidenceSpan !== undefined &&
-          evidenceSpan.start <= subjectSpan.start && evidenceSpan.end >= subjectSpan.end &&
-          evidenceSpan.start <= valueSpan.start && evidenceSpan.end >= valueSpan.end;
-        if (!rawState || !subjectSpan || !valueSpan || !evidenceSpan ||
-            !subjectIsParticipant || !attributeValid ||
-            !valueText || valueSpan.quote !== valueText ||
-            !statementConnectsSubjectAndValue ||
-            !insideDeclaredEvidence(subjectSpan) ||
-            !insideDeclaredEvidence(valueSpan) ||
-            !insideDeclaredEvidence(evidenceSpan)) {
-          abstentions.push("narrative-state-source-span-mismatch:" +
-            evidence.evidenceId + ":" + frameIndex + ":" + stateIndex);
-          continue;
-        }
-        narrativeStates.push(Object.freeze({
-          participantStartUtf16: subjectSpan.start,
-          participantEndUtf16: subjectSpan.end,
-          participantQuote: subjectText!,
-          attribute: attribute!.trim(),
-          value: valueText,
-          valueStartUtf16: valueSpan.start,
-          valueEndUtf16: valueSpan.end,
-          valueQuote: valueSpan.quote,
-          evidenceStartUtf16: evidenceSpan.start,
-          evidenceEndUtf16: evidenceSpan.end,
-          evidenceQuote: evidenceSpan.quote,
-          evidenceId: evidence.evidenceId + ":narrative-state:" + stateIndex,
-          provenance: Object.freeze([...provenance]),
+    const frameId = stringField(frame.frameId);
+    const frameLabel = stringField(frame.frameLabel);
+    if (!frameId || !frameLabel) continue;
+
+    for (const {predicate, sourceSpan:predicateSpan} of predicateOccurrences.values()) {
+      const predicateText = stringField(predicate.text);
+      const predicateLemma = stringField(predicate.lemma);
+      const predicateUpos = stringField(predicate.upos);
+      if (!predicateText || !predicateLemma || !predicateUpos) continue;
+      const args: Runtime30NarrativeRoleArgument[] = [];
+      for (const rawRelation of frame.relations) {
+        const relation = record(rawRelation);
+        if (!relation || relation.supported !== true) continue;
+        const role = stringField(relation.semanticRole);
+        const relationPredicate = span(relation.predicate, text);
+        if (!relationPredicate ||
+            relationPredicate.start !== predicateSpan.start ||
+            relationPredicate.end !== predicateSpan.end) continue;
+        const argument = record(relation.argument);
+        const argumentSpan = span(argument, text);
+        const argumentText = stringField(argument?.text);
+        const lemma = stringField(argument?.lemma);
+        const upos = stringField(argument?.upos);
+        if (!role || !argumentSpan ||
+            (declaredSpan !== undefined &&
+              (argumentSpan.start < declaredSpan.start || argumentSpan.end > declaredSpan.end)) ||
+            !argumentText || argumentSpan.quote !== argumentText ||
+            !lemma || !upos) continue;
+        args.push(Object.freeze({
+          role, text:argumentText, lemma, upos,
+          startUtf16:argumentSpan.start, endUtf16:argumentSpan.end,
+          quote:argumentSpan.quote,
+          morphologyStatus:stringField(argument?.morphologyStatus) ?? "not-supplied",
+          morphologyAnalyses:morphologyReadings(argument?.morphologyAnalyses),
+          supportedBySyntax:true
         }));
       }
+      if (args.length === 0) continue;
+
+      const provenance = new Set<string>([
+        evidence.evidenceId, evidence.engineVersion, ...evidence.provenance
+      ]);
+      const frameProvenance = record(frame.provenance);
+      if (frameProvenance) {
+        for (const key of ["resourceId","resourceSha256","sourceReference","reviewEvidenceReference","reviewMode","reviewedAt"]) {
+          const item = stringField(frameProvenance[key]);
+          if (item) provenance.add(item);
+        }
+        for (const key of ["reviewerReferences","aiReviewReferences"]) {
+          const refs = frameProvenance[key];
+          if (Array.isArray(refs)) for (const ref of refs) {
+            const item = stringField(ref);
+            if (item) provenance.add(item);
+          }
+        }
+      }
+
+      const narrativeStates: Runtime30NarrativeStateCandidate[] = [];
+      if (frame.narrativeStates !== undefined && !Array.isArray(frame.narrativeStates)) {
+        abstentions.push("narrative-state-collection-invalid:" + evidence.evidenceId + ":" + frameIndex);
+      } else if (Array.isArray(frame.narrativeStates)) {
+        for (let stateIndex = 0; stateIndex < frame.narrativeStates.length; stateIndex++) {
+          const rawState = record(frame.narrativeStates[stateIndex]);
+          const statePredicate = span(rawState?.predicate, text);
+          const statePredicateText = stringField(record(rawState?.predicate)?.text);
+          if (!statePredicate || !statePredicateText ||
+              statePredicate.quote !== statePredicateText) {
+            abstentions.push("narrative-state-predicate-span-mismatch:" +
+              evidence.evidenceId + ":" + frameIndex + ":" + stateIndex);
+            continue;
+          }
+          // State assertions belong to one exact predicate occurrence only.
+          if (statePredicate.start !== predicateSpan.start ||
+              statePredicate.end !== predicateSpan.end) continue;
+
+          const subjectRecord = record(rawState?.subject);
+          const valueRecord = record(rawState?.value);
+          const subjectSpan = span(subjectRecord, text);
+          const valueSpan = span(valueRecord, text);
+          const evidenceSpan = span(rawState?.evidence, text);
+          const subjectText = stringField(subjectRecord?.text);
+          const valueText = stringField(valueRecord?.text);
+          const attribute = stringField(rawState?.attribute);
+          const attributeValid = attribute !== undefined &&
+            /^[\p{L}][\p{L}\p{N} _.-]{0,63}$/u.test(attribute.trim());
+          const subjectIsParticipant = subjectSpan !== undefined && subjectText !== undefined &&
+            subjectSpan.quote === subjectText &&
+            args.some(argument =>
+              (argument.upos === "PROPN" || argument.upos === "PRON") &&
+              NARRATIVE_PARTICIPANT_ROLES.has(argument.role.normalize("NFKC").toLocaleLowerCase(languageTag)) &&
+              argument.startUtf16 === subjectSpan.start &&
+              argument.endUtf16 === subjectSpan.end &&
+              argument.quote === subjectText
+            );
+          const insideDeclaredEvidence = (candidateSpan: {start:number;end:number} | undefined) =>
+            candidateSpan !== undefined && (declaredSpan === undefined ||
+              (candidateSpan.start >= declaredSpan.start && candidateSpan.end <= declaredSpan.end));
+          const statementConnectsSubjectAndValue = subjectSpan !== undefined &&
+            valueSpan !== undefined && evidenceSpan !== undefined &&
+            evidenceSpan.start <= subjectSpan.start && evidenceSpan.end >= subjectSpan.end &&
+            evidenceSpan.start <= valueSpan.start && evidenceSpan.end >= valueSpan.end &&
+            evidenceSpan.start <= predicateSpan.start && evidenceSpan.end >= predicateSpan.end;
+          if (!rawState || !subjectSpan || !valueSpan || !evidenceSpan ||
+              !subjectIsParticipant || !attributeValid ||
+              !valueText || valueSpan.quote !== valueText ||
+              !statementConnectsSubjectAndValue ||
+              !insideDeclaredEvidence(subjectSpan) ||
+              !insideDeclaredEvidence(valueSpan) ||
+              !insideDeclaredEvidence(evidenceSpan) ||
+              text.slice(statePredicate.start, statePredicate.end) !== statePredicateText) {
+            abstentions.push("narrative-state-source-span-mismatch:" +
+              evidence.evidenceId + ":" + frameIndex + ":" + stateIndex);
+            continue;
+          }
+          narrativeStates.push(Object.freeze({
+            predicateStartUtf16: statePredicate.start,
+            predicateEndUtf16: statePredicate.end,
+            predicateQuote: statePredicate.quote,
+            participantStartUtf16: subjectSpan.start,
+            participantEndUtf16: subjectSpan.end,
+            participantQuote: subjectText!,
+            attribute: attribute!.trim(),
+            value: valueText,
+            valueStartUtf16: valueSpan.start,
+            valueEndUtf16: valueSpan.end,
+            valueQuote: valueSpan.quote,
+            evidenceStartUtf16: evidenceSpan.start,
+            evidenceEndUtf16: evidenceSpan.end,
+            evidenceQuote: evidenceSpan.quote,
+            evidenceId: evidence.evidenceId + ":narrative-state:" + stateIndex,
+            provenance: Object.freeze([...provenance]),
+          }));
+        }
+      }
+
+      output.push(Object.freeze({
+        id:evidence.evidenceId + ":frame:" + frameIndex + ":" + predicateSpan.start,
+        status:"candidate",
+        languageTag,
+        predicate:predicateText,
+        predicateLemma,
+        predicateUpos,
+        predicateStartUtf16:predicateSpan.start,
+        predicateEndUtf16:predicateSpan.end,
+        predicateQuote:predicateSpan.quote,
+        frameId,
+        frameLabel,
+        arguments:Object.freeze(args),
+        ...(narrativeStates.length === 0 ? {} : {
+          narrativeStates:Object.freeze(narrativeStates)
+        }),
+        evidenceId:evidence.evidenceId,
+        engineVersion:evidence.engineVersion,
+        provenance:Object.freeze([...provenance]),
+        limitation:"single-clause-candidate-no-cross-sentence-resolution"
+      }));
     }
-    output.push(Object.freeze({
-      id:evidence.evidenceId + ":frame:" + frameIndex + ":" + predicateSpan.start,
-      status:"candidate",
-      languageTag,
-      predicate:predicateText,
-      predicateLemma,
-      predicateUpos,
-      predicateStartUtf16:predicateSpan.start,
-      predicateEndUtf16:predicateSpan.end,
-      predicateQuote:predicateSpan.quote,
-      frameId,
-      frameLabel,
-      arguments:Object.freeze(args),
-      ...(narrativeStates.length === 0 ? {} : {
-        narrativeStates:Object.freeze(narrativeStates)
-      }),
-      evidenceId:evidence.evidenceId,
-      engineVersion:evidence.engineVersion,
-      provenance:Object.freeze([...provenance]),
-      limitation:"single-clause-candidate-no-cross-sentence-resolution"
-    }));
   }
   return output;
 }
-
 type NarrativeConnectorAlignmentStatus =
   | "within-clause"
   | "between-clauses"
@@ -902,6 +938,10 @@ export function buildRuntime30NarrativeCandidateState(
       const mentionKey = assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16;
       const characterId = mentionNodes.get(mentionKey)?.id;
       if (!characterId ||
+          assertion.predicateStartUtf16 !== candidate.predicateStartUtf16 ||
+          assertion.predicateEndUtf16 !== candidate.predicateEndUtf16 ||
+          assertion.predicateQuote !== candidate.predicateQuote ||
+          text.slice(assertion.predicateStartUtf16, assertion.predicateEndUtf16) !== assertion.predicateQuote ||
           text.slice(assertion.participantStartUtf16, assertion.participantEndUtf16) !== assertion.participantQuote ||
           text.slice(assertion.valueStartUtf16, assertion.valueEndUtf16) !== assertion.valueQuote ||
           text.slice(assertion.evidenceStartUtf16, assertion.evidenceEndUtf16) !== assertion.evidenceQuote ||

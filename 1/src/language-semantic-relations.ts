@@ -153,6 +153,14 @@ export interface LanguageSemanticRelationEvidence {
 }
 
 export interface LanguageSemanticRelationNarrativeStateCandidate {
+  /** Exact predicate occurrence governing this participant/value relation. */
+  readonly predicate: {
+    readonly text: string;
+    readonly lemma: string;
+    readonly upos: string;
+    readonly startUtf16: number;
+    readonly endUtf16: number;
+  };
   readonly attribute: string;
   readonly subject: {
     readonly text: string;
@@ -738,93 +746,120 @@ function narrativeStateCandidates(
   const mapping = entry.narrativeStateMapping;
   if (mapping === undefined) return Object.freeze([]);
 
-  const subjects = relations.filter(item =>
-    item.semanticRole === mapping.subjectRole && item.supported &&
-    (item.argument.upos === "PROPN" || item.argument.upos === "PRON")
-  );
-  const values = relations.filter(item =>
-    item.semanticRole === mapping.valueRole && item.supported
-  );
-  // Multiple competing role assignments cannot be collapsed into one state.
-  if (subjects.length !== 1 || values.length !== 1) return Object.freeze([]);
-
-  const subjectRelation = subjects[0]!;
-  const valueRelation = values[0]!;
-  const subject = subjectRelation.argument;
-  const valueRoot = valueRelation.argument;
-  // A frame can contain repeated occurrences of the same lemma. The subject
-  // and state value must be arguments of the exact same predicate occurrence.
-  if (subject.tokenId === valueRoot.tokenId ||
-      subjectRelation.predicate.tokenId !== valueRelation.predicate.tokenId ||
-      subjectRelation.predicate.startUtf16 !== valueRelation.predicate.startUtf16 ||
-      subjectRelation.predicate.endUtf16 !== valueRelation.predicate.endUtf16) {
-    return Object.freeze([]);
+  // A semantic entry may match several occurrences of the same lemma. Keep
+  // participant/value assignments partitioned by the exact predicate token.
+  const groups = new Map<number, {
+    predicate: LanguageSemanticRelationEvidence["predicate"];
+    subjects: LanguageSemanticRelationEvidence[];
+    values: LanguageSemanticRelationEvidence[];
+  }>();
+  for (const relation of relations) {
+    const isSubject = relation.semanticRole === mapping.subjectRole &&
+      relation.supported &&
+      (relation.argument.upos === "PROPN" || relation.argument.upos === "PRON");
+    const isValue = relation.semanticRole === mapping.valueRole && relation.supported;
+    if (!isSubject && !isValue) continue;
+    const group = groups.get(relation.predicate.tokenId) ?? {
+      predicate: relation.predicate,
+      subjects: [],
+      values: []
+    };
+    if (isSubject) group.subjects.push(relation);
+    if (isValue) group.values.push(relation);
+    groups.set(relation.predicate.tokenId, group);
   }
 
   const tokenById = new Map(syntaxCandidate.tokens.map(token => [token.id, token]));
-  if (!tokenById.has(subject.tokenId) || !tokenById.has(valueRoot.tokenId)) return Object.freeze([]);
-
   const childrenByHead = new Map<number, number[]>();
   for (const dependency of syntaxCandidate.dependencies) {
     const children = childrenByHead.get(dependency.headId) ?? [];
     children.push(dependency.dependentId);
     childrenByHead.set(dependency.headId, children);
   }
-  const valueTokenIds = new Set<number>();
-  const pending = [valueRoot.tokenId];
-  while (pending.length > 0) {
-    const tokenId = pending.pop()!;
-    if (valueTokenIds.has(tokenId)) continue;
-    if (!tokenById.has(tokenId)) return Object.freeze([]);
-    valueTokenIds.add(tokenId);
-    for (const childId of childrenByHead.get(tokenId) ?? []) {
-      if (!valueTokenIds.has(childId)) pending.push(childId);
+
+  const output: LanguageSemanticRelationNarrativeStateCandidate[] = [];
+  for (const group of groups.values()) {
+    // Multiple competing assignments for one predicate cannot be collapsed.
+    if (group.subjects.length !== 1 || group.values.length !== 1) continue;
+    const subjectRelation = group.subjects[0]!;
+    const valueRelation = group.values[0]!;
+    const subject = subjectRelation.argument;
+    const valueRoot = valueRelation.argument;
+    const predicate = group.predicate;
+    if (subject.tokenId === valueRoot.tokenId ||
+        subjectRelation.predicate.tokenId !== valueRelation.predicate.tokenId ||
+        subjectRelation.predicate.startUtf16 !== valueRelation.predicate.startUtf16 ||
+        subjectRelation.predicate.endUtf16 !== valueRelation.predicate.endUtf16 ||
+        !tokenById.has(subject.tokenId) || !tokenById.has(valueRoot.tokenId) ||
+        !tokenById.has(predicate.tokenId)) continue;
+
+    const valueTokenIds = new Set<number>();
+    const pending = [valueRoot.tokenId];
+    let invalidSubtree = false;
+    while (pending.length > 0) {
+      const tokenId = pending.pop()!;
+      if (valueTokenIds.has(tokenId)) continue;
+      if (!tokenById.has(tokenId)) {
+        invalidSubtree = true;
+        break;
+      }
+      valueTokenIds.add(tokenId);
+      for (const childId of childrenByHead.get(tokenId) ?? []) {
+        if (!valueTokenIds.has(childId)) pending.push(childId);
+      }
     }
+    if (invalidSubtree || valueTokenIds.has(subject.tokenId)) continue;
+    const valueTokens = syntaxCandidate.tokens.filter(token => valueTokenIds.has(token.id));
+    if (valueTokens.length !== valueTokenIds.size || valueTokens.length === 0) continue;
+
+    const valueStart = Math.min(...valueTokens.map(token => token.startUtf16));
+    const valueEnd = Math.max(...valueTokens.map(token => token.endUtf16));
+    if (!Number.isSafeInteger(valueStart) || !Number.isSafeInteger(valueEnd) ||
+        valueEnd <= valueStart || valueStart < sentence.startUtf16 ||
+        valueEnd > sentence.endUtf16) continue;
+
+    // Every token inside the quoted value must belong to its dependency subtree.
+    const tokensOverlappingValue = syntaxCandidate.tokens.filter(token =>
+      token.startUtf16 < valueEnd && token.endUtf16 > valueStart
+    );
+    if (tokensOverlappingValue.some(token => !valueTokenIds.has(token.id))) continue;
+
+    const localValueStart = valueStart - sentence.startUtf16;
+    const localValueEnd = valueEnd - sentence.startUtf16;
+    const valueText = sentence.text.slice(localValueStart, localValueEnd);
+    if (!valueText || valueText.length !== valueEnd - valueStart) continue;
+
+    const evidenceStart = Math.min(subject.startUtf16, predicate.startUtf16, valueStart);
+    const evidenceEnd = Math.max(subject.endUtf16, predicate.endUtf16, valueEnd);
+    if (evidenceStart < sentence.startUtf16 || evidenceEnd > sentence.endUtf16 ||
+        evidenceEnd <= evidenceStart) continue;
+    const localEvidenceStart = evidenceStart - sentence.startUtf16;
+    const localEvidenceEnd = evidenceEnd - sentence.startUtf16;
+    const evidenceText = sentence.text.slice(localEvidenceStart, localEvidenceEnd);
+    if (!evidenceText || evidenceText.length !== evidenceEnd - evidenceStart) continue;
+
+    output.push(Object.freeze({
+      predicate: Object.freeze({
+        text: predicate.text,
+        lemma: predicate.lemma,
+        upos: predicate.upos,
+        startUtf16: predicate.startUtf16,
+        endUtf16: predicate.endUtf16
+      }),
+      attribute: mapping.attribute,
+      subject: Object.freeze({
+        text: subject.text,
+        lemma: subject.lemma,
+        upos: subject.upos,
+        startUtf16: subject.startUtf16,
+        endUtf16: subject.endUtf16
+      }),
+      value: Object.freeze({ text: valueText, startUtf16: valueStart, endUtf16: valueEnd }),
+      evidence: Object.freeze({ text: evidenceText, startUtf16: evidenceStart, endUtf16: evidenceEnd })
+    }));
   }
-  if (valueTokenIds.has(subject.tokenId)) return Object.freeze([]);
-  const valueTokens = syntaxCandidate.tokens.filter(token => valueTokenIds.has(token.id));
-  if (valueTokens.length !== valueTokenIds.size || valueTokens.length === 0) return Object.freeze([]);
-
-  const valueStart = Math.min(...valueTokens.map(token => token.startUtf16));
-  const valueEnd = Math.max(...valueTokens.map(token => token.endUtf16));
-  if (!Number.isSafeInteger(valueStart) || !Number.isSafeInteger(valueEnd) || valueEnd <= valueStart ||
-      valueStart < sentence.startUtf16 || valueEnd > sentence.endUtf16) return Object.freeze([]);
-
-  // Every token inside the quote must belong to the selected dependency subtree.
-  const tokensOverlappingValue = syntaxCandidate.tokens.filter(token =>
-    token.startUtf16 < valueEnd && token.endUtf16 > valueStart
-  );
-  if (tokensOverlappingValue.some(token => !valueTokenIds.has(token.id))) return Object.freeze([]);
-
-  const localValueStart = valueStart - sentence.startUtf16;
-  const localValueEnd = valueEnd - sentence.startUtf16;
-  const valueText = sentence.text.slice(localValueStart, localValueEnd);
-  if (!valueText || valueText.length !== valueEnd - valueStart) return Object.freeze([]);
-
-  const evidenceStart = Math.min(subject.startUtf16, values[0]!.predicate.startUtf16, valueStart);
-  const evidenceEnd = Math.max(subject.endUtf16, values[0]!.predicate.endUtf16, valueEnd);
-  if (evidenceStart < sentence.startUtf16 || evidenceEnd > sentence.endUtf16 || evidenceEnd <= evidenceStart) {
-    return Object.freeze([]);
-  }
-  const localEvidenceStart = evidenceStart - sentence.startUtf16;
-  const localEvidenceEnd = evidenceEnd - sentence.startUtf16;
-  const evidenceText = sentence.text.slice(localEvidenceStart, localEvidenceEnd);
-  if (!evidenceText || evidenceText.length !== evidenceEnd - evidenceStart) return Object.freeze([]);
-
-  return Object.freeze([Object.freeze({
-    attribute: mapping.attribute,
-    subject: Object.freeze({
-      text: subject.text,
-      lemma: subject.lemma,
-      upos: subject.upos,
-      startUtf16: subject.startUtf16,
-      endUtf16: subject.endUtf16
-    }),
-    value: Object.freeze({ text: valueText, startUtf16: valueStart, endUtf16: valueEnd }),
-    evidence: Object.freeze({ text: evidenceText, startUtf16: evidenceStart, endUtf16: evidenceEnd })
-  })]);
+  return Object.freeze(output);
 }
-
 function analyzeFrameCandidate(
   entry: LanguageSemanticRelationEntry,
   syntaxCandidate: LanguageSyntaxCandidate,
