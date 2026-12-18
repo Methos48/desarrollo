@@ -923,9 +923,9 @@ export function answerRuntime30NarrativeQuestion(
     const describeTemporalConstraint = (relation: NarrativeRelation): string => {
       const from = state.events.find(item => item.id === relation.from)!;
       const to = state.events.find(item => item.id === relation.to)!;
+      return relation.kind === "after"
         ? "\"" + from.predicate + "\" after \"" + to.predicate + "\""
         : "\"" + from.predicate + "\" before \"" + to.predicate + "\"";
-        : "\\"" + from.predicate + "\\" before \\"" + to.predicate + "\\"";
     };
     const displayedEvents = hasCompleteUniqueChronology
       ? orderedEvents
