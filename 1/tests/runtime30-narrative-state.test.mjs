@@ -989,6 +989,36 @@ test("reconstructs the supported story-wide narrative sequence and directed caus
   assert.match(answer.explanation, /uniquely supplied ordinal indices/i);
 });
 
+test("includes only supported character-state records attached to confirmed identities and supported events", () => {
+  const input = story();
+  input.states = [
+    {
+      characterId: "mira",
+      attribute: "goal",
+      value: "keep the key hidden",
+      atEventId: "hide",
+      status: "supported",
+      evidence: [ev("Mira hid the key", "overview-supported-goal")],
+    },
+    {
+      characterId: "mira",
+      attribute: "trust",
+      value: "trusts Tomas",
+      atEventId: "open",
+      status: "candidate",
+      evidence: [ev("He opened the gate", "overview-candidate-trust")],
+    },
+  ];
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Supported character-state records.*Mira goal=keep the key hidden/);
+  assert.match(answer.answer, /Unresolved character-state assertions.*candidate state for Mira: trust=trusts Tomas/i);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "overview-supported-goal"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "overview-candidate-trust"));
+  assert.match(answer.explanation, /not inferred from actions/i);
+});
+
 test("does not invent a global story sequence when supported events are temporally incomparable", () => {
   const input = story();
   input.events = input.events.map(item => ({ ...item, timeIndex: undefined }));

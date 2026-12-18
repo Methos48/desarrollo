@@ -883,12 +883,15 @@ export function answerRuntime30NarrativeQuestion(
       orderedEvents = orderedIds.map(id => eventById.get(id)!).filter(Boolean);
     }
 
+    const confirmedCharacterLabel = (characterId: string): string | undefined => {
+      const character = state.characters.find(item => item.id === characterId);
+      if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") return undefined;
+      return character.aliases[0] ?? character.id;
+    };
     const confirmedParticipantNames = (event: NarrativeEvent): string[] =>
       event.participants.flatMap(characterId => {
-        const character = state.characters.find(item => item.id === characterId);
-        if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") return [];
-        const name = character.aliases[0] ?? character.id;
-        return [name];
+        const name = confirmedCharacterLabel(characterId);
+        return name === undefined ? [] : [name];
       });
     const describeEvent = (event: NarrativeEvent): string => {
       const names = confirmedParticipantNames(event);
@@ -916,6 +919,45 @@ export function answerRuntime30NarrativeQuestion(
     } else {
       lines.push("No directed causal or motivational link is established in the current graph.");
     }
+
+    const eventPosition = new Map(orderedEvents.map((item, index) => [item.id, index] as const));
+    const supportedCharacterStates = state.states.filter(item => {
+      const character = state.characters.find(candidate => candidate.id === item.characterId);
+      return item.status === "supported" &&
+        supportedEventIds.has(item.atEventId) &&
+        character !== undefined &&
+        resolveRuntime30NarrativeCharacterIdentityStatus(character) === "confirmed";
+    }).sort((left, right) =>
+      (eventPosition.get(left.atEventId) ?? Number.MAX_SAFE_INTEGER) -
+        (eventPosition.get(right.atEventId) ?? Number.MAX_SAFE_INTEGER) ||
+      left.characterId.localeCompare(right.characterId) ||
+      left.attribute.localeCompare(right.attribute)
+    );
+    if (supportedCharacterStates.length > 0) {
+      const stateDescriptions = supportedCharacterStates.map(item => {
+        const characterName = confirmedCharacterLabel(item.characterId)!;
+        const stateEvent = state.events.find(candidate => candidate.id === item.atEventId)!;
+        return characterName + " " + item.attribute + "=" + item.value +
+          " (at \"" + stateEvent.predicate + "\")";
+      });
+      lines.push("Supported character-state records (not inferred mental states): " +
+        stateDescriptions.join("; ") + ".");
+    }
+    const unresolvedCharacterStates = state.states.filter(item =>
+      !supportedCharacterStates.includes(item)
+    );
+    if (unresolvedCharacterStates.length > 0) {
+      lines.push("Unresolved character-state assertions, excluded from established character development: " +
+        unresolvedCharacterStates.map(item => {
+          const characterName = confirmedCharacterLabel(item.characterId) ?? "unconfirmed character identity";
+          const stateEvent = state.events.find(candidate => candidate.id === item.atEventId);
+          const reason = item.status !== "supported"
+            ? item.status
+            : stateEvent?.status !== "supported" ? "event-unconfirmed" : "identity-unconfirmed";
+          return reason + " state for " + characterName + ": " + item.attribute + "=" + item.value;
+        }).join("; ") + ".");
+    }
+
     if (unresolvedEvents.length > 0) {
       lines.push("Unresolved event assertions, excluded from the factual sequence: " +
         unresolvedEvents.map(item => item.status + ": \"" + item.predicate + "\"").join("; ") + ".");
@@ -937,12 +979,14 @@ export function answerRuntime30NarrativeQuestion(
         ...orderedEvents.flatMap(item => item.evidence),
         ...temporalEvidence,
         ...causalRelations.flatMap(item => item.evidence),
+        ...supportedCharacterStates.flatMap(item => item.evidence),
+        ...unresolvedCharacterStates.flatMap(item => item.evidence),
         ...unresolvedEvents.flatMap(item => item.evidence),
         ...unresolvedRelations.flatMap(item => item.evidence),
       ]),
-      explanation: unresolvedEvents.length > 0 || unresolvedRelations.length > 0
-        ? "This is a partial story overview. Only supported events and directed relations are stated as facts; candidate, disputed and unknown assertions remain separately identified and cannot complete or change the factual sequence."
-        : "The overview uses only supported event assertions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
+      explanation: unresolvedEvents.length > 0 || unresolvedRelations.length > 0 || unresolvedCharacterStates.length > 0
+        ? "This is a partial story overview. Only supported events, directed relations and character-state records attached to confirmed identities and supported events are stated as facts; other assertions remain explicitly unresolved."
+        : "The overview uses only supported event and character-state assertions. Character goals, beliefs and relationships are reported as recorded assertions, not inferred from actions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
     });
   }
 
