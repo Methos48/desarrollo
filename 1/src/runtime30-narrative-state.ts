@@ -1554,10 +1554,12 @@ export function answerRuntime30NarrativeQuestion(
           status: "unknown", answer: null,
           evidence: freezeEvidence([
             ...event.evidence,
-            ...assertionEvent.evidence,
-            ...assertion.evidence,
+            ...matchingStates.flatMap(item => [
+              ...item.evidence,
+              ...(eventById.get(item.atEventId)?.evidence ?? []),
+            ]),
           ]),
-          explanation: "A relevant character-state assertion is temporally incomparable with the requested event using supported chronology. The trajectory is withheld rather than ordered by input position."
+          explanation: "A relevant character-state assertion is temporally incomparable with the requested event using supported chronology. Evidence for every relevant state assertion and its event is retained; the trajectory is withheld rather than ordered by input position."
         });
       }
       if (order <= 0) supportedStates.push(assertion);
