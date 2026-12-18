@@ -73,6 +73,7 @@ const DEFAULT_INDONESIAN_LAW_EXTRACTOR_CACHE_KEY=Object.freeze({});
 const DEFAULT_INDONESIAN_LAW_SIGNAL_CACHE_KEY=Object.freeze({});
 const BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL="https://www.planalto.gov.br/ccivil_03/leis/l9610.htm";
 const BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL="https://www2.camara.leg.br/legin/fed/lei/1998/lei-9610-19-fevereiro-1998-365399-publicacaooriginal-1-pl.html";
+const BRAZILIAN_COPYRIGHT_STATUTE_ANTT_URL="https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&cod_menu=7145&cod_modulo=420&nomeTitulo=codigos&numeroAto=00009610&orgao=NI&seqAto=000&tipo=LEI&valorAno=1998";
 const INDONESIAN_COPYRIGHT_STATUTE_BPK_URL="https://peraturan.bpk.go.id/Download/28018/UU%20Nomor%2028%20Tahun%202014.pdf";
 function isRetryableIndonesianLawProofFailure(error){
  const code=String(error?.code??"");
@@ -234,7 +235,9 @@ export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
   fail("Brazilian territorial rights proof is not the exact owner-pinned Lei 9.610/1998 source.","SOURCE_LICENSE_UNVERIFIED");
  const candidates=[
   {provider:"planalto",url:BRAZILIAN_COPYRIGHT_STATUTE_PRIMARY_URL},
-  {provider:"camara",url:BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL}
+  {provider:"camara",url:BRAZILIAN_COPYRIGHT_STATUTE_FALLBACK_URL},
+  // ANTT's official legal database publishes the full Lei 9.610/1998 text.
+  {provider:"antt",url:BRAZILIAN_COPYRIGHT_STATUTE_ANTT_URL}
  ];
  let primaryFailureReason=null;
  for(let index=0;index<candidates.length;index++){
@@ -251,14 +254,16 @@ export async function fetchRuntime30BrazilianRightsProof(source,deps={}){
     verifiedArticle:source.additionalRightsEvidence.article,verifiedArticles:[41,42],law:"Lei 9.610/1998"
    }));
    return {...law,sourceUrl:candidate.url,proofProvider:candidate.provider,
-    proofFallbackReason:index===1?primaryFailureReason:null};
+    proofFallbackReason:index===0?null:primaryFailureReason};
   }catch(error){
    if(error?.code==="SOURCE_ACQUISITION_ABORTED"||deps.signal?.aborted)throw error;
-   if(index!==0||!isRetryableBrazilianRightsProofFailure(error))throw error;
-   primaryFailureReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+   if(index===candidates.length-1||!isRetryableBrazilianRightsProofFailure(error))throw error;
+   const failureReason=String(error?.code??"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+   if(index===0)primaryFailureReason=failureReason;
    deps.onProgress?.(Object.freeze({
-    event:"brazilian-copyright-proof-primary-failed",
-    provider:candidate.provider,errorCode:primaryFailureReason,fallbackProvider:"camara"
+    event:index===0?"brazilian-copyright-proof-primary-failed":"brazilian-copyright-proof-fallback-failed",
+    provider:candidate.provider,errorCode:failureReason,
+    fallbackProvider:candidates[index+1].provider
    }));
   }
  }

@@ -953,6 +953,42 @@ test("Brazilian rights proof verifies the owner-pinned Planalto source directly"
  assert.equal(result.proofFallbackReason,null);
  assert.equal(source.additionalRightsEvidence.proofUrl,"https://www.planalto.gov.br/ccivil_03/leis/l9610.htm");
 });
+
+test("Brazilian copyright proof reaches the official ANTT legal database after primary and Câmara transport failures",async()=>{
+ const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ assert.ok(source);
+ const urls=[];
+ const law=[
+  "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
+  "Art. 41 . Os direitos patrimoniais do autor perduram por setenta anos contados de 1º de janeiro do ano subseqüente ao de seu falecimento, obedecida a ordem sucessória da lei civil.",
+  "Art. 42. Quando a obra literária, artística ou científica realizada em co-autoria for indivisível, o prazo previsto no artigo anterior será contado da morte do último dos co-autores sobreviventes."
+ ].join("\n");
+ const progress=[];
+ const result=await fetchRuntime30BrazilianRightsProof(source,{
+  onProgress:event=>progress.push(event),
+  fetchImpl:async url=>{
+   urls.push(url);
+   if(!url.startsWith("https://anttlegis.antt.gov.br/")){
+    return {ok:false,status:403,url,headers:{get:()=>null},arrayBuffer:async()=>new ArrayBuffer(0)};
+   }
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>new TextEncoder().encode(law).buffer};
+  }
+ });
+ assert.equal(urls.length,3);
+ assert.ok(urls[0].startsWith("https://www.planalto.gov.br/"));
+ assert.ok(urls[1].startsWith("https://www2.camara.leg.br/"));
+ assert.ok(urls[2].startsWith("https://anttlegis.antt.gov.br/"));
+ assert.equal(result.proofProvider,"antt");
+ assert.equal(result.proofFallbackReason,"SOURCE_HTTP_403");
+ assert.equal(result.sourceUrl,urls[2]);
+ assert.ok(progress.some(item=>item.event==="brazilian-copyright-proof-primary-failed"&&item.fallbackProvider==="camara"));
+ assert.ok(progress.some(item=>item.event==="brazilian-copyright-proof-fallback-failed"&&item.fallbackProvider==="antt"));
+ const rights=validateRuntime30BrazilianGutenbergRights(source,result.text);
+ assert.equal(rights.article,41);
+ assert.equal(rights.latestAuthorDeathYear,1945);
+ assert.equal(rights.publicDomainFrom,"2016-01-01");
+});
+
 test("Brazilian territorial proof selects Article 42 only for the exact indivisible co-authored source",()=>{
  const coauthored=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-citanka-skoly-59765");
  const individual=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");

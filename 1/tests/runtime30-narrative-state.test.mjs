@@ -1192,6 +1192,75 @@ test("marks a story overview partial and keeps candidate events out of the factu
 });
 
 
+
+test("reconstructs a long story overview without quadratic state-membership scans",()=>{
+ const eventCount=512;
+ const quotes=Array.from({length:eventCount},(_,index)=>
+  "Mira recorded goal "+String(index).padStart(4,"0")+"."
+ );
+ const source=quotes.join(" ");
+ const evidence=[];
+ let cursor=0;
+ for(let index=0;index<quotes.length;index++){
+  const quote=quotes[index];
+  evidence.push({
+   startUtf16:cursor,
+   endUtf16:cursor+quote.length,
+   quote,
+   evidenceId:"overview-scale-event-"+index,
+   engine:"reviewed-test-fixture",
+   provenance:["fixture:overview-state-scale"]
+  });
+  cursor+=quote.length+1;
+ }
+ const first=evidence[0];
+ const mentionStart=quotes[0].indexOf("Mira");
+ const characterMention={
+  ...first,
+  startUtf16:first.startUtf16+mentionStart,
+  endUtf16:first.startUtf16+mentionStart+4,
+  quote:"Mira",
+  evidenceId:"overview-scale-character-mention"
+ };
+ const events=quotes.map((quote,index)=>({
+  id:"overview-event-"+index,
+  predicate:"recorded goal "+String(index).padStart(4,"0"),
+  participants:["mira"],
+  timeIndex:index,
+  status:index===eventCount-1?"candidate":"supported",
+  evidence:[evidence[index]]
+ }));
+ const states=quotes.map((quote,index)=>({
+  characterId:"mira",
+  attribute:"goal",
+  value:"goal-"+String(index).padStart(4,"0"),
+  atEventId:"overview-event-"+index,
+  status:index===eventCount-1?"candidate":"supported",
+  evidence:[evidence[index]]
+ }));
+ const state=buildRuntime30NarrativeState({
+  storyId:"overview-scale-512",
+  languageTag:"en",
+  text:source,
+  characters:[{
+   id:"mira",
+   aliases:["Mira"],
+   identityStatus:"confirmed",
+   mentions:[characterMention]
+  }],
+  events,
+  relations:[],
+  states
+ });
+ const answer=answerRuntime30NarrativeQuestion(state,{kind:"story-overview"});
+ assert.equal(answer.status,"answered");
+ assert.ok(answer.answer.includes("Mira goal=goal-0000"));
+ assert.ok(answer.answer.includes("Mira goal=goal-0510"));
+ assert.ok(answer.answer.includes("candidate state for Mira: goal=goal-0511"));
+ assert.ok(answer.evidence.some(item=>item.evidenceId==="overview-scale-event-0"));
+ assert.ok(answer.evidence.some(item=>item.evidenceId==="overview-scale-event-511"));
+});
+
 test("keeps a multi-step why answer ambiguous when a candidate cause touches an intermediate event",()=>{
   const input=story();
   const extra="Mira searched for the key.";

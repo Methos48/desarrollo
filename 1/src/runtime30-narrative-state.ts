@@ -790,6 +790,8 @@ export function answerRuntime30NarrativeQuestion(
   question: NarrativeQuestion
 ): NarrativeQuestionResult {
   if (question.kind === "story-overview") {
+    const eventById = new Map(state.events.map(item => [item.id,item] as const));
+    const characterById = new Map(state.characters.map(item => [item.id,item] as const));
     const supportedEvents = state.events.filter(item => item.status === "supported");
     const supportedEventIds = new Set(supportedEvents.map(item => item.id));
     const unresolvedEvents = state.events.filter(item => item.status !== "supported");
@@ -892,12 +894,11 @@ export function answerRuntime30NarrativeQuestion(
         }
       }
       hasCompleteUniqueChronology = uniqueOrder;
-      const eventById = new Map(supportedEvents.map(item => [item.id, item]));
       orderedEvents = orderedIds.map(id => eventById.get(id)!).filter(Boolean);
     }
 
     const confirmedCharacterLabel = (characterId: string): string | undefined => {
-      const character = state.characters.find(item => item.id === characterId);
+      const character = characterById.get(characterId);
       if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") return undefined;
       return character.aliases[0] ?? character.id;
     };
@@ -919,8 +920,8 @@ export function answerRuntime30NarrativeQuestion(
       supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
     );
     const describeRelation = (relation: NarrativeRelation): string => {
-      const from = state.events.find(item => item.id === relation.from)!;
-      const to = state.events.find(item => item.id === relation.to)!;
+      const from = eventById.get(relation.from)!;
+      const to = eventById.get(relation.to)!;
       return "\"" + from.predicate + "\" " + relation.kind + " \"" + to.predicate + "\"";
     };
 
@@ -930,8 +931,8 @@ export function answerRuntime30NarrativeQuestion(
       supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
     );
     const describeTemporalConstraint = (relation: NarrativeRelation): string => {
-      const from = state.events.find(item => item.id === relation.from)!;
-      const to = state.events.find(item => item.id === relation.to)!;
+      const from = eventById.get(relation.from)!;
+      const to = eventById.get(relation.to)!;
       return relation.kind === "after"
         ? "\"" + from.predicate + "\" after \"" + to.predicate + "\""
         : "\"" + from.predicate + "\" before \"" + to.predicate + "\"";
@@ -963,7 +964,7 @@ export function answerRuntime30NarrativeQuestion(
       item.atEventId,
     ]);
     const eligibleStateAssertions = state.states.filter(item => {
-      const character = state.characters.find(candidate => candidate.id === item.characterId);
+      const character = characterById.get(item.characterId);
       return item.status === "supported" &&
         supportedEventIds.has(item.atEventId) &&
         character !== undefined &&
@@ -992,10 +993,11 @@ export function answerRuntime30NarrativeQuestion(
         left.attribute.localeCompare(right.attribute) ||
         left.atEventId.localeCompare(right.atEventId);
     });
+    const supportedCharacterStateSet = new Set(supportedCharacterStates);
     if (supportedCharacterStates.length > 0) {
       const stateDescriptions = supportedCharacterStates.map(item => {
         const characterName = confirmedCharacterLabel(item.characterId)!;
-        const stateEvent = state.events.find(candidate => candidate.id === item.atEventId)!;
+        const stateEvent = eventById.get(item.atEventId)!;
         return characterName + " " + item.attribute + "=" + item.value +
           " (at \"" + stateEvent.predicate + "\")";
       });
@@ -1003,13 +1005,13 @@ export function answerRuntime30NarrativeQuestion(
         stateDescriptions.join("; ") + ".");
     }
     const unresolvedCharacterStates = state.states.filter(item =>
-      !supportedCharacterStates.includes(item)
+      !supportedCharacterStateSet.has(item)
     );
     if (unresolvedCharacterStates.length > 0) {
       lines.push("Unresolved character-state assertions, excluded from established character development: " +
         unresolvedCharacterStates.map(item => {
           const characterName = confirmedCharacterLabel(item.characterId) ?? "unconfirmed character identity";
-          const stateEvent = state.events.find(candidate => candidate.id === item.atEventId);
+          const stateEvent = eventById.get(item.atEventId);
           const reason = item.status !== "supported"
             ? item.status
             : conflictingStateKeys.has(stateGroupKey(item))
