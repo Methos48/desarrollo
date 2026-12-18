@@ -160,9 +160,9 @@ function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unkno
           ? analysis.source.startUtf16 - offset : analysis.source.startUtf16,
         endUtf16: typeof analysis.source.endUtf16 === "number"
           ? analysis.source.endUtf16 - offset : analysis.source.endUtf16,
-        textLengthUtf16: typeof analysis.source.textLengthUtf16 === "number"
-          ? Math.max(0, analysis.source.textLengthUtf16 - offset)
-          : analysis.source.textLengthUtf16,
+        ...(typeof analysis.source.textLengthUtf16 === "number"
+          ? { textLengthUtf16: Math.max(0, analysis.source.textLengthUtf16 - offset) }
+          : {}),
       }
     : analysis.source;
   const candidates = Array.isArray(analysis.candidates)
@@ -202,8 +202,8 @@ function rebaseGrammaticalRelationPayload(analysis: unknown, offset: number): un
           ? analysis.source.startUtf16-offset : analysis.source.startUtf16,
         endUtf16:typeof analysis.source.endUtf16==="number"
           ? analysis.source.endUtf16-offset : analysis.source.endUtf16,
-        textLengthUtf16:typeof analysis.source.textLengthUtf16==="number"
-          ? Math.max(0,analysis.source.textLengthUtf16-offset) : analysis.source.textLengthUtf16
+        ...(typeof analysis.source.textLengthUtf16==="number"
+          ? {textLengthUtf16:Math.max(0,analysis.source.textLengthUtf16-offset)} : {})
       }
     : analysis.source;
   const candidates = Array.isArray(analysis.candidates)
