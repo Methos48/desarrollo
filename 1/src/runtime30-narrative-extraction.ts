@@ -197,6 +197,7 @@ function evidenceFrom(
       predicate: Record<string, unknown>;
       sourceSpan: {start:number;end:number;quote:string};
     }>();
+    let invalidPredicateAnnotation = false;
     for (const rawRelation of frame.relations) {
       const relation = record(rawRelation);
       const predicate = record(relation?.predicate);
@@ -205,11 +206,21 @@ function evidenceFrom(
       if (!predicate || !predicateSpan || !predicateText ||
           predicateSpan.quote !== predicateText ||
           (declaredSpan !== undefined &&
-            (predicateSpan.start < declaredSpan.start || predicateSpan.end > declaredSpan.end))) continue;
+            (predicateSpan.start < declaredSpan.start || predicateSpan.end > declaredSpan.end))) {
+        invalidPredicateAnnotation = true;
+        continue;
+      }
       const key = predicateSpan.start + ":" + predicateSpan.end;
       if (!predicateOccurrences.has(key)) {
         predicateOccurrences.set(key, {predicate, sourceSpan:predicateSpan});
       }
+    }
+    // One malformed predicate annotation invalidates the frame as a whole.
+    // Otherwise a valid sibling role could conceal a corrupted predicate span.
+    if (invalidPredicateAnnotation) {
+      abstentions.push("narrative-predicate-source-span-mismatch:" +
+        evidence.evidenceId + ":" + frameIndex);
+      continue;
     }
     const frameId = stringField(frame.frameId);
     const frameLabel = stringField(frame.frameLabel);

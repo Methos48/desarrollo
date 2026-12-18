@@ -4603,6 +4603,19 @@ test("Thai Old Books row validation rejects missing, duplicate, unlisted, author
  assert.throws(()=>validateRuntime30ThaiOldBooksRows(tooShort),{code:"SOURCE_TEXT_TOO_SHORT"});
 });
 
+test("Thai Old Books preserves an absent source author without inventing attribution",()=>{
+ const rows=createThaiOldBooksRowsFixture();
+ rows[1]={...rows[1],author:null};
+ const byTitle=validateRuntime30ThaiOldBooksRows(rows);
+ const source=registry.sources.find(item=>item.sourceId==="thai-oldbooks-002");
+ assert.ok(source);
+ const selected=buildRuntime30ThaiOldBooksWorkText(source,byTitle);
+ assert.equal(selected.title,source.title);
+ assert.equal(selected.author,null);
+ assert.equal(selected.authorAttributionStatus,"not-provided-by-source");
+ assert.ok(selected.sampledCodePoints>=4000);
+});
+
 test("Thai Old Books rights proof binds the exact pinned CC0 card, legal deed and Thai Copyright Act",()=>{
  const source=registry.sources.find(item=>item.sourceId==="thai-oldbooks-001");
  assert.ok(source);

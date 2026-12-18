@@ -2138,21 +2138,25 @@ export function validateRuntime30ThaiOldBooksRows(rows){
  for(let rowIndex=0;rowIndex<rows.length;rowIndex++){
   const row=rows[rowIndex];
   if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.book!=="string"||
-     typeof row.author!=="string"||typeof row.text!=="string"){
+     !(row.author===null||typeof row.author==="string")||typeof row.text!=="string"){
    const observedFields=row&&typeof row==="object"&&!Array.isArray(row)
     ?Object.keys(row).sort().join(", "):typeof row;
+   const observedTypes=row&&typeof row==="object"&&!Array.isArray(row)
+    ?["book","author","text"].map(field=>field+":"+
+      (row[field]===null?"null":Array.isArray(row[field])?"array":typeof row[field])).join(", ")
+    :"unavailable";
    fail("Thai Old Books row "+String(rowIndex+1)+
-    " is missing its book, author or text field. Observed row fields: "+
-    (observedFields||"(none)")+".","SOURCE_PARQUET_SCHEMA_INVALID");
+    " has invalid book, author or text fields. Observed row fields: "+
+    (observedFields||"(none)")+". Field types: "+observedTypes+".","SOURCE_PARQUET_SCHEMA_INVALID");
   }
   const title=row.book.normalize("NFC").trim();
-  const author=row.author.normalize("NFC").trim();
+  const author=row.author===null?null:row.author.normalize("NFC").trim();
   const text=row.text.normalize("NFC").trim();
   if(!title||!allowed.has(title)||byTitle.has(title)){
    fail("Thai Old Books contains an unlisted, empty or duplicate book title.","SOURCE_METADATA_MISMATCH");
   }
-  if(!author||Array.from(author).length>256){
-   fail("Thai Old Books row has no usable author field.","SOURCE_METADATA_MISSING");
+  if(author!==null&&(!author||Array.from(author).length>256)){
+   fail("Thai Old Books row has an empty or oversized author field.","SOURCE_METADATA_MISSING");
   }
   if(!text||codePointLength(text)<4000||!/[\u0E00-\u0E7F]/u.test(text)){
    fail("Thai Old Books row is empty, too short or lacks Thai-script text.","SOURCE_TEXT_TOO_SHORT");
@@ -2244,12 +2248,15 @@ export function buildRuntime30ThaiOldBooksWorkText(source,rows){
   ?rows:rows instanceof Map?fail("Thai Old Books work map was not created by the pinned Parquet validator.","SOURCE_PARQUET_SCHEMA_INVALID")
   :validateRuntime30ThaiOldBooksRows(rows);
  const row=byTitle.get(source.title);
- if(!row||row.book!==source.title||!row.author||!row.text){
-  fail("Thai Old Books Parquet has no exact title/author/text row for the allowlisted work.","SOURCE_METADATA_MISMATCH");
+ if(!row||row.book!==source.title||typeof row.text!=="string"||!row.text||
+    !(row.author===null||typeof row.author==="string")||
+    (typeof row.author==="string"&&!row.author)){
+  fail("Thai Old Books Parquet has no exact title/text row or has invalid author metadata for the allowlisted work.","SOURCE_METADATA_MISMATCH");
  }
  return Object.freeze({
-  title:row.book,author:row.author,text:row.text,
-  sampledCodePoints:codePointLength(row.text)
+  title:row.book,author:row.author,
+  authorAttributionStatus:row.author===null?"not-provided-by-source":"source-attributed",
+  text:row.text,sampledCodePoints:codePointLength(row.text)
  });
 }
 
@@ -2301,7 +2308,8 @@ export async function acquireRuntime30ThaiOldBooksWork(source,proof,deps={}){
  const selected=buildRuntime30ThaiOldBooksWorkText(source,parquet.byTitle);
  const textSha256=hash(new TextEncoder().encode(selected.text));
  return {
-  text:selected.text,author:selected.author,title:selected.title,
+  text:selected.text,author:selected.author,
+  authorAttributionStatus:selected.authorAttributionStatus,title:selected.title,
   rawSha256:parquet.rawSha256,textSha256,rawBytes:parquet.bytes.length,
   license:source.workLicense,sourceUrl:source.sourceUrl,
   proofUrl:source.rightsProofUrl,sourceProofUrl:source.sourceProofUrl,
@@ -2310,7 +2318,8 @@ export async function acquireRuntime30ThaiOldBooksWork(source,proof,deps={}){
   sourceVersion:resolveRuntime30SourceVersion(source,parquet.rawSha256),
   acquiredAtUtc:new Date().toISOString(),
   rights:Object.freeze({
-   author:selected.author,jurisdiction:source.rightsJurisdiction,
+   author:selected.author,authorAttributionStatus:selected.authorAttributionStatus,
+   jurisdiction:source.rightsJurisdiction,
    workLicense:source.workLicense,collectionLicense:source.collectionLicense,
    rightsBasis:RUNTIME30_THAI_OLDBOOKS_SOURCE.rightsBasis,
    datasetCardSha256:rights.readmeSha256,cc0LegalDeedSha256:rights.licenseSha256,
@@ -4194,7 +4203,7 @@ export async function validateApprovedLiteratureRuntime30(options={},deps={}){
    const samplePoints=Array.from(sample).length;
    if(samplePoints<MIN_SOURCE_SAMPLE)fail("Source sample too short to split safely for "+source.languageBase,"SOURCE_TEXT_TOO_SHORT");
    sampledCodePointsByLanguage.set(source.languageBase,(sampledCodePointsByLanguage.get(source.languageBase)??0)+samplePoints);
-   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,title:acquired.title??source.title,author:acquired.author??source.author,sourceRepo:source.sourceRepo??null,sourceCardUrl:source.sourceCardUrl??null,licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,rightsProofUrl:source.rightsProofUrl??null,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
+   if(typeof deps.onAcquiredSample==="function")await deps.onAcquiredSample(source,sample,{rawSha256:acquired.rawSha256,textSha256:acquired.textSha256,rawBytes:acquired.rawBytes,title:acquired.title??source.title,author:acquired.author??source.author,authorAttributionStatus:acquired.authorAttributionStatus??null,sourceRepo:source.sourceRepo??null,sourceCardUrl:source.sourceCardUrl??null,licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,rightsProofUrl:source.rightsProofUrl??null,recordCount:acquired.recordCount??null,retainedRecordCount:acquired.retainedRecordCount??null,recordAudit:acquired.recordAudit??null,segmentCodePoints:acquired.segmentCodePoints??null,license:acquired.license,sourceUrl:acquired.sourceUrl,acquisitionRoute:acquired.acquisitionRoute??null,proofUrl:acquired.proofUrl,sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,acquiredAtUtc,sourceVersion,sourceCommit:source.sourceCommit??null,sourcePath:source.path??null,sourceEbookId:source.ebookId??null,sourceBlobSha1:source.blobSha??null,sourceBlobSha256:acquired.sourceBlobSha256??source.blobSha256??null,ocr:acquired.ocr??null,sampledCodePoints:samplePoints,samplingStrategy});
    const chunks=splitRuntimeChunks(sample,source.locale??source.expectedLanguage??source.languageBase),checks=[];
    for(let index=0;index<chunks.length;index++){
     const check=(deps.runtimeImpl??executeRuntimeOnRealText)(source.languageBase,chunks[index],index);

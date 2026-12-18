@@ -366,7 +366,7 @@ test("preserves a directed causal hypothesis through long-story segment extensio
   assert.equal(answer.answer,null);
   assert.match(answer.explanation,/not been confirmed/i);
   assert.ok(answer.evidence.some(item=>item.quote==="because"));
-  assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:temporal-clause:0:clause:0"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="segment-"+offset+":reviewed-directed-causal-segment:causal-clause:0:clause:0"));
 });
 
 test("connects an explicitly annotated prior story event to a current event without lexical guessing", async () => {
@@ -2061,9 +2061,16 @@ test("does not project a repeated-name event edge when multiple prior name menti
     text: secondText,
     previous: first.memory,
   });
-  assert.equal(second.references.repeatedNameCandidateCount, 1);
-  assert.equal(second.references.candidates[0].status, "ambiguous");
-  assert.equal(second.references.candidates[0].antecedents.length, 2);
+  assert.equal(second.references.repeatedNameCandidateCount, 2);
+  const currentMentionStart = firstText.length + secondText.indexOf("Mara");
+  const currentCandidate = second.references.candidates.find(candidate =>
+    candidate.kind === "repeated-name" &&
+    candidate.expression.startUtf16 === currentMentionStart
+  );
+  assert.ok(currentCandidate);
+  assert.equal(currentCandidate.status, "ambiguous");
+  assert.equal(currentCandidate.direction, "anaphoric");
+  assert.equal(currentCandidate.antecedents.length, 2);
   assert.equal(second.sameCharacterRelationsApplied, 0);
   assert.equal(second.memory.state.relations.length, 0);
   assert.equal(second.memory.state.characters.every(item =>
@@ -2071,6 +2078,49 @@ test("does not project a repeated-name event edge when multiple prior name menti
   ), true);
 });
 
+
+test("passes repeated-name identity candidates and mention IDs into bounded specialist context", async () => {
+  const firstText = "Mara entered.";
+  const secondText = "Mara returned.";
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+        evidence:[evidenceFor(firstText,"context-mara-entered","entered","Mara")]
+      };
+    }
+    if (request.text === secondText) {
+      return {
+        engine:"linguistic-specialist",engineVersion:version,diagnostics:[],
+        evidence:[evidenceFor(secondText,"context-mara-returned","returned","Mara")]
+      };
+    }
+    return {engine:"linguistic-specialist",engineVersion:version,diagnostics:[],evidence:[]};
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-repeated-name-context",languageTag:"en",text:firstText
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-repeated-name-context",languageTag:"en",text:secondText,previous:first.memory
+  });
+  const currentStart = firstText.length + secondText.indexOf("Mara");
+  const currentCandidate = second.references.candidates.find(candidate =>
+    candidate.kind==="repeated-name" && candidate.expression.startUtf16===currentStart
+  );
+  assert.ok(currentCandidate);
+  assert.equal(currentCandidate.candidateCharacterIdentityStatus,"unique-candidate");
+  assert.equal(currentCandidate.candidateCharacterIds.length,1);
+  const third = await analyzeRuntime30NarrativeSegment(fixture.bundle,{
+    storyId:"story-repeated-name-context",languageTag:"en",text:"She smiled.",previous:second.memory
+  });
+  const specialistCalls = fixture.calls.filter(item=>item[0]==="linguistic-specialist");
+  const context = specialistCalls.at(-1)[1].narrativeContext;
+  assert.match(context,/H\\|candidate\\|repeated-name\\|anaphoric\\|"Mara"/u);
+  assert.match(context,/candidateIdentity=unique-candidate/u);
+  assert.match(context,/candidateIds=\\["mention-0-4"\\]/u);
+  assert.match(context,/mention-only/u);
+  assert.ok(third.memory.state.events.length >= second.memory.state.events.length);
+});
 
 test("provides bounded graph context and reserves specialist context capacity for long incoming segments", async () => {
   const firstText = "Mara opened the gate." + " ".repeat(70_000) + "End.";

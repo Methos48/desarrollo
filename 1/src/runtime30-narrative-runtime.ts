@@ -800,6 +800,8 @@ function buildRuntime30NarrativeContextSummary(
       compactContextField(item.mention.text, 48),
       item.scope,
       item.characterIdentityStatus,
+      item.characterEvidenceStatus,
+      item.characterIds.slice(0, 3).map(id => compactContextField(id, 48)),
     ]);
     if (!append([
       "H",
@@ -809,6 +811,9 @@ function buildRuntime30NarrativeContextSummary(
       atom(candidate.expression.text, 56),
       "ante=" + JSON.stringify(antecedents),
       "identity=" + candidate.candidateCharacterEvidenceStatus,
+      "candidateIdentity=" + candidate.candidateCharacterIdentityStatus,
+      "candidateIds=" + JSON.stringify(candidate.candidateCharacterIds.slice(0, 3)
+        .map(id => compactContextField(id, 48))),
     ])) break;
   }
 
