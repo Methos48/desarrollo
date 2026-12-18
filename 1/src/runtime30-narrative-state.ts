@@ -650,8 +650,14 @@ export function buildRuntime30NarrativeState(input: NarrativeStoryInput): Narrat
       hasDirectedPath(orderedIds[index]!,id,explicitTemporalAdjacency)
     );
   const allEventsSupported = input.events.every(item=>item.status==="supported");
-  const chronologyAccredited = allEventsSupported && (input.events.length<=1 ||
-    completeUniqueTimeIndices || relationOrderIsComplete);
+  // A unique ordinal index cannot override an explicit contradictory temporal
+  // relation. The global overview already abstains on these errors; the shared
+  // state chronology index must enforce the same boundary for every consumer.
+  const chronologyHasConflict = issues.some(issue =>
+    issue.code === "TEMPORAL_INDEX_CONFLICT" || issue.code === "TEMPORAL_CYCLE"
+  );
+  const chronologyAccredited = allEventsSupported && !chronologyHasConflict &&
+    (input.events.length<=1 || completeUniqueTimeIndices || relationOrderIsComplete);
   const chronologicalEventIds = orderedIds.length === input.events.length && chronologyAccredited
     ? orderedIds
     : [];

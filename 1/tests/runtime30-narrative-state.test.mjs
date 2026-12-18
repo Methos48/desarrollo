@@ -1060,6 +1060,11 @@ test("flags a supported temporal relation that contradicts ordinal event indices
   assert.equal(answer.status,"ambiguous");
   assert.equal(answer.answer,null);
   assert.ok(answer.evidence.some(item=>item.evidenceId==="find-before-open-index-conflict"));
+  assert.deepEqual(state.chronologicalEventIds,[],
+    "conflicting supplied ordinal indices and supported before/after evidence must not publish a complete chronology");
+  const overview=answerRuntime30NarrativeQuestion(state,{kind:"story-overview"});
+  assert.equal(overview.status,"ambiguous");
+  assert.equal(overview.answer,null);
 });
 
 test("answers relative chronology when multiple independent supported events precede the target",()=>{
