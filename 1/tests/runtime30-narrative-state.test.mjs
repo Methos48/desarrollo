@@ -239,7 +239,7 @@ test("answers causal questions only from supported causal edges and cites source
   const state=buildRuntime30NarrativeState(story());
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.equal(answer.answer,"found the key —causes→ opened the gate");
   assert.deepEqual(answer.evidence.map(item=>item.quote),["Tomas found it","He opened the gate","He opened the gate"]);
   assert.ok(answer.evidence.some(item=>item.evidenceId==="cause-1"),
     "the causal relation itself must remain cited, even when its span overlaps the target event");
@@ -258,7 +258,7 @@ test("traces a multi-step supported causal chain and cites every event and edge"
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"escape"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"hid the key → found the key → opened the gate → escaped");
+  assert.equal(answer.answer,"hid the key → found the key —causes→ opened the gate → escaped");
   assert.deepEqual(new Set(answer.evidence.map(item=>item.evidenceId)).size,7);
 });
 
@@ -425,7 +425,7 @@ test("follows a supported motivational relation when answering why without relab
   const state = buildRuntime30NarrativeState(input);
   const answer = answerRuntime30NarrativeQuestion(state, { kind: "why", eventId: "find" });
   assert.equal(answer.status, "answered");
-  assert.equal(answer.answer, "hid the key → found the key");
+  assert.equal(answer.answer, "hid the key —motivates→ found the key");
   assert.ok(answer.evidence.some(item => item.evidenceId === "motive-evidence"));
 });
 
@@ -927,7 +927,7 @@ test("ignores a supported contradiction link when the counterpart event is only 
   assert.equal(state.issues.some(issue => issue.code === "EXPLICIT_NARRATIVE_CONTRADICTION"), false);
   const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.equal(answer.answer,"found the key —causes→ opened the gate");
   assert.ok(answer.evidence.some(item => item.evidenceId === "cause-1"));
   assert.ok(!answer.evidence.some(item => item.evidenceId === "candidate-contradiction-link"));
 });
@@ -949,7 +949,7 @@ test("does not let a candidate causal antecedent create a false why ambiguity", 
   const state = buildRuntime30NarrativeState(input);
   const answer = answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.equal(answer.answer,"found the key —causes→ opened the gate");
   assert.ok(!answer.evidence.some(item => item.evidenceId === "candidate-antecedent-cause"));
 });
 
@@ -1215,7 +1215,29 @@ test("does not let an unresolved downstream effect contaminate an otherwise supp
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"found the key → opened the gate");
+  assert.equal(answer.answer,"found the key —causes→ opened the gate");
   assert.ok(answer.evidence.some(item=>item.evidenceId==="cause-1"));
   assert.ok(!answer.evidence.some(item=>item.evidenceId==="candidate-downstream-link"));
+});
+
+
+test("preserves mixed motivational and causal semantics along one supported explanation chain",()=>{
+  const input=story();
+  input.relations.push({
+    id:"hide-motivates-find-mixed-chain",
+    from:"hide",
+    to:"find",
+    kind:"motivates",
+    status:"supported",
+    evidence:[ev("Mira hid the key","mixed-motivation-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,
+    "hid the key —motivates→ found the key —causes→ opened the gate");
+  const evidenceIds=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(evidenceIds.has("mixed-motivation-evidence"));
+  assert.ok(evidenceIds.has("cause-1"));
+  assert.match(answer.explanation,/motivational evidence is not presented as physical causation/i);
 });

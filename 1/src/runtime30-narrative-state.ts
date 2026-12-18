@@ -1437,14 +1437,27 @@ export function answerRuntime30NarrativeQuestion(
         explanation: "No supported causal or motivational antecedent is recorded for this event."
       });
     }
+    const chronologicalEvents = [...chain].reverse();
+    const chronologicalEdges = [...chainEdges].reverse();
+    const explanationParts: string[] = [chronologicalEvents[0]!.predicate];
+    for (let index = 0; index < chronologicalEdges.length; index++) {
+      const relation = chronologicalEdges[index]!;
+      const next = chronologicalEvents[index + 1]!;
+      // Preserve the semantic difference between a cause and a motivation in
+      // the user-facing explanation, not merely in the hidden graph record.
+      const connector = relation.kind === "motivates"
+        ? " —motivates→ "
+        : " —causes→ ";
+      explanationParts.push(connector, next.predicate);
+    }
     return Object.freeze({
       status: "answered",
-      answer: [...chain].reverse().map(item => item.predicate).join(" → "),
+      answer: explanationParts.join(""),
       evidence: freezeEvidence([
-        ...[...chain].reverse().flatMap(item => item.evidence),
-        ...[...chainEdges].reverse().flatMap(item => item.evidence)
+        ...chronologicalEvents.flatMap(item => item.evidence),
+        ...chronologicalEdges.flatMap(item => item.evidence)
       ]),
-      explanation: "The uniquely supported causal or motivational chain is returned from earliest recorded antecedent to the requested event, with evidence for every event and relation."
+      explanation: "The uniquely supported explanation chain is returned from earliest recorded antecedent to the requested event. Each edge is explicitly labeled as a cause or a motivation; motivational evidence is not presented as physical causation."
     });
   }
   if (question.kind === "who-participated") {
