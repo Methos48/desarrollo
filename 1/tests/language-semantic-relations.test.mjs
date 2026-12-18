@@ -413,7 +413,12 @@ test("end-to-end semantic frame analysis becomes a source-quoted narrative event
   const extraction = extractRuntime30NarrativeCandidates(
     GOAL_SENTENCE,
     "en",
-    [specialistEvidence]
+    [{
+      engine: "linguistic-specialist",
+      engineVersion: specialistEvidence.engineVersion,
+      diagnostics: [],
+      evidence: [specialistEvidence]
+    }]
   );
   assert.equal(extraction.candidates.length, 1);
   const event = extraction.candidates[0];
@@ -524,17 +529,22 @@ test("end-to-end semantic extraction preserves two character goals from repeated
   assert.equal(semantic.candidates[0].narrativeStates.length, 2);
 
   const extraction = extractRuntime30NarrativeCandidates(text, "en", [{
-    evidenceId: "specialist:semantic-relations:two-goals-e2e",
     engine: "linguistic-specialist",
     engineVersion: "language-document-runtime@0.6.41",
-    languageTag: "en",
-    layer: "semantic-relations",
-    status: "candidate",
-    span: { start: 0, end: text.length },
-    payload: semantic,
-    scoreMeaning: "reviewed dependency-to-semantic-role mapping",
-    sourceKind: "project-owned",
-    provenance: ["runtime:semantic-frame-e2e"]
+    diagnostics: [],
+    evidence: [{
+      evidenceId: "specialist:semantic-relations:two-goals-e2e",
+      engine: "linguistic-specialist",
+      engineVersion: "language-document-runtime@0.6.41",
+      languageTag: "en",
+      layer: "semantic-relations",
+      status: "candidate",
+      span: { start: 0, end: text.length },
+      payload: semantic,
+      scoreMeaning: "reviewed dependency-to-semantic-role mapping",
+      sourceKind: "project-owned",
+      provenance: ["runtime:semantic-frame-e2e"]
+    }]
   }]);
   assert.equal(extraction.candidates.length, 2);
   assert.deepEqual(extraction.candidates.map(event => [
