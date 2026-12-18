@@ -1597,9 +1597,11 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
   try{decoded=new TextDecoder("windows-1252",{fatal:true}).decode(bytes);}
   catch{fail(label+" is not valid Windows-1252.","SOURCE_ENCODING_INVALID");}
  }
- // Official statute wording is verified for both UTF-8 and the narrowly
- // allowlisted Windows-1252 fallback. A valid encoding alone is not legal proof.
- if(germanLaw||brazilianLaw){
+ // Verify the exact German statutory rule regardless of UTF-8 or the
+ // narrowly allowlisted Windows-1252 fallback. Brazil's full Article 41/42
+ // validation remains in isBrazilianCopyrightStatuteProof, which reports the
+ // more specific SOURCE_LICENSE_UNVERIFIED failure for invalid legal content.
+ if(germanLaw){
   const legalText=htmlText(decoded)
    .replace(/&sect;/giu,"§")
    .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/giu,(match,hex,decimal)=>{
@@ -1608,18 +1610,10 @@ export function decodeRuntime30ApprovedSourceText(url,bytes,label="Source"){
       !(code>=0xd800&&code<=0xdfff)?String.fromCodePoint(code):match;
    })
    .normalize("NFKC");
-  if(germanLaw){
-   const hasSection64=/§\s*64\b/iu.test(legalText);
-   const hasLifeTerm=/(?:siebzig|70)\s+Jahre\s+nach\s+dem\s+Tode\s+des\s+Urhebers/iu.test(legalText);
-   if(!hasSection64||!hasLifeTerm){
-    fail(label+" does not contain §64 and its seventy-years-after-death rule.","SOURCE_ENCODING_INVALID");
-   }
-  }else if(!/Art\.\s*41\b/iu.test(legalText)||
-           !/setenta\s+anos/iu.test(legalText)||
-           !/falecimento/iu.test(legalText)||
-           !/Parágrafo\s+único/iu.test(legalText)||
-           !/obras\s+póstumas/iu.test(legalText)){
-   fail(label+" does not contain the exact Brazilian Article 41 post-death and posthumous-work wording.","SOURCE_ENCODING_INVALID");
+  const hasSection64=/§\\s*64\\b/iu.test(legalText);
+  const hasLifeTerm=/(?:siebzig|70)\\s+Jahre\\s+nach\\s+dem\\s+Tode\\s+des\\s+Urhebers/iu.test(legalText);
+  if(!hasSection64||!hasLifeTerm){
+   fail(label+" does not contain §64 and its seventy-years-after-death rule.","SOURCE_ENCODING_INVALID");
   }
  }
  return decoded;
