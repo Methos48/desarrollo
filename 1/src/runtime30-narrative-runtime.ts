@@ -969,7 +969,7 @@ export async function analyzeRuntime30NarrativeSegment(
       continue;
     }
     const targetId=globalEventIdByCandidateId.get(proposal.toEventCandidateId);
-    const targetEvent=targetId ? events.find(event=>event.id===targetId) : undefined;
+    const targetEvent=targetId ? appendedState.events.find(event=>event.id===targetId) : undefined;
     if (!targetEvent || targetEvent.id===sourceEvent.id) {
       crossSegmentRelationAbstentions.push("cross-segment-target-event-not-found-or-not-distinct:"+proposal.id);
       continue;
