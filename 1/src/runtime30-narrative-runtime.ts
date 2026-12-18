@@ -584,6 +584,27 @@ function buildRuntime30NarrativeContextSummary(
       ...candidate.antecedents.flatMap(item => item.characterIds),
     ]);
   }
+  // Keep recurrent characters from earlier chapters in the compact context.
+  // This is salience only: the serialized identity status remains authoritative,
+  // so repeated mention-only nodes are never promoted to confirmed identities.
+  const recurrentCharacterIds = state.characters
+    .filter(character => character.mentions.length > 1)
+    .map(character => ({
+      character,
+      confirmed: resolveRuntime30NarrativeCharacterIdentityStatus(character) === "confirmed",
+      lastMentionStart: character.mentions.reduce(
+        (latest, mention) => Math.max(latest, mention.startUtf16),
+        -1,
+      ),
+    }))
+    .sort((left, right) =>
+      Number(right.confirmed) - Number(left.confirmed) ||
+      right.character.mentions.length - left.character.mentions.length ||
+      right.lastMentionStart - left.lastMentionStart ||
+      left.character.id.localeCompare(right.character.id)
+    )
+    .map(item => item.character.id);
+  prioritizeCharacters(recurrentCharacterIds);
   prioritizeCharacters(state.characters.slice(-MAX_NARRATIVE_CONTEXT_CHARACTERS).reverse().map(item => item.id));
   const selectedCharacters = priorityCharacterIds
     .slice(0, MAX_NARRATIVE_CONTEXT_CHARACTERS)

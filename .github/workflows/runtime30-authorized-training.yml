@@ -27,6 +27,8 @@ on:
       - "1/src/runtime30-engine-bundle.ts"
       - "1/src/runtime30-language-specialist-engine.ts"
       - "1/src/runtime30-multi-engine-orchestrator.ts"
+      # Narrative context changes alter specialist holdout inputs and require a fresh authorized acceptance cycle.
+      - "1/src/runtime30-narrative-runtime.ts"
       - "1/src/runtime30-neural-engine.ts"
       - "1/src/runtime30-private-checkpoint-crypto.ts"
       - "1/src/runtime30-specialist-corpus-training.ts"

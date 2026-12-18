@@ -2574,6 +2574,100 @@ test("retains an older recurrent character when recent story events still refere
     "the fixture must place the recurring character outside the naive newest-character tail");
 });
 
+test("retains recurrent earlier-chapter characters when recent events no longer mention them", async () => {
+  const names = ["Mara", "Mara", "Mara", ...Array.from(
+    { length: 39 },
+    (_, index) => "Person" + String(index + 1).padStart(2, "0"),
+  )];
+  const source = names.join(" ") + " gathered.";
+  const leadMentions = [];
+  let cursor = 0;
+  while (true) {
+    const startUtf16 = source.indexOf("Mara", cursor);
+    if (startUtf16 < 0) break;
+    leadMentions.push({
+      startUtf16,
+      endUtf16: startUtf16 + "Mara".length,
+      quote: "Mara",
+      evidenceId: "lead-mention-" + String(leadMentions.length),
+      engine: "reviewed-test-fixture",
+      provenance: ["fixture:recurrent-earlier-character"],
+    });
+    cursor = startUtf16 + "Mara".length;
+  }
+  const characters = [{
+    id: "lead-mara",
+    aliases: ["Mara"],
+    identityStatus: "mention-only",
+    mentions: leadMentions,
+  }, ...names.slice(3).map((name, index) => {
+    const startUtf16 = source.indexOf(name);
+    return {
+      id: "character-" + String(index + 1).padStart(2, "0"),
+      aliases: [name],
+      identityStatus: "mention-only",
+      mentions: [{
+        startUtf16,
+        endUtf16: startUtf16 + name.length,
+        quote: name,
+        evidenceId: "recent-mention-" + String(index),
+        engine: "reviewed-test-fixture",
+        provenance: ["fixture:recurrent-earlier-character"],
+      }],
+    };
+  })];
+  const predicate = "gathered";
+  const predicateStart = source.indexOf(predicate);
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-recurrent-earlier-character",
+    languageTag: "en",
+    text: source,
+    characters,
+    events: [{
+      id: "gathering",
+      predicate,
+      participants: ["character-37", "character-38", "character-39"],
+      timeIndex: 1,
+      status: "supported",
+      evidence: [{
+        startUtf16: predicateStart,
+        endUtf16: predicateStart + predicate.length,
+        quote: predicate,
+        evidenceId: "gathering-event",
+        engine: "reviewed-test-fixture",
+        provenance: ["fixture:recurrent-earlier-character"],
+      }],
+    }],
+    relations: [],
+  });
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-recurrent-earlier-character",
+    languageTag: "en",
+    text: "Mara returned to the hall.",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  assert.match(context, /C\|mention-only\|"lead-mara"\|aliases=\["Mara"\]\|mentions=3/u);
+  assert.ok(!characters.slice(-32).some(item => item.id === "lead-mara"),
+    "the recurrent character must be outside the naive newest-character tail");
+  assert.equal(
+    state.characters[0].identityStatus,
+    "mention-only",
+    "frequency-based context retention must not upgrade an unresolved identity",
+  );
+});
+
 
 test("retains a distant supported motivation that directly explains a recent event beyond the recent-relation tail", async () => {
   const eventCount = 70;
