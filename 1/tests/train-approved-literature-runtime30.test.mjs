@@ -1168,6 +1168,8 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(epochSelection.validationHoldoutScope,"source-disjoint-whole-work-development");
  assert.equal(epochSelection.validationHoldoutSourceOverlapExpected,false);
  assert.equal(epochSelection.developmentSourceCount,30);
+ assert.equal(epochSelection.developmentHoldoutScope,"independent-sources");
+ assert.equal(epochSelection.developmentHoldoutTrainingSourceOverlapCount,0);
  assert.equal(epochSelection.selectionTrainingDevelopmentSourceOverlapCount,0);
  assert.equal(epochSelection.finalRefitOnAllNonReleaseTrainingSources,true);
  assert.equal(epochSelection.releaseHoldoutUsedForSelection,false);

@@ -3096,6 +3096,20 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
  if(selectionTrainingDocuments.some(document=>developmentSourceVersions.has(document.sourceId))){
   fail("Neural development works leaked into the fold-training partition.","NEURAL_CROSS_WORK_DEVELOPMENT_LEAKAGE");
  }
+ const selectionHoldoutEvaluationOptions={
+  authorizedEvaluationSourceIds:developmentSourceVersions,
+  requireDisjointSources:true
+ };
+ const evaluateCrossWorkDevelopmentHoldout=checkpoint=>{
+  const evaluation=evaluateRuntime30NeuralModel(
+   checkpoint,selectionHoldout.documents,selectionHoldoutEvaluationOptions
+  );
+  if(evaluation.trainingSourceOverlapCount!==0||evaluation.holdoutScope!=="independent-sources"){
+   fail("Neural development evaluation must be source-disjoint from the fold-training checkpoint.",
+    "NEURAL_CROSS_WORK_DEVELOPMENT_LEAKAGE");
+  }
+  return evaluation;
+ };
  const selectionNeuralTrainingOptions={
   ...neuralTrainingOptions,
   authorizedSourceIds:selectionTrainingSourceIds
@@ -3140,7 +3154,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   releaseHoldoutUsedForSelection:false
  }));
  let bestCheckpoint=latestCheckpoint;
- let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
+ let bestEvaluation=evaluateCrossWorkDevelopmentHoldout(bestCheckpoint);
  if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))
   fail("First neural epoch produced a non-finite cross-work development NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
  let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
@@ -3168,7 +3182,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
    initialCheckpoint:latestCheckpoint,
    allowAuthorizedReplayForFullParameterTraining:true
   });
-  const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
+  const evaluation=evaluateCrossWorkDevelopmentHoldout(candidate);
   if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))
    fail("Neural epoch produced a non-finite cross-work development NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
   const currentBestPerLanguageRows=bestEvaluation.perLanguage.map(row=>({
@@ -3234,9 +3248,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   fail("Alternative cross-work learning-rate trial did not produce verifiable parameter updates.",
    "NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
  }
- const alternativeEvaluation=evaluateRuntime30NeuralModel(
-  alternativeCheckpoint,selectionHoldout.documents
- );
+ const alternativeEvaluation=evaluateCrossWorkDevelopmentHoldout(alternativeCheckpoint);
  if(!Number.isFinite(alternativeEvaluation.meanNegativeLogLikelihood))
   fail("Alternative learning-rate trial produced non-finite cross-work NLL.","NEURAL_LR_TRIAL_METRIC_INVALID");
  const learningRateTrial=compareRuntime30NeuralLearningRateCandidate(
@@ -3333,6 +3345,8 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   validationHoldoutSourceOverlapExpected:false,
   developmentSourceCount:developmentSourceVersions.size,
   developmentCodePointsCompared:selectionHoldout.codePointsUsed,
+  developmentHoldoutScope:bestEvaluation.holdoutScope,
+  developmentHoldoutTrainingSourceOverlapCount:bestEvaluation.trainingSourceOverlapCount,
   selectionTrainingSourceCount:selectionTrainingSourceIds.size,
   selectionTrainingDevelopmentSourceOverlapCount:0,
   finalRefitOnAllNonReleaseTrainingSources:true,
