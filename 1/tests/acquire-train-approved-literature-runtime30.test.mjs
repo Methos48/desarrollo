@@ -4034,6 +4034,18 @@ test("all direct acquisition and legal-proof endpoints in scan, Korean and Guten
  assert.deepEqual(rejected,[]);
 });
 
+test("ANTTlegis is allowed only as the exact official HTTPS host",()=>{
+ const exact="https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&cod_menu=7145&cod_modulo=420";
+ assert.equal(assertRuntime30SourceUrlAllowlisted(exact),true);
+ for(const unapproved of [
+  "http://anttlegis.antt.gov.br/action/ActionDatalegis.php",
+  "https://www.anttlegis.antt.gov.br/action/ActionDatalegis.php",
+  "https://anttlegis.antt.gov.br.evil.example/action/ActionDatalegis.php"
+ ]){
+  assert.throws(()=>assertRuntime30SourceUrlAllowlisted(unapproved),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+ }
+});
+
 test("Tamil author biography is allowed only by its exact owner-pinned HTTPS URL",()=>{
  const exact="https://tamil.wiki/wiki/A._Muthuthambi_Pillai";
  assert.equal(assertRuntime30SourceUrlAllowlisted(exact),true);
