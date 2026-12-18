@@ -217,7 +217,7 @@ function resolveOne(
   // one clause can establish a provisional intra-event pronoun candidate.
   const prior = mentions.filter(item =>
     ANTECEDENT_UPOS.has(item.mention.upos) &&
-    item.mention.eventId !== target.mention.eventId &&
+    (kind === "pronoun" || item.mention.eventId !== target.mention.eventId) &&
     item.mention.endUtf16 <= target.mention.startUtf16 &&
     (kind === "pronoun" || (
       item.mention.upos === "PROPN" &&
