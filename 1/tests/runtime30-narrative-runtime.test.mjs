@@ -1665,7 +1665,6 @@ test("retains an older recurrent character when recent story events still refere
   const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
   assert.match(context, /C\|confirmed\|"lead-mara"\|/u);
   assert.match(context, /E\|supported\|"gathering"\|"gathered"\|who=\[\["lead-mara","confirmed","Mara"\]\]/u);
-  assert.doesNotMatch(context, /C\|confirmed\|"lead-mara"/u);
-  assert.ok(characters.length > 32,
+  assert.ok(!characters.slice(-32).some(item => item.id === "lead-mara"),
     "the fixture must place the recurring character outside the naive newest-character tail");
 });
