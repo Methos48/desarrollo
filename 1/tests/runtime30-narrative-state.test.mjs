@@ -55,6 +55,81 @@ test("reconstructs a character goal trajectory only from chronologically ordered
   assert.match(answer.explanation,/not inferred mental states/i);
 });
 
+
+test("reconstructs long character trajectories through the accredited chronology index", () => {
+  const eventCount = 240;
+  const clauses = Array.from({length:eventCount},(_,index)=>
+    "Mira changed state " + String(index).padStart(3,"0") + "."
+  );
+  const source = clauses.join(" ");
+  const spans = new Map();
+  let cursor = 0;
+  for (let index=0;index<clauses.length;index++) {
+    const quote = clauses[index];
+    const startUtf16 = cursor;
+    spans.set(index,{
+      startUtf16,
+      endUtf16:startUtf16+quote.length,
+      quote,
+      evidenceId:"long-trajectory-event-"+index,
+      engine:"reviewed-test-fixture",
+      provenance:["fixture:long-trajectory-chronology"]
+    });
+    cursor += quote.length + 1;
+  }
+  const mentionStart = clauses[0].indexOf("Mira");
+  const firstSpan = spans.get(0);
+  const mention = {
+    ...firstSpan,
+    startUtf16:firstSpan.startUtf16+mentionStart,
+    endUtf16:firstSpan.startUtf16+mentionStart+4,
+    quote:"Mira",
+    evidenceId:"long-trajectory-character-mention"
+  };
+  const events = clauses.map((clause,index)=>({
+    id:"event-"+index,
+    predicate:"changed state "+String(index).padStart(3,"0"),
+    participants:["mira"],
+    timeIndex:index,
+    status:"supported",
+    evidence:[spans.get(index)]
+  }));
+  const states = clauses.map((clause,index)=>({
+    characterId:"mira",
+    attribute:"goal",
+    value:"goal-"+String(index).padStart(3,"0"),
+    atEventId:"event-"+index,
+    status:"supported",
+    evidence:[spans.get(index)]
+  }));
+  const state = buildRuntime30NarrativeState({
+    storyId:"long-character-trajectory",
+    languageTag:"en",
+    text:source,
+    characters:[{
+      id:"mira",
+      aliases:["Mira"],
+      identityStatus:"confirmed",
+      mentions:[mention]
+    }],
+    events,
+    relations:[],
+    states
+  });
+  assert.equal(state.chronologicalEventIds.length,eventCount);
+  const answer = answerRuntime30NarrativeQuestion(state,{
+    kind:"character-trajectory",
+    eventId:"event-"+(eventCount-1),
+    characterId:"mira",
+    attribute:"goal"
+  });
+  assert.equal(answer.status,"answered");
+  assert.ok(answer.answer.startsWith("mira — goal: goal-000"));
+  assert.ok(answer.answer.endsWith("goal-239 (at changed state 239)"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="long-trajectory-event-0"));
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="long-trajectory-event-239"));
+});
+
 test("withholds a character trajectory when state changes cannot be chronologically compared", () => {
   const input = story();
   input.events = input.events.map(item=>({...item,timeIndex:undefined}));

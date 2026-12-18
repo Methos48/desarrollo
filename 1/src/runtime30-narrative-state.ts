@@ -1598,23 +1598,38 @@ export function answerRuntime30NarrativeQuestion(
     const supportedEventIds = new Set(state.events
       .filter(item => item.status === "supported").map(item => item.id));
     const temporalAdjacency = buildNarrativeTemporalAdjacency(state.relations, supportedEventIds);
+    const temporalConflictIssues = state.issues.filter(issue =>
+      issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT"
+    );
+    const temporalConflictSubjects = new Set(temporalConflictIssues.flatMap(issue => issue.subjectIds));
+    // A complete conflict-free chronology is already an accredited total order.
+    // Use its rank map instead of repeatedly searching the event array and
+    // traversing the temporal graph for every pair of state assertions.
+    const chronologicalPosition = state.chronologicalEventIds.length === state.events.length &&
+      temporalConflictIssues.length === 0
+      ? new Map(state.chronologicalEventIds.map((id,index) => [id,index] as const))
+      : undefined;
+    const compareTrajectoryEventOrder = (leftId: string,rightId: string): number | null => {
+      if (chronologicalPosition !== undefined) {
+        const left = chronologicalPosition.get(leftId);
+        const right = chronologicalPosition.get(rightId);
+        if (left === undefined || right === undefined) return null;
+        return Math.sign(left-right);
+      }
+      return compareNarrativeEventOrder(leftId,rightId,state.events,temporalAdjacency);
+    };
     const pendingStates: NarrativeCharacterState[] = [];
     const supportedStates: NarrativeCharacterState[] = [];
 
     for (const assertion of matchingStates) {
       const assertionEvent = eventById.get(assertion.atEventId);
       if (!assertionEvent) continue;
-      const order = compareNarrativeEventOrder(
-        assertion.atEventId, event.id, state.events, temporalAdjacency
-      );
-      const hasTemporalConflict = state.issues.some(issue =>
-        (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
-        (issue.subjectIds.includes(event.id) || issue.subjectIds.includes(assertion.atEventId))
-      );
+      const order = compareTrajectoryEventOrder(assertion.atEventId,event.id);
+      const hasTemporalConflict = temporalConflictSubjects.has(event.id) ||
+        temporalConflictSubjects.has(assertion.atEventId);
       if (hasTemporalConflict) {
-        const involved = new Set(state.issues.filter(issue =>
-          (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
-          (issue.subjectIds.includes(event.id) || issue.subjectIds.includes(assertion.atEventId))
+        const involved = new Set(temporalConflictIssues.filter(issue =>
+          issue.subjectIds.includes(event.id) || issue.subjectIds.includes(assertion.atEventId)
         ).flatMap(issue => issue.subjectIds));
         const relatedEvidence = state.events.filter(item => involved.has(item.id))
           .flatMap(item => item.evidence);
