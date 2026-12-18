@@ -144,6 +144,10 @@ export type NarrativeQuestion =
       readonly attribute?: string;
     }
   | {
+      /** Reconstruct the supported story-wide event sequence and causal links. */
+      readonly kind: "story-overview";
+    }
+  | {
       /** Remove a supported event and trace source-supported downstream cause/enabling paths. */
       readonly kind: "what-if-consequences";
       readonly eventId: string;
@@ -776,6 +780,172 @@ export function answerRuntime30NarrativeQuestion(
   state: NarrativeStoryState,
   question: NarrativeQuestion
 ): NarrativeQuestionResult {
+  if (question.kind === "story-overview") {
+    const supportedEvents = state.events.filter(item => item.status === "supported");
+    const supportedEventIds = new Set(supportedEvents.map(item => item.id));
+    const unresolvedEvents = state.events.filter(item => item.status !== "supported");
+    const unresolvedRelations = state.relations.filter(item => item.status !== "supported");
+    const baseEvidence = [
+      ...supportedEvents.flatMap(item => item.evidence),
+      ...unresolvedEvents.flatMap(item => item.evidence),
+      ...state.relations.flatMap(item => item.evidence),
+    ];
+
+    if (supportedEvents.length === 0) {
+      return Object.freeze({
+        status: unresolvedEvents.length > 0 ? "ambiguous" : "unknown",
+        answer: null,
+        evidence: freezeEvidence(baseEvidence),
+        explanation: unresolvedEvents.length > 0
+          ? "The story contains only candidate, disputed or unknown event assertions. They are preserved with evidence, but no story event is reported as established."
+          : "No narrative events are available for a story-wide reconstruction."
+      });
+    }
+
+    const temporalConflicts = state.issues.filter(issue =>
+      (issue.code === "TEMPORAL_CYCLE" || issue.code === "TEMPORAL_INDEX_CONFLICT") &&
+      issue.subjectIds.some(id => supportedEventIds.has(id))
+    );
+    const contradictionRelations = state.relations.filter(relation =>
+      relation.status === "supported" && relation.kind === "contradicts" &&
+      supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
+    );
+    if (temporalConflicts.length > 0 || contradictionRelations.length > 0) {
+      return Object.freeze({
+        status: "ambiguous",
+        answer: null,
+        evidence: freezeEvidence([
+          ...baseEvidence,
+          ...contradictionRelations.flatMap(item => item.evidence),
+        ]),
+        explanation: temporalConflicts.length > 0
+          ? "The supported story graph contains a temporal cycle or an ordinal chronology conflict. A single event sequence would conceal that conflict, so the overview remains unresolved."
+          : "The supported story graph contains contradictory event readings. Both are retained and no single global narrative is selected."
+      });
+    }
+
+    const temporalAdjacency = buildNarrativeTemporalAdjacency(
+      state.relations,
+      supportedEventIds
+    );
+    const hasCompleteUniqueTimeIndices = supportedEvents.every(item => item.timeIndex !== undefined) &&
+      new Set(supportedEvents.map(item => item.timeIndex)).size === supportedEvents.length;
+
+    let orderedEvents: NarrativeEvent[];
+    if (hasCompleteUniqueTimeIndices) {
+      orderedEvents = [...supportedEvents].sort((left, right) =>
+        left.timeIndex! - right.timeIndex! || left.id.localeCompare(right.id)
+      );
+    } else {
+      // Without a complete ordinal index, accept a linear story sequence only
+      // when the supported before/after graph has exactly one topological order.
+      // A second ready event is proof that the available evidence leaves order open.
+      const indegree = new Map<string, number>(supportedEvents.map(item => [item.id, 0]));
+      const outgoing = new Map<string, Set<string>>();
+      for (const [sourceId, edges] of temporalAdjacency) {
+        for (const edge of edges) {
+          if (!supportedEventIds.has(edge.to)) continue;
+          const targets = outgoing.get(sourceId) ?? new Set<string>();
+          if (!targets.has(edge.to)) {
+            targets.add(edge.to);
+            outgoing.set(sourceId, targets);
+            indegree.set(edge.to, (indegree.get(edge.to) ?? 0) + 1);
+          }
+        }
+      }
+      const ready = [...indegree.entries()]
+        .filter(([, degree]) => degree === 0)
+        .map(([id]) => id);
+      const orderedIds: string[] = [];
+      let uniqueOrder = true;
+      while (orderedIds.length < supportedEvents.length) {
+        if (ready.length !== 1) {
+          uniqueOrder = false;
+          break;
+        }
+        const current = ready.pop()!;
+        orderedIds.push(current);
+        for (const target of outgoing.get(current) ?? []) {
+          const nextDegree = (indegree.get(target) ?? 0) - 1;
+          indegree.set(target, nextDegree);
+          if (nextDegree === 0) ready.push(target);
+        }
+      }
+      if (!uniqueOrder || orderedIds.length !== supportedEvents.length) {
+        return Object.freeze({
+          status: "ambiguous",
+          answer: null,
+          evidence: freezeEvidence(baseEvidence),
+          explanation: "The supported events cannot be placed in one fully ordered sequence using the available chronology. Independent or incomparable events are not ordered by input position."
+        });
+      }
+      const eventById = new Map(supportedEvents.map(item => [item.id, item]));
+      orderedEvents = orderedIds.map(id => eventById.get(id)!).filter(Boolean);
+    }
+
+    const confirmedParticipantNames = (event: NarrativeEvent): string[] =>
+      event.participants.flatMap(characterId => {
+        const character = state.characters.find(item => item.id === characterId);
+        if (!character || resolveRuntime30NarrativeCharacterIdentityStatus(character) !== "confirmed") return [];
+        const name = character.aliases[0] ?? character.id;
+        return [name];
+      });
+    const describeEvent = (event: NarrativeEvent): string => {
+      const names = confirmedParticipantNames(event);
+      return names.length > 0
+        ? event.predicate + " [" + names.join(", ") + "]"
+        : event.predicate;
+    };
+
+    const causalRelations = state.relations.filter(relation =>
+      relation.status === "supported" &&
+      ["causes", "enables", "prevents", "motivates"].includes(relation.kind) &&
+      supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
+    );
+    const describeRelation = (relation: NarrativeRelation): string => {
+      const from = state.events.find(item => item.id === relation.from)!;
+      const to = state.events.find(item => item.id === relation.to)!;
+      return "\"" + from.predicate + "\" " + relation.kind + " \"" + to.predicate + "\"";
+    };
+
+    const lines = [
+      "Supported event sequence: " + orderedEvents.map(describeEvent).join(" → ") + "."
+    ];
+    if (causalRelations.length > 0) {
+      lines.push("Supported causal/motivational links: " + causalRelations.map(describeRelation).join("; ") + ".");
+    } else {
+      lines.push("No directed causal or motivational link is established in the current graph.");
+    }
+    if (unresolvedEvents.length > 0) {
+      lines.push("Unresolved event assertions, excluded from the factual sequence: " +
+        unresolvedEvents.map(item => item.status + ": \"" + item.predicate + "\"").join("; ") + ".");
+    }
+    if (unresolvedRelations.length > 0) {
+      lines.push("Unresolved narrative links, not treated as established: " +
+        unresolvedRelations.map(item => item.status + " " + item.kind).join("; ") + ".");
+    }
+
+    const temporalEvidence = state.relations.filter(relation =>
+      relation.status === "supported" &&
+      (relation.kind === "before" || relation.kind === "after") &&
+      supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
+    ).flatMap(item => item.evidence);
+    return Object.freeze({
+      status: "answered",
+      answer: lines.join(" "),
+      evidence: freezeEvidence([
+        ...orderedEvents.flatMap(item => item.evidence),
+        ...temporalEvidence,
+        ...causalRelations.flatMap(item => item.evidence),
+        ...unresolvedEvents.flatMap(item => item.evidence),
+        ...unresolvedRelations.flatMap(item => item.evidence),
+      ]),
+      explanation: unresolvedEvents.length > 0 || unresolvedRelations.length > 0
+        ? "This is a partial story overview. Only supported events and directed relations are stated as facts; candidate, disputed and unknown assertions remain separately identified and cannot complete or change the factual sequence."
+        : "The overview uses only supported event assertions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
+    });
+  }
+
   const event = state.events.find(item => item.id === question.eventId);
   if (!event) return Object.freeze({
     status: "unknown", answer: null, evidence: Object.freeze([]),

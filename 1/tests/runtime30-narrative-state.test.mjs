@@ -973,3 +973,60 @@ test("does not let a candidate counterfactual target poison supported effects", 
   assert.match(answer.answer,/opened the gate.*lose its recorded cause/i);
   assert.ok(!answer.evidence.some(item => item.evidenceId === "find-candidate-escape-link"));
 });
+
+
+test("reconstructs the supported story-wide narrative sequence and directed causal links", () => {
+  const state = buildRuntime30NarrativeState(story());
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Supported event sequence: hid the key.*found the key.*opened the gate/);
+  assert.match(answer.answer, /"found the key" causes "opened the gate"/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "hide-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "find-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "time-1"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "cause-1"));
+  assert.match(answer.explanation, /uniquely supplied ordinal indices/i);
+});
+
+test("does not invent a global story sequence when supported events are temporally incomparable", () => {
+  const input = story();
+  input.events = input.events.map(item => ({ ...item, timeIndex: undefined }));
+  input.relations = input.relations.filter(item => item.kind !== "before");
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "ambiguous");
+  assert.equal(answer.answer, null);
+  assert.match(answer.explanation, /incomparable events/i);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "hide-evidence"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
+});
+
+test("marks a story overview partial and keeps candidate events out of the factual sequence", () => {
+  const input = story();
+  const candidateQuote = "The storm arrived.";
+  const candidateStart = input.text.length;
+  input.text += " " + candidateQuote;
+  input.events.push({
+    id: "storm",
+    predicate: "arrived",
+    participants: [],
+    status: "candidate",
+    evidence: [{
+      startUtf16: candidateStart + 1,
+      endUtf16: candidateStart + 1 + candidateQuote.length,
+      quote: candidateQuote,
+      evidenceId: "candidate-storm-event",
+      engine: "test-extractor",
+      provenance: ["fixture:partial-story-overview"],
+    }],
+  });
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Supported event sequence:/);
+  assert.match(answer.answer, /Unresolved event assertions, excluded from the factual sequence: candidate: "arrived"/);
+  assert.match(answer.explanation, /partial story overview/i);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "candidate-storm-event"));
+  assert.ok(!answer.answer.includes('"arrived" causes'));
+});

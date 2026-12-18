@@ -179,7 +179,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
   }
 
   const base = answerRuntime30NarrativeQuestion(validated.state, question);
-  if (base.status !== "unknown") return base;
+  if (question.kind === "story-overview" || base.status !== "unknown") return base;
 
   const state = validated.state;
   const event = state.events.find(item => item.id === question.eventId);
