@@ -2747,6 +2747,62 @@ test("Wikimedia fallback rejects redirects outside the pinned upload host",async
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+test("Urdu Asbab transport fallback is source-ID-bound and preserves the original byte-verification gate",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-asbab-e-baghawat-e-hind-1864");
+ assert.ok(source);
+ const fallback="https://www.urduchannel.in/wp-content/uploads/2018/09/Asbab-e-Baghawat-e-Hind.pdf";
+ const bytes=new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34]);
+ const body=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ const requests=[];let curlCalls=0;
+ const result=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>{
+   requests.push(url);
+   if(url===source.sourceUrl)throw new TypeError("pinned Wikimedia upload unavailable");
+   assert.equal(url,fallback);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body};
+  },
+  wikimediaCurlImpl:async()=>{curlCalls++;throw new Error("Wikimedia curl transport unavailable");}
+ });
+ assert.deepEqual([...result],[...bytes]);
+ assert.equal(curlCalls,1);
+ assert.deepEqual(requests,[source.sourceUrl,fallback]);
+ assert.throws(()=>verifyRuntime30UrduPdfPins(source,result),{code:"SOURCE_FILE_HASH_MISMATCH"},
+  "transport fallback bytes still pass through the canonical Commons SHA-1/size pin");
+});
+
+test("Deewan Internet Archive fallback permits only its pinned IA storage path and rejects other item redirects",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-deewan-e-muneer-1847");
+ assert.ok(source);
+ const fallback="https://archive.org/download/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf";
+ const storage="https://ia801504.us.archive.org/9/items/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf";
+ const bytes=new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34]);
+ const body=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ const requests=[];
+ const result=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>{
+   requests.push(url);
+   if(url===source.sourceUrl)throw new TypeError("pinned Wikimedia upload unavailable");
+   if(url===fallback)return {ok:false,status:302,url,headers:{get:name=>name==="location"?storage:null}};
+   assert.equal(url,storage);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body};
+  },
+  wikimediaCurlImpl:async()=>{throw new Error("Wikimedia curl transport unavailable");}
+ });
+ assert.deepEqual([...result],[...bytes]);
+ assert.deepEqual(requests,[source.sourceUrl,fallback,storage]);
+ await assert.rejects(()=>getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>{
+   if(url===source.sourceUrl)throw new TypeError("pinned Wikimedia upload unavailable");
+   if(url===fallback)return {ok:false,status:302,url,headers:{get:name=>name==="location"?"https://ia801504.us.archive.org/9/items/another.book/another.pdf":null}};
+   throw new Error("unexpected request");
+  },
+  wikimediaCurlImpl:async()=>{throw new Error("Wikimedia curl transport unavailable");}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
 test("approved corpus downloads stop after eight bounded network failures",async()=>{
  let calls=0;const delays=[];
  const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{

@@ -545,8 +545,28 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
  "https://www.gesetze-im-internet.de/urhg/__64.html",
  "https://www.gesetze-im-internet.de/urhg/BJNR012730965.html",
  // Exact owner-approved biography for the author of the 1920 Tamil DjVu edition; never wildcard tamil.wiki.
- "https://tamil.wiki/wiki/A._Muthuthambi_Pillai"
+ "https://tamil.wiki/wiki/A._Muthuthambi_Pillai",
+ // Exact transport-only mirrors for two already-authorized Urdu Commons scans.
+ // They do not change the canonical Commons rights proof or source identity.
+ "https://www.urduchannel.in/wp-content/uploads/2018/09/Asbab-e-Baghawat-e-Hind.pdf",
+ "https://archive.org/download/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf"
 ]);
+// Pinned alternate transports for two owner-authorized Urdu works. These are
+// retrieval mirrors only: the original Commons work metadata, rights evidence,
+// byte length, SHA-1, PDF page count and Urdu OCR gates remain authoritative.
+const RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS = new Map([
+ ["commons-ur-asbab-e-baghawat-e-hind-1864", Object.freeze({
+  canonicalSourceUrl:"https://upload.wikimedia.org/wikipedia/commons/6/6d/Asbab-e-Baghawat-e-Hind.pdf",
+  fallbackUrl:"https://www.urduchannel.in/wp-content/uploads/2018/09/Asbab-e-Baghawat-e-Hind.pdf"
+ })],
+ ["commons-ur-deewan-e-muneer-1847", Object.freeze({
+  canonicalSourceUrl:"https://upload.wikimedia.org/wikipedia/commons/0/0e/Deewan-e-muneer_%28IA_in.ernet.dli.2015.398193%29.pdf",
+  fallbackUrl:"https://archive.org/download/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf",
+  archiveIdentifier:"in.ernet.dli.2015.398193",
+  archiveFilename:"2015.398193.Deewan-E-Muneer.pdf"
+ })]
+]);
+
 function fail(message,code="RUNTIME30_TEXT_VALIDATION_FAILED"){throw Object.assign(new Error(message),{code});}
 
 /** Keep the acquired sample's primary license identical to the owner-approved per-work label.
@@ -1295,6 +1315,27 @@ export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=60000
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
  safeUrl(url);
  const externalSignal=deps.signal;
+ const urduTransport = RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS.get(label);
+ const urduFallbackEligible = Boolean(urduTransport && url===urduTransport.canonicalSourceUrl &&
+  deps.runtime30UrduTransportFallbackFor!==label);
+ const scopedSafeUrl = value => {
+  try{safeUrl(value);return;}
+  catch(error){
+   // Internet Archive redirects a single pinned item to an ia*.us.archive.org
+   // storage host. Permit only the exact file path for this source ID and only
+   // during its explicit fallback request; never broaden the global host list.
+   if(deps.runtime30UrduTransportFallbackFor===label &&
+      label==="commons-ur-deewan-e-muneer-1847" && urduTransport?.archiveIdentifier){
+    let parsed;
+    try{parsed=new URL(value);}catch{throw error;}
+    const expectedPathSegment="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
+    if(parsed.protocol==="https:" && /^ia\\d+\\.us\\.archive\\.org$/u.test(parsed.hostname) &&
+       !parsed.username && !parsed.password && parsed.port==="" &&
+       parsed.pathname.endsWith(expectedPathSegment) && parsed.search==="" && parsed.hash==="") return;
+   }
+   throw error;
+  }
+ };
  const throwIfAborted=()=>{
   if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
  };
@@ -1304,7 +1345,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
  // Node fetch even while their Commons originals remain available. Allow one
  // pinned-host curl fallback; all PDF identity/hash/page checks still run later.
  const pinnedWikimedia404Fallback=sourceUrl.hostname==="upload.wikimedia.org"&&
-  (label==="commons-ta-panchathanthiram-1898"||label==="commons-th-private-international-law-1936");
+  (label==="commons-ta-panchathanthiram-1898"||label==="commons-th-private-international-law-1936"||urduFallbackEligible);
  let observedPinnedWikimedia404=false;
  const fetchImpl=deps.fetchImpl??fetch;
  const sleep=deps.sleepImpl??((milliseconds,signal)=>new Promise((resolve,reject)=>{
@@ -1338,7 +1379,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
   let response,requestUrl=sourceUrl.href;
   try{
    for(let redirectCount=0;redirectCount<=5;redirectCount++){
-    safeUrl(requestUrl);
+    scopedSafeUrl(requestUrl);
     throwIfAborted();
     const timeoutSignal=AbortSignal.timeout(requestTimeoutMs);
     const requestSignal=externalSignal?AbortSignal.any([externalSignal,timeoutSignal]):timeoutSignal;
@@ -1349,7 +1390,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     if(typeof location!=="string"||location.length===0)fail(label+" redirect omitted its Location header.","SOURCE_REDIRECT_INVALID");
     let nextUrl;
     try{nextUrl=new URL(location,requestUrl).href;}catch{fail(label+" redirect URL is invalid.","SOURCE_REDIRECT_INVALID");}
-    safeUrl(nextUrl);
+    scopedSafeUrl(nextUrl);
     requestUrl=nextUrl;
    }
   }catch(error){
@@ -1385,7 +1426,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    }
    fail(label+" HTTP "+response.status,"SOURCE_HTTP_"+response.status);
   }
-  safeUrl(response.url||requestUrl);
+  scopedSafeUrl(response.url||requestUrl);
   if(new URL(response.url||requestUrl).href!==new URL(requestUrl).href)fail(label+" final response URL differs from the validated redirect chain.","SOURCE_REDIRECT_INVALID");
   if(typeof deps.validateResponse==="function"){
    const accepted=await deps.validateResponse(Object.freeze({
@@ -1488,8 +1529,27 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    if(temporaryDirectory)await rm(temporaryDirectory,{recursive:true,force:true});
   }
  }
- if(observedPinnedWikimedia404)fail(label+" remains unavailable after the pinned-host Wikimedia fallback.","SOURCE_HTTP_404");
- fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
+ if(urduFallbackEligible){
+  throwIfAborted();
+  try{
+   try{deps.onProgress?.(Object.freeze({event:"urdu-scan-exact-mirror-fallback-started",sourceId:label}));}catch{}
+   const fallbackBytes=await getBytes(urduTransport.fallbackUrl,label,max,{
+    ...deps,runtime30UrduTransportFallbackFor:label
+   });
+   try{deps.onProgress?.(Object.freeze({
+    event:"urdu-scan-exact-mirror-fallback-completed",sourceId:label,bytes:fallbackBytes.length
+   }));}catch{}
+   return fallbackBytes;
+  }catch(error){
+   if(externalSignal?.aborted){
+    throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+   }
+   if(error?.code&&String(error.code).startsWith("SOURCE_"))throw error;
+   lastNetworkError=error;
+  }
+ }
+ if(observedPinnedWikimedia404)fail(label+" remains unavailable after the pinned-host Wikimedia and exact-work mirror fallbacks.","SOURCE_HTTP_404");
+ fail(label+" network acquisition failed after "+maxAttempts+" bounded attempts and any exact-work mirror fallback: "+String(lastNetworkError?.name??"network error"),"SOURCE_NETWORK_RETRIES_EXHAUSTED");
 }
 /**
  * Decode source text as strict UTF-8 by default. Two exact German §64 URLs may
