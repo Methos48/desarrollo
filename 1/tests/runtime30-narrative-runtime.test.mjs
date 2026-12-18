@@ -1600,3 +1600,72 @@ test("keeps non-English source predicates and evidence in locale-neutral graph c
   assert.match(context, /TL\|complete\|/u);
   assert.doesNotMatch(context, /CHARACTER MENTIONS|EVENT ASSERTIONS|supported event sequence|event ingestion order is not chronology/u);
 });
+
+
+test("retains an older recurrent character when recent story events still reference that identity", async () => {
+  const names = ["Mara", ...Array.from({ length: 39 }, (_, index) => "Person" + String(index + 1).padStart(2, "0"))];
+  const source = names.join(" ") + " gathered.";
+  const characters = names.map((name, index) => {
+    const startUtf16 = source.indexOf(name);
+    return {
+      id: index === 0 ? "lead-mara" : "character-" + String(index).padStart(2, "0"),
+      aliases: [name],
+      identityStatus: index === 0 ? "confirmed" : "mention-only",
+      mentions: [{
+        startUtf16,
+        endUtf16: startUtf16 + name.length,
+        quote: name,
+        evidenceId: "mention-" + String(index),
+        engine: "reviewed-test-fixture",
+        provenance: ["fixture:long-cast-continuity"],
+      }],
+    };
+  });
+  const predicate = "gathered";
+  const predicateStart = source.indexOf(predicate);
+  const state = buildRuntime30NarrativeState({
+    storyId: "story-long-cast-continuity",
+    languageTag: "en",
+    text: source,
+    characters,
+    events: [{
+      id: "gathering",
+      predicate,
+      participants: ["lead-mara"],
+      timeIndex: 1,
+      status: "supported",
+      evidence: [{
+        startUtf16: predicateStart,
+        endUtf16: predicateStart + predicate.length,
+        quote: predicate,
+        evidenceId: "gathering-event",
+        engine: "reviewed-test-fixture",
+        provenance: ["fixture:long-cast-continuity"],
+      }],
+    }],
+    relations: [],
+  });
+  const previous = Object.freeze({
+    state,
+    sourceText: source,
+    references: resolveRuntime30NarrativeReferences(state),
+  });
+  const fixture = makeBundle(() => ({
+    engine: "linguistic-specialist",
+    engineVersion: version,
+    diagnostics: [],
+    evidence: [],
+  }));
+  await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-long-cast-continuity",
+    languageTag: "en",
+    text: "Mara remembered the first meeting.",
+    previous,
+  });
+  const context = fixture.calls.find(item => item[0] === "linguistic-specialist")[1].narrativeContext;
+  assert.match(context, /C\|confirmed\|"lead-mara"\|/u);
+  assert.match(context, /E\|supported\|"gathering"\|"gathered"\|who=\[\["lead-mara","confirmed","Mara"\]\]/u);
+  assert.doesNotMatch(context, /C\|confirmed\|"lead-mara"/u);
+  assert.ok(characters.length > 32,
+    "the fixture must place the recurring character outside the naive newest-character tail");
+});

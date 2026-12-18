@@ -492,8 +492,35 @@ function buildRuntime30NarrativeContextSummary(
     "status=preserve",
   ]);
 
-  const recentCharacters = state.characters.slice(-MAX_NARRATIVE_CONTEXT_CHARACTERS);
-  for (const character of recentCharacters) {
+  const recentEvents = state.events.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
+  const recentStates = state.states.slice(-MAX_NARRATIVE_CONTEXT_STATES);
+  const recentReferences = memory.references.candidates.slice(-MAX_NARRATIVE_CONTEXT_REFERENCES);
+  const priorityCharacterIds: string[] = [];
+  const priorityCharacterSet = new Set<string>();
+  const prioritizeCharacters = (ids: readonly string[]): void => {
+    for (const id of ids) {
+      if (characterById.has(id) && !priorityCharacterSet.has(id)) {
+        priorityCharacterSet.add(id);
+        priorityCharacterIds.push(id);
+      }
+    }
+  };
+  // Preserve identities referenced by the latest story graph before adding
+  // recently mentioned characters as fallback context.
+  for (const event of [...recentEvents].reverse()) prioritizeCharacters(event.participants);
+  for (const assertion of [...recentStates].reverse()) prioritizeCharacters([assertion.characterId]);
+  for (const candidate of [...recentReferences].reverse()) {
+    prioritizeCharacters([
+      ...candidate.candidateCharacterIds,
+      ...candidate.antecedents.flatMap(item => item.characterIds),
+    ]);
+  }
+  prioritizeCharacters(state.characters.slice(-MAX_NARRATIVE_CONTEXT_CHARACTERS).reverse().map(item => item.id));
+  const selectedCharacters = priorityCharacterIds
+    .slice(0, MAX_NARRATIVE_CONTEXT_CHARACTERS)
+    .map(id => characterById.get(id))
+    .filter((item): item is NarrativeStoryState["characters"][number] => item !== undefined);
+  for (const character of selectedCharacters) {
     if (!append([
       "C",
       resolveRuntime30NarrativeCharacterIdentityStatus(character),
@@ -503,7 +530,6 @@ function buildRuntime30NarrativeContextSummary(
     ])) break;
   }
 
-  const recentEvents = state.events.slice(-MAX_NARRATIVE_CONTEXT_EVENTS);
   for (const event of recentEvents) {
     const roles = (event.arguments ?? []).slice(0, 4).map(argument => [
       compactContextField(argument.role, 24),
@@ -513,11 +539,20 @@ function buildRuntime30NarrativeContextSummary(
       compactContextField(item.quote, 48),
       compactContextField(item.evidenceId, 64),
     ]);
+    const participants = event.participants.slice(0, 8).map(id => {
+      const character = characterById.get(id);
+      return [
+        id,
+        character ? resolveRuntime30NarrativeCharacterIdentityStatus(character) : "unlinked",
+        character?.aliases[0] ?? "",
+      ];
+    });
     if (!append([
       "E",
       event.status,
       atom(event.id, 72),
       atom(event.predicate, 112),
+      "who=" + JSON.stringify(participants),
       "args=" + JSON.stringify(roles),
       "src=" + JSON.stringify(anchors),
     ])) break;
@@ -604,7 +639,6 @@ function buildRuntime30NarrativeContextSummary(
     ])) break;
   }
 
-  const recentStates = state.states.slice(-MAX_NARRATIVE_CONTEXT_STATES);
   for (const assertion of recentStates) {
     const character = characterById.get(assertion.characterId);
     const identity = character
@@ -621,7 +655,6 @@ function buildRuntime30NarrativeContextSummary(
     ])) break;
   }
 
-  const recentReferences = memory.references.candidates.slice(-MAX_NARRATIVE_CONTEXT_REFERENCES);
   for (const candidate of recentReferences) {
     const antecedents = candidate.antecedents.slice(0, 3).map(item => [
       compactContextField(item.mention.text, 48),
