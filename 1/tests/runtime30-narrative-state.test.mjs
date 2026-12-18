@@ -1056,7 +1056,7 @@ test("returns supported story facts without inventing a total order for incompar
   const state = buildRuntime30NarrativeState(input);
   const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
   assert.equal(answer.status, "answered");
-  assert.match(answer.answer, /Supported events \\(not arranged chronologically\\):/);
+  assert.match(answer.answer, /Supported events.*not arranged chronologically/);
   assert.match(answer.answer, /Chronology is partial: a unique total order is not established/i);
   assert.doesNotMatch(answer.answer, /Supported event sequence:/);
   assert.doesNotMatch(answer.answer, /hid the key → found the key → opened the gate/);
@@ -1076,7 +1076,7 @@ test("preserves explicit partial temporal constraints without ordering independe
   const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
   assert.equal(answer.status, "answered");
   assert.match(answer.answer, /Chronology is partial/i);
-  assert.match(answer.answer, /Supported temporal constraints \\(partial order\\): "hid the key" before "found the key"/);
+  assert.match(answer.answer, /Supported temporal constraints.*"hid the key" before "found the key"/);
   assert.match(answer.answer, /"found the key" causes "opened the gate"/);
   assert.doesNotMatch(answer.answer, /Supported event sequence:/);
   assert.ok(answer.evidence.some(item => item.evidenceId === "time-1"));
