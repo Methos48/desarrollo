@@ -495,15 +495,86 @@ export function selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout(
     ));
   }
 
-  const selection = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-    { perLanguage: baselineRows },
-    { perLanguage: candidateRows },
-    { tolerance },
-  );
+  // Cross-work folds estimate a language's generalization over several
+  // independent works. A single work-specific regression must not veto an
+  // otherwise consistent language-level gain; however, every aggregate
+  // metric must remain non-worse and at least one must improve. The final
+  // complete-work independent holdout remains untouched and still gates
+  // checkpoint promotion.
+  const aggregate = (rows, label) => {
+    const metrics = [
+      "correctTop1",
+      "correctTop3",
+      "top1ScoreMargin",
+      "expectedLanguageScore",
+      "expectedLanguageScoreGap",
+    ];
+    const values = Object.fromEntries(metrics.map(metric => [metric, []]));
+    for (const row of rows) {
+      for (const metric of metrics) {
+        const value = row[metric];
+        if (metric === "correctTop1" || metric === "correctTop3") {
+          if (typeof value !== "boolean") {
+            invalid(label + " classification metrics must be boolean.");
+          }
+          values[metric].push(Number(value));
+        } else {
+          if (!Number.isFinite(value)) {
+            invalid(label + " numeric metric " + metric + " must be finite.");
+          }
+          values[metric].push(value);
+        }
+      }
+    }
+    return Object.freeze(Object.fromEntries(metrics.map(metric => [
+      metric,
+      values[metric].reduce((sum, value) => sum + value, 0) / values[metric].length,
+    ])));
+  };
+  const baselineMean = aggregate(baselineRows, "Bootstrap baseline");
+  const candidateMean = aggregate(candidateRows, "Bootstrap candidate");
+  const regressions = [];
+  const improvements = [];
+  for (const metric of [
+    "correctTop1",
+    "correctTop3",
+    "top1ScoreMargin",
+    "expectedLanguageScore",
+    "expectedLanguageScoreGap",
+  ]) {
+    const before = baselineMean[metric];
+    const after = candidateMean[metric];
+    const delta = after - before;
+    const row = Object.freeze({ languageBase, metric, before, after, delta });
+    if (delta < -tolerance) regressions.push(row);
+    else if (delta > tolerance) improvements.push(row);
+  }
+  const accepted = regressions.length === 0 && improvements.length > 0;
+  const selection = Object.freeze({
+    accepted,
+    reason: regressions.length > 0
+      ? "language-mean-internal-holdout-regression"
+      : improvements.length === 0
+        ? "no-measurable-language-mean-internal-holdout-improvement"
+        : "language-mean-improved-without-regression",
+    languageBase,
+    languagesCompared: 1,
+    sourceHoldoutsCompared: holdoutSourceIds.length,
+    improvedMetrics: improvements.length,
+    regressions: Object.freeze(regressions),
+    improvements: Object.freeze(improvements),
+    baselineMean,
+    candidateMean,
+    perLanguage: Object.freeze([Object.freeze({
+      languageBase,
+      sourceHoldoutsCompared: holdoutSourceIds.length,
+      baseline: baselineMean,
+      candidate: candidateMean,
+    })]),
+    selectionScope: "bootstrap-language-mean-cross-work-holdout-training-only",
+  });
   return Object.freeze({
     ...selection,
-    languageBase,
-    reason: selection.reason,
     selectionScope,
     sourceHoldoutsCompared: holdoutSourceIds.length,
     sourceFamilyCount: diversity.sourceFamilyCount,
