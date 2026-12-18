@@ -645,8 +645,9 @@ export function buildRuntime30NarrativeCandidateState(
     }
   }
 
-  const states: NarrativeCharacterState[] = extraction.candidates.flatMap(candidate =>
-    (candidate.narrativeStates ?? []).map(assertion => {
+  const states: NarrativeCharacterState[] = extraction.candidates.flatMap(
+    (candidate: Runtime30NarrativeEventCandidate) =>
+    (candidate.narrativeStates ?? []).map((assertion: Runtime30NarrativeStateCandidate) => {
       const mentionKey = assertion.participantStartUtf16 + ":" + assertion.participantEndUtf16;
       const characterId = mentionNodes.get(mentionKey)?.id;
       if (!characterId ||
