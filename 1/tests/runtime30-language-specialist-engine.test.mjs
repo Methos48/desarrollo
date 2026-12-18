@@ -960,7 +960,7 @@ test("uses structured narrative context without shifting target evidence offsets
     languageTag: "en",
     requestedLayers: ["morphology", "semantic-relations"],
   });
-  assert.equal(observedText, "prior!\\n\\n" + narrativeContext + "\\n\\nwordafter");
+  assert.equal(observedText, "prior!\n\n" + narrativeContext + "\n\nwordafter");
   const morphology = result.evidence.find(item => item.layer === "morphology");
   const semantic = result.evidence.find(item => item.layer === "semantic-relations");
   assert.deepEqual(morphology.span, { start: 0, end: 4 });
