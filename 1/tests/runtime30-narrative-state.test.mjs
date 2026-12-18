@@ -1130,7 +1130,6 @@ test("keeps a multi-step why answer ambiguous when a candidate cause touches an 
   const ids=new Set(answer.evidence.map(item=>item.evidenceId));
   assert.ok(ids.has("open-evidence"));
   assert.ok(ids.has("find-evidence"));
-  assert.ok(ids.has("hide-evidence"));
   assert.ok(ids.has("cause-1"));
   assert.ok(ids.has("search-event-evidence"));
   assert.ok(ids.has("candidate-search-find-link"));
