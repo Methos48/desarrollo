@@ -23,6 +23,26 @@ const DEPENDENCIES = [
   { dependentId: 4, headId: 2, relation: "obj" }
 ];
 
+const GOAL_SENTENCE = "She wants to hide the key.";
+const GOAL_TOKENS = [
+  { id: 1, startUtf16: 0, endUtf16: 3, text: "She", lemma: "she", upos: "PRON" },
+  { id: 2, startUtf16: 4, endUtf16: 9, text: "wants", lemma: "want", upos: "VERB" },
+  { id: 3, startUtf16: 10, endUtf16: 12, text: "to", lemma: "to", upos: "PART" },
+  { id: 4, startUtf16: 13, endUtf16: 17, text: "hide", lemma: "hide", upos: "VERB" },
+  { id: 5, startUtf16: 18, endUtf16: 21, text: "the", lemma: "the", upos: "DET" },
+  { id: 6, startUtf16: 22, endUtf16: 25, text: "key", lemma: "key", upos: "NOUN" },
+  { id: 7, startUtf16: 25, endUtf16: 26, text: ".", lemma: ".", upos: "PUNCT" }
+];
+const GOAL_DEPENDENCIES = [
+  { dependentId: 1, headId: 2, relation: "nsubj" },
+  { dependentId: 2, headId: 0, relation: "root" },
+  { dependentId: 3, headId: 4, relation: "mark" },
+  { dependentId: 4, headId: 2, relation: "xcomp" },
+  { dependentId: 5, headId: 6, relation: "det" },
+  { dependentId: 6, headId: 4, relation: "obj" },
+  { dependentId: 7, headId: 2, relation: "punct" }
+];
+
 function makePackage(baseLanguage, family, rows, reviewStatus = "approved", reviewMode = "human-double") {
   const bytes = new TextEncoder().encode(rows.map(row => JSON.stringify(row)).join("\n") + "\n");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -152,6 +172,104 @@ test("reviewed semantic frame maps explicit nsubj/obj dependencies to agent/pati
     assert.equal(SENTENCE.slice(relation.predicate.startUtf16, relation.predicate.endUtf16), "opened");
     assert.equal(SENTENCE.slice(relation.argument.startUtf16, relation.argument.endUtf16), relation.argument.text);
   }
+});
+
+
+test("reviewed participant/value role mapping emits an exact narrative goal candidate without promoting it to fact", async () => {
+  const rows = [{
+    schemaVersion: "1.0.0",
+    entryId: "en:want:goal",
+    variantTag: "en",
+    predicateLemma: "want",
+    frameId: "WANT_GOAL",
+    frameLabel: "a participant wants a proposition or action",
+    mappings: [
+      { dependencyRelation: "nsubj", semanticRole: "experiencer", expectedArgumentUpos: ["PRON", "PROPN"] },
+      { dependencyRelation: "xcomp", semanticRole: "goal-content", expectedArgumentUpos: ["VERB"] }
+    ],
+    narrativeStateMapping: {
+      attribute: "goal",
+      subjectRole: "experiencer",
+      valueRole: "goal-content"
+    }
+  }];
+  const { loaded } = await loadFrames(rows);
+  assert.equal(loaded.status, "loaded", loaded.error?.message);
+  const { analyzeLanguageSemanticRelations } = await import("../dist/index.js");
+  const sentence = {
+    index: 0,
+    startUtf16: 0,
+    endUtf16: GOAL_SENTENCE.length,
+    text: GOAL_SENTENCE,
+    status: "analyzed",
+    candidates: [{
+      entryId: "en:goal-sentence",
+      annotationKind: "dependency-tree",
+      tokens: GOAL_TOKENS,
+      dependencies: GOAL_DEPENDENCIES
+    }]
+  };
+  const result = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence,
+    entries: loaded.entries
+  });
+  assert.equal(result.status, "complete");
+  assert.equal(result.candidates.length, 1);
+  assert.deepEqual(result.candidates[0].narrativeStates, [{
+    attribute: "goal",
+    subject: {
+      text: "She", lemma: "she", upos: "PRON",
+      startUtf16: 0, endUtf16: 3
+    },
+    value: {
+      text: "to hide the key",
+      startUtf16: 10, endUtf16: 25
+    },
+    evidence: {
+      text: "She wants to hide the key",
+      startUtf16: 0, endUtf16: 25
+    }
+  }]);
+
+  const noComplement = analyzeLanguageSemanticRelations({
+    languageTag: "en",
+    sentence: {
+      ...sentence,
+      candidates: [{
+        ...sentence.candidates[0],
+        dependencies: GOAL_DEPENDENCIES.filter(item => item.relation !== "xcomp")
+      }]
+    },
+    entries: loaded.entries
+  });
+  assert.equal(noComplement.candidates.length, 1);
+  assert.equal(noComplement.candidates[0].narrativeStates, undefined,
+    "a subject alone must not generate a goal value");
+});
+
+test("semantic frame loader rejects narrative-state mappings whose roles are not declared by the frame", async () => {
+  const invalidRows = [{
+    schemaVersion: "1.0.0",
+    entryId: "en:want:invalid-goal",
+    variantTag: "en",
+    predicateLemma: "want",
+    frameId: "WANT_GOAL",
+    frameLabel: "invalid state mapping",
+    mappings: [{
+      dependencyRelation: "nsubj",
+      semanticRole: "experiencer",
+      expectedArgumentUpos: ["PRON"]
+    }],
+    narrativeStateMapping: {
+      attribute: "goal",
+      subjectRole: "experiencer",
+      valueRole: "goal-content"
+    }
+  }];
+  const { loaded } = await loadFrames(invalidRows);
+  assert.notEqual(loaded.status, "loaded");
+  assert.equal(loaded.entries.length, 0);
 });
 
 test("semantic frame is exact-locale scoped and does not leak across languages", async () => {

@@ -194,6 +194,19 @@ function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unkno
               argument: rebaseSpan(rawRelation.argument),
             };
           }),
+          ...(rawCandidate.narrativeStates === undefined ? {} : {
+            narrativeStates: Array.isArray(rawCandidate.narrativeStates)
+              ? rawCandidate.narrativeStates.map(rawState => {
+                  if (!isRecord(rawState)) return rawState;
+                  return {
+                    ...rawState,
+                    subject: rebaseSpan(rawState.subject),
+                    value: rebaseSpan(rawState.value),
+                    evidence: rebaseSpan(rawState.evidence),
+                  };
+                })
+              : rawCandidate.narrativeStates
+          }),
         };
       })
     : analysis.candidates;

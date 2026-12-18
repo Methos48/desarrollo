@@ -1240,6 +1240,8 @@ export {
 } from "./language-semantic-relations.js";
 export type {
   LanguageSemanticRoleMapping,
+  LanguageSemanticRelationNarrativeStateMapping,
+  LanguageSemanticRelationNarrativeStateCandidate,
   LanguageSemanticRelationEntry,
   LanguageSemanticRelationPackageAssetInput,
   LanguageSemanticRelationPackageLoaded,

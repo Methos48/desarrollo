@@ -31,12 +31,28 @@ const UPOS = new Set([
 ]);
 const RELATION = /^[a-z][a-z0-9:_-]{0,63}$/u;
 const ROLE = /^[a-z][a-z0-9_-]{0,63}$/u;
+const NARRATIVE_STATE_ATTRIBUTES = new Set([
+  "belief", "commitment", "desire", "emotion", "fear", "goal",
+  "intention", "knowledge", "obligation", "plan"
+]);
+const NARRATIVE_PARTICIPANT_ROLES = new Set([
+  "agent", "actor", "patient", "undergoer", "experiencer", "stimulus",
+  "recipient", "beneficiary", "speaker", "addressee", "theme",
+  "protagonist", "antagonist", "co-agent", "co-patient"
+]);
 const VERIFIED_COLLECTIONS = new WeakSet<object>();
 
 export interface LanguageSemanticRoleMapping {
   readonly dependencyRelation: string;
   readonly semanticRole: string;
   readonly expectedArgumentUpos: readonly string[];
+}
+
+/** Optional reviewed bridge from a participant role to a phrase expressing a narrative state. */
+export interface LanguageSemanticRelationNarrativeStateMapping {
+  readonly attribute: string;
+  readonly subjectRole: string;
+  readonly valueRole: string;
 }
 
 export interface LanguageSemanticRelationEntry {
@@ -48,6 +64,7 @@ export interface LanguageSemanticRelationEntry {
   readonly frameId: string;
   readonly frameLabel: string;
   readonly mappings: readonly LanguageSemanticRoleMapping[];
+  readonly narrativeStateMapping?: LanguageSemanticRelationNarrativeStateMapping;
   readonly resourceId: string;
   readonly resourceSha256: string;
   readonly sourceReference: string;
@@ -135,6 +152,27 @@ export interface LanguageSemanticRelationEvidence {
   readonly supported: boolean;
 }
 
+export interface LanguageSemanticRelationNarrativeStateCandidate {
+  readonly attribute: string;
+  readonly subject: {
+    readonly text: string;
+    readonly lemma: string;
+    readonly upos: string;
+    readonly startUtf16: number;
+    readonly endUtf16: number;
+  };
+  readonly value: {
+    readonly text: string;
+    readonly startUtf16: number;
+    readonly endUtf16: number;
+  };
+  readonly evidence: {
+    readonly text: string;
+    readonly startUtf16: number;
+    readonly endUtf16: number;
+  };
+}
+
 export interface LanguageSemanticRelationFrameCandidate {
   readonly entryId: string;
   readonly frameId: string;
@@ -143,6 +181,7 @@ export interface LanguageSemanticRelationFrameCandidate {
   readonly syntaxEntryId: string;
   readonly annotationKind: string;
   readonly relations: readonly LanguageSemanticRelationEvidence[];
+  readonly narrativeStates?: readonly LanguageSemanticRelationNarrativeStateCandidate[];
   readonly provenance: {
     readonly resourceId: string;
     readonly resourceSha256: string;
@@ -244,7 +283,8 @@ const LIMITATIONS = Object.freeze([
   "Los roles se asocian exclusivamente con dependencias sintácticas explícitas del recurso revisado; esta capa no crea sujeto, agente, paciente, causa ni otras aristas ausentes.",
   "La cobertura sintáctica actual depende de plantillas exactas de oración, por lo que no generaliza a oraciones no anotadas.",
   "La concordancia morfológica confirma o contradice rasgos UPOS cuando existe evidencia; la ausencia de morfología se informa y nunca se convierte en confirmación.",
-  "La existencia de dos referencias de revisión y la admisión técnica del paquete no sustituyen la adjudicación lingüística independiente."
+  "La existencia de dos referencias de revisión y la admisión técnica del paquete no sustituyen la adjudicación lingüística independiente.",
+  "Los estados narrativos solo se proponen cuando el marco revisado enlaza roles explícitos y un complemento sintáctico cerrado; permanecen como candidatos."
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -355,7 +395,7 @@ function validateRow(
 ): LanguageSemanticRelationEntry | null {
   if (!isRecord(raw) || !onlyKeys(raw, [
     "schemaVersion", "entryId", "variantTag", "predicateLemma",
-    "frameId", "frameLabel", "mappings"
+    "frameId", "frameLabel", "mappings", "narrativeStateMapping"
   ]) || raw.schemaVersion !== LANGUAGE_SEMANTIC_RELATIONS_ENTRY_SCHEMA_VERSION ||
       !validLabel(raw.entryId, 256) || raw.variantTag !== exactTag ||
       !validLabel(raw.predicateLemma, 256) || !validLabel(raw.frameId, 128) ||
@@ -387,6 +427,32 @@ function validateRow(
       expectedArgumentUpos: Object.freeze([...(rawMapping.expectedArgumentUpos as string[])])
     }));
   }
+
+  let narrativeStateMapping: LanguageSemanticRelationNarrativeStateMapping | undefined;
+  if (raw.narrativeStateMapping !== undefined) {
+    const stateMapping = raw.narrativeStateMapping;
+    if (!isRecord(stateMapping) || !onlyKeys(stateMapping, ["attribute", "subjectRole", "valueRole"]) ||
+        typeof stateMapping.attribute !== "string" ||
+        !NARRATIVE_STATE_ATTRIBUTES.has(stateMapping.attribute) ||
+        typeof stateMapping.subjectRole !== "string" ||
+        !ROLE.test(stateMapping.subjectRole) ||
+        !NARRATIVE_PARTICIPANT_ROLES.has(stateMapping.subjectRole) ||
+        typeof stateMapping.valueRole !== "string" ||
+        !ROLE.test(stateMapping.valueRole) ||
+        stateMapping.valueRole === stateMapping.subjectRole) return null;
+    const subjectMappings = mappings.filter(item => item.semanticRole === stateMapping.subjectRole);
+    const valueMappings = mappings.filter(item => item.semanticRole === stateMapping.valueRole);
+    if (subjectMappings.length === 0 || valueMappings.length === 0 ||
+        !subjectMappings.some(item => item.expectedArgumentUpos.some(upos =>
+          upos === "PROPN" || upos === "PRON"
+        ))) return null;
+    narrativeStateMapping = Object.freeze({
+      attribute: stateMapping.attribute,
+      subjectRole: stateMapping.subjectRole,
+      valueRole: stateMapping.valueRole
+    });
+  }
+
   return Object.freeze({
     schemaVersion: LANGUAGE_SEMANTIC_RELATIONS_SCHEMA_VERSION,
     entryId: raw.entryId,
@@ -396,6 +462,7 @@ function validateRow(
     frameId: raw.frameId,
     frameLabel: raw.frameLabel,
     mappings: Object.freeze(mappings),
+    ...(narrativeStateMapping === undefined ? {} : { narrativeStateMapping }),
     resourceId: resource.resourceId,
     resourceSha256: resource.sha256,
     sourceReference: resource.sourceReference,
@@ -656,9 +723,103 @@ function morphologyStatus(
   return { status: "confirmed", relationStatus: "morphology-confirmed", analyses };
 }
 
+
+/**
+ * Emit a state candidate only when the reviewed frame explicitly binds a
+ * participant role to a value role and the value has a closed, source-backed
+ * dependency subtree. A missing, conflicting or discontinuous subtree abstains.
+ */
+function narrativeStateCandidates(
+  entry: LanguageSemanticRelationEntry,
+  syntaxCandidate: LanguageSyntaxCandidate,
+  sentence: LanguageSyntaxSentenceResult,
+  relations: readonly LanguageSemanticRelationEvidence[]
+): readonly LanguageSemanticRelationNarrativeStateCandidate[] {
+  const mapping = entry.narrativeStateMapping;
+  if (mapping === undefined) return Object.freeze([]);
+
+  const subjects = relations.filter(item =>
+    item.semanticRole === mapping.subjectRole && item.supported &&
+    (item.argument.upos === "PROPN" || item.argument.upos === "PRON")
+  );
+  const values = relations.filter(item =>
+    item.semanticRole === mapping.valueRole && item.supported
+  );
+  // Multiple competing role assignments cannot be collapsed into one state.
+  if (subjects.length !== 1 || values.length !== 1) return Object.freeze([]);
+
+  const subject = subjects[0]!.argument;
+  const valueRoot = values[0]!.argument;
+  if (subject.tokenId === valueRoot.tokenId) return Object.freeze([]);
+
+  const tokenById = new Map(syntaxCandidate.tokens.map(token => [token.id, token]));
+  if (!tokenById.has(subject.tokenId) || !tokenById.has(valueRoot.tokenId)) return Object.freeze([]);
+
+  const childrenByHead = new Map<number, number[]>();
+  for (const dependency of syntaxCandidate.dependencies) {
+    const children = childrenByHead.get(dependency.headId) ?? [];
+    children.push(dependency.dependentId);
+    childrenByHead.set(dependency.headId, children);
+  }
+  const valueTokenIds = new Set<number>();
+  const pending = [valueRoot.tokenId];
+  while (pending.length > 0) {
+    const tokenId = pending.pop()!;
+    if (valueTokenIds.has(tokenId)) continue;
+    if (!tokenById.has(tokenId)) return Object.freeze([]);
+    valueTokenIds.add(tokenId);
+    for (const childId of childrenByHead.get(tokenId) ?? []) {
+      if (!valueTokenIds.has(childId)) pending.push(childId);
+    }
+  }
+  if (valueTokenIds.has(subject.tokenId)) return Object.freeze([]);
+  const valueTokens = syntaxCandidate.tokens.filter(token => valueTokenIds.has(token.id));
+  if (valueTokens.length !== valueTokenIds.size || valueTokens.length === 0) return Object.freeze([]);
+
+  const valueStart = Math.min(...valueTokens.map(token => token.startUtf16));
+  const valueEnd = Math.max(...valueTokens.map(token => token.endUtf16));
+  if (!Number.isSafeInteger(valueStart) || !Number.isSafeInteger(valueEnd) || valueEnd <= valueStart ||
+      valueStart < sentence.startUtf16 || valueEnd > sentence.endUtf16) return Object.freeze([]);
+
+  // Every token inside the quote must belong to the selected dependency subtree.
+  const tokensOverlappingValue = syntaxCandidate.tokens.filter(token =>
+    token.startUtf16 < valueEnd && token.endUtf16 > valueStart
+  );
+  if (tokensOverlappingValue.some(token => !valueTokenIds.has(token.id))) return Object.freeze([]);
+
+  const localValueStart = valueStart - sentence.startUtf16;
+  const localValueEnd = valueEnd - sentence.startUtf16;
+  const valueText = sentence.text.slice(localValueStart, localValueEnd);
+  if (!valueText || valueText.length !== valueEnd - valueStart) return Object.freeze([]);
+
+  const evidenceStart = Math.min(subject.startUtf16, values[0]!.predicate.startUtf16, valueStart);
+  const evidenceEnd = Math.max(subject.endUtf16, values[0]!.predicate.endUtf16, valueEnd);
+  if (evidenceStart < sentence.startUtf16 || evidenceEnd > sentence.endUtf16 || evidenceEnd <= evidenceStart) {
+    return Object.freeze([]);
+  }
+  const localEvidenceStart = evidenceStart - sentence.startUtf16;
+  const localEvidenceEnd = evidenceEnd - sentence.startUtf16;
+  const evidenceText = sentence.text.slice(localEvidenceStart, localEvidenceEnd);
+  if (!evidenceText || evidenceText.length !== evidenceEnd - evidenceStart) return Object.freeze([]);
+
+  return Object.freeze([Object.freeze({
+    attribute: mapping.attribute,
+    subject: Object.freeze({
+      text: subject.text,
+      lemma: subject.lemma,
+      upos: subject.upos,
+      startUtf16: subject.startUtf16,
+      endUtf16: subject.endUtf16
+    }),
+    value: Object.freeze({ text: valueText, startUtf16: valueStart, endUtf16: valueEnd }),
+    evidence: Object.freeze({ text: evidenceText, startUtf16: evidenceStart, endUtf16: evidenceEnd })
+  })]);
+}
+
 function analyzeFrameCandidate(
   entry: LanguageSemanticRelationEntry,
   syntaxCandidate: LanguageSyntaxCandidate,
+  sentence: LanguageSyntaxSentenceResult,
   morphology: LanguageMorphologyResult | undefined,
   baseLanguage: string
 ): LanguageSemanticRelationFrameCandidate | null {
@@ -722,6 +883,7 @@ function analyzeFrameCandidate(
     }
   }
   if (relations.length === 0) return null;
+  const narrativeStates = narrativeStateCandidates(entry, syntaxCandidate, sentence, relations);
   return Object.freeze({
     entryId: entry.entryId,
     frameId: entry.frameId,
@@ -730,6 +892,7 @@ function analyzeFrameCandidate(
     syntaxEntryId: syntaxCandidate.entryId,
     annotationKind: syntaxCandidate.annotationKind,
     relations: Object.freeze(relations),
+    ...(narrativeStates.length === 0 ? {} : { narrativeStates }),
     provenance: Object.freeze({
       resourceId: entry.resourceId,
       resourceSha256: entry.resourceSha256,
@@ -787,7 +950,7 @@ export function analyzeLanguageSemanticRelations(input: unknown): LanguageSemant
     if (!isRecord(syntaxCandidate) || !Array.isArray(syntaxCandidate.tokens) ||
         !Array.isArray(syntaxCandidate.dependencies)) continue;
     for (const entry of localeEntries) {
-      const matched = analyzeFrameCandidate(entry, syntaxCandidate, morphology, locale.baseLanguage);
+      const matched = analyzeFrameCandidate(entry, syntaxCandidate, sentence, morphology, locale.baseLanguage);
       if (matched !== null) candidates.push(matched);
     }
   }
