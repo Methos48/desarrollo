@@ -1350,30 +1350,17 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
     let parsed;
     try{parsed=new URL(value);}catch{throw error;}
     const expectedPath="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
-    if(parsed.protocol==="https:" && /^ia\\d+\\.us\\.archive\\.org$/u.test(parsed.hostname) &&
+    const pathParts=parsed.pathname.split("/");
+    const hostDigits=parsed.hostname.startsWith("ia")&&parsed.hostname.endsWith(".us.archive.org")
+     ?parsed.hostname.slice(2,-".us.archive.org".length):"";
+    const bucketDigits=pathParts[1]??"";
+    const hostIsPinnedStorage=hostDigits.length>0&&[...hostDigits].every(character=>character>="0"&&character<="9");
+    const bucketIsNumeric=bucketDigits.length>0&&[...bucketDigits].every(character=>character>="0"&&character<="9");
+    if(parsed.protocol==="https:" && hostIsPinnedStorage &&
        !parsed.username && !parsed.password && parsed.port==="" &&
-       new RegExp("^/\\d+"+expectedPath.replace(/[.*+?^${}()|[\\]\\\\]/gu,"\\\\$&")+"$","u").test(parsed.pathname) &&
-       parsed.search==="" && parsed.hash==="")return;
-   }
-   throw error;
-  }
- };
- const throwIfAborted=()=>{
-  if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
- };
- throwIfAborted();
- const sourceUrl=new URL(url);
- // These two approved scans have returned intermittent upload-CDN 404s to
- // Node fetch even while their Commons originals remain available. Allow one
- // pinned-host curl fallback; all PDF identity/hash/page checks still run later.
- const pinnedWikimedia404Fallback=sourceUrl.hostname==="upload.wikimedia.org"&&
-  (label==="commons-ta-panchathanthiram-1898"||label==="commons-th-private-international-law-1936"||urduFallbackEligible);
- let observedPinnedWikimedia404=false;
- const fetchImpl=deps.fetchImpl??fetch;
- const sleep=deps.sleepImpl??((milliseconds,signal)=>new Promise((resolve,reject)=>{
-  if(signal?.aborted){
-   reject(Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"}));
-   return;
+       bucketIsNumeric && pathParts.length===5 && pathParts[2]==="items" &&
+       pathParts[3]===urduTransport.archiveIdentifier && pathParts[4]===urduTransport.archiveFilename &&
+       parsed.search==="" && parsed.hash==="") return;
   }
   const timer=setTimeout(()=>{
    signal?.removeEventListener("abort",onAbort);
