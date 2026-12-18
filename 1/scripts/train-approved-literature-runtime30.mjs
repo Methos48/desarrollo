@@ -50,6 +50,32 @@ const REPOSITORY_ROOT=path.resolve(AREA,"..");
 const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-literature-sources-v1.json");
 const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
 const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+export const RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES = Object.freeze({
+  wholeWork: Object.freeze([
+    "cc0-thai-oldbooks-work",
+    "cc0-bengali-rabichaya-work",
+    "cc0-repository-file",
+    "project-gutenberg",
+    "commons-public-domain-scan",
+    "commons-hindi-public-domain-scan",
+    "commons-urdu-public-domain-scan",
+    "commons-vietnamese-public-domain-scan",
+    "commons-tamil-public-domain-scan",
+    "commons-arabic-public-domain-scan",
+    "commons-thai-public-domain-scan",
+    "commons-ukrainian-public-domain-scan",
+    "commons-farsi-public-domain-scan",
+    "soranoha-public-domain-plaintext",
+    "korean-expired-work-plaintext"
+  ]),
+  auxiliary: Object.freeze([
+    "common-voice-sentence-collector",
+    "macocu-parallel-sentence-tsv"
+  ])
+});
+const RUNTIME30_HOLDOUT_WHOLE_WORK_TYPES = new Set(RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.wholeWork);
+const RUNTIME30_HOLDOUT_AUXILIARY_TYPES = new Set(RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.auxiliary);
+
 export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
 const RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE=new Map([
  ["commons-public-domain-scan","id"],
@@ -312,8 +338,8 @@ export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrain
  if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
  const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
  const baseline=priorIds.size>0||priorContent.size>0;
- const workTypes=new Set(["cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
- const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
+ const workTypes=RUNTIME30_HOLDOUT_WHOLE_WORK_TYPES;
+ const auxTypes=RUNTIME30_HOLDOUT_AUXILIARY_TYPES;
  const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
  for(const source of sources){
   if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||!EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId))fail("Holdout source metadata is invalid.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
