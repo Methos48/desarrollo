@@ -139,6 +139,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Some specialist runtimes report source.textLengthUtf16 in the same absolute
+ * coordinate frame as source.endUtf16; others already report the selected
+ * paragraph/segment length. Rebase only the former. A local length can be
+ * smaller than an absolute end offset when the source segment begins after
+ * caller-supplied context.
+ */
+function rebaseSourceTextLength(source: unknown, offset: number): unknown {
+  if (!isRecord(source)) return undefined;
+  const length = source.textLengthUtf16;
+  const end = source.endUtf16;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) ||
+      typeof end !== "number" || !Number.isSafeInteger(end)) return length;
+  return length >= end ? Math.max(0, length - offset) : length;
+}
+
+/**
  * Semantic relation analyses are produced from the combined context+target
  * document. Rebase every source-bearing predicate/argument span to the target
  * segment before publishing it through the engine contract.
@@ -161,7 +177,7 @@ function rebaseSemanticRelationPayload(analysis: unknown, offset: number): unkno
         endUtf16: typeof analysis.source.endUtf16 === "number"
           ? analysis.source.endUtf16 - offset : analysis.source.endUtf16,
         ...(typeof analysis.source.textLengthUtf16 === "number"
-          ? { textLengthUtf16: Math.max(0, analysis.source.textLengthUtf16 - offset) }
+          ? { textLengthUtf16: rebaseSourceTextLength(analysis.source, offset) }
           : {}),
       }
     : analysis.source;
@@ -203,7 +219,7 @@ function rebaseGrammaticalRelationPayload(analysis: unknown, offset: number): un
         endUtf16:typeof analysis.source.endUtf16==="number"
           ? analysis.source.endUtf16-offset : analysis.source.endUtf16,
         ...(typeof analysis.source.textLengthUtf16==="number"
-          ? {textLengthUtf16:Math.max(0,analysis.source.textLengthUtf16-offset)} : {})
+          ? {textLengthUtf16:rebaseSourceTextLength(analysis.source,offset)} : {})
       }
     : analysis.source;
   const candidates = Array.isArray(analysis.candidates)
