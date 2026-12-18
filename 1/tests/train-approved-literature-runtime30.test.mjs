@@ -30,7 +30,7 @@ test("one new work in an affected language escalates incremental mode to full re
    {languageTag:"ur",sourceId:version("new-urdu-work"),text:"private training bytes"},
    {languageTag:"en",sourceId:version("old-english-work"),text:"already trained"}
   ],
-  baselineSourceVersions:new Set([version("old-english-work")]),
+  baselineTrainedSourceIds:new Set(["old-english-work"]),
   allowedSources
  });
  assert.equal(result.requiresFullRetrain,true);
@@ -50,7 +50,7 @@ test("three new source families allow independent incremental leave-one-work-out
  const version=id=>id+"@"+hash("source-version:"+id);
  const result=auditRuntime30IncrementalSourceDiversity({
   documents:sources.map(source=>({languageTag:"en",sourceId:version(source.sourceId),text:"private training bytes"})),
-  baselineSourceVersions:new Set(),
+  baselineTrainedSourceIds:new Set(),
   allowedSources
  });
  assert.equal(result.requiresFullRetrain,false);
@@ -79,7 +79,7 @@ test("already-trained source versions do not trigger a pointless full rebuild",(
  const version="existing-work@"+hash("existing-version");
  const result=auditRuntime30IncrementalSourceDiversity({
   documents:[{languageTag:"en",sourceId:version,text:"private training bytes"}],
-  baselineSourceVersions:new Set([version]),
+  baselineTrainedSourceIds:new Set(["existing-work"]),
   allowedSources:new Map()
  });
  assert.equal(result.requiresFullRetrain,false);

@@ -1,3208 +1,4747 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+#!/usr/bin/env node
 import {createHash} from "node:crypto";
-import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
-import os from "node:os";
+import {access,mkdir,readFile,rename,rm,writeFile} from "node:fs/promises";
 import path from "node:path";
-import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,shouldForceRuntime30NeuralRetrain,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments} from "../scripts/train-approved-literature-runtime30.mjs";
-import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
-import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
+import {tmpdir} from "node:os";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {LANGUAGE_CATALOG,processLanguageDocument,trainRuntime30NeuralModelInWorker,evaluateRuntime30NeuralModel,evaluateRuntime30NeuralVocabularyCoverage,parseRuntime30NeuralCheckpoint,serializeRuntime30NeuralCheckpoint,RUNTIME30_NEURAL_SCHEMA,RUNTIME30_SPECIALIST_CORPUS_SCHEMA,trainRuntime30SpecialistCorpusProfilesInWorker,createRuntime30EngineBundle,analyzeWithRuntime30Engines,createRuntime30EngineRequest,resolveLanguageTag,normalizeUnicodeCanonical} from "../dist/index.js";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
-import { selectRuntime30NeuralAdaptersWithoutHoldoutRegression,selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "../scripts/runtime30-neural-adapter-selection.mjs";
-import { RUNTIME30_THAI_OLDBOOK_WORKS } from "../scripts/runtime30-thai-oldbooks-manifest.mjs";
-import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout, selectRuntime30StatisticalProfileUsingInternalHoldout } from "../scripts/runtime30-statistical-adapter-selection.mjs";
+import {
+  createCharacterNgramAccumulator,
+  addCharacterNgramRecord,
+  finalizeCharacterNgramModel,
+  mergeCharacterNgramModels,
+  scoreTextWithCharacterNgramProfiles
+} from "./train-character-ngram-profiles.mjs";
+import {
+  assertApprovedTrainingSource,
+  EXTERNAL_CORPUS_POLICY_ID
+} from "./external-corpus-policy.mjs";
+import {
+  validateApprovedLiteratureRuntime30,
+  resolveRuntime30SourceVersion,
+  isRuntime30McmEditorialQualityBlocked
+} from "./acquire-train-approved-literature-runtime30.mjs";
+import {
+  countRuntime30TrainingSourcesPerLanguage,
+  assertRuntime30TrainingSourceCountsPerLanguage,
+  RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE
+} from "./runtime30-training-source-diversity.mjs";
+import { auditRuntime30AuthorizedRegistry, RUNTIME30_AUTHORIZED_REGISTRY_ID, RUNTIME30_AUTHORIZED_SOURCE_COUNT } from "./audit-runtime30-authorized-registry.mjs";
+import { loadRuntime30OwnApprovedLexiconPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
+import { loadRuntime30OwnSemanticContextPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
+import { loadRuntime30OwnApprovedPragmaticsPackages } from "./load-runtime30-own-approved-lexicon-packages.mjs";
+import { selectRuntime30NeuralAdaptersUsingCrossWorkHoldout } from "./runtime30-neural-adapter-selection.mjs";
+import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression, selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout, selectRuntime30StatisticalProfileUsingInternalHoldout } from "./runtime30-statistical-adapter-selection.mjs";
+import {
+ evaluateRuntime30SpecialistDistributionalHoldout,
+ selectRuntime30SpecialistSingleSourceBaselineDocuments,
+ selectRuntime30SpecialistProfilesUsingInternalHoldout
+} from "./runtime30-specialist-distributional-evaluation.mjs";
+import {
+ measureRuntime30NeuralParameterDelta,
+ measureRuntime30StatisticalParameterDelta,
+ measureRuntime30SpecialistParameterDelta,
+ summarizeRuntime30AcceptedLearning
+} from "./runtime30-parameter-delta.mjs";
 
-const hash=value=>createHash("sha256").update(value).digest("hex");
-const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
-import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds,buildRuntime30EngineSourcePartition} from "../scripts/train-approved-literature-runtime30.mjs";
-import {auditRuntime30IncrementalSourceDiversity} from "../scripts/train-approved-literature-runtime30.mjs";
-
-test("one new work in an affected language escalates incremental mode to full retraining",()=>{
- const sources=[
-  {sourceId:"new-arabic-work",languageBase:"ar",sourceType:"cc0-repository-file",sourceRepo:"owner/arabic",author:"Arabic Author"},
-  {sourceId:"new-urdu-work",languageBase:"ur",sourceType:"commons-urdu-public-domain-scan",author:"Urdu Author"}
- ];
- const allowedSources=new Map(sources.map(source=>[source.sourceId,source]));
- const version=id=>id+"@"+hash("source-version:"+id);
- const result=auditRuntime30IncrementalSourceDiversity({
-  documents:[
-   {languageTag:"ar",sourceId:version("new-arabic-work"),text:"private training bytes"},
-   {languageTag:"ur",sourceId:version("new-urdu-work"),text:"private training bytes"},
-   {languageTag:"en",sourceId:version("old-english-work"),text:"already trained"}
-  ],
-  baselineSourceVersions:new Set([version("old-english-work")]),
-  allowedSources
- });
- assert.equal(result.requiresFullRetrain,true);
- assert.deepEqual(result.affectedLanguageTags,["ar","ur"]);
- assert.deepEqual(result.perLanguage.map(row=>row.newSourceCount),[1,1]);
- assert.ok(result.perLanguage.every(row=>row.reason==="insufficient-new-works-for-neural-leave-one-work-out"));
- assert.equal(JSON.stringify(result).includes("private training bytes"),false);
-});
-
-test("three new source families allow independent incremental leave-one-work-out selection",()=>{
- const sources=[
-  {sourceId:"en-mcm",languageBase:"en",sourceType:"cc0-repository-file",sourceRepo:"owner/classics",author:"Author M",workLicense:"Public domain in the United States",rightsProofUrl:"https://example.org/rights/mcm"},
-  {sourceId:"en-gutenberg",languageBase:"en",sourceType:"project-gutenberg",author:"Author G",workLicense:"Public domain in the United States",rightsProofUrl:"https://example.org/rights/gutenberg"},
-  {sourceId:"en-commons",languageBase:"en",sourceType:"commons-public-domain-scan",author:"Author C",workLicense:"Public domain in India",rightsProofUrl:"https://example.org/rights/commons"}
- ];
- const allowedSources=new Map(sources.map(source=>[source.sourceId,source]));
- const version=id=>id+"@"+hash("source-version:"+id);
- const result=auditRuntime30IncrementalSourceDiversity({
-  documents:sources.map(source=>({languageTag:"en",sourceId:version(source.sourceId),text:"private training bytes"})),
-  baselineSourceVersions:new Set(),
-  allowedSources
- });
- assert.equal(result.requiresFullRetrain,false);
- assert.deepEqual(result.affectedLanguageTags,[]);
- assert.equal(result.perLanguage[0].newSourceCount,3);
- assert.equal(result.perLanguage[0].neuralCrossWorkReady,true);
- assert.equal(result.perLanguage[0].statisticalSourceDiversityAccepted,true);
-});
-
-test("already-trained source versions do not trigger a pointless full rebuild",()=>{
- const version="existing-work@"+hash("existing-version");
- const result=auditRuntime30IncrementalSourceDiversity({
-  documents:[{languageTag:"en",sourceId:version,text:"private training bytes"}],
-  baselineTrainedSourceIds:new Set(["existing-work"]),
-  allowedSources:new Map()
- });
- assert.equal(result.requiresFullRetrain,false);
- assert.deepEqual(result.perLanguage,[]);
-});
-
-test("statistical bootstrap selection aggregates leave-one-work-out metrics per language",()=>{
- const sourceIds=["work-a","work-b","work-c"];
- const sourceFamilyKeys=["family-a","family-b","family-b"];
- const sourceMetadata=sourceIds.map((sourceId,index)=>({
-  sourceId,author:"Author "+index,workLicense:"Public domain in the United States",
-  sourceType:"project-gutenberg",rightsProofUrl:"https://example.invalid/rights"
- }));
- const seenFolds=[];
- const baselineBySource={
-  "work-a":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1,expectedLanguageScoreGap:0.2},
-  "work-b":{correctTop1:false,correctTop3:true,top1ScoreMargin:0.1,expectedLanguageScore:-2,expectedLanguageScoreGap:0.1},
-  "work-c":{correctTop1:false,correctTop3:false,top1ScoreMargin:0.05,expectedLanguageScore:-3,expectedLanguageScoreGap:0.05}
- };
- const candidateBySource={
-  "work-a":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-1.1,expectedLanguageScoreGap:0.19},
-  "work-b":{correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1.8,expectedLanguageScoreGap:0.15},
-  "work-c":{correctTop1:false,correctTop3:false,top1ScoreMargin:0.25,expectedLanguageScore:-2.8,expectedLanguageScoreGap:0.1}
- };
- const result=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
-  languageBase:"en",sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
-  minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:2,
-  buildBaselineProfile(trainingIds,heldOut){
-   assert.equal(trainingIds.includes(heldOut),false);
-   seenFolds.push({kind:"baseline",heldOut,trainingIds});
-   return {kind:"baseline",languages:[{languageBase:"en",sources:trainingIds}]};
-  },
-  buildCandidateProfile(trainingIds,heldOut){
-   assert.equal(trainingIds.includes(heldOut),false);
-   seenFolds.push({kind:"candidate",heldOut,trainingIds});
-   return {kind:"candidate",languages:[{languageBase:"en",sources:trainingIds}]};
-  },
-  evaluateHoldout(profile,heldOut){
-   return [{languageBase:"en",sourceId:heldOut,...(profile.kind==="baseline"?baselineBySource:candidateBySource)[heldOut]}];
-  }
- });
- assert.equal(result.accepted,true);
- assert.equal(result.reason,"language-mean-improved-without-regression");
- assert.equal(result.sourceHoldoutsCompared,3);
- assert.equal(result.independentWholeWorkHoldoutUsedForSelection,false);
- assert.ok(result.regressions.length===0);
- assert.ok(result.improvedMetrics>=1);
- assert.equal(result.candidateMean.correctTop1,2/3);
- assert.ok(result.candidateMean.top1ScoreMargin>result.baselineMean.top1ScoreMargin);
- assert.equal(seenFolds.length,6);
-});
-
-test("statistical bootstrap selection rejects a language-level mean regression",()=>{
- const sourceIds=["work-a","work-b","work-c"];
- const sourceFamilyKeys=["family-a","family-b","family-b"];
- const sourceMetadata=sourceIds.map((sourceId,index)=>({
-  sourceId,author:"Author "+index,workLicense:"Public domain in the United States",
-  sourceType:"project-gutenberg",rightsProofUrl:"https://example.invalid/rights"
- }));
- const baseline={correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-1,expectedLanguageScoreGap:0.2};
- const candidate={correctTop1:true,correctTop3:true,top1ScoreMargin:0.4,expectedLanguageScore:-2,expectedLanguageScoreGap:0.3};
- const result=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
-  languageBase:"en",sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
-  minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:2,
-  buildBaselineProfile(trainingIds){return {kind:"baseline",languages:[{languageBase:"en",sources:trainingIds}]}},
-  buildCandidateProfile(trainingIds){return {kind:"candidate",languages:[{languageBase:"en",sources:trainingIds}]}},
-  evaluateHoldout(profile,sourceId){
-   const isCandidate=profile.kind==="candidate";
-   return [{languageBase:"en",sourceId,...(isCandidate?candidate:baseline)}];
-  }
- });
- assert.equal(result.accepted,false);
- assert.equal(result.reason,"language-mean-internal-holdout-regression");
- assert.ok(result.regressions.some(row=>row.metric==="expectedLanguageScore"));
-});
-
-const SPECIALIST_DIAGNOSTIC_LAYER_NAMES=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
-
-test("stable source IDs do not change with sampling budget but do change with source content or rights",()=>{
- const item={
-  sourceId:"source-es-mx",languageBase:"es",locale:"es-MX",sourceType:"cc0-repository-file",
-  sourceVersion:"git:abcdef123456:books/es-MX/Author/Work.md",
-  normalizedTextSha256:"a".repeat(64),workLicense:"Public domain in the United States",
-  collectionLicense:"CC0-1.0",jurisdiction:"United States",sourceCommit:"abcdef123456",
-  sourcePath:"books/es-MX/Author/Work.md",sourceEbookId:null,sourceBlobSha1:"b".repeat(40),
-  sourceBlobSha256:null,rightsProofUrl:"https://example.invalid/rights",sourceProofUrl:null,
-  sampleSha256:"c".repeat(64),sampledCodePoints:4000
- };
- const first=createRuntime30TrainingSourceVersionId(item);
- const resampled=createRuntime30TrainingSourceVersionId({...item,sampleSha256:"d".repeat(64),sampledCodePoints:120000});
- assert.equal(first,resampled);
- assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,normalizedTextSha256:"e".repeat(64)}));
- assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,workLicense:"CC0-1.0"}));
- assert.notEqual(first,createRuntime30TrainingSourceVersionId({...item,locale:"es-ES"}));
-});
-
-test("migrates legacy sampled-text checkpoint IDs only through their pinned content, source-version and rights ledger",()=>{
- const item={
-  sourceId:"source-es-mx",languageBase:"es",locale:"es-MX",sourceType:"cc0-repository-file",
-  sourceVersion:"git:abcdef123456:books/es-MX/Author/Work.md",
-  normalizedTextSha256:"a".repeat(64),workLicense:"Public domain in the United States",
-  collectionLicense:"CC0-1.0",jurisdiction:"United States",sourceCommit:"abcdef123456",
-  sourcePath:"books/es-MX/Author/Work.md",sourceEbookId:null,sourceBlobSha1:"b".repeat(40),
-  sourceBlobSha256:null,rightsProofUrl:"https://example.invalid/rights",sourceProofUrl:null,
-  rawSourceSha256:"f".repeat(64),sampleSha256:"c".repeat(64),sampledCodePoints:4000
- };
- const legacyId=item.sourceId+"@"+item.sampleSha256+"@"+hash(item.workLicense).slice(0,16);
- const stableId=createRuntime30TrainingSourceVersionId(item);
- const bundle={
-  schema:"runtime30-private-checkpoint-bundle/1",
-  sourceLedger:[{...item,sourceVersionId:legacyId}],
-  neuralCheckpoint:{sourceIds:[legacyId]},
-  statisticalProfile:{languages:[{languageTag:"es",sources:[legacyId]}]}
- };
- const migrated=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle);
- assert.equal(migrated.migrated,true);
- assert.equal(migrated.remappedCount,1);
- assert.equal(migrated.bundle.sourceVersionIdPolicy,"runtime30-source-version/2");
- assert.equal(migrated.bundle.sourceLedger[0].sourceVersionId,stableId);
- assert.deepEqual(migrated.bundle.neuralCheckpoint.sourceIds,[stableId]);
- assert.deepEqual(migrated.bundle.statisticalProfile.languages[0].sources,[stableId]);
- const already=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(migrated.bundle);
- assert.equal(already.migrated,false);
- assert.equal(already.bundle.sourceLedger[0].sourceVersionId,stableId);
- const incomplete=migrateRuntime30PrivateCheckpointBundleSourceVersionIds({
-  ...bundle,sourceLedger:[{sourceVersionId:legacyId,sourceId:item.sourceId}]
- });
- assert.equal(incomplete.migrated,false);
- assert.equal(incomplete.status,"legacy-source-identity-migration-rejected");
-});
-test("accepts only allowlisted transient failures with the matching source language",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const source=registry.sources[0];
- for(const status of [404,408,410,425,429,500,503,599]){
-  assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_"+status},allowed),true);
- }
- assert.equal(isApprovedTransientSourceFailure({sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
- for(const failure of [
-  {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_HTTP_503"},
-  {sourceId:source.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},
-  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
-  {sourceId:"not-allowlisted",languageBase:source.languageBase,errorCode:"SOURCE_HTTP_503"},
-  {sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_400"},
-  null
- ]) assert.equal(isApprovedTransientSourceFailure(failure,allowed),false);
- for(const languageBase of [...new Set(registry.sources.map(item=>item.languageBase))]){
-  const languageSource=registry.sources.find(item=>item.languageBase===languageBase);
-  assert.equal(isApprovedTransientSourceFailure({sourceId:languageSource.sourceId,languageBase,errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),true);
-  assert.equal(isApprovedTransientSourceFailure({sourceId:languageSource.sourceId,languageBase:"xx",errorCode:"SOURCE_NETWORK_RETRIES_EXHAUSTED"},allowed),false);
- }
-});
-const tempRoots=[];
-async function temporaryDirectory(){
- const directory=await mkdtemp(path.join(os.tmpdir(),"runtime30-training-test-"));
- tempRoots.push(directory);
- return directory;
+const AREA=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const REPOSITORY_ROOT=path.resolve(AREA,"..");
+const OWNER_ALLOWLIST=path.join(AREA,"data","external-corpus","authorized-literature-sources-v1.json");
+const DEFAULT_OUTPUT=path.join(process.env.RUNNER_TEMP??tmpdir(),"runtime30-approved-training","runtime30-character-ngram-profile.json");
+const EXPECTED_LANGUAGES=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
+export const RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID="macocu-tr-en-20";
+const RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE=new Map([
+ ["commons-public-domain-scan","id"],
+ ["commons-hindi-public-domain-scan","hi"],
+ ["commons-urdu-public-domain-scan","ur"],
+ ["commons-vietnamese-public-domain-scan","vi"],
+ ["commons-tamil-public-domain-scan","ta"],
+ ["commons-arabic-public-domain-scan","ar"],
+ ["commons-thai-public-domain-scan","th"],
+ ["commons-ukrainian-public-domain-scan","uk"],
+ ["commons-farsi-public-domain-scan","fa"]
+]);
+function specialistResourcesForExactLocale(lexiconPackages,semanticContextPackages,pragmaticsPackages,languageTag){
+ const resources={};
+ const lexiconEntries=lexiconPackages.entriesByLanguage.get(languageTag);
+ // Preserve the WeakSet-backed immutable collection from the verified
+ // package loader. The specialist's exact-locale selector filters and
+ // re-registers the exact-language slice without losing verification state.
+ const semanticEntries=semanticContextPackages.entries;
+ const pragmaticsEntries=pragmaticsPackages.entriesByLanguage.get(languageTag);
+ if(Array.isArray(lexiconEntries)&&lexiconEntries.length>0)resources.approvedLexiconEntries=lexiconEntries;
+ if(Array.isArray(semanticEntries)&&semanticEntries.length>0)resources.approvedSemanticContextEntries=semanticEntries;
+ if(Array.isArray(pragmaticsEntries)&&pragmaticsEntries.length>0)resources.approvedPragmaticsEntries=pragmaticsEntries;
+ return Object.keys(resources).length>0?{specialist:{resources}}:{};
 }
-async function fakeValidation(options,dependencies){
- // Two transient test failures are assigned to a language with ample independent
- // works so every other language, including Turkish (3 authorized works), still
- // retains >=2 distinct training works after reserving one complete-work holdout.
- const sourceCounts=new Map();
- for(const source of registry.sources)sourceCounts.set(source.languageBase,(sourceCounts.get(source.languageBase)??0)+1);
- const sourcesByLocale=new Map();
- for(const source of registry.sources){
-  const locale=typeof source.locale==="string"&&source.locale.length>0?source.locale:source.languageBase;
-  const key=source.languageBase+"|"+locale;
-  const group=sourcesByLocale.get(key)??{languageBase:source.languageBase,locale,sources:[],languageSourceCount:sourceCounts.get(source.languageBase)??0};
-  group.sources.push(source);
-  sourcesByLocale.set(key,group);
+const SPECIALIST_DIAGNOSTIC_LAYERS=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
+// RUNTIME30-UNBLOCK-STALE-RUN RUNTIME30-FULL-RETRAIN-120K: supersede pre-positional-header v5 runners; rebuild v5 from zero with token-position gates and accumulated repeated-token gradients, preserve v4 only for legacy pre/post scoring, and pass current order, gradient, checkpoint and positional-MaCoCu checksum acquisition gates before corpus.
+const DEFAULT_MAX_CODE_POINTS=24000;
+// Larger source-disjoint specialist probes reduce variance in the hashed feature-coverage comparison.
+export const RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET=4096;
+// RUNTIME30-FULL-RETRAIN-120K: queue a serialized maximum-budget rebuild after the active source-segmentation cycle; do not cancel the running acquisition.
+const MAX_TRAINING_CODE_POINTS=120000;
+const RECORD_CHUNK_CODE_POINTS=1000;
+const MIN_CODE_POINTS=4000;
+const MIN_SOURCE_CODE_POINTS=16;
+const NEURAL_MAX_CUMULATIVE_EXAMPLES=2_000_000;
+// Six guarded epochs let the same-source selector test further convergence; independent per-language acceptance remains mandatory.
+const DEFAULT_NEURAL_EPOCHS=6;
+export const RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION=0.5;
+export const RUNTIME30_STATISTICAL_ALPHA_CANDIDATES=Object.freeze([0.01,0.03,0.1,0.3,1]);
+export const RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS=1;
+// RUNTIME30-FULL-RETRAIN-120K: run a complete-parameter rebuild for the controlled
+// learning-rate experiment. Adapter-only replay freezes shared tensors and cannot
+// test full-model rate selection; if every candidate adapter is rolled back, no
+// numerical parameter change is accepted as learning.
+// A complete parameter rebuild starts conservatively; accepted legacy checkpoints
+// keep their stored base rate so exact-resume compatibility is never weakened.
+// The 0.0025 full rebuild improved next-codepoint Top-1 but regressed macro NLL and 20/30 languages.
+// Run a controlled half-rate trial; the independent per-language acceptance gate remains unchanged.
+export const RUNTIME30_NEURAL_INITIAL_LEARNING_RATE=0.00125;
+// A bounded higher-rate candidate is selected only on same-source internal holdout.
+// The full-work independent holdout remains untouched and is the final acceptance gate.
+export const RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER=1.5;
+export const RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT=0.01;
+export const RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE=32;
+export const RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE=8;
+// Recovery/full-retrain runs rebuild the base model at 32 dimensions and regional models at 8;
+// RUNTIME30-RETRAIN-NEURAL-120K: owner-authorized full rebuilds must start from fresh base weights.
+// incremental runs preserve the accepted checkpoint's exact dimension until a full rebuild passes holdout.
+export function resolveRuntime30NeuralEmbeddingSize(forceFullRetrain,previousEmbeddingSize){
+ if(typeof forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean when resolving neural capacity.","INVALID_FORCE_FULL_RETRAIN");
+ if(previousEmbeddingSize!==undefined&&(!Number.isInteger(previousEmbeddingSize)||previousEmbeddingSize<2||previousEmbeddingSize>128)){
+  fail("Previous neural embedding size is outside the supported 2..128 range.","INVALID_NEURAL_EMBEDDING_SIZE");
  }
- // Keep the failed works inside one locale that still has an acquired survivor,
- // so the failure fixture tests retry/quarantine logic without deleting a region.
- const fixtureFailureGroup=[...sourcesByLocale.values()]
-  .filter(group=>group.languageSourceCount>=5&&group.sources.length>=3)
-  .sort((left,right)=>right.sources.length-left.sources.length||
-   right.languageSourceCount-left.languageSourceCount||
-   left.languageBase.localeCompare(right.languageBase)||
-   left.locale.localeCompare(right.locale))[0];
- const failedSources=fixtureFailureGroup?.sources.slice(0,2)??[];
- if(failedSources.length!==2||fixtureFailureGroup.languageSourceCount<5)
-  throw new Error("The training test fixture needs two transient failures in one locale with a surviving work and at least five approved works in its base language.");
- const failedSourceIds=new Set(failedSources.map(source=>source.sourceId));
- for(const source of registry.sources){
-  if(failedSourceIds.has(source.sourceId))continue;
-  // Test-only synthetic fixture: include a stable shared output alphabet so the same-cycle baseline and candidate have >=64 comparable symbols. This is not training corpus or language-quality evidence.
-  const sharedOutputVocabularyFixture="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,.?/";
-  const unit="Proyecto propio de prueba "+source.languageBase+" "+source.sourceId+" — परीक्षण 語言🙂 "+sharedOutputVocabularyFixture+". ";
-  const sourcesForLanguage=registry.sources.filter(item=>item.languageBase===source.languageBase&&!failedSourceIds.has(item.sourceId)).length;
-  // Each synthetic test work must retain at least 1,000 code points after
-  // the 25% within-source holdout split; this is test setup, not corpus evidence.
-  const perSourceTarget=Math.min(options.maxCodePoints??4000,Math.max(2000,Math.ceil(12000/sourcesForLanguage)));
-  const sample=Array.from(unit.repeat(perSourceTarget)).slice(0,perSourceTarget).join("");
-  const rawSha256=hash("raw:"+source.sourceId);
-  const sourceVersion=resolveRuntime30SourceVersion(source,rawSha256);
-  await dependencies.onAcquiredSample(source,sample,{
-   rawSha256,
-   textSha256:hash(sample),
-   rawBytes:sample.length*2,
-   license:source.workLicense??source.collectionLicense,
-   sourceUrl:"https://example.invalid/"+source.sourceId,
-   proofUrl:"https://example.invalid/rights/"+source.sourceId,
-   acquiredAtUtc:"2026-12-09T00:00:00.000Z",
-   sourceVersion,
-   sourceCommit:source.sourceCommit??null,
-   sourcePath:source.path??null,
-   sourceEbookId:source.ebookId??null,
-   sourceBlobSha1:source.blobSha??null,
-   sourceBlobSha256:source.blobSha256??null,
-   ocr:source.languageBase==="id"?{engine:"test-fixture",unreviewed:true}:null,
-   sampledCodePoints:Array.from(sample).length
+ // Full rebuilds upgrade legacy 8-dimensional checkpoints. Incremental
+ // continuations preserve the exact compatible dimension to avoid tensor mismatch.
+ return forceFullRetrain?RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE:
+  previousEmbeddingSize??RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE;
+}
+export function resolveRuntime30NeuralEpochs(rawValue=process.env.RUNTIME30_NEURAL_EPOCHS){
+ if(rawValue===undefined||rawValue===null||rawValue==="")return DEFAULT_NEURAL_EPOCHS;
+ const epochs=Number(rawValue);
+ if(!Number.isInteger(epochs)||epochs<1||epochs>20)fail("RUNTIME30_NEURAL_EPOCHS must be an integer between 1 and 20.","INVALID_NEURAL_EPOCHS");
+ return epochs;
+}
+export function resolveRuntime30ForceNeuralRetrain(rawValue=process.env.RUNTIME30_FORCE_NEURAL_RETRAIN){
+ if(rawValue===undefined||rawValue===null||rawValue===""||rawValue===false||rawValue==="false"||rawValue==="0")return false;
+ if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
+ fail("RUNTIME30_FORCE_NEURAL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_NEURAL_RETRAIN");
+}
+export function resolveRuntime30ForceFullRetrain(rawValue=process.env.RUNTIME30_FORCE_FULL_RETRAIN){
+ if(rawValue===undefined||rawValue===null||rawValue===""||rawValue===false||rawValue==="false"||rawValue==="0")return false;
+ if(rawValue===true||rawValue==="true"||rawValue==="1")return true;
+ fail("RUNTIME30_FORCE_FULL_RETRAIN must be true/false or 1/0.","INVALID_FORCE_FULL_RETRAIN");
+}
+export const RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET=2_000_000;
+export const RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS=24_000;
+export function resolveRuntime30NeuralPrePostHoldoutBudget(independentHoldoutBudget){
+ if(!Number.isSafeInteger(independentHoldoutBudget)||independentHoldoutBudget<1){
+  fail("Independent neural holdout budget must be a positive safe integer.","NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID");
+ }
+ // Compare the full available independent holdout, up to the same 24k budget used by its evaluator.
+ // Do not silently reduce it to one quarter: equal per-language sampling is enforced downstream.
+ return Math.min(independentHoldoutBudget,RUNTIME30_NEURAL_PREPOST_COMPARISON_MAX_CODE_POINTS);
+}
+// Use the engine's full 2m-example capacity for approved corpus exposure, balanced
+// across all 30 languages and weighted toward the four weakest prior predictors
+// (ja, th, zh, tr); each language still receives a positive, source-disjoint share.
+// The project-owned 8,192-entry vocabulary and strict per-language holdout gates remain.
+// Every acquired, validated, non-holdout source is eligible; the sampler reserves
+// equal language budgets and then distributes each language's share across its
+// source works and contiguous blocks. Complete-work holdouts remain disjoint.
+// This is still next-codepoint prediction, not semantic-comprehension certification.
+export const RUNTIME30_NEURAL_MAX_VOCABULARY=8192;
+export const RUNTIME30_NEURAL_VOCABULARY_EXPANSION_FOCUS_LANGUAGES=Object.freeze(["zh","ja","ko"]);
+/**
+ * Inspect only newly approved training-partition documents for code points
+ * absent from the accepted checkpoint vocabulary. A bounded trigger can request
+ * a neural-only rebuild while keeping the previous checkpoint as evaluation baseline.
+ * Holdout documents are deliberately not accepted by this function.
+ */
+/**
+ * Retain only source versions absent from the accepted baseline ledger.
+ * Source identity is version-specific: a changed content hash is new material
+ * even when its stable sourceId base is unchanged.
+ */
+export function selectRuntime30UnseenNeuralTrainingDocuments(trainingDocuments,baselineSourceVersions){
+ const invalid=message=>fail(message,"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID");
+ if(!Array.isArray(trainingDocuments)||!(baselineSourceVersions instanceof Set)||
+    [...baselineSourceVersions].some(value=>typeof value!=="string"||value.trim().length===0)){
+  invalid("Neural vocabulary expansion requires a training-document array and exact baseline source-version set.");
+ }
+ for(const document of trainingDocuments){
+  if(!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0){
+   invalid("Neural vocabulary expansion training documents require exact source-version identifiers.");
+  }
+ }
+ return trainingDocuments.filter(document=>!baselineSourceVersions.has(document.sourceId));
+}
+
+export function inspectRuntime30NovelNeuralVocabulary({
+ existingVocabulary,
+ trainingDocuments,
+ maxVocabulary=RUNTIME30_NEURAL_MAX_VOCABULARY,
+ minimumNovelCodePointsPerFocusLanguage=8,
+ minimumNovelCodePointsTotal=32
+}={}) {
+ const invalid=message=>fail(message,"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID");
+ if(!Array.isArray(existingVocabulary)||existingVocabulary.some(token=>typeof token!=="string"||token.length===0)||
+    new Set(existingVocabulary).size!==existingVocabulary.length){
+  invalid("Neural vocabulary expansion requires a unique, non-empty checkpoint vocabulary.");
+ }
+ if(!Array.isArray(trainingDocuments)||
+    !Number.isSafeInteger(maxVocabulary)||maxVocabulary<existingVocabulary.length||maxVocabulary>RUNTIME30_NEURAL_MAX_VOCABULARY||
+    !Number.isSafeInteger(minimumNovelCodePointsPerFocusLanguage)||minimumNovelCodePointsPerFocusLanguage<1||
+    !Number.isSafeInteger(minimumNovelCodePointsTotal)||minimumNovelCodePointsTotal<1){
+  invalid("Neural vocabulary expansion audit has invalid training documents or bounded thresholds.");
+ }
+ const known=new Set(existingVocabulary.filter(token=>token!=="<unk>"));
+ const novelByLanguage=new Map(EXPECTED_LANGUAGES.map(tag=>[tag,new Set()]));
+ for(const document of trainingDocuments){
+  if(!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0||
+     !EXPECTED_LANGUAGES.includes(document.languageTag)||typeof document.text!=="string"||document.text.length===0){
+   invalid("Neural vocabulary expansion may inspect only identified, non-empty base-language training documents.");
+  }
+  for(const point of normalizeUnicodeCanonical(document.text)){
+   if(!known.has(point))novelByLanguage.get(document.languageTag).add(point);
+  }
+ }
+ const perLanguage=Object.freeze(EXPECTED_LANGUAGES.map(languageTag=>Object.freeze({
+  languageTag,
+  novelDistinctCodePoints:novelByLanguage.get(languageTag).size,
+  expansionFocus:RUNTIME30_NEURAL_VOCABULARY_EXPANSION_FOCUS_LANGUAGES.includes(languageTag)
+ })));
+ const totalNovelDistinctCodePoints=perLanguage.reduce((sum,row)=>sum+row.novelDistinctCodePoints,0);
+ const focusLanguageTags=perLanguage.filter(row=>
+  row.expansionFocus&&row.novelDistinctCodePoints>=minimumNovelCodePointsPerFocusLanguage
+ ).map(row=>row.languageTag);
+ const capacityAvailable=existingVocabulary.length<maxVocabulary;
+ const thresholdReached=totalNovelDistinctCodePoints>=minimumNovelCodePointsTotal||focusLanguageTags.length>0;
+ const required=capacityAvailable&&thresholdReached;
+ return Object.freeze({
+  required,
+  reason:!capacityAvailable?"vocabulary-capacity-already-full":
+   required?"new-training-source-inventory-requires-vocabulary-expansion":
+   "insufficient-novel-training-codepoints",
+  existingVocabularySize:existingVocabulary.length,
+  maxVocabulary,
+  remainingVocabularySlots:Math.max(0,maxVocabulary-existingVocabulary.length),
+  totalNovelDistinctCodePoints,
+  minimumNovelCodePointsTotal,
+  minimumNovelCodePointsPerFocusLanguage,
+  focusLanguageTags:Object.freeze(focusLanguageTags),
+  perLanguage
+ });
+}
+
+// This full-retrain cycle supersedes the old full-softmax pass: each target updates
+// its positive class plus 256 deterministic uniform negatives; holdouts stay exact.
+const NEURAL_NEGATIVE_SAMPLES=256;
+// Controlled capacity rebuild, triggered by RUNTIME30-FULL-RETRAIN-120K:
+// start fresh neural and statistical/specialist parameters from the exact acquired
+// training partition after reserving one complete authorized work per language. With
+// all 200 allowlisted sources acquired, up to 170 source rows remain for training; actual
+// counts are determined by acquisition success and the 1,000-code-point diversity gate.
+// Use 32-dimensional embeddings and an 8,192-entry vocabulary. Keep the prior checkpoint only for pre/post
+// comparison. The 30 complete-work holdouts and all per-language no-regression
+// gates remain unchanged; no candidate is persisted unless those gates pass.
+// Controlled adapter replay on 2026-12-11 at scale 0.5 executed three added epochs,
+// but none of the 30 adapters met BOTH unchanged internal gates (NLL improvement >= 0.05
+// and Top-1 improvement >= 0.01); every candidate was rolled back. The next isolated
+// trial uses the full checkpoint-decayed adapter step. Shared tensors remain frozen,
+// source-diversity and internal-selection thresholds are unchanged, and the independent
+// complete-work holdout remains the final acceptance gate.
+// RUNTIME30-RETRAIN-NEURAL-120K explicitly replays the exact owner-approved source versions.
+export const RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE=1;
+
+/**
+ * A novel-codepoint inventory is not sufficient evidence to discard learned
+ * multilingual weights. Until vocabulary-row migration can preserve the old
+ * tensors, only an explicit rebuild request or an incompatible neural schema
+ * may force initialization from scratch.
+ */
+export function shouldForceRuntime30NeuralRetrain({
+ forceFullRetrain=false,
+ forceNeuralRetrain=false,
+ neuralSchemaRequiresFullRebuild=false,
+ automaticVocabularyExpansionRequired=false
+}={}){
+ for(const [key,value] of Object.entries({
+  forceFullRetrain,forceNeuralRetrain,neuralSchemaRequiresFullRebuild,automaticVocabularyExpansionRequired
+ })){
+  if(typeof value!=="boolean")throw Object.assign(
+   new Error(key+" must be boolean."),
+   {code:"INVALID_NEURAL_REBUILD_DECISION"}
+  );
+ }
+ return forceFullRetrain||forceNeuralRetrain||neuralSchemaRequiresFullRebuild;
+}
+// Adapter selection requires a clear NLL gain and no Top-1 regression on same-source
+// holdout. Final promotion still requires independent complete-work non-regression;
+// at least two distinct training works per language remain mandatory.
+// RUNTIME30-RETRAIN-NEURAL-120K: the recovery workflow replays approved source versions against the accepted baseline.
+const NEURAL_ADAPTER_SELECTION_POLICY=Object.freeze({
+ minimumNllImprovement:0.05,
+ minimumTop1Improvement:0,
+ minimumTrainingSourceCount:2
+});
+const VARIANT_NEURAL_MAX_VOCABULARY=4096;
+const NEURAL_HOLDOUT_CODE_POINT_BUDGET=24_000;
+const VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET=8_000;
+const sha256=value=>createHash("sha256").update(value).digest("hex");
+
+/**
+ * Reserve one complete authorized work per base language for cross-work
+ * evaluation. The selection is deterministic and prefers a base-locale source
+ * so exact regional training is preserved whenever possible. Languages with
+ * only one acquired source remain trainable but are marked as lacking an
+ * independent-work holdout; they are never silently counted as evaluated.
+ */
+export function selectRuntime30IndependentHoldoutSources(sources,previouslyTrainedSourceVersions=new Set(),previouslyTrainedContentHashes=new Set()){
+ if(!Array.isArray(sources)||sources.length===0||
+    (!(previouslyTrainedSourceVersions instanceof Set)&&!Array.isArray(previouslyTrainedSourceVersions))||
+    (!(previouslyTrainedContentHashes instanceof Set)&&!Array.isArray(previouslyTrainedContentHashes)))
+  fail("Independent holdout selection requires acquired source metadata and optional prior source versions.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const prior=[...previouslyTrainedSourceVersions];
+ if(prior.some(x=>typeof x!=="string"||!x.trim()))fail("Prior source versions must be non-empty strings.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const priorIds=new Set(prior.map(x=>x.split("@",1)[0]));
+ const priorHashes=[...previouslyTrainedContentHashes];
+ if(priorHashes.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/iu.test(x)))fail("Prior content hashes must be SHA-256 digests.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+ const priorContent=new Set(priorHashes.map(x=>x.toLowerCase()));
+ const baseline=priorIds.size>0||priorContent.size>0;
+ const workTypes=new Set(["cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
+ const auxTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
+ const grouped=new Map(EXPECTED_LANGUAGES.map(x=>[x,[]])),seen=new Set();
+ for(const source of sources){
+  if(!source||typeof source.sourceId!=="string"||!source.sourceId.trim()||!EXPECTED_LANGUAGES.includes(source.languageBase)||seen.has(source.sourceId))fail("Holdout source metadata is invalid.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  if(source.normalizedTextSha256!==undefined&&(typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)))fail("Holdout source content hash is invalid.","INDEPENDENT_HOLDOUT_SOURCE_INVALID");
+  seen.add(source.sourceId);grouped.get(source.languageBase).push(source);
+ }
+ const selected=[],perLanguage=[],missing=[];
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const acquired=grouped.get(languageBase)??[];
+  if(!acquired.length)fail("No acquired source for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const works=acquired.filter(x=>workTypes.has(x.sourceType)),aux=acquired.filter(x=>auxTypes.has(x.sourceType));
+  const eligible=[...works,...aux],unsupported=acquired.length-eligible.length;
+  const isBase=x=>{
+   const locale=x.locale??x.expectedLanguage??x.languageBase;
+   // The owner allowlist supplies a canonical base-language code. Preserve
+   // exact base matches even if locale resolution changes; regional tags still
+   // require an explicitly catalogued exact variant and never inherit base status.
+   if(locale===x.languageBase&&EXPECTED_LANGUAGES.includes(x.languageBase))return true;
+   const resolved=resolveLanguageTag(locale);
+   return resolved.status==="catalogued"&&resolved.canonicalTag===locale&&
+    resolved.baseLanguage===x.languageBase&&!resolved.isVariant;
+  };
+  const unseen=baseline?eligible.filter(x=>{
+   if(priorIds.has(x.sourceId))return false;
+   if(priorContent.size&&(typeof x.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(x.normalizedTextSha256)))return false;
+   return !(typeof x.normalizedTextSha256==="string"&&priorContent.has(x.normalizedTextSha256.toLowerCase()));
+  }):eligible;
+  const baseWork=unseen.filter(x=>workTypes.has(x.sourceType)&&isBase(x));
+  const baseAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&isBase(x));
+  const countLocale=(arr,source)=>arr.filter(x=>(x.locale??x.expectedLanguage??x.languageBase)===(source.locale??source.expectedLanguage??source.languageBase)).length;
+  // A new regional work can be held out on resume when its same-locale
+  // companion is already present in the baseline checkpoint. Count partners
+  // across all acquired works, not only the not-yet-trained candidates.
+  const allRegionalWork=eligible.filter(x=>workTypes.has(x.sourceType)&&!isBase(x));
+  const allRegionalAux=eligible.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x));
+  const regionalWork=unseen.filter(x=>workTypes.has(x.sourceType)&&!isBase(x)&&countLocale(allRegionalWork,x)>=2);
+  const regionalAux=unseen.filter(x=>auxTypes.has(x.sourceType)&&!isBase(x)&&countLocale(allRegionalAux,x)>=2);
+  let pool=baseWork,kind="whole-work";
+  if(!pool.length){pool=baseAux;kind="auxiliary-sentence-domain";}
+  if(!pool.length){pool=regionalWork;kind="whole-work";}
+  if(!pool.length){pool=regionalAux;kind="auxiliary-sentence-domain";}
+  const row={
+   languageBase,
+   availableSourceCount:eligible.length,
+   wholeWorkSourceCount:works.length,
+   auxiliaryDomainSourceCount:aux.length,
+   unsupportedSourceTypeCount:unsupported,
+   unseenSourceCount:unseen.length,
+   baseWholeWorkSourceCount:baseWork.length,
+   baseAuxiliarySourceCount:baseAux.length,
+   previouslyTrainedSourceCount:eligible.length-unseen.length
+  };
+  if(baseline&&!unseen.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:true}));continue;}
+  if(eligible.length<2||!pool.length){missing.push(languageBase);perLanguage.push(Object.freeze({...row,holdoutSourceId:null,holdoutSourceType:null,holdoutKind:null,trainingSourceCount:eligible.length,independentHoldoutAvailable:false,baselineIndependentHoldoutAvailable:false,holdoutSourcePreviouslyTrained:null}));continue;}
+  const chosen=pool.map(source=>({source,rank:sha256(languageBase+":"+source.sourceId)})).sort((a,b)=>a.rank.localeCompare(b.rank)||a.source.sourceId.localeCompare(b.source.sourceId))[0]?.source;
+  if(!chosen)fail("Could not select holdout for "+languageBase,"INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  const wasTrained=baseline?priorIds.has(chosen.sourceId)||(typeof chosen.normalizedTextSha256==="string"&&priorContent.has(chosen.normalizedTextSha256.toLowerCase())):null;
+  selected.push(chosen.sourceId);
+  perLanguage.push(Object.freeze({...row,holdoutSourceId:chosen.sourceId,holdoutSourceType:chosen.sourceType,holdoutKind:kind,trainingSourceCount:eligible.length-1,independentHoldoutAvailable:true,baselineIndependentHoldoutAvailable:baseline?unseen.length>0:null,holdoutSourcePreviouslyTrained:wasTrained}));
+ }
+ const sourceIds=selected.sort(),wholeWorkLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="whole-work").length,auxiliaryDomainLanguagesEvaluated=perLanguage.filter(x=>x.holdoutKind==="auxiliary-sentence-domain").length;
+ return Object.freeze({sourceIds:Object.freeze(sourceIds),sourceCount:sourceIds.length,languagesEvaluated:sourceIds.length,wholeWorkLanguagesEvaluated,auxiliaryDomainLanguagesEvaluated,completeWholeWorkCoverage:wholeWorkLanguagesEvaluated===30,missingLanguages:Object.freeze(missing.sort()),completeLanguageCoverage:missing.length===0,perLanguage:Object.freeze(perLanguage)});
+}
+const fail=(message,code="RUNTIME30_TRAINING_FAILED")=>{throw Object.assign(new Error(message),{code});};
+/** Keep all scanned Wikimedia editions in one source-family bucket for cross-work diversity. */
+export function resolveRuntime30TrainingSourceFamilyKey(source){
+ if(!source||typeof source.sourceType!=="string")fail("Training source family requires allowlisted source metadata.","SOURCE_NOT_ALLOWLISTED");
+ if(source.sourceType==="cc0-repository-file")return "cc0-repository:"+String(source.sourceRepo??"unknown");
+ if(source.sourceType==="project-gutenberg")return "project-gutenberg";
+ if(source.sourceType==="common-voice-sentence-collector")return "common-voice";
+ if(source.sourceType==="macocu-parallel-sentence-tsv")return "macocu-clarin-si";
+ if(RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE.has(source.sourceType))return "wikimedia-commons";
+ if(source.sourceType==="soranoha-public-domain-plaintext")return "soranoha-chain";
+ if(source.sourceType==="cc0-bengali-rabichaya-work")return "rabi-chaya";
+ if(source.sourceType==="cc0-thai-oldbooks-work")return "pythainlp-thai-oldbooks-vajirayana";
+ return source.sourceType+":"+String(source.sourceRepo??"unknown");
+}
+
+export const RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS=3;
+/**
+ * Preflight newly added works before incremental model execution. Leave-one-work-
+ * out calibration needs at least two distinct training works after each held-out
+ * work is removed. Statistical updates must also satisfy their independent
+ * source-family / author-diversity policy. A failure escalates to a complete
+ * authorized three-engine rebuild; it never relaxes either acceptance gate.
+ */
+export function auditRuntime30IncrementalSourceDiversity({
+ documents,
+ baselineTrainedSourceIds,
+ allowedSources
+}={}){
+ const invalid=message=>fail(message,"RUNTIME30_INCREMENTAL_SOURCE_DIVERSITY_INVALID");
+ if(!Array.isArray(documents)||!(baselineTrainedSourceIds instanceof Set)||
+    !(allowedSources instanceof Map)){
+  invalid("Incremental source diversity audit requires training documents, baseline work identities and the exact authorized source map.");
+ }
+ // Count distinct underlying authorized works, not immutable versions: a revised
+ // file or changed content hash for an already-trained work is not another work.
+ const byLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,new Map()]));
+ for(const document of documents){
+  if(!document||typeof document.languageTag!=="string"||
+     !byLanguage.has(document.languageTag)||
+     typeof document.sourceId!=="string"||document.sourceId.length===0){
+   invalid("Incremental source diversity input contains a missing language or source-version identity.");
+  }
+  const separator=document.sourceId.indexOf("@");
+  if(separator<=0){
+   invalid("A new incremental training source must use an immutable source-version identity.");
+  }
+  const sourceId=document.sourceId.slice(0,separator);
+  if(baselineTrainedSourceIds.has(sourceId))continue;
+  const source=allowedSources.get(sourceId);
+  if(!source||source.sourceId!==sourceId||source.languageBase!==document.languageTag){
+   invalid("A new incremental source version does not resolve to its exact authorized work and language.");
+  }
+  const works=byLanguage.get(document.languageTag);
+  const previous=works.get(sourceId);
+  if(previous&&previous.sourceVersionId!==document.sourceId){
+   fail("One authorized work has multiple source versions in the same incremental candidate; it cannot count as independent training works.","RUNTIME30_INCREMENTAL_SOURCE_VERSION_CONFLICT");
+  }
+  if(!previous)works.set(sourceId,{sourceVersionId:document.sourceId,source});
+ }
+ const perLanguage=[];
+ for(const languageTag of EXPECTED_LANGUAGES){
+  const works=byLanguage.get(languageTag);
+  if(works.size===0)continue;
+  const orderedWorks=[...works.values()].sort((a,b)=>a.sourceVersionId.localeCompare(b.sourceVersionId));
+  const sourceIds=orderedWorks.map(work=>work.sourceVersionId);
+  const sourceMetadata=orderedWorks.map(work=>work.source);
+  const sourceFamilyKeys=sourceMetadata.map(resolveRuntime30TrainingSourceFamilyKey);
+  const diversityPolicy=resolveRuntime30StatisticalSourceDiversityPolicy({
+   sourceIds,sourceFamilyKeys,sourceMetadata,
+   minimumSourceFamilies:2,
+   minimumCrossFamilyTrainingSources:1,
+   minimumSingleFamilyWorks:5,
+   minimumSingleFamilyAuthors:5,
+   minimumSingleFamilyTrainingSources:4
+  });
+  const neuralCrossWorkReady=sourceIds.length>=RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS;
+  const accepted=neuralCrossWorkReady&&diversityPolicy.accepted;
+  perLanguage.push(Object.freeze({
+   languageTag,
+   newSourceCount:sourceIds.length,
+   sourceFamilyCount:diversityPolicy.sourceFamilyCount,
+   neuralCrossWorkReady,
+   statisticalSourceDiversityAccepted:diversityPolicy.accepted,
+   minimumNeuralSourceWorks:RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS,
+   minimumStatisticalTrainingSources:diversityPolicy.minimumTrainingSources,
+   accepted,
+   reason:accepted?null:
+    !neuralCrossWorkReady?"insufficient-new-works-for-neural-leave-one-work-out":
+    diversityPolicy.reason
+  }));
+ }
+ const affectedLanguageTags=perLanguage.filter(row=>!row.accepted).map(row=>row.languageTag);
+ return Object.freeze({
+  requiresFullRetrain:affectedLanguageTags.length>0,
+  affectedLanguageTags:Object.freeze(affectedLanguageTags),
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
+
+/**
+ * Internal epoch comparison diagnostics. Per-language regressions do not stop
+ * exploration of later epochs, but they disqualify that candidate from becoming
+ * the selected checkpoint. This same-source holdout is a selection split, not
+ * a release gate; the independent complete-work holdout remains the final
+ * checkpoint acceptance gate.
+ */
+export function compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance=1e-12){
+ if(!Array.isArray(baselineRows)||!Array.isArray(candidateRows)||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Neural epoch quality comparison requires two metric arrays and a non-negative finite tolerance.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+ }
+ const toMap=(rows,name)=>{
+  const map=new Map();
+  for(const row of rows){
+   if(!row||typeof row.languageTag!=="string"||!EXPECTED_LANGUAGES.includes(row.languageTag)||
+      map.has(row.languageTag)||!Number.isFinite(row.meanNegativeLogLikelihood)||
+      !Number.isFinite(row.nextCodePointTop1Accuracy)||
+      row.nextCodePointTop1Accuracy<0||row.nextCodePointTop1Accuracy>1){
+    fail(name+" contains missing, duplicate or invalid per-language NLL/Top-1 metrics.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+   }
+   map.set(row.languageTag,row);
+  }
+  if(map.size!==EXPECTED_LANGUAGES.length||EXPECTED_LANGUAGES.some(tag=>!map.has(tag))){
+   fail(name+" must contain exactly one metric row for every canonical RUNTIME-30 language.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+  }
+  return map;
+ };
+ const baseline=toMap(baselineRows,"Bootstrap baseline");
+ const candidate=toMap(candidateRows,"Candidate epoch");
+ const perLanguage=EXPECTED_LANGUAGES.map(languageTag=>{
+  const before=baseline.get(languageTag),after=candidate.get(languageTag);
+  const nllDelta=after.meanNegativeLogLikelihood-before.meanNegativeLogLikelihood;
+  const top1Delta=after.nextCodePointTop1Accuracy-before.nextCodePointTop1Accuracy;
+  return Object.freeze({
+   languageTag,nllBefore:before.meanNegativeLogLikelihood,nllAfter:after.meanNegativeLogLikelihood,nllDelta,
+   top1Before:before.nextCodePointTop1Accuracy,top1After:after.nextCodePointTop1Accuracy,top1Delta,
+   nllRegressed:nllDelta>tolerance,top1Regressed:top1Delta< -tolerance
+  });
+ });
+ const regressedLanguageTags=perLanguage
+  .filter(row=>row.nllRegressed||row.top1Regressed)
+  .map(row=>row.languageTag);
+ return Object.freeze({
+  eligible:perLanguage.length===EXPECTED_LANGUAGES.length,
+  noPerLanguageRegression:regressedLanguageTags.length===0,
+  tolerance,
+  comparedLanguages:perLanguage.length,
+  regressedLanguageTags:Object.freeze(regressedLanguageTags),
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
+
+export function shouldSelectRuntime30NeuralEpochCandidate(selectionGuard,bestEvaluation,candidateEvaluation,tolerance=1e-12){
+ if(!selectionGuard||typeof selectionGuard.eligible!=="boolean"||
+    typeof selectionGuard.noPerLanguageRegression!=="boolean"||
+    !bestEvaluation||!candidateEvaluation||
+    !Number.isFinite(bestEvaluation.meanNegativeLogLikelihood)||
+    !Number.isFinite(candidateEvaluation.meanNegativeLogLikelihood)||
+    !Number.isFinite(bestEvaluation.nextCodePointTop1Accuracy)||
+    !Number.isFinite(candidateEvaluation.nextCodePointTop1Accuracy)||
+    bestEvaluation.nextCodePointTop1Accuracy<0||bestEvaluation.nextCodePointTop1Accuracy>1||
+    candidateEvaluation.nextCodePointTop1Accuracy<0||candidateEvaluation.nextCodePointTop1Accuracy>1||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Epoch candidate selection requires a complete quality guard and finite NLL/Top-1 evaluation metrics.","NEURAL_EPOCH_SELECTION_METRICS_INVALID");
+ }
+ if(selectionGuard.eligible!==true||selectionGuard.noPerLanguageRegression!==true)return false;
+ const nllDelta=candidateEvaluation.meanNegativeLogLikelihood-bestEvaluation.meanNegativeLogLikelihood;
+ const top1Tie=Math.abs(nllDelta)<=tolerance&&
+  candidateEvaluation.nextCodePointTop1Accuracy>bestEvaluation.nextCodePointTop1Accuracy;
+ return nllDelta< -tolerance||top1Tie;
+}
+
+export function compareRuntime30NeuralLearningRateCandidate(
+ baselineRows,
+ candidateRows,
+ minimumMeanNllImprovement=RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,
+ tolerance=1e-12
+){
+ if(!Number.isFinite(minimumMeanNllImprovement)||minimumMeanNllImprovement<0||
+    !Number.isFinite(tolerance)||tolerance<0){
+  fail("Learning-rate candidate comparison requires non-negative finite improvement and tolerance thresholds.","NEURAL_LR_SELECTION_INVALID");
+ }
+ const guard=compareRuntime30NeuralEpochQuality(baselineRows,candidateRows,tolerance);
+ const meanNll=rows=>rows.reduce((sum,row)=>sum+row.meanNegativeLogLikelihood,0)/rows.length;
+ const baselineMeanNll=meanNll(baselineRows);
+ const candidateMeanNll=meanNll(candidateRows);
+ const meanNllImprovement=baselineMeanNll-candidateMeanNll;
+ // The candidate must improve macro NLL without regressing either NLL or
+ // Top-1 in any language on the controlled internal selection split.
+ // A model that already regresses a language internally is not worth an
+ // expensive independent holdout trial. The complete-work holdout remains
+ // the final release gate and is never used for candidate selection.
+ const selected=guard.eligible&&guard.noPerLanguageRegression&&
+  meanNllImprovement+1e-12>=minimumMeanNllImprovement;
+ return Object.freeze({
+  selected,
+  status:selected?"selected-for-independent-evaluation":"rejected",
+  baselineMeanNll,
+  candidateMeanNll,
+  meanNllImprovement,
+  minimumMeanNllImprovement,
+  comparedLanguages:guard.comparedLanguages,
+  noPerLanguageRegression:guard.noPerLanguageRegression,
+  regressedLanguageTags:guard.regressedLanguageTags,
+  perLanguage:guard.perLanguage
+ });
+}
+
+export function compareRuntime30PerLanguageMetrics(beforeRows,afterRows,metricKey,direction="higher"){
+ if(!Array.isArray(beforeRows)||!Array.isArray(afterRows)||typeof metricKey!=="string"||!metricKey||(direction!=="higher"&&direction!=="lower"))fail("Pre/post comparison requires metric rows, a metric key and a valid direction.","PREPOST_COMPARISON_INVALID");
+ const toMap=rows=>{const map=new Map();for(const row of rows){const languageTag=row?.languageTag??row?.languageBase;const raw=row?.[metricKey];const value=typeof raw==="boolean"?Number(raw):raw;if(typeof languageTag!=="string"||!languageTag||!Number.isFinite(value)||map.has(languageTag))fail("Pre/post comparison contains a missing, duplicate or non-numeric language metric.","PREPOST_COMPARISON_INVALID");map.set(languageTag,value);}return map;};
+ const before=toMap(beforeRows),after=toMap(afterRows),languageTags=[...before.keys()].filter(tag=>after.has(tag)).sort();
+ const perLanguage=languageTags.map(languageTag=>{const beforeValue=before.get(languageTag),afterValue=after.get(languageTag),delta=afterValue-beforeValue;const improved=delta===0?false:direction==="higher"?delta>0:delta<0;return Object.freeze({languageTag,before:beforeValue,after:afterValue,delta,trend:delta===0?"unchanged":improved?"improved":"degraded"});});
+ const mean=rows=>rows.length?rows.reduce((sum,row)=>sum+row.value,0)/rows.length:null;
+ const meanBefore=mean(perLanguage.map(row=>({value:row.before}))),meanAfter=mean(perLanguage.map(row=>({value:row.after})));
+ return Object.freeze({metricKey,direction,languagesCompared:perLanguage.length,meanBefore,meanAfter,meanDelta:meanBefore===null||meanAfter===null?null:meanAfter-meanBefore,improvedLanguages:perLanguage.filter(row=>row.trend==="improved").length,degradedLanguages:perLanguage.filter(row=>row.trend==="degraded").length,unchangedLanguages:perLanguage.filter(row=>row.trend==="unchanged").length,perLanguage:Object.freeze(perLanguage)});
+}
+
+export function validateAcquisitionFailureReport(failures,allowedSources,acquiredSourceIds=[]){
+ if(!Array.isArray(failures)||!(allowedSources instanceof Map)||!Array.isArray(acquiredSourceIds))return false;
+ const seen=new Set(),acquired=new Set(acquiredSourceIds);
+ for(const item of failures){
+  if(!isApprovedTransientSourceFailure(item,allowedSources)||seen.has(item.sourceId)||acquired.has(item.sourceId))return false;
+  seen.add(item.sourceId);
+ }
+ return true;
+}
+export function isApprovedTransientSourceFailure(item,allowedSources){
+ if(!item||!(allowedSources instanceof Map)||!allowedSources.has(item.sourceId))return false;
+ const source=allowedSources.get(item.sourceId);
+ if(item.languageBase!==source.languageBase)return false;
+ if(typeof item.errorCode==="string"&&/^SOURCE_HTTP_(?:404|408|410|425|429|5\d\d)$/u.test(item.errorCode))return true;
+ if(item.errorCode==="SOURCE_NETWORK_RETRIES_EXHAUSTED")return true;
+ // A Gutenberg work whose every pinned official mirror returns malformed or
+ // wrong-work content is quarantined as a source-level data failure. This is
+ // not a rights bypass: allowlist, license, hash and language checks remain fatal.
+ if(source.sourceType==="project-gutenberg"&&
+    ["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"].includes(item.errorCode))return true;
+ // MaCoCu emits this code only after fully consuming the pinned object and
+ // verifying its compressed MD5; isolate that exact source without treating
+ // malformed-row quarantine as a general format or integrity bypass.
+ if(source.sourceType==="macocu-parallel-sentence-tsv"&&
+    item.errorCode==="SOURCE_QUARANTINE_LIMIT_EXCEEDED")return true;
+ // MCM editorial holds are source-local quality quarantines, not training input.
+ // Rights authorization remains unchanged; only explicitly marked works in this
+ // repository may be skipped with this exact quality-review error.
+ if(source.sourceType==="cc0-repository-file"&&
+    source.sourceRepo==="tideswellgroup/multilingual-classics-markdown"&&
+    isRuntime30McmEditorialQualityBlocked(source.textQuality)&&
+    item.errorCode==="SOURCE_QUALITY_REVIEW_REQUIRED")return true;
+ // The pinned Turkish MaCoCu source can be byte-correct yet yield no records
+ // after the strict direction, PII, paragraph-quality and domain filters.
+ // Quarantine only this exact source/version event; never relax those filters
+ // or let another MaCoCu source use SOURCE_TEXT_TOO_SHORT as a bypass.
+ if(source.sourceId===RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID&&
+    source.sourceType==="macocu-parallel-sentence-tsv"&&
+    source.languageBase==="tr"&&
+    item.languageBase==="tr"&&
+    item.errorCode==="SOURCE_TEXT_TOO_SHORT")return true;
+ const exactCommonsScanLanguage=RUNTIME30_COMMONS_SCAN_LANGUAGE_BY_SOURCE_TYPE.get(source.sourceType)===source.languageBase;
+ if(item.errorCode==="SOURCE_OCR_TIMEOUT"&&exactCommonsScanLanguage)return true;
+ // Quality failures are source-local for each individually pinned non-Indonesian scan.
+ // The Indonesian scan keeps its stricter existing acquisition/quality semantics.
+ const recoverableCommonsScanQuality=exactCommonsScanLanguage&&source.sourceType!=="commons-public-domain-scan";
+ return recoverableCommonsScanQuality&&["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"].includes(item.errorCode);
+}
+function deduplicateSpecialistTrainingDocuments(documents){
+ const seen=new Set(),unique=[];
+ for(const document of documents){
+  const key=document.languageTag+":"+sha256(normalizeUnicodeCanonical(document.text,"NFC"));
+  if(seen.has(key))continue;
+  seen.add(key);
+  unique.push(document);
+ }
+ return Object.freeze({documents:Object.freeze(unique),duplicatesSkipped:documents.length-unique.length});
+}
+function isWithin(parent,candidate){
+ const relative=path.relative(path.resolve(parent),path.resolve(candidate));
+ return relative===""||(relative!==".."&&!relative.startsWith(".."+path.sep)&&!path.isAbsolute(relative));
+}
+export function parseApprovedTrainingOptions(args){
+ let output=DEFAULT_OUTPUT,maxCodePoints=DEFAULT_MAX_CODE_POINTS,overwrite=false,help=false,resumeNeuralCheckpointPath=null,resumeCheckpointBundlePath=null;
+ const seen=new Set();
+ for(const arg of args){
+  if(arg==="--overwrite"){if(overwrite)fail("Duplicate --overwrite option.","INVALID_ARGUMENT");overwrite=true;continue;}
+  if(arg==="--help"){help=true;continue;}
+  const match=/^--(output|max-code-points|resume-neural-checkpoint|resume-checkpoint-bundle)=(.*)$/u.exec(arg);
+  if(!match||seen.has(match[1]))fail("Unsupported or duplicate option: "+arg,"INVALID_ARGUMENT");
+  seen.add(match[1]);
+  if(match[1]==="output")output=path.resolve(match[2]);
+  else if(match[1]==="resume-neural-checkpoint")resumeNeuralCheckpointPath=path.resolve(match[2]);
+  else if(match[1]==="resume-checkpoint-bundle")resumeCheckpointBundlePath=path.resolve(match[2]);
+  else maxCodePoints=Number(match[2]);
+ }
+ if(!Number.isSafeInteger(maxCodePoints)||maxCodePoints<MIN_CODE_POINTS||maxCodePoints>MAX_TRAINING_CODE_POINTS)fail("max-code-points must be between 4000 and 120000.","INVALID_ARGUMENT");
+ if(!output||path.extname(output).toLowerCase()!==".json")fail("Output must be a .json file.","INVALID_ARGUMENT");
+ if(isWithin(REPOSITORY_ROOT,output)||[resumeNeuralCheckpointPath,resumeCheckpointBundlePath].some(value=>value&&isWithin(REPOSITORY_ROOT,value)))fail("Profiles and checkpoints must remain outside the Git repository.","OUTPUT_PATH_INSIDE_REPOSITORY");
+ if([resumeNeuralCheckpointPath,resumeCheckpointBundlePath].some(value=>value&&path.extname(value).toLowerCase()!==".json"))fail("Resume checkpoint must be a .json file.","INVALID_ARGUMENT");
+ if(resumeNeuralCheckpointPath&&resumeCheckpointBundlePath)fail("Choose either a neural checkpoint or a complete checkpoint bundle, not both.","INVALID_ARGUMENT");
+ return Object.freeze({outputPath:output,reportPath:output.replace(/\.json$/iu,".report.json"),resumeNeuralCheckpointPath,resumeCheckpointBundlePath,maxCodePoints,overwrite,help});
+}
+/**
+ * Deterministic interleaved holdout: reserve every fourth contiguous grapheme-aligned block.
+ * This samples the beginning, middle and end of each work instead of testing
+ * only the final quarter. The held-out clusters never enter either trainer.
+ */
+export function splitRuntime30TrainingHoldout(codePoints, holdoutEvery=4, blockCount=16){
+ if(!Array.isArray(codePoints)||codePoints.length<4||
+    codePoints.some(point=>typeof point!=="string"||countUnicodeCodePoints(point)!==1)){
+  fail("A split requires at least four individual Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ }
+ if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)
+  fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const sourceText=codePoints.join("");
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(sourceText);
+ if(segmentation.graphemeCount<blockCount)
+  fail("Training/holdout split requires at least one complete grapheme per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const training=[],holdout=[],trainingSegments=[],holdoutSegments=[];
+ for(let block=0;block<blockCount;block++){
+  const startCluster=Math.floor(block*segmentation.graphemeCount/blockCount);
+  const endCluster=Math.floor((block+1)*segmentation.graphemeCount/blockCount);
+  const startCodePoint=codePointPrefix[startCluster]??0;
+  const endCodePoint=codePointPrefix[endCluster]??startCodePoint;
+  const segment=Object.freeze(codePoints.slice(startCodePoint,endCodePoint));
+  const isHoldout=block%holdoutEvery===holdoutEvery-1;
+  const target=isHoldout?holdout:training;
+  const targetSegments=isHoldout?holdoutSegments:trainingSegments;
+  for(let index=0;index<segment.length;index++)target.push(segment[index]);
+  targetSegments.push(segment);
+ }
+ const trainingSegmentCodePoints=trainingSegments.reduce((total,segment)=>total+segment.length,0);
+ const holdoutSegmentCodePoints=holdoutSegments.reduce((total,segment)=>total+segment.length,0);
+ if(training.length===0||holdout.length===0||training.length+holdout.length!==codePoints.length||
+    trainingSegmentCodePoints!==training.length||holdoutSegmentCodePoints!==holdout.length)
+  fail("Training/holdout split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ return Object.freeze({
+  training:Object.freeze(training),holdout:Object.freeze(holdout),
+  trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),
+  trainingCodePoints:training.length,holdoutCodePoints:holdout.length,
+  graphemeCount:segmentation.graphemeCount,blockCount,holdoutEvery
+ });
+}
+/**
+ * Partition source text into interleaved training/holdout spans at pinned
+ * Unicode 18.0 extended-grapheme boundaries; the source remains unmodified.
+ */
+export function splitRuntime30TrainingHoldoutText(value,holdoutEvery=4,blockCount=16){
+ if(typeof value!=="string")fail("A text split requires a string.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ if(!Number.isInteger(holdoutEvery)||holdoutEvery<2||!Number.isInteger(blockCount)||blockCount<holdoutEvery||blockCount>64||blockCount%holdoutEvery!==0)
+  fail("Holdout split configuration is invalid.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.codePointCount<4||segmentation.graphemeCount<blockCount)
+  fail("A text split requires at least one complete grapheme per block.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ const trainingSegments=[],holdoutSegments=[];
+ let trainingCodePoints=0,holdoutCodePoints=0;
+ for(let block=0;block<blockCount;block++){
+  const startCluster=Math.floor(block*segmentation.graphemeCount/blockCount);
+  const endCluster=Math.floor((block+1)*segmentation.graphemeCount/blockCount);
+  const startUtf16=segmentation.boundariesUtf16[startCluster]??0;
+  const endUtf16=segmentation.boundariesUtf16[endCluster]??startUtf16;
+  const segment=value.slice(startUtf16,endUtf16);
+  const segmentCodePoints=(codePointPrefix[endCluster]??0)-(codePointPrefix[startCluster]??0);
+  if(countUnicodeCodePoints(segment)!==segmentCodePoints)
+   fail("Training/holdout text split lost Unicode code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+  if(block%holdoutEvery===holdoutEvery-1){
+   holdoutSegments.push(segment);holdoutCodePoints+=segmentCodePoints;
+  }else{
+   trainingSegments.push(segment);trainingCodePoints+=segmentCodePoints;
+  }
+ }
+ if(trainingCodePoints+holdoutCodePoints!==segmentation.codePointCount||
+    trainingSegments.length!==blockCount-blockCount/holdoutEvery||
+    holdoutSegments.length!==blockCount/holdoutEvery)
+  fail("Training/holdout text split lost or omitted code points.","RUNTIME_HOLDOUT_SPLIT_INVALID");
+ return Object.freeze({
+  trainingSegments:Object.freeze(trainingSegments),holdoutSegments:Object.freeze(holdoutSegments),
+  trainingCodePoints,holdoutCodePoints,graphemeCount:segmentation.graphemeCount,blockCount,holdoutEvery
+ });
+}
+function countUnicodeCodePoints(value){
+ let count=0;
+ for(const _point of value)count++;
+ return count;
+}
+function createRuntime30GraphemeIndex(value){
+ const codePointCount=countUnicodeCodePoints(value);
+ const segmentation=segmentExtendedGraphemes(value,codePointCount);
+ if(!segmentation||segmentation.codePointCount!==codePointCount)
+  fail("Text is not valid UTF-16 for pinned Unicode 18.0 grapheme segmentation.","RUNTIME30_GRAPHEME_BOUNDARY_INVALID");
+ const codePointPrefix=new Uint32Array(segmentation.graphemeCount+1);
+ let graphemeIndex=1,utf16Offset=0,observedCodePoints=0;
+ for(const point of value){
+  utf16Offset+=point.length;
+  observedCodePoints++;
+  if(utf16Offset===segmentation.boundariesUtf16[graphemeIndex]){
+   codePointPrefix[graphemeIndex]=observedCodePoints;
+   graphemeIndex++;
+  }
+ }
+ if(graphemeIndex!==segmentation.graphemeCount+1||observedCodePoints!==codePointCount)
+  fail("Pinned grapheme boundaries do not reconstruct the source text.","RUNTIME30_GRAPHEME_BOUNDARY_INVALID");
+ return Object.freeze({segmentation,codePointPrefix});
+}
+export function takeRuntime30UnicodePrefix(value,fraction=0.5){
+ if(typeof value!=="string"||!Number.isFinite(fraction)||fraction<=0||fraction>1){
+  fail("A Unicode bootstrap prefix requires text and a fraction in (0, 1].","RUNTIME30_BOOTSTRAP_PREFIX_INVALID");
+ }
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.graphemeCount===0)return "";
+ const target=Math.max(1,Math.ceil(segmentation.codePointCount*fraction));
+ let endCluster=0;
+ while(endCluster<segmentation.graphemeCount&&(codePointPrefix[endCluster+1]??0)<=target)endCluster++;
+ // Never return an empty baseline just because its first grapheme is larger
+ // than the requested fraction; include that entire grapheme instead.
+ if(endCluster===0)endCluster=1;
+ const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
+ return value.slice(0,endUtf16);
+}
+export function takeRuntime30UnicodePrefixByCodePoints(value,maxCodePoints=4000){
+ if(typeof value!=="string"||!Number.isSafeInteger(maxCodePoints)||maxCodePoints<1){
+  fail("A Unicode prefix-by-code-points requires text and a positive integer limit.","RUNTIME30_BOOTSTRAP_PREFIX_INVALID");
+ }
+ const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(value);
+ if(segmentation.graphemeCount===0)return "";
+ const target=Math.min(segmentation.codePointCount,maxCodePoints);
+ let endCluster=0;
+ while(endCluster<segmentation.graphemeCount&&(codePointPrefix[endCluster+1]??0)<=target)endCluster++;
+ // Never exceed the code-point budget by cutting or silently expanding a grapheme.
+ if(endCluster===0){
+  const firstGraphemeCodePoints=codePointPrefix[1]??segmentation.codePointCount;
+  if(firstGraphemeCodePoints>target){
+   fail("The first complete grapheme exceeds the requested Unicode prefix budget.",
+    "RUNTIME30_BOOTSTRAP_PREFIX_GRAPHEME_EXCEEDS_BUDGET");
+  }
+  endCluster=1;
+ }
+ const endUtf16=segmentation.boundariesUtf16[endCluster]??value.length;
+ return value.slice(0,endUtf16);
+}
+const RUNTIME30_SCRIPT_PATTERNS=Object.freeze([
+ ["Latin",/\p{Script=Latin}/u],["Cyrillic",/\p{Script=Cyrillic}/u],
+ ["Han",/\p{Script=Han}/u],["Arabic",/\p{Script=Arabic}/u],
+ ["Hangul",/\p{Script=Hangul}/u],["Devanagari",/\p{Script=Devanagari}/u],
+ ["Bengali",/\p{Script=Bengali}/u],["Greek",/\p{Script=Greek}/u],
+ ["Hebrew",/\p{Script=Hebrew}/u],["Thai",/\p{Script=Thai}/u],
+ ["Tamil",/\p{Script=Tamil}/u],["Hiragana",/\p{Script=Hiragana}/u],
+ ["Katakana",/\p{Script=Katakana}/u]
+]);
+const RUNTIME30_EXPECTED_SCRIPTS=Object.freeze({
+ en:["Latin"],zh:["Han"],es:["Latin"],fr:["Latin"],de:["Latin"],ru:["Cyrillic"],
+ ja:["Han","Hiragana","Katakana"],pt:["Latin"],it:["Latin"],ar:["Arabic"],
+ ko:["Hangul"],nl:["Latin"],hi:["Devanagari"],bn:["Bengali"],ur:["Arabic"],
+ tr:["Latin"],pl:["Latin"],sv:["Latin"],fa:["Arabic"],id:["Latin"],vi:["Latin"],
+ el:["Greek"],he:["Hebrew"],uk:["Cyrillic"],ro:["Latin"],cs:["Latin"],
+ th:["Thai"],da:["Latin"],no:["Latin"],ta:["Tamil"]
+});
+function summarizeRuntime30Scripts(text,languageTag){
+ const counts=new Map();
+ let letterCodePoints=0;
+ for(const point of text){
+  if(!/\p{Letter}/u.test(point))continue;
+  letterCodePoints++;
+  const match=RUNTIME30_SCRIPT_PATTERNS.find(([,pattern])=>pattern.test(point));
+  const script=match?.[0]??"Other";
+  counts.set(script,(counts.get(script)??0)+1);
+ }
+ const expected=RUNTIME30_EXPECTED_SCRIPTS[languageTag]??[];
+ const expectedCodePoints=expected.reduce((sum,script)=>sum+(counts.get(script)??0),0);
+ return Object.freeze({
+  letterCodePoints,expectedScripts:expected,
+  expectedScriptCodePoints:expectedCodePoints,
+  expectedScriptRatio:letterCodePoints?Math.round(expectedCodePoints/letterCodePoints*10000)/10000:0,
+  observedScripts:Object.fromEntries([...counts.entries()].sort(([a],[b])=>a.localeCompare(b)))
+ });
+}
+/** Visit bounded code-point chunks without materializing a full Unicode array. */
+export function forEachRuntime30UnicodeChunk(value,maxCodePoints,visit){
+ if(typeof value!=="string"||!Number.isSafeInteger(maxCodePoints)||maxCodePoints<1||typeof visit!=="function"){
+  fail("Unicode chunking requires text, a positive code-point limit and a visitor.","UNICODE_CHUNK_ARGUMENT_INVALID");
+ }
+ let chunk="",count=0;
+ for(const point of value){
+  chunk+=point;
+  count++;
+  if(count===maxCodePoints){
+   visit(chunk);
+   chunk="";
+   count=0;
+  }
+ }
+ if(chunk)visit(chunk);
+}
+export function evaluateRuntime30StatisticalIndependentHoldout(profile,samples,sourceRows=[]){
+ if(!(samples instanceof Map)||!Array.isArray(sourceRows))fail("Independent statistical holdout evaluation requires a sample Map and source metadata.","INDEPENDENT_HOLDOUT_EVALUATION_INVALID");
+ const perLanguage=[],missingLanguages=[];
+ let correctTop1=0,correctTop3=0,marginTotal=0;
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const sample=samples.get(languageBase);
+  if(typeof sample!=="string"||sample.length===0){missingLanguages.push(languageBase);continue;}
+  const ranked=scoreTextWithCharacterNgramProfiles(profile,sample)
+   .filter(candidate=>Number.isFinite(candidate.score))
+   .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+  if(ranked.length!==30)fail("Independent statistical holdout did not score all 30 profiles for "+languageBase,"INDEPENDENT_HOLDOUT_SCORING_INCOMPLETE");
+  const top=ranked[0],runnerUp=ranked[1];
+  const rankOfExpectedLanguage=ranked.findIndex(item=>item.languageBase===languageBase)+1;
+  const expectedLanguage=ranked.find(item=>item.languageBase===languageBase);
+  const strongestAlternative=ranked.find(item=>item.languageBase!==languageBase);
+  if(!expectedLanguage||!strongestAlternative)fail("Independent statistical holdout omitted its expected language profile for "+languageBase,"INDEPENDENT_HOLDOUT_SCORING_INCOMPLETE");
+  const top1=top.languageBase===languageBase,top3=rankOfExpectedLanguage>0&&rankOfExpectedLanguage<=3;
+  const top1ScoreMargin=top.score-runnerUp.score;
+  const expectedLanguageScore=expectedLanguage.score;
+  const expectedLanguageScoreGap=expectedLanguage.score-strongestAlternative.score;
+  if(top1)correctTop1++;
+  if(top3)correctTop3++;
+  marginTotal+=top1ScoreMargin;
+  const source=sourceRows.find(row=>row.languageBase===languageBase&&row.independentHoldout===true);
+  perLanguage.push(Object.freeze({
+   languageBase,sourceId:source?.sourceId??null,
+   holdoutKind:source?.holdoutKind??null,
+   sourceType:source?.independentHoldoutSourceType??source?.sourceType??null,
+   codePoints:countUnicodeCodePoints(sample),
+   predictedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
+   rankOfExpectedLanguage,top1Score:Number(top.score.toFixed(8)),
+   runnerUpScore:Number(runnerUp.score.toFixed(8)),
+   top1ScoreMargin:Number(top1ScoreMargin.toFixed(8)),
+   expectedLanguageScore:Number(expectedLanguageScore.toFixed(8)),
+   expectedLanguageScoreGap:Number(expectedLanguageScoreGap.toFixed(8))
+  }));
+ }
+ const evaluated=perLanguage.length;
+ return Object.freeze({
+  status:missingLanguages.length===0?"complete":"partial",
+  scope:"independent-allowlisted-sources-excluded-from-all-training-engines",
+  method:"prefer exact-base whole works, then exact-base auxiliary sentence-domain sources, then regional works with a same-locale training partner",
+  recordsEvaluated:evaluated,languagesEvaluated:evaluated,
+  missingLanguages:Object.freeze(missingLanguages),
+  completeLanguageCoverage:missingLanguages.length===0,
+  wholeWorkLanguagesEvaluated:perLanguage.filter(row=>row.holdoutKind==="whole-work").length,
+  auxiliaryDomainLanguagesEvaluated:perLanguage.filter(row=>row.holdoutKind==="auxiliary-sentence-domain").length,
+  completeWholeWorkCoverage:perLanguage.length===30&&perLanguage.every(row=>row.holdoutKind==="whole-work"),
+  top1Accuracy:Number((correctTop1/Math.max(1,evaluated)).toFixed(6)),
+  top3Recall:Number((correctTop3/Math.max(1,evaluated)).toFixed(6)),
+  meanTop1ScoreMargin:Number((marginTotal/Math.max(1,evaluated)).toFixed(8)),
+  perLanguage:Object.freeze(perLanguage),
+  independentGoldValidation:false,
+  rawTextStored:false,rawTextPrinted:false
+ });
+}
+
+/** Score the interleaved training-only holdout blocks without touching whole-work release holdouts. */
+export function evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples,options={}){
+ const scoringAlpha=options?.alpha??profile?.smoothing?.alpha;
+ if(!Number.isFinite(scoringAlpha)||scoringAlpha<=0||scoringAlpha>10)
+  fail("Within-work statistical holdout requires a finite additive smoothing alpha in (0,10].","RUNTIME_HOLDOUT_ALPHA_INVALID");
+
+ if(!(holdoutSamples instanceof Map))fail("Within-work statistical evaluation requires a holdout Map.","RUNTIME_HOLDOUT_SAMPLE_INVALID");
+ const perLanguage=[],confusionCounts=new Map();
+ let holdoutTop1Correct=0,holdoutTop3Correct=0,holdoutRecordsScored=0,top1MarginTotal=0;
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const heldOutEntries=holdoutSamples.get(languageBase);
+  if(!Array.isArray(heldOutEntries)||heldOutEntries.length<4||heldOutEntries.length%4!==0||heldOutEntries.some(entry=>!entry||typeof entry.sourceId!=="string"||typeof entry.text!=="string"||entry.text.length===0)){
+   fail("Missing same-work holdout segments for "+languageBase,"RUNTIME_HOLDOUT_SAMPLE_MISSING");
+  }
+  const weightedScores=new Map();
+  let totalHoldoutWeight=0;
+  for(const entry of heldOutEntries){
+   const weight=countUnicodeCodePoints(entry.text);
+   const segmentScores=scoreTextWithCharacterNgramProfiles(profile,entry.text,{alpha:scoringAlpha})
+    .filter(candidate=>Number.isFinite(candidate.score));
+   if(segmentScores.length!==EXPECTED_LANGUAGES.length)fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+   for(const candidate of segmentScores){
+    weightedScores.set(candidate.languageBase,(weightedScores.get(candidate.languageBase)??0)+candidate.score*weight);
+   }
+   totalHoldoutWeight+=weight;
+  }
+  const ranked=[...weightedScores.entries()]
+   .map(([tag,weightedScore])=>({languageBase:tag,score:weightedScore/totalHoldoutWeight}))
+   .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+  if(ranked.length!==EXPECTED_LANGUAGES.length||!Number.isFinite(totalHoldoutWeight)||totalHoldoutWeight===0){
+   fail("Holdout scorer did not rank all 30 language profiles for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+  }
+  const top=ranked[0],runnerUp=ranked[1],expected=ranked.find(candidate=>candidate.languageBase===languageBase);
+  const strongestAlternative=ranked.find(candidate=>candidate.languageBase!==languageBase);
+  if(!top||!runnerUp||!expected||!strongestAlternative)fail("Holdout ranking omitted a required language score for "+languageBase,"RUNTIME_HOLDOUT_SCORING_INCOMPLETE");
+  const top1=top.languageBase===languageBase,top3=ranked.slice(0,3).some(candidate=>candidate.languageBase===languageBase);
+  const top1Margin=top.score-runnerUp.score;
+  const expectedLanguageScoreGap=expected.score-strongestAlternative.score;
+  if(!Number.isFinite(top1Margin)||!Number.isFinite(expectedLanguageScoreGap))fail("Holdout ranking margins are invalid for "+languageBase,"RUNTIME_HOLDOUT_MARGIN_INVALID");
+  if(top1)holdoutTop1Correct++;
+  if(top3)holdoutTop3Correct++;
+  holdoutRecordsScored++;
+  top1MarginTotal+=top1Margin;
+  const confusionKey=languageBase+"->"+top.languageBase;
+  confusionCounts.set(confusionKey,(confusionCounts.get(confusionKey)??0)+1);
+  perLanguage.push(Object.freeze({
+   languageBase,predictedTop1:top.languageBase,rankedTop1:top.languageBase,correctTop1:top1,correctTop3:top3,
+   rankOfExpectedLanguage:ranked.findIndex(candidate=>candidate.languageBase===languageBase)+1,
+   top1Score:Number(top.score.toFixed(8)),runnerUpScore:Number(runnerUp.score.toFixed(8)),
+   top1ScoreMargin:Number(top1Margin.toFixed(8)),
+   expectedLanguageScore:Number(expected.score.toFixed(8)),
+   expectedLanguageScoreGap:Number(expectedLanguageScoreGap.toFixed(8))
+  }));
+ }
+ return Object.freeze({
+  status:holdoutRecordsScored===EXPECTED_LANGUAGES.length?"complete":"partial",
+  method:"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation",
+  scoringAlpha,
+  scope:"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold",
+  scoreInterpretation:"expected-language log-likelihood gap is expected profile score minus the strongest alternative; positive means the expected profile is preferred",
+  recordsEvaluated:holdoutRecordsScored,
+  languagesEvaluated:perLanguage.length,
+  top1Accuracy:Number((holdoutTop1Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
+  top3Recall:Number((holdoutTop3Correct/Math.max(1,holdoutRecordsScored)).toFixed(6)),
+  meanTop1ScoreMargin:Number((top1MarginTotal/Math.max(1,holdoutRecordsScored)).toFixed(8)),
+  confusionPairs:[...confusionCounts.entries()].map(([pair,count])=>{
+   const [expectedLanguage,predictedLanguage]=pair.split("->");
+   return {expectedLanguage,predictedLanguage,count};
+  }).sort((left,right)=>left.expectedLanguage.localeCompare(right.expectedLanguage)||left.predictedLanguage.localeCompare(right.predictedLanguage)),
+  perLanguage:Object.freeze(perLanguage),
+  independentGoldValidation:false,
+  languageAssignmentCount:0,
+  rawTextStored:false,
+  rawTextPrinted:false
+ });
+}
+
+/**
+ * Calibrate only the statistical scorer's additive smoothing on the internal,
+ * same-source interleaved holdout. The independent whole-work holdout is never
+ * passed to this selector and remains a release-only evaluation.
+ *
+ * An alternative alpha is eligible only when none of the 30 language rows
+ * regresses on classification, top-1 margin, expected-language score or gap.
+ */
+export function selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+ profile,
+ baselineEvaluation,
+ candidateAlphas=RUNTIME30_STATISTICAL_ALPHA_CANDIDATES,
+ evaluateAlpha,
+ tolerance=1e-10,
+}={}){
+ const invalid=(message)=>fail(message,"STATISTICAL_ALPHA_SELECTION_INVALID");
+ const currentAlpha=profile?.smoothing?.alpha;
+ if(!profile||profile.smoothing?.method!=="additive"||
+    !Number.isFinite(currentAlpha)||currentAlpha<=0||currentAlpha>10||
+    !Array.isArray(profile.languages)||profile.languages.length!==EXPECTED_LANGUAGES.length||
+    typeof evaluateAlpha!=="function"||
+    !Array.isArray(candidateAlphas)||candidateAlphas.length===0||candidateAlphas.length>12||
+    candidateAlphas.some(alpha=>!Number.isFinite(alpha)||alpha<=0||alpha>10)||
+    new Set(candidateAlphas).size!==candidateAlphas.length||
+    !Number.isFinite(tolerance)||tolerance<0||tolerance>1e-3){
+  invalid("Statistical alpha calibration requires a valid 30-language profile, unique bounded candidates and an internal evaluator.");
+ }
+ const profileTags=profile.languages.map(language=>language?.languageBase);
+ if(new Set(profileTags).size!==EXPECTED_LANGUAGES.length||
+    EXPECTED_LANGUAGES.some(tag=>!profileTags.includes(tag))){
+  invalid("Statistical alpha calibration requires every canonical base language exactly once.");
+ }
+ const readRows=(evaluation,label)=>{
+  const rows=evaluation?.perLanguage;
+  if(!Array.isArray(rows)||rows.length!==EXPECTED_LANGUAGES.length){
+   invalid(label+" must contain exactly 30 internal holdout language rows.");
+  }
+  const map=new Map();
+  for(const row of rows){
+   if(!row||!EXPECTED_LANGUAGES.includes(row.languageBase)||map.has(row.languageBase)||
+      typeof row.correctTop1!=="boolean"||typeof row.correctTop3!=="boolean"||
+      !Number.isFinite(row.top1ScoreMargin)||!Number.isFinite(row.expectedLanguageScore)||
+      !Number.isFinite(row.expectedLanguageScoreGap)){
+    invalid(label+" contains missing, duplicate or non-finite per-language metrics.");
+   }
+   map.set(row.languageBase,row);
+  }
+  return map;
+ };
+ const baselineRows=readRows(baselineEvaluation,"Baseline-alpha internal holdout");
+ if(baselineEvaluation.scoringAlpha!==undefined&&baselineEvaluation.scoringAlpha!==currentAlpha){
+  invalid("Baseline-alpha evaluation does not use the profile's stored smoothing alpha.");
+ }
+ const metrics=["correctTop1","correctTop3","top1ScoreMargin","expectedLanguageScore","expectedLanguageScoreGap"];
+ const mean=(rows,key)=>rows.reduce((sum,row)=>sum+Number(row[key]),0)/rows.length;
+ const baselineArray=EXPECTED_LANGUAGES.map(tag=>baselineRows.get(tag));
+ const baselineSummary={
+  meanTop1ScoreMargin:mean(baselineArray,"top1ScoreMargin"),
+  meanExpectedLanguageScore:mean(baselineArray,"expectedLanguageScore"),
+  meanExpectedLanguageScoreGap:mean(baselineArray,"expectedLanguageScoreGap"),
+  top1Accuracy:mean(baselineArray.map(row=>({...row,correctTop1:Number(row.correctTop1)})),"correctTop1"),
+  top3Recall:mean(baselineArray.map(row=>({...row,correctTop3:Number(row.correctTop3)})),"correctTop3"),
+ };
+ const candidates=[...new Set([currentAlpha,...candidateAlphas])].sort((a,b)=>a-b);
+ const evaluations=[];
+ for(const alpha of candidates){
+  const evaluation=alpha===currentAlpha?baselineEvaluation:evaluateAlpha(alpha);
+  const candidateRows=readRows(evaluation,"Candidate-alpha internal holdout");
+  if(evaluation.scoringAlpha!==undefined&&evaluation.scoringAlpha!==alpha){
+   invalid("Candidate-alpha evaluator returned a mismatched smoothing alpha.");
+  }
+  const regressions=[];
+  let improvedMetrics=0;
+  for(const languageTag of EXPECTED_LANGUAGES){
+   const before=baselineRows.get(languageTag);
+   const after=candidateRows.get(languageTag);
+   for(const metric of metrics){
+    const beforeValue=before[metric],afterValue=after[metric];
+    if(metric==="correctTop1"||metric==="correctTop3"){
+     if(beforeValue===true&&afterValue===false){
+      regressions.push({languageTag,metric,before:beforeValue,after:afterValue});
+     }else if(beforeValue===false&&afterValue===true)improvedMetrics++;
+    }else{
+     const delta=afterValue-beforeValue;
+     if(delta < -tolerance)regressions.push({languageTag,metric,before:beforeValue,after:afterValue,delta});
+     else if(delta > tolerance)improvedMetrics++;
+    }
+   }
+  }
+  const rows=EXPECTED_LANGUAGES.map(tag=>candidateRows.get(tag));
+  const summary={
+   meanTop1ScoreMargin:mean(rows,"top1ScoreMargin"),
+   meanExpectedLanguageScore:mean(rows,"expectedLanguageScore"),
+   meanExpectedLanguageScoreGap:mean(rows,"expectedLanguageScoreGap"),
+   top1Accuracy:mean(rows.map(row=>({...row,correctTop1:Number(row.correctTop1)})),"correctTop1"),
+   top3Recall:mean(rows.map(row=>({...row,correctTop3:Number(row.correctTop3)})),"correctTop3"),
+  };
+  const primaryImprovement=
+   summary.meanTop1ScoreMargin>baselineSummary.meanTop1ScoreMargin+tolerance||
+   summary.meanExpectedLanguageScoreGap>baselineSummary.meanExpectedLanguageScoreGap+tolerance;
+  evaluations.push({
+   alpha,
+   evaluation,
+   summary,
+   regressionCount:regressions.length,
+   regressions,
+   improvedMetrics,
+   eligible:alpha===currentAlpha||(regressions.length===0&&improvedMetrics>0&&primaryImprovement),
   });
  }
- return {
-  languagesRuntimeValidated:30,
-  languagesWithTemporaryText:30,
-  worksAcquired:registry.sources.length-failedSourceIds.size,
-  sourceFailures:failedSources.map((source,index)=>({
-   sourceId:source.sourceId,languageBase:source.languageBase,
-   errorCode:index===0?"SOURCE_HTTP_429":"SOURCE_NETWORK_RETRIES_EXHAUSTED"
-  })),
-  trainingPerformed:false,
-  layerCoverage:{morphosyntax:{executedLanguages:0}}
- };
+ const eligible=evaluations.filter(item=>item.alpha!==currentAlpha&&item.eligible);
+ eligible.sort((left,right)=>
+  right.summary.meanTop1ScoreMargin-left.summary.meanTop1ScoreMargin||
+  right.summary.meanExpectedLanguageScoreGap-left.summary.meanExpectedLanguageScoreGap||
+  right.summary.meanExpectedLanguageScore-left.summary.meanExpectedLanguageScore||
+  left.alpha-right.alpha
+ );
+ const selected=eligible[0]??evaluations.find(item=>item.alpha===currentAlpha);
+ const changed=selected.alpha!==currentAlpha;
+ return Object.freeze({
+  status:changed?"alternative-alpha-selected-without-internal-regression":"baseline-alpha-retained",
+  selectionScope:"same-source-interleaved-internal-holdout-only",
+  independentWholeWorkHoldoutUsedForSelection:false,
+  languagesCompared:EXPECTED_LANGUAGES.length,
+  baselineAlpha:currentAlpha,
+  selectedAlpha:selected.alpha,
+  changed,
+  baselineSummary:Object.freeze(baselineSummary),
+  selectedSummary:Object.freeze(selected.summary),
+  candidateResults:Object.freeze(evaluations.map(item=>Object.freeze({
+   alpha:item.alpha,
+   eligible:item.eligible,
+   regressionCount:item.regressionCount,
+   improvedMetrics:item.improvedMetrics,
+   summary:Object.freeze(item.summary),
+  }))),
+  evaluation:selected.evaluation,
+ });
 }
 
-test("selects one deterministic independent holdout work per base language and preserves a training work",()=>{
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
- assert.equal(selection.sourceCount,30);
- assert.equal(selection.languagesEvaluated,30);
- assert.equal(selection.completeLanguageCoverage,true);
- assert.deepEqual(selection.missingLanguages,[]);
- assert.equal(new Set(selection.sourceIds).size,30);
- assert.equal(selection.perLanguage.length,30);
- const wholeWorkTypes=new Set(["cc0-thai-oldbooks-work","cc0-bengali-rabichaya-work","cc0-repository-file","project-gutenberg","commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan","soranoha-public-domain-plaintext","korean-expired-work-plaintext"]);
- const auxiliarySentenceTypes=new Set(["common-voice-sentence-collector","macocu-parallel-sentence-tsv"]);
- assert.ok(registry.sources.filter(source=>source.sourceType.startsWith("commons-")).every(source=>wholeWorkTypes.has(source.sourceType)),"every pinned Commons scan is a complete work eligible for an independent whole-work holdout");
- for(const item of selection.perLanguage){
-  assert.equal(item.independentHoldoutAvailable,true,item.languageBase);
-  assert.equal(item.trainingSourceCount,item.availableSourceCount-1,item.languageBase);
-  assert.ok(item.trainingSourceCount>=1,item.languageBase);
-  const selectedSource=registry.sources.find(source=>source.sourceId===item.holdoutSourceId);
-  assert.ok(selectedSource,item.languageBase+" holdout source exists");
-  assert.equal(item.holdoutSourceType,selectedSource.sourceType,item.languageBase+" source type");
-  assert.equal(item.holdoutKind,wholeWorkTypes.has(selectedSource.sourceType)?"whole-work":"auxiliary-sentence-domain",item.languageBase+" holdout kind");
-  assert.ok(wholeWorkTypes.has(selectedSource.sourceType)||auxiliarySentenceTypes.has(selectedSource.sourceType),item.languageBase+" source type is allowed");
+function sourceMetadata(source,acquired){
+ return {
+  languageBase:source.languageBase,
+  iso6393:source.iso6393,
+  languageName:source.languageName,
+  locale:source.locale??source.expectedLanguage??source.languageBase,
+  sourceId:source.sourceId,
+  title:acquired.title??source.title,
+  author:acquired.author??source.author,
+  sourceRepo:source.sourceRepo??null,
+  sourceCardUrl:source.sourceCardUrl??null,
+  licenseProofUrl:acquired.licenseProofUrl??source.licenseProofUrl??null,
+  sourceVariety:source.sourceVariety??null,
+  repositoryBookTitle:source.repositoryBookTitle??null,
+  segmentTitle:source.segmentTitle??null,
+  firstPublication:source.firstPublication??null,
+  firstPublicationDate:source.firstPublicationDate??null,
+  publicationProofUrl:source.publicationProofUrl??null,
+  authorDeathYear:source.authorDeathYear??null,
+  sourceType:source.sourceType,
+  workLicense:source.workLicense,
+  collectionLicense:source.collectionLicense??null,
+  jurisdiction:source.rightsJurisdiction,
+  sourceUrl:acquired.sourceUrl,
+  rightsProofUrl:acquired.proofUrl,
+  sourceProofUrl:acquired.sourceProofUrl??source.sourceProofUrl??null,
+  sentencePolicyUrl:acquired.sentencePolicyUrl??source.sentencePolicyUrl??null,
+  termsProofUrl:acquired.termsProofUrl??source.termsProofUrl??null,
+  acquiredAtUtc:acquired.acquiredAtUtc??null,
+  sourceVersion:acquired.sourceVersion??null,
+  sourceCommit:acquired.sourceCommit??source.sourceCommit??null,
+  sourcePath:acquired.sourcePath??source.path??null,
+  sourceEbookId:acquired.sourceEbookId??source.ebookId??null,
+  sourceBlobSha1:acquired?.sourceBlobSha1??source.blobSha??null,
+  sourceBlobSha256:acquired?.sourceBlobSha256??source.blobSha256??null,
+  additionalRightsEvidence:acquired.additionalRightsEvidence??null,
+  sourceReleaseDate:source.releaseDate??null,
+  sourceLastUpdateDate:source.lastUpdateDate??null,
+  rawSourceSha256:acquired.rawSha256,
+  normalizedTextSha256:acquired.textSha256,
+  sampleSha256:acquired.sampleSha256,
+  rawSourceBytes:acquired.rawBytes,
+  sampledCodePoints:acquired.sampledCodePoints,
+  trainingCodePoints:acquired.trainingCodePoints,
+  holdoutCodePoints:acquired.holdoutCodePoints,
+  independentHoldout:acquired.independentHoldout===true,
+  holdoutKind:acquired.holdoutKind??"within-source-internal",
+  ocr:acquired.ocr??null
+ };
+}
+/**
+ * Canonical source identity is independent of the sampled code-point budget.
+ * It binds the immutable upstream version, full normalized-text digest, locale,
+ * exact rights/jurisdiction and source-level provenance. sampleSha256 remains a
+ * separate audit field and must never be used as the source identity.
+ */
+export function createRuntime30TrainingSourceVersionId(source){
+ if(!source||typeof source.sourceId!=="string"||source.sourceId.length===0||
+    typeof source.sourceVersion!=="string"||source.sourceVersion.length===0||
+    typeof source.languageBase!=="string"||typeof source.locale!=="string"||
+    typeof source.sourceType!=="string"||typeof source.workLicense!=="string"||source.workLicense.length===0||
+    typeof source.jurisdiction!=="string"||source.jurisdiction.length===0||
+    typeof source.normalizedTextSha256!=="string"||!/^[a-f0-9]{64}$/iu.test(source.normalizedTextSha256)){
+  fail("Stable source identity requires source ID, immutable source version, normalized-content SHA-256 and explicit rights metadata.","SOURCE_VERSION_IDENTITY_INVALID");
  }
- assert.equal(selection.wholeWorkLanguagesEvaluated+selection.auxiliaryDomainLanguagesEvaluated,30);
- assert.ok(selection.wholeWorkLanguagesEvaluated>0);
- assert.ok(selection.auxiliaryDomainLanguagesEvaluated>0);
- assert.equal(selection.completeWholeWorkCoverage,false);
- const reversed=selectRuntime30IndependentHoldoutSources([...registry.sources].reverse());
- assert.deepEqual(reversed.sourceIds,selection.sourceIds);
- const turkish=registry.sources.filter(source=>source.languageBase!=="tr"||source.sourceId===registry.sources.find(item=>item.languageBase==="tr")?.sourceId);
- const partial=selectRuntime30IndependentHoldoutSources(turkish);
- assert.equal(partial.sourceCount,29);
- assert.equal(partial.completeLanguageCoverage,false);
- assert.deepEqual(partial.missingLanguages,["tr"]);
- const missingTurkish=partial.perLanguage.find(item=>item.languageBase==="tr");
- assert.equal(missingTurkish?.trainingSourceCount,1);
- assert.equal(missingTurkish?.availableSourceCount,1);
- assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
- assert.equal(missingTurkish?.holdoutSourceId,null);
-});
-test("Godan becomes an independent whole-work Hindi holdout when prior Hindi sources were trained",()=>{
- const godanId="commons-hi-godan-1936";
- const previouslyTrainedHindi=new Set(registry.sources
-  .filter(source=>source.languageBase==="hi"&&source.sourceId!==godanId)
-  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previouslyTrainedHindi);
- const hindi=selection.perLanguage.find(item=>item.languageBase==="hi");
- assert.ok(hindi);
- assert.equal(hindi.availableSourceCount,6);
- assert.equal(hindi.wholeWorkSourceCount,5);
- assert.equal(hindi.auxiliaryDomainSourceCount,1);
- assert.equal(hindi.unsupportedSourceTypeCount,0);
- assert.equal(hindi.holdoutSourceId,godanId);
- assert.equal(hindi.holdoutSourceType,"commons-hindi-public-domain-scan");
- assert.equal(hindi.holdoutKind,"whole-work");
- assert.equal(hindi.baselineIndependentHoldoutAvailable,true);
- assert.equal(hindi.holdoutSourcePreviouslyTrained,false);
-});
+ const identity=[
+  "runtime30-source-version/2",
+  source.sourceId,source.languageBase,source.locale,source.sourceType,
+  source.sourceVersion,source.normalizedTextSha256.toLowerCase(),
+  source.workLicense,source.collectionLicense??null,source.jurisdiction,
+  source.sourceCommit??null,source.sourcePath??null,source.sourceEbookId??null,
+  source.sourceBlobSha1??null,source.sourceBlobSha256??null,
+  source.segmentTitle??null,source.firstPublicationDate??null,source.publicationProofUrl??null,
+  source.rightsProofUrl??null,source.sourceProofUrl??null
+ ];
+ return source.sourceId+"@"+sha256(JSON.stringify(identity)).slice(0,32);
+}
 
-test("selects the Korean KCC full novel as a whole-work holdout when it is the only new Korean work",()=>{
- const koreanWorkId="kcc-ko-un-su-joeun-nal-1924";
- const previouslyTrainedKoreanSources=new Set(registry.sources
-  .filter(source=>source.languageBase==="ko"&&source.sourceId!==koreanWorkId)
-  .map(source=>source.sourceId));
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previouslyTrainedKoreanSources);
- const korean=selection.perLanguage.find(item=>item.languageBase==="ko");
- assert.ok(korean);
- assert.equal(korean.availableSourceCount,6);
- assert.equal(korean.wholeWorkSourceCount,5);
- assert.equal(korean.auxiliaryDomainSourceCount,1);
- assert.equal(korean.unsupportedSourceTypeCount,0);
- assert.equal(korean.holdoutSourceId,koreanWorkId);
- assert.equal(korean.holdoutSourceType,"korean-expired-work-plaintext");
- assert.equal(korean.holdoutKind,"whole-work");
- assert.equal(korean.baselineIndependentHoldoutAvailable,true);
- assert.equal(korean.holdoutSourcePreviouslyTrained,false);
-});
-
-test("Manoesia remains in Indonesian training while an existing complete work supplies the independent holdout",()=>{
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
- const indonesian=selection.perLanguage.find(item=>item.languageBase==="id");
- const manoesia=registry.sources.find(item=>item.sourceId==="commons-id-manoesia-1930");
- assert.ok(indonesian);
- assert.ok(manoesia);
- assert.equal(indonesian.holdoutKind,"whole-work");
- assert.equal(indonesian.wholeWorkSourceCount,5);
- assert.equal(indonesian.auxiliaryDomainSourceCount,1);
- assert.notEqual(indonesian.holdoutSourceId,manoesia.sourceId);
- // Four complete books plus the Common Voice auxiliary source remain on the
- // training side; trainingSourceCount counts both eligible source classes.
- assert.equal(indonesian.trainingSourceCount,5);
- assert.equal(selection.sourceIds.includes(manoesia.sourceId),false);
-});
-test("does not misclassify sentence-only auxiliary corpora as complete-work holdouts",()=>{
- const withoutFrenchWorks=registry.sources.filter(source=>source.languageBase!=="fr"||source.sourceType==="common-voice-sentence-collector");
- const partial=selectRuntime30IndependentHoldoutSources(withoutFrenchWorks);
- assert.equal(partial.sourceCount,29);
- assert.equal(partial.completeLanguageCoverage,false);
- assert.deepEqual(partial.missingLanguages,["fr"]);
- const french=partial.perLanguage.find(item=>item.languageBase==="fr");
- assert.equal(french.availableSourceCount,1);
- assert.equal(french.auxiliaryDomainSourceCount,1);
-  assert.equal(french.trainingSourceCount,1);
- assert.equal(french.holdoutSourceId,null);
- assert.equal(french.independentHoldoutAvailable,false);
-});
-test("keeps an exact-base Urdu whole-work holdout when all three Urdu scan acquisitions fail",()=>{
- const unavailable=new Set([
-  "commons-ur-asbab-e-baghawat-e-hind-1864",
-  "commons-ur-deewan-e-muneer-1847",
-  "commons-ur-huqooq-e-niswan-1898"
- ]);
- const acquired=registry.sources.filter(source=>!unavailable.has(source.sourceId));
- const selection=selectRuntime30IndependentHoldoutSources(acquired);
- const urdu=selection.perLanguage.find(item=>item.languageBase==="ur");
- assert.ok(urdu);
- assert.equal(urdu.availableSourceCount,4);
- assert.equal(urdu.wholeWorkSourceCount,3);
- assert.equal(urdu.auxiliaryDomainSourceCount,1);
- assert.equal(urdu.baseWholeWorkSourceCount,3);
- assert.equal(urdu.unseenSourceCount,4);
- assert.equal(urdu.holdoutKind,"whole-work");
- assert.equal(urdu.independentHoldoutAvailable,true);
- assert.equal(urdu.trainingSourceCount,3);
- assert.ok(urdu.holdoutSourceId.startsWith("mcm-"));
- assert.notEqual(urdu.holdoutSourceId,"common-voice-sentence-collector-ur");
-});
-
-test("prefers an exact-base sentence-domain holdout over withholding a unique regional work",()=>{
-  const selection=selectRuntime30IndependentHoldoutSources(registry.sources);
-  const french=selection.perLanguage.find(item=>item.languageBase==="fr");
-  assert.equal(french.holdoutKind,"auxiliary-sentence-domain");
-  assert.equal(french.holdoutSourceType,"common-voice-sentence-collector");
-  const selected=new Set(selection.sourceIds);
-  const frenchRegionalWorks=registry.sources.filter(source=>source.languageBase==="fr"&&source.sourceType==="cc0-repository-file");
-  assert.ok(frenchRegionalWorks.length>0);
-  assert.ok(frenchRegionalWorks.every(source=>!selected.has(source.sourceId)),"regional works remain in training");
-});
-test("prefers a newly acquired Romanian work for the independent holdout when Common Voice was already trained",()=>{
- const dracorId="dracor-ro-carlanii-1849";
- const priorRomanian=registry.sources.filter(source=>source.languageBase==="ro"&&source.sourceId!==dracorId)
-  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(priorRomanian));
- const romanian=selection.perLanguage.find(item=>item.languageBase==="ro");
- assert.ok(romanian);
- assert.equal(romanian.baselineIndependentHoldoutAvailable,true);
- assert.equal(romanian.holdoutSourcePreviouslyTrained,false);
- assert.equal(romanian.holdoutSourceId,dracorId);
- assert.ok(!selection.sourceIds.includes("common-voice-sentence-collector-ro"));
-});
-test("reserves a newly unseen Chinese work when same-locale companion works are already in the baseline",()=>{
- const chinese=registry.sources.filter(source=>source.languageBase==="zh");
- const candidate=chinese.find(source=>source.locale==="zh-Hant"&&source.sourceType==="cc0-repository-file");
- assert.ok(candidate,"the test needs a Chinese regional work");
- const prior=new Set(chinese.filter(source=>source.sourceId!==candidate.sourceId)
-  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,prior);
- const chineseHoldout=selection.perLanguage.find(item=>item.languageBase==="zh");
- assert.equal(chineseHoldout.independentHoldoutAvailable,true);
- assert.equal(chineseHoldout.holdoutSourceId,candidate.sourceId);
- assert.equal(chineseHoldout.holdoutSourcePreviouslyTrained,false);
- assert.equal(chineseHoldout.holdoutKind,"whole-work");
- assert.equal(chineseHoldout.trainingSourceCount,chineseHoldout.availableSourceCount-1);
-});
-test("excludes new source IDs whose normalized content duplicates a previously trained work",()=>{
- const candidateSources=registry.sources.map(source=>({
-  ...source,normalizedTextSha256:source.normalizedTextSha256??hash(source.sourceId)
- }));
- const spanish=candidateSources.filter(source=>source.languageBase==="es");
- assert.ok(spanish.length>=2);
- const previouslyTrainedHash=spanish[0].normalizedTextSha256??"a".repeat(64);
- const duplicate={...spanish[1],sourceId:spanish[1].sourceId+"-duplicate-content",normalizedTextSha256:previouslyTrainedHash};
- const withDuplicate=candidateSources.map(source=>source.sourceId===spanish[1].sourceId?duplicate:source);
- const priorVersions=[spanish[0].sourceId+"@previous-content-sha@previous-license-sha"];
- const selection=selectRuntime30IndependentHoldoutSources(withDuplicate,new Set(priorVersions),new Set([previouslyTrainedHash]));
- const selectedSpanish=withDuplicate.find(source=>source.sourceId===selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourceId);
- assert.notEqual(selectedSpanish.normalizedTextSha256,previouslyTrainedHash);
- assert.equal(selection.perLanguage.find(item=>item.languageBase==="es").holdoutSourcePreviouslyTrained,false);
-});
-
-test("rejects malformed normalized content hashes even when no baseline checkpoint exists",()=>{
- const candidates=registry.sources.map((source,index)=>index===0
-  ?{...source,normalizedTextSha256:"not-a-sha256-digest"}
-  :source
- );
- assert.throws(()=>selectRuntime30IndependentHoldoutSources(candidates),
-  {code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
-});
-
-test("rejects content-hash-unverifiable candidates when the baseline contains trained-content hashes",()=>{
- const candidates=registry.sources.map(source=>{
-  if(source.languageBase!=="es")return {
-   ...source,normalizedTextSha256:source.normalizedTextSha256??hash(source.sourceId)
-  };
-  const {normalizedTextSha256,...withoutHash}=source;
-  return withoutHash;
+export function buildRuntime30EngineSourcePartition({
+ sourceRows,
+ statisticalDocuments,
+ neuralDocuments,
+ specialistDocuments,
+ variantNeuralDocuments=[],
+ variantSpecialistDocuments=[],
+ independentHoldoutSourceVersions=new Set()
+}={}){
+ if(!Array.isArray(sourceRows)||!Array.isArray(statisticalDocuments)||
+    !Array.isArray(neuralDocuments)||!Array.isArray(specialistDocuments)||
+    !Array.isArray(variantNeuralDocuments)||!Array.isArray(variantSpecialistDocuments)||
+    !(independentHoldoutSourceVersions instanceof Set)){
+  fail("Engine-specific source partition requires source rows, document arrays and the independent holdout set.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+ }
+ const rowsByVersion=new Map();
+ for(const row of sourceRows){
+  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
+  if(rowsByVersion.has(sourceVersionId)){
+   fail("Source ledger contains a duplicate immutable source version.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+  }
+  rowsByVersion.set(sourceVersionId,row);
+ }
+ const collect=(documents,label)=>{
+  const versions=new Set();
+  for(const document of documents){
+   if(!document||typeof document.sourceId!=="string"||document.sourceId.length===0){
+    fail(label+" contains a missing source-version identity.","RUNTIME30_ENGINE_SOURCE_PARTITION_INVALID");
+   }
+   const sourceRow=rowsByVersion.get(document.sourceId);
+   if(!sourceRow){
+    fail(label+" references a source version missing from the authorized master ledger.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+   }
+   const resolution=resolveLanguageTag(document.languageTag);
+   if(resolution.status!=="catalogued"||
+      resolution.canonicalTag!==document.languageTag||
+      resolution.baseLanguage!==sourceRow.languageBase){
+    fail(label+" contains a language tag that does not match its authorized source language.","RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH");
+   }
+   versions.add(document.sourceId);
+  }
+  return versions;
+ };
+ const statistical=collect(statisticalDocuments,"Statistical documents");
+ const neural=collect([...neuralDocuments,...variantNeuralDocuments],"Neural documents");
+ const specialist=collect([...specialistDocuments,...variantSpecialistDocuments],"Specialist documents");
+ const used=new Set([...statistical,...neural,...specialist]);
+ const heldoutLeaks=[...used].filter(sourceVersionId=>independentHoldoutSourceVersions.has(sourceVersionId));
+ if(heldoutLeaks.length>0){
+  fail("A complete-work holdout source entered one or more engine-specific training partitions.","INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE");
+ }
+ const missingSourceRows=[...used].filter(sourceVersionId=>!rowsByVersion.has(sourceVersionId));
+ if(missingSourceRows.length>0){
+  fail("An engine training source is missing its authorized source-ledger row.","RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH");
+ }
+ const ordered=set=>Object.freeze([...set].sort());
+ const same=(left,right)=>left.size===right.size&&[...left].every(value=>right.has(value));
+ const trainingSourceRows=Object.freeze([...used].sort().map(sourceVersionId=>rowsByVersion.get(sourceVersionId)));
+ return Object.freeze({
+  trainingSourceRows,
+  sourceVersionIds:ordered(used),
+  statisticalSourceVersionIds:ordered(statistical),
+  neuralSourceVersionIds:ordered(neural),
+  specialistSourceVersionIds:ordered(specialist),
+  heldoutTrainingLeakCount:0,
+  engineTrainingSourceSetsIdentical:same(statistical,neural)&&same(neural,specialist),
+  engineTrainingSourceSetsIndependent:true
  });
- const selection=selectRuntime30IndependentHoldoutSources(
-  candidates,
-  new Set(["previous-spanish-work@previous-content-sha@previous-license-sha"]),
-  new Set(["a".repeat(64)])
- );
- assert.equal(selection.sourceCount,29);
- assert.equal(selection.completeLanguageCoverage,false);
- assert.deepEqual(selection.missingLanguages,["es"]);
- const spanish=selection.perLanguage.find(item=>item.languageBase==="es");
- assert.equal(spanish.independentHoldoutAvailable,false);
- assert.equal(spanish.baselineIndependentHoldoutAvailable,false);
-});
- 
-test("refuses baseline holdouts when every candidate work was already used for training",()=>{
- const previousSources=new Set(registry.sources.map(source=>source.sourceId+"@previous-content-sha@previous-license-sha"));
- const selection=selectRuntime30IndependentHoldoutSources(registry.sources,previousSources);
- assert.equal(selection.sourceCount,0);
- assert.equal(selection.completeLanguageCoverage,false);
- assert.equal(selection.missingLanguages.length,30);
- assert.ok(selection.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===false));
- assert.ok(selection.perLanguage.every(item=>item.independentHoldoutAvailable===false));
- assert.ok(selection.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===true));
-});
-test("newly authorized full works can supply independent holdouts without reusing prior training sources",()=>{
- const addedSourceIds=new Set([
-  "commons-ur-asbab-e-baghawat-e-hind-1864",
-  "commons-vi-co-nhan-dam-luan-1929",
-  "commons-ta-panchathanthiram-1898",
-  "commons-ar-qatf-alzuhur-1885",
-  "commons-ar-bughyat-al-multamis-1884",
-  "commons-id-manoesia-1930",
-  "commons-ur-deewan-e-muneer-1847",
-  "commons-ur-huqooq-e-niswan-1898",
-  "commons-th-private-international-law-1936",
-   "commons-uk-zlodii-klenovi-lystky-1928",
-  "dracor-ro-carlanii-1849",
-  "project-gutenberg-fa-five-selected-short-stories-46740",
-  "project-gutenberg-nl-hilda-van-suylenburg-65536",
-  "project-gutenberg-nl-klimop-59353",
-  "project-gutenberg-nl-majoor-frans-20794",
-  "project-gutenberg-nl-mei-droom-26530",
-  "project-gutenberg-nl-onder-de-mooren-36973",
-  "project-gutenberg-da-pelle-eroboreren-76563",
-  "project-gutenberg-da-samlede-vaerker-24486",
-  "project-gutenberg-el-poios-fo-34133",
-  "project-gutenberg-ro-poezii-35323",
-  "project-gutenberg-ro-tara-mea-65565",
-  "project-gutenberg-sv-mor-i-sutre-17015",
-  "project-gutenberg-sv-elsa-52966",
-  "project-gutenberg-sv-nyarsafton-50112",
-  "project-gutenberg-sv-forvillelser-21862",
-  "project-gutenberg-cs-citanka-skoly-59765",
-  "project-gutenberg-cs-cviceni-malickych-16843",
-  "project-gutenberg-cs-sto-jisker-ethickych-68828",
-  "project-gutenberg-es-la-regenta-17073",
-  "project-gutenberg-es-el-abuelo-66488",
-  "project-gutenberg-es-niebla-49836",
-  "project-gutenberg-es-azul-52894",
-  "project-gutenberg-es-fortunata-jacinta-17013",
-  "project-gutenberg-es-tradiciones-peruanas-21282",
-  "mcm-tr-story-diyet-1918",
-  "mcm-tr-story-falaka-1917",
-  "project-gutenberg-zh-zhao-hua-xi-shi-25271",
-  "project-gutenberg-zh-yu-li-hun-25521",
-  "project-gutenberg-zh-xia-pian-qi-wen-27768",
-  "project-gutenberg-he-bet-nekhot-ha-alakhot-43740",
-  "project-gutenberg-he-hazofe-lebeit-israel-45252",
-  "project-gutenberg-no-vildanden-13041",
-  "project-gutenberg-no-styggen-34183",
-  "project-gutenberg-no-markens-grode-43724",
-  "project-gutenberg-ru-duhovnye-ody-14741",
-  "project-gutenberg-ru-krasavitse-tabak-5316",
-  "project-gutenberg-pl-jeden-miesiac-28014",
-  "project-gutenberg-pl-moja-beatrice-27871",
-  "project-gutenberg-pl-pobudka-27928",
-  "project-gutenberg-pl-threny-27208",
-  "project-gutenberg-pl-wieslaw-27835",
-  "soranoha-ja-000773_000148",
-  "soranoha-ja-000789_000148",
-  "soranoha-ja-056041_000064",
-  "soranoha-ja-056042_000064",
-  "soranoha-ja-000069_000879",
-  "soranoha-ja-000031_000879",
-  "soranoha-ja-045224_000129",
-  "soranoha-ja-043537_000305",
-  "soranoha-ja-004565_000050",
-  "soranoha-ja-051307_000885",
-  "soranoha-ja-001502_000158",
-  "soranoha-ja-001409_000038",
-  "soranoha-ja-002522_000129",
-  "soranoha-ja-050306_000158",
-  "soranoha-ja-000775_000148",
-  "soranoha-ja-001087_000050",
-  "soranoha-ja-000132_000879",
-  "soranoha-ja-057350_000305",
-  "soranoha-ja-000668_000885",
-  "soranoha-ja-055675_000064",
-  "soranoha-ja-043243_000038",
-  "project-gutenberg-it-cosi-parlarono-due-imbecilli-79683",
-  "kcc-ko-un-su-joeun-nal-1924",
-  "commons-hi-godan-1936",
-  "commons-hi-hindi-sahitya-ka-itihas-1929",
-  "commons-fa-chahar-maqaleh-1927",
-  "commons-ta-thenmozhi-varalaru-1920"
- ]);
- const priorRegistry=registry.sources.filter(source=>!addedSourceIds.has(source.sourceId));
- const prior=selectRuntime30IndependentHoldoutSources(priorRegistry);
- const priorHoldoutIds=new Set(prior.sourceIds);
- const previouslyTrainedVersions=priorRegistry
-  .filter(source=>!priorHoldoutIds.has(source.sourceId))
-  .map(source=>source.sourceId+"@previous-content-sha@previous-license-sha");
- const previouslyTrainedIds=new Set(previouslyTrainedVersions.map(version=>version.split("@",1)[0]));
- const expanded=selectRuntime30IndependentHoldoutSources(registry.sources,new Set(previouslyTrainedVersions));
- assert.equal(priorRegistry.length,269);
- assert.equal(expanded.sourceCount,30);
- assert.equal(expanded.languagesEvaluated,30);
- assert.ok(expanded.perLanguage.every(item=>item.baselineIndependentHoldoutAvailable===true));
- assert.ok(expanded.perLanguage.every(item=>item.holdoutSourcePreviouslyTrained===false));
- assert.ok(expanded.sourceIds.every(sourceId=>!previouslyTrainedIds.has(sourceId)),
-  "no source used by the baseline may be reassigned to the independent holdout");
-});
-test("rejects malformed independent holdout source registries",()=>{
- assert.throws(()=>selectRuntime30IndependentHoldoutSources([]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
- assert.throws(()=>selectRuntime30IndependentHoldoutSources([registry.sources[0],registry.sources[0]]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
- const unsupported={...registry.sources[0],sourceId:"unsupported-language-source",languageBase:"xx"};
- assert.throws(()=>selectRuntime30IndependentHoldoutSources([unsupported]),{code:"INDEPENDENT_HOLDOUT_SOURCE_INVALID"});
-});
-
-test("splits source text into interleaved holdout spans without a code-point array",()=>{
- const source="A😀B🧠CéD世界E".repeat(100);
- const split=splitRuntime30TrainingHoldoutText(source,4,16);
- assert.equal(split.trainingCodePoints+split.holdoutCodePoints,Array.from(source).length);
- assert.equal(split.trainingSegments.length,12);
- assert.equal(split.holdoutSegments.length,4);
- assert.equal(split.trainingCodePoints,Array.from(split.trainingSegments.join("")).length);
- assert.equal(split.holdoutCodePoints,Array.from(split.holdoutSegments.join("")).length);
- assert.throws(()=>splitRuntime30TrainingHoldoutText("abc",4,16),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
-});
-test("builds deterministic bootstrap prefixes on Unicode grapheme boundaries",()=>{
- const value="A😀B🧠CéD世界E";
- assert.equal(takeRuntime30UnicodePrefix(value,0.5),"A😀B🧠C");
- assert.equal(Array.from(takeRuntime30UnicodePrefix(value,0.5)).length,5);
- assert.equal(takeRuntime30UnicodePrefix(value,1),value);
- assert.equal(RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,0.5);
- assert.equal(RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,1);
- assert.equal(takeRuntime30UnicodePrefix("",0.5),"");
- assert.equal(takeRuntime30UnicodePrefixByCodePoints(value,3),"A😀B");
- const combining="A"+String.fromCodePoint(0x0308)+"BC";
- assert.equal(takeRuntime30UnicodePrefixByCodePoints(combining,2),"A"+String.fromCodePoint(0x0308));
- assert.throws(()=>takeRuntime30UnicodePrefixByCodePoints(combining,1),
-  {code:"RUNTIME30_BOOTSTRAP_PREFIX_GRAPHEME_EXCEEDS_BUDGET"});
- assert.equal(takeRuntime30UnicodePrefixByCodePoints("",4000),"");
- const many="A😀B".repeat(2000);
- assert.ok(Array.from(takeRuntime30UnicodePrefixByCodePoints(many,4000)).length<=4000);
- assert.throws(()=>takeRuntime30UnicodePrefixByCodePoints(value,0),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
- assert.throws(()=>takeRuntime30UnicodePrefixByCodePoints(value,1.5),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
- assert.throws(()=>takeRuntime30UnicodePrefix(value,0),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
- assert.throws(()=>takeRuntime30UnicodePrefix(value,1.01),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
- assert.throws(()=>takeRuntime30UnicodePrefix(123,0.5),{code:"RUNTIME30_BOOTSTRAP_PREFIX_INVALID"});
-});
-test("streams statistical training chunks on Unicode code-point boundaries",()=>{
- const points=["A","😀","B","🧠","C","é","D","世界","E"];
- const textValue=points.join("");
- const chunks=[];
- forEachRuntime30UnicodeChunk(textValue,2,chunk=>chunks.push(chunk));
- assert.deepEqual(chunks,["A😀","B🧠","Cé","D世","界E"]);
- const expectedCodePoints=points.reduce((sum,point)=>sum+Array.from(point).length,0);
- assert.equal(chunks.reduce((sum,chunk)=>sum+Array.from(chunk).length,0),expectedCodePoints);
- assert.throws(()=>forEachRuntime30UnicodeChunk(textValue,0,()=>{}),{code:"UNICODE_CHUNK_ARGUMENT_INVALID"});
-});
-
-test("balances neural samples by language before source while preserving contiguous Unicode windows",()=>{
- const documents=[];
- for(const [languageTag,sourceIds] of [["en",["en-a","en-b"]],["tr",["tr-a","tr-b","tr-c","tr-d"]]]){
-  for(const sourceId of sourceIds){
-   for(let block=0;block<12;block++){
-    documents.push({sourceId,languageTag,text:"0123456789".repeat(10)});
+}
+export function migrateRuntime30PrivateCheckpointBundleSourceVersionIds(bundle){
+ const unchanged=Object.freeze({bundle,migrated:false,remappedCount:0,status:"not-needed"});
+ if(!bundle||bundle.schema!=="runtime30-private-checkpoint-bundle/1"||
+    !Array.isArray(bundle.sourceLedger)||!bundle.neuralCheckpoint||
+    !Array.isArray(bundle.neuralCheckpoint.sourceIds)||
+    !bundle.statisticalProfile||!Array.isArray(bundle.statisticalProfile.languages)){
+  return unchanged;
+ }
+ const oldToStable=new Map(),stableIds=new Set();
+ try{
+  for(const row of bundle.sourceLedger){
+   if(!row||typeof row.sourceVersionId!=="string"||!row.sourceVersionId||
+      typeof row.sourceId!=="string"||!row.sourceId){
+    return Object.freeze({...unchanged,status:"legacy-ledger-incomplete"});
+   }
+   const stableId=createRuntime30TrainingSourceVersionId(row);
+   if(oldToStable.has(row.sourceVersionId)||stableIds.has(stableId)){
+    return Object.freeze({...unchanged,status:"legacy-ledger-duplicate"});
+   }
+   oldToStable.set(row.sourceVersionId,stableId);
+   stableIds.add(stableId);
+  }
+  const remap=(id)=>{
+   const mapped=oldToStable.get(id);
+   if(!mapped)throw new Error("Checkpoint source ID is missing from its provenance ledger.");
+   return mapped;
+  };
+  const neuralSourceIds=bundle.neuralCheckpoint.sourceIds.map(remap).sort();
+  const statisticalLanguages=bundle.statisticalProfile.languages.map(language=>Object.freeze({
+   ...language,
+   sources:Object.freeze((language.sources??[]).map(remap).sort())
+  }));
+  const sourceLedger=bundle.sourceLedger.map(row=>Object.freeze({
+   ...row,
+   sourceVersionId:remap(row.sourceVersionId)
+  })).sort((a,b)=>a.sourceVersionId.localeCompare(b.sourceVersionId));
+  const migratedBundle=Object.freeze({
+   ...bundle,
+   sourceVersionIdPolicy:"runtime30-source-version/2",
+   sourceLedger:Object.freeze(sourceLedger),
+   neuralCheckpoint:Object.freeze({
+    ...bundle.neuralCheckpoint,
+    sourceIds:Object.freeze(neuralSourceIds)
+   }),
+   statisticalProfile:Object.freeze({
+    ...bundle.statisticalProfile,
+    languages:Object.freeze(statisticalLanguages)
+   })
+  });
+  const remappedCount=[...oldToStable.entries()].filter(([oldId,newId])=>oldId!==newId).length;
+  return Object.freeze({
+   bundle:migratedBundle,
+   migrated:remappedCount>0,
+   remappedCount,
+   status:remappedCount>0?"migrated-sample-fingerprint-to-stable-source-identity":"already-stable"
+  });
+ }catch{
+  return Object.freeze({...unchanged,status:"legacy-source-identity-migration-rejected"});
+ }
+}
+/**
+ * Regional neural training must scale with the number of independently
+ * allowlisted locale sources. A fixed 4k budget starves each locale when
+ * several exact-variant corpora are present.
+ */
+export function resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,sourceCount){
+ if(!Number.isSafeInteger(maxCodePoints)||maxCodePoints<MIN_CODE_POINTS||maxCodePoints>MAX_TRAINING_CODE_POINTS||
+    !Number.isSafeInteger(sourceCount)||sourceCount<0){
+  fail("Variant neural budget requires a valid per-source sample limit and non-negative source count.","INVALID_ARGUMENT");
+ }
+ if(sourceCount===0)return 0;
+ return Math.min(24_000,Math.max(8_000,maxCodePoints*sourceCount));
+}
+/**
+ * Produce an auditable, text-free breakdown of exact-locale neural samples.
+ * A source may contribute several interleaved blocks, but counts once per locale.
+ */
+export function summarizeRuntime30VariantNeuralDocuments(documents){
+ if(!Array.isArray(documents))fail("Variant neural summary requires a document array.","INVALID_ARGUMENT");
+ const locales=new Map();
+ for(const document of documents){
+  if(!document||typeof document.languageTag!=="string"||typeof document.sourceId!=="string"||!document.sourceId||
+     typeof document.text!=="string"||document.text.length===0){
+   fail("Variant neural summary received a malformed training document.","INVALID_ARGUMENT");
+  }
+  const resolution=resolveLanguageTag(document.languageTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==document.languageTag||!resolution.isVariant){
+   fail("Variant neural summary accepts only exact catalogued regional tags.","INVALID_ARGUMENT");
+  }
+  const entry=locales.get(document.languageTag)??{sources:new Set(),documentCount:0,codePointsUsed:0};
+  entry.sources.add(document.sourceId);
+  entry.documentCount++;
+  entry.codePointsUsed+=countUnicodeCodePoints(document.text);
+  locales.set(document.languageTag,entry);
+ }
+ return Object.freeze([...locales.entries()]
+  .sort(([left],[right])=>left.localeCompare(right))
+  .map(([languageTag,entry])=>Object.freeze({
+   languageTag,
+   sourceCount:entry.sources.size,
+   documentCount:entry.documentCount,
+   codePointsUsed:entry.codePointsUsed
+  })));
+}
+export function capRuntime30NeuralTrainingDocuments(documents,maxCodePointBudget,options={}){
+ if(!Array.isArray(documents)||documents.length===0||!Number.isSafeInteger(maxCodePointBudget)||maxCodePointBudget<1){
+  fail("Neural sampling requires documents and a positive integer code-point budget.","NEURAL_SAMPLING_INVALID");
+ }
+ // Balance by language and work, but choose only whole grapheme clusters.
+ // The budget remains measured in code points; a slightly smaller window is
+ // preferable to cutting combining, Indic, Thai or emoji grapheme sequences.
+ const byLanguage=new Map();
+ const sourceLanguage=new Map();
+ for(const document of documents){
+  if(!document||typeof document.languageTag!=="string"||!document.languageTag||
+     typeof document.sourceId!=="string"||!document.sourceId||
+     typeof document.text!=="string"||document.text.length===0){
+   fail("Neural sampling received a malformed language/source document.","NEURAL_SAMPLING_INVALID");
+  }
+  const previousLanguage=sourceLanguage.get(document.sourceId);
+  if(previousLanguage!==undefined&&previousLanguage!==document.languageTag){
+   fail("A neural source ID cannot be assigned to multiple language tags.","NEURAL_SAMPLING_SOURCE_LANGUAGE_CONFLICT");
+  }
+  sourceLanguage.set(document.sourceId,document.languageTag);
+  const sources=byLanguage.get(document.languageTag)??new Map();
+  const sourceDocuments=sources.get(document.sourceId)??[];
+  sourceDocuments.push(document);
+  sources.set(document.sourceId,sourceDocuments);
+  byLanguage.set(document.languageTag,sources);
+ }
+ const compare=(left,right)=>left<right?-1:left>right?1:0;
+ const languageTags=[...byLanguage.keys()].sort(compare);
+ const minimumBudget=languageTags.reduce((sum,tag)=>sum+byLanguage.get(tag).size*2,0);
+ if(maxCodePointBudget<minimumBudget){
+  fail("Neural training budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+ }
+ const perLanguageBudget=Math.floor(maxCodePointBudget/languageTags.length);
+ const configuredWeights=options?.languageWeights??{};
+ if(!configuredWeights||typeof configuredWeights!=="object"||Array.isArray(configuredWeights)){
+  fail("Neural language weights must be a plain language-to-number map.","NEURAL_SAMPLING_INVALID_WEIGHTS");
+ }
+ const weights=new Map(languageTags.map(tag=>{
+  const weight=Object.hasOwn(configuredWeights,tag)?configuredWeights[tag]:1;
+  if(typeof weight!=="number"||!Number.isFinite(weight)||weight<=0){
+   fail("Neural language weights must be finite positive numbers.","NEURAL_SAMPLING_INVALID_WEIGHTS");
+  }
+  return [tag,weight];
+ }));
+ const totalWeight=[...weights.values()].reduce((sum,value)=>sum+value,0);
+ const allocations=new Map();
+ const fractional=[];
+ let allocated=0;
+ for(const tag of languageTags){
+  const exact=maxCodePointBudget*weights.get(tag)/totalWeight;
+  const base=Math.floor(exact);
+  allocations.set(tag,base);
+  allocated+=base;
+  fractional.push({tag,remainder:exact-base});
+ }
+ fractional.sort((a,b)=>b.remainder-a.remainder||compare(a.tag,b.tag));
+ for(let index=0;index<maxCodePointBudget-allocated;index++){
+  const item=fractional[index];
+  if(item)allocations.set(item.tag,allocations.get(item.tag)+1);
+ }
+ // Largest-remainder rounding must keep equally weighted language budgets within one code point.
+ const tagsByWeight=new Map();
+ for(const tag of languageTags){
+  const weight=weights.get(tag);
+  const group=tagsByWeight.get(weight)??[];
+  group.push(tag);
+  tagsByWeight.set(weight,group);
+ }
+ for(const tags of tagsByWeight.values()){
+  if(tags.length<2)continue;
+  const values=tags.map(tag=>allocations.get(tag));
+  if(Math.max(...values)-Math.min(...values)>1){
+   fail("Equally weighted languages must receive budgets differing by at most one rounded code point.","NEURAL_SAMPLING_WEIGHT_ROUNDING_INVALID");
+  }
+ }
+ for(const tag of languageTags){
+  if(allocations.get(tag)<byLanguage.get(tag).size*2){
+   fail("Weighted neural budget cannot reserve two code points per source while keeping every language represented.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+  }
+ }
+ const perLanguageBudgetByTag=Object.freeze(Object.fromEntries(languageTags.map(tag=>[tag,allocations.get(tag)])));
+ const selected=[];
+ let codePointsUsed=0,graphemesUsed=0;
+ for(let languageIndex=0;languageIndex<languageTags.length;languageIndex++){
+  const languageTag=languageTags[languageIndex];
+  const sources=byLanguage.get(languageTag);
+  const sourceIds=[...sources.keys()].sort(compare);
+  const languageBudget=allocations.get(languageTag);
+  const perSourceBase=Math.floor(languageBudget/sourceIds.length);
+  const sourceRemainder=languageBudget%sourceIds.length;
+  if(perSourceBase<2)fail("Language-balanced neural budget cannot represent every source version.","NEURAL_TRAINING_CAPACITY_EXHAUSTED");
+  for(let sourceIndex=0;sourceIndex<sourceIds.length;sourceIndex++){
+   const sourceId=sourceIds[sourceIndex];
+   const sourceDocuments=sources.get(sourceId);
+   const sourceBudget=perSourceBase+(sourceIndex<sourceRemainder?1:0);
+   const sourceStart=selected.length;
+   const perDocumentBase=Math.floor(sourceBudget/sourceDocuments.length);
+   const documentRemainder=sourceBudget%sourceDocuments.length;
+   for(let documentIndex=0;documentIndex<sourceDocuments.length;documentIndex++){
+    const document=sourceDocuments[documentIndex];
+    const {segmentation,codePointPrefix}=createRuntime30GraphemeIndex(document.text);
+    const pointCount=segmentation.codePointCount;
+    const documentBudget=perDocumentBase+(documentIndex<documentRemainder?1:0);
+    const targetBudget=Math.min(pointCount,documentBudget);
+    if(targetBudget<2||segmentation.graphemeCount===0)continue;
+    let bestStart=0,bestEnd=0,bestUsed=0,bestCenterDistance=Number.POSITIVE_INFINITY;
+    let movingEnd=0;
+    for(let startCluster=0;startCluster<segmentation.graphemeCount;startCluster++){
+     if(movingEnd<startCluster)movingEnd=startCluster;
+     while(movingEnd<segmentation.graphemeCount&&
+           (codePointPrefix[movingEnd+1]??0)-(codePointPrefix[startCluster]??0)<=targetBudget){
+      movingEnd++;
+     }
+     const used=(codePointPrefix[movingEnd]??0)-(codePointPrefix[startCluster]??0);
+     const centerDistance=Math.abs(
+      ((codePointPrefix[startCluster]??0)+(codePointPrefix[movingEnd]??0))/2-pointCount/2
+     );
+     if(used>bestUsed||(used===bestUsed&&used>0&&centerDistance<bestCenterDistance)){
+      bestStart=startCluster;bestEnd=movingEnd;bestUsed=used;bestCenterDistance=centerDistance;
+     }
+    }
+    if(bestUsed<2)continue;
+    const utf16Start=segmentation.boundariesUtf16[bestStart]??0;
+    const utf16End=segmentation.boundariesUtf16[bestEnd]??utf16Start;
+    const text=document.text.slice(utf16Start,utf16End);
+    const selectedSegmentation=segmentExtendedGraphemes(text,bestEnd-bestStart);
+    if(countUnicodeCodePoints(text)!==bestUsed||!selectedSegmentation||
+       selectedSegmentation.graphemeCount!==bestEnd-bestStart){
+     fail("Neural sampling split an extended grapheme or selected an inconsistent Unicode window.","NEURAL_SAMPLING_GRAPHEME_BOUNDARY");
+    }
+    selected.push({...document,text});
+    codePointsUsed+=bestUsed;
+    graphemesUsed+=selectedSegmentation.graphemeCount;
+   }
+   if(selected.length===sourceStart){
+    fail("Neural sampling omitted a new source version.","NEURAL_SAMPLING_SOURCE_DROPPED");
    }
   }
  }
- const capped=capRuntime30NeuralTrainingDocuments(documents,240);
- assert.equal(capped.sourceCount,6);
- assert.equal(capped.languageCount,2);
- assert.equal(capped.perLanguageBudget,120);
- assert.ok(capped.codePointsUsed<=240);
- assert.equal(capped.documents.length,72);
- const byLanguage=new Map();
- for(const item of capped.documents){
-  const bucket=byLanguage.get(item.languageTag)??[];
-  bucket.push(item);
-  byLanguage.set(item.languageTag,bucket);
-  assert.ok("0123456789".repeat(10).includes(item.text));
- }
- for(const languageTag of ["en","tr"]){
-  const samples=byLanguage.get(languageTag);
-  const total=samples.reduce((sum,item)=>sum+Array.from(item.text).length,0);
-  assert.equal(samples.length,languageTag==="en"?24:48);
-  assert.equal(total,120);
- }
- for(const sourceId of ["en-a","en-b","tr-a","tr-b","tr-c","tr-d"]){
-  const sourceDocs=capped.documents.filter(item=>item.sourceId===sourceId);
-  assert.equal(sourceDocs.length,12);
-  if(sourceId.startsWith("en-"))assert.ok(sourceDocs.every(item=>item.text.length===5));
-  else assert.ok(sourceDocs.every(item=>item.text.length===2||item.text.length===3));
- }
- assert.throws(()=>capRuntime30NeuralTrainingDocuments(documents,1),{code:"NEURAL_TRAINING_CAPACITY_EXHAUSTED"});
- assert.throws(()=>capRuntime30NeuralTrainingDocuments([
-  {sourceId:"shared",languageTag:"en",text:"abcdef"},
-  {sourceId:"shared",languageTag:"tr",text:"abcdef"}
- ],120),{code:"NEURAL_SAMPLING_SOURCE_LANGUAGE_CONFLICT"});
-});
-
-
-test("uses the full 2m neural budget while keeping near-equal exposure across all 30 base languages",()=>{
- const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const documents=[];
- for(const languageTag of languages){
-  documents.push({sourceId:languageTag+"-a",languageTag,text:"a".repeat(100_000)});
-  documents.push({sourceId:languageTag+"-b",languageTag,text:"b".repeat(100_000)});
- }
- const capped=capRuntime30NeuralTrainingDocuments(documents,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
- assert.equal(capped.languageCount,30);
- assert.equal(capped.perLanguageBudget,Math.floor(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET/languages.length));
- assert.equal(capped.codePointsUsed,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
- const totals=new Map(languages.map(language=>[language,0]));
- for(const document of capped.documents){
-  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
- }
- const minimum=Math.floor(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET/languages.length);
- for(const languageTag of languages){
-  assert.ok(totals.get(languageTag)>=minimum,languageTag);
-  assert.ok(totals.get(languageTag)<=minimum+1,languageTag);
- }
- assert.equal([...totals.values()].reduce((sum,value)=>sum+value,0),RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
-});
-
-test("prioritizes the four weakest neural predictors while preserving all 30 language shares at the 2m cap",()=>{
- const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const documents=[];
- for(const languageTag of languages){
-  documents.push({sourceId:languageTag+"-a",languageTag,text:"a".repeat(100_000)});
-  documents.push({sourceId:languageTag+"-b",languageTag,text:"b".repeat(100_000)});
- }
- const weak=["ja","th","zh","tr"];
- const budget=RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET;
- const capped=capRuntime30NeuralTrainingDocuments(documents,budget,{
-  languageWeights:{ja:2,th:2,zh:2,tr:2}
+ if(codePointsUsed>maxCodePointBudget)fail("Language-balanced neural sampling exceeded its cumulative code-point budget.","NEURAL_SAMPLING_BUDGET_EXCEEDED");
+ return Object.freeze({
+  documents:selected,
+  sourceCount:sourceLanguage.size,
+  languageCount:languageTags.length,
+  codePointsUsed,
+  graphemesUsed,
+  perLanguageBudget,
+  perLanguageBudgetByTag
  });
- assert.equal(capped.codePointsUsed,budget);
- assert.equal(capped.languageCount,30);
- const totals=new Map(languages.map(language=>[language,0]));
- for(const document of capped.documents){
-  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
- }
- for(const languageTag of languages){
-  const actual=totals.get(languageTag);
-  assert.ok(actual>=Math.floor(budget/34)-1,languageTag+" lost its baseline exposure");
-  assert.equal(actual,capped.perLanguageBudgetByTag[languageTag],languageTag);
- }
- for(const languageTag of weak){
-  assert.ok(totals.get(languageTag)>totals.get("en"),languageTag+" must receive extra training exposure");
- }
- assert.equal([...totals.values()].reduce((sum,value)=>sum+value,0),budget);
- const equallyWeighted=languages.filter(languageTag=>!weak.includes(languageTag))
-  .map(languageTag=>capped.perLanguageBudgetByTag[languageTag]);
- const weakWeighted=weak.map(languageTag=>capped.perLanguageBudgetByTag[languageTag]);
- assert.ok(Math.max(...equallyWeighted)-Math.min(...equallyWeighted)<=1);
- assert.ok(Math.max(...weakWeighted)-Math.min(...weakWeighted)<=1);
-});
-
-test("keeps all 30 languages at equal neural code-point budgets despite unequal source counts",()=>{
- const languages=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const documents=[];
- for(let languageIndex=0;languageIndex<languages.length;languageIndex++){
-  const languageTag=languages[languageIndex];
-  const sourceCount=2+(languageIndex%14);
-  for(let sourceIndex=0;sourceIndex<sourceCount;sourceIndex++){
-   documents.push({sourceId:languageTag+"-source-"+sourceIndex,languageTag,text:"x".repeat(200)});
+}
+export async function writePrivateFilesTransaction(entries,overwrite=false,dependencies={}){
+ if(!Array.isArray(entries)||entries.length===0||entries.some(item=>!item||typeof item.target!=="string"||!item.target||typeof item.content!=="string"))
+  fail("Private output transaction requires non-empty target/content entries.","OUTPUT_TRANSACTION_INVALID");
+ const targets=entries.map(item=>path.resolve(item.target));
+ if(new Set(targets).size!==targets.length)fail("Private output transaction contains duplicate targets.","OUTPUT_PATH_COLLISION");
+ const fs={
+  access:dependencies.accessImpl??access,
+  lstat:dependencies.lstatImpl??(await import("node:fs/promises")).lstat,
+  mkdir:dependencies.mkdirImpl??mkdir,
+  rename:dependencies.renameImpl??rename,
+  rm:dependencies.rmImpl??rm,
+  writeFile:dependencies.writeFileImpl??writeFile
+ };
+ const staged=[],backups=[],committed=[];
+ const token=process.pid+"-"+Date.now()+"-"+Math.random().toString(16).slice(2);
+ try{
+  for(let index=0;index<entries.length;index++){
+   const target=targets[index],directory=path.dirname(target);
+   await fs.mkdir(directory,{recursive:true,mode:0o700});
+   const directoryStat=await fs.lstat(directory);
+   if(!directoryStat.isDirectory()||directoryStat.isSymbolicLink())fail("Private output directory is not a real directory.","OUTPUT_DIRECTORY_INVALID");
+   let existing=null;
+   try{existing=await fs.lstat(target);}catch(error){if(error?.code!=="ENOENT")throw error;}
+   if(existing){
+    if(existing.isSymbolicLink()||!existing.isFile())fail("Private output target must be a regular non-symlink file.","OUTPUT_TARGET_INVALID");
+    if(!overwrite)fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");
+   }
+   const temporary=target+".tmp-"+token+"-"+index;
+   staged.push({target,temporary,hadOriginal:Boolean(existing),backup:target+".bak-"+token+"-"+index});
+   await fs.writeFile(temporary,entries[index].content,{encoding:"utf8",flag:"wx",mode:0o600});
+  }
+  for(const item of staged){
+   if(item.hadOriginal){await fs.rename(item.target,item.backup);backups.push(item);}
+  }
+  for(const item of staged){await fs.rename(item.temporary,item.target);committed.push(item);}
+  // Backup cleanup is best-effort after the new bundle is committed. A cleanup
+  // failure must never trigger rollback after an earlier backup was deleted.
+  for(const item of backups)await fs.rm(item.backup,{force:true}).catch(()=>{});
+  return Object.freeze(targets);
+ }catch(error){
+  for(const item of committed.reverse())await fs.rm(item.target,{force:true}).catch(()=>{});
+  for(const item of backups.reverse()){
+   try{await fs.rename(item.backup,item.target);}catch(restoreError){error.restoreError=restoreError;}
+  }
+  throw error;
+ }finally{
+  for(const item of staged){
+   await fs.rm(item.temporary,{force:true}).catch(()=>{});
+   // If restoration failed, leave its backup in place for manual recovery.
   }
  }
- const capped=capRuntime30NeuralTrainingDocuments(documents,3000);
- assert.equal(capped.languageCount,30);
- assert.equal(capped.perLanguageBudget,100);
- const totals=new Map(languages.map(language=>[language,0]));
- for(const document of capped.documents){
-  totals.set(document.languageTag,totals.get(document.languageTag)+Array.from(document.text).length);
+}
+export function selectRuntime30AdapterCalibrationHoldoutDocuments(documents,baselineSourceIds,updatedLanguageTags){
+ const invalid=message=>{throw Object.assign(new Error(message),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});};
+ if(!Array.isArray(documents)||!(baselineSourceIds instanceof Set)||!Array.isArray(updatedLanguageTags)||updatedLanguageTags.length===0){
+  invalid("Adapter calibration requires internal holdout documents, baseline provenance and updated language tags.");
  }
- for(const languageTag of languages)assert.equal(totals.get(languageTag),100,languageTag);
- assert.equal(capped.codePointsUsed,3000);
-});
-test("caps neural samples by Unicode code points without splitting surrogate pairs",()=>{
- const source="A😀B🧠CéD世界E";
- const documents=[{sourceId:"unicode-source",languageTag:"en",text:source}];
- const capped=capRuntime30NeuralTrainingDocuments(documents,5);
- assert.equal(capped.codePointsUsed,5);
- assert.equal(Array.from(capped.documents[0].text).length,5);
- assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/u.test(capped.documents[0].text));
- assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(capped.documents[0].text));
-});
-
-test("keeps sampled neural windows on pinned extended-grapheme boundaries for combining, Indic, Thai and emoji text",()=>{
- const examples=[
-  {languageTag:"en",sourceId:"grapheme-combining",special:"A\u0308"},
-  {languageTag:"hi",sourceId:"grapheme-indic",special:"\u0915\u094D\u0937"},
-  {languageTag:"th",sourceId:"grapheme-thai",special:"\u0E01\u0E33"},
-  {languageTag:"zh",sourceId:"grapheme-emoji",special:"👩‍👩‍👧‍👦"}
- ];
- const documents=examples.map(item=>({...item,text:"abcdefghij"+item.special+"klmnopqrst"}));
- const capped=capRuntime30NeuralTrainingDocuments(documents,48);
- assert.equal(capped.codePointsUsed,48);
- assert.ok(capped.graphemesUsed>0);
- assert.equal(capped.documents.length,4);
- for(const item of capped.documents){
-  const original=documents.find(document=>document.sourceId===item.sourceId);
-  assert.ok(original);
-  const originalSegmentation=segmentExtendedGraphemes(original.text,Array.from(original.text).length);
-  const selectedSegmentation=segmentExtendedGraphemes(item.text,Array.from(item.text).length);
-  assert.ok(originalSegmentation);
-  assert.ok(selectedSegmentation);
-  const start=original.text.indexOf(item.text);
-  assert.ok(originalSegmentation.boundariesUtf16.includes(start),item.sourceId+" start must align to a grapheme");
-  assert.ok(originalSegmentation.boundariesUtf16.includes(start+item.text.length),item.sourceId+" end must align to a grapheme");
-  assert.ok(item.text.includes(original.special),item.sourceId+" central grapheme must remain intact");
-  assert.equal(Array.from(item.text).length,12,item.sourceId+" must use its full safe code-point budget");
+ if([...baselineSourceIds].some(sourceId=>typeof sourceId!=="string"||sourceId.trim().length===0)){
+  invalid("Baseline checkpoint provenance contains an invalid source ID.");
  }
-});
-
-test("interleaved text holdouts never cut a combining, Indic, Thai or emoji grapheme",()=>{
- const clusters=["A\u0308","B","ก\u0E33","C","\u0915\u094D\u0937","D","👩‍👩‍👧‍👦","E"];
- const ordered=clusters.concat(clusters);
- const source=ordered.join("");
- const split=splitRuntime30TrainingHoldoutText(source,4,16);
- const expectedTraining=ordered.filter((_,index)=>index%4!==3);
- const expectedHoldout=ordered.filter((_,index)=>index%4===3);
- assert.deepEqual(split.trainingSegments,expectedTraining);
- assert.deepEqual(split.holdoutSegments,expectedHoldout);
- assert.equal(split.graphemeCount,16);
- assert.equal(split.trainingSegments.length,12);
- assert.equal(split.holdoutSegments.length,4);
- assert.equal(split.trainingCodePoints+split.holdoutCodePoints,Array.from(source).length);
- for(const segment of [...split.trainingSegments,...split.holdoutSegments]){
-  const segmented=segmentExtendedGraphemes(segment,Array.from(segment).length);
-  assert.ok(segmented);
-  assert.equal(segmented.graphemeCount,1,"every block must consist of complete graphemes");
+ const updated=new Set(updatedLanguageTags);
+ if(updated.size!==updatedLanguageTags.length||updatedLanguageTags.some(tag=>typeof tag!=="string"||tag.trim().length===0)){
+  invalid("Adapter calibration updated language tags must be unique non-empty strings.");
  }
-});
-
-test("bootstrap prefixes include whole first graphemes instead of cutting combining sequences",()=>{
- assert.equal(takeRuntime30UnicodePrefix("A\u0308BC",0.25),"A\u0308");
-});
-
-test("training options are bounded and require private output outside the repository",()=>{
- const defaults=parseApprovedTrainingOptions([]);
- assert.equal(defaults.maxCodePoints,24000,
-  "automatic training must ingest a useful real-text budget per language instead of the 4,000-code-point smoke-test budget");
- const parsed=parseApprovedTrainingOptions(["--max-code-points=4000"]);
- assert.equal(parsed.maxCodePoints,4000);
- assert.equal(parseApprovedTrainingOptions(["--max-code-points=6000"]).maxCodePoints,6000);
- assert.equal(parseApprovedTrainingOptions(["--max-code-points=120000"]).maxCodePoints,120000);
- assert.throws(()=>parseApprovedTrainingOptions(["--max-code-points=120001"]),{code:"INVALID_ARGUMENT"});
- assert.equal(parsed.overwrite,false);
- assert.throws(()=>parseApprovedTrainingOptions(["--max-code-points=3999"]),{code:"INVALID_ARGUMENT"});
- assert.throws(()=>parseApprovedTrainingOptions(["--output="+path.resolve("dist/profile.json")]),{code:"OUTPUT_PATH_INSIDE_REPOSITORY"});
- assert.throws(()=>parseApprovedTrainingOptions(["--download=true"]),{code:"INVALID_ARGUMENT"});
- const resumePath=path.join(os.tmpdir(),"runtime30-private","neural.json");
- assert.equal(parseApprovedTrainingOptions(["--resume-neural-checkpoint="+resumePath]).resumeNeuralCheckpointPath,resumePath);
- assert.equal(parseApprovedTrainingOptions(["--resume-checkpoint-bundle="+resumePath]).resumeCheckpointBundlePath,resumePath);
- assert.throws(()=>parseApprovedTrainingOptions(["--resume-neural-checkpoint="+path.resolve("1/private.json")]),{code:"OUTPUT_PATH_INSIDE_REPOSITORY"});
-});
-test("default source budget keeps the minimum training volume after reserving one complete work",()=>{
-  const authorizedSourcesPerLanguage=4;
-  const oldPerSourceCap=Math.ceil(20000/authorizedSourcesPerLanguage);
-  const newPerSourceCap=Math.ceil(24000/authorizedSourcesPerLanguage);
-  const oldSplit=splitRuntime30TrainingHoldoutText("x".repeat(oldPerSourceCap));
-  const newSplit=splitRuntime30TrainingHoldoutText("x".repeat(newPerSourceCap));
-  assert.equal(oldSplit.trainingCodePoints,3748);
-  assert.ok(oldSplit.trainingCodePoints<4000,"the previous 20k default failed when two of four works were unavailable and one remaining work was reserved for holdout");
-  assert.equal(newPerSourceCap,6000);
-  assert.equal(newSplit.trainingCodePoints,4500);
-  assert.ok(newSplit.trainingCodePoints>=4000,"the revised budget keeps the training floor without weakening the independent holdout");
- });
- test("full neural rebuild switch is explicit and rejects ambiguous values",()=>{
- assert.equal(resolveRuntime30ForceNeuralRetrain("false"),false);
- assert.equal(resolveRuntime30ForceNeuralRetrain("0"),false);
- assert.equal(resolveRuntime30ForceNeuralRetrain("true"),true);
- assert.equal(resolveRuntime30ForceNeuralRetrain("1"),true);
- assert.throws(()=>resolveRuntime30ForceNeuralRetrain("yes"),{code:"INVALID_FORCE_NEURAL_RETRAIN"});
-});
-test("full neural rebuild doubles latent capacity while incremental resume preserves compatible checkpoint dimensions",()=>{
- assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,32);
- assert.equal(RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,8);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(true,8),32);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(true,16),32);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(false,8),8);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(false,16),16);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(false,32),32);
- assert.equal(resolveRuntime30NeuralEmbeddingSize(false,undefined),32);
- assert.throws(()=>resolveRuntime30NeuralEmbeddingSize("yes",8),{code:"INVALID_FORCE_FULL_RETRAIN"});
- assert.throws(()=>resolveRuntime30NeuralEmbeddingSize(true,1),{code:"INVALID_NEURAL_EMBEDDING_SIZE"});
-});
-test("full-rebuild epoch comparison reports per-language regressions without blocking candidate exploration",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
- const improved=baseline.map(row=>({...row,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood-0.1,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy+0.01}));
- const accepted=compareRuntime30NeuralEpochQuality(baseline,improved);
- assert.equal(accepted.eligible,true);
- assert.equal(accepted.comparedLanguages,30);
- assert.deepEqual(accepted.regressedLanguageTags,[]);
- const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,nextCodePointTop1Accuracy:0.199}:row);
- const rejected=compareRuntime30NeuralEpochQuality(baseline,thaiRegression);
- assert.equal(rejected.eligible,true,"complete per-language rows remain valid for candidate exploration");
- assert.equal(rejected.noPerLanguageRegression,false);
- assert.deepEqual(rejected.regressedLanguageTags,["th"]);
- const koreanNllRegression=improved.map(row=>row.languageTag==="ko"?{...row,meanNegativeLogLikelihood:4.001}:row);
- assert.deepEqual(compareRuntime30NeuralEpochQuality(baseline,koreanNllRegression).regressedLanguageTags,["ko"]);
- assert.throws(()=>compareRuntime30NeuralEpochQuality(baseline.slice(1),improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
- assert.throws(()=>compareRuntime30NeuralEpochQuality([...baseline,{...baseline[0]}],improved),{code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
-});
-test("a regressing epoch can never replace the best neural checkpoint",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
- const best={meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21};
- const globallyBetterButRegressing={meanNegativeLogLikelihood:3.7,nextCodePointTop1Accuracy:0.23};
- const safeCandidate=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21}));
- const safeGuard=compareRuntime30NeuralEpochQuality(baseline,safeCandidate);
- assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,{meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2},best),true);
- const regressingRows=safeCandidate.map(row=>row.languageTag==="ar"
-  ?{...row,nextCodePointTop1Accuracy:0.1}:row);
- const regressingGuard=compareRuntime30NeuralEpochQuality(baseline,regressingRows);
- assert.equal(regressingGuard.noPerLanguageRegression,false);
- assert.equal(shouldSelectRuntime30NeuralEpochCandidate(regressingGuard,best,globallyBetterButRegressing),false,
-  "a macro gain must not promote a candidate with any language-level regression");
- assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,best),false,
-  "an unchanged candidate must not replace the current best checkpoint");
- const top1Tie={meanNegativeLogLikelihood:best.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:best.nextCodePointTop1Accuracy+0.001};
- assert.equal(shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,top1Tie),true,
-  "Top-1 may break an exact NLL tie when the all-language guard passes");
- assert.throws(()=>shouldSelectRuntime30NeuralEpochCandidate(safeGuard,best,top1Tie,-1),
-  {code:"NEURAL_EPOCH_SELECTION_METRICS_INVALID"});
-});
-test("later epochs are compared against the current best, not only the first epoch",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const first=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
- const selectedBest=first.map(row=>({...row,meanNegativeLogLikelihood:3.8,nextCodePointTop1Accuracy:0.22}));
- const laterCandidate=selectedBest.map(row=>row.languageTag==="ar"
-  ?{...row,meanNegativeLogLikelihood:3.9,nextCodePointTop1Accuracy:0.21}
-  :{...row,meanNegativeLogLikelihood:3.7,nextCodePointTop1Accuracy:0.23});
- const comparedToFirst=compareRuntime30NeuralEpochQuality(first,laterCandidate);
- const comparedToCurrentBest=compareRuntime30NeuralEpochQuality(selectedBest,laterCandidate);
- assert.equal(comparedToFirst.noPerLanguageRegression,true,
-  "the candidate is still better than the first epoch in every language");
- assert.equal(comparedToCurrentBest.noPerLanguageRegression,false,
-  "the candidate regresses Arabic relative to the currently selected best checkpoint");
- assert.deepEqual(comparedToCurrentBest.regressedLanguageTags,["ar"]);
-});
-test("alternative neural learning rate rejects any per-language NLL or Top-1 regression",()=>{
- assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,1.5);
- assert.equal(RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,0.01);
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const baseline=tags.map(languageTag=>({languageTag,meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.2}));
- const improved=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.98,nextCodePointTop1Accuracy:0.21}));
- const accepted=compareRuntime30NeuralLearningRateCandidate(baseline,improved);
- assert.equal(accepted.selected,true);
- assert.equal(accepted.status,"selected-for-independent-evaluation");
- assert.equal(accepted.comparedLanguages,30);
- assert.ok(Math.abs(accepted.meanNllImprovement-0.02)<1e-12,"floating-point representation must not affect the 0.01 threshold comparison");
- assert.deepEqual(accepted.regressedLanguageTags,[]);
- const tooSmall=baseline.map(row=>({...row,meanNegativeLogLikelihood:3.995,nextCodePointTop1Accuracy:0.2}));
- assert.equal(compareRuntime30NeuralLearningRateCandidate(baseline,tooSmall).selected,false,
-  "sub-threshold aggregate gains must retain the default learning rate");
- const thaiRegression=improved.map(row=>row.languageTag==="th"?{...row,meanNegativeLogLikelihood:4.001}:row);
- const rejectedNll=compareRuntime30NeuralLearningRateCandidate(baseline,thaiRegression);
- assert.equal(rejectedNll.selected,false,"macro NLL gain must not override a per-language NLL regression");
- assert.equal(rejectedNll.status,"rejected");
- assert.equal(rejectedNll.noPerLanguageRegression,false);
- assert.deepEqual(rejectedNll.regressedLanguageTags,["th"]);
- const arabicTop1Regression=improved.map(row=>row.languageTag==="ar"
-  ?{...row,nextCodePointTop1Accuracy:0.1}:row);
- const rejectedTop1=compareRuntime30NeuralLearningRateCandidate(baseline,arabicTop1Regression);
- assert.equal(rejectedTop1.selected,false,"macro NLL gain must not override a per-language Top-1 regression");
- assert.equal(rejectedTop1.noPerLanguageRegression,false);
- assert.deepEqual(rejectedTop1.regressedLanguageTags,["ar"]);
- assert.throws(()=>compareRuntime30NeuralLearningRateCandidate(baseline,improved,-1),{code:"NEURAL_LR_SELECTION_INVALID"});
-});
-test("uses the engine's full 2m neural budget and evaluates pre/post quality over the full independent holdout",()=>{
- assert.equal(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,2_000_000);
- assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(24_000),24_000);
- assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(12_000),12_000);
- assert.equal(resolveRuntime30NeuralPrePostHoldoutBudget(800),800);
- assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(0),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
- assert.throws(()=>resolveRuntime30NeuralPrePostHoldoutBudget(1.5),{code:"NEURAL_PREPOST_HOLDOUT_BUDGET_INVALID"});
-});
-test("full engine rebuild switch is explicit and rejects ambiguous values",()=>{
- assert.equal(resolveRuntime30ForceFullRetrain("false"),false);
- assert.equal(resolveRuntime30ForceFullRetrain("0"),false);
- assert.equal(resolveRuntime30ForceFullRetrain("true"),true);
- assert.equal(resolveRuntime30ForceFullRetrain("1"),true);
- assert.throws(()=>resolveRuntime30ForceFullRetrain("yes"),{code:"INVALID_FORCE_FULL_RETRAIN"});
-});
-test("multi-source allowlisted training aggregates works across 30 languages and verifies private runtime engines",async()=>{
- const root=await temporaryDirectory();
- const outputPath=path.join(root,"runtime30-profile.json");
- const reportPath=path.join(root,"runtime30-profile.report.json");
- const neuralPath=path.join(root,"runtime30-profile.neural-checkpoint.json");
- const specialistPath=path.join(root,"runtime30-profile.specialist-corpus-checkpoint.json");
- const bundlePath=path.join(root,"runtime30-profile.checkpoint-bundle.json");
- const progress=[];
- const result=await trainApprovedLiteratureRuntime30({
-  outputPath,reportPath,maxCodePoints:12000,overwrite:false
- },{
-  validateImpl:fakeValidation,
-  onProgress:event=>progress.push(event)
- });
- assert.equal(progress.filter(event=>event.event==="source-acquired-and-validated").length,registry.sources.length-2);
- assert.equal(progress.some(event=>event.event==="neural-training-completed"),true);
- const sourcePartition=progress.find(event=>event.event==="training-source-partition-validated");
- assert.equal(sourcePartition?.acquiredSourceCount,registry.sources.length-2);
- assert.equal(sourcePartition?.trainingSourceCount,registry.sources.length-32);
- assert.equal(sourcePartition?.independentHoldoutSourceCount,30);
- assert.equal(sourcePartition?.independentHoldoutLanguages,30);
- assert.equal(sourcePartition?.completeIndependentHoldoutCoverage,true);
- assert.equal(sourcePartition?.statisticalTrainingSourceCount,registry.sources.length-32);
- assert.equal(sourcePartition?.neuralTrainingSourceCount,registry.sources.length-32);
- assert.equal(sourcePartition?.specialistTrainingSourceCount,registry.sources.length-32);
- assert.equal(sourcePartition?.heldoutTrainingLeakCount,0);
- assert.equal(sourcePartition?.engineTrainingSourceSetsIdentical,true);
- assert.equal(result.sourceVersionIdPolicy,"runtime30-source-version/2");
- assert.equal(JSON.parse(await readFile(bundlePath,"utf8")).sourceVersionIdPolicy,"runtime30-source-version/2");
- assert.equal(result.sourceIdentityMigrationSummary?.status,"not-needed-no-private-bundle");
- assert.equal(result.neuralReplayCompatibleBaseline,false);
- assert.equal(result.neuralReplayedSourceCount,0);
- assert.equal(result.neuralTrainingExamplesReplayedThisCycle,0);
- assert.ok(result.neuralTrainingExamplesNewSourceThisCycle>0);
- assert.ok(result.neuralTrainingExamplesProcessedThisCycle>=
-  result.neuralTrainingExamplesNewSourceThisCycle+result.neuralTrainingExamplesReplayedThisCycle);
- assert.ok(result.neuralNewSourceCount>0);
- assert.ok(JSON.parse(await readFile(bundlePath,"utf8")).sourceLedger.every(row=>
-  /^[a-f0-9]{64}$/u.test(row.normalizedTextSha256)&&/^[a-f0-9]{64}$/u.test(row.sampleSha256)));
- const holdoutMetrics=progress.find(event=>event.event==="neural-holdout-language-metrics");
- assert.equal(holdoutMetrics?.languageCount,30);
- assert.equal(holdoutMetrics?.completeLanguageCoverage,true);
- assert.equal(holdoutMetrics?.holdoutScope,"same-source-internal");
- assert.equal(holdoutMetrics?.metrics.length,30);
- assert.ok(holdoutMetrics.metrics.every(item=>item.examples>0&&
-  Number.isFinite(item.meanNegativeLogLikelihood)&&
-  item.nextCodePointTop1Accuracy>=0&&item.nextCodePointTop1Accuracy<=1));
- assert.equal(holdoutMetrics?.vocabularyCoverageByLanguage.length,30);
- assert.ok(holdoutMetrics.vocabularyCoverageByLanguage.every(item=>
-  item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&
-  item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
- assert.equal(progress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),false);
- const neuralInitializationBaseline=progress.find(event=>event.event==="neural-bootstrap-baseline-ready");
- assert.ok(neuralInitializationBaseline,"a clean full rebuild must capture the pre-SGD initialization state");
- assert.equal(neuralInitializationBaseline.baselineKind,"same-cycle-untrained-initialization");
- assert.equal(neuralInitializationBaseline.epoch,0);
- assert.equal(neuralInitializationBaseline.examples,0);
- assert.equal(neuralInitializationBaseline.initializedOnly,true);
- const verifiedBootstrapUpdate=progress.find(event=>event.event==="neural-bootstrap-update-verified");
- assert.ok(verifiedBootstrapUpdate,"the first SGD epoch must prove a real update before epoch selection");
- assert.equal(verifiedBootstrapUpdate.baselineKind,"same-cycle-untrained-initialization");
- assert.equal(verifiedBootstrapUpdate.epochsCompleted,1);
- assert.ok(verifiedBootstrapUpdate.trainingExamples>0);
- assert.ok(verifiedBootstrapUpdate.changedParameterCount>0);
- assert.ok(verifiedBootstrapUpdate.parameterDelta>0);
- assert.equal(result.neuralBaselineEvaluationKind,"same-cycle-untrained-initialization");
- assert.equal(result.neuralParameterDelta?.baselineComparable,true,
-  "the neural parameter ledger must compare the initialized tensors against the trained checkpoint");
- assert.equal(result.neuralParameterDelta?.status,"changed");
- assert.ok(result.neuralParameterDelta.changedParameterCount>0);
- assert.equal(result.neuralParameterDelta.perLanguage.length,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.status,"comparable");
- assert.equal(result.prePostHoldoutEvaluation?.neural?.completeLanguageCoverage,true);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.languagesCompared,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.before?.languagesEvaluated,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.after?.languagesEvaluated,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.baselineKind,"same-cycle-untrained-initialization");
- assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.meanNegativeLogLikelihood?.perLanguage.length,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.comparisons?.nextCodePointTop1Accuracy?.perLanguage.length,30);
- assert.equal(result.prePostHoldoutEvaluation?.neural?.before?.trainingSourceOverlapCount,undefined);
- const learningRateTrial=progress.find(event=>event.event==="neural-learning-rate-trial-completed");
- assert.ok(learningRateTrial,"full rebuild must evaluate a bounded alternative learning-rate candidate");
- assert.equal(learningRateTrial.comparedLanguages,30);
- assert.equal(learningRateTrial.independentHoldoutUsedForSelection,false);
- assert.equal(learningRateTrial.alternativeLearningRate,0.001875);
- assert.ok(["selected-for-independent-evaluation","rejected"].includes(learningRateTrial.status));
- const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
- assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
- assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
- assert.ok(epochSelection.epochsEvaluated>=1);
- assert.equal(learningRateTrial.baselineEpochs,epochSelection.selectedEpoch,
-  "learning-rate baseline must report the selected default-rate epoch count");
- assert.equal(learningRateTrial.candidateEpochs,epochSelection.selectedEpoch,
-  "alternative learning-rate candidate must use exactly the same epoch count as its baseline");
- assert.equal(learningRateTrial.epochs,epochSelection.selectedEpoch,
-  "learning-rate comparisons must not confound rate with extra training epochs");
- const trainingCompletionForEpochSelection=progress.find(event=>event.event==="neural-training-completed");
- assert.equal(epochSelection.selectedEpoch,trainingCompletionForEpochSelection?.epochs);
- assert.equal(epochSelection.validationHoldoutScope,"same-source-internal");
- assert.equal(epochSelection.independentHoldoutUsedForSelection,false);
- assert.equal(epochSelection.evaluations.length,epochSelection.epochsEvaluated);
- assert.equal(result.neuralEpochSelectionSummary?.selectedEpoch,epochSelection.selectedEpoch);
- assert.equal(result.neuralEpochSelectionSummary?.independentHoldoutUsedForSelection,false);
- assert.equal(result.neuralEpochSelectionSummary?.learningRateTrial?.status,learningRateTrial.status);
- assert.equal(result.neuralEpochSelectionSummary?.selectedLearningRate,learningRateTrial.selectedLearningRate);
- assert.equal(result.neuralSelectedLearningRate,learningRateTrial.selectedLearningRate);
- assert.equal(progress.some(event=>event.event==="neural-language-adapter-calibration-completed"),false,
-  "a redundant adapter-only replay pass must not follow full-parameter epoch selection");
- assert.equal(result.neuralAdapterCalibrationSummary?.status,"superseded-by-epoch-selection");
- const specialistDiagnostics=progress.find(event=>event.event==="specialist-independent-source-diagnostics-completed");
- assert.ok(specialistDiagnostics,"specialist diagnostics must run on every acquired whole-work holdout");
- assert.equal(specialistDiagnostics.languagesEvaluated,30,JSON.stringify(
-  specialistDiagnostics.perLanguage.map(item=>({languageTag:item.languageTag,executionStatus:item.executionStatus,failureCode:item.failureCode}))
- ));
- assert.equal(specialistDiagnostics.completeLanguageCoverage,true);
- assert.equal(specialistDiagnostics.sourceCount,30);
- assert.equal(specialistDiagnostics.trainingSourceOverlapCount,0);
- assert.equal(specialistDiagnostics.layerCount,9);
- assert.equal(specialistDiagnostics.goldValidation,false);
- assert.equal(specialistDiagnostics.humanReviewed,false);
- assert.equal(specialistDiagnostics.correctnessAccuracy,null);
- assert.equal(specialistDiagnostics.selectionEligible,false);
- assert.equal(specialistDiagnostics.rawTextStored,false);
- assert.equal(specialistDiagnostics.rawTextPrinted,false);
- assert.equal(specialistDiagnostics.perLanguage.length,30);
- assert.equal(specialistDiagnostics.perLayer.length,9);
- assert.ok(specialistDiagnostics.perLanguage.every(item=>
-  item.executionStatus==="complete"&&item.probedCodePoints<=RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET&&
-  item.outcome==="inconclusive"&&item.goldValidation===false&&item.selectionEligible===false&&
-  item.sourceDisjoint===true&&/^[a-f0-9]{64}$/u.test(item.inputSha256)&&
-  SPECIALIST_DIAGNOSTIC_LAYER_NAMES.every(layer=>Object.hasOwn(item.layers,layer))));
- assert.equal(progress.some(event=>event.event==="neural-language-adapter-holdout-selection"),false,
-  "independent whole-work holdout must never select language adapters");
- assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.languagesEvaluated,30);
- assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.trainingSourceOverlapCount,0);
- assert.equal(result.specialistIndependentSourceDiagnosticsSummary?.goldValidation,false);
- assert.equal(result.specialistIndependentSourceDiagnostics?.length,30);
- const specialistDistributionalEvaluation=progress.find(event=>event.event==="specialist-independent-distributional-holdout-completed");
- assert.ok(specialistDistributionalEvaluation,"specialist must emit a comparable independent-source distributional evaluation");
- assert.equal(specialistDistributionalEvaluation.evaluationKind,"independent-source-distributional-generalization");
- assert.equal(specialistDistributionalEvaluation.languagesCompared,30);
- assert.equal(specialistDistributionalEvaluation.independentSourceCount,30);
- assert.equal(specialistDistributionalEvaluation.trainingSourceOverlapCount,0);
- assert.equal(specialistDistributionalEvaluation.layerCount,9);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.status,"comparable");
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.evaluationKind,"independent-source-distributional-generalization");
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.languagesCompared,30);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.independentSourceCount,30);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.trainingSourceOverlapCount,0);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.layerCount,9);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.goldValidation,false);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.correctInterpretationAccuracy,null);
- assert.equal(result.prePostHoldoutEvaluation?.specialist?.runtimeDiagnostic?.goldValidation,false);
- assert.equal(JSON.stringify(result).includes("Proyecto propio de prueba"),false,
-  "specialist diagnostics must never serialize holdout source text");
- const variantEvent=progress.find(event=>event.event==="variant-neural-training-completed"||event.event==="variant-neural-training-skipped");
- assert.ok(variantEvent);
- if(variantEvent.event==="variant-neural-training-skipped"){
-  assert.equal(variantEvent.languageCount,0);
-  assert.equal(variantEvent.trainingExamples,0);
- }else{
-  assert.ok(variantEvent.languageCount>0);
-  assert.ok(variantEvent.trainingExamples>0);
+ if(documents.some(document=>!document||typeof document.sourceId!=="string"||document.sourceId.trim().length===0||
+    typeof document.languageTag!=="string"||document.languageTag.trim().length===0||typeof document.text!=="string"||document.text.length===0)){
+  invalid("Adapter calibration holdout contains malformed internal documents.");
  }
- assert.equal(progress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"initial-full-corpus-rebuild");
- assert.equal(progress.at(-1)?.event,"private-training-output-transaction-completed");
- assert.ok(progress.some(event=>event.event==="training-report-serialization-completed"));
- const specialistStartIndex=progress.findIndex(event=>event.event==="specialist-corpus-training-started");
- const neuralStartIndex=progress.findIndex(event=>event.event==="neural-training-started");
- assert.equal(progress[specialistStartIndex]?.languageCount,30);
- assert.ok(specialistStartIndex>=0&&neuralStartIndex>specialistStartIndex,
-  "specialist pretraining must launch before neural training so both worker pipelines overlap");
- assert.equal(progress[specialistStartIndex]?.parallelWith,"neural-training");
- assert.equal(progress.find(event=>event.event==="specialist-corpus-training-completed")?.layersTrained.length,9);
- const neuralStarted=progress.find(event=>event.event==="neural-training-started");
- assert.equal(neuralStarted?.languageCount,30);
- assert.equal(neuralStarted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(neuralStarted?.contextWindowSize,8);
- assert.equal(neuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
- assert.ok(neuralStarted?.effectiveLearningRate>0);
- assert.ok(progress.find(event=>event.event==="neural-training-started")?.trainingDocuments>0);
- assert.ok(progress.find(event=>event.event==="neural-training-sample-selected")?.sourceCount>0);
- const selectedNeural = progress.find(event=>event.event==="neural-training-sample-selected");
- assert.equal(selectedNeural?.maxVocabulary,8192);
- const neuralCompleted = progress.find(event=>event.event==="neural-training-completed");
- assert.equal(neuralCompleted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(result.neuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(neuralCompleted?.vocabularyLimit,8192);
- assert.ok(Number.isInteger(neuralCompleted?.vocabularySize)&&neuralCompleted.vocabularySize<=8192);
- assert.equal(progress.some(event=>event.event==="neural-training-reused"),false);
- assert.ok(progress.filter(event=>event.event==="source-acquired-and-validated").every(event=>!Object.hasOwn(event,"text")&&!Object.hasOwn(event,"sample")));
- assert.equal(result.status,"trained-and-runtime-verified");
- assert.equal(result.trainingKind,"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features");
- assert.equal(result.specialistCorpusPretrainingTrained,true);
- assert.equal(result.specialistLanguagesTrained,30);
- assert.equal(result.specialistTokenizationByLanguage.length,30);
- assert.equal(new Set(result.specialistTokenizationByLanguage.map(item=>item.languageTag)).size,30);
- assert.ok(result.specialistTokenizationByLanguage.every(item=>item.tokenCount>0&&item.sentenceCount>0));
- assert.ok(result.specialistTokenizationByLanguage.some(item=>item.languageTag==="vi"&&
-   item.tokenizationStrategy==="project-deterministic-grapheme-letter-number-runs"));
- assert.equal(result.specialistLayersTrained.length,9);
- assert.ok(result.specialistCheckpointBytes>0);
- assert.match(result.specialistCheckpointSha256,/^[a-f0-9]{64}$/u);
- assert.equal(result.languagesTrained,30);
- assert.equal(result.authorizedSourceCount,registry.sources.length);
- assert.equal(result.worksTrained,registry.sources.length-32);
- assert.equal(Object.values(result.sourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksAcquiredAndValidated);
- assert.equal(Object.values(result.trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0),result.worksTrained);
- assert.equal(result.runtimeProfileLanguagesVerified,30);
- assert.equal(result.runtimeEngineBundleLanguagesVerified,30);
- assert.equal(result.allThreeEnginesExecutedPerLanguage,true);
- assert.equal(result.statisticalHoldoutLanguagesEvaluated,30);
- assert.equal(result.statisticalHoldoutPerLanguage.length,30);
- assert.ok(result.statisticalHoldoutPerLanguage.every(item=>item.rankOfExpectedLanguage>=1&&item.rankOfExpectedLanguage<=30));
- assert.equal(result.neuralHoldoutLanguagesEvaluated,30);
- assert.equal(result.neuralHoldoutPerLanguage.length,30);
- assert.ok(result.neuralHoldoutPerLanguage.every(item=>item.examples>0&&Number.isFinite(item.meanNegativeLogLikelihood)&&item.nextCodePointTop1Accuracy>=0&&item.nextCodePointTop1Accuracy<=1));
- assert.equal(result.specialistLayerCoverageByLanguage.length,30);
- assert.ok(result.specialistLayerCoverageByLanguage.every(item=>item.failureCount===0&&item.executedEngines.includes("linguistic-specialist")));
- assert.equal(result.trainingSequencesPerLanguage,12);
- assert.equal(result.trainingSequenceBoundaryPolicy,"each-contiguous-block-is-a-separate-training-record-and-neural-sequence");
- assert.ok(result.statisticalHoldoutTop1Accuracy>=0&&result.statisticalHoldoutTop1Accuracy<=1);
- assert.ok(result.statisticalHoldoutTop3Recall>=0&&result.statisticalHoldoutTop3Recall<=1);
- assert.ok(result.neuralHoldoutExamples>0);
- assert.ok(Number.isFinite(result.neuralHoldoutMeanNegativeLogLikelihood));
- assert.equal(result.neuralHoldoutVocabularyCoverage.languagesEvaluated,30);
- assert.equal(result.neuralHoldoutVocabularyCoverage.perLanguage.length,30);
- assert.ok(result.neuralHoldoutVocabularyCoverage.perLanguage.every(item=>item.codePoints>0&&item.codePointCoverage>=0&&item.codePointCoverage<=1&&item.distinctCodePointCoverage>=0&&item.distinctCodePointCoverage<=1));
- assert.equal(result.neuralModelSchema,"runtime30-position-gated-char-context-v5");
- assert.equal(result.neuralContextWindowSize,8);
- assert.ok(result.recordsUsedForTraining>=90);
- assert.equal(result.rawTextPersisted,false);
- assert.equal(result.rawTextUploaded,false);
- assert.equal(result.neuralModelTrained,true);
- assert.equal(result.neuralLanguagesTrained,30);
- assert.ok(result.neuralTrainingExamples>0);
- assert.ok(result.neuralTrainingCodePointsUsed>0);
- assert.ok(result.neuralTrainingExamples<=RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
- assert.equal(result.neuralTrainingCodePointBudget,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET);
- assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared>0);
- assert.ok(result.prePostHoldoutEvaluation?.neural?.codePointsCompared<=24_000);
- assert.equal(result.neuralHoldoutCodePointBudget,24_000);
- assert.ok(result.neuralHoldoutEvaluationCodePoints>0&&result.neuralHoldoutEvaluationCodePoints<=24_000);
- assert.ok(result.neuralIndependentHoldoutEvaluationCodePoints>0&&result.neuralIndependentHoldoutEvaluationCodePoints<=24_000);
- const neural=JSON.parse(await readFile(neuralPath,"utf8"));
- assert.equal(neural.schema,"runtime30-position-gated-char-context-v5");
- assert.equal(result.neuralVocabularyLimit,8192);
- assert.equal(result.neuralVocabularySize,neural.vocabulary.length);
- assert.ok(neural.vocabulary.length<=result.neuralVocabularyLimit);
- assert.equal(neural.contextWindowSize,8);
- assert.equal(neural.languageEmbeddings.length,neural.languageTags.length*neural.embeddingSize);
- assert.equal(neural.positionEmbeddings.length,neural.contextWindowSize*neural.embeddingSize);
- assert.equal(neural.languageTags.length,30);
- assert.equal(neural.sourceIds.length,registry.sources.length-32);
- assert.ok(neural.training.examples>0);
- const specialist=JSON.parse(await readFile(specialistPath,"utf8"));
- assert.equal(specialist.languagesTrained,30);
- assert.equal(specialist.documentsTrained,result.specialistDocumentsTrained);
- assert.ok(Number.isSafeInteger(result.specialistDuplicateSegmentsSkipped)&&result.specialistDuplicateSegmentsSkipped>=0);
- assert.equal(specialist.layersTrained.length,9);
- assert.equal(specialist.privacy.rawTextStored,false);
- assert.equal(specialist.privacy.literalFeaturesStored,false);
- assert.ok(specialist.languages.every(language=>Object.values(language.layers).length===9&&Object.values(language.layers).every(layer=>layer.observations>0&&layer.retainedFeatureCount>0)));
- const profile=JSON.parse(await readFile(outputPath,"utf8"));
- const report=JSON.parse(await readFile(reportPath,"utf8"));
- assert.equal(report.prePostHoldoutEvaluation.statistical.after.languagesEvaluated,30);
- assert.equal(report.prePostHoldoutEvaluation.statistical.after.perLanguage.length,30);
- assert.ok(report.prePostHoldoutEvaluation.statistical.after.perLanguage.every(row=>
-  Number.isFinite(row.expectedLanguageScore)&&Number.isFinite(row.expectedLanguageScoreGap)
- ),"independent statistical holdout must expose each expected-language profile score and target-vs-best-alternative gap");
- assert.equal(profile.languageCount,30);
- assert.equal(profile.languages.length,30);
- assert.ok(profile.languages.every(item=>item.recordCount>=3));
- const distinctWorkLicenseSources=registry.sources.filter(source=>
-  typeof source.workLicense==="string"&&source.collectionLicense&&source.collectionLicense!==source.workLicense
- );
- assert.ok(distinctWorkLicenseSources.length>0,"fixture must include collection/work license distinctions");
- const trainingSourceIds=new Set(report.sources.filter(row=>row.independentHoldout!==true).map(row=>row.sourceId));
- const independentHoldoutSourceIds=new Set(report.sources.filter(row=>row.independentHoldout===true).map(row=>row.sourceId));
- assert.equal(independentHoldoutSourceIds.size,30);
- assert.equal(trainingSourceIds.size,registry.sources.length-32);
- for(const source of distinctWorkLicenseSources.filter(item=>trainingSourceIds.has(item.sourceId))){
-  const languageProfile=profile.languages.find(item=>item.languageBase===source.languageBase);
-  assert.ok(languageProfile?.licenses?.[source.workLicense]>0,
-   source.sourceId+": statistical provenance must retain the exact per-work license, not substitute the collection license");
+ const selected=documents.filter(document=>updated.has(document.languageTag)&&!baselineSourceIds.has(document.sourceId));
+ const covered=new Set(selected.map(document=>document.languageTag));
+ const missing=updatedLanguageTags.filter(tag=>!covered.has(tag));
+ if(missing.length>0){
+  invalid("Adapter calibration requires same-source internal holdout blocks from sources absent in the previous checkpoint for every updated language; missing: "+missing.join(", "));
  }
- const bundleForLicenseAudit=JSON.parse(await readFile(bundlePath,"utf8"));
- const bundledSourceIds=new Set(bundleForLicenseAudit.sourceLedger.map(item=>item.sourceId));
- assert.deepEqual(bundledSourceIds,trainingSourceIds);
- for(const sourceId of independentHoldoutSourceIds)assert.equal(bundledSourceIds.has(sourceId),false);
- for(const source of distinctWorkLicenseSources.filter(item=>trainingSourceIds.has(item.sourceId))){
-  const ledgerRow=bundleForLicenseAudit.sourceLedger.find(item=>item.sourceId===source.sourceId);
-  assert.equal(ledgerRow?.license,source.workLicense,source.sourceId);
+ if(selected.some(document=>baselineSourceIds.has(document.sourceId))){
+  invalid("Adapter calibration baseline holdout must be disjoint from previous checkpoint training provenance.");
  }
- assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>typeof item.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(item.acquiredAtUtc))));
- assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>typeof item.sourceVersion==="string"&&item.sourceVersion.length>0));
- assert.ok(bundleForLicenseAudit.sourceLedger.every(item=>/^[0-9a-f]{64}$/u.test(item.rawSourceSha256)));
- assert.equal(profile.privacy.rawSentencesStored,false);
- assert.equal(profile.privacy.ngramStringsStored,false);
- assert.equal(profile.privacy.outputMustRemainPrivate,true);
- assert.equal(report.schemaVersion,"runtime30-authorized-literature-training-report/1.27.0");
-  const pragmaticsCoverage=report.ownPragmaticsPackageCoverage;
-  assert.ok(pragmaticsCoverage);
-  assert.equal(pragmaticsCoverage.cataloguedLanguageCount,30);
-  assert.equal(pragmaticsCoverage.loadedLanguageCount,30);
-  assert.equal(pragmaticsCoverage.loadedEntryCount,60);
-  assert.equal(pragmaticsCoverage.aiInternalLanguageCount,30);
-  assert.equal(pragmaticsCoverage.humanDoubleLanguageCount,0);
-  assert.equal(pragmaticsCoverage.resourceIntegrityCount,30);
-  assert.equal(pragmaticsCoverage.perLanguage.length,30);
-  assert.ok(pragmaticsCoverage.perLanguage.every(item=>
-   item.status==="loaded"&&item.reviewMode==="ai-internal"&&item.entryCount===2&&
-   /^[0-9a-f]{64}$/u.test(item.sha256)&&Number.isSafeInteger(item.byteLength)&&item.byteLength>0
-  ));
-  assert.deepEqual(result.ownPragmaticsPackageCoverage,pragmaticsCoverage);
-  assert.ok(report.limitations.some(item=>item.includes("exactly two AI-internally reviewed speech-act patterns per base language")));
- assert.equal(report.sourceVersionIdPolicy,"runtime30-source-version/2");
- assert.equal(report.neuralReplayCompatibleBaseline,false);
- assert.equal(report.neuralReplayedSourceCount,0);
- assert.equal(report.neuralTrainingExamplesReplayedThisCycle,0);
- assert.equal(report.neuralTrainingSamplingPolicy.startsWith("balanced-by-language-then-source"),true);
- assert.equal(report.neuralTrainingLanguageCount,30);
- assert.equal(report.neuralTrainingByLanguage.length,30);
- assert.equal(report.neuralTrainingByLanguage.filter(item=>item.codePoints>0).length,30);
- assert.equal(Object.keys(report.trainingCodePointsByLanguage).length,30);
- assert.ok(Object.values(report.trainingCodePointsByLanguage).every(value=>Number.isSafeInteger(value)&&value>0));
- assert.equal(Object.values(report.trainingCodePointsByLanguage).reduce((sum,value)=>sum+value,0),
-  report.holdoutSplit.trainingCodePoints);
- assert.deepEqual(report.neuralTrainingByLanguage.map(item=>item.languageTag),
-  [...report.neuralTrainingByLanguage.map(item=>item.languageTag)].sort());
- assert.ok(report.neuralTrainingByLanguage.every(item=>
-  item.sourceCount>0&&item.documentCount>0&&item.codePoints>0&&item.letterCodePoints>0&&
-  item.expectedScripts.length>0&&item.expectedScriptCodePoints>=0&&
-  item.expectedScriptRatio>=0&&item.expectedScriptRatio<=1&&
-  Object.keys(item.observedScripts).length>0
- ));
- assert.equal(report.neuralTrainingByLanguage.reduce((sum,item)=>sum+item.codePoints,0),
-  report.neuralTrainingCodePointsUsed);
- assert.equal(Object.keys(report.neuralTrainingBudgetByLanguage).length,30);
- assert.equal(Object.values(report.neuralTrainingBudgetByLanguage).reduce((sum,value)=>sum+value,0),report.neuralTrainingCodePointBudget);
- assert.ok(report.neuralTrainingBudgetByLanguage.ja>report.neuralTrainingBudgetByLanguage.en);
- assert.ok(report.neuralTrainingBudgetByLanguage.th>report.neuralTrainingBudgetByLanguage.en);
- assert.ok(report.neuralTrainingBudgetByLanguage.zh>report.neuralTrainingBudgetByLanguage.en);
- assert.ok(report.neuralTrainingBudgetByLanguage.tr>report.neuralTrainingBudgetByLanguage.en);
- // Integer remainder distribution may differ by one between equally weighted languages.
- assert.ok(Math.abs(report.neuralTrainingBudgetByLanguage.ko-report.neuralTrainingBudgetByLanguage.en)<=1);
- assert.ok(report.sourceLocaleDeclaredLabels.Danish>0);
- assert.ok(report.sourceLocaleDeclaredLabels.Dutch>0);
- assert.equal(report.sourceLocaleCoverage.Danish,undefined);
- assert.equal(report.sourceLocaleCoverage.Dutch,undefined);
- assert.ok(report.sourceLocaleCoverage.da>0);
- assert.ok(report.sourceLocaleCoverage.nl>0);
- assert.deepEqual(result.sourceLocaleDeclaredLabels,report.sourceLocaleDeclaredLabels);
- assert.ok(report.sourceLocaleUnmappedLabels.Danish>0);
- assert.ok(report.sourceLocaleUnmappedLabels.Dutch>0);
- assert.deepEqual(result.sourceLocaleUnmappedLabels,report.sourceLocaleUnmappedLabels);
- assert.ok(report.sourceLocaleCoverage["en-AU"]>0);
- assert.ok(report.sourceLocaleCoverage["en-US"]>0);
- assert.ok(report.sourceLocaleTags.includes("zh-Hant"));
- assert.ok(report.variantSourceLocaleTags.includes("en-AU"));
- assert.match(report.variantTrainingStatus,/regional neural training covers 18 exact catalogued locales.*18 neural locale tags.*exact-locale held-out probes/u);
- assert.equal(report.variantNeuralTrainingSummary.languagesTrained,18);
- assert.equal(report.variantNeuralTrainingSummary.languageTags.length,18);
- assert.equal(report.variantNeuralTrainingSummary.holdoutLanguageTags.length,18);
- assert.deepEqual(report.variantNeuralTrainingSummary.holdoutLanguageTags,report.variantNeuralTrainingSummary.languageTags);
- assert.ok(report.variantNeuralTrainingSummary.trainingExamples>0);
- assert.ok(report.variantNeuralTrainingSummary.holdoutExamples>0);
- assert.ok(Number.isFinite(report.variantNeuralTrainingSummary.holdoutNll));
- assert.ok(Number.isFinite(report.variantNeuralTrainingSummary.holdoutVocabularyCoverage));
- assert.equal(report.variantNeuralTrainingSummary.holdoutByLocale.length,18);
- assert.deepEqual(report.variantNeuralTrainingSummary.holdoutByLocale.map(item=>item.languageTag),report.variantNeuralTrainingSummary.languageTags);
- assert.ok(report.variantNeuralTrainingSummary.holdoutByLocale.every(item=>item.examples>0&&Number.isFinite(item.meanNegativeLogLikelihood)&&Number.isFinite(item.nextCodePointTop1Accuracy)&&Number.isFinite(item.codePointCoverage)&&Number.isFinite(item.distinctCodePointCoverage)));
+ return Object.freeze(selected.slice());
+}
 
- assert.equal(report.variantTrainingMatrixSummary.neuralVariantsPretrained,18);
- assert.equal(report.variantTrainingMatrixSummary.neuralVariantHoldoutEvaluations,18);
- assert.equal(report.variantNeuralTrainingSummary.runtimeIntegrated,true);
- assert.equal(report.variantSpecialistTrainingSummary.runtimeIntegrated,true);
- assert.equal(report.variantSpecialistTrainingSummary.runtimeIntegratedLanguages,18);
- assert.equal(report.variantSpecialistTrainingSummary.holdoutProbedLanguages,18);
- assert.equal(report.runtimeVariantSpecialistRoutingIntegrated,true);
- assert.equal(report.exactLocaleAcquisitionLanguages,18);
- assert.equal(report.exactLocaleAcquisitionSummaryRows.length,18);
- assert.ok(report.exactLocaleAcquisitionSummaryRows.every(item=>item.sourceCount>0&&item.sampledCodePoints===item.trainingCodePoints+item.holdoutCodePoints&&item.trainingCodePoints>0&&item.holdoutCodePoints>0));
- assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleAcquired).every(item=>item.exactLocaleSourceCount>0&&item.exactLocaleTrainingCodePoints>0&&item.exactLocaleHoldoutCodePoints>0));
- assert.equal(report.runtimeVariantSpecialistLanguagesVerified,18);
- assert.equal(report.runtimeVariantSpecialistChecks.length,18);
- assert.ok(report.runtimeVariantSpecialistChecks.every(item=>item.profileResolution==="exact-locale"&&item.profileLanguageTags.length===1&&item.profileLanguageTags[0]===item.languageTag&&item.layersVerified.length===9&&item.holdoutProbeCodePoints>0));
- assert.equal(report.variantNeuralTrainingSummary.runtimeIntegratedLanguages,18);
- assert.equal(report.runtimeVariantNeuralRoutingIntegrated,true);
- assert.equal(report.runtimeVariantNeuralLanguagesVerified,18);
- assert.equal(report.runtimeVariantNeuralChecks.length,18);
- assert.ok(report.runtimeVariantNeuralChecks.every(item=>item.languageResolution==="exact-training-locale"&&item.selectedModelLanguageTag===item.languageTag));
- assert.equal(report.variantNeuralTrainingSummary.independentlyEvaluated,false);
- assert.ok(report.variantNeuralCheckpointBytes>0);
- assert.match(report.variantNeuralCheckpointSha256,/^[a-f0-9]{64}$/u);
- assert.equal(report.variantTrainingMatrix.length,97);
- assert.equal(new Set(report.variantTrainingMatrix.map(item=>item.languageTag)).size,97);
- assert.equal(report.variantTrainingMatrixSummary.cataloguedTags,97);
- assert.equal(report.variantTrainingMatrixSummary.baseLanguageModelsTrained,30);
- assert.equal(report.variantTrainingMatrixSummary.variantsTrainedSeparately,0);
- assert.equal(report.variantTrainingMatrixSummary.specialistDistributionalVariantsPretrained,18);
- assert.equal(report.variantTrainingMatrixSummary.independentVariantEvaluations,0);
- assert.ok(report.variantTrainingMatrix.every(item=>item.independentlyEvaluated===false));
- assert.ok(report.variantTrainingMatrix.filter(item=>item.isBaseLanguage).every(item=>item.trainingStatus==="trained-in-base-language-model"));
- assert.ok(report.variantTrainingMatrix.filter(item=>!item.isBaseLanguage).every(item=>["variant-neural-pretrained-holdout-evaluated-and-runtime-integrated","specialist-distributional-pretrained-holdout-probed-and-runtime-integrated","specialist-distributional-pretrained-not-integrated-or-evaluated","locale-data-available-not-trained-separately","no-locale-specific-source"].includes(item.trainingStatus)));
- assert.equal(report.variantTrainingMatrixSummary.specialistDistributionalVariantHoldoutProbes,18);
- assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.isBaseLanguage).every(item=>item.specialistDistributionalHoldoutProbed));
- assert.ok(report.variantTrainingMatrix.filter(item=>item.specialistDistributionalPretrained&&!item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="specialist-distributional-pretrained-holdout-probed-and-runtime-integrated"));
- assert.ok(report.variantTrainingMatrix.filter(item=>item.neuralVariantPretrained&&!item.isBaseLanguage).every(item=>item.trainingStatus==="variant-neural-pretrained-holdout-evaluated-and-runtime-integrated"&&item.neuralVariantHoldoutEvaluated));
- assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="en-AU"&&item.exactLocaleSourceCount>0));
- assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hant"&&item.exactLocaleSourceCount>0));
- assert.ok(report.variantTrainingMatrix.some(item=>item.languageTag==="zh-Hans-CN"&&item.exactLocaleSourceCount===0));
- assert.equal(result.variantTrainingStatus,report.variantTrainingStatus);
- assert.deepEqual(result.variantSpecialistTrainingSummary,report.variantSpecialistTrainingSummary);
- assert.equal(result.runtimeVariantSpecialistRoutingIntegrated,true);
- assert.equal(result.runtimeVariantSpecialistLanguagesVerified,18);
- assert.deepEqual(result.variantNeuralTrainingSummary,report.variantNeuralTrainingSummary);
- assert.equal(result.variantNeuralCheckpointPath,report.variantNeuralCheckpointPath);
- assert.equal(result.variantSpecialistCheckpointPath,report.variantSpecialistCheckpointPath);
- assert.deepEqual(result.variantTrainingMatrix,report.variantTrainingMatrix);
- assert.deepEqual(result.variantTrainingMatrixSummary,report.variantTrainingMatrixSummary);
- assert.deepEqual(result.sourceLocaleCoverage,report.sourceLocaleCoverage);
- assert.equal(report.specialistCorpusPretrainingTrained,true);
- assert.equal(report.specialistCorpusPretraining.languagesTrained,30);
- assert.equal(report.specialistCorpusPretraining.layersTrained.length,9);
- assert.equal(report.specialistCorpusPretraining.perLanguage.length,30);
- assert.equal(report.variantSpecialistTrainingSummary.languagesTrained,18);
- assert.ok(report.variantSpecialistTrainingSummary.documentsTrained>0);
- assert.equal(report.variantSpecialistTrainingSummary.exactVariantTags.length,18);
- assert.equal(report.variantSpecialistTrainingSummary.layersTrained.length,9);
- assert.equal(report.variantSpecialistTrainingSummary.localeCoverage.length,18);
- assert.deepEqual(report.variantSpecialistTrainingSummary.localeCoverage.map(item=>item.languageTag),report.variantSpecialistTrainingSummary.exactVariantTags);
- assert.ok(report.variantSpecialistTrainingSummary.localeCoverage.every(item=>
-  item.sourceCount>0&&item.documentCount>0&&item.codePointCount>0&&item.tokenCount>0&&item.sentenceCount>0&&
-  Object.keys(item.layers).length===9&&Object.values(item.layers).every(layer=>
-   Number.isSafeInteger(layer.observations)&&layer.observations>=0&&
-   Number.isSafeInteger(layer.distinctFeatureCount)&&layer.distinctFeatureCount>=0&&
-   Number.isSafeInteger(layer.retainedFeatureCount)&&layer.retainedFeatureCount>=0&&
-   typeof layer.featureCapacityReached==="boolean"&&Number.isSafeInteger(layer.truncatedFeatureObservations)
-  )
- ));
-
- assert.ok(report.variantSpecialistCheckpointBytes>0);
- assert.match(report.variantSpecialistCheckpointSha256,/^[a-f0-9]{64}$/u);
- assert.equal(report.specialistRuntimeProfileLanguages,30+report.variantSpecialistTrainingSummary.languagesTrained);
- assert.match(report.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
- const variantNeural=JSON.parse(await readFile(result.variantNeuralCheckpointPath,"utf8"));
- assert.equal(variantNeural.languageTags.length,18);
- assert.equal(variantNeural.training.examples,report.variantNeuralTrainingSummary.trainingExamples);
- const variantSpecialist=JSON.parse(await readFile(result.variantSpecialistCheckpointPath,"utf8"));
- assert.equal(variantSpecialist.languagesTrained,18);
- assert.equal(variantSpecialist.layersTrained.length,9);
- assert.equal(result.specialistRuntimeProfileLanguages,30+report.variantSpecialistTrainingSummary.languagesTrained);
- assert.match(result.specialistRuntimeCheckpointSha256,/^[a-f0-9]{64}$/u);
- assert.ok(variantSpecialist.languages.every(language=>Object.values(language.layers).every(layer=>layer.observations>0)));
- assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>Object.values(language.layerObservations).length===9&&Object.values(language.layerObservations).every(count=>count>0)));
- assert.ok(report.specialistCorpusPretraining.perLanguage.every(language=>
-  typeof language.tokenizationStrategy==="string"&&language.tokenCount>0&&language.sentenceCount>0));
- assert.equal(report.acquisitionExecuted,true);
- assert.equal(report.trainingPipelineExecuted,true);
- assert.equal(report.trainingExecuted,true);
- assert.equal(report.allEngineCheckpointsReused,false);
- assert.deepEqual(report.engineTrainingExecuted,{statistical:true,neural:true,specialist:true});
- assert.equal(report.worksAcquiredAndValidated,registry.sources.length-2);
- assert.equal(report.worksTrained,registry.sources.length-32);
- assert.ok(report.statisticalRecordsAddedThisCycle>0);
- assert.ok(report.neuralTrainingExamplesAddedThisCycle>0);
- assert.equal(result.neuralTrainingExamplesRetainedThisCycle,report.neuralTrainingExamplesRetainedThisCycle);
- assert.equal(result.neuralTrainingExamplesRolledBackThisCycle,report.neuralTrainingExamplesRolledBackThisCycle);
- assert.equal(result.neuralTrainingExamplesUnchangedThisCycle,report.neuralTrainingExamplesUnchangedThisCycle);
- assert.deepEqual(result.neuralAdapterRollbackSummary,report.neuralAdapterRollbackSummary);
- assert.ok(report.specialistTrainingDocumentsUsedThisCycle>0);
- assert.equal(report.holdoutSplit.strategy,"deterministic-complete-source-reservation-plus-within-source-internal-diagnostic");
- assert.equal(report.holdoutSplit.independentSourceHoldoutCount,30);
- assert.equal(report.holdoutSplit.independentSourceHoldoutLanguages,30);
- assert.deepEqual(report.holdoutSplit.independentSourceHoldoutMissingLanguages,[]);
- assert.equal(report.holdoutSplit.trainingSourceCount,registry.sources.length-32);
- assert.equal(report.holdoutSplit.totalAcquiredSourceCount,registry.sources.length-2);
- assert.equal(report.independentSourceHoldoutSelection.completeLanguageCoverage,true);
- assert.equal(report.independentSourceHoldoutEvaluation.completeLanguageCoverage,true);
- assert.equal(report.independentSourceHoldoutEvaluation.languagesEvaluated,30);
- assert.ok(report.independentSourceHoldoutEvaluation.perLanguage.every(item=>item.sourceId&&item.codePoints>0&&item.rankOfExpectedLanguage>=1&&item.rankOfExpectedLanguage<=30));
- assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.holdoutScope,"independent-sources");
- assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.trainingSourceOverlapCount,0);
- assert.equal(report.neuralModel.independentSourceHoldoutEvaluation.languagesEvaluated,30);
- assert.deepEqual(report.neuralModel.independentSourceHoldoutEvaluation.missingLanguages,[]);
- assert.equal(report.neuralModelTrained,true);
- assert.equal(report.neuralModel.languageCount,30);
- assert.ok(report.neuralModel.trainingExamples>0);
- assert.equal(report.neuralModel.checkpointMustRemainPrivate,true);
- assert.equal(report.neuralModel.holdoutEvaluation.languagesEvaluated,30);
- assert.ok(report.neuralModel.holdoutEvaluation.examples>0);
- assert.ok(Number.isFinite(report.neuralModel.holdoutEvaluation.meanNegativeLogLikelihood));
- assert.equal(neural.manifestSha256,report.provenanceSha256);
- assert.equal(report.languagesTrained,30);
- assert.equal(report.runtimeProfileLanguagesVerified,30);
- assert.equal(report.runtimeEngineBundleChecks.length,30);
- assert.equal(report.runtimeEngineBundleLanguagesVerified,30);
- assert.equal(report.allThreeEnginesExecutedPerLanguage,true);
- assert.ok(report.runtimeEngineBundleChecks.every(item=>item.allThreeEnginesExecuted&&item.failureCount===0));
- assert.ok(report.runtimeEngineBundleChecks.every(item=>{
-  const statuses=item.specialistLayerStatuses.idioms;
-  const allowedStatuses=["supported","candidate","contradicted","abstained","unavailable"];
-  const total=Object.values(statuses??{}).reduce((sum,count)=>sum+count,0);
-  const invalid=Object.entries(statuses??{}).some(([status,count])=>
-   !allowedStatuses.includes(status)||!Number.isSafeInteger(count)||count<0);
-  return statuses&&total>=1&&!invalid;
- }),"every emitted idiom evidence item must use an explicit runtime status; never silently upgrade it to verified");
- assert.ok(report.runtimeEngineBundleChecks.every(item=>{
-  const statuses=item.specialistLayerStatuses["cultural-pragmatics"];
-  return statuses&&Object.values(statuses).reduce((sum,count)=>sum+count,0)>=1&&
-   Object.keys(statuses).every(status=>["abstained","unavailable"].includes(status));
- }),"cultural-pragmatics must abstain or remain unavailable without its own reviewed cultural notes");
- assert.equal(report.withinWorkHoldoutEvaluation.method,"interleaved-16-contiguous-blocks-reserving-every-fourth-block-with-boundary-preservation");
- assert.equal(report.withinWorkHoldoutEvaluation.scope,"same-source interleaved internal holdout; training-only model selection diagnostic, not independent release gold");
- assert.match(report.neuralModel.holdoutScope,/whole-work or auxiliary sentence-domain/u);
- assert.equal(report.withinWorkHoldoutEvaluation.status,"complete");
- assert.ok(report.limitations.some(item=>item.includes("every fourth block across 16 contiguous blocks")));
- assert.ok(report.limitations.every(item=>!item.includes("final 25%")));
- assert.equal(report.withinWorkHoldoutEvaluation.recordsEvaluated,30);
- assert.equal(report.withinWorkHoldoutEvaluation.languagesEvaluated,30);
- assert.ok(report.withinWorkHoldoutEvaluation.perLanguage.every(item=>item.rankOfExpectedLanguage>=1&&item.rankOfExpectedLanguage<=30));
- assert.equal(report.withinWorkHoldoutEvaluation.confusionPairs.reduce((sum,item)=>sum+item.count,0),30);
- assert.equal(report.withinWorkHoldoutEvaluation.confusionPairs.length<=30,true);
- assert.ok(Number.isFinite(report.withinWorkHoldoutEvaluation.meanTop1ScoreMargin));
- assert.equal(report.withinWorkHoldoutEvaluation.scoreInterpretation,"expected-language log-likelihood gap is expected profile score minus the strongest alternative; positive means the expected profile is preferred");
- assert.ok(report.withinWorkHoldoutEvaluation.perLanguage.every(item=>
-  Number.isFinite(item.top1Score)&&Number.isFinite(item.runnerUpScore)&&
-  Number.isFinite(item.top1ScoreMargin)&&item.top1ScoreMargin>=0&&
-  Number.isFinite(item.expectedLanguageScore)&&Number.isFinite(item.expectedLanguageScoreGap)
- ));
-
- assert.equal(report.withinWorkHoldoutEvaluation.independentGoldValidation,false);
- assert.equal(report.withinWorkHoldoutEvaluation.rawTextStored,false);
- assert.equal(report.sources.length,registry.sources.length-2);
- assert.equal(report.authorizedSourceCount,registry.sources.length);
- assert.equal(report.worksTrained,registry.sources.length-32);
- assert.ok(report.sourcesPerLanguage.en>1);
- const languageTotals=new Map();
- for(const row of report.sources){
-  const current=languageTotals.get(row.languageBase)??{training:0,withinWorkHoldout:0,independentWorkHoldout:0};
-  if(row.independentHoldout===true)current.independentWorkHoldout+=row.holdoutCodePoints;
-  else{
-   current.training+=row.trainingCodePoints;
-   current.withinWorkHoldout+=row.holdoutCodePoints;
+export async function trainApprovedLiteratureRuntime30(options={},dependencies={}){
+ const parsed=options.outputPath?options:parseApprovedTrainingOptions([]);
+ const outputPath=path.resolve(options.outputPath??parsed.outputPath);
+ const reportPath=path.resolve(options.reportPath??outputPath.replace(/\.json$/iu,".report.json"));
+ const maxCodePoints=options.maxCodePoints??parsed.maxCodePoints??DEFAULT_MAX_CODE_POINTS;
+ if(!Number.isSafeInteger(maxCodePoints)||maxCodePoints<MIN_CODE_POINTS||maxCodePoints>MAX_TRAINING_CODE_POINTS)fail("maxCodePoints must be between 4000 and 120000.","INVALID_ARGUMENT");
+ const overwrite=options.overwrite??parsed.overwrite??false;
+ if(isWithin(REPOSITORY_ROOT,outputPath)||isWithin(REPOSITORY_ROOT,reportPath))fail("Profile and report must remain outside the repository.","OUTPUT_PATH_INSIDE_REPOSITORY");
+ if(outputPath===reportPath)fail("Profile and provenance report must be separate files.","OUTPUT_PATH_COLLISION");
+ // Fail before acquisition or model work when any output from this run already exists.
+ // The final transaction repeats its exclusive-write checks to protect against races.
+ if(!overwrite){
+  const outputTargets=[
+   outputPath,
+   reportPath,
+   outputPath.replace(/\.json$/iu,".neural-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".specialist-corpus-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".checkpoint-bundle.json"),
+   outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json"),
+   outputPath.replace(/\.json$/iu,".variant-specialist-checkpoint.json")
+  ];
+  for(const target of new Set(outputTargets)){
+   try{await access(target);fail("Output already exists; use --overwrite.","OUTPUT_ALREADY_EXISTS");}
+   catch(error){if(error?.code==="OUTPUT_ALREADY_EXISTS"||error?.code!=="ENOENT")throw error;}
   }
-  languageTotals.set(row.languageBase,current);
  }
- assert.equal(languageTotals.size,30);
- assert.ok([...languageTotals.values()].every(total=>
-  total.training+total.withinWorkHoldout>=4000&&
-  total.training>total.withinWorkHoldout*2&&
-  total.independentWorkHoldout>0
- ));
- assert.ok(report.sources.some(row=>row.trainingCodePoints<3000),"short individual works must contribute to the combined language training set");
- assert.equal(report.independentGoldValidation,false);
- assert.ok(report.limitations.some(item=>item.includes("multiple works per base language")));
- assert.ok(!report.limitations.some(item=>item.startsWith("One literary work per language")));
- assert.ok(report.limitations.some(item=>item.includes("exact canonical locale tags")&&item.includes("not independently validated")));
- assert.ok(report.variantNeuralTrainingSummary.runtimeIntegrated===true);
- assert.equal(report.productIncorporation,false);
- assert.equal(report.rawTextPersisted,false);
- assert.equal(report.rawTextPrinted,false);
- assert.equal(report.rawTextUploaded,false);
- assert.equal(report.rawTextCommitted,false);
- assert.equal(report.literalNgramStringsStored,false);
- assert.ok(report.sources.every(row=>/^[a-f0-9]{64}$/u.test(row.sampleSha256)));
- const serialized=JSON.stringify({profile,report,neural});
- assert.equal(serialized.includes("Proyecto propio de prueba"),false);
- assert.equal(serialized.includes("語言"),false);
- assert.equal(serialized.includes("ngram"),true);
- assert.ok(result.profileBytes>0);
- // The 1.8.0 specialist checkpoint is the direct predecessor of 1.9.0.
- // Keep it loadable so a source expansion can rebuild it instead of blocking
- // the entire private training cycle.
- const legacyCompatibleBundle=JSON.parse(await readFile(bundlePath,"utf8"));
- legacyCompatibleBundle.specialistCheckpoint.schema="runtime30-specialist-corpus-pretraining/1.9.0";
- await writeFile(bundlePath,JSON.stringify(legacyCompatibleBundle));
- const secondOutput=path.join(root,"runtime30-resumed-profile.json");
- const resumedProgress=[];
- const resumed=await trainApprovedLiteratureRuntime30({
-  outputPath:secondOutput,
-  reportPath:secondOutput.replace(/\.json$/u,".report.json"),
-  resumeCheckpointBundlePath:bundlePath,
-  maxCodePoints:12000,
-  overwrite:false
- },{
-  validateImpl:fakeValidation,
-  onProgress:event=>resumedProgress.push(event)
+ const ownerRegistry=JSON.parse(await readFile(OWNER_ALLOWLIST,"utf8"));
+ const registryAudit=auditRuntime30AuthorizedRegistry(ownerRegistry);
+ if(!registryAudit.valid)fail("Authorized source registry failed the canonical audit: "+registryAudit.errors.join(" | "),"SOURCE_REGISTRY_INVALID");
+ const ownLexiconPackages=await loadRuntime30OwnApprovedLexiconPackages();
+ const ownLexiconPackageCoverage=ownLexiconPackages.coverage;
+ const ownSemanticContextPackages=await loadRuntime30OwnSemanticContextPackages();
+ const ownSemanticContextPackageCoverage=ownSemanticContextPackages.coverage;
+ const ownPragmaticsPackages=await loadRuntime30OwnApprovedPragmaticsPackages();
+ const ownPragmaticsPackageCoverage=ownPragmaticsPackages.coverage;
+ dependencies.onProgress?.(Object.freeze({
+  event:"own-lexicon-package-coverage-loaded",
+  cataloguedLanguageCount:ownLexiconPackageCoverage.cataloguedLanguageCount,
+  loadedLanguageCount:ownLexiconPackageCoverage.loadedLanguageCount,
+  loadedLanguages:ownLexiconPackageCoverage.loadedLanguages,
+  loadedEntryCount:ownLexiconPackageCoverage.loadedEntryCount,
+  aiInternalLanguageCount:ownLexiconPackageCoverage.aiInternalLanguageCount,
+  humanDoubleLanguageCount:ownLexiconPackageCoverage.humanDoubleLanguageCount,
+  pendingLanguages:ownLexiconPackageCoverage.pendingLanguages,
+  unavailableLanguages:ownLexiconPackageCoverage.unavailableLanguages
+ }));
+ dependencies.onProgress?.(Object.freeze({
+  event:"own-pragmatics-package-coverage-loaded",
+  cataloguedLanguageCount:ownPragmaticsPackageCoverage.cataloguedLanguageCount,
+  loadedLanguageCount:ownPragmaticsPackageCoverage.loadedLanguageCount,
+  loadedEntryCount:ownPragmaticsPackageCoverage.loadedEntryCount,
+  aiInternalLanguageCount:ownPragmaticsPackageCoverage.aiInternalLanguageCount,
+  resourceIntegrityCount:ownPragmaticsPackageCoverage.resourceIntegrityCount,
+  humanDoubleLanguageCount:ownPragmaticsPackageCoverage.humanDoubleLanguageCount,
+  loadedLanguages:ownPragmaticsPackageCoverage.loadedLanguages
+ }));
+ dependencies.onProgress?.(Object.freeze({
+  event:"own-semantic-context-package-coverage-loaded",
+  cataloguedLanguageCount:ownSemanticContextPackageCoverage.cataloguedLanguageCount,
+  loadedLanguageCount:ownSemanticContextPackageCoverage.loadedLanguageCount,
+  loadedEntryCount:ownSemanticContextPackageCoverage.loadedEntryCount,
+  aiInternalLanguageCount:ownSemanticContextPackageCoverage.aiInternalLanguageCount,
+  resourceIntegrityCount:ownSemanticContextPackageCoverage.resourceIntegrityCount,
+  loadedLanguages:ownSemanticContextPackageCoverage.loadedLanguages
+ }));
+ let previousCheckpointBundle=null;
+ let previousNeuralCheckpoint=null;
+ let previousStatisticalProfile=null;
+ let sourceIdentityMigrationSummary=Object.freeze({
+  status:"not-needed-no-private-bundle",migrated:false,remappedCount:0,
+  stableIdentityPolicy:"runtime30-source-version/2"
  });
- const resumedNeural=JSON.parse(await readFile(secondOutput.replace(/\.json$/u,".neural-checkpoint.json"),"utf8"));
- const legacyBundleAfterResume=JSON.parse(await readFile(bundlePath,"utf8"));
- assert.equal(legacyBundleAfterResume.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.9.0",
-  "the input checkpoint remains immutable while the resumed output is written separately");
- const resumedBundlePath=secondOutput.replace(/\.json$/u,".checkpoint-bundle.json");
- const bundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
- assert.equal(bundle.schema,"runtime30-private-checkpoint-bundle/1");
- assert.equal(bundle.sourceLedger.length,registry.sources.length-32);
-
- const authorizedTurkishStories=registry.sources.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
- const reportStoryRows=report.sources.filter(source=>source.sourceId.startsWith("mcm-tr-story-"));
- assert.equal(reportStoryRows.length,5);
- for(const source of authorizedTurkishStories){
-  const row=reportStoryRows.find(item=>item.sourceId===source.sourceId);
-  assert.ok(row,source.sourceId);
-  assert.equal(row.segmentTitle,source.segmentTitle);
-  assert.equal(row.firstPublicationDate,source.firstPublicationDate);
-  assert.equal(row.publicationProofUrl,source.publicationProofUrl);
-  assert.equal(row.authorDeathYear,source.authorDeathYear);
- }
- for(const row of bundle.sourceLedger.filter(item=>item.sourceId.startsWith("mcm-tr-story-"))){
-  const source=authorizedTurkishStories.find(item=>item.sourceId===row.sourceId);
-  assert.ok(source,row.sourceId);
-  assert.equal(row.repositoryBookTitle,source.repositoryBookTitle);
-  assert.equal(row.segmentTitle,source.segmentTitle);
-  assert.equal(row.firstPublication,source.firstPublication);
-  assert.equal(row.firstPublicationDate,source.firstPublicationDate);
-  assert.equal(row.publicationProofUrl,source.publicationProofUrl);
-  assert.equal(row.authorDeathYear,source.authorDeathYear);
-  assert.equal(row.sourceVariety,source.sourceVariety);
- }
- const sourceVersionIds=bundle.sourceLedger.map(item=>item.sourceVersionId);
- assert.deepEqual(sourceVersionIds,[...sourceVersionIds].sort((a,b)=>a<b?-1:a>b?1:0));
- assert.equal(bundle.statisticalProfile.languageCount,30);
- assert.equal(bundle.specialistCheckpoint.languagesTrained,30);
- assert.equal(bundle.variantSpecialistCheckpoint.languagesTrained,18);
- assert.equal(resumedNeural.epochs,neural.epochs,"unchanged source versions must not be trained twice");
- assert.equal(resumedNeural.training.examples,neural.training.examples);
- assert.deepEqual(resumedNeural.sourceIds,neural.sourceIds);
- assert.equal(resumed.status,"trained-and-runtime-verified");
- assert.equal(bundle.specialistCheckpoint.schema,"runtime30-specialist-corpus-pretraining/1.10.0");
- assert.equal(resumed.acquisitionExecuted,true);
- assert.equal(resumed.trainingPipelineExecuted,true);
- assert.equal(resumed.trainingExecuted,true);
- assert.equal(resumed.allEngineCheckpointsReused,false);
- assert.deepEqual(resumed.engineTrainingExecuted,{statistical:false,neural:false,specialist:true});
- assert.equal(resumed.worksAcquiredAndValidated,registry.sources.length-2);
- assert.equal(resumed.worksTrained,registry.sources.length-32,"total trained-work coverage includes baseline and eligible training works");
- assert.equal(resumed.worksTrainedThisCycle,registry.sources.length-62,"new specialist learning excludes the 30 bootstrap baseline works");
- assert.equal(resumed.statisticalRecordsAddedThisCycle,0);
- assert.equal(resumed.neuralTrainingExamplesAddedThisCycle,0);
- assert.ok(resumed.specialistTrainingDocumentsUsedThisCycle>0);
- assert.equal(resumed.statisticalTrainingMode,"reused-unchanged-checkpoint");
- assert.equal(resumed.neuralTrainingMode,"reused-unchanged-checkpoint");
- const reuseEvent=resumedProgress.find(event=>event.event==="neural-training-reused");
- assert.equal(reuseEvent?.languageCount,30);
- assert.equal(reuseEvent?.sourceCount,neural.sourceIds.length);
- assert.equal(reuseEvent?.trainingExamples,neural.training.examples);
- assert.equal(reuseEvent?.reason,"no-new-approved-source-versions");
- assert.equal(resumedProgress.some(event=>event.event==="neural-training-started"),false);
- assert.equal(resumedProgress.some(event=>event.event==="neural-training-sample-selected"),false);
- assert.equal(resumedProgress.some(event=>event.event==="neural-training-completed"),false);
- assert.equal(resumedProgress.some(event=>event.event==="neural-checkpoint-diagnostic-completed"),true);
- assert.equal(resumedProgress.some(event=>event.event==="specialist-corpus-training-completed"),true);
- assert.equal(resumedProgress.find(event=>event.event==="specialist-corpus-checkpoint-ready")?.trainingMode,"full-corpus-rebuild-after-specialist-schema-change");
- assert.equal(resumed.specialistTrainingMode,"full-corpus-rebuild-after-specialist-schema-change");
- assert.equal(resumed.specialistCorpusPretrainingTrained,true);
- assert.equal(resumed.specialistCorpusCheckpointReused,false);
- assert.equal(resumed.recordsUsedForTraining,result.recordsUsedForTraining);
- assert.equal(resumed.neuralLanguagesTrained,30);
-
- // A forced neural-only retrain must initialize fresh neural weights while
- // retaining the previous checkpoint solely for independent pre/post scoring.
- // Also downgrade only the neural schema to the supported v4 predecessor: this
- // must not invalidate the compatible statistical or specialist checkpoints.
- const neuralOnlyResumeBundlePath=path.join(root,"runtime30-neural-v4-resume-bundle.json");
- const neuralOnlyResumeBundle=JSON.parse(await readFile(resumedBundlePath,"utf8"));
- neuralOnlyResumeBundle.neuralCheckpoint.schema="runtime30-position-aware-char-context-v4";
- await writeFile(neuralOnlyResumeBundlePath,JSON.stringify(neuralOnlyResumeBundle));
- const neuralOnlyOutput=path.join(root,"runtime30-forced-neural-only-retrain.json");
- const neuralOnlyProgress=[];
- const neuralOnly=await trainApprovedLiteratureRuntime30({
-  outputPath:neuralOnlyOutput,
-  reportPath:neuralOnlyOutput.slice(0,-5)+".report.json",
-  resumeCheckpointBundlePath:neuralOnlyResumeBundlePath,
-  maxCodePoints:12000,
-  overwrite:false,
-  forceNeuralRetrain:true
- },{
-  validateImpl:fakeValidation,
-  onProgress:event=>neuralOnlyProgress.push(event)
- });
- assert.equal(neuralOnly.status,"trained-and-runtime-verified");
- assert.deepEqual(neuralOnly.engineTrainingExecuted,{statistical:false,neural:true,specialist:false},
-  "a legacy neural schema must rebuild only neural weights, not invalidate unchanged engines");
- assert.equal(neuralOnly.statisticalTrainingMode,"reused-unchanged-checkpoint");
- assert.equal(neuralOnly.specialistTrainingMode,"reused-unchanged-checkpoint");
- const schemaRebuild=neuralOnlyProgress.find(event=>event.event==="neural-legacy-schema-forced-neural-rebuild");
- assert.ok(schemaRebuild,"legacy neural schema migration must be reported explicitly");
- assert.equal(schemaRebuild?.statisticalCheckpointPreserved,true);
- assert.equal(schemaRebuild?.specialistCheckpointPreserved,true);
- assert.equal(neuralOnlyProgress.some(event=>event.event==="specialist-checkpoint-invalidated-for-full-retrain"),false,
-  "neural-only schema migration must not invalidate the specialist checkpoint");
- assert.equal(neuralOnly.neuralFullCorpusRebuild,true);
- assert.equal(neuralOnly.neuralReplayCompatibleBaseline,false);
- assert.equal(neuralOnly.neuralTrainingCheckpointResumed,false);
- assert.equal(neuralOnly.neuralBaselinePreservedForEvaluation,true);
- assert.equal(neuralOnly.neuralTrainingMode,"full-neural-rebuild-from-approved-sources");
- assert.equal(neuralOnly.neuralTrainingExamplesReplayedThisCycle,0);
- assert.ok(neuralOnly.neuralTrainingExamplesAddedThisCycle>0);
- const neuralInvalidated=neuralOnlyProgress.find(event=>event.event==="neural-checkpoint-invalidated-for-neural-retrain");
- assert.ok(neuralInvalidated,"neural-only retrain must separate training weights from the evaluation baseline");
- assert.equal(neuralInvalidated.scope,"neural-only");
- assert.equal(neuralInvalidated.baselinePreservedForEvaluation,true);
- assert.equal(neuralInvalidated.trainingWeightsResumed,false);
- const neuralOnlyStarted=neuralOnlyProgress.find(event=>event.event==="neural-training-started");
- assert.equal(neuralOnlyStarted?.trainingMode,"full-approved-corpus-neural-rebuild");
- assert.equal(neuralOnlyStarted?.incrementalUpdateScope,"all-parameters");
- assert.equal(neuralOnlyStarted?.trainingCheckpointResumed,false);
- assert.equal(neuralOnlyStarted?.evaluationBaselinePreserved,true);
- assert.equal(neuralOnlyStarted?.sharedTensorsFrozen,false);
- const neuralOnlyCompleted=neuralOnlyProgress.find(event=>event.event==="neural-training-completed");
- assert.equal(neuralOnlyCompleted?.trainingMode,"full-neural-rebuild-from-approved-sources");
- assert.equal(neuralOnlyCompleted?.incrementalUpdateScope,"all-parameters");
- assert.equal(neuralOnlyProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false);
-
- // Force a full three-engine recovery. The old bundle is retained only for pre/post comparison.
- // This exercises the persisted base learning-rate contract that previously
- // caused the private worker to abort before updating neural parameters.
- const forcedOutput=path.join(root,"runtime30-forced-full-retrain.json");
- const forcedProgress=[];
- const forced=await trainApprovedLiteratureRuntime30({
-  outputPath:forcedOutput,
-  reportPath:forcedOutput.replace(/\.json$/u,".report.json"),
-  resumeCheckpointBundlePath:resumedBundlePath,
-  maxCodePoints:12000,
-  overwrite:false,
-  forceFullRetrain:true
- },{
-  validateImpl:fakeValidation,
-  onProgress:event=>forcedProgress.push(event)
- });
- assert.equal(forced.status,"trained-and-runtime-verified");
- assert.equal(forced.neuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(RUNTIME30_NEURAL_MAX_VOCABULARY,8192);
- assert.equal(forced.neuralFullCorpusRebuild,true);
- assert.equal(forced.neuralReplayCompatibleBaseline,false,
-  "a full rebuild must not replay or resume the previous neural weights");
- assert.equal(forced.neuralTrainingCheckpointResumed,false);
- assert.equal(forced.neuralBaselinePreservedForEvaluation,true,
-  "the previous compatible checkpoint must remain available only for comparable pre/post evaluation");
- assert.equal(forced.neuralTrainingMode,"full-corpus-rebuild-from-approved-sources");
- assert.equal(forced.engineTrainingExecuted.neural,true);
- assert.equal(forced.engineTrainingExecuted.statistical,true);
- assert.equal(forced.engineTrainingExecuted.specialist,true,
-  "a forced full rebuild must execute the specialist engine as well as statistical and neural engines");
- assert.equal(forced.specialistTrainingMode,"initial-full-corpus-rebuild");
- assert.equal(forced.specialistCorpusPretrainingTrained,true);
- assert.equal(forced.specialistCorpusCheckpointReused,false);
- assert.ok(forced.specialistTrainingDocumentsUsedThisCycle>0,
-  "the specialist engine must consume the authorized training partition during a full rebuild");
- assert.ok(forcedProgress.some(event=>event.event==="specialist-corpus-training-started"),
-  "a full rebuild must start specialist corpus training");
- assert.ok(forcedProgress.some(event=>event.event==="specialist-corpus-training-completed"),
-  "a full rebuild must complete specialist corpus training");
- const specialistInvalidated=forcedProgress.find(event=>event.event==="specialist-checkpoint-invalidated-for-full-retrain");
- assert.ok(specialistInvalidated,"a full rebuild must explicitly invalidate the previous specialist checkpoint");
- assert.equal(specialistInvalidated?.checkpointReused,false);
- assert.ok(forced.neuralNewSourceCount>0,
-  "the rebuilt checkpoint must establish its own authorized training-source ledger");
- assert.equal(forced.neuralTrainingExamplesReplayedThisCycle,0,
-  "the full rebuild starts a new checkpoint ledger rather than counting old-weight replay");
- assert.ok(forced.neuralTrainingExamplesAddedThisCycle>0,
-  "the newly initialized neural checkpoint must contain examples learned in this cycle");
- const invalidated=forcedProgress.find(event=>event.event==="neural-checkpoint-invalidated-for-full-retrain");
- assert.ok(invalidated,"full rebuild must explicitly invalidate the previous neural training checkpoint");
- assert.equal(invalidated?.baselinePreservedForEvaluation,true);
- assert.equal(invalidated?.trainingWeightsResumed,false);
- const forcedNeuralCompleted=forcedProgress.find(event=>event.event==="neural-training-completed");
- assert.ok(forcedNeuralCompleted,"full neural rebuild must emit a completed training event");
- assert.equal(forcedNeuralCompleted.trainingMode,"full-corpus-rebuild-from-approved-sources");
- assert.equal(forcedNeuralCompleted.incrementalUpdateScope,"all-parameters");
- assert.equal(forcedNeuralCompleted.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(forcedNeuralCompleted.vocabularyLimit,RUNTIME30_NEURAL_MAX_VOCABULARY);
- assert.ok(forcedNeuralCompleted.vocabularySize<=RUNTIME30_NEURAL_MAX_VOCABULARY);
- assert.equal(forcedNeuralCompleted.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
- assert.equal(forcedNeuralCompleted.adapterLearningRateScale,1);
- const forcedNeuralStarted=forcedProgress.find(event=>event.event==="neural-training-started");
- assert.equal(forcedNeuralStarted?.embeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE);
- assert.equal(forcedNeuralStarted?.checkpointBaseLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
- assert.equal(forcedNeuralStarted?.adapterLearningRateScale,1);
- assert.equal(forcedNeuralStarted?.effectiveLearningRate,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE);
- assert.equal(forcedNeuralStarted?.trainingCheckpointResumed,false);
- assert.equal(forcedNeuralStarted?.evaluationBaselinePreserved,true);
- assert.equal(forcedNeuralStarted?.sharedTensorsFrozen,false);
- assert.equal(forcedNeuralStarted?.trainingMode,"full-approved-corpus-rebuild");
- assert.equal(forcedProgress.some(event=>event.event==="neural-baseline-preserved-for-adapter-update"),false,
-  "a full rebuild must not announce an adapter-only checkpoint resume");
-});
-
-test("controlled full neural rebuild uses the configured 32 dimensions and an 8192-entry vocabulary",()=>{
- assert.equal(RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,0.00125);
- assert.equal(RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,32);
- assert.equal(RUNTIME30_NEURAL_MAX_VOCABULARY,8192);
-});
-
-test("adapter-only recovery increases the step after the half-rate replay retained no adapters",()=>{
- assert.equal(RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,1);
-});
-
-test("only exact owner-listed sources enter the trainer",async()=>{
- const root=await temporaryDirectory();
- await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath:path.join(root,"bad-profile.json"),
-  reportPath:path.join(root,"bad-profile.report.json"),
-  maxCodePoints:4000
- },{
-  validateImpl:async(_options,dependencies)=>{
-   const sample="x".repeat(4000);
-   const outside={...registry.sources[0],sourceId:"not-authorized",languageBase:"en"};
-   await dependencies.onAcquiredSample(outside,sample,{
-    rawSha256:"a".repeat(64),textSha256:"b".repeat(64),rawBytes:4000,
-    license:"CC0-1.0",sourceUrl:"https://example.invalid/source",
-    proofUrl:"https://example.invalid/rights",sampledCodePoints:4000
-   });
-   return {languagesRuntimeValidated:30,languagesWithTemporaryText:30,trainingPerformed:false};
-  }
- }),{code:"SOURCE_NOT_ALLOWLISTED"});
-});
-test("accepts OCR timeouts only for allowlisted public-domain scans in their exact languages",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const scans=[
-  registry.sources.find(source=>source.sourceType==="commons-public-domain-scan"&&source.languageBase==="id"),
-  registry.sources.find(source=>source.sourceType==="commons-hindi-public-domain-scan"&&source.languageBase==="hi"),
-  registry.sources.find(source=>source.sourceType==="commons-urdu-public-domain-scan"&&source.languageBase==="ur"),
-  registry.sources.find(source=>source.sourceType==="commons-arabic-public-domain-scan"&&source.languageBase==="ar"),
-  registry.sources.find(source=>source.sourceType==="commons-thai-public-domain-scan"&&source.languageBase==="th"),
-  registry.sources.find(source=>source.sourceType==="commons-vietnamese-public-domain-scan"&&source.languageBase==="vi"),
-  registry.sources.find(source=>source.sourceType==="commons-tamil-public-domain-scan"&&source.languageBase==="ta"),
-  registry.sources.find(source=>source.sourceType==="commons-ukrainian-public-domain-scan"&&source.languageBase==="uk"),
-  registry.sources.find(source=>source.sourceType==="commons-farsi-public-domain-scan"&&source.languageBase==="fa")
- ];
- const text=registry.sources.find(source=>!["commons-public-domain-scan","commons-hindi-public-domain-scan","commons-urdu-public-domain-scan","commons-arabic-public-domain-scan","commons-thai-public-domain-scan","commons-vietnamese-public-domain-scan","commons-tamil-public-domain-scan","commons-ukrainian-public-domain-scan","commons-farsi-public-domain-scan"].includes(source.sourceType));
- assert.ok(scans.every(Boolean));assert.ok(text);
- for(const scan of scans){
-  assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:scan.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),true);
-  assert.equal(isApprovedTransientSourceFailure({sourceId:scan.sourceId,languageBase:"en",errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
- }
- const arabic=scans.find(source=>source.languageBase==="ar");
- assert.ok(arabic);
- for(const errorCode of ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"]){
-  assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"ar",errorCode},allowed),true,errorCode+" is source-local for the exact Arabic scan");
-  assert.equal(isApprovedTransientSourceFailure({sourceId:arabic.sourceId,languageBase:"en",errorCode},allowed),false,errorCode+" cannot cross language identity");
- }
- const ukrainian=scans.find(source=>source.languageBase==="uk");
- assert.ok(ukrainian);
- for(const errorCode of ["SOURCE_TEXT_TOO_SHORT","SOURCE_LANGUAGE_MISMATCH"]){
-  assert.equal(isApprovedTransientSourceFailure({sourceId:ukrainian.sourceId,languageBase:"uk",errorCode},allowed),true,errorCode+" is source-local for the exact Ukrainian scan");
-  assert.equal(isApprovedTransientSourceFailure({sourceId:ukrainian.sourceId,languageBase:"en",errorCode},allowed),false,errorCode+" cannot cross language identity");
- }
- assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_OCR_TIMEOUT"},allowed),false);
- assert.equal(isApprovedTransientSourceFailure({sourceId:text.sourceId,languageBase:text.languageBase,errorCode:"SOURCE_LANGUAGE_MISMATCH"},allowed),false);
-});
-
-test("all Commons scanned editions share one statistical source-family key",()=>{
- const commonsScans=registry.sources.filter(source=>source.sourceType.startsWith("commons-"));
- assert.ok(commonsScans.length>=10);
- assert.deepEqual([...new Set(commonsScans.map(resolveRuntime30TrainingSourceFamilyKey))],["wikimedia-commons"]);
-});
-
-test("quarantines only the exact Turkish MaCoCu source when strict filters leave no minimum sample",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const macocu=registry.sources.find(source=>source.sourceId===RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID);
- const greek=registry.sources.find(source=>source.sourceId==="macocu-el-en-10");
- const ukrainian=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
- assert.ok(macocu&&macocu.sourceType==="macocu-parallel-sentence-tsv"&&macocu.languageBase==="tr");
- assert.ok(greek&&greek.sourceType==="macocu-parallel-sentence-tsv"&&greek.languageBase==="el");
- assert.ok(ukrainian&&ukrainian.sourceType==="macocu-parallel-sentence-tsv"&&ukrainian.languageBase==="uk");
- const failure={sourceId:macocu.sourceId,languageBase:"tr",errorCode:"SOURCE_TEXT_TOO_SHORT"};
- assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
- assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true,
-  "only the exact pinned Turkish MaCoCu source may be quarantined after its strict filters leave fewer than the minimum sample");
- assert.equal(validateAcquisitionFailureReport([failure],allowed,[macocu.sourceId]),false,
-  "a source cannot be both acquired and quarantined");
- assert.equal(validateAcquisitionFailureReport([failure,failure],allowed,[]),false,
-  "duplicate quarantine events remain invalid");
- assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"el"},allowed),false,
-  "the Turkish event cannot be reassigned to another language");
- assert.equal(isApprovedTransientSourceFailure({...failure,sourceId:greek.sourceId,languageBase:"el"},allowed),false,
-  "other MaCoCu sources cannot use this exact-source exception");
- assert.equal(isApprovedTransientSourceFailure({...failure,sourceId:ukrainian.sourceId,languageBase:"uk"},allowed),false,
-  "the Ukrainian source cannot use the Turkish filtered-empty exception");
- assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_FORMAT_INVALID"},allowed),false,
-  "generic format failures remain fatal");
- assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_HASH_MISMATCH"},allowed),false,
-  "source integrity failures remain fatal");
-});
-test("quarantines only checksum-verified MaCoCu malformed-row ceiling failures per exact source",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const macocu=registry.sources.find(source=>source.sourceId==="macocu-uk-en-10");
- const commonVoice=registry.sources.find(source=>source.sourceId==="common-voice-sentence-collector-uk");
- assert.ok(macocu&&macocu.sourceType==="macocu-parallel-sentence-tsv");
- assert.ok(commonVoice&&commonVoice.sourceType==="common-voice-sentence-collector");
- const failure={sourceId:macocu.sourceId,languageBase:"uk",errorCode:"SOURCE_QUARANTINE_LIMIT_EXCEEDED"};
- assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
- assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true,
-  "the parser drains the object and verifies its pinned MD5 before this source-local code is returned");
- assert.equal(validateAcquisitionFailureReport([failure],allowed,[macocu.sourceId]),false,
-  "a source cannot be both acquired and quarantined");
- assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"tr"},allowed),false);
- assert.equal(isApprovedTransientSourceFailure({
-  ...failure,sourceId:commonVoice.sourceId
- },allowed),false,"the MaCoCu-specific code cannot quarantine another source type");
- assert.equal(isApprovedTransientSourceFailure({
-  ...failure,errorCode:"SOURCE_FORMAT_INVALID"
- },allowed),false,"generic format failures remain fatal");
- assert.equal(validateAcquisitionFailureReport([failure,failure],allowed,[]),false,
-  "duplicate quarantine events remain invalid");
-});
-test("quarantines only MCM works with an explicit editorial review marker",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const heldSources=registry.sources.filter(source=>
-  source.sourceRepo==="tideswellgroup/multilingual-classics-markdown"&&
-  source.textQuality&&/unproofread|review-required|needs-review|pending-review/iu.test(source.textQuality)
- );
- assert.deepEqual(heldSources.map(source=>source.sourceId).sort(),[
-  "mcm-add-es-486a12c2",
-  "mcm-add-ko-0734b2bc"
- ]);
- for(const source of heldSources){
-  const failure={sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"};
-  assert.equal(isApprovedTransientSourceFailure(failure,allowed),true);
-  assert.equal(validateAcquisitionFailureReport([failure],allowed,[]),true);
-  assert.equal(validateAcquisitionFailureReport([failure],allowed,[source.sourceId]),false,
-   "a quarantined MCM work must never enter the acquired training set");
-  assert.equal(isApprovedTransientSourceFailure({...failure,languageBase:"en"},allowed),false);
-  assert.equal(isApprovedTransientSourceFailure({...failure,errorCode:"SOURCE_FORMAT_INVALID"},allowed),false,
-   "editorial quarantine cannot mask a malformed or integrity-failed source");
- }
- const nonMcm=registry.sources.find(source=>
-  source.sourceType==="common-voice-sentence-collector"
- );
- assert.ok(nonMcm);
- assert.equal(isApprovedTransientSourceFailure({
-  sourceId:nonMcm.sourceId,languageBase:nonMcm.languageBase,errorCode:"SOURCE_QUALITY_REVIEW_REQUIRED"
- },allowed),false,"the MCM-specific exception cannot quarantine unrelated sources");
-});
-
-test("rejects permanent source failures even when the source ID is allowlisted",async()=>{
- const root=await temporaryDirectory();
- await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath:path.join(root,"invalid-failure-profile.json"),
-  reportPath:path.join(root,"invalid-failure-profile.report.json"),
-  maxCodePoints:4000
- },{
-  validateImpl:async(options,dependencies)=>({
-   ...await fakeValidation(options,dependencies),
-   sourceFailures:[{sourceId:registry.sources[0].sourceId,languageBase:registry.sources[0].languageBase,errorCode:"SOURCE_HTTP_400"}]
-  })
- }),error=>{
-   assert.equal(error.code,"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
-   assert.match(error.message,/SOURCE_HTTP_400/u,"the failure report should identify the exact rejected source error code");
-   assert.ok(error.message.includes(registry.sources[0].sourceId),"the failure report should identify the exact rejected source");
-   return true;
+ if(options.resumeCheckpointBundlePath){
+  previousCheckpointBundle=JSON.parse(await readFile(options.resumeCheckpointBundlePath,"utf8"));
+  if(previousCheckpointBundle?.schema!=="runtime30-private-checkpoint-bundle/1"||
+     !Array.isArray(previousCheckpointBundle.sourceLedger)||
+     previousCheckpointBundle.sourceLedger.some(item=>typeof item?.sourceVersionId!=="string"||!item.sourceVersionId)||
+     previousCheckpointBundle.statisticalProfile?.schemaVersion!=="unicode-character-ngram-profile/1.1.0"||
+     previousCheckpointBundle.statisticalProfile?.modelType!=="hashed-unicode-character-ngram-frequency-profile"||
+     !Array.isArray(previousCheckpointBundle.statisticalProfile?.languages)||
+     previousCheckpointBundle.statisticalProfile.languages.length!==30||
+     !previousCheckpointBundle.neuralCheckpoint||
+     !["runtime30-specialist-corpus-pretraining/1.4.0","runtime30-specialist-corpus-pretraining/1.5.0","runtime30-specialist-corpus-pretraining/1.6.0","runtime30-specialist-corpus-pretraining/1.7.0","runtime30-specialist-corpus-pretraining/1.8.0","runtime30-specialist-corpus-pretraining/1.9.0",RUNTIME30_SPECIALIST_CORPUS_SCHEMA].includes(previousCheckpointBundle.specialistCheckpoint?.schema)||
+     previousCheckpointBundle.specialistCheckpoint?.languagesTrained!==30||
+     previousCheckpointBundle.specialistCheckpoint?.layersTrained?.length!==9)fail("Private checkpoint bundle schema or required engine snapshots are invalid.","CHECKPOINT_BUNDLE_INVALID");
+  const sourceIdentityMigration=migrateRuntime30PrivateCheckpointBundleSourceVersionIds(previousCheckpointBundle);
+  sourceIdentityMigrationSummary=Object.freeze({
+   status:sourceIdentityMigration.status,
+   migrated:sourceIdentityMigration.migrated,
+   remappedCount:sourceIdentityMigration.remappedCount,
+   stableIdentityPolicy:"runtime30-source-version/2"
   });
-});
-test("refuses to overwrite an existing private profile without an explicit flag",async()=>{
- const root=await temporaryDirectory();
- const outputPath=path.join(root,"existing-profile.json");
- const reportPath=path.join(root,"existing-profile.report.json");
- await writeFile(outputPath,"keep-existing-profile");
- await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath,reportPath,maxCodePoints:12000,overwrite:false
- },{
-  validateImpl:fakeValidation
- }),{code:"OUTPUT_ALREADY_EXISTS"});
- assert.equal(await readFile(outputPath,"utf8"),"keep-existing-profile");
-});
-test("cleanup removes temporary files generated by this test suite",async()=>{
- for(const directory of tempRoots)await rm(directory,{recursive:true,force:true});
- assert.ok(true);
-});
-
-
-test("interleaved holdout samples all regions without losing or duplicating code points",()=>{
- const points=Array.from({length:4000},(_,index)=>String.fromCodePoint(0x1000+index));
- const split=splitRuntime30TrainingHoldout(points);
- assert.equal(split.trainingCodePoints+split.holdoutCodePoints,points.length);
- assert.equal(split.graphemeCount,segmentExtendedGraphemes(points.join(""),points.length).graphemeCount);
- assert.equal(split.blockCount,16);
- assert.equal(split.holdoutEvery,4);
- assert.equal(split.trainingSegments.length,12);
- assert.equal(split.holdoutSegments.length,4);
- assert.deepEqual(split.trainingSegments.flat(),split.training);
- assert.deepEqual(split.holdoutSegments.flat(),split.holdout);
- for(const segment of [...split.trainingSegments,...split.holdoutSegments]){
-  const start=points.indexOf(segment[0]);
-  assert.ok(start>=0);
-  assert.deepEqual(segment,points.slice(start,start+segment.length),"each segment must remain one contiguous source span");
+  previousCheckpointBundle=sourceIdentityMigration.bundle;
+  previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(JSON.stringify(previousCheckpointBundle.neuralCheckpoint));
+  previousStatisticalProfile=previousCheckpointBundle.statisticalProfile;
+  if(sourceIdentityMigration.migrated){
+   dependencies.onProgress?.(Object.freeze({
+    event:"checkpoint-source-identity-migrated",
+    policy:"runtime30-source-version/2",
+    remappedSourceVersions:sourceIdentityMigration.remappedCount,
+    sampleHashRetainedAsSeparateProvenance:true,
+    normalizedContentHashAndRightsIdentityRequired:true
+   }));
+  }else if(sourceIdentityMigration.status==="legacy-source-identity-migration-rejected"||
+           sourceIdentityMigration.status==="legacy-ledger-incomplete"||
+           sourceIdentityMigration.status==="legacy-ledger-duplicate"){
+   dependencies.onProgress?.(Object.freeze({
+    event:"checkpoint-source-identity-migration-unavailable",
+    status:sourceIdentityMigration.status,
+    action:"retain-strict-source-ledger-reset"
+   }));
+  }
+  const bundleLedger=[...new Set(previousCheckpointBundle.sourceLedger.map(item=>item.sourceVersionId))].sort();
+  const neuralLedger=[...previousNeuralCheckpoint.sourceIds].sort();
+  const statisticalLedger=[...new Set(previousStatisticalProfile.languages.flatMap(language=>language.sources??[]))].sort();
+  const bundleLedgerSet=new Set(bundleLedger);
+  const unledgeredNeuralSources=neuralLedger.filter(sourceVersionId=>!bundleLedgerSet.has(sourceVersionId));
+  const unledgeredStatisticalSources=statisticalLedger.filter(sourceVersionId=>!bundleLedgerSet.has(sourceVersionId));
+  if(unledgeredNeuralSources.length>0||unledgeredStatisticalSources.length>0){
+   fail("Every engine-specific checkpoint source must be present in the private master source ledger.","CHECKPOINT_BUNDLE_LEDGER_MISMATCH");
+  }
+ }else if(options.resumeNeuralCheckpointPath){
+  previousNeuralCheckpoint=parseRuntime30NeuralCheckpoint(await readFile(options.resumeNeuralCheckpointPath,"utf8"));
  }
- assert.equal(split.training.length+split.holdout.length,points.length);
- assert.equal(new Set([...split.training,...split.holdout]).size,points.length);
- const holdoutStarts=split.holdoutSegments.map(segment=>points.indexOf(segment[0]));
- assert.ok(holdoutStarts[0]<1000,"holdout must include an early source region");
- assert.ok(holdoutStarts.at(-1)>=3000,"holdout must include a late source region");
-});
-
-test("interleaved holdout rejects malformed configuration and tiny inputs",()=>{
- assert.throws(()=>splitRuntime30TrainingHoldout(["a","b","c"]),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
- assert.throws(()=>splitRuntime30TrainingHoldout(["a","b","c","d"],1,16),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
- assert.throws(()=>splitRuntime30TrainingHoldout(["a","b","c","d"],4,15),{code:"RUNTIME_HOLDOUT_SPLIT_INVALID"});
-});
-
-test("large Unicode corpus sampling keeps exact code-point budget and eight separated windows",()=>{
- const source="A🙂漢字—".repeat(12000);
- const sample=sampleTextEvenly(source,4000);
- assert.equal(Array.from(sample).length,4000);
- assert.equal(sample.split("\n").length,8);
- assert.ok(sample.includes("🙂"));
- assert.ok(sample.includes("漢"));
-});
-
-test("neural epoch budget defaults to three and rejects unsafe overrides",()=>{
- assert.equal(resolveRuntime30NeuralEpochs(undefined),6);
- assert.equal(resolveRuntime30NeuralEpochs(""),6);
- assert.equal(resolveRuntime30NeuralEpochs("1"),1);
- assert.equal(resolveRuntime30NeuralEpochs("4"),4);
- assert.equal(resolveRuntime30NeuralEpochs("20"),20);
- for(const invalid of ["0","21","1.5","NaN","-1","many"]){
-  assert.throws(()=>resolveRuntime30NeuralEpochs(invalid),{code:"INVALID_NEURAL_EPOCHS"});
+ // Preserve pre-training snapshots even when an explicit rebuild invalidates resumable checkpoints.
+ let baselineNeuralCheckpoint=previousNeuralCheckpoint;
+ let baselineStatisticalProfile=previousStatisticalProfile;
+ let baselineCheckpointBundle=previousCheckpointBundle;
+ const baselineSourceVersions=new Set([
+  ...(baselineCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId),
+  ...(baselineNeuralCheckpoint?.sourceIds??[]),
+  ...(baselineStatisticalProfile?.languages??[]).flatMap(language=>language?.sources??[])
+ ].filter(value=>typeof value==="string"&&value.length>0));
+ const baselineTrainedSourceIds=new Set([...baselineSourceVersions].map(value=>value.split("@",1)[0]));
+ const baselineTrainedContentHashes=new Set(
+  (baselineCheckpointBundle?.sourceLedger??[])
+   .map(item=>item?.normalizedTextSha256)
+   .filter(value=>typeof value==="string"&&/^[a-f0-9]{64}$/iu.test(value))
+   .map(value=>value.toLowerCase())
+ );
+ if(ownerRegistry?.policyId!==EXTERNAL_CORPUS_POLICY_ID||ownerRegistry.registryId!==RUNTIME30_AUTHORIZED_REGISTRY_ID||ownerRegistry.neuralTrainingPolicyId!=="OWNER-RUNTIME30-NEURAL-TRAINING-2026-12-06"||ownerRegistry.neuralTrainingAllowed!==true||ownerRegistry.neuralCheckpointCreationAllowed!==true||ownerRegistry.neuralCheckpointPublicArtifactsAllowed!==false||ownerRegistry.neuralCheckpointRepositoryCommitAllowed!==false||ownerRegistry.trainingAllowed!==true||ownerRegistry.rawTextPersistenceAllowed!==false||ownerRegistry.rawTextUploadedAllowed!==false||ownerRegistry.rawTextCommittedAllowed!==false||ownerRegistry.requiredLanguageCount!==30||!Array.isArray(ownerRegistry.sources)||ownerRegistry.sources.length!==RUNTIME30_AUTHORIZED_SOURCE_COUNT)fail("Canonical owner training allowlist is invalid.","SOURCE_REGISTRY_INVALID");
+ const sourceIds=ownerRegistry.sources.map(source=>source.sourceId);
+ const sourceLanguages=ownerRegistry.sources.map(source=>source.languageBase);
+ const allowedSources=new Map(ownerRegistry.sources.map(source=>[source.sourceId,source]));
+ if(allowedSources.size!==ownerRegistry.sources.length||sourceIds.some(id=>typeof id!=="string"||id.length===0))fail("Canonical owner training allowlist contains duplicate or missing source IDs.","SOURCE_REGISTRY_INVALID");
+ const presentLanguages=new Set(sourceLanguages);
+ if(EXPECTED_LANGUAGES.some(language=>!presentLanguages.has(language))||sourceLanguages.some(language=>!EXPECTED_LANGUAGES.includes(language)))fail("Canonical owner training allowlist must cover the 30 target languages and may contain multiple works per language.","SOURCE_LANGUAGE_COVERAGE_INVALID");
+ const accumulator=createCharacterNgramAccumulator();
+ const sourceRows=[];
+ const neuralTrainingDocuments=[];
+ const statisticalTrainingDocuments=[];
+ const specialistTrainingDocuments=[];
+ const variantSpecialistTrainingDocuments=[];
+ const variantNeuralTrainingDocuments=[];
+ const variantNeuralHoldoutDocuments=[];
+ const neuralHoldoutDocuments=[];
+ const neuralIndependentHoldoutDocuments=[];
+ const sourceSamplesBySourceId=new Map();
+ const independentHoldoutSamples=new Map();
+ const probeSamples=new Map();
+ const holdoutSamples=new Map();
+ // Exact-locale runtime probes are withheld segments from that locale's own source, never base-language samples.
+ const variantHoldoutProbeSamples=new Map();
+ const languageSeen=new Set();
+ const languageSampleCodePoints=new Map();
+ const sampleHashesByLanguage=new Map();
+ const runtimeProbe=dependencies.runtimeProfileProbe??processLanguageDocument;
+ const runtimeOptions={
+  maxCodePoints,
+  onAcquiredSample:async(source,sample,acquired)=>{
+   const canonicalSource=allowedSources.get(source?.sourceId);
+   if(!canonicalSource||JSON.stringify(canonicalSource)!==JSON.stringify(source))fail("Source is not an exact entry of the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+   if(!assertApprovedTrainingSource(source))fail("Source rights/provenance validation failed.","SOURCE_NOT_ALLOWLISTED");
+   if(!EXPECTED_LANGUAGES.includes(source.languageBase)||!source.iso6393)fail("Source language or ISO 639-3 code missing.","SOURCE_LANGUAGE_INVALID");
+   const license=source.workLicense;
+   if(typeof license!=="string"||license.length===0)fail("Per-work source license missing.","SOURCE_LICENSE_MISSING");
+   if(acquired.license!==license)fail("Acquired text license does not match the exact per-work allowlist license for "+source.sourceId,"SOURCE_ACQUIRED_LICENSE_MISMATCH");
+   const sampleCodePoints=countUnicodeCodePoints(sample);
+   if(sampleCodePoints<MIN_SOURCE_CODE_POINTS||sampleCodePoints>maxCodePoints||acquired.sampledCodePoints!==sampleCodePoints)fail("Sample length or provenance count mismatch for "+source.languageBase,"SOURCE_SAMPLE_SIZE_INVALID");
+   const sampleHash=sha256(new TextEncoder().encode(sample));
+   const languageSampleHashes=sampleHashesByLanguage.get(source.languageBase)??new Set();
+   if(languageSampleHashes.has(sampleHash))fail("An identical normalized sample was supplied by more than one allowlisted source for "+source.languageBase+"; duplicate text must not inflate training or leak into holdout evaluation.","SOURCE_DUPLICATE_SAMPLE");
+   const expectedSourceVersion=resolveRuntime30SourceVersion(source,acquired.rawSha256);
+   const validTimestamp=typeof acquired.acquiredAtUtc==="string"&&Number.isFinite(Date.parse(acquired.acquiredAtUtc));
+   const validSourceHashes=typeof acquired.rawSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.rawSha256)&&
+    typeof acquired.textSha256==="string"&&/^[0-9a-f]{64}$/u.test(acquired.textSha256);
+   if(!validTimestamp||!validSourceHashes||acquired.sourceVersion!==expectedSourceVersion||
+      (acquired.sourceCommit??null)!==(source.sourceCommit??null)||
+      (acquired.sourcePath??null)!==(source.path??null)||
+      (acquired.sourceEbookId??null)!==(source.ebookId??null)||
+      (acquired?.sourceBlobSha1??null)!==(source.blobSha??null)||
+      (acquired?.sourceBlobSha256??null)!==(source.blobSha256??null)){
+    fail("Acquired source is missing its timestamp, immutable version or matching SHA-256 provenance: "+source.sourceId,"SOURCE_PROVENANCE_INVALID");
+   }
+   languageSampleHashes.add(sampleHash);
+   sampleHashesByLanguage.set(source.languageBase,languageSampleHashes);
+   languageSampleCodePoints.set(source.languageBase,(languageSampleCodePoints.get(source.languageBase)??0)+sampleCodePoints);
+   // Raw approved text remains transient in memory only until the complete-work
+   // holdout split is assigned after acquisition; it is never logged or serialized.
+   sourceSamplesBySourceId.set(source.sourceId,sample);
+   const split=splitRuntime30TrainingHoldoutText(sample);
+   const acquiredSourceRow=sourceMetadata(source,{
+    ...acquired,
+    sampleSha256:sampleHash,
+    trainingCodePoints:split.trainingCodePoints,
+    holdoutCodePoints:split.holdoutCodePoints
+   });
+   sourceRows.push(acquiredSourceRow);
+   const sourceVersionId=createRuntime30TrainingSourceVersionId(acquiredSourceRow);
+   const declaredLocale=source.locale??source.languageBase;
+   let localeLanguage;
+   try{
+    const canonicalLocale=Intl.getCanonicalLocales(declaredLocale)[0];
+    if(canonicalLocale!==declaredLocale)fail("Source locale is not a canonical BCP 47 tag: "+String(declaredLocale),"SOURCE_LOCALE_INVALID");
+    localeLanguage=new Intl.Locale(declaredLocale).language.toLowerCase();
+   }catch(error){
+    if(error?.code==="SOURCE_LOCALE_INVALID")throw error;
+    fail("Source declares an invalid BCP 47 locale tag: "+String(declaredLocale),"SOURCE_LOCALE_INVALID");
+   }
+   const localeMatchesBase=source.languageBase==="no"
+    ?["no","nb","nn"].includes(localeLanguage)
+    :localeLanguage===source.languageBase;
+   if(!localeMatchesBase)fail("Source locale does not belong to its declared base language: "+String(declaredLocale),"SOURCE_LOCALE_BASE_MISMATCH");
+   // A valid source locale need not be one of the runtime's 97 target tags.
+   // Such works still contribute to their verified base-language training
+   // profile, but never count as exact-variant training or runtime coverage.
+   const localeResolution=resolveLanguageTag(declaredLocale);
+   const exactVariantTag=localeResolution.status==="catalogued"&&
+    localeResolution.canonicalTag===declaredLocale&&localeResolution.isVariant
+      ?localeResolution.canonicalTag:null;
+   for(const segmentText of split.trainingSegments){
+    const trainingDocument={sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText};
+    neuralTrainingDocuments.push(trainingDocument);
+    statisticalTrainingDocuments.push(trainingDocument);
+    specialistTrainingDocuments.push(trainingDocument);
+    if(exactVariantTag){
+     variantSpecialistTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+     variantNeuralTrainingDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+    }
+   }
+   const heldOutSegments=split.holdoutSegments;
+   if(exactVariantTag){
+    const previousVariantProbe=variantHoldoutProbeSamples.get(exactVariantTag)??"";
+    variantHoldoutProbeSamples.set(exactVariantTag,(previousVariantProbe+"\n"+heldOutSegments.join("\n")).slice(0,12000));
+   }
+   for(const segmentText of heldOutSegments){
+    neuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:source.languageBase,text:segmentText});
+    if(exactVariantTag)variantNeuralHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:exactVariantTag,text:segmentText});
+   }
+   const probe=split.trainingSegments[0]?.slice(0,2000)??"";
+   if(probe.length===0||heldOutSegments.length===0||heldOutSegments.some(segment=>segment.length===0))fail("Training/holdout split is empty for "+source.languageBase,"RUNTIME_HOLDOUT_SPLIT_INVALID");
+   const existingProbe=probeSamples.get(source.languageBase)??"";
+   probeSamples.set(source.languageBase,(existingProbe+"\n"+probe).slice(0,12000));
+   const existingHoldout=holdoutSamples.get(source.languageBase)??[];
+   holdoutSamples.set(source.languageBase,[...existingHoldout,...heldOutSegments.map(text=>({sourceId:sourceVersionId,text}))]);
+   languageSeen.add(source.languageBase);
+   dependencies.onProgress?.(Object.freeze({
+    event:"source-acquired-and-validated",
+    languageBase:source.languageBase,
+    sourceId:source.sourceId,
+    sampledCodePoints:sampleCodePoints,
+    rawSourceBytes:acquired.rawBytes,
+    sourceSha256:acquired.rawSha256,
+    trainingCodePoints:split.trainingCodePoints,
+    holdoutCodePoints:split.holdoutCodePoints,
+    acquiredLanguageCount:languageSeen.size,
+    targetLanguageCount:30
+   }));
+  }
+ };
+ const validation=await (dependencies.validateImpl??validateApprovedLiteratureRuntime30)({maxCodePoints}, {
+  ...dependencies.validationDependencies,
+  onProgress:dependencies.onProgress,
+  onAcquiredSample:runtimeOptions.onAcquiredSample
+ });
+ if(validation.languagesRuntimeValidated!==30||validation.trainingPerformed!==false)fail("Source ingestion did not complete the 30-language validation pass.","RUNTIME30_ACQUISITION_INCOMPLETE");
+ if(languageSeen.size!==30||sourceRows.length!==validation.worksAcquired||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training input coverage does not match the successfully acquired authorized source set.","RUNTIME30_TRAINING_COVERAGE_INCOMPLETE");
+ const acquisitionFailureDiagnostics=Array.isArray(validation.sourceFailures)
+  ? validation.sourceFailures.slice(0,20).map(item=>({
+     sourceId:typeof item?.sourceId==="string"?item.sourceId.slice(0,160):null,
+     languageBase:typeof item?.languageBase==="string"?item.languageBase.slice(0,16):null,
+     errorCode:typeof item?.errorCode==="string"?item.errorCode.slice(0,96):null
+    }))
+  : {reportedType:typeof validation.sourceFailures};
+ if(!validateAcquisitionFailureReport(validation.sourceFailures,allowedSources,sourceRows.map(row=>row.sourceId)))fail("Acquisition quarantine contains an unapproved, duplicate, contradictory or mismatched source failure; details="+JSON.stringify(acquisitionFailureDiagnostics),"RUNTIME30_SOURCE_FAILURE_REPORT_INVALID");
+ // Select one complete acquired work per base language, only after transient
+ // acquisition failures are known. This prevents accidental source leakage.
+ const independentHoldoutSelection=selectRuntime30IndependentHoldoutSources(sourceRows,baselineTrainedSourceIds,baselineTrainedContentHashes);
+ const independentHoldoutSourceByLanguage=new Map();
+ for(const holdout of independentHoldoutSelection.perLanguage){
+  if(typeof holdout.holdoutSourceId!=="string"||holdout.holdoutSourceId.length===0){
+   fail("Independent holdout selector did not reserve a source for "+holdout.languageBase+"; "+
+    JSON.stringify({
+     availableSourceCount:holdout.availableSourceCount,
+     wholeWorkSourceCount:holdout.wholeWorkSourceCount,
+     auxiliaryDomainSourceCount:holdout.auxiliaryDomainSourceCount,
+     unseenSourceCount:holdout.unseenSourceCount,
+     baseWholeWorkSourceCount:holdout.baseWholeWorkSourceCount,
+     baseAuxiliarySourceCount:holdout.baseAuxiliarySourceCount,
+     previouslyTrainedSourceCount:holdout.previouslyTrainedSourceCount,
+     holdoutKind:holdout.holdoutKind
+    }),
+    "INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
+  }
+  const row=sourceRows.find(source=>source.sourceId===holdout.holdoutSourceId);
+  if(!row||row.languageBase!==holdout.languageBase||independentHoldoutSourceByLanguage.has(holdout.languageBase)){
+   fail("Selected independent holdout does not resolve to exactly one acquired row for "+holdout.languageBase+"; "+
+    JSON.stringify({selectedSourceId:holdout.holdoutSourceId,rowFound:row!==undefined,rowLanguageBase:row?.languageBase??null}),
+    "INDEPENDENT_HOLDOUT_SOURCE_IDENTITY_MISMATCH");
+  }
+  independentHoldoutSourceByLanguage.set(holdout.languageBase,row);
  }
-});
-test("rejects duplicate, acquired-and-failed, or language-mismatched quarantine entries",()=>{
- const allowed=new Map(registry.sources.map(source=>[source.sourceId,source]));
- const source=registry.sources[0],other=registry.sources[1];
- const valid={sourceId:source.sourceId,languageBase:source.languageBase,errorCode:"SOURCE_HTTP_429"};
- assert.equal(validateAcquisitionFailureReport([valid],allowed,[]),true);
- assert.equal(validateAcquisitionFailureReport([valid,valid],allowed,[]),false);
- assert.equal(validateAcquisitionFailureReport([valid],allowed,[source.sourceId]),false);
- assert.equal(validateAcquisitionFailureReport([{...valid,languageBase:"xx"}],allowed,[]),false);
- assert.equal(validateAcquisitionFailureReport([{sourceId:other.sourceId,languageBase:other.languageBase,errorCode:"SOURCE_HTTP_400"}],allowed,[]),false);
- const gutenberg=registry.sources.find(item=>item.sourceType==="project-gutenberg");
- assert.ok(gutenberg,"fixture must include an approved Gutenberg work");
- for(const errorCode of ["SOURCE_FORMAT_INVALID","SOURCE_METADATA_MISMATCH"]){
-  const quarantined={sourceId:gutenberg.sourceId,languageBase:gutenberg.languageBase,errorCode};
-  assert.equal(validateAcquisitionFailureReport([quarantined],allowed,[]),true,
-   "all official mirrors may fail source validation without invalidating unrelated authorized works");
-  assert.equal(validateAcquisitionFailureReport([quarantined],allowed,[gutenberg.sourceId]),false,
-   "a source cannot be both acquired and quarantined");
+ if(independentHoldoutSourceByLanguage.size!==EXPECTED_LANGUAGES.length||
+    EXPECTED_LANGUAGES.some(languageBase=>!independentHoldoutSourceByLanguage.has(languageBase))){
+  fail("Independent holdout source map must cover exactly all 30 base languages; "+
+   JSON.stringify({mappedLanguages:[...independentHoldoutSourceByLanguage.keys()].sort(),
+    missingLanguages:EXPECTED_LANGUAGES.filter(languageBase=>!independentHoldoutSourceByLanguage.has(languageBase))}),
+   "INDEPENDENT_HOLDOUT_SOURCE_COVERAGE_INVALID");
  }
- const commonVoice=registry.sources.find(item=>item.sourceType==="common-voice-sentence-collector");
- assert.ok(commonVoice);
- assert.equal(validateAcquisitionFailureReport([{
-  sourceId:commonVoice.sourceId,languageBase:commonVoice.languageBase,errorCode:"SOURCE_METADATA_MISMATCH"
- }],allowed,[]),false,"Gutenberg-specific quarantine codes must not apply to other source types");
-});
-
-
-test("private output transaction restores every previous checkpoint when a later commit rename fails",async()=>{
- const root=await temporaryDirectory();
- const first=path.join(root,"profile.json"),second=path.join(root,"checkpoint.json");
- await writeFile(first,"old-profile");await writeFile(second,"old-checkpoint");
- let renameCalls=0;
- await assert.rejects(()=>writePrivateFilesTransaction([
-  {target:first,content:"new-profile"},{target:second,content:"new-checkpoint"}
- ],true,{renameImpl:async(from,to)=>{
-  renameCalls++;
-  if(renameCalls===4)throw Object.assign(new Error("simulated commit failure"),{code:"EIO"});
-  const fs=await import("node:fs/promises");return fs.rename(from,to);
- }}),/simulated commit failure/u);
- assert.equal(await readFile(first,"utf8"),"old-profile");
- assert.equal(await readFile(second,"utf8"),"old-checkpoint");
-});
-test("private output transaction rejects duplicate targets before writing",async()=>{
- const root=await temporaryDirectory(),target=path.join(root,"same.json");
- await assert.rejects(()=>writePrivateFilesTransaction([
-  {target,content:"one"},{target,content:"two"}
- ]),{code:"OUTPUT_PATH_COLLISION"});
-});
-
-test("rejects acquired text when its per-work license differs from the owner allowlist",async()=>{
- const root=await temporaryDirectory();
- const target=registry.sources.find(source=>source.sourceType==="cc0-repository-file"&&!registry.sources.slice(0,2).some(failed=>failed.sourceId===source.sourceId));
- assert.ok(target);
- await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath:path.join(root,"license-mismatch.json"),
-  reportPath:path.join(root,"license-mismatch.report.json"),
-  maxCodePoints:4000
- },{
-  validateImpl:async(options,dependencies)=>fakeValidation(options,{
-   ...dependencies,
-   onAcquiredSample:async(source,sample,acquired)=>dependencies.onAcquiredSample(
-    source,sample,
-    source.sourceId===target.sourceId?{...acquired,license:"CC0-1.0"}:acquired
-   )
-  })
- }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
-});
-
-test("enforces the exact per-work license for every authorized corpus family",async()=>{
- const families=[...new Set(registry.sources.map(source=>source.sourceType))];
- assert.deepEqual(families.sort(),[
-  "cc0-bengali-rabichaya-work",
-  "cc0-repository-file",
-  "cc0-thai-oldbooks-work",
-  "commons-hindi-public-domain-scan",
-  "commons-public-domain-scan",
-  "commons-urdu-public-domain-scan",
-  "commons-vietnamese-public-domain-scan",
-  "commons-tamil-public-domain-scan",
-  "commons-arabic-public-domain-scan",
-  "commons-thai-public-domain-scan",
-  "commons-ukrainian-public-domain-scan",
-  "commons-farsi-public-domain-scan",
-  "common-voice-sentence-collector",
-  "korean-expired-work-plaintext",
-  "macocu-parallel-sentence-tsv",
-  "project-gutenberg",
-  "soranoha-public-domain-plaintext"
- ].sort());
- for(const family of families){
-  const root=await temporaryDirectory();
-  const target=registry.sources.find(source=>source.sourceType===family&&!registry.sources.slice(0,2).some(failed=>failed.sourceId===source.sourceId));
-  assert.ok(target);
-  await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-   outputPath:path.join(root,"license-mismatch-"+family+".json"),
-   reportPath:path.join(root,"license-mismatch-"+family+".report.json"),
-   maxCodePoints:4000
-  },{
-   validateImpl:async(options,dependencies)=>fakeValidation(options,{
-    ...dependencies,
-    onAcquiredSample:async(source,sample,acquired)=>dependencies.onAcquiredSample(
-     source,sample,
-     source.sourceId===target.sourceId?{...acquired,license:"UNAUTHORIZED-LICENSE-MISMATCH"}:acquired
-    )
+ const independentHoldoutSourceIds=new Set([...independentHoldoutSourceByLanguage.values()].map(row=>row.sourceId));
+ const independentHoldoutSourceVersions=new Set();
+ for(const row of sourceRows){
+  const isIndependentHoldout=independentHoldoutSourceIds.has(row.sourceId);
+  const holdoutMetadata=independentHoldoutSelection.perLanguage.find(item=>item.holdoutSourceId===row.sourceId);
+  row.independentHoldout=isIndependentHoldout;
+  row.holdoutKind=isIndependentHoldout?(holdoutMetadata?.holdoutKind??"independent-source"):"within-source-internal";
+  if(isIndependentHoldout){
+   row.independentHoldoutSourceType=holdoutMetadata?.holdoutSourceType??row.sourceType;
+   row.independentWholeWorkHoldout=row.holdoutKind==="whole-work";
+  }
+ }
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const row=independentHoldoutSourceByLanguage.get(languageBase);
+  const sourceVersionId=createRuntime30TrainingSourceVersionId(row);
+  const sample=sourceSamplesBySourceId.get(row.sourceId);
+  if(typeof sample!=="string"||sample.length===0)fail("Independent holdout source text was not retained for "+languageBase,"INDEPENDENT_HOLDOUT_SAMPLE_MISSING");
+  independentHoldoutSourceVersions.add(sourceVersionId);
+  independentHoldoutSamples.set(languageBase,sample);
+  neuralIndependentHoldoutDocuments.push({sourceId:sourceVersionId,languageTag:languageBase,text:sample});
+  row.trainingCodePoints=0;
+  row.holdoutCodePoints=row.sampledCodePoints;
+ }
+ const retainTrainingSource=document=>!independentHoldoutSourceVersions.has(document.sourceId);
+ statisticalTrainingDocuments.splice(0,statisticalTrainingDocuments.length,...statisticalTrainingDocuments.filter(retainTrainingSource));
+ neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retainTrainingSource));
+ specialistTrainingDocuments.splice(0,specialistTrainingDocuments.length,...specialistTrainingDocuments.filter(retainTrainingSource));
+ variantSpecialistTrainingDocuments.splice(0,variantSpecialistTrainingDocuments.length,...variantSpecialistTrainingDocuments.filter(retainTrainingSource));
+ variantNeuralTrainingDocuments.splice(0,variantNeuralTrainingDocuments.length,...variantNeuralTrainingDocuments.filter(retainTrainingSource));
+ neuralHoldoutDocuments.splice(0,neuralHoldoutDocuments.length,...neuralHoldoutDocuments.filter(retainTrainingSource));
+ variantNeuralHoldoutDocuments.splice(0,variantNeuralHoldoutDocuments.length,...variantNeuralHoldoutDocuments.filter(retainTrainingSource));
+ for(const [languageBase,entries] of holdoutSamples){
+  const retained=entries.filter(entry=>!independentHoldoutSourceVersions.has(entry.sourceId));
+  if(retained.length===0)holdoutSamples.delete(languageBase);
+  else holdoutSamples.set(languageBase,retained);
+ }
+ sourceSamplesBySourceId.clear();
+ dependencies.onProgress?.(Object.freeze({
+  event:"independent-source-holdout-selected",
+  sourceCount:independentHoldoutSelection.sourceCount,
+  languagesEvaluated:independentHoldoutSelection.languagesEvaluated,
+  completeLanguageCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  wholeWorkLanguagesEvaluated:independentHoldoutSelection.wholeWorkLanguagesEvaluated,
+  auxiliaryDomainLanguagesEvaluated:independentHoldoutSelection.auxiliaryDomainLanguagesEvaluated,
+  completeWholeWorkCoverage:independentHoldoutSelection.completeWholeWorkCoverage,
+  baselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
+  holdoutAlreadyInBaselineLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.holdoutSourcePreviouslyTrained===true).length,
+  missingLanguages:independentHoldoutSelection.missingLanguages,
+  trainingSourceCount:sourceRows.length-independentHoldoutSelection.sourceCount,
+  selection:independentHoldoutSelection.perLanguage
+ }));
+ if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
+ const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
+ const incrementalSourceDiversityPreflight=previousNeuralCheckpoint&&!explicitForceFullRetrain
+  ?auditRuntime30IncrementalSourceDiversity({
+    documents:neuralTrainingDocuments,
+    baselineTrainedSourceIds,
+    allowedSources
    })
-  }),{code:"SOURCE_ACQUIRED_LICENSE_MISMATCH"});
+  :Object.freeze({requiresFullRetrain:false,affectedLanguageTags:Object.freeze([]),perLanguage:Object.freeze([])});
+ const automaticFullRetrainTriggered=incrementalSourceDiversityPreflight.requiresFullRetrain;
+ const forceFullRetrainRequested=explicitForceFullRetrain||automaticFullRetrainTriggered;
+ if(automaticFullRetrainTriggered){
+  dependencies.onProgress?.(Object.freeze({
+   event:"incremental-source-diversity-promoted-to-full-retrain",
+   reason:"newly added works cannot satisfy both neural leave-one-work-out calibration and the statistical source-family floor; rebuild all engines from the complete authorized training partition",
+   affectedLanguageTags:incrementalSourceDiversityPreflight.affectedLanguageTags,
+   perLanguage:incrementalSourceDiversityPreflight.perLanguage,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   previousCheckpointsPreservedForPrePostEvaluation:true
+  }));
  }
-});
-
-test("rejects identical normalized samples across different works of the same language",async()=>{
- const root=await temporaryDirectory();
- const source=registry.sources.find(item=>item.languageBase==="en");
- const duplicateSource=registry.sources.find(item=>item.languageBase===source.languageBase&&item.sourceId!==source.sourceId);
- assert.ok(duplicateSource);
- const sample="Distinct test sample for duplicate detection. ".repeat(4);
- await assert.rejects(()=>trainApprovedLiteratureRuntime30({
-  outputPath:path.join(root,"duplicate-profile.json"),
-  reportPath:path.join(root,"duplicate-profile.report.json"),
-  maxCodePoints:4000,overwrite:false
- },{
-  validateImpl:async(_options,dependencies)=>{
-   const acquisitionFor=(item)=>{
-    const rawSha256=hash("raw duplicate:"+item.sourceId);
-    const sourceVersion=typeof item.sourceCommit==="string"&&item.sourceCommit.length>0&&
-     typeof item.path==="string"&&item.path.length>0
-      ?"git:"+item.sourceCommit+":"+item.path
-      :Number.isSafeInteger(item.ebookId)&&item.ebookId>0
-       ?"project-gutenberg:"+item.ebookId+":"+(item.lastUpdateDate??item.releaseDate??"release-date-unknown")
-       :"sha256:"+rawSha256;
+ // Calibrate incremental statistical-language updates only when newly added works
+ // satisfy the diversity preflight. Otherwise the full rebuild retains all current
+ // authorized training works and the original independent holdouts.
+ const statisticallyRejectedSourceVersions=new Set();
+ const statisticalUpdateSelection=[];
+ if(previousStatisticalProfile&&!forceFullRetrainRequested){
+  const baselineStatisticalSourceVersions=new Set(
+   (previousStatisticalProfile.languages??[]).flatMap(language=>language.sources??[])
+  );
+  // Keep every new work's withheld spans separate. A language-level concatenation
+  // can hide a regression on one work behind gains on another work.
+  const newSourceHoldoutSamplesBySource=new Map();
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const entries=holdoutSamples.get(languageBase)??[];
+   const selected=entries.filter(entry=>!baselineStatisticalSourceVersions.has(entry.sourceId));
+   const grouped=new Map();
+   for(const entry of selected){
+    const parts=grouped.get(entry.sourceId)??[];
+    parts.push(entry.text);
+    grouped.set(entry.sourceId,parts);
+   }
+   for(const [sourceId,parts] of grouped){
+    const sample=takeRuntime30UnicodePrefixByCodePoints(parts.join("\n"),4000);
+    if(sample.length>0)newSourceHoldoutSamplesBySource.set(sourceId,{languageBase,sample});
+   }
+  }
+  const newDocumentsByLanguage=new Map();
+  for(const document of statisticalTrainingDocuments){
+   if(baselineStatisticalSourceVersions.has(document.sourceId))continue;
+   const rows=newDocumentsByLanguage.get(document.languageTag)??[];
+   rows.push(document);
+   newDocumentsByLanguage.set(document.languageTag,rows);
+  }
+  let calibratedProfile=previousStatisticalProfile;
+  const manifestSeed=sha256("runtime30-statistical-incremental-calibration-v1");
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const documents=newDocumentsByLanguage.get(languageBase)??[];
+   if(documents.length===0)continue;
+   const sourceIds=[...new Set(documents.map(document=>document.sourceId))].sort();
+   const sourceHoldouts=sourceIds.map(sourceId=>({
+    sourceId,...(newSourceHoldoutSamplesBySource.get(sourceId)??{})
+   }));
+   if(sourceHoldouts.some(item=>typeof item.languageBase!=="string"||typeof item.sample!=="string"||item.sample.length===0)){
+    for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+    statisticalUpdateSelection.push(Object.freeze({
+     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.filter(item=>typeof item.sample==="string"&&item.sample.length>0).length,
+     accepted:false,reason:"new-source-per-work-internal-holdout-unavailable",regressions:[]
+    }));
+    continue;
+   }
+   const sourceFamilyKeys=sourceIds.map(sourceVersionId=>{
+    const source=allowedSources.get(sourceVersionId.split("@",1)[0]);
+    if(!source)fail("Statistical family audit source is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+    return resolveRuntime30TrainingSourceFamilyKey(source);
+   });
+   const distinctSourceFamilyKeys=[...new Set(sourceFamilyKeys)].sort();
+   const sourceMetadata=sourceIds.map(sourceVersionId=>{
+    const separator=sourceVersionId.indexOf("@");
+    const sourceId=separator>0?sourceVersionId.slice(0,separator):sourceVersionId;
+    const source=allowedSources.get(sourceId);
+    if(!source)fail("Statistical diversity policy source is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+    return source;
+   });
+   const diversityPolicy=resolveRuntime30StatisticalSourceDiversityPolicy({
+    sourceIds,sourceFamilyKeys,sourceMetadata,
+    minimumSourceFamilies:2,
+    minimumSingleFamilyWorks:5,
+    minimumSingleFamilyAuthors:5,
+    minimumSingleFamilyTrainingSources:4
+   });
+   if(!diversityPolicy.accepted){
+    for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+    statisticalUpdateSelection.push(Object.freeze({
+     languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,
+     accepted:false,reason:diversityPolicy.reason,improvedMetrics:0,
+     selectionScope:"source-diversity-gate",sourceFamilyPolicy:diversityPolicy.policy,
+     sourceFamilyCount:diversityPolicy.sourceFamilyCount,
+     sourceFamilyKeys:Object.freeze(distinctSourceFamilyKeys),
+     minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
+     minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+     distinctAuthorCount:diversityPolicy.distinctAuthorCount,
+     minimumDistinctAuthors:diversityPolicy.minimumDistinctAuthors,
+     regressions:[]
+    }));
+    continue;
+   }
+   const buildCandidateProfile=(trainingSourceIds)=>{
+    const selectedSourceIds=new Set(trainingSourceIds);
+    const deltaAccumulator=createCharacterNgramAccumulator();
+    for(const document of documents){
+     if(!selectedSourceIds.has(document.sourceId))continue;
+     const separator=document.sourceId.indexOf("@");
+     const sourceId=separator>0?document.sourceId.slice(0,separator):document.sourceId;
+     const source=allowedSources.get(sourceId);
+     if(!source)fail("Statistical calibration document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+     forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+      addCharacterNgramRecord(deltaAccumulator,{
+       languageBase:source.languageBase,sourceLanguageCode:source.iso6393,
+       text:chunk,source:document.sourceId,license:source.workLicense
+      });
+     });
+    }
+    if(deltaAccumulator.totalRecords<1)return null;
+    const deltaManifestSha256=sha256(manifestSeed+"\\u0000"+languageBase+"\\u0000"+trainingSourceIds.join("\\u0000"));
+    const deltaProfile=finalizeCharacterNgramModel(deltaAccumulator,{
+     alpha:calibratedProfile.smoothing.alpha,manifestSha256:deltaManifestSha256
+    });
+    return mergeCharacterNgramModels(calibratedProfile,deltaProfile,{
+     manifestSha256:deltaManifestSha256
+    });
+   };
+   const evaluateSourceHoldout=(candidateProfile,sourceId)=>{
+    const item=sourceHoldouts.find(entry=>entry.sourceId===sourceId);
+    if(!item)fail("Cross-work statistical holdout source is missing.","STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
+    const samples=new Map([[languageBase,item.sample]]);
+    const sourceMetadata=[{languageBase,sourceId:item.sourceId,independentHoldout:true}];
+    const evaluation=evaluateRuntime30StatisticalIndependentHoldout(candidateProfile,samples,sourceMetadata);
+    if(evaluation.perLanguage.length!==1)fail("Cross-work statistical holdout did not produce exactly one comparable language row.","STATISTICAL_CROSS_WORK_HOLDOUT_INCOMPLETE");
+    return evaluation.perLanguage;
+   };
+   const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
+    languageBase,
+    sourceIds,
+    baselineProfile:calibratedProfile,
+    minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+    minimumSourceFamilies:diversityPolicy.sourceFamilyCount,
+    sourceFamilyKeys,
+    buildCandidateProfile,
+    evaluateHoldout:evaluateSourceHoldout
+   });
+   if(selection.accepted){
+    const candidateProfile=buildCandidateProfile(sourceIds);
+    if(!candidateProfile)fail("Accepted cross-work statistical update produced an empty full candidate.","STATISTICAL_CROSS_WORK_CANDIDATE_EMPTY");
+    calibratedProfile=candidateProfile;
+   }
+   else for(const sourceId of sourceIds)statisticallyRejectedSourceVersions.add(sourceId);
+   statisticalUpdateSelection.push(Object.freeze({
+    languageBase,sourceCount:sourceIds.length,sourceHoldoutCount:sourceHoldouts.length,accepted:selection.accepted,
+    reason:selection.reason,improvedMetrics:selection.improvedMetrics,selectionScope:selection.selectionScope,
+    sourceFamilyCount:selection.sourceFamilyCount,minimumSourceFamilies:diversityPolicy.minimumSourceFamilies,
+     selectionMinimumSourceFamilies:selection.minimumSourceFamilies,
+    sourceFamilyPolicy:diversityPolicy.policy,
+    minimumTrainingSources:diversityPolicy.minimumTrainingSources,
+    distinctAuthorCount:diversityPolicy.distinctAuthorCount,
+    minimumDistinctAuthors:diversityPolicy.minimumDistinctAuthors,
+    sourceFamilyKeys:Object.freeze(distinctSourceFamilyKeys),regressions:selection.regressions
+   }));
+  }
+  if(statisticallyRejectedSourceVersions.size>0){
+   statisticalTrainingDocuments.splice(
+    0,statisticalTrainingDocuments.length,
+    ...statisticalTrainingDocuments.filter(document=>!statisticallyRejectedSourceVersions.has(document.sourceId))
+   );
+   for(const row of sourceRows){
+    if(statisticallyRejectedSourceVersions.has(createRuntime30TrainingSourceVersionId(row))){
+     row.statisticalTrainingCodePoints=0;
+     row.statisticalUpdateSelection="rejected-statistical-internal-holdout-or-source-diversity";
+    }
+   }
+  }
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-incremental-source-selection",
+   calibrationKind:"leave-one-new-work-out-cross-validation-with-source-family-or-five-author-multi-work-floor",
+   crossWorkHoldoutUsedForSelection:true,
+   minimumDistinctSourceFamilies:2,
+   singleFamilyMultiAuthorFallbackLanguages:statisticalUpdateSelection
+    .filter(item=>item.sourceFamilyPolicy==="single-family-multi-author-whole-work-cross-validation")
+    .map(item=>item.languageBase),
+   baselineCheckpointUsed:true,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languageUpdatesConsidered:statisticalUpdateSelection.length,
+   retainedLanguageTags:statisticalUpdateSelection.filter(item=>item.accepted).map(item=>item.languageBase),
+   rejectedLanguageTags:statisticalUpdateSelection.filter(item=>!item.accepted).map(item=>item.languageBase),
+   rejectedSourceVersionCount:statisticallyRejectedSourceVersions.size,
+   selections:Object.freeze(statisticalUpdateSelection)
+  }));
+ }
+ const sourcePartition=buildRuntime30EngineSourcePartition({
+  sourceRows,
+  statisticalDocuments:statisticalTrainingDocuments,
+  neuralDocuments:neuralTrainingDocuments,
+  specialistDocuments:specialistTrainingDocuments,
+  variantNeuralDocuments:variantNeuralTrainingDocuments,
+  variantSpecialistDocuments:variantSpecialistTrainingDocuments,
+  independentHoldoutSourceVersions
+ });
+ const trainingSourceRows=sourcePartition.trainingSourceRows;
+ const trainingSourcesPerLanguage=countRuntime30TrainingSourcesPerLanguage(trainingSourceRows,EXPECTED_LANGUAGES);
+ const trainingSourceDiversityCount=Object.values(trainingSourcesPerLanguage).reduce((sum,count)=>sum+count,0);
+ const currentSourceVersionIds=new Set(sourcePartition.sourceVersionIds);
+ const statisticalTrainingSourceVersions=new Set(sourcePartition.statisticalSourceVersionIds);
+ const neuralTrainingSourceVersions=new Set(sourcePartition.neuralSourceVersionIds);
+ const specialistTrainingSourceVersions=new Set(sourcePartition.specialistSourceVersionIds);
+ dependencies.onProgress?.(Object.freeze({
+  event:"training-source-partition-validated",
+  acquiredSourceCount:sourceRows.length,
+  trainingSourceCount:trainingSourceRows.length,
+  trainingSourceDiversityCount,
+  independentHoldoutSourceCount:independentHoldoutSourceVersions.size,
+  independentHoldoutLanguages:independentHoldoutSelection.languagesEvaluated,
+  completeIndependentHoldoutCoverage:independentHoldoutSelection.completeLanguageCoverage,
+  statisticalTrainingSourceCount:statisticalTrainingSourceVersions.size,
+  neuralTrainingSourceCount:neuralTrainingSourceVersions.size,
+  specialistTrainingSourceCount:specialistTrainingSourceVersions.size,
+  heldoutTrainingLeakCount:sourcePartition.heldoutTrainingLeakCount,
+  engineTrainingSourceSetsIdentical:sourcePartition.engineTrainingSourceSetsIdentical,
+  engineTrainingSourceSetsIndependent:sourcePartition.engineTrainingSourceSetsIndependent,
+  statisticalRejectedSourcesRemainEligibleForOtherEngines:true
+ }));
+ const previousVersionIds=new Set([
+  ...(previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"),
+  ...(previousNeuralCheckpoint?.sourceIds??[]),
+  ...(previousStatisticalProfile?.languages??[]).flatMap(language=>language?.sources??[])
+ ]);
+ const staleCheckpointSources=[...previousVersionIds].filter(sourceVersionId=>!currentSourceVersionIds.has(sourceVersionId));
+ if(staleCheckpointSources.length>0){
+  previousNeuralCheckpoint=null;
+  previousStatisticalProfile=null;
+  previousCheckpointBundle=null;
+  // A stale or rights-incompatible checkpoint is not an evaluation baseline either.
+  baselineNeuralCheckpoint=null;
+  baselineStatisticalProfile=null;
+  baselineCheckpointBundle=null;
+  dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; stale weights and their pre/post baseline are both excluded"}));
+ }
+ // Detect new code points only in the approved training partition. This avoids
+ // using any holdout for model selection and upgrades a frozen checkpoint vocabulary
+ // when new high-deficiency CJK source material actually contributes new characters.
+ const neuralVocabularyExpansionAudit=baselineNeuralCheckpoint
+  ?inspectRuntime30NovelNeuralVocabulary({
+    existingVocabulary:baselineNeuralCheckpoint.vocabulary,
+    trainingDocuments:selectRuntime30UnseenNeuralTrainingDocuments(neuralTrainingDocuments,baselineSourceVersions),
+    maxVocabulary:RUNTIME30_NEURAL_MAX_VOCABULARY
+   })
+  :null;
+ const automaticNeuralVocabularyExpansionDetected=neuralVocabularyExpansionAudit?.required===true;
+ if(automaticNeuralVocabularyExpansionDetected){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-vocabulary-expansion-deferred",
+   reason:neuralVocabularyExpansionAudit.reason,
+   action:"preserve-checkpoint-and-train-adapters-with-existing-vocabulary",
+   trainingPartitionOnly:true,
+   holdoutUsedForSelection:false,
+   previousCheckpointPreservedForTraining:baselineNeuralCheckpoint!==null,
+   newCodePointsRemainOutOfVocabularyTargets:baselineNeuralCheckpoint!==null,
+   automaticFullNeuralRebuildTriggered:false,
+   existingVocabularySize:neuralVocabularyExpansionAudit.existingVocabularySize,
+   maximumVocabulary:neuralVocabularyExpansionAudit.maxVocabulary,
+   remainingVocabularySlots:neuralVocabularyExpansionAudit.remainingVocabularySlots,
+   totalNovelDistinctCodePoints:neuralVocabularyExpansionAudit.totalNovelDistinctCodePoints,
+   focusLanguageTags:neuralVocabularyExpansionAudit.focusLanguageTags,
+   perLanguage:neuralVocabularyExpansionAudit.perLanguage.filter(row=>row.novelDistinctCodePoints>0)
+  }));
+ }
+ // A legacy neural schema requires a fresh neural checkpoint, not a forced
+ // rebuild of unrelated statistical and specialist engines. Keep the prior
+ // bundle available so unchanged engines can be reused with exact provenance;
+ // the legacy neural weights remain evaluation-only.
+ const neuralSchemaRequiresFullRebuild=Boolean(
+  previousNeuralCheckpoint&&previousNeuralCheckpoint.schema!==RUNTIME30_NEURAL_SCHEMA
+ );
+ const forceFullRetrain=forceFullRetrainRequested;
+ const forceNeuralRetrain=shouldForceRuntime30NeuralRetrain({
+  forceFullRetrain,
+  forceNeuralRetrain:options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain(),
+  neuralSchemaRequiresFullRebuild,
+  automaticVocabularyExpansionRequired:automaticNeuralVocabularyExpansionDetected
+ });
+ if(neuralSchemaRequiresFullRebuild&&!forceFullRetrain){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-legacy-schema-forced-neural-rebuild",
+   previousSchema:previousNeuralCheckpoint.schema,
+   requiredSchema:RUNTIME30_NEURAL_SCHEMA,
+   trainingWeightsResumed:false,
+   legacyCheckpointPreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   statisticalCheckpointPreserved:previousStatisticalProfile!==null,
+   specialistCheckpointPreserved:previousCheckpointBundle?.specialistCheckpoint!==undefined
+  }));
+ }
+ // Only an explicit full-retrain request invalidates all three engines.
+ // Neural-only rebuilds preserve unchanged statistical/specialist checkpoints.
+ const specialistReuseCheckpointBundle=forceFullRetrain?null:previousCheckpointBundle;
+ if(forceFullRetrain){
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-checkpoint-invalidated-for-full-retrain",
+   checkpointReused:false,
+   previousSchema:specialistReuseCheckpointBundle?.specialistCheckpoint?.schema??null,
+   previousDocumentCount:specialistReuseCheckpointBundle?.specialistCheckpoint?.documentsTrained??0,
+   reason:"explicit full three-engine rebuild requires specialist corpus training from the current authorized training partition"
+  }));
+  previousStatisticalProfile=null;
+  previousCheckpointBundle=null;
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint?.sourceIds.length??0;
+  // Keep the previous neural snapshot only as the independent pre-training
+  // comparison baseline. Do not seed a supposed full rebuild from those weights.
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-checkpoint-invalidated-for-full-retrain",
+   sourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   reason:"explicit full retrain rebuilds statistical, neural and specialist engines from the current authorized training partition; the prior compatible bundle is retained only for independent pre/post evaluation"
+  }));
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-checkpoint-invalidated-for-full-retrain",
+   reason:"explicit full retrain rebuilds statistical, neural and specialist engines from the complete authorized training partition; the prior checkpoint bundle remains evaluation-only"
+  }));
+ }else if(forceNeuralRetrain&&previousNeuralCheckpoint){
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint.sourceIds.length;
+  // Preserve the legacy/previous snapshot in baselineNeuralCheckpoint only.
+  // Clearing this training reference forces all neural tensors to initialize
+  // from scratch while leaving statistical and specialist weights untouched.
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-checkpoint-invalidated-for-neural-retrain",
+   scope:"neural-only",
+   sourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   statisticalCheckpointPreserved:previousStatisticalProfile!==null,
+   specialistCheckpointPreserved:specialistReuseCheckpointBundle?.specialistCheckpoint!==undefined
+  }));
+ }
+ if(options.forceNeuralRetrain!==undefined&&typeof options.forceNeuralRetrain!=="boolean")fail("forceNeuralRetrain must be a boolean.","INVALID_FORCE_NEURAL_RETRAIN");
+ const priorSourceLedgerVersionsForPreflight=new Set((previousCheckpointBundle?.sourceLedger??[]).map(item=>item?.sourceVersionId).filter(value=>typeof value==="string"));
+ const priorSourceLedgerMatchesForPreflight=Boolean(previousCheckpointBundle)&&
+  priorSourceLedgerVersionsForPreflight.size===currentSourceVersionIds.size&&
+  [...currentSourceVersionIds].every(sourceVersionId=>priorSourceLedgerVersionsForPreflight.has(sourceVersionId));
+ const specialistSchemaMatchesForPreflight=previousCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
+ const trainingCandidateWillBeCreated=forceFullRetrain||forceNeuralRetrain||
+  !previousCheckpointBundle||!previousNeuralCheckpoint||!previousStatisticalProfile||
+  accumulator.totalRecords>0||!priorSourceLedgerMatchesForPreflight||!specialistSchemaMatchesForPreflight;
+ dependencies.onProgress?.(Object.freeze({
+  event:"training-source-diversity-audited",
+  candidateTrainingWillExecute:trainingCandidateWillBeCreated,
+  minimumDistinctTrainingSourcesPerLanguage:RUNTIME30_MINIMUM_DISTINCT_TRAINING_SOURCES_PER_LANGUAGE,
+  trainingSourcesPerLanguage
+ }));
+ if(trainingCandidateWillBeCreated){
+  // Fail before statistical profile creation, specialist workers or neural SGD.
+  // The promotion gate repeats this assertion after evaluation as defense in depth.
+  assertRuntime30TrainingSourceCountsPerLanguage(trainingSourcesPerLanguage,EXPECTED_LANGUAGES);
+ }
+ if(forceNeuralRetrain&&previousNeuralCheckpoint){
+  const invalidatedNeuralSourceCount=previousNeuralCheckpoint.sourceIds.length;
+  // Forced neural retraining rebuilds all trainable neural parameters from the
+  // current authorized training partition. Keep the prior checkpoint only in
+  // baselineNeuralCheckpoint for independent pre/post evaluation; never seed
+  // the new model with old weights or count a replay as new learning.
+  // Statistical and specialist checkpoints keep their normal delta/reuse paths.
+  previousNeuralCheckpoint=null;
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-checkpoint-invalidated-for-neural-retrain",
+   scope:"neural-only",
+   invalidatedSourceCount:invalidatedNeuralSourceCount,
+   baselinePreservedForEvaluation:baselineNeuralCheckpoint!==null,
+   trainingWeightsResumed:false,
+   sharedTensorsFrozen:false,
+   reason:"RUNTIME30_FORCE_NEURAL_RETRAIN rebuilds all trainable neural tensors from approved training sources; the prior checkpoint is evaluation-only"
+  }));
+ }
+ const previousStatisticalSourceIds=new Set((previousStatisticalProfile?.languages??[]).flatMap(language=>language.sources??[]));
+ const bootstrapStatisticalBaselineRequired=baselineStatisticalProfile===null;
+ const bootstrapStatisticalAccumulator=bootstrapStatisticalBaselineRequired?createCharacterNgramAccumulator():null;
+ const bootstrapStatisticalCodePointsByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,0]));
+ for(const document of statisticalTrainingDocuments){
+  if(previousStatisticalSourceIds.has(document.sourceId))continue;
+  const sourceId=document.sourceId.slice(0,document.sourceId.indexOf("@"));
+  const source=allowedSources.get(sourceId);
+  if(!source)fail("Versioned statistical training document is not in the owner allowlist.","SOURCE_NOT_ALLOWLISTED");
+  if(bootstrapStatisticalAccumulator){
+   // First-release comparison baseline: use the first half of every already
+   // partitioned training segment. Complete-work holdouts were removed earlier.
+   // This baseline is evaluation-only and never becomes initialization weights.
+   const prefix=takeRuntime30UnicodePrefix(document.text,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION);
+   if(prefix.length>0){
+    bootstrapStatisticalCodePointsByLanguage.set(
+     source.languageBase,
+     (bootstrapStatisticalCodePointsByLanguage.get(source.languageBase)??0)+countUnicodeCodePoints(prefix)
+    );
+    forEachRuntime30UnicodeChunk(prefix,RECORD_CHUNK_CODE_POINTS,chunk=>{
+     addCharacterNgramRecord(bootstrapStatisticalAccumulator,{
+      languageBase:source.languageBase,
+      sourceLanguageCode:source.iso6393,
+      text:chunk,
+      source:document.sourceId,
+      license:source.workLicense
+     });
+    });
+   }
+  }
+  forEachRuntime30UnicodeChunk(document.text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+   addCharacterNgramRecord(accumulator,{
+    languageBase:source.languageBase,
+    sourceLanguageCode:source.iso6393,
+    text:chunk,
+    source:document.sourceId,
+    license:source.workLicense
+   });
+  });
+ }
+ const trainingCodePointsByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,0]));
+ for(const row of trainingSourceRows)trainingCodePointsByLanguage.set(row.languageBase,(trainingCodePointsByLanguage.get(row.languageBase)??0)+row.trainingCodePoints);
+ for(const languageBase of EXPECTED_LANGUAGES){
+  if((trainingCodePointsByLanguage.get(languageBase)??0)<MIN_CODE_POINTS)fail("Combined training text after independent-work reservation is insufficient for "+languageBase,"LANGUAGE_TEXT_TOO_SHORT");
+ }
+ const observedSourceIds=new Set(sourceRows.map(row=>row.sourceId));
+ if(observedSourceIds.size!==sourceRows.length||sourceRows.some(row=>!allowedSources.has(row.sourceId)))fail("Training contains a duplicate or non-allowlisted source.","RUNTIME30_TRAINING_SOURCE_COVERAGE_INCOMPLETE");
+ if(EXPECTED_LANGUAGES.some(language=>!languageSeen.has(language)))fail("One or more target languages have no acquired training source.","RUNTIME30_TRAINING_COVERAGE_INCOMPLETE");
+ const metadataCanonical=JSON.stringify(sourceRows);
+ const provenanceSha256=sha256(metadataCanonical);
+ let profile;
+ if(accumulator.totalRecords>0){
+  const deltaProfile=finalizeCharacterNgramModel(accumulator,{alpha:0.1,manifestSha256:provenanceSha256});
+  profile=previousStatisticalProfile
+   ?mergeCharacterNgramModels(previousStatisticalProfile,deltaProfile,{manifestSha256:provenanceSha256})
+   :deltaProfile;
+ }else if(previousStatisticalProfile){
+  profile={...previousStatisticalProfile,manifestSha256:provenanceSha256};
+ }else{
+  fail("No statistical source records were available for either a first training or a checkpoint delta.","STATISTICAL_TRAINING_EMPTY");
+ }
+ if(profile.languageCount!==30||profile.languages.length!==30||EXPECTED_LANGUAGES.some(language=>!profile.languages.some(item=>item.languageBase===language))){
+  fail("Merged statistical checkpoint does not cover all 30 required languages.","STATISTICAL_TRAINING_COVERAGE_INCOMPLETE");
+ }
+ let statisticalBaselineEvaluationKind=baselineStatisticalProfile?"previous-compatible-checkpoint":null;
+ if(bootstrapStatisticalAccumulator){
+  if(bootstrapStatisticalAccumulator.totalRecords<1||
+     EXPECTED_LANGUAGES.some(language=>(bootstrapStatisticalCodePointsByLanguage.get(language)??0)<1)){
+   fail("Same-cycle statistical baseline did not obtain training-only text for all 30 languages.","STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+  }
+  const bootstrapProfile=finalizeCharacterNgramModel(bootstrapStatisticalAccumulator,{
+   alpha:0.1,
+   manifestSha256:sha256(provenanceSha256+":runtime30-same-cycle-half-text-baseline-v1")
+  });
+  if(bootstrapProfile.languageCount!==30||bootstrapProfile.languages.length!==30||
+     EXPECTED_LANGUAGES.some(language=>!bootstrapProfile.languages.some(item=>item.languageBase===language))){
+   fail("Same-cycle statistical baseline must cover all 30 languages.","STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+  }
+  baselineStatisticalProfile=bootstrapProfile;
+  statisticalBaselineEvaluationKind="same-cycle-half-training-text";
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-bootstrap-baseline-ready",
+   baselineKind:statisticalBaselineEvaluationKind,
+   languages:bootstrapProfile.languageCount,
+   records:bootstrapProfile.totalRecords,
+   trainingOnly:true,
+   completeWorkHoldoutsUsed:false,
+   perLanguageCodePoints:Object.freeze(Object.fromEntries(bootstrapStatisticalCodePointsByLanguage))
+  }));
+  const bootstrapCrossWorkSelections=[];
+  const acceptedBootstrapLanguages=[];
+  const rolledBackBootstrapLanguages=[];
+  const sourceMetadataByVersion=new Map();
+  for(const source of sourceRows){
+   sourceMetadataByVersion.set(source.sourceId,source);
+  }
+  for(const languageBase of EXPECTED_LANGUAGES){
+   const documents=statisticalTrainingDocuments.filter(document=>document.languageTag===languageBase);
+   const sourceIds=[...new Set(documents.map(document=>document.sourceId))].sort();
+   if(sourceIds.length<2){
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:"insufficient-bootstrap-cross-work-source-count",
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:0
+    }));
+    continue;
+   }
+   const sourceMetadata=sourceIds.map(sourceVersionId=>{
+    const sourceId=sourceVersionId.split("@",1)[0];
+    const source=sourceMetadataByVersion.get(sourceId);
+    if(!source)fail("Bootstrap cross-work source is not in the exact owner allowlist: "+sourceId,"SOURCE_NOT_ALLOWLISTED");
+    return source;
+   });
+   const sourceFamilyKeys=sourceMetadata.map(resolveRuntime30TrainingSourceFamilyKey);
+   const sourceHoldoutCountById=new Map();
+   for(const entry of holdoutSamples.get(languageBase)??[]){
+    if(typeof entry?.sourceId==="string"&&typeof entry.text==="string"&&entry.text.length>0){
+     sourceHoldoutCountById.set(entry.sourceId,(sourceHoldoutCountById.get(entry.sourceId)??0)+countUnicodeCodePoints(entry.text));
+    }
+   }
+   const missingSourceHoldouts=sourceIds.filter(sourceId=>(sourceHoldoutCountById.get(sourceId)??0)<1);
+   if(missingSourceHoldouts.length>0){
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:"bootstrap-cross-work-holdout-unavailable",
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:0
+    }));
+    continue;
+   }
+   const buildFoldProfile=(template,trainingSourceIds,heldOutSourceId,baselineOnly)=>{
+    const included=new Set(trainingSourceIds);
+    const foldAccumulator=createCharacterNgramAccumulator();
+    for(const document of documents){
+     if(!included.has(document.sourceId))continue;
+     const sourceId=document.sourceId.split("@",1)[0];
+     const source=sourceMetadataByVersion.get(sourceId);
+     if(!source)fail("Bootstrap fold training source is not in the exact owner allowlist: "+sourceId,"SOURCE_NOT_ALLOWLISTED");
+     const text=baselineOnly
+      ?takeRuntime30UnicodePrefix(document.text,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION)
+      :document.text;
+     if(text.length===0)continue;
+     forEachRuntime30UnicodeChunk(text,RECORD_CHUNK_CODE_POINTS,chunk=>{
+      addCharacterNgramRecord(foldAccumulator,{
+       languageBase,sourceLanguageCode:source.iso6393,text:chunk,
+       source:document.sourceId,license:source.workLicense
+      });
+     });
+    }
+    if(foldAccumulator.totalRecords<1)return null;
+    const foldManifestSha256=sha256(
+     "runtime30-bootstrap-statistical-fold-v1\\u0000"+
+     provenanceSha256+"\\u0000"+languageBase+"\\u0000"+heldOutSourceId+"\\u0000"+
+     (baselineOnly?"baseline":"candidate")+"\\u0000"+[...trainingSourceIds].sort().join("\\u0000")
+    );
+    const foldModel=finalizeCharacterNgramModel(foldAccumulator,{
+     alpha:0.1,manifestSha256:foldManifestSha256
+    });
+    if(foldModel.languages.length!==1||foldModel.languages[0]?.languageBase!==languageBase){
+     fail("Bootstrap fold model did not produce exactly its target language: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_INVALID");
+    }
+    const target=template.languages.find(item=>item.languageBase===languageBase);
+    if(!target)fail("Bootstrap fold template omitted target language: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_INVALID");
+    const languages=template.languages.map(item=>item.languageBase===languageBase?foldModel.languages[0]:item);
     return {
-     rawSha256,textSha256:hash(sample),rawBytes:sample.length,
-     license:item.workLicense,sourceUrl:"https://example.invalid/"+item.sourceId,
-     proofUrl:"https://example.invalid/rights/"+item.sourceId,
-     acquiredAtUtc:"2026-12-09T00:00:00.000Z",sourceVersion,
-     sourceCommit:item.sourceCommit??null,sourcePath:item.path??null,
-     sourceEbookId:item.ebookId??null,sourceBlobSha1:item.blobSha??null,
-     sourceBlobSha256:item.blobSha256??null,
-     sampledCodePoints:Array.from(sample).length
+     ...template,
+     totalRecords:languages.reduce((total,item)=>total+item.recordCount,0),
+     languageCount:languages.length,
+     manifestSha256:sha256(foldManifestSha256+"\\u0000"+template.manifestSha256),
+     languages
     };
    };
-   await dependencies.onAcquiredSample(source,sample,acquisitionFor(source));
-   await dependencies.onAcquiredSample(duplicateSource,sample,acquisitionFor(duplicateSource));
-   throw new Error("duplicate sample should have been rejected before this point");
-  }
- }),{code:"SOURCE_DUPLICATE_SAMPLE"});
-});
-
-
-test("incremental neural adapter selection rolls back only languages whose independent holdout regresses",()=>{
- const baseline={
-  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es","fr"],vocabulary:["a","b"],
-  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
-  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
- };
- const candidate={...baseline,sourceIds:["approved-en","approved-es","approved-fr"],languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
- const before=[
-  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
-  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
-  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
- ];
- const after=[
-  {languageTag:"en",meanNegativeLogLikelihood:2.1,nextCodePointTop1Accuracy:0.21},
-  {languageTag:"es",meanNegativeLogLikelihood:2.9,nextCodePointTop1Accuracy:0.29},
-  {languageTag:"fr",meanNegativeLogLikelihood:3.8,nextCodePointTop1Accuracy:0.42}
- ];
- const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en","es","fr"],before,after);
- assert.deepEqual(selected.rolledBackLanguageTags,["en","es"]);
- assert.deepEqual(selected.retainedLanguageTags,["fr"]);
- assert.deepEqual(selected.unchangedLanguageTags,[]);
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2));
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),candidate.languageEmbeddings.slice(4,6));
- for(const key of ["embeddings","positionEmbeddings","outputWeights","outputBias"]){
-  assert.deepEqual(selected.checkpoint[key],baseline[key]);
- }
-});
-
-
-test("adapter selection requires meaningful internal gains on both metrics, not merely absence of regression",()=>{
- const baseline={
-  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es","fr"],vocabulary:["a","b"],
-  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
-  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
- };
- const candidate={...baseline,languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
- const before=[
-  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
-  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
-  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
- ];
- const after=[
-  {languageTag:"en",meanNegativeLogLikelihood:1.98,nextCodePointTop1Accuracy:0.201},
-  {languageTag:"es",meanNegativeLogLikelihood:2.98,nextCodePointTop1Accuracy:0.31},
-  {languageTag:"fr",meanNegativeLogLikelihood:3.98,nextCodePointTop1Accuracy:0.402}
- ];
- const selectionPolicy={minimumNllImprovement:0.01,minimumTop1Improvement:0.002};
- const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-  candidate,baseline,["fr","en","es"],before,after,selectionPolicy
- );
- assert.deepEqual(selected.updatedLanguageTags,["en","es","fr"],
-  "language selection metadata must be sorted deterministically regardless of input order");
- assert.deepEqual(selected.selectionMetrics.map(row=>row.languageTag),["en","es","fr"],
-  "selection metrics must use the same deterministic ordinal order");
- assert.deepEqual(selected.rolledBackLanguageTags,["en"]);
- assert.deepEqual(selected.retainedLanguageTags,["es","fr"]);
- assert.deepEqual(selected.unchangedLanguageTags,[]);
- assert.deepEqual(selected.selectionPolicy,selectionPolicy);
- assert.deepEqual(selected.selectionMetrics.map(row=>row.languageTag),["en","es","fr"]);
- const enMetrics=selected.selectionMetrics.find(row=>row.languageTag==="en");
- const esMetrics=selected.selectionMetrics.find(row=>row.languageTag==="es");
- const frMetrics=selected.selectionMetrics.find(row=>row.languageTag==="fr");
- assert.equal(enMetrics.decision,"rolled-back");
- assert.equal(enMetrics.nllFloorPassed,true);
- assert.equal(enMetrics.top1FloorPassed,false);
- assert.equal(esMetrics.decision,"retained");
- assert.equal(esMetrics.nllFloorPassed,true);
- assert.equal(esMetrics.top1FloorPassed,true);
- assert.equal(frMetrics.decision,"retained");
- assert.ok(Math.abs(frMetrics.top1Improvement-0.002)<1e-12);
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2),
-  "English changes below the Top-1 improvement floor must be rolled back");
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),candidate.languageEmbeddings.slice(2,4));
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),candidate.languageEmbeddings.slice(4,6));
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-  candidate,baseline,["en","es","fr"],before,after,{minimumNllImprovement:-0.1,minimumTop1Improvement:0.002}
- ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
-});
-
-test("adapter calibration holdout uses only new-source internal blocks for updated languages",()=>{
- const documents=[
-  {sourceId:"old-en",languageTag:"en",text:"previously trained english work"},
-  {sourceId:"new-en",languageTag:"en",text:"new english work holdout"},
-  {sourceId:"old-es",languageTag:"es",text:"previously trained spanish work"},
-  {sourceId:"new-es",languageTag:"es",text:"new spanish work holdout"}
- ];
- const selected=selectRuntime30AdapterCalibrationHoldoutDocuments(documents,new Set(["old-en","old-es"]),["en"]);
- assert.deepEqual(selected,[documents[1]]);
- assert.ok(selected.every(document=>!new Set(["old-en","old-es"]).has(document.sourceId)));
- assert.throws(()=>selectRuntime30AdapterCalibrationHoldoutDocuments(
-  documents,new Set(["old-en","new-en","old-es","new-es"]),["en"]
- ),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});
- assert.throws(()=>selectRuntime30AdapterCalibrationHoldoutDocuments(
-  documents,new Set(["old-en"]),["en","fr"]
- ),{code:"NEURAL_ADAPTER_HOLDOUT_NEW_SOURCE_MISSING"});
-});
-
-test("adapter selection applies conservative improvement margins and requires two independent training works per language",()=>{
- const baseline={
-  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es","fr"],vocabulary:["a","b"],
-  languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
-  embeddings:[1,2,3,4],positionEmbeddings:[5,6],outputWeights:[7,8,9,10],outputBias:[11,12]
- };
- const candidate={...baseline,languageEmbeddings:[0.9,0.8,0.7,0.6,0.8,0.7]};
- const before=[
-  {languageTag:"en",meanNegativeLogLikelihood:2,nextCodePointTop1Accuracy:0.2},
-  {languageTag:"es",meanNegativeLogLikelihood:3,nextCodePointTop1Accuracy:0.3},
-  {languageTag:"fr",meanNegativeLogLikelihood:4,nextCodePointTop1Accuracy:0.4}
- ];
- const after=[
-  {languageTag:"en",meanNegativeLogLikelihood:1.94,nextCodePointTop1Accuracy:0.212},
-  {languageTag:"es",meanNegativeLogLikelihood:2.93,nextCodePointTop1Accuracy:0.312},
-  {languageTag:"fr",meanNegativeLogLikelihood:3.96,nextCodePointTop1Accuracy:0.415}
- ];
- const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-  candidate,baseline,["en","es","fr"],before,after,
-  {minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2},
-  [{languageTag:"en",sourceCount:2},{languageTag:"es",sourceCount:1},{languageTag:"fr",sourceCount:3}]
- );
- assert.deepEqual(selected.retainedLanguageTags,["en"]);
- assert.deepEqual(selected.rolledBackLanguageTags,["es","fr"]);
- assert.deepEqual(selected.insufficientSourceDiversityTags,["es"]);
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(0,2),candidate.languageEmbeddings.slice(0,2));
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(4,6),baseline.languageEmbeddings.slice(4,6));
- const es=selected.selectionMetrics.find(row=>row.languageTag==="es");
- const fr=selected.selectionMetrics.find(row=>row.languageTag==="fr");
- assert.equal(es.decision,"rolled-back-insufficient-source-diversity");
- assert.equal(es.trainingSourceCount,1);
- assert.equal(fr.decision,"rolled-back");
- assert.equal(fr.nllFloorPassed,false);
- assert.equal(fr.top1FloorPassed,true);
- assert.deepEqual(selected.selectionPolicy,{minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2});
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-  candidate,baseline,["en","es","fr"],before,after,
-  {minimumNllImprovement:0.05,minimumTop1Improvement:0.01,minimumTrainingSourceCount:2}
- ),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
-});
-
-test("neural adapter selection uses leave-one-source-work-out folds and rejects per-work regression",()=>{
- const baseline={schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es","fr"],vocabulary:["a","b"],languageEmbeddings:[0.1,0.2,0.3,0.4,0.5,0.6],
-  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6,7,8],outputBias:[9,10]};
- const candidate={...baseline,languageEmbeddings:[0.1,0.2,0.9,0.8,0.5,0.6]};
- const folds=[
-  {languageTag:"es",sourceId:"work-a",baselineNll:3.2,candidateNll:3.0,baselineTop1:0.20,candidateTop1:0.21,trainingSourceCount:2},
-  {languageTag:"es",sourceId:"work-b",baselineNll:3.4,candidateNll:3.2,baselineTop1:0.18,candidateTop1:0.19,trainingSourceCount:2},
-  {languageTag:"es",sourceId:"work-c",baselineNll:3.1,candidateNll:3.0,baselineTop1:0.19,candidateTop1:0.20,trainingSourceCount:2}
- ];
- const policy={minimumNllImprovement:0.05,minimumTop1Improvement:0,minimumTrainingSourceCount:2};
- const accepted=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],folds,policy);
- assert.deepEqual(accepted.retainedLanguageTags,["es"]);assert.deepEqual(accepted.rolledBackLanguageTags,[]);
- assert.equal(accepted.selectionScope,"leave-one-source-work-out-cross-validation");
- assert.equal(accepted.independentHoldoutUsedForSelection,false);
- assert.equal(accepted.selectionMetrics[0].sourceHoldoutsCompared,3);
- assert.ok(accepted.selectionMetrics[0].meanNllImprovement>=0.05);
- assert.deepEqual(accepted.checkpoint.languageEmbeddings.slice(0,2),baseline.languageEmbeddings.slice(0,2));
- assert.deepEqual(accepted.checkpoint.languageEmbeddings.slice(4,6),baseline.languageEmbeddings.slice(4,6));
- const regressed=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],[
-  ...folds.slice(0,2),{...folds[2],candidateNll:3.25,candidateTop1:0.17}],policy);
- assert.deepEqual(regressed.rolledBackLanguageTags,["es"]);
- assert.deepEqual(regressed.checkpoint.languageEmbeddings.slice(2,4),baseline.languageEmbeddings.slice(2,4));
- assert.equal(regressed.selectionMetrics[0].noPerWorkRegression,false);
- const insufficient=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(candidate,baseline,["es"],folds.slice(0,2),policy);
- assert.deepEqual(insufficient.rolledBackLanguageTags,["es"]);
- assert.deepEqual(insufficient.insufficientSourceDiversityTags,["es"]);
-});
-
-test("incremental adapter selection accepts sparse holdout metrics only for updated languages",()=>{
- const baseline={
-  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es"],vocabulary:["a"],
-  languageEmbeddings:[0.1,0.2,0.3,0.4],
-  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6],outputBias:[7]
- };
- const candidate={...baseline,languageEmbeddings:[0.2,0.3,0.3,0.4]};
- const before=[{languageTag:"en",meanNegativeLogLikelihood:1,nextCodePointTop1Accuracy:0.5}];
- const after=[{languageTag:"en",meanNegativeLogLikelihood:0.8,nextCodePointTop1Accuracy:0.6}];
- const selected=selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],before,after);
- assert.deepEqual(selected.retainedLanguageTags,["en"]);
- assert.deepEqual(selected.rolledBackLanguageTags,[]);
- assert.deepEqual(selected.checkpoint.languageEmbeddings.slice(2),baseline.languageEmbeddings.slice(2),
-  "languages without new-source updates remain byte-for-byte unchanged");
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],[],after),
-  {code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
-});
-
-test("incremental neural adapter selection rejects incomplete metrics, shared-weight movement and changes to untouched adapters",()=>{
- const baseline={
-  schema:"runtime30-position-gated-char-context-v5",embeddingSize:2,contextWindowSize:8,
-  languageTags:["en","es"],vocabulary:["a"],languageEmbeddings:[0.1,0.2,0.3,0.4],
-  embeddings:[1,2],positionEmbeddings:[3,4],outputWeights:[5,6],outputBias:[7]
- };
- const candidate={...baseline,languageEmbeddings:[0.2,0.3,0.4,0.5]};
- const rows=["en","es"].map(languageTag=>({languageTag,meanNegativeLogLikelihood:1,nextCodePointTop1Accuracy:0.5}));
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression(candidate,baseline,["en"],rows,rows.slice(0,1)),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,outputBias:[7,8]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
- assert.throws(()=>selectRuntime30NeuralAdaptersWithoutHoldoutRegression({...candidate,languageEmbeddings:[0.2,0.3,0.8,0.9]},baseline,["en"],rows,rows),{code:"NEURAL_ADAPTER_QUALITY_SELECTION_INVALID"});
-});
-
-test("statistical cross-work selection rejects a single source family before fitting",()=>{
- const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-  languageBase:"es",sourceIds:["work-a","work-b","work-c"],
-  sourceFamilyKeys:["project-gutenberg","project-gutenberg","project-gutenberg"],minimumSourceFamilies:2,
-  baselineProfile:{id:"baseline"},
-  buildCandidateProfile:()=>{throw new Error("single-family candidates must not be fitted");},
-  evaluateHoldout:()=>{throw new Error("single-family candidates must not be evaluated");}
- });
- assert.equal(selection.accepted,false);assert.equal(selection.reason,"insufficient-cross-source-family-diversity");
- assert.equal(selection.sourceFamilyCount,1);assert.equal(selection.minimumSourceFamilies,2);
-});
-
-test("all nine Commons scan families qualify as complete works in single-family statistical diversity checks",()=>{
- const sourceTypes=[
-  "commons-public-domain-scan",
-  "commons-hindi-public-domain-scan",
-  "commons-urdu-public-domain-scan",
-  "commons-vietnamese-public-domain-scan",
-  "commons-tamil-public-domain-scan",
-  "commons-arabic-public-domain-scan",
-  "commons-thai-public-domain-scan",
-  "commons-ukrainian-public-domain-scan",
-  "commons-farsi-public-domain-scan"
- ];
- const sources=sourceTypes.map(sourceType=>registry.sources.find(source=>source.sourceType===sourceType));
- assert.ok(sources.every(Boolean));
- const sourceIds=sources.map(source=>source.sourceId+"@commons-family-test");
- const policy=resolveRuntime30StatisticalSourceDiversityPolicy({
-  sourceIds,
-  sourceFamilyKeys:sources.map(()=>"wikimedia-commons"),
-  sourceMetadata:sources
- });
- assert.equal(policy.accepted,true);
- assert.equal(policy.sourceFamilyCount,1);
- assert.equal(policy.distinctAuthorCount,9);
- assert.equal(policy.minimumDistinctAuthors,5);
- assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
-});
-
-test("single-family batches qualify only with five independent public-domain works by five named authors",()=>{
- const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
- const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
- const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
-  sourceId:sourceVersionId.split("@",1)[0],
-  sourceType:"project-gutenberg",
-  author:authors[index],
-  workLicense:"Public domain in the USA",
-  rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(1000+index)
- }));
- const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
- const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
- assert.equal(policy.accepted,true);
- assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
- assert.equal(policy.sourceFamilyCount,1);
- assert.equal(policy.distinctAuthorCount,5);
- assert.equal(policy.minimumDistinctAuthors,5);
- assert.equal(policy.minimumTrainingSources,4);
-});
-
-test("single-family fallback rejects too few works, repeated authors, anonymous works and non-public-domain material",()=>{
- const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
- const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
- const base=sourceIds.map((sourceVersionId,index)=>({
-  sourceId:sourceVersionId.split("@",1)[0],
-  sourceType:"project-gutenberg",
-  author:["Author A","Author B","Author C","Author D","Author E","Author B"][index],
-  workLicense:"Public domain in the USA",
-  rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(2000+index)
- }));
- const repeatedAuthors=base.map(source=>({...source,author:"Author A"}));
- const anonymous=base.map((source,index)=>index===5?{...source,author:"Anonymous"}:source);
- const restricted=base.map((source,index)=>index===5?{...source,workLicense:"CC-BY-SA-4.0"}:source);
- const tooFew=sourceIds.slice(0,4);
- for(const result of [
-  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds:tooFew,sourceFamilyKeys:sourceFamilyKeys.slice(0,4),sourceMetadata:base.slice(0,4)}),
-  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:repeatedAuthors}),
-  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:anonymous}),
-  resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata:restricted})
- ]){
-  assert.equal(result.accepted,false);
-  assert.equal(result.minimumSourceFamilies,2);
- }
-});
-
-test("single-family multi-author fallback still cross-validates every work and requires four other training works",()=>{
- const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
- const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
- const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
- const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
-  sourceId:sourceVersionId.split("@",1)[0],sourceType:"project-gutenberg",author:authors[index],
-  workLicense:"Public domain in the USA",rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(3000+index)
- }));
- const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
- const foldSizes=[];
- const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-  languageBase:"es",sourceIds,sourceFamilyKeys,
-  minimumSourceFamilies:policy.sourceFamilyCount,
-  minimumTrainingSources:policy.minimumTrainingSources,
-  baselineProfile:{kind:"baseline"},
-  buildCandidateProfile:(trainingIds,heldOutSourceId)=>{
-   assert.equal(trainingIds.includes(heldOutSourceId),false);
-   foldSizes.push(trainingIds.length);
-   return {kind:"candidate"};
-  },
-  evaluateHoldout:(profile,sourceId)=>[{
-   languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
-   top1ScoreMargin:profile.kind==="candidate"?0.31:0.30,
-   expectedLanguageScore:profile.kind==="candidate"?-4.9:-5.0,
-   expectedLanguageScoreGap:profile.kind==="candidate"?0.21:0.20
-  }]
- });
- assert.equal(selection.accepted,true);
- assert.equal(selection.sourceHoldoutsCompared,6);
- assert.equal(selection.regressions.length,0);
- assert.deepEqual(foldSizes,[5,5,5,5,5,5]);
-});
-
-test("single-family multi-author fallback rejects even one work-level metric regression",()=>{
- const sourceIds=["work-a@v1","work-b@v1","work-c@v1","work-d@v1","work-e@v1","work-f@v1"];
- const sourceFamilyKeys=sourceIds.map(()=>"project-gutenberg");
- const authors=["Author Alpha","Author Beta","Author Gamma","Author Delta","Author Epsilon","Author Beta"];
- const sourceMetadata=sourceIds.map((sourceVersionId,index)=>({
-  sourceId:sourceVersionId.split("@",1)[0],sourceType:"project-gutenberg",author:authors[index],
-  workLicense:"Public domain in the USA",rightsProofUrl:"https://www.gutenberg.org/ebooks/"+(4000+index)
- }));
- const policy=resolveRuntime30StatisticalSourceDiversityPolicy({sourceIds,sourceFamilyKeys,sourceMetadata});
- const selection=selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-  languageBase:"es",sourceIds,sourceFamilyKeys,
-  minimumSourceFamilies:policy.sourceFamilyCount,
-  minimumTrainingSources:policy.minimumTrainingSources,
-  baselineProfile:{kind:"baseline"},
-  buildCandidateProfile:()=>({kind:"candidate"}),
-  evaluateHoldout:(profile,sourceId)=>[{
-   languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
-   top1ScoreMargin:profile.kind==="candidate"&&sourceId==="work-f@v1"?0.29:0.31,
-   expectedLanguageScore:profile.kind==="candidate"?-4.9:-5.0,
-   expectedLanguageScoreGap:profile.kind==="candidate"?0.21:0.20
-  }]
- });
- assert.equal(selection.accepted,false);
- assert.equal(selection.reason,"internal-holdout-regression");
- assert.ok(selection.regressions.some(row=>row.sourceId==="work-f@v1"));
-});
-
-
-test("pre/post holdout comparison reports balanced per-language improvements and regressions",()=>{
- const before=[
-  {languageBase:"en",correctTop1:true,meanNegativeLogLikelihood:1.2},
-  {languageBase:"es",correctTop1:false,meanNegativeLogLikelihood:0.9},
-  {languageBase:"zh",correctTop1:true,meanNegativeLogLikelihood:1.4}
- ];
- const after=[
-  {languageBase:"en",correctTop1:true,meanNegativeLogLikelihood:1.0},
-  {languageBase:"es",correctTop1:true,meanNegativeLogLikelihood:1.1},
-  {languageBase:"zh",correctTop1:false,meanNegativeLogLikelihood:1.4}
- ];
- const accuracy=compareRuntime30PerLanguageMetrics(before,after,"correctTop1","higher");
- assert.equal(accuracy.languagesCompared,3);
- assert.equal(accuracy.meanBefore,2/3);
- assert.equal(accuracy.meanAfter,2/3);
- assert.equal(accuracy.improvedLanguages,1);
- assert.equal(accuracy.degradedLanguages,1);
- assert.equal(accuracy.unchangedLanguages,1);
- assert.equal(accuracy.perLanguage.find(row=>row.languageTag==="es")?.trend,"improved");
- const loss=compareRuntime30PerLanguageMetrics(before,after,"meanNegativeLogLikelihood","lower");
- assert.equal(loss.improvedLanguages,1);
- assert.equal(loss.degradedLanguages,1);
- assert.equal(loss.unchangedLanguages,1);
- assert.ok(loss.meanDelta!==null&&Math.abs(loss.meanDelta)<1e-12);
-});
-test("pre/post holdout comparison rejects duplicate, missing and invalid metric rows",()=>{
- assert.throws(()=>compareRuntime30PerLanguageMetrics(
-  [{languageTag:"en",score:1},{languageTag:"en",score:2}],
-  [{languageTag:"en",score:3}],"score"
- ),/duplicate|missing|non-numeric/);
- assert.throws(()=>compareRuntime30PerLanguageMetrics(
-  [{languageTag:"en",score:"bad"}],[{languageTag:"en",score:1}],"score"
- ),/duplicate|missing|non-numeric/);
- assert.throws(()=>compareRuntime30PerLanguageMetrics([],[],"score","sideways"),/valid direction/);
-});
-
-const { selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression } =
-  await import("../scripts/runtime30-statistical-adapter-selection.mjs");
-
-test("statistical incremental update selection retains only internal-holdout improvements without regressions", () => {
-  const baseline = { perLanguage: [
-    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.4,
-      expectedLanguageScore: -5, expectedLanguageScoreGap: 0.3 },
-    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
-      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
-  ] };
-  const candidate = { perLanguage: [
-    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.42,
-      expectedLanguageScore: -4.9, expectedLanguageScoreGap: 0.32 },
-    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
-      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
-  ] };
-  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
-  assert.equal(selected.accepted, true);
-  assert.equal(selected.reason, "internal-holdout-improved-without-regression");
-  assert.equal(selected.regressions.length, 0);
-  assert.ok(selected.improvedMetrics > 0);
-});
-
-test("statistical incremental update selection rejects score regressions even when Top-1 is unchanged", () => {
-  const baseline = { perLanguage: [
-    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.4,
-      expectedLanguageScore: -5, expectedLanguageScoreGap: 0.3 },
-    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
-      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
-  ] };
-  const candidate = { perLanguage: [
-    { languageBase: "es", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.35,
-      expectedLanguageScore: -5.1, expectedLanguageScoreGap: 0.25 },
-    { languageBase: "pt", correctTop1: true, correctTop3: true, top1ScoreMargin: 0.2,
-      expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 },
-  ] };
-  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
-  assert.equal(selected.accepted, false);
-  assert.equal(selected.reason, "internal-holdout-regression");
-  assert.ok(selected.regressions.length >= 1);
-});
-
-test("statistical incremental update selection rejects a flat candidate instead of counting parameter changes as learning", () => {
-  const rows = [{ languageBase: "en", correctTop1: true, correctTop3: true,
-    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 }];
-  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-    { perLanguage: rows }, { perLanguage: rows.map(row => ({ ...row })) });
-  assert.equal(selected.accepted, false);
-  assert.equal(selected.reason, "no-measurable-internal-holdout-improvement");
-});
-
-test("statistical incremental selection rejects a work-level regression hidden by another work's improvement", () => {
-  const base = {
-    languageBase: "es",
-    correctTop1: true,
-    correctTop3: true,
-    top1ScoreMargin: 0.4,
-    expectedLanguageScore: -5,
-    expectedLanguageScoreGap: 0.3
-  };
-  const baseline = { perLanguage: [
-    { ...base, sourceId: "es-work-a" },
-    { ...base, sourceId: "es-work-b" }
-  ] };
-  const candidate = { perLanguage: [
-    { ...base, sourceId: "es-work-a", top1ScoreMargin: 0.45, expectedLanguageScore: -4.9, expectedLanguageScoreGap: 0.35 },
-    { ...base, sourceId: "es-work-b", top1ScoreMargin: 0.3, expectedLanguageScore: -5.1, expectedLanguageScoreGap: 0.2 }
-  ] };
-  const selected = selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(baseline, candidate);
-  assert.equal(selected.accepted, false);
-  assert.equal(selected.languagesCompared, 1);
-  assert.equal(selected.sourceHoldoutsCompared, 2);
-  assert.equal(selected.reason, "internal-holdout-regression");
-  assert.ok(selected.regressions.some(row => row.languageBase === "es" && row.sourceId === "es-work-b"));
-});
-
-test("statistical incremental selection rejects duplicate work-level holdout identifiers", () => {
-  const row = { languageBase: "es", sourceId: "es-work-a", correctTop1: true, correctTop3: true,
-    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 };
-  assert.throws(
-    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-      { perLanguage: [row, { ...row }] }, { perLanguage: [row, { ...row }] }),
-    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
-});
-
-test("statistical incremental update selection rejects mismatched or malformed holdout comparisons", () => {
-  const row = { languageBase: "en", correctTop1: true, correctTop3: true,
-    top1ScoreMargin: 0.2, expectedLanguageScore: -4, expectedLanguageScoreGap: 0.1 };
-  assert.throws(
-    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-      { perLanguage: [row] }, { perLanguage: [{ ...row, languageBase: "es" }] }),
-    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
-  assert.throws(
-    () => selectRuntime30StatisticalLanguageUpdateWithoutHoldoutRegression(
-      { perLanguage: [row] }, { perLanguage: [{ ...row, expectedLanguageScore: NaN }] }),
-    { code: "STATISTICAL_ADAPTER_SELECTION_INVALID" });
-});
-
-
-test("statistical incremental selection uses leave-one-work-out folds with no same-work training leakage", () => {
-  const sourceIds = ["work-es-a", "work-es-b", "work-es-c"];
-  const fittedFolds = [];
-  const baselineProfile = { baseline: true };
-  const metricRow = (sourceId, delta = 0) => ({
-    languageBase: "es",
-    sourceId,
-    correctTop1: true,
-    correctTop3: true,
-    top1ScoreMargin: 0.2 + delta,
-    expectedLanguageScore: -4 + delta,
-    expectedLanguageScoreGap: 0.1 + delta,
-  });
-  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-    languageBase: "es",
-    sourceIds,
-    baselineProfile,
-    minimumTrainingSources: 1,
-    buildCandidateProfile(trainingSourceIds, heldOutSourceId) {
-      assert.equal(trainingSourceIds.includes(heldOutSourceId), false);
-      fittedFolds.push({ heldOutSourceId, trainingSourceIds: [...trainingSourceIds] });
-      return { trainingSourceIds };
-    },
-    evaluateHoldout(profile, sourceId) {
-      return [metricRow(sourceId, profile.baseline ? 0 : 0.02)];
-    },
-  });
-  assert.equal(selection.accepted, true);
-  assert.equal(selection.sourceHoldoutsCompared, 3);
-  assert.equal(selection.selectionScope, "leave-one-source-work-out-cross-validation");
-  assert.deepEqual(fittedFolds.map(fold => fold.heldOutSourceId), [...sourceIds].sort());
-  for (const fold of fittedFolds) {
-    assert.equal(fold.trainingSourceIds.length, 2);
-    assert.equal(fold.trainingSourceIds.includes(fold.heldOutSourceId), false);
-  }
-});
-
-test("statistical cross-work selection rejects any held-out-work regression", () => {
-  const sourceIds = ["work-es-a", "work-es-b", "work-es-c"];
-  const baselineProfile = { baseline: true };
-  const metricRow = (sourceId, delta = 0) => ({
-    languageBase: "es",
-    sourceId,
-    correctTop1: true,
-    correctTop3: true,
-    top1ScoreMargin: 0.2 + delta,
-    expectedLanguageScore: -4 + delta,
-    expectedLanguageScoreGap: 0.1 + delta,
-  });
-  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-    languageBase: "es",
-    sourceIds,
-    baselineProfile,
-    minimumTrainingSources: 1,
-    buildCandidateProfile: trainingSourceIds => ({ trainingSourceIds }),
-    evaluateHoldout(profile, sourceId) {
-      if (profile.baseline) return [metricRow(sourceId)];
-      return [metricRow(sourceId, sourceId === "work-es-c" ? -0.02 : 0.02)];
-    },
-  });
-  assert.equal(selection.accepted, false);
-  assert.equal(selection.reason, "internal-holdout-regression");
-  assert.ok(selection.regressions.length > 0);
-});
-
-test("statistical cross-work selection refuses a single-work update", () => {
-  let buildCount = 0;
-  const selection = selectRuntime30StatisticalCrossWorkUpdateWithoutHoldoutRegression({
-    languageBase: "es",
-    sourceIds: ["work-es-only"],
-    baselineProfile: { baseline: true },
-    buildCandidateProfile() {
-      buildCount += 1;
-      return {};
-    },
-    evaluateHoldout() {
-      return [];
-    },
-  });
-  assert.equal(selection.accepted, false);
-  assert.equal(selection.reason, "insufficient-cross-work-training-source-diversity");
-  assert.equal(buildCount, 0);
-});
-
-
-test("Thai Old Books works preserve title-level source identity and qualify only with distinct acquired authors",()=>{
- assert.equal(RUNTIME30_THAI_OLDBOOK_WORKS.length,75);
- const works=RUNTIME30_THAI_OLDBOOK_WORKS.slice(0,6);
- const sources=works.map((work,index)=>({
-  ...work,author:"Thai author "+(index+1),
-  sourceRepo:"pythainlp/thai-oldbooks",
-  workLicense:"Public domain in Thailand",
-  rightsProofUrl:"https://www.wipo.int/wipolex/en/legislation/details/3801",
-  licenseProofUrl:"https://huggingface.co/datasets/pythainlp/thai-oldbooks"
- }));
- assert.equal(resolveRuntime30TrainingSourceFamilyKey(sources[0]),"pythainlp-thai-oldbooks-vajirayana");
- const ids=sources.map(source=>source.sourceId+"@"+String(source.sourceId.length));
- const family=resolveRuntime30TrainingSourceFamilyKey(sources[0]);
- const policy=resolveRuntime30StatisticalSourceDiversityPolicy({
-  sourceIds:ids,sourceFamilyKeys:sources.map(()=>family),sourceMetadata:sources
- });
- assert.equal(policy.accepted,true);
- assert.equal(policy.policy,"single-family-multi-author-whole-work-cross-validation");
- assert.equal(policy.minimumTrainingSources,4);
- assert.equal(policy.distinctAuthorCount,6);
- const repeated=sources.map(source=>({...source,author:"One author"}));
- const rejected=resolveRuntime30StatisticalSourceDiversityPolicy({
-  sourceIds:ids,sourceFamilyKeys:sources.map(()=>family),sourceMetadata:repeated
- });
- assert.equal(rejected.accepted,false);
- assert.equal(rejected.reason,"insufficient-single-family-author-and-work-diversity");
-});
-
-test("bootstrap statistical selection rebuilds both sides without the held-out work", () => {
-  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];
-  const sourceMetadata=sourceIds.map((id,index)=>({
-    sourceId:id.split("@")[0],
-    sourceType:index%2===0?"project-gutenberg":"cc0-repository-file",
-    author:"Author "+index,
-    workLicense:"Public domain in the United States",
-    rightsProofUrl:"https://example.invalid/rights"
-  }));
-  const sourceFamilyKeys=sourceIds.map((_,index)=>index%2===0?"gutenberg":"commons");
-  const holdoutSourceIds=[sourceIds[0],sourceIds[1]];
-  const foldRuns=[];
-  const row=(sourceId,delta)=>({
-    languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
-    top1ScoreMargin:0.2+delta,expectedLanguageScore:-4+delta,
-    expectedLanguageScoreGap:0.1+delta
-  });
-  const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
-    languageBase:"es",sourceIds,holdoutSourceIds,sourceFamilyKeys,sourceMetadata,
-    buildBaselineProfile(trainingIds,heldOut){
-      assert.equal(trainingIds.includes(heldOut),false);
-      foldRuns.push({kind:"baseline",heldOut,trainingIds:[...trainingIds]});
-      return {candidate:false,languages:[{languageBase:"es",sources:[...trainingIds]}]};
-    },
-    buildCandidateProfile(trainingIds,heldOut){
-      assert.equal(trainingIds.includes(heldOut),false);
-      foldRuns.push({kind:"candidate",heldOut,trainingIds:[...trainingIds]});
-      return {candidate:true,languages:[{languageBase:"es",sources:[...trainingIds]}]};
-    },
-    evaluateHoldout(profile,sourceId){
-      assert.equal(profile.languages[0].sources.includes(sourceId),false,
-        "neither side may include the work it is tested on");
-      return [row(sourceId,profile.candidate?0.05:0)];
-    }
-  });
-  assert.equal(selection.accepted,true);
-  assert.equal(selection.selectionScope,"bootstrap-language-mean-leave-one-source-work-out-training-only");
-  assert.equal(selection.independentWholeWorkHoldoutUsedForSelection,false);
-  assert.deepEqual(selection.holdoutSourceIds,[...holdoutSourceIds].sort());
-  assert.equal(selection.sourceHoldoutsCompared,2);
-  assert.equal(foldRuns.length,4);
-  for(const fold of foldRuns){
-    assert.equal(fold.trainingIds.length,3);
-    assert.equal(fold.trainingIds.includes(fold.heldOut),false);
-  }
-});
-
-test("bootstrap statistical selection accepts offsetting work variation only when language means improve without regression", () => {
-  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1","work-es-d@v1"];
-  const sourceMetadata=sourceIds.map((id,index)=>({
-    sourceId:id.split("@")[0],sourceType:"project-gutenberg",author:"Author "+index,
-    workLicense:"Public domain in the United States",rightsProofUrl:"https://example.invalid/rights"
-  }));
-  const metric=(sourceId,delta)=>({
-    languageBase:"es",sourceId,correctTop1:true,correctTop3:true,
-    top1ScoreMargin:0.2+delta,expectedLanguageScore:-4+delta,
-    expectedLanguageScoreGap:0.1+delta
-  });
-  const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
-    languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0],sourceIds[1]],
-    sourceFamilyKeys:sourceIds.map((_,index)=>index%2===0?"gutenberg":"commons"),sourceMetadata,
-    buildBaselineProfile:trainingIds=>({candidate:false,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
-    buildCandidateProfile:trainingIds=>({candidate:true,languages:[{languageBase:"es",sources:[...trainingIds]}]}),
-    evaluateHoldout(profile,sourceId){
-      if(!profile.candidate)return [metric(sourceId,0)];
-      return [metric(sourceId,sourceId===sourceIds[0]?0.05:-0.02)];
-    }
-  });
-  assert.equal(selection.accepted,true);
-  assert.equal(selection.reason,"language-mean-improved-without-regression");
-  assert.equal(selection.regressions.length,0);
-  assert.ok(selection.improvements.some(row=>row.metric==="top1ScoreMargin"));
-  assert.ok(selection.improvements.some(row=>row.metric==="expectedLanguageScore"));
-  assert.equal(selection.sourceHoldoutsCompared,2);
-});
-
-test("bootstrap statistical selection refuses a fold profile that contains its held-out work", () => {
-  const sourceIds=["work-es-a@v1","work-es-b@v1","work-es-c@v1"];
-  const sourceMetadata=sourceIds.map((id,index)=>({
-    sourceId:id.split("@")[0],sourceType:"project-gutenberg",author:"Author "+index,
-    workLicense:"Public domain in the United States",rightsProofUrl:"https://example.invalid/rights"
-  }));
-  assert.throws(()=>selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
-    languageBase:"es",sourceIds,holdoutSourceIds:[sourceIds[0]],
-    sourceFamilyKeys:["gutenberg","commons","gutenberg"],sourceMetadata,
-    buildBaselineProfile:()=>({languages:[{languageBase:"es",sources:sourceIds}]}),
-    buildCandidateProfile:trainingIds=>({languages:[{languageBase:"es",sources:[...trainingIds]}]}),
-    evaluateHoldout:()=>[]
-  }),{code:"STATISTICAL_BOOTSTRAP_CROSS_WORK_SELECTION_INVALID"});
-});
-
-test("neural adapter selection accepts an NLL gain with positive Top-1 gain below the old arbitrary floor", () => {
-  const baseline = {
-    schema: "runtime30-position-gated-char-context-v5",
-    embeddingSize: 1,
-    contextWindowSize: 8,
-    languageTags: ["es"],
-    vocabulary: ["a"],
-    languageEmbeddings: [0.1],
-    embeddings: [1],
-    positionEmbeddings: [1],
-    outputWeights: [1],
-    outputBias: [1],
-  };
-  const candidate = { ...baseline, languageEmbeddings: [0.2] };
-  const before = [{ languageTag: "es", meanNegativeLogLikelihood: 3.562081995614001,
-    nextCodePointTop1Accuracy: 0.17881944444444445 }];
-  const after = [{ languageTag: "es", meanNegativeLogLikelihood: 3.4164531837874907,
-    nextCodePointTop1Accuracy: 0.18055555555555555 }];
-  const sourceCounts = [{ languageTag: "es", sourceCount: 6 }];
-  const policy = { minimumNllImprovement: 0.05, minimumTop1Improvement: 0,
-    minimumTrainingSourceCount: 2 };
-  const accepted = selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-    candidate, baseline, ["es"], before, after, policy, sourceCounts);
-  assert.deepEqual(accepted.retainedLanguageTags, ["es"]);
-  assert.ok(accepted.selectionMetrics[0].nllImprovement >= 0.05);
-  assert.ok(accepted.selectionMetrics[0].top1Improvement > 0);
-
-  const regressed = selectRuntime30NeuralAdaptersWithoutHoldoutRegression(
-    candidate, baseline, ["es"], before,
-    [{ ...after[0], nextCodePointTop1Accuracy: before[0].nextCodePointTop1Accuracy - 0.001 }],
-    policy, sourceCounts);
-  assert.deepEqual(regressed.rolledBackLanguageTags, ["es"]);
-});
-
-
-test("novel vocabulary discovery does not destructively rebuild a compatible neural checkpoint",()=>{
- assert.equal(shouldForceRuntime30NeuralRetrain({
-  automaticVocabularyExpansionRequired:true
- }),false,"new code points alone must not discard the accepted multilingual weights");
- assert.equal(shouldForceRuntime30NeuralRetrain({
-  automaticVocabularyExpansionRequired:true,forceNeuralRetrain:true
- }),true,"an explicit neural rebuild remains effective");
- assert.equal(shouldForceRuntime30NeuralRetrain({
-  neuralSchemaRequiresFullRebuild:true
- }),true,"an incompatible checkpoint schema still requires a rebuild");
- assert.equal(shouldForceRuntime30NeuralRetrain({
-  forceFullRetrain:true
- }),true,"an explicit full rebuild remains effective");
-});
-
-test("novel approved training characters trigger bounded neural vocabulary expansion for weak CJK scripts",()=>{
- const report=inspectRuntime30NovelNeuralVocabulary({
-  existingVocabulary:["<unk>","a","b"],
-  trainingDocuments:[{
-   sourceId:"new-zh-work@v1",languageTag:"zh",
-   text:"汉字通用语境学习表现理解能力"
-  }],
-  maxVocabulary:8192
- });
- assert.equal(report.required,true);
- assert.deepEqual(report.focusLanguageTags,["zh"]);
- assert.ok(report.totalNovelDistinctCodePoints>=8);
- assert.equal(report.reason,"new-training-source-inventory-requires-vocabulary-expansion");
-});
-
-test("neural vocabulary expansion counts distinct training code points, not repeated frequency",()=>{
- const report=inspectRuntime30NovelNeuralVocabulary({
-  existingVocabulary:["<unk>","a"],
-  trainingDocuments:[
-   {sourceId:"new-ja-a@v1",languageTag:"ja",text:"漢字漢字漢字"},
-   {sourceId:"new-ja-b@v1",languageTag:"ja",text:"漢字漢字漢字"}
-  ],
-  maxVocabulary:8192
- });
- assert.equal(report.perLanguage.find(row=>row.languageTag==="ja")?.novelDistinctCodePoints,2);
- assert.equal(report.required,false);
-});
-
-test("neural vocabulary expansion does not request a rebuild when the bounded vocabulary is full",()=>{
- const report=inspectRuntime30NovelNeuralVocabulary({
-  existingVocabulary:["<unk>","a","b","c"],
-  trainingDocuments:[{sourceId:"new-ko@v1",languageTag:"ko",text:"한글문자학습표현이해능력"}],
-  maxVocabulary:4
- });
- assert.equal(report.required,false);
- assert.equal(report.reason,"vocabulary-capacity-already-full");
- assert.equal(report.remainingVocabularySlots,0);
-});
-
-test("neural vocabulary expansion rejects malformed or non-base-language documents",()=>{
- assert.throws(()=>inspectRuntime30NovelNeuralVocabulary({
-  existingVocabulary:["<unk>","a"],
-  trainingDocuments:[{sourceId:"bad",languageTag:"ja-JP",text:"漢字"}]
- }),{code:"NEURAL_VOCABULARY_EXPANSION_AUDIT_INVALID"});
-});
-
-
-test("neural vocabulary novelty uses exact source versions, not only stable work IDs",()=>{
- const documents=[
-  {sourceId:"project-gutenberg-zh-work@old-hash",languageTag:"zh",text:"已训练字符"},
-  {sourceId:"project-gutenberg-zh-work@new-hash",languageTag:"zh",text:"新版本增加了汉字"},
-  {sourceId:"new-japanese-work@v1",languageTag:"ja",text:"新しい漢字"}
- ];
- const unseen=selectRuntime30UnseenNeuralTrainingDocuments(documents,
-  new Set(["project-gutenberg-zh-work@old-hash"]));
- assert.deepEqual(unseen.map(document=>document.sourceId),[
-  "project-gutenberg-zh-work@new-hash",
-  "new-japanese-work@v1"
- ]);
-});
-
-test("neural vocabulary novelty excludes exact checkpoint source versions",()=>{
- const documents=[
-  {sourceId:"old-source@same-version",languageTag:"es",text:"material repetido"},
-  {sourceId:"new-source@v1",languageTag:"es",text:"material nuevo"}
- ];
- const unseen=selectRuntime30UnseenNeuralTrainingDocuments(documents,
-  new Set(["old-source@same-version"]));
- assert.deepEqual(unseen.map(document=>document.sourceId),["new-source@v1"]);
-});
-
-test("statistical source rejection does not erase the same source from neural or specialist partitions",()=>{
- const sourceRows=["statistical-only","neural-shared","specialist-shared"].map((sourceId,index)=>({
-  sourceId,languageBase:"en",locale:"en",sourceType:"cc0-repository-file",
-  sourceVersion:"immutable-"+sourceId,normalizedTextSha256:String(index+1).repeat(64),
-  workLicense:"CC0-1.0",jurisdiction:"worldwide"
- }));
- const versions=sourceRows.map(createRuntime30TrainingSourceVersionId);
- const document=sourceId=>({sourceId,languageTag:"en",text:"authorized training fixture"});
- const partition=buildRuntime30EngineSourcePartition({
-  sourceRows,
-  statisticalDocuments:[document(versions[0])],
-  neuralDocuments:[document(versions[0]),document(versions[1])],
-  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
-  independentHoldoutSourceVersions:new Set()
- });
- assert.deepEqual(partition.statisticalSourceVersionIds,[versions[0]]);
- assert.deepEqual(partition.neuralSourceVersionIds,[versions[0],versions[1]].sort());
- assert.deepEqual(partition.specialistSourceVersionIds,[...versions].sort());
- assert.equal(partition.trainingSourceRows.length,3);
- assert.deepEqual(partition.sourceVersionIds,[...versions].sort());
- assert.equal(partition.engineTrainingSourceSetsIdentical,false);
- assert.equal(partition.engineTrainingSourceSetsIndependent,true);
- assert.throws(()=>buildRuntime30EngineSourcePartition({
-  sourceRows,
-  statisticalDocuments:[document(versions[0])],
-  neuralDocuments:[document(versions[0]),document(versions[1])],
-  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
-  independentHoldoutSourceVersions:new Set([versions[2]])
- }),{code:"INDEPENDENT_HOLDOUT_TRAINING_LEAKAGE"});
- assert.throws(()=>buildRuntime30EngineSourcePartition({
-  sourceRows:sourceRows.slice(0,2),
-  statisticalDocuments:[document(versions[0])],
-  neuralDocuments:[document(versions[0]),document(versions[1])],
-  specialistDocuments:[document(versions[0]),document(versions[1]),document(versions[2])],
-  independentHoldoutSourceVersions:new Set()
- }),{code:"RUNTIME30_ENGINE_SOURCE_PARTITION_MISMATCH"});
-});
-
-test("engine partitions reject documents whose language tag does not match their authorized source base",()=>{
- const sourceRows=[{
-  sourceId:"authorized-spanish-work",languageBase:"es",locale:"es-MX",
-  sourceType:"cc0-repository-file",sourceVersion:"immutable-spanish",
-  normalizedTextSha256:"a".repeat(64),workLicense:"CC0-1.0",jurisdiction:"worldwide"
- }];
- const sourceVersion=createRuntime30TrainingSourceVersionId(sourceRows[0]);
- const doc=(languageTag)=>({sourceId:sourceVersion,languageTag,text:"texto de prueba"});
- const valid=buildRuntime30EngineSourcePartition({
-  sourceRows,
-  statisticalDocuments:[doc("es")],
-  neuralDocuments:[doc("es")],
-  specialistDocuments:[doc("es")],
-  variantNeuralDocuments:[doc("es-MX")],
-  variantSpecialistDocuments:[doc("es-MX")],
-  independentHoldoutSourceVersions:new Set()
- });
- assert.deepEqual(valid.sourceVersionIds,[sourceVersion]);
- assert.equal(valid.engineTrainingSourceSetsIdentical,true);
- assert.throws(()=>buildRuntime30EngineSourcePartition({
-  sourceRows,
-  statisticalDocuments:[doc("en")],
-  neuralDocuments:[doc("es")],
-  specialistDocuments:[doc("es")],
-  independentHoldoutSourceVersions:new Set()
- }),{code:"RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH"});
- assert.throws(()=>buildRuntime30EngineSourcePartition({
-  sourceRows,
-  statisticalDocuments:[doc("es")],
-  neuralDocuments:[doc("es-XX")],
-  specialistDocuments:[doc("es")],
-  independentHoldoutSourceVersions:new Set()
- }),{code:"RUNTIME30_ENGINE_SOURCE_LANGUAGE_MISMATCH"});
-});
-
-
-test("statistical full-profile selection rolls back only target or competing languages on training-only holdout regressions",()=>{
- const tags=["en","ja","no"];
- const makeProfile=(manifestSha256,recordCount)=>({
-  schemaVersion:"test-character-ngram-profile/1",
-  modelType:"test-character-ngram",
-  normalization:"NFC-test",
-  tokenization:"unicode-code-point",
-  smoothing:{method:"additive",alpha:0.1},
-  ngramOrders:[1,2,3],
-  totalRecords:recordCount*tags.length,
-  languageCount:tags.length,
-  manifestSha256,
-  languages:tags.map(languageBase=>({
-   languageBase,recordCount,totalCodePoints:recordCount*100,
-   sourceLanguageCodes:["eng"],sources:["source-"+languageBase],
-   orders:{
-    "1":{order:1,totalNgrams:recordCount*100,vocabularySize:10,countsBySha256:{}},
-    "2":{order:2,totalNgrams:recordCount*99,vocabularySize:20,countsBySha256:{}},
-    "3":{order:3,totalNgrams:recordCount*98,vocabularySize:30,countsBySha256:{}}
+   const evaluateFoldHoldout=(foldProfile,sourceVersionId)=>{
+    const pieces=(holdoutSamples.get(languageBase)??[])
+     .filter(entry=>entry.sourceId===sourceVersionId&&typeof entry.text==="string")
+     .map(entry=>entry.text);
+    if(pieces.length===0)fail("Bootstrap cross-work source holdout disappeared: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
+    const sample=takeRuntime30UnicodePrefixByCodePoints(pieces.join("\n"),4000);
+    if(sample.length===0)fail("Bootstrap cross-work source holdout is empty: "+sourceVersionId,"STATISTICAL_CROSS_WORK_HOLDOUT_MISSING");
+    const ranked=scoreTextWithCharacterNgramProfiles(foldProfile,sample)
+     .filter(candidate=>Number.isFinite(candidate.score))
+     .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
+    if(ranked.length!==EXPECTED_LANGUAGES.length)fail("Bootstrap fold holdout did not rank all 30 language profiles: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_EVALUATION_INCOMPLETE");
+    const expectedIndex=ranked.findIndex(candidate=>candidate.languageBase===languageBase);
+    const expected=ranked[expectedIndex];
+    const strongestAlternative=ranked.find(candidate=>candidate.languageBase!==languageBase);
+    const top=ranked[0],runnerUp=ranked[1];
+    if(expectedIndex<0||!expected||!strongestAlternative||!top||!runnerUp)fail("Bootstrap fold holdout omitted a required language score: "+languageBase,"STATISTICAL_BOOTSTRAP_FOLD_EVALUATION_INCOMPLETE");
+    return [{
+     languageBase,sourceId:sourceVersionId,
+     predictedTop1:top.languageBase,
+     correctTop1:top.languageBase===languageBase,
+     correctTop3:expectedIndex<3,
+     rankOfExpectedLanguage:expectedIndex+1,
+     top1ScoreMargin:top.score-runnerUp.score,
+     expectedLanguageScore:expected.score,
+     expectedLanguageScoreGap:expected.score-strongestAlternative.score
+    }];
+   };
+   const selection=selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout({
+    languageBase,sourceIds,holdoutSourceIds:sourceIds,sourceFamilyKeys,sourceMetadata,
+    minimumSourceFamilies:2,minimumCrossFamilyTrainingSources:3,minimumSingleFamilyWorks:5,
+    minimumSingleFamilyAuthors:5,minimumSingleFamilyTrainingSources:4,
+    buildBaselineProfile:(trainingSourceIds,heldOutSourceId)=>
+     buildFoldProfile(bootstrapProfile,trainingSourceIds,heldOutSourceId,true),
+    buildCandidateProfile:(trainingSourceIds,heldOutSourceId)=>
+     buildFoldProfile(profile,trainingSourceIds,heldOutSourceId,false),
+    evaluateHoldout:evaluateFoldHoldout
+   });
+   if(selection.accepted){
+    acceptedBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:true,reason:selection.reason,
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:selection.sourceHoldoutsCompared,
+     improvedMetrics:selection.improvedMetrics,sourceFamilyPolicy:selection.sourceFamilyPolicy
+    }));
+   }else{
+    rolledBackBootstrapLanguages.push(languageBase);
+    bootstrapCrossWorkSelections.push(Object.freeze({
+     languageBase,accepted:false,reason:selection.reason,
+     sourceCount:sourceIds.length,sourceHoldoutsCompared:selection.sourceHoldoutsCompared,
+     regressionCount:selection.regressions.length,sourceFamilyPolicy:selection.sourceFamilyPolicy
+    }));
    }
-  }))
- });
- const baseline=makeProfile("a".repeat(64),3);
- const candidate=makeProfile("b".repeat(64),6);
- const baselineRows=[
-  {languageBase:"en",predictedTop1:"en",correctTop1:true,correctTop3:true,top1ScoreMargin:0.3,expectedLanguageScore:-2,expectedLanguageScoreGap:0.5},
-  {languageBase:"ja",predictedTop1:"ja",correctTop1:true,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-3,expectedLanguageScoreGap:0.4},
-  {languageBase:"no",predictedTop1:"no",correctTop1:true,correctTop3:true,top1ScoreMargin:0.1,expectedLanguageScore:-4,expectedLanguageScoreGap:0.1}
- ];
- const candidateRows=[
-  {...baselineRows[0],top1ScoreMargin:0.4,expectedLanguageScore:-1.9,expectedLanguageScoreGap:0.6},
-  {...baselineRows[1],top1ScoreMargin:0.25,expectedLanguageScore:-3.2,expectedLanguageScoreGap:0.35},
-  {...baselineRows[2],predictedTop1:"ja",correctTop1:false,correctTop3:true,top1ScoreMargin:0.2,expectedLanguageScore:-4,expectedLanguageScoreGap:0.05}
- ];
- const evaluateProfile=profile=>{
-  const ja=profile.languages.find(row=>row.languageBase==="ja");
-  if(ja.recordCount===3){
-   return {perLanguage:[
-    candidateRows[0],
-    baselineRows[1],
-    baselineRows[2]
-   ]};
   }
-  return {perLanguage:candidateRows};
- };
- const selected=selectRuntime30StatisticalProfileUsingInternalHoldout({
-  candidateProfile:candidate,
-  baselineProfile:baseline,
-  baselineEvaluation:{perLanguage:baselineRows},
-  candidateEvaluation:{perLanguage:candidateRows},
-  evaluateProfile,
-  manifestSha256For:tagsToRollback=>hash("selected-profile:"+tagsToRollback.join("|"))
- });
- assert.equal(selected.accepted,true);
- assert.equal(selected.status,"candidate-selected-with-language-rollback");
- assert.deepEqual(selected.rolledBackLanguageTags,["ja"],
-  "the target-score regression for Japanese and the Norwegian competitor regression should both be addressed by restoring the Japanese profile");
- assert.deepEqual(selected.retainedCandidateLanguageTags,["en","no"]);
- assert.equal(selected.profile.languages.find(row=>row.languageBase==="ja").recordCount,3);
- assert.equal(selected.profile.languages.find(row=>row.languageBase==="en").recordCount,6);
- assert.equal(selected.profile.totalRecords,15);
- assert.equal(selected.evaluation.perLanguage.find(row=>row.languageBase==="no").expectedLanguageScoreGap,0.1);
- assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
- assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
-});
-
-test("statistical alpha calibration uses only the internal holdout and rejects any per-language regression",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const profile={
-  smoothing:{method:"additive",alpha:0.1},
-  languages:tags.map(languageBase=>({languageBase}))
- };
- const baselineEvaluation={
-  scoringAlpha:0.1,
-  perLanguage:tags.map(languageBase=>({
-   languageBase,predictedTop1:languageBase,correctTop1:true,correctTop3:true,
-   top1ScoreMargin:0.2,expectedLanguageScore:-5,expectedLanguageScoreGap:0.2
-  }))
- };
- const evaluateAlpha=alpha=>({
-  scoringAlpha:alpha,
-  perLanguage:baselineEvaluation.perLanguage.map(row=>{
-   if(alpha===0.3)return {
-    ...row,top1ScoreMargin:row.top1ScoreMargin+0.01,
-    expectedLanguageScore:row.expectedLanguageScore+0.02,
-    expectedLanguageScoreGap:row.expectedLanguageScoreGap+0.015
-   };
-   if(alpha===1)return {
-    ...row,top1ScoreMargin:row.top1ScoreMargin-0.01,
-    expectedLanguageScore:row.expectedLanguageScore+0.1,
-    expectedLanguageScoreGap:row.expectedLanguageScoreGap-0.02
-   };
-   return {...row};
-  })
- });
- const selected=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
-  profile,baselineEvaluation,candidateAlphas:[0.03,0.3,1],evaluateAlpha
- });
- assert.equal(selected.status,"alternative-alpha-selected-without-internal-regression");
- assert.equal(selected.selectedAlpha,0.3);
- assert.equal(selected.baselineAlpha,0.1);
- assert.equal(selected.changed,true);
- assert.equal(selected.languagesCompared,30);
- assert.equal(selected.independentWholeWorkHoldoutUsedForSelection,false);
- assert.equal(selected.selectionScope,"same-source-interleaved-internal-holdout-only");
- assert.equal(selected.candidateResults.find(row=>row.alpha===1)?.eligible,false,
-  "a higher mean expected score must not override language-level margin/gap regressions");
- assert.ok(selected.candidateResults.find(row=>row.alpha===1)?.regressionCount>0);
- assert.equal(selected.evaluation.scoringAlpha,0.3);
-});
-
-test("statistical alpha calibration retains the stored value when no candidate improves without regressions",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const profile={smoothing:{method:"additive",alpha:0.1},languages:tags.map(languageBase=>({languageBase}))};
- const baselineEvaluation={scoringAlpha:0.1,perLanguage:tags.map(languageBase=>({
-  languageBase,predictedTop1:languageBase,correctTop1:true,correctTop3:true,
-  top1ScoreMargin:0.2,expectedLanguageScore:-5,expectedLanguageScoreGap:0.2
- }))};
- const selected=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
-  profile,baselineEvaluation,candidateAlphas:[0.01,0.3],
-  evaluateAlpha:alpha=>({
-   scoringAlpha:alpha,
-   perLanguage:baselineEvaluation.perLanguage.map(row=>alpha===0.3
-    ?{...row,top1ScoreMargin:row.top1ScoreMargin-0.01}
-    :{...row})
-  })
- });
- assert.equal(selected.changed,false);
- assert.equal(selected.selectedAlpha,0.1);
- assert.equal(selected.status,"baseline-alpha-retained");
-});
-
-test("within-work statistical holdout reports expected-language score minus the strongest alternative",()=>{
- const tags=["en","zh","es","fr","de","ru","ja","pt","it","ar","ko","nl","hi","bn","ur","tr","pl","sv","fa","id","vi","el","he","uk","ro","cs","th","da","no","ta"];
- const textByLanguage=new Map(tags.map(tag=>[tag,(" "+tag.toUpperCase()+" "+tag+" ").repeat(80)]));
- const accumulator=createCharacterNgramAccumulator();
- for(const languageBase of tags){
-  addCharacterNgramRecord(accumulator,{
-   languageBase,
-   sourceLanguageCode:languageBase+"x",
-   text:textByLanguage.get(languageBase),
-   source:"training-"+languageBase,
-   license:"CC0-1.0"
+  const bootstrapSelectedLanguages=profile.languages.map(candidate=>{
+   if(!rolledBackBootstrapLanguages.includes(candidate.languageBase))return candidate;
+   const baseline=bootstrapProfile.languages.find(item=>item.languageBase===candidate.languageBase);
+   if(!baseline)fail("Bootstrap rollback baseline omitted "+candidate.languageBase,"STATISTICAL_BOOTSTRAP_BASELINE_INCOMPLETE");
+   return baseline;
   });
+  profile={
+   ...profile,
+   languages:bootstrapSelectedLanguages,
+   totalRecords:bootstrapSelectedLanguages.reduce((total,item)=>total+item.recordCount,0),
+   languageCount:bootstrapSelectedLanguages.length,
+   manifestSha256:sha256(
+    "runtime30-statistical-bootstrap-cross-work-selection-v1\\u0000"+
+    provenanceSha256+"\\u0000"+
+    acceptedBootstrapLanguages.sort().join("\\u0000")+"\\u0000"+
+    rolledBackBootstrapLanguages.sort().join("\\u0000")
+   )
+  };
+  statisticalBaselineEvaluationKind="same-cycle-half-training-text";
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-bootstrap-cross-work-selection",
+   selectionScope:"bootstrap-leave-one-source-work-out-training-only",
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:EXPECTED_LANGUAGES.length,
+   acceptedLanguageTags:Object.freeze([...acceptedBootstrapLanguages].sort()),
+   rolledBackLanguageTags:Object.freeze([...rolledBackBootstrapLanguages].sort()),
+   foldsCompared:bootstrapCrossWorkSelections.reduce((total,item)=>total+(item.sourceHoldoutsCompared??0),0),
+   selections:Object.freeze(bootstrapCrossWorkSelections)
+  }));
  }
- const profile=finalizeCharacterNgramModel(accumulator,{manifestSha256:hash("internal-holdout-profile")});
- const holdoutSamples=new Map(tags.map(languageBase=>[
-  languageBase,
-  Array.from({length:4},()=>({
-   sourceId:"internal-work-"+languageBase,
-   text:languageBase==="en"?textByLanguage.get("ja"):textByLanguage.get(languageBase)
-  }))
- ]));
- const evaluation=evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples);
- assert.equal(evaluation.languagesEvaluated,30);
- const english=evaluation.perLanguage.find(row=>row.languageBase==="en");
- const ranked=scoreTextWithCharacterNgramProfiles(profile,textByLanguage.get("ja"))
-  .filter(candidate=>Number.isFinite(candidate.score))
-  .sort((left,right)=>right.score-left.score||left.languageBase.localeCompare(right.languageBase));
- const expected=ranked.find(candidate=>candidate.languageBase==="en");
- const alternative=ranked.find(candidate=>candidate.languageBase!=="en");
- assert.equal(english.predictedTop1,"ja");
- assert.equal(english.rankedTop1,"ja");
- assert.equal(english.expectedLanguageScoreGap,Number((expected.score-alternative.score).toFixed(8)));
- assert.ok(english.expectedLanguageScoreGap<0,
-  "a sample more likely under another language must have a negative expected-language gap");
- assert.equal(evaluation.independentGoldValidation,false);
- assert.equal(evaluation.languageAssignmentCount,0);
+
+ statisticalTrainingDocuments.length=0;
+ let profileJson=JSON.stringify(profile,null,2)+"\n";
+ let profileSha256=sha256(profileJson);
+ let profileBytes=Buffer.byteLength(profileJson,"utf8");
+ dependencies.onProgress?.(Object.freeze({event:"statistical-profile-candidate-trained",languageCount:profile.languageCount,trainingRecords:profile.totalRecords,profileSha256,profileBytes}));
+ // Launch specialist pretraining before neural training. Both workers consume
+ // already-acquired, provenance-checked documents and progress independently.
+ const previousSpecialistLedger=new Set((specialistReuseCheckpointBundle?.sourceLedger??[]).map(item=>item.sourceVersionId));
+ const specialistSchemaUnchanged=specialistReuseCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA;
+ const specialistSourceLedgerUnchanged=Boolean(specialistReuseCheckpointBundle)&&
+  previousSpecialistLedger.size===currentSourceVersionIds.size&&
+  [...currentSourceVersionIds].every(sourceVersionId=>previousSpecialistLedger.has(sourceVersionId));
+ const sourceLedgerUnchanged=Boolean(specialistReuseCheckpointBundle)&&specialistSchemaUnchanged&&specialistSourceLedgerUnchanged;
+ let specialistTrainingMode;
+ let specialistTrainingDocumentsUsedThisCycle=0;
+ let specialistTrainingSourceIdsThisCycle=new Set();
+ let specialistDuplicateSegmentsSkipped=0;
+ let specialistCorpusCheckpointPromise;
+ let specialistBootstrapBaselinePromise=null;
+ let specialistBootstrapBaselineSources=[];
+ let specialistBootstrapBaselineKind=null;
+ if(sourceLedgerUnchanged){
+  specialistTrainingMode="reused-unchanged-checkpoint";
+  specialistCorpusCheckpointPromise=Promise.resolve({checkpoint:specialistReuseCheckpointBundle.specialistCheckpoint});
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-reused",languageCount:30,layerCount:9,documentsTrained:specialistReuseCheckpointBundle.specialistCheckpoint.documentsTrained}));
+ }else{
+  const deduplicated=deduplicateSpecialistTrainingDocuments(specialistTrainingDocuments);
+  // Holdout leakage is checked by immutable work-level sourceId, never by a version/sample hash.
+  const priorSpecialistSources=(baselineCheckpointBundle?.sourceLedger??[])
+   .filter(item=>typeof item?.sourceId==="string"&&typeof item?.languageBase==="string")
+   .map(item=>({languageTag:item.languageBase,sourceId:item.sourceId}));
+  const priorSpecialistCovers30=EXPECTED_LANGUAGES.every(tag=>priorSpecialistSources.some(item=>item.languageTag===tag));
+  if(baselineCheckpointBundle?.specialistCheckpoint?.schema===RUNTIME30_SPECIALIST_CORPUS_SCHEMA&&priorSpecialistCovers30){
+   specialistBootstrapBaselineKind="previous-compatible-checkpoint";
+   specialistBootstrapBaselineSources=priorSpecialistSources;
+  }else{
+   const bootstrapDocuments=selectRuntime30SpecialistSingleSourceBaselineDocuments(deduplicated.documents);
+   specialistBootstrapBaselineKind="bootstrap-one-source-per-language";
+   specialistBootstrapBaselineSources=[...new Map(bootstrapDocuments.map(item=>[item.sourceId,{languageTag:item.languageTag,sourceId:item.sourceId}])).values()];
+   dependencies.onProgress?.(Object.freeze({
+    event:"specialist-distributional-bootstrap-baseline-started",
+    languageCount:30,
+    sourceCount:specialistBootstrapBaselineSources.length,
+    documents:bootstrapDocuments.length,
+    policy:"one deterministic authorized training work per language; independent holdout excluded"
+   }));
+   specialistBootstrapBaselinePromise=trainRuntime30SpecialistCorpusProfilesInWorker(bootstrapDocuments).then(
+    checkpoint=>({checkpoint}),
+    error=>({error})
+   );
+  }
+  specialistTrainingDocumentsUsedThisCycle=deduplicated.documents.length;
+  // Retain source IDs only; document text is released after worker completion.
+  // This lets the report count specialist schema-migration rebuilds accurately.
+  specialistTrainingSourceIdsThisCycle=new Set(deduplicated.documents.map(document=>document.sourceId));
+  specialistDuplicateSegmentsSkipped+=deduplicated.duplicatesSkipped;
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-started",languageCount:30,trainingDocuments:deduplicated.documents.length,duplicateSegmentsSkipped:deduplicated.duplicatesSkipped,layers:["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"],trainingMode:"self-supervised-distributional-pretraining",parallelWith:"neural-training"}));
+  specialistCorpusCheckpointPromise=trainRuntime30SpecialistCorpusProfilesInWorker(deduplicated.documents).then(checkpoint=>{
+   specialistTrainingMode=!previousCheckpointBundle?"initial-full-corpus-rebuild":
+     !specialistSchemaUnchanged
+      ?(specialistSourceLedgerUnchanged?"full-corpus-rebuild-after-specialist-schema-change":"full-corpus-rebuild-after-specialist-schema-and-source-change")
+      :"full-corpus-rebuild-after-source-expansion";
+   return {checkpoint};
+  },error=>({error}));
+ }
+ const deduplicatedVariantSpecialist=deduplicateSpecialistTrainingDocuments(variantSpecialistTrainingDocuments);
+ specialistDuplicateSegmentsSkipped+=deduplicatedVariantSpecialist.duplicatesSkipped;
+ const variantSpecialistCorpusCheckpointPromise=deduplicatedVariantSpecialist.documents.length>0
+  ?trainRuntime30SpecialistCorpusProfilesInWorker(deduplicatedVariantSpecialist.documents).then(checkpoint=>({checkpoint}),error=>({error}))
+  :Promise.resolve({checkpoint:null});
+ const previousNeuralSources=new Set(previousNeuralCheckpoint?.sourceIds??[]);
+ const replayCompatibleBaseline=Boolean(previousNeuralCheckpoint&&forceNeuralRetrain);
+ const unseenNeuralDocuments=replayCompatibleBaseline
+  ?neuralTrainingDocuments
+  :neuralTrainingDocuments.filter(document=>!previousNeuralSources.has(document.sourceId));
+ // replayCompatibleBaseline deliberately aliases the full document buffer so
+ // authorized sources can be replayed for adapter calibration. Capture lifecycle
+ // state before that buffer is released; its later length must not relabel a
+ // completed update as a no-op checkpoint diagnostic.
+ const neuralTrainingExecutedThisCycle=unseenNeuralDocuments.length>0;
+ const neuralTrainingModeThisCycle=forceFullRetrain
+  ?"full-corpus-rebuild-from-approved-sources"
+  :forceNeuralRetrain
+   ?"full-neural-rebuild-from-approved-sources"
+   :previousNeuralCheckpoint
+    ?(replayCompatibleBaseline?"baseline-preserving-adapter-replay":neuralTrainingExecutedThisCycle?"incremental-checkpoint-resume":"reused-unchanged-checkpoint")
+    :"initial-training";
+ const neuralEmbeddingSize=resolveRuntime30NeuralEmbeddingSize(forceFullRetrain||forceNeuralRetrain,previousNeuralCheckpoint?.embeddingSize);
+ const neuralIncrementalUpdateScope=unseenNeuralDocuments.length===0
+  ?"reused-unchanged-checkpoint"
+  :previousNeuralCheckpoint?"language-adapters-only":"all-parameters";
+ // The checkpoint stores the configured/base learning rate. The neural engine
+ // applies its epoch-based decay internally; passing the already-decayed value
+ // here makes its exact-compatibility check reject every resumed checkpoint.
+ const neuralBaseLearningRate=previousNeuralCheckpoint?.learningRate??RUNTIME30_NEURAL_INITIAL_LEARNING_RATE;
+ const neuralAdapterLearningRateScale=neuralIncrementalUpdateScope==="language-adapters-only"
+  ?RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE:1;
+ const neuralEffectiveLearningRate=unseenNeuralDocuments.length===0?0:
+  neuralBaseLearningRate/(1+Math.min(previousNeuralCheckpoint?.epochs??0,12))*neuralAdapterLearningRateScale;
+ if(unseenNeuralDocuments.length>0){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-training-started",
+   languageCount:30,
+   trainingDocuments:unseenNeuralDocuments.length,
+   contiguousSequencesPerLanguage:12,
+   embeddingSize:neuralEmbeddingSize,
+   contextWindowSize:8,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+   incrementalUpdateScope:neuralIncrementalUpdateScope,
+   checkpointBaseLearningRate:neuralBaseLearningRate,
+   adapterLearningRateScale:neuralAdapterLearningRateScale,
+   effectiveLearningRate:neuralEffectiveLearningRate,
+   trainingMode:forceFullRetrain
+    ?"full-approved-corpus-rebuild"
+    :forceNeuralRetrain
+     ?"full-approved-corpus-neural-rebuild"
+     :previousNeuralCheckpoint
+      ?(replayCompatibleBaseline?"baseline-preserving-authorized-corpus-adapter-replay":"baseline-preserving-new-source-adapter-update")
+      :"initial-approved-corpus-training",
+   trainingCheckpointResumed:previousNeuralCheckpoint!==null,
+   evaluationBaselinePreserved:baselineNeuralCheckpoint!==null,
+   sharedTensorsFrozen:neuralIncrementalUpdateScope==="language-adapters-only"
+  }));
+ }else if(previousNeuralCheckpoint){
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-training-reused",
+   languageCount:30,
+   sourceCount:previousNeuralCheckpoint.sourceIds.length,
+   trainingExamples:previousNeuralCheckpoint.training.examples,
+   reason:"no-new-approved-source-versions",
+   trainingMode:"reused-unchanged-checkpoint"
+  }));
+ }else{
+  fail("No new neural documents or reusable neural checkpoint are available.","NEURAL_TRAINING_EMPTY");
+ }
+ const neuralVocabularyLimit=previousNeuralCheckpoint?.vocabulary.length??RUNTIME30_NEURAL_MAX_VOCABULARY;
+ const neuralComputeScale=RUNTIME30_NEURAL_MAX_VOCABULARY/neuralVocabularyLimit;
+ const neuralInitialBudget=Math.max(1_200,Math.floor(RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET*neuralComputeScale));
+ const neuralCodePointBudget=previousNeuralCheckpoint
+  ?Math.min(NEURAL_MAX_CUMULATIVE_EXAMPLES-previousNeuralCheckpoint.training.examples,neuralInitialBudget)
+  :neuralInitialBudget;
+ const sampledNeural=unseenNeuralDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(unseenNeuralDocuments,neuralCodePointBudget,{
+   // Previous independent holdout scores identify these as the weakest
+   // next-codepoint predictors. Weighting affects training exposure only;
+   // holdout sampling remains separately balanced and source-disjoint.
+   languageWeights:{ja:2,th:2,zh:2,tr:2}
+  })
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ const selectedNeuralDocuments=sampledNeural.documents;
+ const neuralTrainingLanguageCoverage=(()=>{
+  const coverage=new Map();
+  for(const document of selectedNeuralDocuments){
+   const item=coverage.get(document.languageTag)??{sources:new Set(),documents:0,codePoints:0,text:""};
+   item.sources.add(document.sourceId);
+   item.documents++;
+   item.codePoints+=countUnicodeCodePoints(document.text);
+   item.text+=document.text;
+   coverage.set(document.languageTag,item);
+  }
+  // Always emit one row for each required base language. Incremental cycles may
+  // add data for only one language; explicit zero rows prevent omissions from
+  // being mistaken for full 30-language neural updates.
+  return Object.freeze([...EXPECTED_LANGUAGES].sort().map(languageTag=>{
+   const item=coverage.get(languageTag);
+   if(!item)return Object.freeze({
+    languageTag,sourceCount:0,documentCount:0,codePoints:0,
+    letterCodePoints:0,expectedScripts:RUNTIME30_EXPECTED_SCRIPTS[languageTag]??[],
+    expectedScriptCodePoints:0,expectedScriptRatio:0,observedScripts:Object.freeze({})
+   });
+   const scripts=summarizeRuntime30Scripts(item.text,languageTag);
+   return Object.freeze({
+    languageTag,sourceCount:item.sources.size,documentCount:item.documents,codePoints:item.codePoints,
+    letterCodePoints:scripts.letterCodePoints,expectedScripts:scripts.expectedScripts,
+    expectedScriptCodePoints:scripts.expectedScriptCodePoints,
+    expectedScriptRatio:scripts.expectedScriptRatio,observedScripts:scripts.observedScripts
+   });
+  }));
+ })();
+ if(forceNeuralRetrain){
+  const selectedLanguages=new Set(selectedNeuralDocuments.map(document=>document.languageTag));
+  const selectedSources=new Set(selectedNeuralDocuments.map(document=>document.sourceId));
+  const expectedNewSources=new Set(neuralTrainingDocuments
+   .filter(document=>!previousNeuralSources.has(document.sourceId))
+   .map(document=>document.sourceId));
+  if(previousNeuralCheckpoint){
+   const baselineCoversAllLanguages=previousNeuralCheckpoint.languageTags.length===30&&
+    EXPECTED_LANGUAGES.every(language=>previousNeuralCheckpoint.languageTags.includes(language));
+   const expectedSources=replayCompatibleBaseline?neuralTrainingSourceVersions:expectedNewSources;
+   const selectedEveryExpectedSource=selectedSources.size===expectedSources.size&&
+    [...expectedSources].every(sourceId=>selectedSources.has(sourceId));
+   if(!baselineCoversAllLanguages||!selectedEveryExpectedSource){
+    fail("A baseline-preserving neural adapter update must cover its complete authorized source scope and retain all 30 base-language adapters; selected/expected sources: "+selectedSources.size+"/"+expectedSources.size,"NEURAL_ADAPTER_UPDATE_COVERAGE_INCOMPLETE");
+   }
+   dependencies.onProgress?.(Object.freeze({
+    event:replayCompatibleBaseline?"neural-baseline-preserving-full-corpus-adapter-replay-coverage":"neural-baseline-preserving-adapter-coverage",
+    languageCount:previousNeuralCheckpoint.languageTags.length,
+    updatedLanguageCount:selectedLanguages.size,
+    sourceCount:selectedSources.size,
+    expectedNewSourceCount:expectedNewSources.size,
+    replayedSourceCount:replayCompatibleBaseline?[...selectedSources].filter(sourceId=>previousNeuralSources.has(sourceId)).length:0,
+    baselineSourceCount:previousNeuralCheckpoint.sourceIds.length,
+    codePointsUsed:sampledNeural.codePointsUsed,
+    codePointBudget:neuralCodePointBudget,
+    sharedTensorsFrozen:true,
+    perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
+     languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints,
+     baselineAdapterRetained:row.codePoints===0
+    }))),
+    holdoutSourceCount:independentHoldoutSourceVersions.size,
+    holdoutLeakCount:sourcePartition.heldoutTrainingLeakCount
+   }));
+  }else{
+   const missingLanguages=EXPECTED_LANGUAGES.filter(language=>!selectedLanguages.has(language));
+   const expectedSourceCount=neuralTrainingSourceVersions.size;
+   if(missingLanguages.length>0||selectedSources.size!==expectedSourceCount){
+    fail("An initial neural full rebuild must consume every non-holdout training source across all 30 base languages; missing languages: "+missingLanguages.join(", ")+"; selected/expected sources: "+selectedSources.size+"/"+expectedSourceCount,"NEURAL_FULL_RETRAIN_COVERAGE_INCOMPLETE");
+   }
+   dependencies.onProgress?.(Object.freeze({
+    event:"neural-full-corpus-rebuild-coverage",
+    languageCount:selectedLanguages.size,
+    sourceCount:selectedSources.size,
+    codePointsUsed:sampledNeural.codePointsUsed,
+    codePointBudget:neuralCodePointBudget,
+    perLanguage:Object.freeze(neuralTrainingLanguageCoverage.map(row=>Object.freeze({
+     languageTag:row.languageTag,sourceCount:row.sourceCount,documentCount:row.documentCount,codePoints:row.codePoints
+    }))),
+    holdoutSourceCount:independentHoldoutSourceVersions.size,
+    holdoutLeakCount:sourcePartition.heldoutTrainingLeakCount
+   }));
+  }
+ }
+ if(unseenNeuralDocuments.length>0){
+  dependencies.onProgress?.(Object.freeze({event:"neural-training-sample-selected",sourceCount:sampledNeural.sourceCount,codePointsUsed:sampledNeural.codePointsUsed,codePointBudget:neuralCodePointBudget,maxVocabulary:neuralVocabularyLimit,policy:"balanced-by-language-then-source; contiguous center windows per interleaved source block; source and block boundaries preserved"}));
+ }
+ let neuralInCycleBaselineCheckpoint=null;
+ let neuralCheckpoint;
+let neuralEpochSelectionSummary=Object.freeze({
+ status:"not-applicable",
+ epochsRequested:0,
+ epochsEvaluated:0,
+ selectedEpoch:null,
+ validationHoldoutScope:"not-run",
+ independentHoldoutUsedForSelection:false,
+ evaluations:Object.freeze([])
 });
+const requestedNeuralEpochs=resolveRuntime30NeuralEpochs();
+const neuralTrainingOptions={
+ authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
+ manifestSha256:provenanceSha256,
+ seed:30120626,
+ learningRate:neuralBaseLearningRate,
+ embeddingSize:neuralEmbeddingSize,
+ maxVocabulary:neuralVocabularyLimit,
+ negativeSamples:NEURAL_NEGATIVE_SAMPLES,
+ incrementalUpdateScope:neuralIncrementalUpdateScope==="reused-unchanged-checkpoint"?"all-parameters":neuralIncrementalUpdateScope,
+ adapterLearningRateScale:neuralAdapterLearningRateScale,
+ ...(replayCompatibleBaseline?{allowAuthorizedReplayForAdapterCalibration:true}:{}),
+ ...(previousNeuralCheckpoint?{initialCheckpoint:previousNeuralCheckpoint}:{})
+};
+if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
+ neuralCheckpoint=Object.freeze({...previousNeuralCheckpoint,manifestSha256:provenanceSha256});
+ neuralEpochSelectionSummary=Object.freeze({
+  status:"checkpoint-reused",
+  epochsRequested:0,
+  epochsEvaluated:0,
+  selectedEpoch:neuralCheckpoint.epochs,
+  validationHoldoutScope:"not-run",
+  independentHoldoutUsedForSelection:false,
+  evaluations:Object.freeze([])
+ });
+}else if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
+ // Full rebuilds train one epoch at a time. Same-source internal blocks select
+ // both the best epoch and a narrowly bounded learning-rate trial. The complete-work
+ // independent holdout remains untouched for final release acceptance.
+ const selectionHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const selectionHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,selectionHoldoutBudget);
+ if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
+ // Create a zero-step initialization baseline before any optimizer update. It uses
+ // only the training partition to establish the exact vocabulary and seeded
+ // weights; the independent whole-work holdout remains untouched.
+ neuralInCycleBaselineCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:0,
+  initializationOnly:true
+ });
+ let latestCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+  initialCheckpoint:neuralInCycleBaselineCheckpoint,
+  allowAuthorizedReplayForFullParameterTraining:true
+ });
+ const bootstrapParameterUpdates=latestCheckpoint.training.parameterUpdateSummary;
+ if(latestCheckpoint.training.initializedOnly===true||
+    latestCheckpoint.epochs!==RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS||
+    latestCheckpoint.training.examples<=0||
+    !Number.isSafeInteger(bootstrapParameterUpdates?.changedParameterCount)||
+    bootstrapParameterUpdates.changedParameterCount<1){
+  fail("The first neural SGD epoch did not produce a trained checkpoint with verifiable parameter updates from the zero-step baseline.","NEURAL_BOOTSTRAP_EPOCH_NO_VERIFIED_UPDATE");
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-bootstrap-update-verified",
+  baselineKind:"same-cycle-untrained-initialization",
+  epochsCompleted:latestCheckpoint.epochs,
+  trainingExamples:latestCheckpoint.training.examples,
+  changedParameterCount:bootstrapParameterUpdates.changedParameterCount,
+  parameterDelta:bootstrapParameterUpdates.totalAbsoluteDelta
+ }));
+ let bestCheckpoint=latestCheckpoint;
+ let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
+ if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+ let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
+ let selectedLearningRate=neuralBaseLearningRate;
+ const epochSelectionBaselineRows=bestEvaluation.perLanguage.map(row=>({
+  languageTag:row.languageTag,
+  meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
+  nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy
+ }));
+ const epochEvaluations=[Object.freeze({
+  epoch:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+  learningRate:neuralBaseLearningRate,
+  meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
+  nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
+  selectionGuard:Object.freeze({eligible:true,comparedLanguages:epochSelectionBaselineRows.length,regressedLanguageTags:Object.freeze([])}),
+  perLanguage:Object.freeze(epochSelectionBaselineRows.map(row=>Object.freeze({...row})))
+ })];
+ for(let epoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS+1;epoch<=requestedNeuralEpochs;epoch++){
+  const candidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+   ...neuralTrainingOptions,
+   epochs:1,
+   initialCheckpoint:latestCheckpoint,
+   allowAuthorizedReplayForFullParameterTraining:true
+  });
+  const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
+  if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))fail("Neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+  // Compare with the best checkpoint selected so far, not merely the first
+  // epoch: a later candidate must never regress any language relative to the
+  // currently selected model, even if it remains above the initial baseline.
+  // RUNTIME30-RETRAIN-NEURAL-120K: validate this exact selector in the next full neural rebuild.
+  const currentBestPerLanguageRows=bestEvaluation.perLanguage.map(row=>({
+   languageTag:row.languageTag,
+   meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
+   nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy
+  }));
+  const epochQualityGuard=compareRuntime30NeuralEpochQuality(currentBestPerLanguageRows,evaluation.perLanguage);
+  epochEvaluations.push(Object.freeze({
+   epoch,
+   learningRate:neuralBaseLearningRate,
+   meanNegativeLogLikelihood:evaluation.meanNegativeLogLikelihood,
+   nextCodePointTop1Accuracy:evaluation.nextCodePointTop1Accuracy,
+   selectionGuard:Object.freeze({
+    comparisonComplete:epochQualityGuard.eligible,
+    noPerLanguageRegression:epochQualityGuard.noPerLanguageRegression,
+    comparedLanguages:epochQualityGuard.comparedLanguages,
+    regressedLanguageTags:epochQualityGuard.regressedLanguageTags
+   }),
+   perLanguage:Object.freeze(epochQualityGuard.perLanguage)
+  }));
+  // A macro gain cannot promote an epoch that regresses NLL or Top-1
+  // for any language on the complete 30-language internal selection split.
+  const selectEpoch=shouldSelectRuntime30NeuralEpochCandidate(epochQualityGuard,bestEvaluation,evaluation);
+  if(selectEpoch){
+   bestCheckpoint=candidate;
+   bestEvaluation=evaluation;
+   selectedEpoch=epoch;
+   selectedLearningRate=neuralBaseLearningRate;
+  }
+  latestCheckpoint=candidate;
+ }
+ // Evaluate one 1.5x learning-rate candidate from an independently initialized
+ // zero-step checkpoint on the exact same internal selection split. It can replace
+ // the default-rate candidate only when macro NLL improves by >=0.01 and neither
+ // NLL nor Top-1 regresses in any of the 30 languages.
+ const alternativeLearningRate=Number((neuralBaseLearningRate*RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER).toPrecision(8));
+ const alternativeInitialization=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  learningRate:alternativeLearningRate,
+  epochs:0,
+  initializationOnly:true
+ });
+ // Match the selected default-rate epoch count exactly. The previous trial used
+ // requestedNeuralEpochs even when the default-rate internal holdout selected an
+ // earlier epoch, confounding learning-rate effects with extra optimizer updates.
+ const alternativeCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  learningRate:alternativeLearningRate,
+  epochs:selectedEpoch,
+  initialCheckpoint:alternativeInitialization,
+  allowAuthorizedReplayForFullParameterTraining:true
+ });
+ const alternativeUpdates=alternativeCheckpoint.training.parameterUpdateSummary;
+ if(alternativeCheckpoint.training.initializedOnly===true||
+    alternativeCheckpoint.epochs!==selectedEpoch||
+    !Number.isSafeInteger(alternativeUpdates?.changedParameterCount)||alternativeUpdates.changedParameterCount<1){
+  fail("Alternative learning-rate trial did not produce verifiable parameter updates.","NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
+ }
+ const alternativeEvaluation=evaluateRuntime30NeuralModel(alternativeCheckpoint,selectionHoldout.documents);
+ if(!Number.isFinite(alternativeEvaluation.meanNegativeLogLikelihood))fail("Alternative learning-rate trial produced non-finite internal holdout NLL.","NEURAL_LR_TRIAL_METRIC_INVALID");
+ const learningRateTrial=compareRuntime30NeuralLearningRateCandidate(
+  bestEvaluation.perLanguage,
+  alternativeEvaluation.perLanguage,
+  RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT
+ );
+ const learningRateTrialSummary=Object.freeze({
+  status:learningRateTrial.status,
+  baselineLearningRate:selectedLearningRate,
+  alternativeLearningRate,
+  selectedLearningRate:learningRateTrial.selected?alternativeLearningRate:selectedLearningRate,
+  baselineEpochs:selectedEpoch,
+  candidateEpochs:alternativeCheckpoint.epochs,
+  epochs:selectedEpoch,
+  baselineMeanNll:learningRateTrial.baselineMeanNll,
+  alternativeMeanNll:learningRateTrial.candidateMeanNll,
+  meanNllImprovement:learningRateTrial.meanNllImprovement,
+  minimumMeanNllImprovement:learningRateTrial.minimumMeanNllImprovement,
+  comparedLanguages:learningRateTrial.comparedLanguages,
+  regressedLanguageTags:learningRateTrial.regressedLanguageTags,
+  independentHoldoutUsedForSelection:false,
+  candidateChangedParameterCount:alternativeUpdates.changedParameterCount,
+  candidateParameterDelta:alternativeUpdates.totalAbsoluteDelta,
+  perLanguage:learningRateTrial.perLanguage
+ });
+ if(learningRateTrial.selected){
+  bestCheckpoint=alternativeCheckpoint;
+  bestEvaluation=alternativeEvaluation;
+  selectedEpoch=alternativeCheckpoint.epochs;
+  selectedLearningRate=alternativeLearningRate;
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-learning-rate-trial-completed",
+  ...learningRateTrialSummary
+ }));
+ neuralCheckpoint=bestCheckpoint;
+ neuralEpochSelectionSummary=Object.freeze({
+  status:"selected-best-internal-holdout-epoch",
+  epochsRequested:requestedNeuralEpochs,
+  epochsEvaluated:epochEvaluations.length,
+  selectedEpoch,
+  selectedLearningRate,
+  selectedMeanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
+  selectedNextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
+  validationHoldoutScope:"same-source-internal",
+  validationHoldoutSourceOverlapExpected:true,
+  independentHoldoutUsedForSelection:false,
+  selectionMetric:"macro-mean-negative-log-likelihood; top-1 used only as exact-NLL tie-breaker; alternative learning rate requires >=0.01 macro-NLL improvement and zero per-language regression",
+  learningRateTrial:learningRateTrialSummary,
+  evaluations:Object.freeze(epochEvaluations)
+ });
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-epoch-selection-completed",
+  ...neuralEpochSelectionSummary
+ }));
+}else{
+ neuralCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+  ...neuralTrainingOptions,
+  epochs:requestedNeuralEpochs
+ });
+}
+let neuralBaselineEvaluationKind=baselineNeuralCheckpoint?"previous-compatible-checkpoint":null;
+let neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
+let neuralAdapterCalibrationSummary=Object.freeze({
+ status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
+ reason:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"
+  ?"Full-parameter rebuild now selects the best epoch using same-source internal holdout; a separate adapter-only replay pass is not applied."
+  :"No all-parameter rebuild requiring adapter calibration was performed.",
+ retainedLanguageTags:Object.freeze([]),
+ rolledBackLanguageTags:Object.freeze([]),
+ unchangedLanguageTags:Object.freeze([])
+});
+const neuralTrainingExamplesByLanguage=new Map();
+ const neuralProcessedSourceIdsThisCycle=new Set();
+ const neuralNewSourceIdsThisCycle=new Set();
+ let neuralTrainingExamplesNewSourceThisCycle=0;
+ let neuralTrainingExamplesReplayedThisCycle=0;
+ for(const document of selectedNeuralDocuments){
+  neuralProcessedSourceIdsThisCycle.add(document.sourceId);
+  const examples=Math.max(0,countUnicodeCodePoints(normalizeUnicodeCanonical(document.text))-1);
+  neuralTrainingExamplesByLanguage.set(
+   document.languageTag,
+   (neuralTrainingExamplesByLanguage.get(document.languageTag)??0)+examples
+  );
+  if(previousNeuralSources.has(document.sourceId))neuralTrainingExamplesReplayedThisCycle+=examples;
+  else{
+   neuralTrainingExamplesNewSourceThisCycle+=examples;
+   neuralNewSourceIdsThisCycle.add(document.sourceId);
+  }
+ }
+ let neuralTrainingExamplesRetainedThisCycle=[...neuralTrainingExamplesByLanguage.values()].reduce((sum,count)=>sum+count,0);
+ let neuralTrainingExamplesRolledBackThisCycle=0;
+ let neuralTrainingExamplesUnchangedThisCycle=0;
+ let neuralAdapterRollbackSummary=Object.freeze({
+  status:neuralIncrementalUpdateScope==="language-adapters-only"?"awaiting-internal-holdout":"not-applicable",
+  updatedLanguageCount:neuralTrainingExamplesByLanguage.size,
+  retainedLanguageTags:Object.freeze([...neuralTrainingExamplesByLanguage.keys()].sort()),
+  rolledBackLanguageTags:Object.freeze([]),
+  unchangedLanguageTags:Object.freeze([])
+ });
+ const neuralHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const sampledNeuralHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,neuralHoldoutBudget);
+ dependencies.onProgress?.(Object.freeze({event:"neural-holdout-sample-selected",sourceCount:sampledNeuralHoldout.sourceCount,codePointsUsed:sampledNeuralHoldout.codePointsUsed,codePointBudget:neuralHoldoutBudget,policy:"balanced-by-language-then-source; bounded internal diagnostic"}));
+ let neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+ let neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
+ if(neuralIncrementalUpdateScope==="language-adapters-only"&&previousNeuralCheckpoint&&neuralTrainingExamplesByLanguage.size>0){
+  const updatedTags=[...neuralTrainingExamplesByLanguage.keys()].sort();
+  const adapterCalibrationHoldoutDocuments=selectRuntime30AdapterCalibrationHoldoutDocuments(
+   sampledNeuralHoldout.documents,new Set(previousNeuralCheckpoint.sourceIds),updatedTags
+  );
+  const adapterCalibrationHoldoutSourceIds=new Set(adapterCalibrationHoldoutDocuments.map(document=>document.sourceId));
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-adapter-calibration-holdout-selected",sourceCount:adapterCalibrationHoldoutSourceIds.size,
+   documentCount:adapterCalibrationHoldoutDocuments.length,updatedLanguageTags:Object.freeze(updatedTags),
+   previousCheckpointDisjoint:true,selectionScope:"new-source-holdout-reserved-for-leave-one-work-out-folds",
+   independentWholeWorkHoldoutUsed:false
+  }));
+  const crossWorkRows=[],foldFailures=[];
+  for(const languageTag of updatedTags){
+   const languageTrainingDocuments=selectedNeuralDocuments.filter(document=>document.languageTag===languageTag);
+   const languageHoldoutDocuments=adapterCalibrationHoldoutDocuments.filter(document=>document.languageTag===languageTag);
+   const holdoutSourceIds=[...new Set(languageHoldoutDocuments.map(document=>document.sourceId))].sort();
+   for(const heldOutSourceId of holdoutSourceIds){
+    const foldTrainingDocuments=languageTrainingDocuments.filter(document=>document.sourceId!==heldOutSourceId);
+    const foldTrainingSourceIds=new Set(foldTrainingDocuments.map(document=>document.sourceId));
+    if(foldTrainingSourceIds.size<NEURAL_ADAPTER_SELECTION_POLICY.minimumTrainingSourceCount){
+     foldFailures.push(Object.freeze({languageTag,sourceId:heldOutSourceId,
+      reason:"insufficient-distinct-training-works-after-holdout",trainingSourceCount:foldTrainingSourceIds.size}));
+     continue;
+    }
+    if(foldTrainingSourceIds.has(heldOutSourceId)||[...foldTrainingSourceIds].some(sourceId=>previousNeuralSources.has(sourceId)))
+     fail("Neural leave-one-work-out fold overlaps its held-out work or violates the new-source adapter boundary.","NEURAL_ADAPTER_CROSS_WORK_SOURCE_LEAKAGE");
+    const foldCandidate=await trainRuntime30NeuralModelInWorker(foldTrainingDocuments,{
+     ...neuralTrainingOptions,authorizedSourceIds:foldTrainingSourceIds,
+     initialCheckpoint:previousNeuralCheckpoint,epochs:requestedNeuralEpochs
+    });
+    const evaluationDocuments=languageHoldoutDocuments.filter(document=>document.sourceId===heldOutSourceId);
+    const authorizedEvaluationSourceIds=new Set([heldOutSourceId]);
+    const baselineFold=evaluateRuntime30NeuralModel(previousNeuralCheckpoint,evaluationDocuments,{authorizedEvaluationSourceIds,requireDisjointSources:true});
+    const candidateFold=evaluateRuntime30NeuralModel(foldCandidate,evaluationDocuments,{authorizedEvaluationSourceIds,requireDisjointSources:true});
+    const before=baselineFold.perLanguage.find(row=>row.languageTag===languageTag);
+    const after=candidateFold.perLanguage.find(row=>row.languageTag===languageTag);
+    if(!before||!after||baselineFold.trainingSourceOverlapCount!==0||candidateFold.trainingSourceOverlapCount!==0)
+     fail("A neural cross-work fold failed language evaluation or source-disjointness verification.","NEURAL_ADAPTER_CROSS_WORK_EVALUATION_INVALID");
+    crossWorkRows.push(Object.freeze({
+     languageTag,sourceId:heldOutSourceId,baselineNll:before.meanNegativeLogLikelihood,
+     candidateNll:after.meanNegativeLogLikelihood,baselineTop1:before.nextCodePointTop1Accuracy,
+     candidateTop1:after.nextCodePointTop1Accuracy,trainingSourceCount:foldTrainingSourceIds.size
+    }));
+    dependencies.onProgress?.(Object.freeze({
+     event:"neural-adapter-cross-work-fold-completed",languageTag,sourceId:heldOutSourceId,
+     trainingSourceCount:foldTrainingSourceIds.size,evaluationDocuments:evaluationDocuments.length,
+     baselineNll:before.meanNegativeLogLikelihood,candidateNll:after.meanNegativeLogLikelihood,
+     baselineTop1:before.nextCodePointTop1Accuracy,candidateTop1:after.nextCodePointTop1Accuracy,
+     trainingSourceOverlapCount:candidateFold.trainingSourceOverlapCount
+    }));
+   }
+  }
+  const crossWorkSelection=selectRuntime30NeuralAdaptersUsingCrossWorkHoldout(
+   neuralCheckpoint,previousNeuralCheckpoint,updatedTags,crossWorkRows,NEURAL_ADAPTER_SELECTION_POLICY
+  );
+  neuralCheckpoint=crossWorkSelection.checkpoint;
+  const sumExamples=languageTags=>languageTags.reduce((sum,tag)=>sum+(neuralTrainingExamplesByLanguage.get(tag)??0),0);
+  neuralTrainingExamplesRolledBackThisCycle=sumExamples(crossWorkSelection.rolledBackLanguageTags);
+  neuralTrainingExamplesUnchangedThisCycle=sumExamples(crossWorkSelection.unchangedLanguageTags);
+  neuralTrainingExamplesRetainedThisCycle=sumExamples(crossWorkSelection.retainedLanguageTags);
+  neuralAdapterRollbackSummary=Object.freeze({
+   status:"leave-one-source-work-out-selected",updatedLanguageCount:crossWorkSelection.updatedLanguageTags.length,
+   retainedLanguageTags:crossWorkSelection.retainedLanguageTags,rolledBackLanguageTags:crossWorkSelection.rolledBackLanguageTags,
+   unchangedLanguageTags:crossWorkSelection.unchangedLanguageTags,insufficientSourceDiversityTags:crossWorkSelection.insufficientSourceDiversityTags,
+   retainedExamples:neuralTrainingExamplesRetainedThisCycle,rolledBackExamples:neuralTrainingExamplesRolledBackThisCycle,
+   unchangedExamples:neuralTrainingExamplesUnchangedThisCycle,selectionMetrics:crossWorkSelection.selectionMetrics,
+   foldFailures:Object.freeze(foldFailures),holdoutMetrics:["meanNegativeLogLikelihood","nextCodePointTop1Accuracy"],
+   selectionPolicy:crossWorkSelection.selectionPolicy,selectionScope:crossWorkSelection.selectionScope,
+   independentHoldoutUsedForSelection:false,sharedTensorsFrozen:true
+  });
+  neuralHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+  neuralHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralHoldout.documents);
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-language-adapter-cross-work-selection",updatedLanguageCount:crossWorkSelection.updatedLanguageTags.length,
+   retainedLanguageTags:crossWorkSelection.retainedLanguageTags,rolledBackLanguageTags:crossWorkSelection.rolledBackLanguageTags,
+   unchangedLanguageTags:crossWorkSelection.unchangedLanguageTags,insufficientSourceDiversityTags:crossWorkSelection.insufficientSourceDiversityTags,
+   retainedTrainingExamples:neuralTrainingExamplesRetainedThisCycle,rolledBackTrainingExamples:neuralTrainingExamplesRolledBackThisCycle,
+   unchangedTrainingExamples:neuralTrainingExamplesUnchangedThisCycle,selectionMetrics:crossWorkSelection.selectionMetrics,
+   foldFailures:Object.freeze(foldFailures),selectionPolicy:crossWorkSelection.selectionPolicy,
+   selectionScope:crossWorkSelection.selectionScope,sharedTensorsFrozen:true,independentHoldoutUsedForSelection:false
+  }));
+ }
+ neuralTrainingDocuments.length=0;
+ selectedNeuralDocuments.length=0;
+ const neuralEvaluationEvent=neuralTrainingExecutedThisCycle?"neural-training-completed":"neural-checkpoint-diagnostic-completed";
+ dependencies.onProgress?.(Object.freeze({
+  event:neuralEvaluationEvent,
+  languageCount:neuralCheckpoint.languageTags.length,
+  trainingExamples:neuralCheckpoint.training.examples,
+  epochs:neuralCheckpoint.epochs,
+  vocabularySize:neuralCheckpoint.vocabulary.length,
+  embeddingSize:neuralCheckpoint.embeddingSize,
+  vocabularyLimit:neuralVocabularyLimit,
+  outputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+  outputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
+  trainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+  finalLoss:neuralCheckpoint.training.finalLoss,
+  holdoutExamples:neuralHoldoutEvaluation.examples,
+  holdoutNll:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
+  trainingMode:neuralTrainingModeThisCycle,
+  incrementalUpdateScope:neuralIncrementalUpdateScope,
+  checkpointBaseLearningRate:neuralBaseLearningRate,
+  adapterLearningRateScale:neuralAdapterLearningRateScale,
+  effectiveLearningRate:neuralEffectiveLearningRate
+ }));
+ // Publish bounded, text-free diagnostics per language so aggregate NLL cannot
+ // hide weak scripts. This holdout is interleaved within the same source works,
+ // so the event labels its scope explicitly and does not claim independent gold.
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-holdout-language-metrics",
+  vocabularySize:neuralCheckpoint.vocabulary.length,
+  vocabularyLimit:neuralVocabularyLimit,
+  languageCount:neuralHoldoutEvaluation.languagesEvaluated,
+  completeLanguageCoverage:neuralHoldoutEvaluation.completeLanguageCoverage,
+  holdoutScope:neuralHoldoutEvaluation.holdoutScope,
+  trainingSourceOverlapCount:neuralHoldoutEvaluation.trainingSourceOverlapCount,
+  evaluationSourceCount:neuralHoldoutEvaluation.evaluationSourceCount,
+  metrics:Object.freeze(neuralHoldoutEvaluation.perLanguage.map(item=>Object.freeze({...item}))),
+  vocabularyCoverageByLanguage:Object.freeze(neuralHoldoutVocabularyCoverage.perLanguage.map(item=>Object.freeze({
+   languageTag:item.languageTag,codePoints:item.codePoints,
+   codePointCoverage:item.codePointCoverage,
+   distinctCodePoints:item.distinctCodePoints,
+   distinctCodePointCoverage:item.distinctCodePointCoverage,
+   unknownCodePoints:item.unknownCodePoints,
+   unknownDistinctCodePoints:item.unknownDistinctCodePoints
+  }))),
+  metricDescription:"per-language next-codepoint prediction and vocabulary coverage; not semantic-comprehension certification"
+ }));
+ const neuralIndependentHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
+ const sampledNeuralIndependentHoldout=neuralIndependentHoldoutDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,neuralIndependentHoldoutBudget)
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ let neuralIndependentHoldoutEvaluation=null;
+ let neuralIndependentHoldoutVocabularyCoverage=null;
+ let neuralIndependentHoldoutPrePostEvaluation=null;
+ if(sampledNeuralIndependentHoldout.documents.length>0){
+  const independentEvaluationSourceIds=new Set(sampledNeuralIndependentHoldout.documents.map(document=>document.sourceId));
+  const independentEvaluationOptions={authorizedEvaluationSourceIds:independentEvaluationSourceIds,requireDisjointSources:true};
+  // Compare both checkpoints over the full bounded current complete-work holdout.
+  const comparableHoldoutBudget=resolveRuntime30NeuralPrePostHoldoutBudget(neuralIndependentHoldoutBudget);
+  const comparableHoldout=capRuntime30NeuralTrainingDocuments(neuralIndependentHoldoutDocuments,comparableHoldoutBudget);
+  let neuralBaseline=null,neuralBaselineUnavailableReason=null;
+  let sharedComparisonVocabulary=null;
+  const baselineCandidates=[];
+  if(baselineNeuralCheckpoint)baselineCandidates.push({
+   checkpoint:baselineNeuralCheckpoint,
+   kind:neuralBaselineEvaluationKind??"previous-compatible-checkpoint"
+  });
+  if(neuralInCycleBaselineCheckpoint&&baselineNeuralCheckpoint!==neuralInCycleBaselineCheckpoint){
+   baselineCandidates.push({
+    checkpoint:neuralInCycleBaselineCheckpoint,
+    kind:"same-cycle-untrained-initialization"
+   });
+  }
+  for(const baselineCandidate of baselineCandidates){
+   const candidateBaseline=baselineCandidate.checkpoint;
+   const baselineSources=new Set(candidateBaseline.sourceIds);
+   const overlap=[...new Set(comparableHoldout.documents.map(document=>document.sourceId))]
+    .filter(sourceId=>baselineSources.has(sourceId));
+   const missingTags=[...new Set(comparableHoldout.documents.map(document=>document.languageTag))]
+    .filter(tag=>!candidateBaseline.languageTags.includes(tag));
+   if(overlap.length>0){
+    neuralBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
+    continue;
+   }
+   if(missingTags.length>0){
+    neuralBaselineUnavailableReason="previous-checkpoint-missing-holdout-language";
+    continue;
+   }
+   const candidateVocabulary=new Set(neuralCheckpoint.vocabulary);
+   const common=candidateBaseline.vocabulary
+    .filter(token=>token!=="<unk>"&&candidateVocabulary.has(token))
+    .sort((left,right)=>left<right?-1:left>right?1:0);
+   if(common.length<64){
+    neuralBaselineUnavailableReason="insufficient-shared-output-vocabulary";
+    continue;
+   }
+   common.push("<unk>");
+   sharedComparisonVocabulary=Object.freeze(common);
+   baselineNeuralCheckpoint=candidateBaseline;
+   neuralParameterDeltaBaselineCheckpoint=candidateBaseline;
+   neuralBaselineEvaluationKind=baselineCandidate.kind;
+   neuralBaseline=evaluateRuntime30NeuralModel(candidateBaseline,comparableHoldout.documents,{
+    authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
+    requireDisjointSources:true,
+    comparisonVocabulary:sharedComparisonVocabulary
+   });
+   if(baselineCandidate.kind==="same-cycle-untrained-initialization"){
+    dependencies.onProgress?.(Object.freeze({
+     event:"neural-bootstrap-baseline-ready",
+     baselineKind:neuralBaselineEvaluationKind,
+     epoch:0,
+     examples:0,
+     initializedOnly:true,
+     languages:candidateBaseline.languageTags.length,
+     sourceCount:candidateBaseline.sourceIds.length,
+     trainingOnly:true,
+     completeWorkHoldoutsUsed:false,
+     initializationWeightsReusedForCandidate:false
+    }));
+   }
+   break;
+  }
+  if(!neuralBaseline&&neuralBaselineUnavailableReason===null)
+   neuralBaselineUnavailableReason="no-eligible-neural-baseline";
+  let neuralComparableAfter=evaluateRuntime30NeuralModel(neuralCheckpoint,comparableHoldout.documents,{
+   authorizedEvaluationSourceIds:new Set(comparableHoldout.documents.map(document=>document.sourceId)),
+   requireDisjointSources:true,
+   ...(sharedComparisonVocabulary?{comparisonVocabulary:sharedComparisonVocabulary}:{})
+  });
+  const neuralPerLanguageRows=evaluation=>evaluation?.perLanguage.map(row=>({languageTag:row.languageTag,meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy,examples:row.examples,excludedTargetExamples:row.excludedTargetExamples}))??[];
+  neuralIndependentHoldoutEvaluation=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
+  neuralIndependentHoldoutVocabularyCoverage=evaluateRuntime30NeuralVocabularyCoverage(neuralCheckpoint,sampledNeuralIndependentHoldout.documents,independentEvaluationOptions);
+  if(neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount!==0||neuralIndependentHoldoutEvaluation.holdoutScope!=="independent-sources")
+   fail("Whole-work neural evaluation is not disjoint from training sources.","INDEPENDENT_HOLDOUT_NEURAL_LEAKAGE");
+  if(neuralAdapterRollbackSummary.status==="within-work-holdout-selected"){
+   const selectedHoldout=evaluateRuntime30NeuralModel(neuralCheckpoint,sampledNeuralHoldout.documents);
+   dependencies.onProgress?.(Object.freeze({
+    event:"neural-holdout-post-selection-language-metrics",
+    languageCount:selectedHoldout.languagesEvaluated,
+    completeLanguageCoverage:selectedHoldout.completeLanguageCoverage,
+    metrics:Object.freeze(selectedHoldout.perLanguage.map(item=>Object.freeze({...item})))
+   }));
+  }
+  neuralIndependentHoldoutPrePostEvaluation=Object.freeze({
+   status:neuralBaseline?"comparable":"after-only",
+   baselineKind:neuralBaselineEvaluationKind??"unavailable",
+   languagesCompared:neuralBaseline?Math.min(neuralBaseline.languagesEvaluated,neuralComparableAfter.languagesEvaluated):0,
+   completeLanguageCoverage:neuralBaseline!==null&&neuralBaseline.languagesEvaluated===30&&neuralComparableAfter.languagesEvaluated===30,
+   scope:sharedComparisonVocabulary
+    ?"same independent works and exact shared output-vocabulary intersection; next-codepoint prediction only"
+    :"same independent works; checkpoint-specific vocabulary (not directly comparable)",
+   codePointsCompared:comparableHoldout.codePointsUsed,
+   sharedVocabularySize:sharedComparisonVocabulary?.length??null,
+   excludedTargetsOutsideSharedVocabulary:neuralBaseline?.excludedTargetExamples??null,
+   baselineUnavailableReason:neuralBaselineUnavailableReason,
+   before:neuralBaseline?Object.freeze({examples:neuralBaseline.examples,meanNegativeLogLikelihood:neuralBaseline.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralBaseline.nextCodePointTop1Accuracy,languagesEvaluated:neuralBaseline.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralBaseline))}):null,
+   after:Object.freeze({examples:neuralComparableAfter.examples,meanNegativeLogLikelihood:neuralComparableAfter.meanNegativeLogLikelihood,nextCodePointTop1Accuracy:neuralComparableAfter.nextCodePointTop1Accuracy,languagesEvaluated:neuralComparableAfter.languagesEvaluated,perLanguage:Object.freeze(neuralPerLanguageRows(neuralComparableAfter))}),
+   comparisons:neuralBaseline?Object.freeze({
+    meanNegativeLogLikelihood:compareRuntime30PerLanguageMetrics(neuralPerLanguageRows(neuralBaseline),neuralPerLanguageRows(neuralComparableAfter),"meanNegativeLogLikelihood","lower"),
+    nextCodePointTop1Accuracy:compareRuntime30PerLanguageMetrics(neuralPerLanguageRows(neuralBaseline),neuralPerLanguageRows(neuralComparableAfter),"nextCodePointTop1Accuracy","higher")
+   }):null
+  });
+  dependencies.onProgress?.(Object.freeze({
+   event:"neural-independent-source-holdout-language-metrics",
+   vocabularySize:neuralCheckpoint.vocabulary.length,
+   embeddingSize:neuralCheckpoint.embeddingSize,
+   vocabularyLimit:neuralVocabularyLimit,
+   holdoutScope:neuralIndependentHoldoutEvaluation.holdoutScope,
+   trainingSourceOverlapCount:neuralIndependentHoldoutEvaluation.trainingSourceOverlapCount,
+   evaluationSourceCount:neuralIndependentHoldoutEvaluation.evaluationSourceCount,
+   codePointsUsed:sampledNeuralIndependentHoldout.codePointsUsed,
+   codePointBudget:neuralIndependentHoldoutBudget,
+   languageCount:neuralIndependentHoldoutEvaluation.languagesEvaluated,
+   completeLanguageCoverage:neuralIndependentHoldoutEvaluation.completeLanguageCoverage,
+   missingLanguages:neuralIndependentHoldoutEvaluation.missingLanguages,
+   metrics:Object.freeze(neuralIndependentHoldoutEvaluation.perLanguage.map(item=>Object.freeze({...item}))),
+   vocabularyCoverageByLanguage:Object.freeze(neuralIndependentHoldoutVocabularyCoverage.perLanguage.map(item=>Object.freeze({
+    languageTag:item.languageTag,codePoints:item.codePoints,
+    codePointCoverage:item.codePointCoverage,
+    distinctCodePoints:item.distinctCodePoints,
+    distinctCodePointCoverage:item.distinctCodePointCoverage,
+    unknownCodePoints:item.unknownCodePoints,
+    unknownDistinctCodePoints:item.unknownDistinctCodePoints
+   }))),
+   metricDescription:"cross-work next-codepoint prediction and vocabulary coverage; not semantic-comprehension certification"
+  }));
+ }
+ neuralHoldoutDocuments.length=0;
+ neuralIndependentHoldoutDocuments.length=0;
+ const variantNeuralSample=variantNeuralTrainingDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralTrainingDocuments,resolveRuntime30VariantNeuralCodePointBudget(maxCodePoints,new Set(variantNeuralTrainingDocuments.map(document=>document.sourceId)).size))
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ const variantNeuralCheckpoint=variantNeuralSample.documents.length>0
+  ?await trainRuntime30NeuralModelInWorker(variantNeuralSample.documents,{
+   authorizedSourceIds:new Set(variantNeuralSample.documents.map(document=>document.sourceId)),
+   manifestSha256:provenanceSha256,
+   seed:30120627,
+   epochs:resolveRuntime30NeuralEpochs(),
+   learningRate:0.02,
+   embeddingSize:RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,
+   maxVocabulary:VARIANT_NEURAL_MAX_VOCABULARY,
+   negativeSamples:NEURAL_NEGATIVE_SAMPLES
+  })
+  :null;
+ const sampledVariantNeuralHoldout=variantNeuralCheckpoint&&variantNeuralHoldoutDocuments.length>0
+  ?capRuntime30NeuralTrainingDocuments(variantNeuralHoldoutDocuments,VARIANT_NEURAL_HOLDOUT_CODE_POINT_BUDGET)
+  :{documents:[],sourceCount:0,codePointsUsed:0,perSourceBudget:0};
+ const variantNeuralHoldoutEvaluation=variantNeuralCheckpoint
+  ?evaluateRuntime30NeuralModel(variantNeuralCheckpoint,sampledVariantNeuralHoldout.documents)
+  :null;
+ const variantNeuralVocabularyCoverage=variantNeuralCheckpoint
+  ?evaluateRuntime30NeuralVocabularyCoverage(variantNeuralCheckpoint,sampledVariantNeuralHoldout.documents)
+  :null;
+ const variantNeuralTrainingSummary={
+  embeddingSize:variantNeuralCheckpoint?.embeddingSize??null,
+  holdoutCodePointsUsed:sampledVariantNeuralHoldout.codePointsUsed,
+  languagesTrained:variantNeuralCheckpoint?.languageTags.length??0,
+  languageTags:variantNeuralCheckpoint?.languageTags??[],
+  sourceCount:variantNeuralSample.sourceCount,
+  codePointsUsed:variantNeuralSample.codePointsUsed,
+  localeCoverage:summarizeRuntime30VariantNeuralDocuments(variantNeuralSample.documents),
+  trainingExamples:variantNeuralCheckpoint?.training.examples??0,
+  epochs:variantNeuralCheckpoint?.epochs??0,
+  trainingObjectiveByEpoch:variantNeuralCheckpoint?.training.objectiveByEpoch??[],
+  outputCandidatesPerExample:variantNeuralCheckpoint?.training.outputCandidatesPerExample??variantNeuralCheckpoint?.vocabulary.length??0,
+  negativeSamplesPerExample:variantNeuralCheckpoint?.training.negativeSamplesPerExample??null,
+  outputCandidateReductionFactor:variantNeuralCheckpoint
+    ?Number((variantNeuralCheckpoint.vocabulary.length/(variantNeuralCheckpoint.training.outputCandidatesPerExample??variantNeuralCheckpoint.vocabulary.length)).toFixed(2))
+    :null,
+  finalLoss:variantNeuralCheckpoint?.training.finalLoss??null,
+  holdoutExamples:variantNeuralHoldoutEvaluation?.examples??0,
+  holdoutLanguageTags:variantNeuralHoldoutEvaluation?.perLanguage.map(item=>item.languageTag)??[],
+  holdoutByLocale:(variantNeuralHoldoutEvaluation?.perLanguage??[]).map(item=>{
+   const vocabulary=variantNeuralVocabularyCoverage?.perLanguage.find(row=>row.languageTag===item.languageTag);
+   return {
+    languageTag:item.languageTag,
+    examples:item.examples,
+    meanNegativeLogLikelihood:item.meanNegativeLogLikelihood,
+    nextCodePointTop1Accuracy:item.nextCodePointTop1Accuracy,
+    codePoints:vocabulary?.codePoints??0,
+    unknownCodePoints:vocabulary?.unknownCodePoints??0,
+    codePointCoverage:vocabulary?.codePointCoverage??null,
+    distinctCodePoints:vocabulary?.distinctCodePoints??0,
+    unknownDistinctCodePoints:vocabulary?.unknownDistinctCodePoints??0,
+    distinctCodePointCoverage:vocabulary?.distinctCodePointCoverage??null
+   };
+  }),
+  holdoutNll:variantNeuralHoldoutEvaluation?.meanNegativeLogLikelihood??null,
+  holdoutVocabularyCoverage:variantNeuralVocabularyCoverage?.codePointCoverage??null,
+  trainingMode:variantNeuralCheckpoint?"separate-exact-catalogued-locale-neural-checkpoint":"no-exact-catalogued-locale-neural-training-data",
+  runtimeIntegrated:false,
+  independentlyEvaluated:false
+ };
+ if(variantNeuralCheckpoint){
+  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-completed",languageCount:variantNeuralTrainingSummary.languagesTrained,trainingExamples:variantNeuralTrainingSummary.trainingExamples,holdoutExamples:variantNeuralTrainingSummary.holdoutExamples,vocabularySize:variantNeuralCheckpoint?.vocabulary.length??0,vocabularyLimit:VARIANT_NEURAL_MAX_VOCABULARY,holdoutByLocale:variantNeuralTrainingSummary.holdoutByLocale,runtimeIntegrated:false}));
+ }else{
+  dependencies.onProgress?.(Object.freeze({event:"variant-neural-training-skipped",languageCount:0,trainingExamples:0,reason:"no-exact-catalogued-locale-training-documents",runtimeIntegrated:false}));
+ }
+ variantNeuralTrainingDocuments.length=0;
+ variantNeuralHoldoutDocuments.length=0;
+ const specialistOutcome=await specialistCorpusCheckpointPromise;
+ if(specialistOutcome.error)throw specialistOutcome.error;
+ let specialistCorpusCheckpoint=specialistOutcome.checkpoint;
+ let specialistInternalHoldoutSelection=null;
+ let specialistEvaluationBaselineCheckpoint=null;
+ let specialistEvaluationBaselineKind=null;
+ let specialistEvaluationBaselineSources=[];
+ if(specialistBootstrapBaselineKind==="previous-compatible-checkpoint"){
+  specialistEvaluationBaselineCheckpoint=baselineCheckpointBundle.specialistCheckpoint;
+  specialistEvaluationBaselineKind=specialistBootstrapBaselineKind;
+  specialistEvaluationBaselineSources=specialistBootstrapBaselineSources;
+ }else if(specialistBootstrapBaselinePromise){
+  const bootstrapOutcome=await specialistBootstrapBaselinePromise;
+  if(bootstrapOutcome.error)throw bootstrapOutcome.error;
+  specialistEvaluationBaselineCheckpoint=bootstrapOutcome.checkpoint;
+  specialistEvaluationBaselineKind=specialistBootstrapBaselineKind;
+  specialistEvaluationBaselineSources=specialistBootstrapBaselineSources;
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-distributional-bootstrap-baseline-completed",
+   languageCount:specialistEvaluationBaselineCheckpoint.languagesTrained,
+   documentCount:specialistEvaluationBaselineCheckpoint.documentsTrained,
+   sourceCount:specialistEvaluationBaselineSources.length,
+   checkpointSchema:specialistEvaluationBaselineCheckpoint.schema
+  }));
+ }
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"&&specialistEvaluationBaselineCheckpoint){
+  const baselineSourceKeys=new Set(specialistEvaluationBaselineSources.map(item=>{
+   const separator=item.sourceId.indexOf("@");
+   const baseId=separator>0?item.sourceId.slice(0,separator):item.sourceId;
+   return JSON.stringify([item.languageTag,baseId]);
+  }));
+  const sourceLanguageByVersion=new Map();
+  for(const document of specialistTrainingDocuments){
+   if(!specialistTrainingSourceIdsThisCycle.has(document.sourceId))continue;
+   const prior=sourceLanguageByVersion.get(document.sourceId);
+   if(prior!==undefined&&prior!==document.languageTag){
+    fail("Specialist candidate training source maps to multiple languages.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISMATCH");
+   }
+   sourceLanguageByVersion.set(document.sourceId,document.languageTag);
+  }
+  const candidateTrainingSourceVersions=[...specialistTrainingSourceIdsThisCycle].filter(sourceVersionId=>{
+   const languageTag=sourceLanguageByVersion.get(sourceVersionId);
+   if(typeof languageTag!=="string")fail("Specialist training source has no language identity.","SPECIALIST_TRAINING_SOURCE_LANGUAGE_MISSING");
+   const separator=sourceVersionId.indexOf("@");
+   const baseId=separator>0?sourceVersionId.slice(0,separator):sourceVersionId;
+   return !baselineSourceKeys.has(JSON.stringify([languageTag,baseId]));
+  }).sort();
+  const candidateSourceSet=new Set(candidateTrainingSourceVersions);
+  const specialistInternalHoldoutDocuments=[];
+  for(const [languageTag,entries] of holdoutSamples){
+   for(const entry of entries){
+    if(!candidateSourceSet.has(entry.sourceId))continue;
+    specialistInternalHoldoutDocuments.push({
+     sourceId:entry.sourceId,
+     languageTag,
+     text:entry.text
+    });
+   }
+  }
+  specialistInternalHoldoutSelection=selectRuntime30SpecialistProfilesUsingInternalHoldout({
+   baselineCheckpoint:specialistEvaluationBaselineCheckpoint,
+   candidateCheckpoint:specialistCorpusCheckpoint,
+   internalHoldoutDocuments:specialistInternalHoldoutDocuments,
+   baselineTrainingSources:specialistEvaluationBaselineSources,
+   candidateTrainingSourceVersions
+  });
+  specialistCorpusCheckpoint=specialistInternalHoldoutSelection.checkpoint;
+  const retainedLanguages=new Set(specialistInternalHoldoutSelection.retainedLanguageTags);
+  specialistTrainingSourceIdsThisCycle=new Set(candidateTrainingSourceVersions.filter(sourceVersionId=>
+   retainedLanguages.has(sourceLanguageByVersion.get(sourceVersionId))
+  ));
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-internal-holdout-selection-completed",
+   selectionKind:specialistInternalHoldoutSelection.selectionKind,
+   selectionScope:specialistInternalHoldoutSelection.selectionScope,
+   independentHoldoutUsedForSelection:specialistInternalHoldoutSelection.independentHoldoutUsedForSelection,
+   promotionEligible:specialistInternalHoldoutSelection.promotionEligible,
+   minimumHoldoutSources:specialistInternalHoldoutSelection.minimumHoldoutSources,
+   internalHoldoutSourceCount:specialistInternalHoldoutSelection.internalHoldoutSourceCount,
+   retainedLanguageTags:specialistInternalHoldoutSelection.retainedLanguageTags,
+   rejectedLanguageTags:specialistInternalHoldoutSelection.rejectedLanguageTags,
+   unchangedLanguageTags:specialistInternalHoldoutSelection.unchangedLanguageTags,
+   perLanguage:specialistInternalHoldoutSelection.perLanguage
+  }));
+ }
+ let statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
+ const neuralParameterDelta=measureRuntime30NeuralParameterDelta(neuralParameterDeltaBaselineCheckpoint,neuralCheckpoint);
+ const specialistParameterDelta=measureRuntime30SpecialistParameterDelta(
+  baselineCheckpointBundle?.specialistCheckpoint??null,
+  specialistCorpusCheckpoint
+ );
+ dependencies.onProgress?.(Object.freeze({
+  event:"runtime30-parameter-delta-candidate-measured",
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ }));
+ specialistTrainingDocuments.length=0;
+ const variantSpecialistOutcome=await variantSpecialistCorpusCheckpointPromise;
+ if(variantSpecialistOutcome.error)throw variantSpecialistOutcome.error;
+ const variantSpecialistCorpusCheckpoint=variantSpecialistOutcome.checkpoint;
+ const variantSpecialistTrainingSummary={
+  languagesTrained:variantSpecialistCorpusCheckpoint?.languagesTrained??0,
+  documentsTrained:variantSpecialistCorpusCheckpoint?.documentsTrained??0,
+  exactVariantTags:variantSpecialistCorpusCheckpoint?.languages.map(item=>item.languageTag)??[],
+  localeCoverage:(variantSpecialistCorpusCheckpoint?.languages??[]).map(language=>({
+   languageTag:language.languageTag,
+   sourceCount:language.sourceCount,
+   documentCount:language.documentCount,
+   codePointCount:language.codePointCount,
+   tokenCount:language.tokenCount,
+   sentenceCount:language.sentenceCount,
+   tokenizationStrategy:language.tokenizationStrategy,
+   layers:Object.fromEntries(Object.entries(language.layers).map(([layerName,layer])=>[layerName,{
+    observations:layer.observations,
+    distinctFeatureCount:layer.distinctFeatureCount,
+    retainedFeatureCount:layer.retainedFeatureCount,
+    featureCapacityReached:layer.featureCapacityReached,
+    truncatedFeatureObservations:layer.truncatedFeatureObservations
+   }]))
+  })),
+  layersTrained:variantSpecialistCorpusCheckpoint?.layersTrained??[],
+  trainingMode:variantSpecialistCorpusCheckpoint?"exact-catalogued-locale-self-supervised-distributional-pretraining":"no-exact-catalogued-locale-training-data"
+ };
+ const specialistRuntimeCorpusCheckpoint=variantSpecialistCorpusCheckpoint?Object.freeze({
+  ...specialistCorpusCheckpoint,
+  languagesTrained:specialistCorpusCheckpoint.languagesTrained+variantSpecialistCorpusCheckpoint.languagesTrained,
+  documentsTrained:specialistCorpusCheckpoint.documentsTrained+variantSpecialistCorpusCheckpoint.documentsTrained,
+  languages:Object.freeze([...specialistCorpusCheckpoint.languages,...variantSpecialistCorpusCheckpoint.languages])
+ }):specialistCorpusCheckpoint;
+ const specialistRuntimeCheckpointSha256=sha256(JSON.stringify(specialistRuntimeCorpusCheckpoint));
+ variantSpecialistTrainingDocuments.length=0;
+ if(specialistCorpusCheckpoint.languagesTrained!==30||specialistCorpusCheckpoint.layersTrained.length!==9||specialistCorpusCheckpoint.languages.some(language=>Object.values(language.layers).some(layer=>layer.observations===0)))fail("Specialist corpus pretraining did not cover all nine layers in all 30 languages.","SPECIALIST_CORPUS_TRAINING_INCOMPLETE");
+ const specialistCheckpointJson=JSON.stringify(specialistCorpusCheckpoint,null,2)+"\n";
+ const specialistCheckpointSha256=sha256(specialistCheckpointJson);
+ const specialistCheckpointBytes=Buffer.byteLength(specialistCheckpointJson,"utf8");
+ const specialistCheckpointPath=outputPath.replace(/\.json$/iu,".specialist-corpus-checkpoint.json");
+ if(specialistCheckpointPath===outputPath||specialistCheckpointPath===reportPath)fail("Specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
+ dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-checkpoint-ready",languageCount:specialistCorpusCheckpoint.languagesTrained,documentCount:specialistCorpusCheckpoint.documentsTrained,layersReady:specialistCorpusCheckpoint.layersTrained,trainingMode:specialistTrainingMode,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes}));
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"){
+  dependencies.onProgress?.(Object.freeze({event:"specialist-corpus-training-completed",languageCount:specialistCorpusCheckpoint.languagesTrained,documentCount:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes}));
+ }
+ const neuralCheckpointJson=serializeRuntime30NeuralCheckpoint(neuralCheckpoint)+"\n";
+ const neuralCheckpointSha256=sha256(neuralCheckpointJson);
+ const neuralCheckpointBytes=Buffer.byteLength(neuralCheckpointJson,"utf8");
+ const neuralCheckpointPath=outputPath.replace(/\.json$/iu,".neural-checkpoint.json");
+ const checkpointBundlePath=outputPath.replace(/\.json$/iu,".checkpoint-bundle.json");
+ if([neuralCheckpointPath,checkpointBundlePath,specialistCheckpointPath].some(target=>target===outputPath||target===reportPath)||new Set([outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath]).size!==5)fail("Private checkpoint paths collide with another output.","OUTPUT_PATH_COLLISION");
+ const variantNeuralCheckpointJson=variantNeuralCheckpoint?serializeRuntime30NeuralCheckpoint(variantNeuralCheckpoint)+"\n":null;
+ const variantNeuralCheckpointSha256=variantNeuralCheckpointJson?sha256(variantNeuralCheckpointJson):null;
+ const variantNeuralCheckpointBytes=variantNeuralCheckpointJson?Buffer.byteLength(variantNeuralCheckpointJson,"utf8"):0;
+ const variantNeuralCheckpointPath=outputPath.replace(/\.json$/iu,".variant-neural-checkpoint.json");
+ const checkpointBundle={
+  schema:"runtime30-private-checkpoint-bundle/1",
+  sourceVersionIdPolicy:"runtime30-source-version/2",
+  sourceLedger:trainingSourceRows.map(row=>{
+   const source=allowedSources.get(row.sourceId);
+   const license=source?.workLicense??source?.collectionLicense??"";
+   return {
+    sourceVersionId:createRuntime30TrainingSourceVersionId(row),
+    sourceId:row.sourceId,languageBase:row.languageBase,languageName:row.languageName,locale:row.locale,
+    sourceType:row.sourceType,title:row.title,author:row.author,
+    repositoryBookTitle:row.repositoryBookTitle,segmentTitle:row.segmentTitle,
+    firstPublication:row.firstPublication,firstPublicationDate:row.firstPublicationDate,
+    publicationProofUrl:row.publicationProofUrl,authorDeathYear:row.authorDeathYear,
+    sourceVariety:row.sourceVariety,
+    sourceUrl:row.sourceUrl,rightsProofUrl:row.rightsProofUrl,sourceProofUrl:row.sourceProofUrl,
+    sentencePolicyUrl:row.sentencePolicyUrl,termsProofUrl:row.termsProofUrl,
+    license,workLicense:row.workLicense,collectionLicense:row.collectionLicense,jurisdiction:row.jurisdiction,
+    acquiredAtUtc:row.acquiredAtUtc,sourceVersion:row.sourceVersion,
+    sourceCommit:row.sourceCommit,sourcePath:row.sourcePath,sourceEbookId:row.sourceEbookId,
+    sourceBlobSha1:row.sourceBlobSha1,sourceBlobSha256:row.sourceBlobSha256,
+    rawSourceSha256:row.rawSourceSha256,normalizedTextSha256:row.normalizedTextSha256,
+    sampleSha256:row.sampleSha256,rawSourceBytes:row.rawSourceBytes,sampledCodePoints:row.sampledCodePoints,
+    sourceReleaseDate:row.sourceReleaseDate,sourceLastUpdateDate:row.sourceLastUpdateDate
+   };
+  }).sort((a,b)=>a.sourceVersionId<b.sourceVersionId?-1:a.sourceVersionId>b.sourceVersionId?1:0),
+  statisticalProfile:profile,
+  neuralCheckpoint,
+  variantNeuralCheckpoint,
+  specialistCheckpoint:specialistCorpusCheckpoint,
+  variantSpecialistCheckpoint:variantSpecialistCorpusCheckpoint
+ };
+ const variantSpecialistCheckpointPath=outputPath.replace(/\.json$/iu,".variant-specialist-checkpoint.json");
+ const variantSpecialistCheckpointJson=variantSpecialistCorpusCheckpoint?JSON.stringify(variantSpecialistCorpusCheckpoint,null,2)+"\n":null;
+ const variantSpecialistCheckpointSha256=variantSpecialistCheckpointJson?sha256(variantSpecialistCheckpointJson):null;
+ const variantSpecialistCheckpointBytes=variantSpecialistCheckpointJson?Buffer.byteLength(variantSpecialistCheckpointJson,"utf8"):0;
+ if(variantSpecialistCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantNeuralCheckpointPath].includes(variantSpecialistCheckpointPath))fail("Variant specialist checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
+ if(variantNeuralCheckpointJson&&[outputPath,reportPath,neuralCheckpointPath,specialistCheckpointPath,checkpointBundlePath,variantSpecialistCheckpointPath].includes(variantNeuralCheckpointPath))fail("Variant neural checkpoint path collides with another private output.","OUTPUT_PATH_COLLISION");
+ let checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
+ let checkpointBundleSha256=sha256(checkpointBundleJson);
+ let checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+ let withinWorkHoldoutEvaluation=evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples);
+ let statisticalIndependentHoldoutBaselineEvaluation=null,statisticalBaselineUnavailableReason=null;
+ if(!baselineStatisticalProfile)statisticalBaselineUnavailableReason="no-previous-statistical-checkpoint";
+ else{
+  const previousStatisticalSources=new Set((baselineStatisticalProfile.languages??[]).flatMap(language=>language.sources??[]));
+  if([...independentHoldoutSourceVersions].some(sourceVersionId=>previousStatisticalSources.has(sourceVersionId)))statisticalBaselineUnavailableReason="previous-checkpoint-trained-on-current-holdout-source";
+  else statisticalIndependentHoldoutBaselineEvaluation=evaluateRuntime30StatisticalIndependentHoldout(baselineStatisticalProfile,independentHoldoutSamples,sourceRows);
+ }
+ // Internal interleaved training-only blocks may select profile adapters. The
+ // whole-work independent holdout remains untouched and is never used for selection.
+ let statisticalInternalHoldoutSelection=null;
+ let statisticalScoringAlphaSelection=null;
+ if(baselineStatisticalProfile){
+  const internalBaseline=evaluateRuntime30StatisticalWithinWorkHoldout(baselineStatisticalProfile,holdoutSamples);
+  statisticalInternalHoldoutSelection=selectRuntime30StatisticalProfileUsingInternalHoldout({
+   candidateProfile:profile,
+   baselineProfile:baselineStatisticalProfile,
+   baselineEvaluation:internalBaseline,
+   candidateEvaluation:withinWorkHoldoutEvaluation,
+   evaluateProfile:candidate=>evaluateRuntime30StatisticalWithinWorkHoldout(candidate,holdoutSamples),
+   manifestSha256For:rolledBackLanguageTags=>sha256(
+    "runtime30-statistical-internal-holdout-selection-v1\\u0000"+
+    String(baselineStatisticalProfile.manifestSha256)+"\\u0000"+
+    String(profile.manifestSha256)+"\\u0000"+
+    rolledBackLanguageTags.join("\\u0000")
+   )
+  });
+  profile=statisticalInternalHoldoutSelection.profile;
+  withinWorkHoldoutEvaluation=statisticalInternalHoldoutSelection.evaluation;
+  if(statisticalInternalHoldoutSelection.rolledBackLanguageTags.length>0){
+   profileJson=JSON.stringify(profile,null,2)+"\n";
+   profileSha256=sha256(profileJson);
+   profileBytes=Buffer.byteLength(profileJson,"utf8");
+   checkpointBundle.statisticalProfile=profile;
+   checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
+   checkpointBundleSha256=sha256(checkpointBundleJson);
+   checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+   statisticalParameterDelta=measureRuntime30StatisticalParameterDelta(baselineStatisticalProfile,profile);
+  }
+  dependencies.onProgress?.(Object.freeze({
+   event:"statistical-internal-holdout-adapter-selection",
+   status:statisticalInternalHoldoutSelection.status,
+   selectionScope:statisticalInternalHoldoutSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:statisticalInternalHoldoutSelection.languagesCompared,
+   iterations:statisticalInternalHoldoutSelection.iterations,
+   rolledBackLanguageTags:statisticalInternalHoldoutSelection.rolledBackLanguageTags,
+   retainedCandidateLanguageTags:statisticalInternalHoldoutSelection.retainedCandidateLanguageTags,
+   rollbackHistory:statisticalInternalHoldoutSelection.rollbackHistory,
+   finalStatisticalParameterDelta:statisticalParameterDelta
+  }));
+ }
+ statisticalScoringAlphaSelection=selectRuntime30StatisticalScoringAlphaUsingInternalHoldout({
+  profile,
+  baselineEvaluation:withinWorkHoldoutEvaluation,
+  evaluateAlpha:alpha=>evaluateRuntime30StatisticalWithinWorkHoldout(profile,holdoutSamples,{alpha}),
+ });
+ if(statisticalScoringAlphaSelection.changed){
+  profile={
+   ...profile,
+   smoothing:{...profile.smoothing,alpha:statisticalScoringAlphaSelection.selectedAlpha},
+   manifestSha256:sha256(
+    "runtime30-statistical-scoring-alpha-calibration-v1\\u0000"+
+    String(profile.manifestSha256)+"\\u0000"+
+    String(statisticalScoringAlphaSelection.selectedAlpha)
+   ),
+  };
+  withinWorkHoldoutEvaluation=statisticalScoringAlphaSelection.evaluation;
+  profileJson=JSON.stringify(profile,null,2)+"\n";
+  profileSha256=sha256(profileJson);
+  profileBytes=Buffer.byteLength(profileJson,"utf8");
+  checkpointBundle.statisticalProfile=profile;
+  checkpointBundleJson=JSON.stringify(checkpointBundle,null,2)+"\n";
+  checkpointBundleSha256=sha256(checkpointBundleJson);
+  checkpointBundleBytes=Buffer.byteLength(checkpointBundleJson,"utf8");
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-scoring-alpha-calibration-completed",
+  status:statisticalScoringAlphaSelection.status,
+  selectionScope:statisticalScoringAlphaSelection.selectionScope,
+  independentWholeWorkHoldoutUsedForSelection:false,
+  baselineAlpha:statisticalScoringAlphaSelection.baselineAlpha,
+  selectedAlpha:statisticalScoringAlphaSelection.selectedAlpha,
+  changed:statisticalScoringAlphaSelection.changed,
+  languagesCompared:statisticalScoringAlphaSelection.languagesCompared,
+  baselineSummary:statisticalScoringAlphaSelection.baselineSummary,
+  selectedSummary:statisticalScoringAlphaSelection.selectedSummary,
+  candidateResults:statisticalScoringAlphaSelection.candidateResults,
+ }));
+ holdoutSamples.clear();
+ dependencies.onProgress?.(Object.freeze({
+  event:"runtime30-parameter-delta-measured",
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ }));
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-profile-selected",
+  languageCount:profile.languageCount,
+  trainingRecords:profile.totalRecords,
+  profileSha256,
+  profileBytes,
+  internalHoldoutRollbackCount:statisticalInternalHoldoutSelection?.rolledBackLanguageTags.length??0,
+  scoringAlpha:profile.smoothing.alpha
+ }));
+ const independentSourceHoldoutEvaluation=evaluateRuntime30StatisticalIndependentHoldout(profile,independentHoldoutSamples,sourceRows);
+ const specialistIndependentSourceDiagnostics=[];
+ const specialistDiagnosticTrainingSourceIds=new Set(trainingSourceRows.map(row=>row.sourceId));
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const specialistDiagnosticBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-specialist-independent-diagnostic",documentId:"runtime30-independent-specialist-"+languageBase,revision:1},
+   neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+   ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,ownPragmaticsPackages,languageBase)
+  });
+  const source=independentHoldoutSourceByLanguage.get(languageBase);
+  const sample=independentHoldoutSamples.get(languageBase);
+  if(!source||typeof sample!=="string"||sample.length===0){
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,sourceId:source?.sourceId??null,executionStatus:"unavailable",
+    failureCode:"INDEPENDENT_HOLDOUT_SAMPLE_MISSING",evidenceCount:0,layers:Object.freeze({}),
+    outcome:"inconclusive",goldValidation:false,selectionEligible:false
+   }));
+   continue;
+  }
+  const sourceDisjoint=!specialistDiagnosticTrainingSourceIds.has(source.sourceId);
+  if(!sourceDisjoint)fail("Specialist diagnostic holdout source overlaps training: "+source.sourceId,"SPECIALIST_DIAGNOSTIC_HOLDOUT_LEAKAGE");
+  const requestText=Array.from(sample).slice(0,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET).join("");
+  try{
+   const response=await specialistDiagnosticBundle.linguisticSpecialist.analyze(createRuntime30EngineRequest({
+    text:requestText,languageTag:languageBase,requestedLayers:SPECIALIST_DIAGNOSTIC_LAYERS
+   }));
+   const layers={};
+   for(const layer of SPECIALIST_DIAGNOSTIC_LAYERS){
+    const layerEvidence=response.evidence.filter(item=>item.layer===layer);
+    const statusCounts={};
+    for(const item of layerEvidence)statusCounts[item.status]=(statusCounts[item.status]??0)+1;
+    layers[layer]=Object.freeze({
+     evidenceCount:layerEvidence.length,
+     statusCounts:Object.freeze(statusCounts),
+     candidateCount:statusCounts.candidate??0,
+     supportedCount:statusCounts.supported??0,
+     abstainedCount:statusCounts.abstained??0,
+     unavailableCount:statusCounts.unavailable??0,
+     contradictedCount:statusCounts.contradicted??0
+    });
+   }
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,
+    sourceId:source.sourceId,
+    sourceDisjoint,
+    sourceCodePoints:countUnicodeCodePoints(sample),
+    probedCodePoints:countUnicodeCodePoints(requestText),
+    inputSha256:sha256(requestText),
+    engineVersion:response.engineVersion,
+    executionStatus:"complete",
+    evidenceCount:response.evidence.length,
+    diagnosticLayerCount:SPECIALIST_DIAGNOSTIC_LAYERS.filter(layer=>layers[layer].evidenceCount>0).length,
+    layers:Object.freeze(layers),
+    outcome:"inconclusive",
+    scenarioAssignment:"not-assigned-without-reviewed-case-labels",
+    goldValidation:false,
+    selectionEligible:false
+   }));
+  }catch(error){
+   specialistIndependentSourceDiagnostics.push(Object.freeze({
+    languageTag:languageBase,sourceId:source.sourceId,sourceDisjoint,
+    sourceCodePoints:countUnicodeCodePoints(sample),
+    probedCodePoints:countUnicodeCodePoints(requestText),
+    inputSha256:sha256(requestText),
+    executionStatus:"failed",
+    failureCode:typeof error?.code==="string"?error.code:"SPECIALIST_DIAGNOSTIC_EXECUTION_FAILED",
+    evidenceCount:0,layers:Object.freeze({}),
+    outcome:"inconclusive",goldValidation:false,selectionEligible:false
+   }));
+  }
+ }
+ const specialistIndependentSourceDiagnosticLayerSummary=Object.freeze(SPECIALIST_DIAGNOSTIC_LAYERS.map(layer=>{
+  const rows=specialistIndependentSourceDiagnostics;
+  return Object.freeze({
+   layer,
+   languagesEvaluated:rows.filter(row=>row.executionStatus==="complete").length,
+   languagesWithEvidence:rows.filter(row=>row.layers[layer]?.evidenceCount>0).length,
+   totalEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.evidenceCount??0),0),
+   candidateEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.candidateCount??0),0),
+   supportedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.supportedCount??0),0),
+   abstainedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.abstainedCount??0),0),
+   unavailableEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.unavailableCount??0),0),
+   contradictedEvidence:rows.reduce((sum,row)=>sum+(row.layers[layer]?.contradictedCount??0),0)
+  });
+ }));
+ const specialistIndependentSourceDiagnosticsSummary=Object.freeze({
+  status:specialistIndependentSourceDiagnostics.length===30&&specialistIndependentSourceDiagnostics.every(row=>row.executionStatus==="complete")
+   ?"diagnostic-complete":"partial",
+  languagesEvaluated:specialistIndependentSourceDiagnostics.filter(row=>row.executionStatus==="complete").length,
+  completeLanguageCoverage:specialistIndependentSourceDiagnostics.length===30&&specialistIndependentSourceDiagnostics.every(row=>row.executionStatus==="complete"),
+  sourceCount:specialistIndependentSourceDiagnostics.filter(row=>row.sourceDisjoint===true).length,
+  trainingSourceOverlapCount:specialistIndependentSourceDiagnostics.filter(row=>row.sourceDisjoint===false).length,
+  layerCount:SPECIALIST_DIAGNOSTIC_LAYERS.length,
+  goldValidation:false,
+  humanReviewed:false,
+  correctnessAccuracy:null,
+  outcome:"inconclusive",
+  selectionEligible:false,
+  rawTextStored:false,
+  rawTextPrinted:false,
+  perLayer:specialistIndependentSourceDiagnosticLayerSummary
+ });
+ dependencies.onProgress?.(Object.freeze({
+  event:"specialist-independent-source-diagnostics-completed",
+  ...specialistIndependentSourceDiagnosticsSummary,
+  perLanguage:Object.freeze(specialistIndependentSourceDiagnostics.map(row=>Object.freeze({...row})))
+ }));
+ let specialistDistributionalHoldoutEvaluation=null;
+ if(specialistTrainingMode!=="reused-unchanged-checkpoint"){
+  if(!specialistEvaluationBaselineCheckpoint||!specialistEvaluationBaselineKind){
+   fail("Changed specialist checkpoint has no independently evaluable baseline.","SPECIALIST_DISTRIBUTIONAL_BASELINE_MISSING");
+  }
+  const specialistHoldoutEvaluationDocuments=EXPECTED_LANGUAGES.map(languageTag=>{
+   const source=independentHoldoutSourceByLanguage.get(languageTag);
+   const sample=independentHoldoutSamples.get(languageTag);
+   if(!source||source.independentHoldout!==true||typeof sample!=="string"||sample.length===0){
+    fail("Specialist distributional holdout is missing a selected source or sample for "+languageTag+"; "+
+     JSON.stringify({selectedSourceId:source?.sourceId??null,sourceMarkedIndependent:source?.independentHoldout===true,
+      samplePresent:typeof sample==="string"&&sample.length>0,holdoutKind:source?.holdoutKind??null}),
+     "SPECIALIST_DISTRIBUTIONAL_HOLDOUT_MISSING");
+   }
+   return {
+    sourceId:source.sourceId,
+    sourceVersionId:createRuntime30TrainingSourceVersionId(source),
+    languageTag,
+    text:Array.from(sample).slice(0,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET).join("")
+   };
+  });
+  const candidateSpecialistTrainingSources=trainingSourceRows.map(row=>({
+   languageTag:row.languageBase,
+   sourceId:row.sourceId,
+   sourceVersionId:createRuntime30TrainingSourceVersionId(row)
+  }));
+  const specialistDistributionalMetrics=evaluateRuntime30SpecialistDistributionalHoldout({
+   baselineCheckpoint:specialistEvaluationBaselineCheckpoint,
+   candidateCheckpoint:specialistCorpusCheckpoint,
+   holdoutDocuments:specialistHoldoutEvaluationDocuments,
+   baselineTrainingSources:specialistEvaluationBaselineSources,
+   candidateTrainingSources:candidateSpecialistTrainingSources,
+   baselineKind:specialistEvaluationBaselineKind
+  });
+  specialistDistributionalHoldoutEvaluation=Object.freeze({
+   ...specialistDistributionalMetrics,
+   runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary
+  });
+  dependencies.onProgress?.(Object.freeze({
+   event:"specialist-independent-distributional-holdout-completed",
+   evaluationKind:specialistDistributionalHoldoutEvaluation.evaluationKind,
+   baselineKind:specialistDistributionalHoldoutEvaluation.baselineKind,
+   languagesCompared:specialistDistributionalHoldoutEvaluation.languagesCompared,
+   completeLanguageCoverage:specialistDistributionalHoldoutEvaluation.completeLanguageCoverage,
+   independentSourceCount:specialistDistributionalHoldoutEvaluation.independentSourceCount,
+   trainingSourceOverlapCount:specialistDistributionalHoldoutEvaluation.trainingSourceOverlapCount,
+   layerCount:specialistDistributionalHoldoutEvaluation.layerCount,
+   independentFeatureCoverage:specialistDistributionalHoldoutEvaluation.comparisons.independentFeatureCoverage,
+   independentCrossSourceFeatureCoverage:specialistDistributionalHoldoutEvaluation.comparisons.independentCrossSourceFeatureCoverage,
+   perLanguage:specialistDistributionalHoldoutEvaluation.independentSourcesPerLanguage
+  }));
+ }
+ const statisticalMetricRows=evaluation=>evaluation?.perLanguage.map(row=>({
+  languageBase:row.languageBase,
+  correctTop1:row.correctTop1,
+  correctTop3:row.correctTop3,
+  top1ScoreMargin:row.top1ScoreMargin,
+  expectedLanguageScore:row.expectedLanguageScore,
+  expectedLanguageScoreGap:row.expectedLanguageScoreGap
+ }))??[];
+ const neuralPrePost=neuralIndependentHoldoutPrePostEvaluation??Object.freeze({status:"unavailable",scope:"same deterministic complete-work holdout; next-codepoint prediction only",codePointsCompared:0,baselineUnavailableReason:"no-independent-neural-holdout",before:null,after:null,comparisons:null});
+ const prePostHoldoutEvaluation=Object.freeze({
+  schema:"runtime30-prepost-holdout-evaluation/1.0.0",
+  statistical:Object.freeze({
+   status:statisticalIndependentHoldoutBaselineEvaluation?"comparable":"after-only",
+   baselineKind:statisticalBaselineEvaluationKind??"unavailable",
+   languagesCompared:statisticalIndependentHoldoutBaselineEvaluation?Math.min(statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated,independentSourceHoldoutEvaluation.languagesEvaluated):0,
+   completeLanguageCoverage:statisticalIndependentHoldoutBaselineEvaluation!==null&&statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated===30&&independentSourceHoldoutEvaluation.languagesEvaluated===30,
+   scope:"same current complete-work holdout; orthographic ranking of 30 language profiles only",
+   baselineUnavailableReason:statisticalBaselineUnavailableReason,
+   before:statisticalIndependentHoldoutBaselineEvaluation?Object.freeze({languagesEvaluated:statisticalIndependentHoldoutBaselineEvaluation.languagesEvaluated,top1Accuracy:statisticalIndependentHoldoutBaselineEvaluation.top1Accuracy,top3Recall:statisticalIndependentHoldoutBaselineEvaluation.top3Recall,meanTop1ScoreMargin:statisticalIndependentHoldoutBaselineEvaluation.meanTop1ScoreMargin,perLanguage:Object.freeze(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation))}):null,
+   after:Object.freeze({languagesEvaluated:independentSourceHoldoutEvaluation.languagesEvaluated,top1Accuracy:independentSourceHoldoutEvaluation.top1Accuracy,top3Recall:independentSourceHoldoutEvaluation.top3Recall,meanTop1ScoreMargin:independentSourceHoldoutEvaluation.meanTop1ScoreMargin,perLanguage:Object.freeze(statisticalMetricRows(independentSourceHoldoutEvaluation))}),
+   comparisons:statisticalIndependentHoldoutBaselineEvaluation?Object.freeze({
+    correctTop1:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"correctTop1","higher"),
+    correctTop3:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"correctTop3","higher"),
+    top1ScoreMargin:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"top1ScoreMargin","higher"),
+    expectedLanguageScore:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"expectedLanguageScore","higher"),
+    expectedLanguageScoreGap:compareRuntime30PerLanguageMetrics(statisticalMetricRows(statisticalIndependentHoldoutBaselineEvaluation),statisticalMetricRows(independentSourceHoldoutEvaluation),"expectedLanguageScoreGap","higher")
+   }):null
+  }),
+  neural:neuralPrePost,
+  specialist:specialistDistributionalHoldoutEvaluation??Object.freeze({status:"not-measured",reason:"The specialist checkpoint was unchanged and reused; no specialist learning is claimed.",runtimeDiagnostic:specialistIndependentSourceDiagnosticsSummary})
+ });
+ dependencies.onProgress?.(Object.freeze({
+  event:"statistical-independent-source-holdout-completed",
+  languagesEvaluated:independentSourceHoldoutEvaluation.languagesEvaluated,
+  completeLanguageCoverage:independentSourceHoldoutEvaluation.completeLanguageCoverage,
+  missingLanguages:independentSourceHoldoutEvaluation.missingLanguages,
+  top1Accuracy:independentSourceHoldoutEvaluation.top1Accuracy,
+  top3Recall:independentSourceHoldoutEvaluation.top3Recall,
+  perLanguage:independentSourceHoldoutEvaluation.perLanguage
+ }));
+ independentHoldoutSamples.clear();
+ dependencies.onProgress?.(Object.freeze({event:"runtime-engine-validation-started",baseLanguageCount:EXPECTED_LANGUAGES.length,variantNeuralCount:variantNeuralTrainingSummary.languagesTrained,variantSpecialistCount:variantSpecialistTrainingSummary.languagesTrained}));
+ const runtimeProfileChecks=[];
+ const runtimeEngineBundleChecks=[];
+ const runtimeVariantNeuralChecks=[];
+ const runtimeVariantSpecialistChecks=[];
+ for(const languageBase of EXPECTED_LANGUAGES){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-base-language-probe-started",languageBase}));
+  const probeText=probeSamples.get(languageBase);
+  if(typeof probeText!=="string"||probeText.length===0)fail("Missing transient runtime probe for "+languageBase,"RUNTIME_PROFILE_PROBE_MISSING");
+  const result=runtimeProbe({
+   projectId:"runtime30-trained-profile-validation",
+   documentId:"runtime30-profile-"+languageBase,
+   revision:1,
+   fileName:"transient-profile-probe.txt",
+   bytes:new TextEncoder().encode(probeText),
+   languageTag:languageBase,
+   characterNgramProfileJson:profileJson,
+   characterNgramProfileSha256:profileSha256
+  });
+  if(!result||!["complete","partial"].includes(result.status)||!Array.isArray(result.characterNgramEvidenceProfiles)||result.characterNgramEvidenceProfiles.length===0)fail("Trained profile was not consumed by runtime for "+languageBase,"RUNTIME_PROFILE_NOT_CONSUMED");
+  const evidence=result.characterNgramEvidenceProfiles.map(item=>item?.evidence?.status);
+  if(evidence.some(status=>status!=="complete"&&status!=="partial"))fail("Profile evidence was rejected or unavailable for "+languageBase+": "+JSON.stringify(evidence),"RUNTIME_PROFILE_EVIDENCE_INCOMPLETE");
+  const evidenceStatusCounts=evidence.reduce((counts,status)=>{
+   counts[status]=(counts[status]??0)+1;
+   return counts;
+  },{});
+  runtimeProfileChecks.push({
+   languageBase,
+   status:result.status,
+   profileEvidenceBlocks:evidence.length,
+   evidenceStatusCounts,
+   evidenceCoverageStatus:evidence.some(status=>status==="partial")?"partial":"complete"
+  });
+  const engineBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-trained-bundle",documentId:"runtime30-"+languageBase,revision:1},
+   neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+    ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,ownPragmaticsPackages,languageBase)
+  });
+  const engineRequest=createRuntime30EngineRequest({
+   text:probeText.slice(0,1500),
+   languageTag:languageBase,
+   requestedLayers:["orthography","morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","idioms","cultural-pragmatics","ambiguity"]
+  });
+  const engineResult=await analyzeWithRuntime30Engines(engineBundle,engineRequest);
+  const requiredEngines=["statistical","neural","linguistic-specialist"];
+  const executedAll=requiredEngines.every(engine=>engineResult.executedEngines.includes(engine));
+  if(!engineResult.executedEngines.includes("statistical")||!engineResult.executedEngines.includes("neural"))
+   fail("Trained statistical/neural engine bundle was not consumed by runtime for "+languageBase,"RUNTIME_ENGINE_BUNDLE_NOT_CONSUMED");
+  const engineEvidenceCounts={};
+  const specialistLayerStatuses={};
+  for(const item of engineResult.evidence){
+   engineEvidenceCounts[item.engine]=(engineEvidenceCounts[item.engine]??0)+1;
+   if(item.engine==="linguistic-specialist"){
+    const statuses=specialistLayerStatuses[item.layer]??{};
+    statuses[item.status]=(statuses[item.status]??0)+1;
+    specialistLayerStatuses[item.layer]=statuses;
+   }
+  }
+  runtimeEngineBundleChecks.push({
+   languageBase,
+   status:engineResult.status,
+   executedEngines:engineResult.executedEngines,
+   allThreeEnginesExecuted:executedAll,
+   failureCount:engineResult.failures.length,
+   evidenceCount:engineResult.evidence.length,
+   engineEvidenceCounts,
+   specialistLayerStatuses,
+   reconciliationStatus:engineResult.reconciliation.status
+  });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-base-language-probe-completed",languageBase,executedEngines:engineResult.executedEngines.length,evidenceCount:engineResult.evidence.length}));
+ }
+ for(const exactLocaleTag of variantNeuralCheckpoint?.languageTags??[]){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-neural-probe-started",languageTag:exactLocaleTag}));
+  const resolution=resolveLanguageTag(exactLocaleTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
+   fail("Regional neural checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_NEURAL_TAG_INVALID");
+  const probeText=variantHoldoutProbeSamples.get(exactLocaleTag);
+  if(typeof probeText!=="string"||probeText.length===0)
+   fail("Missing exact-locale held-out runtime probe for regional neural locale "+exactLocaleTag,"VARIANT_NEURAL_PROBE_MISSING");
+  const engineBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-regional-bundle",documentId:"runtime30-"+exactLocaleTag,revision:1},
+   neuralCheckpoint,
+   variantNeuralCheckpoint,
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256
+  });
+  const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
+   text:probeText.slice(0,1500),
+   languageTag:exactLocaleTag,
+   requestedLayers:["orthography"]
+  }));
+  const neuralEvidence=engineResult.evidence.find(item=>item.engine==="neural");
+  const neuralPayload=neuralEvidence?.payload;
+  if(!neuralEvidence||typeof neuralPayload!=="object"||neuralPayload===null||
+     neuralPayload.languageResolution!=="exact-training-locale"||neuralPayload.modelLanguageTag!==exactLocaleTag)
+   fail("Regional neural checkpoint was not selected for exact locale "+exactLocaleTag,"VARIANT_NEURAL_ROUTING_NOT_CONSUMED");
+  runtimeVariantNeuralChecks.push({
+   languageTag:exactLocaleTag,
+   baseLanguage:resolution.baseLanguage,
+   selectedModelLanguageTag:neuralPayload.modelLanguageTag,
+   languageResolution:neuralPayload.languageResolution,
+   engineVersion:neuralEvidence.engineVersion,
+   provenance:neuralEvidence.provenance
+  });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-neural-probe-completed",languageTag:exactLocaleTag}));
+ }
+ 
+for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-specialist-probe-started",languageTag:exactLocaleTag}));
+  const resolution=resolveLanguageTag(exactLocaleTag);
+  if(resolution.status!=="catalogued"||resolution.canonicalTag!==exactLocaleTag||!resolution.baseLanguage)
+   fail("Regional specialist checkpoint contains a non-canonical locale tag: "+exactLocaleTag,"VARIANT_SPECIALIST_TAG_INVALID");
+  const probeText=variantHoldoutProbeSamples.get(exactLocaleTag);
+  if(typeof probeText!=="string"||probeText.length===0)
+   fail("Missing exact-locale held-out runtime probe for regional specialist locale "+exactLocaleTag,"VARIANT_SPECIALIST_PROBE_MISSING");
+  const engineBundle=createRuntime30EngineBundle({
+   statistical:{profileJson,profileSha256,projectId:"runtime30-regional-specialist-bundle",documentId:"runtime30-"+exactLocaleTag,revision:1},
+   neuralCheckpoint,
+   ...(variantNeuralCheckpoint===null?{}:{variantNeuralCheckpoint}),
+   specialistCorpusPretraining:specialistRuntimeCorpusCheckpoint,
+   specialistCorpusPretrainingSha256:specialistRuntimeCheckpointSha256,
+    ...specialistResourcesForExactLocale(ownLexiconPackages,ownSemanticContextPackages,ownPragmaticsPackages,exactLocaleTag)
+  });
+  const specialistLayers=["morphology","syntax","grammatical-relations","semantics","semantic-relations","pragmatics","cultural-pragmatics","idioms","ambiguity"];
+  const engineResult=await analyzeWithRuntime30Engines(engineBundle,createRuntime30EngineRequest({
+   text:probeText.slice(0,1500),
+   languageTag:exactLocaleTag,
+   requestedLayers:specialistLayers
+  }));
+  const distributional=engineResult.evidence.filter(item=>
+   item.engine==="linguistic-specialist"&&item.sourceKind==="authorized-statistical-profile");
+  if(!engineResult.executedEngines.includes("linguistic-specialist")||distributional.length!==specialistLayers.length)
+   fail("Regional specialist checkpoint was not consumed for every requested layer at "+exactLocaleTag,"VARIANT_SPECIALIST_ROUTING_NOT_CONSUMED");
+  if(distributional.some(item=>item.payload?.profileLanguageTag!==exactLocaleTag||item.payload?.profileResolution!=="exact-locale"))
+   fail("Regional specialist inference borrowed a base or sibling profile for "+exactLocaleTag,"VARIANT_SPECIALIST_EXACT_LOCALE_MISMATCH");
+  runtimeVariantSpecialistChecks.push({
+   languageTag:exactLocaleTag,
+   baseLanguage:resolution.baseLanguage,
+   profileLanguageTags:[...new Set(distributional.map(item=>item.payload.profileLanguageTag))],
+   profileResolution:"exact-locale",
+   layersVerified:distributional.map(item=>item.layer).sort(),
+   matchedFeatureCounts:Object.fromEntries(distributional.map(item=>[item.layer,item.payload.matchedFeatureCount])),
+   holdoutProbeCodePoints:Array.from(probeText.slice(0,1500)).length,
+   executedEngines:engineResult.executedEngines
+  });
+  dependencies.onProgress?.(Object.freeze({event:"runtime-variant-specialist-probe-completed",languageTag:exactLocaleTag}));
+ }
+ const runtimeVariantSpecialistLanguagesVerified=runtimeVariantSpecialistChecks.length;
+ if(runtimeVariantSpecialistLanguagesVerified!==variantSpecialistTrainingSummary.languagesTrained)
+  fail("Not all trained regional specialist tags were selected by runtime inference.","VARIANT_SPECIALIST_ROUTING_INCOMPLETE");
+ variantSpecialistTrainingSummary.runtimeIntegrated=runtimeVariantSpecialistLanguagesVerified>0;
+ variantSpecialistTrainingSummary.runtimeIntegratedLanguages=runtimeVariantSpecialistLanguagesVerified;
+ variantSpecialistTrainingSummary.holdoutProbedLanguages=runtimeVariantSpecialistLanguagesVerified;
+ probeSamples.clear();
+ variantHoldoutProbeSamples.clear();
+ if(profile.languageCount!==30||profile.totalRecords<trainingSourceRows.length*3||!profile.languages.every(item=>item.recordCount>=3))fail("Derived profile coverage or record counts are invalid.","RUNTIME_PROFILE_SHAPE_INVALID");
+ const runtimeEngineBundleLanguagesVerified=runtimeEngineBundleChecks.filter(item=>item.allThreeEnginesExecuted&&item.failureCount===0).length;
+ const runtimeVariantNeuralLanguagesVerified=runtimeVariantNeuralChecks.length;
+ if(runtimeVariantNeuralLanguagesVerified!==(variantNeuralCheckpoint?.languageTags.length??0))fail("Not all trained regional neural tags were selected by runtime inference.","VARIANT_NEURAL_ROUTING_INCOMPLETE");
+ variantNeuralTrainingSummary.runtimeIntegrated=runtimeVariantNeuralLanguagesVerified>0;
+ variantNeuralTrainingSummary.runtimeIntegratedLanguages=runtimeVariantNeuralLanguagesVerified;
+ if(profileBytes>64*1024*1024)fail("Derived profile exceeds the runtime's 64 MiB validation limit.","RUNTIME_PROFILE_TOO_LARGE");
+ const exactLocaleAcquisitionSummary=Object.fromEntries(
+  [...sourceRows.reduce((summary,row)=>{
+   const source=allowedSources.get(row.sourceId);
+   const declaredTag=source?.locale??source?.languageBase;
+   const resolution=resolveLanguageTag(declaredTag);
+   if(resolution.status!=="catalogued"||resolution.canonicalTag!==declaredTag||!resolution.isVariant)return summary;
+   const current=summary.get(declaredTag)??{languageTag:declaredTag,baseLanguage:resolution.baseLanguage,sourceCount:0,sampledCodePoints:0,trainingCodePoints:0,holdoutCodePoints:0,sourceIds:[]};
+   current.sourceCount++;
+   current.sampledCodePoints+=row.sampledCodePoints;
+   current.trainingCodePoints+=row.trainingCodePoints;
+   current.holdoutCodePoints+=row.holdoutCodePoints;
+   current.sourceIds.push(row.sourceId);
+   summary.set(declaredTag,current);
+   return summary;
+  },new Map()).entries()]
+   .sort(([left],[right])=>left.localeCompare(right))
+   .map(([tag,item])=>[tag,{...item,sourceIds:item.sourceIds.sort()}])
+ );
+ const exactLocaleAcquisitionSummaryRows=Object.values(exactLocaleAcquisitionSummary);
+ const sourceLocaleDeclaredLabels=Object.fromEntries(
+  [...sourceRows.reduce((counts,row)=>{
+   const label=row.locale??row.languageBase;
+   counts.set(label,(counts.get(label)??0)+1);
+   return counts;
+  },new Map()).entries()].sort(([left],[right])=>left.localeCompare(right))
+ );
+ const sourceLocaleUnmappedLabels=Object.fromEntries(
+  [...sourceRows.reduce((counts,row)=>{
+   const declared=row.locale??row.languageBase;
+   const resolution=resolveLanguageTag(declared);
+   if(resolution.status!=="catalogued"&&declared!==row.languageBase){
+    counts.set(declared,(counts.get(declared)??0)+1);
+   }
+   return counts;
+  },new Map()).entries()].sort(([left],[right])=>left.localeCompare(right))
+ );
+ const sourceLocaleCoverage=Object.fromEntries(
+  [...sourceRows.reduce((counts,row)=>{
+   const resolution=resolveLanguageTag(row.locale??row.languageBase);
+   const locale=resolution.status==="catalogued"?resolution.canonicalTag:row.languageBase;
+   counts.set(locale,(counts.get(locale)??0)+1);
+   return counts;
+  },new Map()).entries()].sort(([left],[right])=>left.localeCompare(right))
+ );
+ const variantSourceLocaleTags=Object.keys(sourceLocaleCoverage).filter(tag=>
+  sourceRows.some(row=>{
+   const resolution=resolveLanguageTag(row.locale??row.languageBase);
+   return (resolution.status==="catalogued"?resolution.canonicalTag:row.languageBase)===tag&&tag!==row.languageBase;
+  })
+ ).sort();
+ // Report all 97 catalogued tags explicitly. A locale-labelled source is not
+ // silently counted as locale training: every variant remains marked
+ // untrained until its own model/profile is trained and evaluated separately.
+ const variantTrainingMatrix=LANGUAGE_CATALOG.flatMap(entry=>
+  [entry.tag,...entry.variants].map(languageTag=>{
+   const exactLocaleRows=sourceRows.filter(row=>{
+    const resolution=resolveLanguageTag(row.locale??row.languageBase);
+    const canonical=resolution.status==="catalogued"?resolution.canonicalTag:row.languageBase;
+    return canonical===languageTag&&row.languageBase===entry.tag;
+   });
+   const baseRows=sourceRows.filter(row=>row.languageBase===entry.tag);
+   const isBase=languageTag===entry.tag;
+   return {
+    languageBase:entry.tag,
+    languageTag,
+    isBaseLanguage:isBase,
+    baseLanguageSourceCount:isBase?baseRows.length:0,
+    exactLocaleSourceCount:exactLocaleRows.length,
+    exactLocaleSampledCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
+    exactLocaleTrainingCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.trainingCodePoints,0),
+    exactLocaleHoldoutCodePoints:exactLocaleRows.reduce((sum,row)=>sum+row.holdoutCodePoints,0),
+    exactLocaleAcquired:exactLocaleRows.length>0,
+    specialistDistributionalPretrained:isBase||variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag),
+    specialistDistributionalHoldoutProbed:!isBase&&runtimeVariantSpecialistChecks.some(item=>item.languageTag===languageTag),
+    neuralVariantPretrained:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag),
+    neuralVariantHoldoutEvaluated:!isBase&&variantNeuralTrainingSummary.languageTags.includes(languageTag)&&variantNeuralTrainingSummary.holdoutLanguageTags.includes(languageTag),
+    trainingStatus:isBase?"trained-in-base-language-model":variantNeuralTrainingSummary.languageTags.includes(languageTag)&&runtimeVariantNeuralChecks.some(item=>item.languageTag===languageTag)?"variant-neural-pretrained-holdout-evaluated-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)&&runtimeVariantSpecialistChecks.some(item=>item.languageTag===languageTag)?"specialist-distributional-pretrained-holdout-probed-and-runtime-integrated":variantSpecialistTrainingSummary.exactVariantTags.includes(languageTag)?"specialist-distributional-pretrained-not-integrated-or-evaluated":exactLocaleRows.length>0?"locale-data-available-not-trained-separately":"no-locale-specific-source",
+    independentlyEvaluated:false
+   };
+  })
+ ).sort((left,right)=>left.languageTag.localeCompare(right.languageTag));
+ if(variantTrainingMatrix.length!==97||new Set(variantTrainingMatrix.map(item=>item.languageTag)).size!==97){
+  fail("Variant training matrix must enumerate the exact 97 catalogued language tags.","VARIANT_TRAINING_MATRIX_INVALID");
+ }
+ const statisticalTrainingMode=previousStatisticalProfile?(accumulator.totalRecords>0?"incremental-delta-merged":"reused-unchanged-checkpoint"):"full-rebuild";
+ const statisticalCandidateNewSourceCount=[...accumulator.languages.values()].reduce((sum,bucket)=>sum+bucket.sources.size,0);
+  const statisticalNewSourceCount=new Set(profile.languages.flatMap(language=>language.sources??[])
+   .filter(sourceVersionId=>!previousStatisticalSourceIds.has(sourceVersionId))).size;
+  const statisticalRecordsAddedThisCycle=Math.max(0,profile.totalRecords-(previousStatisticalProfile?.totalRecords??0));
+ const neuralTrainingMode=neuralTrainingModeThisCycle;
+ const neuralNewSourceCount=neuralNewSourceIdsThisCycle.size;
+ const neuralReplayedSourceCount=replayCompatibleBaseline
+  ?[...neuralProcessedSourceIdsThisCycle].filter(sourceId=>previousNeuralSources.has(sourceId)).length
+  :0;
+ const engineTrainingExecuted=Object.freeze({
+  statistical:statisticalTrainingMode!=="reused-unchanged-checkpoint",
+  neural:neuralTrainingMode!=="reused-unchanged-checkpoint",
+  specialist:specialistTrainingMode!=="reused-unchanged-checkpoint"
+ });
+ const trainingExecuted=Object.values(engineTrainingExecuted).some(Boolean);
+ const newlyTrainedSourceIds=new Set();
+ if(engineTrainingExecuted.statistical){
+  for(const bucket of accumulator.languages.values())for(const sourceId of bucket.sources)newlyTrainedSourceIds.add(sourceId);
+ }
+ if(engineTrainingExecuted.neural)for(const sourceId of neuralProcessedSourceIdsThisCycle){
+  newlyTrainedSourceIds.add(sourceId);
+ }
+ if(engineTrainingExecuted.specialist)for(const sourceId of specialistTrainingSourceIdsThisCycle)newlyTrainedSourceIds.add(sourceId);
+ const worksTrained=new Set(trainingSourceRows.map(row=>row.sourceId)).size;
+ const worksTrainedThisCycle=new Set([...newlyTrainedSourceIds].map(sourceId=>sourceId.split("@")[0])).size;
+ const neuralTrainingExamplesAddedThisCycle=engineTrainingExecuted.neural
+  ?Math.max(0,neuralCheckpoint.training.examples-(previousNeuralCheckpoint?.training.examples??0)):0;
+ if(!engineTrainingExecuted.neural){
+  neuralTrainingExamplesNewSourceThisCycle=0;
+  neuralTrainingExamplesReplayedThisCycle=0;
+ }
+ const neuralTrainingExamplesProcessedThisCycle=engineTrainingExecuted.neural
+  ?neuralTrainingExamplesNewSourceThisCycle+neuralTrainingExamplesReplayedThisCycle:0;
+ const specialistSubwordPerLanguage=specialistCorpusCheckpoint.languages.map(language=>{
+  const morphology=language.layers.morphology;
+  return Object.freeze({
+   languageTag:language.languageTag,
+   observations:morphology.subwordObservations,
+   storedUniqueFeatures:morphology.storedSubwordFeatureCount,
+   retainedCheckpointFeatures:morphology.retainedSubwordFeatureCount
+  });
+ });
+ const specialistSubwordTrainingSummary=Object.freeze({
+  languagesWithSubwordData:specialistSubwordPerLanguage.filter(row=>row.observations>0).length,
+  totalObservations:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.observations,0),
+  totalStoredUniqueFeatures:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.storedUniqueFeatures,0),
+  totalRetainedCheckpointFeatures:specialistSubwordPerLanguage.reduce((sum,row)=>sum+row.retainedCheckpointFeatures,0),
+  perLanguage:Object.freeze(specialistSubwordPerLanguage)
+ });
+ const parameterDeltas=Object.freeze({
+  statistical:statisticalParameterDelta,
+  neural:neuralParameterDelta,
+  specialist:specialistParameterDelta
+ });
+ const learningAcceptanceSummary=summarizeRuntime30AcceptedLearning(
+  parameterDeltas,prePostHoldoutEvaluation,trainingSourcesPerLanguage
+ );
+ const report={
+  schemaVersion:"runtime30-authorized-literature-training-report/1.27.0",
+  sourceVersionIdPolicy:"runtime30-source-version/2",
+   sourceRegistryQualityDiagnostics:registryAudit.mcmQualityDiagnostics,
+  sourceSampleFingerprintPolicy:"sampleSha256 identifies the exact sampled text and is not the immutable source identity",
+  status:trainingExecuted?"trained-and-runtime-verified":"acquired-and-runtime-verified-checkpoints-reused",
+  policyId:EXTERNAL_CORPUS_POLICY_ID,
+  registryId:RUNTIME30_AUTHORIZED_REGISTRY_ID,
+  acquisitionExecuted:true,
+  trainingPipelineExecuted:true,
+  trainingExecuted,
+  allEngineCheckpointsReused:!trainingExecuted,
+  engineTrainingExecuted,
+  automaticFullRetrainTriggered,
+  incrementalSourceDiversityPreflight,
+  trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
+   ownLexiconPackageCoverage,
+   ownSemanticContextPackageCoverage,
+   ownPragmaticsPackageCoverage,
+  statisticalTrainingMode,
+  statisticalNewSourceCount,
+  statisticalCandidateNewSourceCount,
+  neuralTrainingMode,
+  neuralEmbeddingSize:neuralCheckpoint.embeddingSize,
+  neuralNewSourceCount,
+  neuralIncrementalUpdateScope,
+  neuralAdapterLearningRateScale,
+  neuralEffectiveLearningRate,
+  neuralSelectedLearningRate:neuralCheckpoint.learningRate,
+  neuralTrainingCodePointsUsed:sampledNeural.codePointsUsed,
+  neuralTrainingCodePointBudget:neuralCodePointBudget,
+   neuralTrainingBudgetByLanguage:sampledNeural.perLanguageBudgetByTag??Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,0])),
+  neuralHoldoutCodePointBudget:neuralHoldoutBudget,
+  neuralTrainingSamplingPolicy:"balanced-by-language-then-source across training works only; one complete acquired source per base language is excluded from statistical, neural and specialist training when at least two works are available; remaining training works retain interleaved internal diagnostic blocks; up to 2000000 neural code points per full rebuild/replay; separate 24000 internal and whole-work holdout budgets; cumulative cap 2000000 examples",
+  sourceIdentityMigrationSummary,
+  neuralReplayCompatibleBaseline:replayCompatibleBaseline,
+  neuralFullCorpusRebuild:forceNeuralRetrain&&neuralIncrementalUpdateScope==="all-parameters",
+  neuralTrainingCheckpointResumed:previousNeuralCheckpoint!==null,
+  neuralBaselinePreservedForEvaluation:forceNeuralRetrain&&neuralBaselineEvaluationKind==="previous-compatible-checkpoint",
+  neuralBaselineEvaluationKind:neuralBaselineEvaluationKind??"unavailable",
+  statisticalBaselineEvaluationKind:statisticalBaselineEvaluationKind??"unavailable",
+  neuralBaselineSourceCount:baselineNeuralCheckpoint?.sourceIds.length??0,
+  neuralReplayedSourceCount,
+  neuralTrainingExamplesReplayedThisCycle,
+  neuralTrainingLanguageCount:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).length,
+  neuralTrainingLanguagesWithNewData:neuralTrainingLanguageCoverage.filter(item=>item.codePoints>0).map(item=>item.languageTag),
+  trainingCodePointsByLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,trainingCodePointsByLanguage.get(language)??0])),
+  neuralTrainingByLanguage:neuralTrainingLanguageCoverage,
+  specialistTrainingMode,
+  specialistSubwordTrainingSummary,
+  specialistDuplicateSegmentsSkipped,
+  variantSpecialistTrainingSummary,
+  variantNeuralTrainingSummary,
+  variantNeuralCheckpointPath:variantNeuralCheckpointJson?variantNeuralCheckpointPath:null,
+  variantNeuralCheckpointSha256,
+  variantNeuralCheckpointBytes,
+  variantSpecialistCheckpointPath:variantSpecialistCheckpointJson?variantSpecialistCheckpointPath:null,
+  variantSpecialistCheckpointSha256,
+  variantSpecialistCheckpointBytes,
+  specialistRuntimeCheckpointSha256,
+  specialistRuntimeProfileLanguages:specialistRuntimeCorpusCheckpoint.languagesTrained,
+  checkpointBundlePath,
+  checkpointBundleSha256,
+  checkpointBundleBytes,
+  checkpointBundleMustRemainPrivate:true,
+  trainingComponents:["statistical-character-ngram-profile","position-aware-neural-next-codepoint-model","specialist-morphology-pretraining","specialist-syntax-pretraining","specialist-grammatical-relations-pretraining","specialist-semantic-context-pretraining","specialist-semantic-relations-pretraining","specialist-pragmatics-pretraining","specialist-cultural-pragmatics-pretraining","specialist-idiom-candidate-pretraining","specialist-ambiguity-context-pretraining"],
+  specialistCorpusPretrainingTrained:specialistTrainingMode!=="reused-unchanged-checkpoint",
+  specialistCorpusCheckpointReused:specialistTrainingMode==="reused-unchanged-checkpoint",
+  specialistCorpusPretraining:{schema:specialistCorpusCheckpoint.schema,trainingMode:specialistCorpusCheckpoint.trainingMode,languagesTrained:specialistCorpusCheckpoint.languagesTrained,documentsTrained:specialistCorpusCheckpoint.documentsTrained,layersTrained:specialistCorpusCheckpoint.layersTrained,checkpointSha256:specialistCheckpointSha256,checkpointBytes:specialistCheckpointBytes,checkpointPath:specialistCheckpointPath,checkpointMustRemainPrivate:true,perLanguage:specialistCorpusCheckpoint.languages.map(language=>({languageTag:language.languageTag,documentCount:language.documentCount,tokenizationStrategy:language.tokenizationStrategy,tokenCount:language.tokenCount,sentenceCount:language.sentenceCount,layerObservations:Object.fromEntries(Object.entries(language.layers).map(([name,layer])=>[name,layer.observations])),morphologySubwordObservations:language.layers.morphology.subwordObservations,morphologySubwordStoredUniqueFeatures:language.layers.morphology.storedSubwordFeatureCount,morphologySubwordRetainedFeatures:language.layers.morphology.retainedSubwordFeatureCount}))},
+  modelType:profile.modelType,
+  targetLanguages:30,
+  languagesTrained:profile.languageCount,
+  recordsUsedForTraining:profile.totalRecords,
+  statisticalRecordsAddedThisCycle,
+  statisticalCandidateRecordsAddedThisCycle:accumulator.totalRecords,
+  statisticalParameterDelta,
+  neuralParameterDelta,
+  specialistParameterDelta,
+  learningAcceptanceSummary,
+  neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesProcessedThisCycle,
+  neuralTrainingExamplesNewSourceThisCycle,
+  neuralTrainingExamplesRetainedThisCycle,
+  neuralTrainingExamplesRolledBackThisCycle,
+  neuralTrainingExamplesUnchangedThisCycle,
+  neuralAdapterRollbackSummary,
+  neuralAdapterCalibrationSummary,
+  neuralEpochSelectionSummary,
+  specialistIndependentSourceDiagnosticsSummary,
+  specialistIndependentSourceDiagnostics,
+  statisticalScoringAlphaSelection:statisticalScoringAlphaSelection?Object.freeze({
+   status:statisticalScoringAlphaSelection.status,
+   selectionScope:statisticalScoringAlphaSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   baselineAlpha:statisticalScoringAlphaSelection.baselineAlpha,
+   selectedAlpha:statisticalScoringAlphaSelection.selectedAlpha,
+   changed:statisticalScoringAlphaSelection.changed,
+   languagesCompared:statisticalScoringAlphaSelection.languagesCompared,
+   baselineSummary:statisticalScoringAlphaSelection.baselineSummary,
+   selectedSummary:statisticalScoringAlphaSelection.selectedSummary,
+   candidateResults:statisticalScoringAlphaSelection.candidateResults
+  }):null,
+  statisticalInternalHoldoutSelection:statisticalInternalHoldoutSelection?Object.freeze({
+   status:statisticalInternalHoldoutSelection.status,
+   selectionScope:statisticalInternalHoldoutSelection.selectionScope,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   languagesCompared:statisticalInternalHoldoutSelection.languagesCompared,
+   iterations:statisticalInternalHoldoutSelection.iterations,
+   rolledBackLanguageTags:statisticalInternalHoldoutSelection.rolledBackLanguageTags,
+   retainedCandidateLanguageTags:statisticalInternalHoldoutSelection.retainedCandidateLanguageTags,
+   rollbackHistory:statisticalInternalHoldoutSelection.rollbackHistory
+  }):null,
+  specialistInternalHoldoutSelection:specialistInternalHoldoutSelection?Object.freeze({
+   selectionKind:specialistInternalHoldoutSelection.selectionKind,
+   selectionScope:specialistInternalHoldoutSelection.selectionScope,
+   independentHoldoutUsedForSelection:specialistInternalHoldoutSelection.independentHoldoutUsedForSelection,
+   promotionEligible:specialistInternalHoldoutSelection.promotionEligible,
+   minimumHoldoutSources:specialistInternalHoldoutSelection.minimumHoldoutSources,
+   internalHoldoutSourceCount:specialistInternalHoldoutSelection.internalHoldoutSourceCount,
+   retainedLanguageTags:specialistInternalHoldoutSelection.retainedLanguageTags,
+   rejectedLanguageTags:specialistInternalHoldoutSelection.rejectedLanguageTags,
+   unchangedLanguageTags:specialistInternalHoldoutSelection.unchangedLanguageTags,
+   perLanguage:specialistInternalHoldoutSelection.perLanguage
+  }):null,
+  specialistTrainingDocumentsUsedThisCycle,
+  totalSampledCodePoints:sourceRows.reduce((sum,row)=>sum+row.sampledCodePoints,0),
+  totalRawSourceBytes:sourceRows.reduce((sum,row)=>sum+row.rawSourceBytes,0),
+  provenanceSha256,
+  profileSha256,
+  profileBytes,
+  profileNgramOrders:profile.ngramOrders,
+  runtimeProfileChecks,
+  runtimeProfileLanguagesVerified:runtimeProfileChecks.length,
+  runtimeProfileEvidenceFullyCompleteLanguages:runtimeProfileChecks.filter(item=>item.evidenceCoverageStatus==="complete").length,
+  runtimeProfileEvidencePartialLanguages:runtimeProfileChecks.filter(item=>item.evidenceCoverageStatus==="partial").length,
+  runtimeEngineBundleChecks,
+  runtimeEngineBundleLanguagesVerified,
+  runtimeVariantNeuralChecks,
+  runtimeVariantNeuralLanguagesVerified,
+  runtimeVariantNeuralRoutingIntegrated:runtimeVariantNeuralLanguagesVerified>0,
+  runtimeVariantSpecialistChecks,
+  runtimeVariantSpecialistLanguagesVerified,
+  runtimeVariantSpecialistRoutingIntegrated:runtimeVariantSpecialistLanguagesVerified>0,
+  exactLocaleAcquisitionSummary,
+  exactLocaleAcquisitionSummaryRows,
+  exactLocaleAcquisitionLanguages:exactLocaleAcquisitionSummaryRows.length,
+  authorizedSourceCount:ownerRegistry.sources.length,
+  worksAcquiredAndValidated:sourceRows.length,
+  trainingSourceCount:trainingSourceRows.length,
+  trainingSourceDiversityCount,
+  worksTrained,
+  worksTrainedThisCycle,
+  sourcesPerLanguage:Object.fromEntries(EXPECTED_LANGUAGES.map(language=>[language,sourceRows.filter(row=>row.languageBase===language).length])),
+  trainingSourcesPerLanguage,
+  independentHoldoutSourceCount:independentHoldoutSelection.sourceCount,
+  independentHoldoutLanguagesEvaluated:independentHoldoutSelection.languagesEvaluated,
+  independentHoldoutBaselineCompatibleLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.baselineIndependentHoldoutAvailable===true).length,
+  independentHoldoutHoldoutAlreadyInBaselineLanguages:independentHoldoutSelection.perLanguage.filter(item=>item.holdoutSourcePreviouslyTrained===true).length,
+  independentHoldoutMissingLanguages:independentHoldoutSelection.missingLanguages,
+  sourceLocaleDeclaredLabels,
+  sourceLocaleUnmappedLabels,
+  sourceLocaleCoverage,
+  sourceLocaleTags:Object.keys(sourceLocaleCoverage),
+  variantSourceLocaleTags,
+  variantTrainingMatrix,
+  variantTrainingMatrixSummary:{
+   cataloguedTags:variantTrainingMatrix.length,
+   baseLanguageModelsTrained:variantTrainingMatrix.filter(item=>item.isBaseLanguage&&item.trainingStatus==="trained-in-base-language-model").length,
+   variantsWithExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount>0).length,
+   variantsWithoutExactLocaleSourceData:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.exactLocaleSourceCount===0).length,
+   variantsTrainedSeparately:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.trainingStatus==="trained-separately").length,
+   specialistDistributionalVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalPretrained).length,
+   specialistDistributionalVariantHoldoutProbes:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.specialistDistributionalHoldoutProbed).length,
+   neuralVariantsPretrained:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantPretrained).length,
+   neuralVariantHoldoutEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.neuralVariantHoldoutEvaluated).length,
+   independentVariantEvaluations:variantTrainingMatrix.filter(item=>!item.isBaseLanguage&&item.independentlyEvaluated).length
+  },
+  variantTrainingStatus:"Separate regional neural training covers "+variantNeuralTrainingSummary.languagesTrained+" exact catalogued locales; "+runtimeVariantNeuralLanguagesVerified+" neural locale tags are routed using exact-locale held-out probes. Regional specialist pretraining covers "+variantSpecialistTrainingSummary.languagesTrained+" exact locales; "+runtimeVariantSpecialistLanguagesVerified+" specialist profiles are consumed across all nine layers using exact-locale held-out probes. These are internal within-work diagnostics, not independent gold validation",
+  allThreeEnginesExecutedPerLanguage:runtimeEngineBundleLanguagesVerified===30,
+  withinWorkHoldoutEvaluation,
+  independentSourceHoldoutSelection:independentHoldoutSelection,
+  independentSourceHoldoutEvaluation,
+  prePostHoldoutEvaluation,
+  holdoutSplit:{
+   strategy:"deterministic-complete-source-reservation-plus-within-source-internal-diagnostic",
+   independentSourceHoldoutCount:independentHoldoutSelection.sourceCount,
+   independentSourceHoldoutLanguages:independentHoldoutSelection.languagesEvaluated,
+   independentSourceHoldoutMissingLanguages:independentHoldoutSelection.missingLanguages,
+   trainingSourceCount:trainingSourceRows.length,
+   trainingSourceDiversityCount,
+   totalAcquiredSourceCount:sourceRows.length,
+   trainingCodePoints:sourceRows.reduce((sum,row)=>sum+row.trainingCodePoints,0),
+   holdoutCodePoints:sourceRows.reduce((sum,row)=>sum+row.holdoutCodePoints,0),
+   scope:"whole-work holdout works are excluded from every training engine; other works retain interleaved internal holdout blocks",
+   disjoint:true,
+   withinSourceBlockCount:16,withinSourceHoldoutEvery:4,
+   sequenceBoundaryPolicy:"source identity and contiguous block boundaries are preserved as separate training records and neural sequences"
+  },
+  neuralModelTrained:true,
+  neuralModel:{
+   modelId:neuralCheckpoint.modelId,
+   modelVersion:neuralCheckpoint.modelVersion,
+   schema:neuralCheckpoint.schema,
+   sourceCount:neuralCheckpoint.sourceIds.length,
+   languageCount:neuralCheckpoint.languageTags.length,
+   trainingExamples:neuralCheckpoint.training.examples,
+   epochs:neuralCheckpoint.epochs,
+   finalLoss:neuralCheckpoint.training.finalLoss,
+   lossByEpoch:neuralCheckpoint.training.lossByEpoch,
+   trainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+   outputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+   negativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
+   outputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
+   holdoutEvaluation:neuralHoldoutEvaluation,
+   holdoutScope:"the neural checkpoint has an interleaved same-work diagnostic and an independent-source holdout; each source is labelled whole-work or auxiliary sentence-domain, excluded from training, and has zero overlap",
+   independentSourceHoldoutEvaluation:neuralIndependentHoldoutEvaluation,
+   manifestSha256:neuralCheckpoint.manifestSha256,
+   checkpointSha256:neuralCheckpointSha256,
+   checkpointBytes:neuralCheckpointBytes,
+   checkpointPath:neuralCheckpointPath,
+   checkpointMustRemainPrivate:true
+  },
+  independentGoldValidation:false,
+  independentHumanReview:false,
+  productIncorporation:false,
+  rawTextPersisted:false,
+  rawTextPrinted:false,
+  rawTextUploaded:false,
+  rawTextCommitted:false,
+  literalNgramStringsStored:false,
+  sources:sourceRows,
+  acquisitionRuntimeLayerCoverage:validation.layerCoverage,
+  limitations:[
+   "The statistical component is a hashed Unicode character n-gram profile; the separate own neural component is a small position-aware next-codepoint predictor, not an LLM or general language model.",
+   "Neither statistical nor next-codepoint neural prediction establishes morphology, syntax, contextual semantics, semantic relations, idioms, pragmatics or cultural competence; those layers depend on the specialist runtime and reviewed resources.",
+   "This run now creates self-supervised distributional pretraining profiles for all nine specialist layers; these profiles are not reviewed linguistic annotations and are not activated as production parses until exact-language specialist resources receive the required review.",
+   "The statistical profile covers the 30 target languages but not every language in the broader catalog; runtime evidence is therefore correctly marked partial rather than complete.",
+   "The three-engine bundle is exercised on real source-derived probes; specialist layers without reviewed resources emit explicit unavailable/abstained evidence rather than invented analyses.",
+   "Own pragmatics coverage consists of exactly two AI-internally reviewed speech-act patterns per base language (acceptance with commitment and conditional refusal with an alternative); it is not a comprehensive idiom/cultural-pragmatics resource and has no human/native-speaker double review.",
+   "The allowlist spans multiple works per base language, but its source selection still does not guarantee balanced dialect, period, genre or register diversity.",
+   "Indonesian text is derived from OCR and has not received independent transcription review.",
+   "Runtime profile checks prove format acceptance and evidence execution, not language identification accuracy or linguistic acceptance.",
+   "The within-work holdout reserves every fourth block across 16 contiguous blocks from training works; it remains an internal diagnostic and is not cross-work generalization.",
+   "A deterministic independent-source holdout reserves one successfully acquired source per base language, excluding it from all three engines and checkpoint source ledgers. Exact-base complete works are preferred; exact-base auxiliary sentence-domain sources are a separately labelled fallback to preserve regional works for training.",
+   "Independent-source evaluation measures statistical language-profile ranking and neural next-codepoint prediction on disjoint source IDs. Whole-work and auxiliary sentence-domain results are reported separately; neither establishes morphology, syntax, contextual semantics, pragmatics or human-level comprehension.",
+   "Exact-locale neural checkpoints are trained separately from the 30-language base checkpoint and are selected by runtime inference only for their exact canonical locale tags, with internal within-work holdout routing probes; they are not independently validated and these probes do not establish linguistic accuracy."
+  ]
+ };
+ dependencies.onProgress?.(Object.freeze({event:"training-report-serialization-started",sourceCount:sourceRows.length,languageCount:report.languagesTrained}));
+ const reportJson=JSON.stringify(report,null,2)+"\n";
+ dependencies.onProgress?.(Object.freeze({event:"training-report-serialization-completed",reportBytes:Buffer.byteLength(reportJson,"utf8")}));
+ const outputEntries=[
+  {target:outputPath,content:profileJson},
+  {target:neuralCheckpointPath,content:neuralCheckpointJson},
+  {target:specialistCheckpointPath,content:specialistCheckpointJson},
+  ...(variantSpecialistCheckpointJson?[{target:variantSpecialistCheckpointPath,content:variantSpecialistCheckpointJson}]:[]),
+  ...(variantNeuralCheckpointJson?[{target:variantNeuralCheckpointPath,content:variantNeuralCheckpointJson}]:[]),
+  {target:checkpointBundlePath,content:checkpointBundleJson},
+  {target:reportPath,content:reportJson}
+ ];
+ dependencies.onProgress?.(Object.freeze({event:"private-training-output-transaction-started",artifactCount:outputEntries.length,totalBytes:outputEntries.reduce((sum,item)=>sum+Buffer.byteLength(item.content,"utf8"),0)}));
+ await writePrivateFilesTransaction(outputEntries,overwrite,dependencies);
+ dependencies.onProgress?.(Object.freeze({event:"private-training-output-transaction-completed",artifactCount:outputEntries.length}));
+ return {
+  status:report.status,
+  sourceVersionIdPolicy:report.sourceVersionIdPolicy,
+  sourceSampleFingerprintPolicy:report.sourceSampleFingerprintPolicy,
+  acquisitionExecuted:report.acquisitionExecuted,
+  trainingPipelineExecuted:report.trainingPipelineExecuted,
+  trainingExecuted:report.trainingExecuted,
+  allEngineCheckpointsReused:report.allEngineCheckpointsReused,
+  engineTrainingExecuted:report.engineTrainingExecuted,
+  automaticFullRetrainTriggered:report.automaticFullRetrainTriggered,
+  incrementalSourceDiversityPreflight:report.incrementalSourceDiversityPreflight,
+  neuralSelectedLearningRate:report.neuralSelectedLearningRate,
+  trainingKind:report.trainingKind,
+   ownLexiconPackageCoverage:report.ownLexiconPackageCoverage,
+   ownSemanticContextPackageCoverage:report.ownSemanticContextPackageCoverage,
+   ownPragmaticsPackageCoverage:report.ownPragmaticsPackageCoverage,
+  specialistCorpusPretrainingTrained:report.specialistCorpusPretrainingTrained,
+  specialistCorpusCheckpointReused:report.specialistCorpusCheckpointReused,
+  specialistLayersTrained:specialistCorpusCheckpoint.layersTrained,
+  specialistLanguagesTrained:specialistCorpusCheckpoint.languagesTrained,
+  specialistDocumentsTrained:specialistCorpusCheckpoint.documentsTrained,
+  specialistSubwordTrainingSummary:report.specialistSubwordTrainingSummary,
+  specialistDuplicateSegmentsSkipped:report.specialistDuplicateSegmentsSkipped,
+  specialistTokenizationByLanguage:specialistCorpusCheckpoint.languages.map(language=>({
+   languageTag:language.languageTag,
+   tokenizationStrategy:language.tokenizationStrategy,
+   tokenCount:language.tokenCount,
+   sentenceCount:language.sentenceCount
+  })),
+  specialistCheckpointPath,
+  specialistCheckpointSha256,
+  specialistCheckpointBytes,
+  languagesTrained:report.languagesTrained,
+  sourceRegistryQualityDiagnostics:report.sourceRegistryQualityDiagnostics,
+  authorizedSourceCount:report.authorizedSourceCount,
+  worksAcquiredAndValidated:report.worksAcquiredAndValidated,
+  trainingSourceCount:report.trainingSourceCount,
+  trainingSourceDiversityCount:report.trainingSourceDiversityCount,
+  worksTrained:report.worksTrained,
+  worksTrainedThisCycle:report.worksTrainedThisCycle,
+  sourcesPerLanguage:report.sourcesPerLanguage,
+  trainingSourcesPerLanguage:report.trainingSourcesPerLanguage,
+  trainingCodePointsByLanguage:report.trainingCodePointsByLanguage,
+  independentHoldoutSourceCount:report.independentHoldoutSourceCount,
+  independentHoldoutLanguagesEvaluated:report.independentHoldoutLanguagesEvaluated,
+  independentHoldoutBaselineCompatibleLanguages:report.independentHoldoutBaselineCompatibleLanguages,
+  independentHoldoutHoldoutAlreadyInBaselineLanguages:report.independentHoldoutHoldoutAlreadyInBaselineLanguages,
+  independentHoldoutMissingLanguages:report.independentHoldoutMissingLanguages,
+  independentSourceHoldoutEvaluation:report.independentSourceHoldoutEvaluation,
+  prePostHoldoutEvaluation:report.prePostHoldoutEvaluation,
+  neuralIndependentHoldoutEvaluation:report.neuralIndependentHoldoutEvaluation,
+  recordsUsedForTraining:report.recordsUsedForTraining,
+  statisticalRecordsAddedThisCycle:report.statisticalRecordsAddedThisCycle,
+  statisticalCandidateRecordsAddedThisCycle:report.statisticalCandidateRecordsAddedThisCycle,
+  statisticalCandidateNewSourceCount:report.statisticalCandidateNewSourceCount,
+  statisticalParameterDelta:report.statisticalParameterDelta,
+  neuralParameterDelta:report.neuralParameterDelta,
+  specialistParameterDelta:report.specialistParameterDelta,
+  learningAcceptanceSummary:report.learningAcceptanceSummary,
+  neuralTrainingExamplesAddedThisCycle:report.neuralTrainingExamplesAddedThisCycle,
+  neuralTrainingExamplesProcessedThisCycle:report.neuralTrainingExamplesProcessedThisCycle,
+  neuralTrainingExamplesNewSourceThisCycle:report.neuralTrainingExamplesNewSourceThisCycle,
+  neuralTrainingExamplesReplayedThisCycle:report.neuralTrainingExamplesReplayedThisCycle,
+  neuralTrainingExamplesRetainedThisCycle:report.neuralTrainingExamplesRetainedThisCycle,
+  neuralTrainingExamplesRolledBackThisCycle:report.neuralTrainingExamplesRolledBackThisCycle,
+  neuralTrainingExamplesUnchangedThisCycle:report.neuralTrainingExamplesUnchangedThisCycle,
+  neuralAdapterRollbackSummary:report.neuralAdapterRollbackSummary,
+  neuralReplayCompatibleBaseline:report.neuralReplayCompatibleBaseline,
+  neuralFullCorpusRebuild:report.neuralFullCorpusRebuild,
+  neuralTrainingCheckpointResumed:report.neuralTrainingCheckpointResumed,
+  neuralBaselinePreservedForEvaluation:report.neuralBaselinePreservedForEvaluation,
+  neuralBaselineEvaluationKind:report.neuralBaselineEvaluationKind,
+  neuralBaselineSourceCount:report.neuralBaselineSourceCount,
+  neuralIncrementalUpdateScope:report.neuralIncrementalUpdateScope,
+  neuralReplayedSourceCount:report.neuralReplayedSourceCount,
+  sourceIdentityMigrationSummary:report.sourceIdentityMigrationSummary,
+  neuralAdapterCalibrationSummary:report.neuralAdapterCalibrationSummary,
+  neuralEpochSelectionSummary:report.neuralEpochSelectionSummary,
+  neuralAdapterCalibrationCodePointsProcessed:report.neuralAdapterCalibrationSummary?.codePointsProcessed??0,
+  neuralAdapterCalibrationExamplesProcessed:report.neuralAdapterCalibrationSummary?.examplesProcessed??0,
+  neuralAdapterCalibrationPerLanguage:report.neuralAdapterCalibrationSummary?.perLanguage??[],
+  specialistIndependentSourceDiagnosticsSummary:report.specialistIndependentSourceDiagnosticsSummary,
+  specialistIndependentSourceDiagnostics:report.specialistIndependentSourceDiagnostics,
+  statisticalScoringAlphaSelection:report.statisticalScoringAlphaSelection,
+  statisticalInternalHoldoutSelection:report.statisticalInternalHoldoutSelection,
+  specialistInternalHoldoutSelection:report.specialistInternalHoldoutSelection,
+  specialistTrainingDocumentsUsedThisCycle:report.specialistTrainingDocumentsUsedThisCycle,
+  totalSampledCodePoints:report.totalSampledCodePoints,
+  profileSha256,
+  profileBytes,
+  runtimeProfileLanguagesVerified:report.runtimeProfileLanguagesVerified,
+  runtimeEngineBundleLanguagesVerified:report.runtimeEngineBundleLanguagesVerified,
+  allThreeEnginesExecutedPerLanguage:report.allThreeEnginesExecutedPerLanguage,
+  statisticalHoldoutTop1Accuracy:report.withinWorkHoldoutEvaluation.top1Accuracy,
+  statisticalHoldoutTop3Recall:report.withinWorkHoldoutEvaluation.top3Recall,
+  statisticalHoldoutLanguagesEvaluated:report.withinWorkHoldoutEvaluation.languagesEvaluated,
+  statisticalHoldoutPerLanguage:report.withinWorkHoldoutEvaluation.perLanguage,
+  statisticalIndependentHoldoutTop1Accuracy:report.independentSourceHoldoutEvaluation.top1Accuracy,
+  statisticalIndependentHoldoutTop3Recall:report.independentSourceHoldoutEvaluation.top3Recall,
+  statisticalIndependentHoldoutLanguagesEvaluated:report.independentSourceHoldoutEvaluation.languagesEvaluated,
+  statisticalIndependentHoldoutPerLanguage:report.independentSourceHoldoutEvaluation.perLanguage,
+  neuralHoldoutExamples:neuralHoldoutEvaluation.examples,
+  neuralHoldoutLanguagesEvaluated:neuralHoldoutEvaluation.languagesEvaluated,
+  neuralHoldoutPerLanguage:neuralHoldoutEvaluation.perLanguage,
+  specialistLayerCoverageByLanguage:report.runtimeEngineBundleChecks.map(item=>({languageBase:item.languageBase,executedEngines:item.executedEngines,failureCount:item.failureCount,layerStatuses:item.specialistLayerStatuses})),
+  neuralHoldoutMeanNegativeLogLikelihood:neuralHoldoutEvaluation.meanNegativeLogLikelihood,
+  neuralHoldoutVocabularyCoverage,
+  neuralIndependentHoldoutExamples:neuralIndependentHoldoutEvaluation?.examples??0,
+  neuralIndependentHoldoutLanguagesEvaluated:neuralIndependentHoldoutEvaluation?.languagesEvaluated??0,
+  neuralIndependentHoldoutMissingLanguages:neuralIndependentHoldoutEvaluation?.missingLanguages??EXPECTED_LANGUAGES,
+  neuralIndependentHoldoutPerLanguage:neuralIndependentHoldoutEvaluation?.perLanguage??[],
+  neuralIndependentHoldoutMeanNegativeLogLikelihood:neuralIndependentHoldoutEvaluation?.meanNegativeLogLikelihood??null,
+  neuralIndependentHoldoutVocabularyCoverage,
+  neuralIndependentHoldoutEvaluationCodePoints:sampledNeuralIndependentHoldout.codePointsUsed,
+  trainingSequencesPerLanguage:12,
+  trainingSequenceBoundaryPolicy:"each-contiguous-block-is-a-separate-training-record-and-neural-sequence",
+  outputPath,
+  reportPath,
+  neuralCheckpointPath,
+  checkpointBundlePath,
+  checkpointBundleSha256,
+  checkpointBundleBytes,
+  sourceLocaleDeclaredLabels:report.sourceLocaleDeclaredLabels,
+  sourceLocaleUnmappedLabels:report.sourceLocaleUnmappedLabels,
+  sourceLocaleCoverage:report.sourceLocaleCoverage,
+  sourceLocaleTags:report.sourceLocaleTags,
+  variantSourceLocaleTags:report.variantSourceLocaleTags,
+  variantTrainingMatrix:report.variantTrainingMatrix,
+  variantTrainingMatrixSummary:report.variantTrainingMatrixSummary,
+  variantTrainingStatus:report.variantTrainingStatus,
+  statisticalTrainingMode:report.statisticalTrainingMode,
+  statisticalNewSourceCount:report.statisticalNewSourceCount,
+  neuralTrainingMode:report.neuralTrainingMode,
+  neuralEmbeddingSize:report.neuralEmbeddingSize,
+  specialistTrainingMode:report.specialistTrainingMode,
+  variantSpecialistTrainingSummary:report.variantSpecialistTrainingSummary,
+  runtimeVariantSpecialistRoutingIntegrated:report.runtimeVariantSpecialistRoutingIntegrated,
+  runtimeVariantSpecialistLanguagesVerified:report.runtimeVariantSpecialistLanguagesVerified,
+  variantNeuralTrainingSummary:report.variantNeuralTrainingSummary,
+  variantNeuralEmbeddingSize:report.variantNeuralTrainingSummary?.embeddingSize??null,
+  variantNeuralCheckpointPath:report.variantNeuralCheckpointPath,
+  variantSpecialistCheckpointPath:report.variantSpecialistCheckpointPath,
+  variantSpecialistCheckpointSha256:report.variantSpecialistCheckpointSha256,
+  variantSpecialistCheckpointBytes:report.variantSpecialistCheckpointBytes,
+  specialistRuntimeCheckpointSha256:report.specialistRuntimeCheckpointSha256,
+  specialistRuntimeProfileLanguages:report.specialistRuntimeProfileLanguages,
+  neuralNewSourceCount:report.neuralNewSourceCount,
+  neuralCheckpointSha256,
+  neuralCheckpointBytes,
+  neuralTrainingExamples:neuralCheckpoint.training.examples,
+  neuralTrainingObjectiveByEpoch:neuralCheckpoint.training.objectiveByEpoch??[],
+  neuralOutputCandidatesPerExample:neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length,
+  neuralNegativeSamplesPerExample:neuralCheckpoint.training.negativeSamplesPerExample??neuralCheckpoint.vocabulary.length-1,
+  neuralOutputCandidateReductionFactor:Number((neuralCheckpoint.vocabulary.length/(neuralCheckpoint.training.outputCandidatesPerExample??neuralCheckpoint.vocabulary.length)).toFixed(2)),
+  neuralVocabularyLimit:neuralVocabularyLimit,
+  neuralVocabularyExpansionAudit,
+  automaticNeuralVocabularyExpansionDetected,
+  neuralVocabularyExpansionStatus:automaticNeuralVocabularyExpansionDetected
+   ?"deferred-preserve-existing-checkpoint-and-adapter-update":"not-required",
+   neuralHoldoutEvaluationCodePoints:sampledNeuralHoldout.codePointsUsed,
+   neuralVocabularySize:neuralCheckpoint.vocabulary.length,
+  neuralTrainingCodePointsUsed:report.neuralTrainingCodePointsUsed,
+  neuralTrainingCodePointBudget:report.neuralTrainingCodePointBudget,
+  neuralHoldoutCodePointBudget:report.neuralHoldoutCodePointBudget,
+  neuralTrainingSamplingPolicy:report.neuralTrainingSamplingPolicy,
+  neuralTrainingLanguageCount:report.neuralTrainingLanguageCount,
+  neuralTrainingLanguagesWithNewData:report.neuralTrainingLanguagesWithNewData,
+  neuralTrainingByLanguage:report.neuralTrainingByLanguage,
+  neuralModelSchema:neuralCheckpoint.schema,
+  neuralContextWindowSize:neuralCheckpoint.contextWindowSize,
+  neuralLanguagesTrained:neuralCheckpoint.languageTags.length,
+  rawTextPersisted:false,
+  rawTextUploaded:false,
+  neuralModelTrained:true,
+  independentGoldValidation:false
+ };
+}
+export function approvedTrainingUsage(){
+ return [
+  "Entrenamiento RUNTIME-30 de corpus autorizados CC0/dominio público con persistencia cifrada obligatoria:",
+  "  RUNTIME30_CHECKPOINT_ENCRYPTION_KEY=<base64-32-bytes> npm run train:approved-literature-runtime30 --prefix 1 -- --max-code-points=4000 --output=RUTA_PRIVADA/runtime30-profile.json",
+  "  RUNTIME30_CHECKPOINT_ENCRYPTION_KEY=<misma-clave> npm run train:approved-literature-runtime30 --prefix 1 -- --resume-checkpoint-bundle=RUTA_PRIVADA/runtime30-profile.checkpoint-bundle.enc.json --output=RUTA_PRIVADA/runtime30-profile.json",
+  "La clave debe ser aleatoria, guardarse fuera del repositorio y conservarse para poder recuperar los checkpoints; nunca se escribe en archivos del proyecto.",
+  "El entrypoint de producción entrena en un directorio temporal privado, cifra con AES-256-GCM el perfil, checkpoints y reporte, persiste sólo sobres cifrados y elimina el staging al finalizar.",
+  "El registro de entrenamiento conserva procedencia y métricas, no texto bruto. Los perfiles especialistas son señales autosupervisadas, no anotaciones revisadas ni análisis de producción validados.",
+  "El motor neuronal sigue siendo un predictor de siguiente punto de código, no un LLM; las capas sin recursos lingüísticos exactos revisados deben abstenerse."
+ ].join("\n");
+}
+async function main(){
+ const options=parseApprovedTrainingOptions(process.argv.slice(2));
+ if(options.help){process.stdout.write(approvedTrainingUsage()+"\n");return;}
+ const result=await trainApprovedLiteratureRuntime30(options,{onProgress:event=>process.stdout.write(JSON.stringify(event)+"\n")});
+ process.stdout.write(JSON.stringify(result,null,2)+"\n");
+}
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
+ main().catch(error=>{
+  process.stderr.write(JSON.stringify({code:error?.code??"runtime30-training-error",message:String(error?.message??error),stack:String(error?.stack??"").split("\n").slice(0,16).join("\n")})+"\n");
+  process.exitCode=1;
+ });
+}
