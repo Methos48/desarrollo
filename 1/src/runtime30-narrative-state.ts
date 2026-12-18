@@ -1360,45 +1360,39 @@ export function answerRuntime30NarrativeQuestion(
       chain.push(antecedent);
       cursor = antecedent;
     }
-    if (chain.length === 1) {
-      const pendingCausalRelations = pendingRelations.filter(item =>
-        item.kind === "causes" || item.kind === "motivates" || item.kind === "causal-context"
+    // An explanation is only as complete as every causal step in its chain.
+    // A pending alternative on an upstream/intermediate event can change the
+    // explanation just as much as one attached directly to the requested event.
+    const chainEventIds = new Set(chain.map(item => item.id));
+    const unresolvedCausalAlternatives = state.relations.filter(item =>
+      (chainEventIds.has(item.from) || chainEventIds.has(item.to)) &&
+      (item.kind === "causes" || item.kind === "motivates" || item.kind === "causal-context") &&
+      (item.status !== "supported" || item.kind === "causal-context")
+    );
+    if (unresolvedCausalAlternatives.length > 0) {
+      const counterpartIds = new Set(unresolvedCausalAlternatives.flatMap(item =>
+        [item.from, item.to]
+      ));
+      const counterpartEvidence = state.events
+        .filter(item => counterpartIds.has(item.id))
+        .flatMap(item => item.evidence);
+      const neutralDirection = unresolvedCausalAlternatives.some(item =>
+        item.kind === "causal-context" && item.status === "supported"
       );
-      if (pendingCausalRelations.length > 0) {
-        const counterpartIds = pendingCausalRelations.map(item =>
-          item.from === event.id ? item.to : item.from
-        );
-        const counterpartEvidence = counterpartIds.flatMap(id =>
-          state.events.find(item => item.id === id)?.evidence ?? []
-        );
-        return Object.freeze({
-          status: "ambiguous", answer: null,
-          evidence: freezeEvidence([
-            ...event.evidence,
-            ...pendingCausalRelations.flatMap(item => item.evidence),
-            ...counterpartEvidence
-          ]),
-          explanation: "A candidate or disputed causal/motivational relation is recorded for this event, but it has not been confirmed as a narrative fact; the possible antecedent is preserved as a hypothesis rather than asserted as the explanation."
-        });
-      }
-      const causalContextRelations = relations.filter(item => item.kind === "causal-context");
-      if (causalContextRelations.length > 0) {
-        const counterpartIds = causalContextRelations.map(item=>
-          item.from===event.id ? item.to : item.from
-        );
-        const counterpartEvidence = counterpartIds.flatMap(id=>
-          state.events.find(item=>item.id===id)?.evidence??[]
-        );
-        return Object.freeze({
-          status:"ambiguous",answer:null,
-          evidence:freezeEvidence([
-            ...event.evidence,
-            ...counterpartEvidence,
-            ...causalContextRelations.flatMap(item=>item.evidence)
-          ]),
-          explanation:"The reviewed source marks a causal clause construction involving this event, but the stored link is direction-neutral. It does not establish which event is the cause or causal antecedent, so no directed why-answer is asserted."
-        });
-      }
+      return Object.freeze({
+        status: "ambiguous", answer: null,
+        evidence: freezeEvidence([
+          ...chain.flatMap(item => item.evidence),
+          ...chainEdges.flatMap(item => item.evidence),
+          ...unresolvedCausalAlternatives.flatMap(item => item.evidence),
+          ...counterpartEvidence,
+        ]),
+        explanation: neutralDirection
+          ? "A direction-neutral causal clause relation touches the supported explanation chain. The source establishes a causal connection but not which event is the antecedent, so the full why-answer remains unresolved."
+          : "A candidate, disputed or unknown causal/motivational alternative touches the supported explanation chain. It may change an intermediate explanation step, so the runtime retains every competing event and relation instead of presenting the supported path as complete."
+      });
+    }
+    if (chain.length === 1) {
       return Object.freeze({
         status: "unknown", answer: null, evidence: Object.freeze([]),
         explanation: "No supported causal or motivational antecedent is recorded for this event."

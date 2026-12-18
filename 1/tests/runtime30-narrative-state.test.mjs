@@ -1090,3 +1090,72 @@ test("marks a story overview partial and keeps candidate events out of the factu
   assert.ok(answer.evidence.some(item => item.evidenceId === "candidate-storm-event"));
   assert.ok(!answer.answer.includes('"arrived" causes'));
 });
+
+
+test("keeps a multi-step why answer ambiguous when a candidate cause touches an intermediate event",()=>{
+  const input=story();
+  const extra="Mira searched for the key.";
+  input.text += " " + extra;
+  const startUtf16=input.text.indexOf(extra);
+  input.events.push({
+    id:"search",
+    predicate:"searched for the key",
+    participants:["mira"],
+    timeIndex:0,
+    status:"supported",
+    evidence:[{
+      startUtf16,endUtf16:startUtf16+extra.length,quote:extra,
+      evidenceId:"search-event-evidence",engine:"test-extractor",
+      provenance:["fixture:upstream-causal-alternative"]
+    }]
+  });
+  const relationQuote="Mira searched for the key";
+  const relationStart=input.text.indexOf(relationQuote);
+  input.relations.push({
+    id:"candidate-search-causes-find",
+    from:"search",
+    to:"find",
+    kind:"causes",
+    status:"candidate",
+    evidence:[{
+      startUtf16:relationStart,endUtf16:relationStart+relationQuote.length,
+      quote:relationQuote,evidenceId:"candidate-search-find-link",
+      engine:"test-extractor",provenance:["fixture:upstream-causal-alternative"]
+    }]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  const ids=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(ids.has("open-evidence"));
+  assert.ok(ids.has("find-evidence"));
+  assert.ok(ids.has("hide-evidence"));
+  assert.ok(ids.has("cause-1"));
+  assert.ok(ids.has("search-event-evidence"));
+  assert.ok(ids.has("candidate-search-find-link"));
+  assert.match(answer.explanation,/intermediate explanation step/i);
+});
+
+test("keeps a multi-step why answer ambiguous when an upstream causal relation has no direction",()=>{
+  const input=story();
+  input.relations.push({
+    id:"hide-find-neutral-causal-link",
+    from:"hide",
+    to:"find",
+    kind:"causal-context",
+    status:"supported",
+    evidence:[ev("Mira hid the key","hide-find-neutral-link-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  const ids=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(ids.has("hide-evidence"));
+  assert.ok(ids.has("find-evidence"));
+  assert.ok(ids.has("open-evidence"));
+  assert.ok(ids.has("cause-1"));
+  assert.ok(ids.has("hide-find-neutral-link-evidence"));
+  assert.match(answer.explanation,/direction-neutral/i);
+});
