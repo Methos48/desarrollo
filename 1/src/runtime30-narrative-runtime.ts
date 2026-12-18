@@ -266,7 +266,7 @@ export function answerRuntime30NarrativeMemoryQuestion(
         evidence: uniqueNarrativeEvidence([
           event.evidence,
           base.evidence,
-          pendingStates.map(assertion => assertion.evidence),
+          ...pendingStates.map(assertion => assertion.evidence),
           pendingEventEvidence,
         ]),
         explanation: "The requested character state has source-grounded candidate or event-unconfirmed assertions that are not demonstrably later than the requested event. A supported value is withheld rather than presented as a complete state while relevant hypotheses remain unresolved."
