@@ -1405,7 +1405,7 @@ export function answerRuntime30NarrativeQuestion(
       // A directed alternative matters only when it points into a step of
       // the explanation. Candidate downstream effects do not explain why the
       // current event happened and must not poison the requested answer.
-      return (item.kind === "causes" || item.kind === "motivates") &&
+      return (item.kind === "causes" || item.kind === "motivates" || item.kind === "enables") &&
         item.status !== "supported" && chainEventIds.has(item.to);
     });
     if (unresolvedCausalAlternatives.length > 0) {
@@ -1428,13 +1428,38 @@ export function answerRuntime30NarrativeQuestion(
         ]),
         explanation: neutralDirection
           ? "A direction-neutral causal clause relation touches the supported explanation chain. The source establishes a causal connection but not which event is the antecedent, so the full why-answer remains unresolved."
-          : "A candidate, disputed or unknown causal/motivational alternative touches the supported explanation chain. It may change an intermediate explanation step, so the runtime retains every competing event and relation instead of presenting the supported path as complete."
+          : "A candidate, disputed or unknown causal, motivational or enabling alternative touches the supported explanation chain. It may change an intermediate explanation step or enabling condition, so the runtime retains every competing event and relation instead of presenting the supported path as complete."
       });
     }
+    const supportedEnablingConditions = supportedRelations.filter(item =>
+      item.kind === "enables" && chainEventIds.has(item.to)
+    );
+    const describeEnablingCondition = (relation: NarrativeRelation): string => {
+      const antecedent = state.events.find(item => item.id === relation.from)!;
+      const enabled = state.events.find(item => item.id === relation.to)!;
+      return "\\"" + antecedent.predicate + "\\" —enables→ \\"" + enabled.predicate + "\\"";
+    };
     if (chain.length === 1) {
+      if (supportedEnablingConditions.length === 0) {
+        return Object.freeze({
+          status: "unknown", answer: null, evidence: Object.freeze([]),
+          explanation: "No supported causal, motivational or enabling antecedent is recorded for this event."
+        });
+      }
+      const enablingEvents = supportedEnablingConditions.flatMap(relation =>
+        state.events.filter(item => item.id === relation.from || item.id === relation.to)
+      );
       return Object.freeze({
-        status: "unknown", answer: null, evidence: Object.freeze([]),
-        explanation: "No supported causal or motivational antecedent is recorded for this event."
+        status: "answered",
+        answer: supportedEnablingConditions.map(relation =>
+          describeEnablingCondition(relation) + " (enabling condition; not a complete cause)"
+        ).join("; "),
+        evidence: freezeEvidence([
+          ...event.evidence,
+          ...enablingEvents.flatMap(item => item.evidence),
+          ...supportedEnablingConditions.flatMap(item => item.evidence)
+        ]),
+        explanation: "The graph records one or more supported enabling conditions for this event, but an enabling condition establishes that the event was made possible, not why it actually occurred or that the condition was sufficient by itself."
       });
     }
     const chronologicalEvents = [...chain].reverse();
@@ -1450,14 +1475,26 @@ export function answerRuntime30NarrativeQuestion(
         : " —causes→ ";
       explanationParts.push(connector, next.predicate);
     }
+    const enablingLines = supportedEnablingConditions.map(describeEnablingCondition);
+    const answer = enablingLines.length > 0
+      ? explanationParts.join("") +
+        ". Recorded enabling conditions (not sufficient causes): " +
+        enablingLines.join("; ") + "."
+      : explanationParts.join("");
+    const enablingEvidence = supportedEnablingConditions.flatMap(relation => [
+      ...state.events.filter(item => item.id === relation.from || item.id === relation.to)
+        .flatMap(item => item.evidence),
+      ...relation.evidence,
+    ]);
     return Object.freeze({
       status: "answered",
-      answer: explanationParts.join(""),
+      answer,
       evidence: freezeEvidence([
         ...chronologicalEvents.flatMap(item => item.evidence),
-        ...chronologicalEdges.flatMap(item => item.evidence)
+        ...chronologicalEdges.flatMap(item => item.evidence),
+        ...enablingEvidence
       ]),
-      explanation: "The uniquely supported explanation chain is returned from earliest recorded antecedent to the requested event. Each edge is explicitly labeled as a cause or a motivation; motivational evidence is not presented as physical causation."
+      explanation: "The uniquely supported explanation chain is returned from earliest recorded antecedent to the requested event. Each edge is explicitly labeled as a cause or a motivation; separately recorded enabling conditions show what made an event possible and are not presented as sufficient causes."
     });
   }
   if (question.kind === "who-participated") {

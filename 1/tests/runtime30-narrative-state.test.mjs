@@ -1241,3 +1241,63 @@ test("preserves mixed motivational and causal semantics along one supported expl
   assert.ok(evidenceIds.has("cause-1"));
   assert.match(answer.explanation,/motivational evidence is not presented as physical causation/i);
 });
+
+
+test("answers why with an explicitly labeled enabling condition when no cause or motivation is recorded",()=>{
+  const input=story();
+  input.relations=input.relations.filter(item=>item.id!=="find-causes-open");
+  input.relations.push({
+    id:"find-enables-open",
+    from:"find",
+    to:"open",
+    kind:"enables",
+    status:"supported",
+    evidence:[ev("Tomas found it","find-enables-open-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,
+    "\"found the key\" —enables→ \"opened the gate\" (enabling condition; not a complete cause)");
+  const evidenceIds=new Set(answer.evidence.map(item=>item.evidenceId));
+  assert.ok(evidenceIds.has("find-evidence"));
+  assert.ok(evidenceIds.has("open-evidence"));
+  assert.ok(evidenceIds.has("find-enables-open-evidence"));
+  assert.match(answer.explanation,/not why it actually occurred/i);
+});
+
+test("adds supported enabling conditions without merging them into the causal chain",()=>{
+  const input=story();
+  input.relations.push({
+    id:"hide-enables-open",
+    from:"hide",
+    to:"open",
+    kind:"enables",
+    status:"supported",
+    evidence:[ev("Mira hid the key","hide-enables-open-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"answered");
+  assert.equal(answer.answer,
+    "found the key —causes→ opened the gate. Recorded enabling conditions (not sufficient causes): \"hid the key\" —enables→ \"opened the gate\".");
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="hide-enables-open-evidence"));
+});
+
+test("keeps why ambiguous when a candidate enabling condition points into the explanation event",()=>{
+  const input=story();
+  input.relations.push({
+    id:"candidate-hide-enables-open",
+    from:"hide",
+    to:"open",
+    kind:"enables",
+    status:"candidate",
+    evidence:[ev("Mira hid the key","candidate-hide-enables-open-evidence")]
+  });
+  const state=buildRuntime30NarrativeState(input);
+  const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"open"});
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId==="candidate-hide-enables-open-evidence"));
+  assert.match(answer.explanation,/enabling alternative/i);
+});
