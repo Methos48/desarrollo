@@ -1036,6 +1036,7 @@ export async function analyzeRuntime30NarrativeSegment(
       const antecedent=candidate.antecedents[0]!;
       if (antecedent.scope!=="cross-event" ||
           antecedent.characterIdentityStatus!=="unique" ||
+          antecedent.sharedFeatures.length===0 ||
           antecedent.characterEvidenceStatus==="unlinked" ||
           antecedent.characterEvidenceStatus==="mixed") continue;
       const sourceEventId=antecedent.mention.eventId;

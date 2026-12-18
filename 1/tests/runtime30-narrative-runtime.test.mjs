@@ -570,6 +570,9 @@ test("appends later segments, rebases evidence and supplies bounded prior contex
   assert.deepEqual(second.references.candidates[0].candidateCharacterIds, ["segment-0-mention-0-4"]);
   assert.equal(second.references.candidates[0].candidateCharacterIdentityStatus, "unique-candidate");
   assert.equal(second.references.candidates[0].candidateCharacterEvidenceStatus, "mention-only");
+  assert.equal(second.sameCharacterRelationsApplied,0,
+    "a unique antecedent without reviewed shared morphology must not become a same-character graph edge");
+  assert.ok(!second.memory.state.relations.some(item=>item.kind==="same-character"));
   assert.deepEqual(second.memory.state.events.map(item => item.participants), [[], []],
     "mention nodes and candidate references must not be promoted to established participants");
 
