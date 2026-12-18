@@ -537,3 +537,45 @@ test("retains structured narrative context as a separate bounded request field",
     /context limit/,
   );
 });
+
+
+test("sends derived narrative context only to the linguistic specialist", async () => {
+  const requestWithGraph = createRuntime30EngineRequest({
+    text: "She returned.",
+    languageTag: "en",
+    requestedLayers: ["semantic-relations"],
+    contextBefore: "Mara entered.",
+    narrativeContext: "[PRIOR STORY GRAPH] candidate event: Mara entered.",
+  });
+  const received = {};
+  const bundle = {
+    statistical: {
+      kind: "statistical",
+      analyze: async request => {
+        received.statistical = request.narrativeContext;
+        return response("statistical", []);
+      },
+    },
+    neural: {
+      kind: "neural",
+      modelId: "own-model",
+      modelVersion: "0.1",
+      analyze: async request => {
+        received.neural = request.narrativeContext;
+        return response("neural", []);
+      },
+    },
+    linguisticSpecialist: {
+      kind: "linguistic-specialist",
+      analyze: async request => {
+        received.specialist = request.narrativeContext;
+        return response("linguistic-specialist", []);
+      },
+    },
+  };
+  const result = await analyzeWithRuntime30Engines(bundle, requestWithGraph);
+  assert.equal(result.status, "complete");
+  assert.equal(received.statistical, undefined);
+  assert.equal(received.neural, undefined);
+  assert.match(received.specialist, /PRIOR STORY GRAPH/);
+});

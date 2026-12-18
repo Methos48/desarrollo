@@ -190,14 +190,23 @@ export async function analyzeWithRuntime30Engines(
   const specialistAnalyze = specialistEngine
     ? dataMethodProperty(specialistEngine, "analyze") as Runtime30EngineBundle["linguisticSpecialist"]["analyze"]
     : undefined;
+  // A derived story graph is not manuscript text. Only the specialist receives
+  // it; statistical and neural models are given a text-only request.
+  const textOnlyRequest: Runtime30EngineRequest = Object.freeze({
+    text: safeRequest.text,
+    languageTag: safeRequest.languageTag,
+    requestedLayers: safeRequest.requestedLayers,
+    ...(safeRequest.contextBefore === undefined ? {} : { contextBefore: safeRequest.contextBefore }),
+    ...(safeRequest.contextAfter === undefined ? {} : { contextAfter: safeRequest.contextAfter }),
+  });
   const jobs = [
     ...(statisticalEngine && statisticalAnalyze ? [{
       name: "statistical" as const,
-      run: (signal: AbortSignal) => statisticalAnalyze.call(statisticalEngine, safeRequest, signal),
+      run: (signal: AbortSignal) => statisticalAnalyze.call(statisticalEngine, textOnlyRequest, signal),
     }] : []),
     ...(neuralEngine && neuralAnalyze ? [{
       name: "neural" as const,
-      run: (signal: AbortSignal) => neuralAnalyze.call(neuralEngine, safeRequest, signal),
+      run: (signal: AbortSignal) => neuralAnalyze.call(neuralEngine, textOnlyRequest, signal),
     }] : []),
     ...(specialistEngine && specialistAnalyze ? [{
       name: "linguistic-specialist" as const,
