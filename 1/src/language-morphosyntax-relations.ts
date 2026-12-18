@@ -739,6 +739,13 @@ function prepareClauseEvidence(
   }
 
   const connectorAlignment = alignConnectorToClauses(connector, clauses);
+  if (causalDirection !== undefined && connector !== undefined &&
+      (connectorAlignment.status !== "between-clauses" ||
+       !connectorAlignment.clauseIndexes.includes(causalDirection.causeClauseIndex) ||
+       !connectorAlignment.clauseIndexes.includes(causalDirection.effectClauseIndex))) {
+    return rejected("invalid-syntax-causal-direction",
+      "El conector causal debe vincular geométricamente las dos cláusulas anotadas.");
+  }
   return Object.freeze({
     ...(relation === undefined ? {} : { relation }),
     ...(construction === undefined ? {} : { construction }),

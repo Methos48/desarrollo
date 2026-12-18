@@ -309,6 +309,59 @@ function evidenceFrom(
   return output;
 }
 
+type NarrativeConnectorAlignmentStatus =
+  | "within-clause"
+  | "between-clauses"
+  | "partial-clause-overlap"
+  | "outside-annotated-clauses";
+
+function alignNarrativeConnectorToClauses(
+  connector: {readonly start:number;readonly end:number},
+  clauses: readonly {readonly start:number;readonly end:number;readonly sourceIndex:number}[]
+): {readonly status:NarrativeConnectorAlignmentStatus;readonly clauseIndexes:readonly number[]} {
+  const containing: {readonly sourceIndex:number;readonly width:number}[]=[];
+  const partialIndexes:number[]=[];
+  for (const clause of clauses) {
+    const overlaps=connector.start<clause.end && connector.end>clause.start;
+    const contains=connector.start>=clause.start && connector.end<=clause.end;
+    if (contains) containing.push({sourceIndex:clause.sourceIndex,width:clause.end-clause.start});
+    else if (overlaps) partialIndexes.push(clause.sourceIndex);
+  }
+  if (partialIndexes.length>0) {
+    return {
+      status:"partial-clause-overlap",
+      clauseIndexes:Object.freeze([...new Set([
+        ...containing.map(item=>item.sourceIndex),...partialIndexes
+      ])].sort((left,right)=>left-right))
+    };
+  }
+  if (containing.length>0) {
+    const minimumWidth=Math.min(...containing.map(item=>item.width));
+    return {
+      status:"within-clause",
+      clauseIndexes:Object.freeze(containing
+        .filter(item=>item.width===minimumWidth)
+        .map(item=>item.sourceIndex))
+    };
+  }
+  const preceding=clauses.filter(item=>item.end<=connector.start);
+  const following=clauses.filter(item=>item.start>=connector.end);
+  if (preceding.length===0 || following.length===0) {
+    return {status:"outside-annotated-clauses",clauseIndexes:Object.freeze([])};
+  }
+  const nearestPrecedingEnd=Math.max(...preceding.map(item=>item.end));
+  const nearestFollowingStart=Math.min(...following.map(item=>item.start));
+  const nearest=[
+    ...preceding.filter(item=>item.end===nearestPrecedingEnd),
+    ...following.filter(item=>item.start===nearestFollowingStart)
+  ];
+  nearest.sort((left,right)=>left.start-right.start || left.sourceIndex-right.sourceIndex);
+  return {
+    status:"between-clauses",
+    clauseIndexes:Object.freeze([...new Set(nearest.map(item=>item.sourceIndex))])
+  };
+}
+
 /**
  * Map exactly two reviewed clause spans to exactly one event candidate apiece.
  * Temporal links stay direction-neutral. Causal links become directed only
@@ -420,6 +473,33 @@ function reviewedClauseRelationsFromEvidence(
         continue;
       }
       connectorSpan={start,end,quote};
+    }
+    if (connectorSpan) {
+      const computedAlignment=alignNarrativeConnectorToClauses(connectorSpan,preparedClauses);
+      if (computedAlignment.status!==clauseEvidence.connectorAlignmentStatus) {
+        abstentions.push("temporal-clause-connector-alignment-mismatch:"+evidence.evidenceId+":"+candidateIndex);
+        continue;
+      }
+      if (clauseEvidence.connectorClauseIndexes!==undefined) {
+        const declared=clauseEvidence.connectorClauseIndexes;
+        if (!Array.isArray(declared) ||
+            declared.length!==computedAlignment.clauseIndexes.length ||
+            declared.some((value,index)=>value!==computedAlignment.clauseIndexes[index])) {
+          abstentions.push("temporal-clause-connector-index-mismatch:"+evidence.evidenceId+":"+candidateIndex);
+          continue;
+        }
+      }
+      if (hasCausalDirection && (
+        computedAlignment.status!=="between-clauses" ||
+        !computedAlignment.clauseIndexes.includes(causalDirectionCauseIndex!) ||
+        !computedAlignment.clauseIndexes.includes(causalDirectionEffectIndex!)
+      )) {
+        abstentions.push("causal-clause-connector-not-between-cause-and-effect:"+evidence.evidenceId+":"+candidateIndex);
+        continue;
+      }
+    } else if (hasCausalDirection && clauseEvidence.connectorAlignmentStatus!=="not-present") {
+      abstentions.push("causal-clause-connector-missing-or-inconsistent:"+evidence.evidenceId+":"+candidateIndex);
+      continue;
     }
     const orderedClauses=preparedClauses.sort((left,right)=>left.start-right.start || left.end-right.end);
     const mapped=orderedClauses.map(clause=>({

@@ -243,6 +243,7 @@ test("uses reviewed cause/effect direction to connect candidate events and keeps
   causalEvidence.payload.candidates[0].clauseEvidence.causalDirection={
     causeClauseIndex:0,effectClauseIndex:1
   };
+  causalEvidence.payload.candidates[0].clauseEvidence.connectorClauseIndexes=[1,0];
   const extracted=extractRuntime30NarrativeCandidates(text,"en",[
     temporalEventEvidence(text,"stopped","match","event:match-stopped"),
     temporalEventEvidence(text,"fell","rain","event:rain-fell"),
@@ -282,6 +283,39 @@ test("uses reviewed cause/effect direction to connect candidate events and keeps
   assert.equal(answer.answer,null);
   assert.ok(answer.evidence.some(item=>item.evidenceId.includes("causal-clause:0:clause:0")));
   assert.match(answer.explanation,/Candidate or disputed causal evidence/);
+});
+
+test("abstains when an explicitly directed causal connector is geometrically inside one clause",()=>{
+  const text="The match stopped because rain fell";
+  const causalEvidence={
+    ...temporalClauseEvidence("causal",text),
+    evidenceId:"misaligned-causal-connector-en"
+  };
+  const causeClause="rain fell";
+  const effectClause="The match stopped because";
+  causalEvidence.payload.candidates[0].clauseEvidence.clauses=[
+    {text:causeClause,role:"cause",startUtf16:text.indexOf(causeClause),endUtf16:text.indexOf(causeClause)+causeClause.length},
+    {text:effectClause,role:"effect",startUtf16:text.indexOf(effectClause),endUtf16:text.indexOf(effectClause)+effectClause.length}
+  ];
+  causalEvidence.payload.candidates[0].clauseEvidence.connector={
+    text:"because",role:"subordinating-conjunction",
+    startUtf16:text.indexOf("because"),endUtf16:text.indexOf("because")+"because".length
+  };
+  causalEvidence.payload.candidates[0].clauseEvidence.connectorAlignmentStatus="within-clause";
+  causalEvidence.payload.candidates[0].clauseEvidence.connectorClauseIndexes=[1];
+  causalEvidence.payload.candidates[0].clauseEvidence.causalDirection={
+    causeClauseIndex:0,effectClauseIndex:1
+  };
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"stopped","match","event:match-stopped-misaligned"),
+    temporalEventEvidence(text,"fell","rain","event:rain-fell-misaligned"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[causalEvidence]}
+  ]);
+  assert.equal(extracted.relations?.length,0);
+  assert.ok(extracted.abstentions.some(item=>
+    item.startsWith("causal-clause-connector-not-between-cause-and-effect:")
+  ));
 });
 
 test("abstains when reviewed causal direction metadata is malformed",()=>{
