@@ -423,7 +423,7 @@ export function selectRuntime30StatisticalBootstrapProfileUsingCrossWorkHoldout(
     minimumSingleFamilyAuthors,
     minimumSingleFamilyTrainingSources,
   });
-  const selectionScope = "bootstrap-leave-one-source-work-out-training-only";
+  const selectionScope = "bootstrap-language-mean-leave-one-source-work-out-training-only";
   const insufficient = (reason) => Object.freeze({
     accepted: false,
     reason,
