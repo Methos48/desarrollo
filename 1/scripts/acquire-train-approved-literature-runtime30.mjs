@@ -1319,25 +1319,41 @@ export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=60000
 }
 
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
- safeUrl(url);
  const externalSignal=deps.signal;
  const urduTransport = RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS.get(label);
  const urduFallbackEligible = Boolean(urduTransport && url===urduTransport.canonicalSourceUrl &&
   deps.runtime30UrduTransportFallbackFor!==label);
- const scopedSafeUrl = value => {
+ // Internet Archive is not a global source host. Permit only the exact
+ // item/file download URL during this source's internally initiated fallback.
+ const isPinnedUrduArchiveDownload=value=>{
+  if(deps.runtime30UrduTransportFallbackFor!==label ||
+     !urduTransport?.archiveIdentifier || !urduTransport?.archiveFilename ||
+     typeof urduTransport.fallbackUrl!=="string") return false;
+  let parsed,expected;
+  try{parsed=new URL(value);expected=new URL(urduTransport.fallbackUrl);}catch{return false;}
+  return expected.protocol==="https:" && expected.hostname==="archive.org" &&
+   expected.pathname==="/download/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename &&
+   expected.search==="" && expected.hash==="" &&
+   parsed.href===expected.href && parsed.protocol==="https:" &&
+   parsed.hostname==="archive.org" && !parsed.username && !parsed.password &&
+   parsed.port==="" && parsed.search==="" && parsed.hash==="";
+ };
+ if(!isPinnedUrduArchiveDownload(url))safeUrl(url);
+ const scopedSafeUrl=value=>{
+  if(isPinnedUrduArchiveDownload(value))return;
   try{safeUrl(value);return;}
   catch(error){
-   // Internet Archive redirects a single pinned item to an ia*.us.archive.org
-   // storage host. Permit only the exact file path for this source ID and only
-   // during its explicit fallback request; never broaden the global host list.
+   // Internet Archive redirects the pinned item to an ia*.us.archive.org
+   // storage host. Permit only its exact /<bucket>/items/<id>/<file> path.
    if(deps.runtime30UrduTransportFallbackFor===label &&
       urduTransport?.archiveIdentifier && urduTransport?.archiveFilename){
     let parsed;
     try{parsed=new URL(value);}catch{throw error;}
-    const expectedPathSegment="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
-    if(parsed.protocol==="https:" && /^ia\d+\.us\.archive\.org$/u.test(parsed.hostname) &&
+    const expectedPath="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
+    if(parsed.protocol==="https:" && /^ia\\d+\\.us\\.archive\\.org$/u.test(parsed.hostname) &&
        !parsed.username && !parsed.password && parsed.port==="" &&
-       parsed.pathname.endsWith(expectedPathSegment) && parsed.search==="" && parsed.hash==="") return;
+       new RegExp("^/\\d+"+expectedPath.replace(/[.*+?^${}()|[\\]\\\\]/gu,"\\\\$&")+"$","u").test(parsed.pathname) &&
+       parsed.search==="" && parsed.hash==="")return;
    }
    throw error;
   }
