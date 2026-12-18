@@ -103,23 +103,47 @@ function featureReadings(argument: NarrativeEventArgument): readonly Readonly<Re
 /**
  * First/second-person pronouns are deictic: a nearby name is not their
  * antecedent unless the graph explicitly marks that mention as speaker or
- * addressee. Person is ignored for agreement with the named referent itself;
- * number/gender/animacy remain useful when both readings provide them.
+ * addressee. Ambiguous readings are inspected only to preserve possible
+ * deictic constraints; they never eliminate candidates as confirmed evidence.
+ * Plural deictic references remain ambiguous because this graph has no group
+ * identity node: a speaker/addressee mention may be only one group member.
  */
-function confirmedDeicticPerson(argument: NarrativeEventArgument): "1" | "2" | undefined {
-  if (argument.upos !== "PRON" || argument.morphologyStatus !== "confirmed") return undefined;
-  const readings = featureReadings(argument);
-  if (readings.length === 0) return undefined;
-  const values = readings.map(reading => reading.Person);
-  if (values.some(person => !person || person.length !== 1)) return undefined;
-  const distinct = new Set(values.flat());
-  if (distinct.size !== 1) return undefined;
-  const person = [...distinct][0];
-  return person === "1" || person === "2" ? person : undefined;
+interface Runtime30DeicticResolution {
+  readonly possiblePersons: readonly string[];
+  readonly allowedRoles?: ReadonlySet<"speaker" | "addressee">;
+  readonly plural: boolean;
+  readonly uncertain: boolean;
 }
 
-function deicticAntecedentRole(person: "1" | "2" | undefined): string | undefined {
-  return person === "1" ? "speaker" : person === "2" ? "addressee" : undefined;
+function resolveDeicticPerson(argument: NarrativeEventArgument): Runtime30DeicticResolution | undefined {
+  if (argument.upos !== "PRON") return undefined;
+  const readings = (argument.morphologyAnalyses ?? []).map(item => item.features);
+  if (readings.length === 0) return undefined;
+  const possiblePersons = [...new Set(readings.flatMap(reading =>
+    Array.isArray(reading.Person) ? reading.Person : []
+  ))].sort();
+  const deicticPersons = possiblePersons.filter(person => person === "1" || person === "2");
+  if (deicticPersons.length === 0) return undefined;
+  const missingPersonReading = readings.some(reading =>
+    !Array.isArray(reading.Person) || reading.Person.length === 0
+  );
+  const includesNonDeicticPerson = possiblePersons.some(person => person !== "1" && person !== "2");
+  const allowedRoles = !missingPersonReading && !includesNonDeicticPerson
+    ? new Set<"speaker" | "addressee">(deicticPersons.map(person =>
+        person === "1" ? "speaker" : "addressee"
+      ))
+    : undefined;
+  const plural = readings.some(reading =>
+    Array.isArray(reading.Number) && reading.Number.includes("Plur")
+  );
+  return Object.freeze({
+    possiblePersons: Object.freeze(possiblePersons),
+    ...(allowedRoles ? {allowedRoles} : {}),
+    plural,
+    uncertain: argument.morphologyStatus !== "confirmed" ||
+      missingPersonReading || includesNonDeicticPerson ||
+      deicticPersons.length > 1 || plural
+  });
 }
 
 function compatibleReadings(
@@ -251,11 +275,12 @@ function resolveOne(
         normalizedProperName(target.mention.text, languageTag)
     ))
   );
-  const deicticPerson = kind === "pronoun" ? confirmedDeicticPerson(target.argument) : undefined;
-  const requiredDeicticRole = deicticAntecedentRole(deicticPerson);
+  const deictic = kind === "pronoun" ? resolveDeicticPerson(target.argument) : undefined;
   const eligibleAntecedent = (item: MentionWithArgument) =>
     ANTECEDENT_UPOS.has(item.mention.upos) &&
-    (requiredDeicticRole === undefined || item.mention.role === requiredDeicticRole);
+    (deictic?.allowedRoles === undefined || deictic.allowedRoles.has(
+      item.mention.role as "speaker" | "addressee"
+    ));
   const eligiblePrior = prior.filter(eligibleAntecedent);
   const later = kind === "pronoun" ? mentions.filter(item =>
     eligibleAntecedent(item) &&
@@ -265,7 +290,7 @@ function resolveOne(
     let uncertainMorphology = false;
     const items = pool.flatMap(item => {
       const match = compatibleReadings(target.argument, item.argument, {
-        ignorePerson: requiredDeicticRole !== undefined
+        ignorePerson: deictic?.allowedRoles !== undefined
       });
       if (!match.compatible) return [];
       if (morphologyIsUncertain(item.argument)) uncertainMorphology = true;
@@ -294,7 +319,8 @@ function resolveOne(
     if (selected.items.length > 0) direction = "cataphoric";
   }
   const antecedents = selected.items;
-  const uncertainMorphology = morphologyIsUncertain(target.argument) || selected.uncertainMorphology;
+  const uncertainMorphology = morphologyIsUncertain(target.argument) ||
+    selected.uncertainMorphology || deictic?.uncertain === true;
   const ambiguousCharacterIdentity = antecedents.some(item =>
     item.characterIdentityStatus === "ambiguous"
   );
@@ -342,10 +368,18 @@ function resolveOne(
       : "One source-grounded prior/following participant mention remains possible, but morphology supplies no discriminating agreement; this remains a candidate.";
   } else if (status === "ambiguous") {
     explanation = "Multiple source-grounded participant mentions are morphologically compatible; no antecedent is selected.";
-  } else if (kind === "pronoun" && deicticPerson === "1") {
-    explanation = "A confirmed first-person pronoun requires an explicit source-grounded speaker mention; proximity to another participant is insufficient.";
-  } else if (kind === "pronoun" && deicticPerson === "2") {
-    explanation = "A confirmed second-person pronoun requires an explicit source-grounded addressee mention; proximity to another participant is insufficient.";
+  } else if (deictic?.plural) {
+    explanation = "A plural first/second-person pronoun can denote a group. A source-grounded speaker/addressee is only a possible group member; group identity is not represented, so the reference remains ambiguous.";
+  } else if (deictic?.possiblePersons.includes("1") && deictic.possiblePersons.includes("2")) {
+    explanation = "The morphology allows both first- and second-person readings. Only explicit speaker/addressee mentions are retained, and the reference remains ambiguous.";
+  } else if (deictic?.possiblePersons.includes("1") && deictic.uncertain) {
+    explanation = "Morphology includes a possible first-person reading; without one uniquely confirmed reading, the reference remains ambiguous and cannot be attached to an arbitrary nearby participant.";
+  } else if (deictic?.possiblePersons.includes("2") && deictic.uncertain) {
+    explanation = "Morphology includes a possible second-person reading; without one uniquely confirmed reading, the reference remains ambiguous and cannot be attached to an arbitrary nearby participant.";
+  } else if (deictic?.possiblePersons.includes("1")) {
+    explanation = "A first-person pronoun requires an explicit source-grounded speaker mention; proximity to another participant is insufficient.";
+  } else if (deictic?.possiblePersons.includes("2")) {
+    explanation = "A second-person pronoun requires an explicit source-grounded addressee mention; proximity to another participant is insufficient.";
   } else {
     explanation = "No source-grounded nominal participant mention is morphologically compatible or available in this story graph.";
   }

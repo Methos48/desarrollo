@@ -63,15 +63,17 @@ function analyze(text, events, characters = []) {
 }
 
 
-function personArgument(text, quote, id, role, person) {
+function personArgument(text, quote, id, role, person, number = "Sing") {
+  const persons = Array.isArray(person) ? person : [person];
+  const numbers = Array.isArray(number) ? number : [number];
   return {
     ...argument(text, quote, id, role, "PRON", undefined),
     morphologyStatus: "confirmed",
     morphologyAnalyses: [{
       lemma: quote.toLowerCase(),
       upos: "PRON",
-      featureBundle: "Person=" + person + "|Number=Sing",
-      features: { Person: [person], Number: ["Sing"] },
+      featureBundle: "Person=" + persons.join(",") + "|Number=" + numbers.join(","),
+      features: { Person: persons, Number: numbers },
     }],
   };
 }
@@ -140,6 +142,76 @@ test("second-person pronouns do not attach to arbitrary prior participants witho
   assert.equal(candidate.status, "unresolved");
   assert.equal(candidate.antecedents.length, 0);
   assert.match(candidate.explanation, /explicit source-grounded addressee/i);
+});
+
+
+test("plural first-person references keep the speaker as a possible group member, not the entire referent", () => {
+  const text = "Mara spoke. We left.";
+  const state = analyze(text, [
+    event(text, "mara-speak", "spoke", [
+      argument(text, "Mara", "plural-first-speaker", "speaker", "PROPN", "Fem"),
+    ]),
+    event(text, "we-leave", "left", [
+      personArgument(text, "We", "plural-first-we", "agent", "1", "Plur"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
+  assert.match(candidate.explanation, /group identity is not represented/i);
+});
+
+test("plural second-person references keep the addressee as a possible group member, not the entire referent", () => {
+  const text = "Mara listened. You left.";
+  const state = analyze(text, [
+    event(text, "mara-listen", "listened", [
+      argument(text, "Mara", "plural-second-addressee", "addressee", "PROPN", "Fem"),
+    ]),
+    event(text, "you-leave", "left", [
+      personArgument(text, "You", "plural-second-you", "agent", "2", "Plur"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara"]);
+  assert.match(candidate.explanation, /group identity is not represented/i);
+});
+
+test("mixed first/second-person readings retain only explicit speaker and addressee candidates", () => {
+  const text = "Mara spoke. Tom listened. We answered.";
+  const state = analyze(text, [
+    event(text, "mara-speak", "spoke", [
+      argument(text, "Mara", "mixed-person-speaker", "speaker", "PROPN", "Fem"),
+    ]),
+    event(text, "tom-listen", "listened", [
+      argument(text, "Tom", "mixed-person-addressee", "addressee", "PROPN", "Masc"),
+    ]),
+    event(text, "we-answer", "answered", [
+      personArgument(text, "We", "mixed-person-we", "agent", ["1", "2"], "Sing"),
+    ]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "ambiguous");
+  assert.deepEqual(candidate.antecedents.map(item => item.mention.text), ["Mara", "Tom"]);
+  assert.match(candidate.explanation, /both first- and second-person readings/i);
+});
+
+test("possible deictic readings do not fall back to arbitrary agents when morphology is ambiguous", () => {
+  const text = "Mara entered. I left.";
+  const possibleFirstPerson = {
+    ...personArgument(text, "I", "possible-first-person", "agent", "1", "Sing"),
+    morphologyStatus: "ambiguous",
+  };
+  const state = analyze(text, [
+    event(text, "mara-enter", "entered", [
+      argument(text, "Mara", "unmarked-agent", "agent", "PROPN", "Fem"),
+    ]),
+    event(text, "i-leave", "left", [possibleFirstPerson]),
+  ]);
+  const candidate = resolveRuntime30NarrativeReferences(state).candidates[0];
+  assert.equal(candidate.status, "unresolved");
+  assert.equal(candidate.antecedents.length, 0);
+  assert.match(candidate.explanation, /possible first-person reading/i);
 });
 
 test("preserves morphology and resolves a uniquely compatible pronoun to a provisional antecedent candidate", () => {
