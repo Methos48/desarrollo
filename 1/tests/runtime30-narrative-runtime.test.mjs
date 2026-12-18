@@ -217,6 +217,40 @@ test("discourse cue candidates preserve Spanish causal direction and Chinese tem
   assert.deepEqual([regionalRelations[0].from, regionalRelations[0].to], ["left-zh-hans", "arrived-zh-hans"]);
   assert.equal(regionalRelations[0].kind, "before");
 
+  const arabic = "غادر سامر بعد ذلك وصل يونس";
+  const arabicRelations = inferRuntime30NarrativeDiscourseCueRelations(arabic, "ar", [
+    makeEvent("left-ar", "غادر", arabic),
+    makeEvent("right-ar", "وصل", arabic),
+  ]);
+  assert.equal(arabicRelations.length, 1);
+  assert.deepEqual([arabicRelations[0].from, arabicRelations[0].to], ["left-ar", "right-ar"]);
+  assert.equal(arabicRelations[0].kind, "before");
+
+  const urdu = "وہ کھانے کے بعد سویا";
+  const urduRelations = inferRuntime30NarrativeDiscourseCueRelations(urdu, "ur", [
+    makeEvent("ate-ur", "کھانے", urdu),
+    makeEvent("slept-ur", "سویا", urdu),
+  ]);
+  assert.equal(urduRelations.length, 1);
+  assert.deepEqual([urduRelations[0].from, urduRelations[0].to], ["ate-ur", "slept-ur"]);
+  assert.equal(urduRelations[0].kind, "before");
+
+  const koreanAfter = "미라가 떠난 후에 토마스가 도착했다";
+  const koreanAfterRelations = inferRuntime30NarrativeDiscourseCueRelations(koreanAfter, "ko", [
+    makeEvent("left-after", "떠난", koreanAfter),
+    makeEvent("arrived-after", "도착했다", koreanAfter),
+  ]);
+  assert.equal(koreanAfterRelations.length, 1);
+  assert.deepEqual([koreanAfterRelations[0].from, koreanAfterRelations[0].to], ["left-after", "arrived-after"]);
+  assert.equal(koreanAfterRelations[0].kind, "before");
+
+  const separateSentences = "Mara opened the gate. Because Tomas knocked.";
+  const separateSentenceRelations = inferRuntime30NarrativeDiscourseCueRelations(separateSentences, "en", [
+    makeEvent("opened-prior", "opened", separateSentences),
+    makeEvent("knocked-next", "knocked", separateSentences),
+  ]);
+  assert.equal(separateSentenceRelations.length, 0);
+
   const japanese = "彼が去った後で彼女が来た";
   const japaneseRelations = inferRuntime30NarrativeDiscourseCueRelations(japanese, "ja", [
     makeEvent("left-ja", "去った", japanese),

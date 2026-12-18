@@ -23,12 +23,12 @@ const RAW_CUES: Readonly<Record<string, readonly CueSpec[]>> = Object.freeze({
   ja:[["なぜなら","causes","right-to-left"],["そのため","causes","left-to-right"],["だから","causes","left-to-right"],["前に","before","right-to-left"],["後で","before","left-to-right"],["その後","before","left-to-right"]],
   pt:[["porque","causes","right-to-left"],["portanto","causes","left-to-right"],["por isso","causes","left-to-right"],["antes de","before","left-to-right"],["depois de","before","right-to-left"],["então","before","left-to-right"]],
   it:[["perché","causes","right-to-left"],["quindi","causes","left-to-right"],["perciò","causes","left-to-right"],["prima di","before","left-to-right"],["dopo","before","right-to-left"],["poi","before","left-to-right"]],
-  ar:[["لأن","causes","right-to-left"],["لذلك","causes","left-to-right"],["قبل","before","left-to-right"],["کے بعد","before","left-to-right"],["ثم","before","left-to-right"]],
-  ko:[["왜냐하면","causes","right-to-left"],["따라서","causes","left-to-right"],["그래서","causes","left-to-right"],["전에","before","right-to-left"],["후에","before","right-to-left"],["그 후","before","left-to-right"]],
+  ar:[["لأن","causes","right-to-left"],["لذلك","causes","left-to-right"],["قبل","before","left-to-right"],["بعد ذلك","before","left-to-right"],["ثم","before","left-to-right"]],
+  ko:[["왜냐하면","causes","right-to-left"],["따라서","causes","left-to-right"],["그래서","causes","left-to-right"],["전에","before","right-to-left"],["후에","before","left-to-right"],["그 후","before","left-to-right"]],
   nl:[["omdat","causes","right-to-left"],["daarom","causes","left-to-right"],["dus","causes","left-to-right"],["voordat","before","left-to-right"],["nadat","before","right-to-left"],["daarna","before","left-to-right"]],
   hi:[["क्योंकि","causes","right-to-left"],["इसलिए","causes","left-to-right"],["से पहले","before","right-to-left"],["के बाद","before","left-to-right"],["फिर","before","left-to-right"]],
   bn:[["কারণ","causes","right-to-left"],["তাই","causes","left-to-right"],["আগে","before","left-to-right"],["পরে","before","right-to-left"],["তারপর","before","left-to-right"]],
-  ur:[["کیونکہ","causes","right-to-left"],["اس لیے","causes","left-to-right"],["پہلے","before","left-to-right"],["بعد","before","right-to-left"],["پھر","before","left-to-right"]],
+  ur:[["کیونکہ","causes","right-to-left"],["اس لیے","causes","left-to-right"],["پہلے","before","left-to-right"],["کے بعد","before","left-to-right"],["پھر","before","left-to-right"]],
   tr:[["çünkü","causes","right-to-left"],["bu nedenle","causes","left-to-right"],["dolayısıyla","causes","left-to-right"],["önce","before","right-to-left"],["sonra","before","left-to-right"],["ardından","before","left-to-right"]],
   pl:[["ponieważ","causes","right-to-left"],["dlatego","causes","left-to-right"],["zanim","before","left-to-right"],["po","before","right-to-left"],["potem","before","left-to-right"]],
   sv:[["eftersom","causes","right-to-left"],["därför","causes","left-to-right"],["innan","before","left-to-right"],["efter","before","right-to-left"],["därefter","before","left-to-right"]],
@@ -94,6 +94,11 @@ function predicatePositions(text: string, events: readonly NarrativeEvent[]): Pr
   return result;
 }
 
+function crossesSentenceBoundary(text: string, start: number, end: number): boolean {
+  if (end <= start) return false;
+  return /[.!?。！？\\n\\r]/u.test(text.slice(start, end));
+}
+
 function nearestLeft(items: readonly PredicatePosition[], cueStart: number): readonly PredicatePosition[] {
   let low=0,high=items.length;
   while(low<high){
@@ -154,7 +159,12 @@ export function inferRuntime30NarrativeDiscourseCueRelations(
       const left=nearestLeft(byEnd,cueStart),right=nearestRight(byStart,cueEnd);
       // Tied nearest events indicate an ambiguous attachment; abstain.
       if(left.length!==1||right.length!==1)continue;
-      const leftEvent=left[0]!.event,rightEvent=right[0]!.event;
+      const leftPosition=left[0]!,rightPosition=right[0]!;
+      // Never connect predicates across a sentence boundary. A connective at
+      // the start of a new sentence cannot attach to an event from the prior one.
+      if(crossesSentenceBoundary(text,leftPosition.end,cueStart)||
+         crossesSentenceBoundary(text,cueEnd,rightPosition.start))continue;
+      const leftEvent=leftPosition.event,rightEvent=rightPosition.event;
       if(leftEvent.id===rightEvent.id)continue;
       const from=direction==="left-to-right"?leftEvent.id:rightEvent.id;
       const to=direction==="left-to-right"?rightEvent.id:leftEvent.id;
