@@ -301,6 +301,22 @@ test("resolves a semantic event argument to a character only with a unique sourc
     "the exact event-local character mention must be included in the participant evidence");
 });
 
+for (const role of ["co-agent","co-patient"]) {
+  test(`includes ${role} arguments in the final who-participated answer`,()=>{
+    const input=story();
+    input.events[2]={
+      ...input.events[2],participants:[],
+      arguments:[{role,text:"He",evidence:[ev("He",`${role}-he`)]}]
+    };
+    const state=buildRuntime30NarrativeState(input);
+    const answer=answerRuntime30NarrativeQuestion(state,{kind:"who-participated",eventId:"open"});
+    assert.equal(answer.status,"answered");
+    assert.equal(answer.answer,"tomas");
+    assert.ok(answer.evidence.some(item=>item.evidenceId===`${role}-he`));
+    assert.ok(answer.evidence.some(item=>item.evidenceId==="he-mention"));
+  });
+}
+
 test("does not accept a declared participant without an event-local source-grounded mention",()=>{
   const input=story();
   input.events[2]={
