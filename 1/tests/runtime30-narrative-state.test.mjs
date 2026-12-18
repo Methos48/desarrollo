@@ -258,7 +258,7 @@ test("traces a multi-step supported causal chain and cites every event and edge"
   const state=buildRuntime30NarrativeState(input);
   const answer=answerRuntime30NarrativeQuestion(state,{kind:"why",eventId:"escape"});
   assert.equal(answer.status,"answered");
-  assert.equal(answer.answer,"hid the key → found the key —causes→ opened the gate → escaped");
+  assert.equal(answer.answer,"hid the key —causes→ found the key —causes→ opened the gate —causes→ escaped");
   assert.deepEqual(new Set(answer.evidence.map(item=>item.evidenceId)).size,7);
 });
 
