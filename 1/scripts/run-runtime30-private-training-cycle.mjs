@@ -718,7 +718,7 @@ export async function runRuntime30PrivateTrainingCycle(args = [], env = process.
       trainingEnv.RUNTIME30_REQUIRE_NEW_LEARNING === "1";
     assertRuntime30NewLearningApplied(training, requireNewLearning);
     // RUNTIME30-FULL-RETRAIN recovery cycle: the workflow commit marker invalidates all three engine checkpoints.
-    const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1";
+    const forceFullRetrainRequested = trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "true" || trainingEnv.RUNTIME30_FORCE_FULL_RETRAIN === "1" || training?.automaticFullRetrainTriggered === true;
     if (forceFullRetrainRequested) {
       dependencies.onProgress?.(Object.freeze({
         event: "full-retrain-provenance-gate",

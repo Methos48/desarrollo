@@ -15,6 +15,61 @@ import { resolveRuntime30StatisticalSourceDiversityPolicy, selectRuntime30Statis
 const hash=value=>createHash("sha256").update(value).digest("hex");
 const registry=JSON.parse(await readFile(new URL("../data/external-corpus/authorized-literature-sources-v1.json",import.meta.url),"utf8"));
 import {createRuntime30TrainingSourceVersionId,migrateRuntime30PrivateCheckpointBundleSourceVersionIds,buildRuntime30EngineSourcePartition} from "../scripts/train-approved-literature-runtime30.mjs";
+import {auditRuntime30IncrementalSourceDiversity} from "../scripts/train-approved-literature-runtime30.mjs";
+
+test("one new work in an affected language escalates incremental mode to full retraining",()=>{
+ const sources=[
+  {sourceId:"new-arabic-work",languageBase:"ar",sourceType:"cc0-repository-file",sourceRepo:"owner/arabic",author:"Arabic Author"},
+  {sourceId:"new-urdu-work",languageBase:"ur",sourceType:"commons-urdu-public-domain-scan",author:"Urdu Author"}
+ ];
+ const allowedSources=new Map(sources.map(source=>[source.sourceId,source]));
+ const version=id=>id+"@"+hash("source-version:"+id);
+ const result=auditRuntime30IncrementalSourceDiversity({
+  documents:[
+   {languageTag:"ar",sourceId:version("new-arabic-work"),text:"private training bytes"},
+   {languageTag:"ur",sourceId:version("new-urdu-work"),text:"private training bytes"},
+   {languageTag:"en",sourceId:version("old-english-work"),text:"already trained"}
+  ],
+  baselineSourceVersions:new Set([version("old-english-work")]),
+  allowedSources
+ });
+ assert.equal(result.requiresFullRetrain,true);
+ assert.deepEqual(result.affectedLanguageTags,["ar","ur"]);
+ assert.deepEqual(result.perLanguage.map(row=>row.newSourceCount),[1,1]);
+ assert.ok(result.perLanguage.every(row=>row.reason==="insufficient-new-works-for-neural-leave-one-work-out"));
+ assert.equal(JSON.stringify(result).includes("private training bytes"),false);
+});
+
+test("three new source families allow independent incremental leave-one-work-out selection",()=>{
+ const sources=[
+  {sourceId:"en-mcm",languageBase:"en",sourceType:"cc0-repository-file",sourceRepo:"owner/classics",author:"Author M",workLicense:"Public domain in the United States",rightsProofUrl:"https://example.org/rights/mcm"},
+  {sourceId:"en-gutenberg",languageBase:"en",sourceType:"project-gutenberg",author:"Author G",workLicense:"Public domain in the United States",rightsProofUrl:"https://example.org/rights/gutenberg"},
+  {sourceId:"en-commons",languageBase:"en",sourceType:"commons-public-domain-scan",author:"Author C",workLicense:"Public domain in India",rightsProofUrl:"https://example.org/rights/commons"}
+ ];
+ const allowedSources=new Map(sources.map(source=>[source.sourceId,source]));
+ const version=id=>id+"@"+hash("source-version:"+id);
+ const result=auditRuntime30IncrementalSourceDiversity({
+  documents:sources.map(source=>({languageTag:"en",sourceId:version(source.sourceId),text:"private training bytes"})),
+  baselineSourceVersions:new Set(),
+  allowedSources
+ });
+ assert.equal(result.requiresFullRetrain,false);
+ assert.deepEqual(result.affectedLanguageTags,[]);
+ assert.equal(result.perLanguage[0].newSourceCount,3);
+ assert.equal(result.perLanguage[0].neuralCrossWorkReady,true);
+ assert.equal(result.perLanguage[0].statisticalSourceDiversityAccepted,true);
+});
+
+test("already-trained source versions do not trigger a pointless full rebuild",()=>{
+ const version="existing-work@"+hash("existing-version");
+ const result=auditRuntime30IncrementalSourceDiversity({
+  documents:[{languageTag:"en",sourceId:version,text:"private training bytes"}],
+  baselineSourceVersions:new Set([version]),
+  allowedSources:new Map()
+ });
+ assert.equal(result.requiresFullRetrain,false);
+ assert.deepEqual(result.perLanguage,[]);
+});
 
 test("statistical bootstrap selection aggregates leave-one-work-out metrics per language",()=>{
  const sourceIds=["work-a","work-b","work-c"];

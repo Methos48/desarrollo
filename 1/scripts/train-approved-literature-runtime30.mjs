@@ -391,6 +391,83 @@ export function resolveRuntime30TrainingSourceFamilyKey(source){
  if(source.sourceType==="cc0-thai-oldbooks-work")return "pythainlp-thai-oldbooks-vajirayana";
  return source.sourceType+":"+String(source.sourceRepo??"unknown");
 }
+
+export const RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS=3;
+/**
+ * Preflight newly added works before incremental model execution. Leave-one-work-
+ * out calibration needs at least two distinct training works after each held-out
+ * work is removed. Statistical updates must also satisfy their independent
+ * source-family / author-diversity policy. A failure escalates to a complete
+ * authorized three-engine rebuild; it never relaxes either acceptance gate.
+ */
+export function auditRuntime30IncrementalSourceDiversity({
+ documents,
+ baselineSourceVersions,
+ allowedSources
+}={}){
+ const invalid=message=>fail(message,"RUNTIME30_INCREMENTAL_SOURCE_DIVERSITY_INVALID");
+ if(!Array.isArray(documents)||!(baselineSourceVersions instanceof Set)||
+    !(allowedSources instanceof Map)){
+  invalid("Incremental source diversity audit requires training documents, baseline source versions and the exact authorized source map.");
+ }
+ const byLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,new Map()]));
+ for(const document of documents){
+  if(!document||typeof document.languageTag!=="string"||
+     !byLanguage.has(document.languageTag)||
+     typeof document.sourceId!=="string"||document.sourceId.length===0){
+   invalid("Incremental source diversity input contains a missing language or source-version identity.");
+  }
+  if(baselineSourceVersions.has(document.sourceId))continue;
+  const separator=document.sourceId.indexOf("@");
+  if(separator<=0){
+   invalid("A new incremental training source must use an immutable source-version identity.");
+  }
+  const sourceId=document.sourceId.slice(0,separator);
+  const source=allowedSources.get(sourceId);
+  if(!source||source.sourceId!==sourceId||source.languageBase!==document.languageTag){
+   invalid("A new incremental source version does not resolve to its exact authorized work and language.");
+  }
+  byLanguage.get(document.languageTag).set(document.sourceId,source);
+ }
+ const perLanguage=[];
+ for(const languageTag of EXPECTED_LANGUAGES){
+  const sources=byLanguage.get(languageTag);
+  if(sources.size===0)continue;
+  const sourceIds=[...sources.keys()].sort();
+  const sourceMetadata=sourceIds.map(sourceVersionId=>sources.get(sourceVersionId));
+  const sourceFamilyKeys=sourceMetadata.map(resolveRuntime30TrainingSourceFamilyKey);
+  const diversityPolicy=resolveRuntime30StatisticalSourceDiversityPolicy({
+   sourceIds,sourceFamilyKeys,sourceMetadata,
+   minimumSourceFamilies:2,
+   minimumCrossFamilyTrainingSources:1,
+   minimumSingleFamilyWorks:5,
+   minimumSingleFamilyAuthors:5,
+   minimumSingleFamilyTrainingSources:4
+  });
+  const neuralCrossWorkReady=sourceIds.length>=RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS;
+  const accepted=neuralCrossWorkReady&&diversityPolicy.accepted;
+  perLanguage.push(Object.freeze({
+   languageTag,
+   newSourceCount:sourceIds.length,
+   sourceFamilyCount:diversityPolicy.sourceFamilyCount,
+   neuralCrossWorkReady,
+   statisticalSourceDiversityAccepted:diversityPolicy.accepted,
+   minimumNeuralSourceWorks:RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS,
+   minimumStatisticalTrainingSources:diversityPolicy.minimumTrainingSources,
+   accepted,
+   reason:accepted?null:
+    !neuralCrossWorkReady?"insufficient-new-works-for-neural-leave-one-work-out":
+    diversityPolicy.reason
+  }));
+ }
+ const affectedLanguageTags=perLanguage.filter(row=>!row.accepted).map(row=>row.languageTag);
+ return Object.freeze({
+  requiresFullRetrain:affectedLanguageTags.length>0,
+  affectedLanguageTags:Object.freeze(affectedLanguageTags),
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
+
 /**
  * Internal epoch comparison diagnostics. Per-language regressions do not stop
  * exploration of later epochs, but they disqualify that candidate from becoming
@@ -1909,13 +1986,33 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   trainingSourceCount:sourceRows.length-independentHoldoutSelection.sourceCount,
   selection:independentHoldoutSelection.perLanguage
  }));
- // Calibrate each incremental statistical-language update on withheld segments from
- // newly acquired works only. These segments are disjoint from the old checkpoint
- // provenance and candidate training text. Rejected source versions are removed
- // consistently from all engines and from the shared checkpoint source ledger.
+ if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
+ const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
+ const incrementalSourceDiversityPreflight=previousNeuralCheckpoint&&!explicitForceFullRetrain
+  ?auditRuntime30IncrementalSourceDiversity({
+    documents:neuralTrainingDocuments,
+    baselineSourceVersions:new Set(previousNeuralCheckpoint.sourceIds),
+    allowedSources
+   })
+  :Object.freeze({requiresFullRetrain:false,affectedLanguageTags:Object.freeze([]),perLanguage:Object.freeze([])});
+ const automaticFullRetrainTriggered=incrementalSourceDiversityPreflight.requiresFullRetrain;
+ const forceFullRetrainRequested=explicitForceFullRetrain||automaticFullRetrainTriggered;
+ if(automaticFullRetrainTriggered){
+  dependencies.onProgress?.(Object.freeze({
+   event:"incremental-source-diversity-promoted-to-full-retrain",
+   reason:"newly added works cannot satisfy both neural leave-one-work-out calibration and the statistical source-family floor; rebuild all engines from the complete authorized training partition",
+   affectedLanguageTags:incrementalSourceDiversityPreflight.affectedLanguageTags,
+   perLanguage:incrementalSourceDiversityPreflight.perLanguage,
+   independentWholeWorkHoldoutUsedForSelection:false,
+   previousCheckpointsPreservedForPrePostEvaluation:true
+  }));
+ }
+ // Calibrate incremental statistical-language updates only when newly added works
+ // satisfy the diversity preflight. Otherwise the full rebuild retains all current
+ // authorized training works and the original independent holdouts.
  const statisticallyRejectedSourceVersions=new Set();
  const statisticalUpdateSelection=[];
- if(previousStatisticalProfile&&!options.forceFullRetrain&&!resolveRuntime30ForceFullRetrain()){
+ if(previousStatisticalProfile&&!forceFullRetrainRequested){
   const baselineStatisticalSourceVersions=new Set(
    (previousStatisticalProfile.languages??[]).flatMap(language=>language.sources??[])
   );
@@ -2135,8 +2232,6 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   baselineCheckpointBundle=null;
   dependencies.onProgress?.(Object.freeze({event:"checkpoint-reset-source-set-changed",staleSourceVersions:staleCheckpointSources.length,reason:"a previously trained source was removed, changed, or had its license identity changed; stale weights and their pre/post baseline are both excluded"}));
  }
- if(options.forceFullRetrain!==undefined&&typeof options.forceFullRetrain!=="boolean")fail("forceFullRetrain must be a boolean.","INVALID_FORCE_FULL_RETRAIN");
- const explicitForceFullRetrain=options.forceFullRetrain===true||resolveRuntime30ForceFullRetrain();
  // Detect new code points only in the approved training partition. This avoids
  // using any holdout for model selection and upgrades a frozen checkpoint vocabulary
  // when new high-deficiency CJK source material actually contributes new characters.
@@ -2173,14 +2268,14 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const neuralSchemaRequiresFullRebuild=Boolean(
   previousNeuralCheckpoint&&previousNeuralCheckpoint.schema!==RUNTIME30_NEURAL_SCHEMA
  );
- const forceFullRetrain=explicitForceFullRetrain;
+ const forceFullRetrain=forceFullRetrainRequested;
  const forceNeuralRetrain=shouldForceRuntime30NeuralRetrain({
   forceFullRetrain,
   forceNeuralRetrain:options.forceNeuralRetrain===true||resolveRuntime30ForceNeuralRetrain(),
   neuralSchemaRequiresFullRebuild,
   automaticVocabularyExpansionRequired:automaticNeuralVocabularyExpansionDetected
  });
- if(neuralSchemaRequiresFullRebuild&&!explicitForceFullRetrain){
+ if(neuralSchemaRequiresFullRebuild&&!forceFullRetrain){
   dependencies.onProgress?.(Object.freeze({
    event:"neural-legacy-schema-forced-neural-rebuild",
    previousSchema:previousNeuralCheckpoint.schema,
@@ -4192,6 +4287,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingExecuted,
   allEngineCheckpointsReused:!trainingExecuted,
   engineTrainingExecuted,
+  automaticFullRetrainTriggered,
+  incrementalSourceDiversityPreflight,
   trainingKind:"statistical-profile-neural-next-codepoint-and-nine-layer-specialist-self-supervised-pretraining-with-hashed-subword-features",
    ownLexiconPackageCoverage,
    ownSemanticContextPackageCoverage,
@@ -4449,6 +4546,8 @@ for(const exactLocaleTag of variantSpecialistTrainingSummary.exactVariantTags){
   trainingExecuted:report.trainingExecuted,
   allEngineCheckpointsReused:report.allEngineCheckpointsReused,
   engineTrainingExecuted:report.engineTrainingExecuted,
+  automaticFullRetrainTriggered:report.automaticFullRetrainTriggered,
+  incrementalSourceDiversityPreflight:report.incrementalSourceDiversityPreflight,
   neuralSelectedLearningRate:report.neuralSelectedLearningRate,
   trainingKind:report.trainingKind,
    ownLexiconPackageCoverage:report.ownLexiconPackageCoverage,
