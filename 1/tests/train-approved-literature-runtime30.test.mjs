@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,shouldForceRuntime30NeuralRetrain,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,assertRuntime30IndependentHoldoutPolicy,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments,RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES} from "../scripts/train-approved-literature-runtime30.mjs";
+import {evaluateRuntime30StatisticalWithinWorkHoldout,trainApprovedLiteratureRuntime30,parseApprovedTrainingOptions,splitRuntime30TrainingHoldout,capRuntime30NeuralTrainingDocuments,resolveRuntime30NeuralEpochs,resolveRuntime30ForceNeuralRetrain,resolveRuntime30ForceFullRetrain,resolveRuntime30NeuralEmbeddingSize,RUNTIME30_NEURAL_DEFAULT_EMBEDDING_SIZE,RUNTIME30_NEURAL_MAX_VOCABULARY,RUNTIME30_VARIANT_NEURAL_EMBEDDING_SIZE,RUNTIME30_NEURAL_INITIAL_CODE_POINT_BUDGET,RUNTIME30_NEURAL_INITIAL_LEARNING_RATE,RUNTIME30_TURKISH_FILTERED_EMPTY_MACOCU_SOURCE_ID,RUNTIME30_NEURAL_ADAPTER_LEARNING_RATE_SCALE,shouldForceRuntime30NeuralRetrain,selectRuntime30StatisticalScoringAlphaUsingInternalHoldout,resolveRuntime30NeuralPrePostHoldoutBudget,selectRuntime30IndependentHoldoutSources,selectRuntime30NeuralCrossWorkDevelopmentSources,assertRuntime30IndependentHoldoutPolicy,isApprovedTransientSourceFailure,resolveRuntime30TrainingSourceFamilyKey,validateAcquisitionFailureReport,writePrivateFilesTransaction,forEachRuntime30UnicodeChunk,splitRuntime30TrainingHoldoutText,takeRuntime30UnicodePrefix,takeRuntime30UnicodePrefixByCodePoints,RUNTIME30_SPECIALIST_HOLDOUT_CODE_POINT_BUDGET,RUNTIME30_BOOTSTRAP_STATISTICAL_BASELINE_FRACTION,RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,compareRuntime30PerLanguageMetrics,compareRuntime30NeuralEpochQuality,shouldSelectRuntime30NeuralEpochCandidate,compareRuntime30NeuralLearningRateCandidate,RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER,RUNTIME30_NEURAL_FULL_REBUILD_LR_MIN_MEAN_NLL_IMPROVEMENT,inspectRuntime30NovelNeuralVocabulary,selectRuntime30UnseenNeuralTrainingDocuments,selectRuntime30AdapterCalibrationHoldoutDocuments,RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES} from "../scripts/train-approved-literature-runtime30.mjs";
 import {sampleTextEvenly,resolveRuntime30SourceVersion} from "../scripts/acquire-train-approved-literature-runtime30.mjs";
 import {createCharacterNgramAccumulator,addCharacterNgramRecord,finalizeCharacterNgramModel,scoreTextWithCharacterNgramProfiles} from "../scripts/train-character-ngram-profiles.mjs";
 import {segmentExtendedGraphemes} from "../dist/unicode-grapheme-segmentation.js";
@@ -354,6 +354,52 @@ test("selects one deterministic independent holdout work per base language and p
  assert.equal(missingTurkish?.auxiliaryDomainSourceCount,1);
  assert.equal(missingTurkish?.holdoutSourceId,null);
 });
+test("selects one deterministic source-disjoint whole-work neural development source per language",()=>{
+ const release=selectRuntime30IndependentHoldoutSources(registry.sources);
+ const releaseIds=new Set(release.sourceIds);
+ const development=selectRuntime30NeuralCrossWorkDevelopmentSources(registry.sources,releaseIds);
+ assert.equal(development.sourceCount,30);
+ assert.equal(development.languagesEvaluated,30);
+ assert.equal(development.completeLanguageCoverage,true);
+ assert.equal(development.releaseHoldoutOverlapCount,0);
+ assert.equal(new Set(development.sourceIds).size,30);
+ const wholeWorkTypes=new Set(RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.wholeWork);
+ for(const item of development.perLanguage){
+  assert.equal(wholeWorkTypes.has(item.developmentSourceType),true,item.languageBase);
+  assert.equal(releaseIds.has(item.developmentSourceId),false,item.languageBase);
+  assert.ok(item.remainingTrainingSourceCount>=2,item.languageBase);
+  const selected=registry.sources.find(source=>source.sourceId===item.developmentSourceId);
+  assert.ok(selected,item.languageBase+" development source exists");
+  assert.equal(resolveRuntime30TrainingSourceFamilyKey(selected),item.developmentSourceFamily);
+  const remaining=registry.sources.filter(source=>
+   source.languageBase===item.languageBase&&
+   source.sourceId!==item.developmentSourceId&&
+   !releaseIds.has(source.sourceId)
+  );
+  assert.ok(remaining.length>=2,item.languageBase+" retains at least two fold-training works");
+ }
+ const reversed=selectRuntime30NeuralCrossWorkDevelopmentSources(
+  [...registry.sources].reverse(),releaseIds
+ );
+ assert.deepEqual(reversed.sourceIds,development.sourceIds);
+});
+
+test("rejects a neural development split that leaves fewer than two training works",()=>{
+ const release=selectRuntime30IndependentHoldoutSources(registry.sources);
+ const releaseIds=new Set(release.sourceIds);
+ const korean=registry.sources.filter(source=>source.languageBase==="ko"&&!releaseIds.has(source.sourceId));
+ assert.ok(korean.length>=2);
+ const narrowed=registry.sources.filter(source=>
+  source.languageBase!=="ko"||
+  source.sourceId===release.perLanguage.find(item=>item.languageBase==="ko").holdoutSourceId||
+  source.sourceId===korean[0].sourceId
+ );
+ assert.throws(
+  ()=>selectRuntime30NeuralCrossWorkDevelopmentSources(narrowed,releaseIds),
+  {code:"NEURAL_CROSS_WORK_DEVELOPMENT_SOURCE_UNAVAILABLE"}
+ );
+});
+
 test("Godan becomes an independent whole-work Hindi holdout when prior Hindi sources were trained",()=>{
  const godanId="commons-hi-godan-1936";
  const previouslyTrainedHindi=new Set(registry.sources
@@ -1109,7 +1155,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.ok(["selected-for-independent-evaluation","rejected"].includes(learningRateTrial.status));
  const epochSelection=progress.find(event=>event.event==="neural-epoch-selection-completed");
  assert.ok(epochSelection,"full rebuild must evaluate and select among completed epochs");
- assert.equal(epochSelection.status,"selected-best-internal-holdout-epoch");
+ assert.equal(epochSelection.status,"selected-best-cross-work-development-epoch");
  assert.ok(epochSelection.epochsEvaluated>=1);
  assert.equal(learningRateTrial.baselineEpochs,epochSelection.selectedEpoch,
   "learning-rate baseline must report the selected default-rate epoch count");
@@ -1119,7 +1165,12 @@ test("multi-source allowlisted training aggregates works across 30 languages and
   "learning-rate comparisons must not confound rate with extra training epochs");
  const trainingCompletionForEpochSelection=progress.find(event=>event.event==="neural-training-completed");
  assert.equal(epochSelection.selectedEpoch,trainingCompletionForEpochSelection?.epochs);
- assert.equal(epochSelection.validationHoldoutScope,"same-source-internal");
+ assert.equal(epochSelection.validationHoldoutScope,"source-disjoint-whole-work-development");
+ assert.equal(epochSelection.validationHoldoutSourceOverlapExpected,false);
+ assert.equal(epochSelection.developmentSourceCount,30);
+ assert.equal(epochSelection.selectionTrainingDevelopmentSourceOverlapCount,0);
+ assert.equal(epochSelection.finalRefitOnAllNonReleaseTrainingSources,true);
+ assert.equal(epochSelection.releaseHoldoutUsedForSelection,false);
  assert.equal(epochSelection.independentHoldoutUsedForSelection,false);
  assert.equal(epochSelection.evaluations.length,epochSelection.epochsEvaluated);
  assert.equal(result.neuralEpochSelectionSummary?.selectedEpoch,epochSelection.selectedEpoch);

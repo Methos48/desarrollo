@@ -430,6 +430,99 @@ export function resolveRuntime30TrainingSourceFamilyKey(source){
  if(source.sourceType==="cc0-thai-oldbooks-work")return "pythainlp-thai-oldbooks-vajirayana";
  return source.sourceType+":"+String(source.sourceRepo??"unknown");
 }
+/**
+ * Select one whole-work development source per base language. These 30 works
+ * are disjoint from the release holdout and from the fold-training sources.
+ * After selecting a development work, at least two other works must remain
+ * available for fitting that language's fold model.
+ */
+export const RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY = Object.freeze({
+ schema:"runtime30-neural-cross-work-development/1",
+ minimumRemainingTrainingSources:2,
+ holdoutKind:"whole-work"
+});
+export function selectRuntime30NeuralCrossWorkDevelopmentSources(
+ sources,
+ independentHoldoutSourceIds
+){
+ const invalid=message=>fail(message,"NEURAL_CROSS_WORK_DEVELOPMENT_SOURCE_INVALID");
+ if(!Array.isArray(sources)||!(independentHoldoutSourceIds instanceof Set)||
+    independentHoldoutSourceIds.size!==EXPECTED_LANGUAGES.length){
+  invalid("Cross-work development selection requires source rows and exactly 30 independent release holdout IDs.");
+ }
+ const grouped=new Map(EXPECTED_LANGUAGES.map(language=>[language,[]]));
+ const byId=new Map();
+ for(const source of sources){
+  if(!source||typeof source.sourceId!=="string"||!source.sourceId||
+     !EXPECTED_LANGUAGES.includes(source.languageBase)||
+     typeof source.sourceType!=="string"||byId.has(source.sourceId)){
+   invalid("Cross-work development source metadata is malformed or duplicated.");
+  }
+  byId.set(source.sourceId,source);
+  grouped.get(source.languageBase).push(source);
+ }
+ const releaseRows=[...independentHoldoutSourceIds].map(id=>byId.get(id));
+ if(releaseRows.some(row=>!row))invalid("A release holdout ID is absent from the acquired source ledger.");
+ const releaseLanguageCounts=new Map();
+ for(const row of releaseRows){
+  releaseLanguageCounts.set(row.languageBase,(releaseLanguageCounts.get(row.languageBase)??0)+1);
+ }
+ if(EXPECTED_LANGUAGES.some(language=>releaseLanguageCounts.get(language)!==1)){
+  invalid("The release holdout must contain exactly one source per base language.");
+ }
+ const perLanguage=[];
+ for(const languageBase of EXPECTED_LANGUAGES){
+  const acquired=grouped.get(languageBase)??[];
+  const available=acquired.filter(row=>!independentHoldoutSourceIds.has(row.sourceId));
+  const wholeWorks=available.filter(row=>RUNTIME30_HOLDOUT_WHOLE_WORK_TYPES.has(row.sourceType));
+  if(available.length<RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY.minimumRemainingTrainingSources+1||
+     wholeWorks.length===0){
+   fail("Insufficient non-release whole-work sources for a disjoint neural development fold in "+languageBase+".",
+    "NEURAL_CROSS_WORK_DEVELOPMENT_SOURCE_UNAVAILABLE");
+  }
+  const ranked=wholeWorks.map(source=>{
+   const remaining=available.filter(row=>row.sourceId!==source.sourceId);
+   const remainingFamilies=new Set(remaining.map(resolveRuntime30TrainingSourceFamilyKey));
+   return {
+    source,
+    remainingTrainingSourceCount:remaining.length,
+    remainingTrainingSourceFamilyCount:remainingFamilies.size,
+    tieBreak:sha256(RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY.schema+"|"+languageBase+"|"+source.sourceId)
+   };
+  }).sort((left,right)=>
+   right.remainingTrainingSourceFamilyCount-left.remainingTrainingSourceFamilyCount||
+   left.tieBreak.localeCompare(right.tieBreak)||
+   left.source.sourceId.localeCompare(right.source.sourceId)
+  );
+  const chosen=ranked[0];
+  if(!chosen)fail("No whole-work neural development source could be selected for "+languageBase+".",
+   "NEURAL_CROSS_WORK_DEVELOPMENT_SOURCE_UNAVAILABLE");
+  perLanguage.push(Object.freeze({
+   languageBase,
+   developmentSourceId:chosen.source.sourceId,
+   developmentSourceType:chosen.source.sourceType,
+   developmentSourceFamily:resolveRuntime30TrainingSourceFamilyKey(chosen.source),
+   remainingTrainingSourceCount:chosen.remainingTrainingSourceCount,
+   remainingTrainingSourceFamilyCount:chosen.remainingTrainingSourceFamilyCount
+  }));
+ }
+ const developmentSourceIds=perLanguage.map(row=>row.developmentSourceId).sort();
+ if(new Set(developmentSourceIds).size!==EXPECTED_LANGUAGES.length||
+    developmentSourceIds.some(id=>independentHoldoutSourceIds.has(id))){
+  invalid("Neural development sources must be unique and disjoint from all release holdouts.");
+ }
+ return Object.freeze({
+  policySchema:RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY.schema,
+  sourceIds:Object.freeze(developmentSourceIds),
+  sourceCount:developmentSourceIds.length,
+  languagesEvaluated:perLanguage.length,
+  completeLanguageCoverage:perLanguage.length===EXPECTED_LANGUAGES.length,
+  releaseHoldoutOverlapCount:0,
+  minimumRemainingTrainingSources:RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY.minimumRemainingTrainingSources,
+  perLanguage:Object.freeze(perLanguage)
+ });
+}
+
 
 export const RUNTIME30_MINIMUM_INCREMENTAL_NEURAL_SOURCE_WORKS=3;
 /**
@@ -1819,6 +1912,7 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
  const variantNeuralTrainingDocuments=[];
  const variantNeuralHoldoutDocuments=[];
  const neuralHoldoutDocuments=[];
+ const neuralCrossWorkSelectionHoldoutDocuments=[];
  const neuralIndependentHoldoutDocuments=[];
  const sourceSamplesBySourceId=new Map();
  const independentHoldoutSamples=new Map();
@@ -2006,6 +2100,32 @@ export async function trainApprovedLiteratureRuntime30(options={},dependencies={
   row.trainingCodePoints=0;
   row.holdoutCodePoints=row.sampledCodePoints;
  }
+ const neuralCrossWorkDevelopmentSelection=selectRuntime30NeuralCrossWorkDevelopmentSources(
+  sourceRows,independentHoldoutSourceIds
+ );
+ for(const item of neuralCrossWorkDevelopmentSelection.perLanguage){
+  const sourceRow=sourceRows.find(row=>row.sourceId===item.developmentSourceId);
+  const sample=sourceSamplesBySourceId.get(item.developmentSourceId);
+  if(!sourceRow||typeof sample!=="string"||sample.length===0){
+   fail("Selected neural development source text is missing for "+item.languageBase,
+    "NEURAL_CROSS_WORK_DEVELOPMENT_SAMPLE_MISSING");
+  }
+  neuralCrossWorkSelectionHoldoutDocuments.push({
+   sourceId:createRuntime30TrainingSourceVersionId(sourceRow),
+   languageTag:item.languageBase,
+   text:sample
+  });
+ }
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-cross-work-development-sources-selected",
+  policySchema:neuralCrossWorkDevelopmentSelection.policySchema,
+  sourceCount:neuralCrossWorkDevelopmentSelection.sourceCount,
+  languagesEvaluated:neuralCrossWorkDevelopmentSelection.languagesEvaluated,
+  completeLanguageCoverage:neuralCrossWorkDevelopmentSelection.completeLanguageCoverage,
+  releaseHoldoutOverlapCount:neuralCrossWorkDevelopmentSelection.releaseHoldoutOverlapCount,
+  minimumRemainingTrainingSources:neuralCrossWorkDevelopmentSelection.minimumRemainingTrainingSources,
+  perLanguage:neuralCrossWorkDevelopmentSelection.perLanguage
+ }));
  const retainTrainingSource=document=>!independentHoldoutSourceVersions.has(document.sourceId);
  statisticalTrainingDocuments.splice(0,statisticalTrainingDocuments.length,...statisticalTrainingDocuments.filter(retainTrainingSource));
  neuralTrainingDocuments.splice(0,neuralTrainingDocuments.length,...neuralTrainingDocuments.filter(retainTrainingSource));
@@ -2943,45 +3063,86 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   evaluations:Object.freeze([])
  });
 }else if(neuralIncrementalUpdateScope==="all-parameters"&&selectedNeuralDocuments.length>0){
- // Full rebuilds train one epoch at a time. Same-source internal blocks select
- // both the best epoch and a narrowly bounded learning-rate trial. The complete-work
- // independent holdout remains untouched for final release acceptance.
+ // Use one entire disjoint work per language for epoch/rate selection. The
+ // independently reserved release works remain untouched until final acceptance.
  const selectionHoldoutBudget=Math.max(1_000,Math.floor(NEURAL_HOLDOUT_CODE_POINT_BUDGET*neuralComputeScale));
- const selectionHoldout=capRuntime30NeuralTrainingDocuments(neuralHoldoutDocuments,selectionHoldoutBudget);
- if(selectionHoldout.documents.length===0)fail("Internal epoch selection requires a non-empty same-source holdout.","NEURAL_EPOCH_SELECTION_HOLDOUT_EMPTY");
- // Create a zero-step initialization baseline before any optimizer update. It uses
- // only the training partition to establish the exact vocabulary and seeded
- // weights; the independent whole-work holdout remains untouched.
- neuralInCycleBaselineCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
+ const selectionHoldout=capRuntime30NeuralTrainingDocuments(
+  neuralCrossWorkSelectionHoldoutDocuments,selectionHoldoutBudget
+ );
+ const developmentSourceVersions=new Set(selectionHoldout.documents.map(document=>document.sourceId));
+ const developmentLanguages=new Set(selectionHoldout.documents.map(document=>document.languageTag));
+ if(selectionHoldout.documents.length===0||developmentSourceVersions.size!==30||
+    developmentLanguages.size!==30||
+    EXPECTED_LANGUAGES.some(language=>!developmentLanguages.has(language))){
+  fail("Cross-work neural development holdout must contain one source-disjoint whole work for all 30 languages.",
+   "NEURAL_CROSS_WORK_DEVELOPMENT_HOLDOUT_INCOMPLETE");
+ }
+ const selectionTrainingDocuments=selectedNeuralDocuments.filter(
+  document=>!developmentSourceVersions.has(document.sourceId)
+ );
+ const selectionTrainingSourceIds=new Set(selectionTrainingDocuments.map(document=>document.sourceId));
+ const selectionTrainingSourcesByLanguage=new Map(EXPECTED_LANGUAGES.map(language=>[language,new Set()]));
+ for(const document of selectionTrainingDocuments){
+  selectionTrainingSourcesByLanguage.get(document.languageTag)?.add(document.sourceId);
+ }
+ const insufficientFoldLanguages=EXPECTED_LANGUAGES.filter(language=>
+  (selectionTrainingSourcesByLanguage.get(language)?.size??0)<
+   RUNTIME30_NEURAL_CROSS_WORK_DEVELOPMENT_POLICY.minimumRemainingTrainingSources
+ );
+ if(insufficientFoldLanguages.length>0){
+  fail("Cross-work neural fold fitting requires at least two distinct training works per language after reserving development and release holdouts: "+insufficientFoldLanguages.join(","),
+   "NEURAL_CROSS_WORK_DEVELOPMENT_TRAINING_COVERAGE_INCOMPLETE");
+ }
+ if(selectionTrainingDocuments.some(document=>developmentSourceVersions.has(document.sourceId))){
+  fail("Neural development works leaked into the fold-training partition.","NEURAL_CROSS_WORK_DEVELOPMENT_LEAKAGE");
+ }
+ const selectionNeuralTrainingOptions={
   ...neuralTrainingOptions,
-  epochs:0,
-  initializationOnly:true
- });
- let latestCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-  ...neuralTrainingOptions,
-  epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
-  initialCheckpoint:neuralInCycleBaselineCheckpoint,
-  allowAuthorizedReplayForFullParameterTraining:true
- });
+  authorizedSourceIds:selectionTrainingSourceIds
+ };
+ delete selectionNeuralTrainingOptions.initialCheckpoint;
+ // Initialize fold-only weights from scratch. The fold model never sees the
+ // development works, while every per-language epoch comparison uses those
+ // complete held-out works rather than interleaved fragments from training works.
+ const foldInitialization=await trainRuntime30NeuralModelInWorker(
+  selectionTrainingDocuments,{
+   ...selectionNeuralTrainingOptions,
+   epochs:0,
+   initializationOnly:true
+  }
+ );
+ let latestCheckpoint=await trainRuntime30NeuralModelInWorker(
+  selectionTrainingDocuments,{
+   ...selectionNeuralTrainingOptions,
+   epochs:RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS,
+   initialCheckpoint:foldInitialization,
+   allowAuthorizedReplayForFullParameterTraining:true
+  }
+ );
  const bootstrapParameterUpdates=latestCheckpoint.training.parameterUpdateSummary;
  if(latestCheckpoint.training.initializedOnly===true||
     latestCheckpoint.epochs!==RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS||
     latestCheckpoint.training.examples<=0||
     !Number.isSafeInteger(bootstrapParameterUpdates?.changedParameterCount)||
     bootstrapParameterUpdates.changedParameterCount<1){
-  fail("The first neural SGD epoch did not produce a trained checkpoint with verifiable parameter updates from the zero-step baseline.","NEURAL_BOOTSTRAP_EPOCH_NO_VERIFIED_UPDATE");
+  fail("The first cross-work neural SGD epoch did not produce verifiable parameter updates.",
+   "NEURAL_BOOTSTRAP_EPOCH_NO_VERIFIED_UPDATE");
  }
  dependencies.onProgress?.(Object.freeze({
   event:"neural-bootstrap-update-verified",
-  baselineKind:"same-cycle-untrained-initialization",
+  baselineKind:"cross-work-development-fold-initialization",
   epochsCompleted:latestCheckpoint.epochs,
   trainingExamples:latestCheckpoint.training.examples,
   changedParameterCount:bootstrapParameterUpdates.changedParameterCount,
-  parameterDelta:bootstrapParameterUpdates.totalAbsoluteDelta
+  parameterDelta:bootstrapParameterUpdates.totalAbsoluteDelta,
+  selectionTrainingSourceCount:selectionTrainingSourceIds.size,
+  developmentSourceCount:developmentSourceVersions.size,
+  releaseHoldoutUsedForSelection:false
  }));
  let bestCheckpoint=latestCheckpoint;
  let bestEvaluation=evaluateRuntime30NeuralModel(bestCheckpoint,selectionHoldout.documents);
- if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))fail("First neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
+ if(!Number.isFinite(bestEvaluation.meanNegativeLogLikelihood))
+  fail("First neural epoch produced a non-finite cross-work development NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
  let selectedEpoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS;
  let selectedLearningRate=neuralBaseLearningRate;
  const epochSelectionBaselineRows=bestEvaluation.perLanguage.map(row=>({
@@ -2994,28 +3155,30 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   learningRate:neuralBaseLearningRate,
   meanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
   nextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
-  selectionGuard:Object.freeze({eligible:true,comparedLanguages:epochSelectionBaselineRows.length,regressedLanguageTags:Object.freeze([])}),
+  selectionGuard:Object.freeze({
+   eligible:true,comparedLanguages:epochSelectionBaselineRows.length,
+   regressedLanguageTags:Object.freeze([])
+  }),
   perLanguage:Object.freeze(epochSelectionBaselineRows.map(row=>Object.freeze({...row})))
  })];
  for(let epoch=RUNTIME30_BOOTSTRAP_NEURAL_BASELINE_EPOCHS+1;epoch<=requestedNeuralEpochs;epoch++){
-  const candidate=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-   ...neuralTrainingOptions,
+  const candidate=await trainRuntime30NeuralModelInWorker(selectionTrainingDocuments,{
+   ...selectionNeuralTrainingOptions,
    epochs:1,
    initialCheckpoint:latestCheckpoint,
    allowAuthorizedReplayForFullParameterTraining:true
   });
   const evaluation=evaluateRuntime30NeuralModel(candidate,selectionHoldout.documents);
-  if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))fail("Neural epoch produced a non-finite internal holdout NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
-  // Compare with the best checkpoint selected so far, not merely the first
-  // epoch: a later candidate must never regress any language relative to the
-  // currently selected model, even if it remains above the initial baseline.
-  // RUNTIME30-RETRAIN-NEURAL-120K: validate this exact selector in the next full neural rebuild.
+  if(!Number.isFinite(evaluation.meanNegativeLogLikelihood))
+   fail("Neural epoch produced a non-finite cross-work development NLL.","NEURAL_EPOCH_SELECTION_METRIC_INVALID");
   const currentBestPerLanguageRows=bestEvaluation.perLanguage.map(row=>({
    languageTag:row.languageTag,
    meanNegativeLogLikelihood:row.meanNegativeLogLikelihood,
    nextCodePointTop1Accuracy:row.nextCodePointTop1Accuracy
   }));
-  const epochQualityGuard=compareRuntime30NeuralEpochQuality(currentBestPerLanguageRows,evaluation.perLanguage);
+  const epochQualityGuard=compareRuntime30NeuralEpochQuality(
+   currentBestPerLanguageRows,evaluation.perLanguage
+  );
   epochEvaluations.push(Object.freeze({
    epoch,
    learningRate:neuralBaseLearningRate,
@@ -3029,9 +3192,9 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
    }),
    perLanguage:Object.freeze(epochQualityGuard.perLanguage)
   }));
-  // A macro gain cannot promote an epoch that regresses NLL or Top-1
-  // for any language on the complete 30-language internal selection split.
-  const selectEpoch=shouldSelectRuntime30NeuralEpochCandidate(epochQualityGuard,bestEvaluation,evaluation);
+  const selectEpoch=shouldSelectRuntime30NeuralEpochCandidate(
+   epochQualityGuard,bestEvaluation,evaluation
+  );
   if(selectEpoch){
    bestCheckpoint=candidate;
    bestEvaluation=evaluation;
@@ -3040,35 +3203,42 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   }
   latestCheckpoint=candidate;
  }
- // Evaluate one 1.5x learning-rate candidate from an independently initialized
- // zero-step checkpoint on the exact same internal selection split. It can replace
- // the default-rate candidate only when macro NLL improves by >=0.01 and neither
- // NLL nor Top-1 regresses in any of the 30 languages.
- const alternativeLearningRate=Number((neuralBaseLearningRate*RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER).toPrecision(8));
- const alternativeInitialization=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-  ...neuralTrainingOptions,
-  learningRate:alternativeLearningRate,
-  epochs:0,
-  initializationOnly:true
- });
- // Match the selected default-rate epoch count exactly. The previous trial used
- // requestedNeuralEpochs even when the default-rate internal holdout selected an
- // earlier epoch, confounding learning-rate effects with extra optimizer updates.
- const alternativeCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
-  ...neuralTrainingOptions,
-  learningRate:alternativeLearningRate,
-  epochs:selectedEpoch,
-  initialCheckpoint:alternativeInitialization,
-  allowAuthorizedReplayForFullParameterTraining:true
- });
+ // Compare an alternative rate on the same source-disjoint development works,
+ // at exactly the selected epoch count. The final release works are never used
+ // for either epoch or learning-rate selection.
+ const alternativeLearningRate=Number((
+  neuralBaseLearningRate*RUNTIME30_NEURAL_FULL_REBUILD_LR_TRIAL_MULTIPLIER
+ ).toPrecision(8));
+ const alternativeInitialization=await trainRuntime30NeuralModelInWorker(
+  selectionTrainingDocuments,{
+   ...selectionNeuralTrainingOptions,
+   learningRate:alternativeLearningRate,
+   epochs:0,
+   initializationOnly:true
+  }
+ );
+ const alternativeCheckpoint=await trainRuntime30NeuralModelInWorker(
+  selectionTrainingDocuments,{
+   ...selectionNeuralTrainingOptions,
+   learningRate:alternativeLearningRate,
+   epochs:selectedEpoch,
+   initialCheckpoint:alternativeInitialization,
+   allowAuthorizedReplayForFullParameterTraining:true
+  }
+ );
  const alternativeUpdates=alternativeCheckpoint.training.parameterUpdateSummary;
  if(alternativeCheckpoint.training.initializedOnly===true||
     alternativeCheckpoint.epochs!==selectedEpoch||
-    !Number.isSafeInteger(alternativeUpdates?.changedParameterCount)||alternativeUpdates.changedParameterCount<1){
-  fail("Alternative learning-rate trial did not produce verifiable parameter updates.","NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
+    !Number.isSafeInteger(alternativeUpdates?.changedParameterCount)||
+    alternativeUpdates.changedParameterCount<1){
+  fail("Alternative cross-work learning-rate trial did not produce verifiable parameter updates.",
+   "NEURAL_LR_TRIAL_NO_PARAMETER_UPDATE");
  }
- const alternativeEvaluation=evaluateRuntime30NeuralModel(alternativeCheckpoint,selectionHoldout.documents);
- if(!Number.isFinite(alternativeEvaluation.meanNegativeLogLikelihood))fail("Alternative learning-rate trial produced non-finite internal holdout NLL.","NEURAL_LR_TRIAL_METRIC_INVALID");
+ const alternativeEvaluation=evaluateRuntime30NeuralModel(
+  alternativeCheckpoint,selectionHoldout.documents
+ );
+ if(!Number.isFinite(alternativeEvaluation.meanNegativeLogLikelihood))
+  fail("Alternative learning-rate trial produced non-finite cross-work NLL.","NEURAL_LR_TRIAL_METRIC_INVALID");
  const learningRateTrial=compareRuntime30NeuralLearningRateCandidate(
   bestEvaluation.perLanguage,
   alternativeEvaluation.perLanguage,
@@ -3088,7 +3258,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   minimumMeanNllImprovement:learningRateTrial.minimumMeanNllImprovement,
   comparedLanguages:learningRateTrial.comparedLanguages,
   regressedLanguageTags:learningRateTrial.regressedLanguageTags,
-  independentHoldoutUsedForSelection:false,
+  releaseHoldoutUsedForSelection:false,
   candidateChangedParameterCount:alternativeUpdates.changedParameterCount,
   candidateParameterDelta:alternativeUpdates.totalAbsoluteDelta,
   perLanguage:learningRateTrial.perLanguage
@@ -3103,19 +3273,72 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   event:"neural-learning-rate-trial-completed",
   ...learningRateTrialSummary
  }));
- neuralCheckpoint=bestCheckpoint;
+
+ // Refit from fresh parameters on every approved non-release training source,
+ // including the 30 development works now that model selection is complete.
+ // Keep the final release holdout disjoint for the only accepted pre/post gate.
+ const fullRebuildTrainingOptions={
+  ...neuralTrainingOptions,
+  authorizedSourceIds:new Set(selectedNeuralDocuments.map(document=>document.sourceId)),
+  learningRate:selectedLearningRate
+ };
+ delete fullRebuildTrainingOptions.initialCheckpoint;
+ delete fullRebuildTrainingOptions.allowAuthorizedReplayForAdapterCalibration;
+ const fullRebuildInitialization=await trainRuntime30NeuralModelInWorker(
+  selectedNeuralDocuments,{
+   ...fullRebuildTrainingOptions,
+   epochs:0,
+   initializationOnly:true
+  }
+ );
+ const fullRebuildCheckpoint=await trainRuntime30NeuralModelInWorker(
+  selectedNeuralDocuments,{
+   ...fullRebuildTrainingOptions,
+   epochs:selectedEpoch,
+   initialCheckpoint:fullRebuildInitialization,
+   allowAuthorizedReplayForFullParameterTraining:true
+  }
+ );
+ const finalFullRebuildUpdates=fullRebuildCheckpoint.training.parameterUpdateSummary;
+ if(fullRebuildCheckpoint.training.initializedOnly===true||
+    fullRebuildCheckpoint.epochs!==selectedEpoch||
+    fullRebuildCheckpoint.training.examples<=0||
+    !Number.isSafeInteger(finalFullRebuildUpdates?.changedParameterCount)||
+    finalFullRebuildUpdates.changedParameterCount<1){
+  fail("Final all-source neural refit did not produce verifiable parameter changes.",
+   "NEURAL_FULL_REBUILD_NO_PARAMETER_UPDATE");
+ }
+ neuralInCycleBaselineCheckpoint=fullRebuildInitialization;
+ neuralCheckpoint=fullRebuildCheckpoint;
+ dependencies.onProgress?.(Object.freeze({
+  event:"neural-full-source-refit-completed",
+  trainingSourceCount:selectionTrainingSourceIds.size+developmentSourceVersions.size,
+  developmentSourceCount:developmentSourceVersions.size,
+  releaseHoldoutSourceCount:independentHoldoutSourceVersions.size,
+  releaseHoldoutUsedForTraining:false,
+  epochs:selectedEpoch,
+  learningRate:selectedLearningRate,
+  changedParameterCount:finalFullRebuildUpdates.changedParameterCount,
+  parameterDelta:finalFullRebuildUpdates.totalAbsoluteDelta
+ }));
  neuralEpochSelectionSummary=Object.freeze({
-  status:"selected-best-internal-holdout-epoch",
+  status:"selected-best-cross-work-development-epoch",
   epochsRequested:requestedNeuralEpochs,
   epochsEvaluated:epochEvaluations.length,
   selectedEpoch,
   selectedLearningRate,
   selectedMeanNegativeLogLikelihood:bestEvaluation.meanNegativeLogLikelihood,
   selectedNextCodePointTop1Accuracy:bestEvaluation.nextCodePointTop1Accuracy,
-  validationHoldoutScope:"same-source-internal",
-  validationHoldoutSourceOverlapExpected:true,
+  validationHoldoutScope:"source-disjoint-whole-work-development",
+  validationHoldoutSourceOverlapExpected:false,
+  developmentSourceCount:developmentSourceVersions.size,
+  developmentCodePointsCompared:selectionHoldout.codePointsUsed,
+  selectionTrainingSourceCount:selectionTrainingSourceIds.size,
+  selectionTrainingDevelopmentSourceOverlapCount:0,
+  finalRefitOnAllNonReleaseTrainingSources:true,
+  releaseHoldoutUsedForSelection:false,
   independentHoldoutUsedForSelection:false,
-  selectionMetric:"macro-mean-negative-log-likelihood; top-1 used only as exact-NLL tie-breaker; alternative learning rate requires >=0.01 macro-NLL improvement and zero per-language regression",
+  selectionMetric:"macro-mean-negative-log-likelihood with per-language NLL and top-1 non-regression on one source-disjoint whole-work development source per language; release holdout remains untouched",
   learningRateTrial:learningRateTrialSummary,
   evaluations:Object.freeze(epochEvaluations)
  });
@@ -3123,6 +3346,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
   event:"neural-epoch-selection-completed",
   ...neuralEpochSelectionSummary
  }));
+
 }else{
  neuralCheckpoint=await trainRuntime30NeuralModelInWorker(selectedNeuralDocuments,{
   ...neuralTrainingOptions,
@@ -3132,7 +3356,7 @@ if(previousNeuralCheckpoint&&unseenNeuralDocuments.length===0){
 let neuralBaselineEvaluationKind=baselineNeuralCheckpoint?"previous-compatible-checkpoint":null;
 let neuralParameterDeltaBaselineCheckpoint=baselineNeuralCheckpoint;
 let neuralAdapterCalibrationSummary=Object.freeze({
- status:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"?"superseded-by-epoch-selection":"not-run",
+ status:neuralEpochSelectionSummary.status==="selected-best-cross-work-development-epoch"?"superseded-by-epoch-selection":"not-run",
  reason:neuralEpochSelectionSummary.status==="selected-best-internal-holdout-epoch"
   ?"Full-parameter rebuild now selects the best epoch using same-source internal holdout; a separate adapter-only replay pass is not applied."
   :"No all-parameter rebuild requiring adapter calibration was performed.",

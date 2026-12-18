@@ -109,7 +109,7 @@ function hasNominalComplementForCausalCue(
 
 function crossesSentenceBoundary(text: string, start: number, end: number): boolean {
   if (end <= start) return false;
-  return /[.!?。！？\n\r]/u.test(text.slice(start, end));
+  return /[.!?。！？;；؛\n\r]/u.test(text.slice(start, end));
 }
 
 /**

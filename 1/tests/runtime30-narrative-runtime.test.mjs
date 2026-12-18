@@ -180,6 +180,37 @@ test("does not treat English 'because of' nominal complements as a two-clause ca
   assert.equal(relations.length, 0);
 });
 
+test("does not connect events across semicolon-separated clauses before because/after cues", () => {
+  const makeEvents = (text, predicates) => predicates.map(([id, predicate]) => {
+    const startUtf16 = text.indexOf(predicate);
+    assert.notEqual(startUtf16, -1);
+    return {
+      id, predicate, participants: [], status: "candidate",
+      evidence: [{
+        startUtf16, endUtf16: startUtf16 + predicate.length, quote: predicate,
+        evidenceId: "fixture:" + id, engine: "linguistic-specialist",
+        provenance: ["fixture:narrative-discourse"],
+      }],
+    };
+  });
+
+  const temporalText = "Tom left; after the bell rang, Mary slept.";
+  const temporal = inferRuntime30NarrativeDiscourseCueRelations(
+    temporalText, "en", makeEvents(temporalText, [
+      ["left", "left"], ["rang", "rang"], ["slept", "slept"],
+    ])
+  );
+  assert.equal(temporal.length, 0);
+
+  const causalText = "Tom waited; because the alarm rang, Mary left.";
+  const causal = inferRuntime30NarrativeDiscourseCueRelations(
+    causalText, "en", makeEvents(causalText, [
+      ["waited", "waited"], ["rang", "rang"], ["left", "left"],
+    ])
+  );
+  assert.equal(causal.length, 0);
+});
+
 test("abstains when an English before/after nominal complement ends before a coordinated clause", () => {
   const makeEvents = (text) => {
     const makeEvent = (id, predicate) => {
