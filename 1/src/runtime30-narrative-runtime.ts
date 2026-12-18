@@ -276,8 +276,6 @@ export function answerRuntime30NarrativeMemoryQuestion(
 
   if (base.status !== "unknown") return base;
 
-  const isPending = (status: string) =>
-    status === "candidate" || status === "disputed" || status === "unknown";
   const relevantArguments = (event.arguments ?? []).filter(argument =>
     ["agent", "actor", "patient", "undergoer", "experiencer", "stimulus", "recipient", "beneficiary", "causer"]
       .includes(argument.role.toLowerCase())
