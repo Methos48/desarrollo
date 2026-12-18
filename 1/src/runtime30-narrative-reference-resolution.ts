@@ -366,17 +366,6 @@ function resolveOne(
     explanation = "The pronoun has ambiguous morphology; its available readings are not used to eliminate possible antecedents.";
   } else if (target.argument.morphologyStatus === "unmatched") {
     explanation = "The pronoun did not match a reviewed morphology analysis; morphology cannot support a unique antecedent.";
-  } else if (selected.uncertainMorphology) {
-    explanation = "At least one possible antecedent has ambiguous, conflicting, or unmatched morphology; no unique reference is selected.";
-  } else if (ambiguousCharacterIdentity || candidateCharacterIdentityStatus === "ambiguous") {
-    explanation = "One or more possible antecedent spans have multiple or incomplete character links; identity remains ambiguous.";
-  } else if (status === "candidate") {
-    const shared = antecedents[0]!.sharedFeatures;
-    explanation = shared.length > 0
-      ? "One source-grounded prior/following participant mention is morphologically compatible; this remains a candidate, not a confirmed identity."
-      : "One source-grounded prior/following participant mention remains possible, but morphology supplies no discriminating agreement; this remains a candidate.";
-  } else if (status === "ambiguous") {
-    explanation = "Multiple source-grounded participant mentions are morphologically compatible; no antecedent is selected.";
   } else if (deictic?.plural) {
     explanation = "A plural first/second-person pronoun can denote a group. A source-grounded speaker/addressee is only a possible group member; group identity is not represented, so the reference remains ambiguous.";
   } else if (deictic?.possiblePersons.includes("1") && deictic.possiblePersons.includes("2")) {
@@ -389,6 +378,17 @@ function resolveOne(
     explanation = "A first-person pronoun requires an explicit source-grounded speaker mention; proximity to another participant is insufficient.";
   } else if (deictic?.possiblePersons.includes("2")) {
     explanation = "A second-person pronoun requires an explicit source-grounded addressee mention; proximity to another participant is insufficient.";
+  } else if (selected.uncertainMorphology) {
+    explanation = "At least one possible antecedent has ambiguous, conflicting, or unmatched morphology; no unique reference is selected.";
+  } else if (ambiguousCharacterIdentity || candidateCharacterIdentityStatus === "ambiguous") {
+    explanation = "One or more possible antecedent spans have multiple or incomplete character links; identity remains ambiguous.";
+  } else if (status === "candidate") {
+    const shared = antecedents[0]!.sharedFeatures;
+    explanation = shared.length > 0
+      ? "One source-grounded prior/following participant mention is morphologically compatible; this remains a candidate, not a confirmed identity."
+      : "One source-grounded prior/following participant mention remains possible, but morphology supplies no discriminating agreement; this remains a candidate.";
+  } else if (status === "ambiguous") {
+    explanation = "Multiple source-grounded participant mentions are morphologically compatible; no antecedent is selected.";
   } else {
     explanation = "No source-grounded nominal participant mention is morphologically compatible or available in this story graph.";
   }

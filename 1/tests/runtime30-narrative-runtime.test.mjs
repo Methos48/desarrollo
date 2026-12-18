@@ -159,6 +159,27 @@ test("links two source-grounded events with a provisional English causal connect
   assert.equal(relation.evidence[0].engine, "project-owned");
 });
 
+test("does not treat English 'because of' nominal complements as a two-clause causal connective", () => {
+  const text = "Tom left because of that warning, and the guard watched.";
+  const makeEvent = (id, predicate) => {
+    const startUtf16 = text.indexOf(predicate);
+    assert.notEqual(startUtf16, -1);
+    return {
+      id, predicate, participants: [], status: "candidate",
+      evidence: [{
+        startUtf16, endUtf16: startUtf16 + predicate.length, quote: predicate,
+        evidenceId: "fixture:" + id, engine: "linguistic-specialist",
+        provenance: ["fixture:narrative-discourse"],
+      }],
+    };
+  };
+  const relations = inferRuntime30NarrativeDiscourseCueRelations(text, "en", [
+    makeEvent("left", "left"),
+    makeEvent("watched", "watched"),
+  ]);
+  assert.equal(relations.length, 0);
+});
+
 test("discourse cue candidates preserve Spanish causal direction and Chinese temporal order", () => {
   const makeEvent = (id, predicate, text) => {
     const startUtf16 = text.indexOf(predicate);

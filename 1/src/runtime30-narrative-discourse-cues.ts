@@ -94,6 +94,19 @@ function predicatePositions(text: string, events: readonly NarrativeEvent[]): Pr
   return result;
 }
 
+
+function hasNominalComplementForCausalCue(
+  text: string,
+  cueEnd: number,
+  languageBase: string,
+  phrase: string
+): boolean {
+  // "because of [noun phrase]" is not the same construction as
+  // "because [finite clause]". The next predicate is not a safe causal target.
+  return languageBase === "en" && phrase === "because" &&
+    /^\s+of\b/iu.test(text.slice(cueEnd));
+}
+
 function crossesSentenceBoundary(text: string, start: number, end: number): boolean {
   if (end <= start) return false;
   return /[.!?。！？\n\r]/u.test(text.slice(start, end));
@@ -156,6 +169,7 @@ export function inferRuntime30NarrativeDiscourseCueRelations(
     while((match=pattern.exec(text))!==null){
       if(++matchCount>1024)break;
       const cueStart=match.index,cueEnd=cueStart+match[0].length;
+      if(hasNominalComplementForCausalCue(text,cueEnd,languageBase,phrase))continue;
       const left=nearestLeft(byEnd,cueStart),right=nearestRight(byStart,cueEnd);
       // Tied nearest events indicate an ambiguous attachment; abstain.
       if(left.length!==1||right.length!==1)continue;
