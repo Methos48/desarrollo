@@ -149,7 +149,7 @@ function resolveDeicticPerson(argument: NarrativeEventArgument): Runtime30Deicti
 function compatibleReadings(
   pronoun: NarrativeEventArgument,
   antecedent: NarrativeEventArgument,
-  options: { ignorePerson?: boolean } = {},
+  options: { ignorePerson?: boolean; ignoreNumber?: boolean } = {},
 ): { compatible: boolean; shared: readonly { feature: string; values: readonly string[] }[] } {
   const pronounReadings = featureReadings(pronoun);
   const antecedentReadings = featureReadings(antecedent);
@@ -164,6 +164,10 @@ function compatibleReadings(
       const shared: { feature: string; values: readonly string[] }[] = [];
       for (const feature of AGREEMENT_FEATURES) {
         if (options.ignorePerson === true && feature === "Person") continue;
+        // A plural deictic pronoun denotes a group; a singular speaker or
+        // addressee may be one member, so the member's grammatical number
+        // must not be compared with the group's number.
+        if (options.ignoreNumber === true && feature === "Number") continue;
         const leftValues = left[feature];
         const rightValues = right[feature];
         if (!leftValues || leftValues.length === 0 || !rightValues || rightValues.length === 0) continue;
@@ -290,7 +294,8 @@ function resolveOne(
     let uncertainMorphology = false;
     const items = pool.flatMap(item => {
       const match = compatibleReadings(target.argument, item.argument, {
-        ignorePerson: deictic?.allowedRoles !== undefined
+        ignorePerson: deictic?.allowedRoles !== undefined,
+        ignoreNumber: deictic?.plural === true
       });
       if (!match.compatible) return [];
       if (morphologyIsUncertain(item.argument)) uncertainMorphology = true;
@@ -353,6 +358,10 @@ function resolveOne(
     explanation = "One prior participant mention shares the same NFKC- and locale-normalized proper-name form. This is only a provisional identity hypothesis; different people can share a name, so the runtime does not merge characters or confirm coreference.";
   } else if (target.argument.morphologyStatus === "conflict") {
     explanation = "The pronoun has conflicting morphology analyses; any retained links remain ambiguous and are not resolved as an identity.";
+  } else if (target.argument.morphologyStatus === "ambiguous" && deictic?.possiblePersons.includes("1")) {
+    explanation = "The pronoun has ambiguous morphology and a possible first-person reading; only an explicit speaker mention can remain a candidate.";
+  } else if (target.argument.morphologyStatus === "ambiguous" && deictic?.possiblePersons.includes("2")) {
+    explanation = "The pronoun has ambiguous morphology and a possible second-person reading; only an explicit addressee mention can remain a candidate.";
   } else if (target.argument.morphologyStatus === "ambiguous") {
     explanation = "The pronoun has ambiguous morphology; its available readings are not used to eliminate possible antecedents.";
   } else if (target.argument.morphologyStatus === "unmatched") {
