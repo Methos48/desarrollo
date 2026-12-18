@@ -1900,6 +1900,22 @@ test("links repeated proper-name mentions across segments without merging charac
 
   assert.equal(second.memory.state.events.length, 2);
   assert.equal(second.memory.state.characters.length, 2);
+  assert.equal(second.sameCharacterRelationsApplied, 1);
+  assert.equal(second.memory.state.relations.length, 1);
+  const candidateEdge = second.memory.state.relations[0];
+  assert.equal(candidateEdge.kind, "same-character");
+  assert.equal(candidateEdge.status, "candidate");
+  assert.equal(candidateEdge.from, first.segmentEventIds[0]);
+  assert.equal(candidateEdge.to, second.segmentEventIds[0]);
+  assert.ok(candidateEdge.evidence.some(item =>
+    item.provenance.includes("cross-segment-reference-kind:repeated-name")
+  ));
+  assert.ok(candidateEdge.evidence.some(item =>
+    item.provenance.includes("same-name-coincidence-not-identity")
+  ));
+  assert.ok(candidateEdge.evidence.every(item =>
+    second.memory.sourceText.slice(item.startUtf16, item.endUtf16) === item.quote
+  ));
   assert.deepEqual(
     second.memory.state.characters.map(item => item.identityStatus),
     ["mention-only", "mention-only"],
@@ -1928,6 +1944,50 @@ test("links repeated proper-name mentions across segments without merging charac
     item.startUtf16 === firstText.indexOf("Mara")));
   assert.ok(who.evidence.some(item => item.quote === "Mara" &&
     item.startUtf16 === firstText.length + secondText.indexOf("Mara")));
+});
+
+
+test("does not project a repeated-name event edge when multiple prior name mentions are possible", async () => {
+  const firstText = "Mara entered. Mara waited.";
+  const secondText = "Mara returned.";
+  const fixture = makeBundle(request => {
+    if (request.text === firstText) {
+      return {
+        engine: "linguistic-specialist",
+        engineVersion: version,
+        diagnostics: [],
+        evidence: [
+          evidenceFor(firstText, "mara-entered-prior", "entered", "Mara"),
+          evidenceFor(firstText, "mara-waited-prior", "waited", "Mara"),
+        ],
+      };
+    }
+    return {
+      engine: "linguistic-specialist",
+      engineVersion: version,
+      diagnostics: [],
+      evidence: [evidenceFor(secondText, "mara-returned-current", "returned", "Mara")],
+    };
+  });
+  const first = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-ambiguous-repeated-name",
+    languageTag: "en",
+    text: firstText,
+  });
+  const second = await analyzeRuntime30NarrativeSegment(fixture.bundle, {
+    storyId: "story-ambiguous-repeated-name",
+    languageTag: "en",
+    text: secondText,
+    previous: first.memory,
+  });
+  assert.equal(second.references.repeatedNameCandidateCount, 1);
+  assert.equal(second.references.candidates[0].status, "ambiguous");
+  assert.equal(second.references.candidates[0].antecedents.length, 2);
+  assert.equal(second.sameCharacterRelationsApplied, 0);
+  assert.equal(second.memory.state.relations.length, 0);
+  assert.equal(second.memory.state.characters.every(item =>
+    item.identityStatus === "mention-only"
+  ), true);
 });
 
 

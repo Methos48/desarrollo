@@ -1072,14 +1072,20 @@ export async function analyzeRuntime30NarrativeSegment(
   if (previous) {
     const currentEventIds=new Set(events.map(event=>event.id));
     for (const candidate of preliminaryReferences.candidates) {
-      if (candidate.kind!=="pronoun" || candidate.status!=="candidate" ||
+      if ((candidate.kind!=="pronoun" && candidate.kind!=="repeated-name") ||
+          candidate.status!=="candidate" ||
           candidate.direction!=="anaphoric" ||
           candidate.candidateCharacterIdentityStatus!=="unique-candidate" ||
           candidate.candidateCharacterIds.length!==1 || candidate.antecedents.length!==1) continue;
       const antecedent=candidate.antecedents[0]!;
+      const isPronounWithMorphologicalSupport = candidate.kind!=="pronoun" ||
+        antecedent.sharedFeatures.length>0;
+      const isExactRepeatedProperName = candidate.kind!=="repeated-name" ||
+        (candidate.expression.upos==="PROPN" && antecedent.mention.upos==="PROPN");
       if (antecedent.scope!=="cross-event" ||
           antecedent.characterIdentityStatus!=="unique" ||
-          antecedent.sharedFeatures.length===0 ||
+          !isPronounWithMorphologicalSupport ||
+          !isExactRepeatedProperName ||
           antecedent.characterEvidenceStatus==="unlinked" ||
           antecedent.characterEvidenceStatus==="mixed") continue;
       const sourceEventId=antecedent.mention.eventId;
@@ -1097,6 +1103,8 @@ export async function analyzeRuntime30NarrativeSegment(
         provenance:Object.freeze([
           ...item.provenance,
           "cross-segment-reference-candidate:"+candidate.id,
+          "cross-segment-reference-kind:"+candidate.kind,
+          ...(candidate.kind==="repeated-name" ? ["same-name-coincidence-not-identity"] : []),
           "cross-segment-character-candidate:"+candidate.candidateCharacterIds[0]
         ])
       }));
