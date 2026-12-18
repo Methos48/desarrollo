@@ -1127,7 +1127,7 @@ test("multi-source allowlisted training aggregates works across 30 languages and
  assert.equal(neuralInitializationBaseline.initializedOnly,true);
  const verifiedBootstrapUpdate=progress.find(event=>event.event==="neural-bootstrap-update-verified");
  assert.ok(verifiedBootstrapUpdate,"the first SGD epoch must prove a real update before epoch selection");
- assert.equal(verifiedBootstrapUpdate.baselineKind,"same-cycle-untrained-initialization");
+ assert.equal(verifiedBootstrapUpdate.baselineKind,"cross-work-development-fold-initialization");
  assert.equal(verifiedBootstrapUpdate.epochsCompleted,1);
  assert.ok(verifiedBootstrapUpdate.trainingExamples>0);
  assert.ok(verifiedBootstrapUpdate.changedParameterCount>0);
