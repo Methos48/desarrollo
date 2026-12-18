@@ -425,7 +425,7 @@ test("keeps an exact-base Urdu whole-work holdout when all three Urdu scan acqui
  // must not make this regression test stale or encourage deleting valid works.
  const wholeWorkTypes=new Set(RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.wholeWork);
  const auxiliaryTypes=new Set(RUNTIME30_INDEPENDENT_HOLDOUT_SOURCE_TYPES.auxiliary);
- const eligible=acquired.filter(source=>wholeWorkTypes.has(source.sourceType)||auxiliaryTypes.has(source.sourceType));
+ const eligible=acquired.filter(source=>source.languageBase==="ur"&&(wholeWorkTypes.has(source.sourceType)||auxiliaryTypes.has(source.sourceType)));
  const wholeWorks=eligible.filter(source=>wholeWorkTypes.has(source.sourceType));
  const auxiliary=eligible.filter(source=>auxiliaryTypes.has(source.sourceType));
  const baseWholeWorks=wholeWorks.filter(source=>
