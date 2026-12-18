@@ -123,6 +123,10 @@ test("splits repeated predicate occurrences and attaches each narrative state to
   const text = "She wants to hide; he wants to flee";
   const firstStart = text.indexOf("wants");
   const secondStart = text.indexOf("wants", firstStart + 1);
+  const firstTo = text.indexOf("to");
+  const secondTo = text.indexOf("to", firstTo + 2);
+  const hideStart = text.indexOf("hide");
+  const fleeStart = text.indexOf("flee");
   const predicate = start => ({
     text: "wants", lemma: "want", upos: "VERB",
     startUtf16: start, endUtf16: start + "wants".length
@@ -144,7 +148,7 @@ test("splits repeated predicate occurrences and attaches each narrative state to
         semanticRole: "goal-content", supported: true, status: "syntax-supported",
         predicate: predicate(firstStart),
         argument: { text: "hide", lemma: "hide", upos: "VERB",
-          startUtf16: 13, endUtf16: 17, morphologyStatus: "not-supplied" }
+          startUtf16: hideStart, endUtf16: hideStart + "hide".length, morphologyStatus: "not-supplied" }
       },
       {
         semanticRole: "experiencer", supported: true, status: "syntax-supported",
@@ -156,7 +160,7 @@ test("splits repeated predicate occurrences and attaches each narrative state to
         semanticRole: "goal-content", supported: true, status: "syntax-supported",
         predicate: predicate(secondStart),
         argument: { text: "flee", lemma: "flee", upos: "VERB",
-          startUtf16: 32, endUtf16: 36, morphologyStatus: "not-supplied" }
+          startUtf16: fleeStart, endUtf16: fleeStart + "flee".length, morphologyStatus: "not-supplied" }
       }
     ],
     narrativeStates: [
@@ -164,15 +168,15 @@ test("splits repeated predicate occurrences and attaches each narrative state to
         predicate: predicate(firstStart),
         attribute: "goal",
         subject: { text: "She", startUtf16: 0, endUtf16: 3 },
-        value: { text: "to hide", startUtf16: 10, endUtf16: 17 },
+        value: { text: "to hide", startUtf16: firstTo, endUtf16: hideStart + "hide".length },
         evidence: { text: "She wants to hide", startUtf16: 0, endUtf16: 17 }
       },
       {
         predicate: predicate(secondStart),
         attribute: "goal",
         subject: { text: "he", startUtf16: 19, endUtf16: 21 },
-        value: { text: "to flee", startUtf16: 29, endUtf16: 36 },
-        evidence: { text: "he wants to flee", startUtf16: 19, endUtf16: 36 }
+        value: { text: "to flee", startUtf16: secondTo, endUtf16: fleeStart + "flee".length },
+        evidence: { text: text.slice(19), startUtf16: 19, endUtf16: text.length }
       }
     ]
   }];
@@ -553,6 +557,10 @@ test("projects explicit specialist narrative-state assertions only when particip
     },
   }];
   evidence.payload.candidates[0].narrativeStates = [{
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+    },
     subject: {
       text: "Mara",
       startUtf16: subjectStart,
@@ -621,6 +629,10 @@ test("retains an explicit goal attached to a pronoun as a mention-only state hyp
     },
   }];
   evidence.payload.candidates[0].narrativeStates = [{
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+    },
     subject: { text: "She", startUtf16: subjectStart, endUtf16: subjectStart + 3 },
     attribute: "goal",
     value: {
@@ -670,6 +682,10 @@ test("abstains from narrative-state assertions whose evidence does not quote the
     },
   }];
   evidence.payload.candidates[0].narrativeStates = [{
+    predicate: {
+      text: "wants", lemma: "want", upos: "VERB",
+      startUtf16: predicateStart, endUtf16: predicateStart + "wants".length,
+    },
     subject: { text: "Mara", startUtf16: subjectStart, endUtf16: subjectStart + 4 },
     attribute: "goal",
     value: {

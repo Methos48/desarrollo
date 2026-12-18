@@ -254,16 +254,22 @@ test("reviewed participant/value role mapping emits an exact narrative goal cand
   const twoGoalSentence = "She wants to hide; he wants to flee";
   const firstWant = twoGoalSentence.indexOf("wants");
   const secondWant = twoGoalSentence.indexOf("wants", firstWant + 1);
+  const firstTo = twoGoalSentence.indexOf("to");
+  const secondTo = twoGoalSentence.indexOf("to", firstTo + 2);
+  const hideStart = twoGoalSentence.indexOf("hide");
+  const fleeStart = twoGoalSentence.indexOf("flee");
+  const semicolon = twoGoalSentence.indexOf(";");
+  const heStart = twoGoalSentence.indexOf("he");
   const twoGoalTokens = [
     { id: 1, startUtf16: 0, endUtf16: 3, text: "She", lemma: "she", upos: "PRON" },
     { id: 2, startUtf16: firstWant, endUtf16: firstWant + 5, text: "wants", lemma: "want", upos: "VERB" },
-    { id: 3, startUtf16: 10, endUtf16: 12, text: "to", lemma: "to", upos: "PART" },
-    { id: 4, startUtf16: 13, endUtf16: 17, text: "hide", lemma: "hide", upos: "VERB" },
-    { id: 5, startUtf16: 17, endUtf16: 18, text: ";", lemma: ";", upos: "PUNCT" },
-    { id: 6, startUtf16: 19, endUtf16: 21, text: "he", lemma: "he", upos: "PRON" },
+    { id: 3, startUtf16: firstTo, endUtf16: firstTo + 2, text: "to", lemma: "to", upos: "PART" },
+    { id: 4, startUtf16: hideStart, endUtf16: hideStart + 4, text: "hide", lemma: "hide", upos: "VERB" },
+    { id: 5, startUtf16: semicolon, endUtf16: semicolon + 1, text: ";", lemma: ";", upos: "PUNCT" },
+    { id: 6, startUtf16: heStart, endUtf16: heStart + 2, text: "he", lemma: "he", upos: "PRON" },
     { id: 7, startUtf16: secondWant, endUtf16: secondWant + 5, text: "wants", lemma: "want", upos: "VERB" },
-    { id: 8, startUtf16: 29, endUtf16: 31, text: "to", lemma: "to", upos: "PART" },
-    { id: 9, startUtf16: 32, endUtf16: 36, text: "flee", lemma: "flee", upos: "VERB" }
+    { id: 8, startUtf16: secondTo, endUtf16: secondTo + 2, text: "to", lemma: "to", upos: "PART" },
+    { id: 9, startUtf16: fleeStart, endUtf16: fleeStart + 4, text: "flee", lemma: "flee", upos: "VERB" }
   ];
   const twoGoals = analyzeLanguageSemanticRelations({
     languageTag: "en",
