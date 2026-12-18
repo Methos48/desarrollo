@@ -108,6 +108,11 @@ export interface LanguageMorphosyntaxClauseEvidence {
   readonly construction?: string;
   readonly clauses: readonly LanguageMorphosyntaxClauseSpanEvidence[];
   readonly connector?: LanguageMorphosyntaxClauseSpanEvidence;
+  /** Explicit direction supplied by the reviewed syntax resource, never inferred from a connector. */
+  readonly causalDirection?: {
+    readonly causeClauseIndex: number;
+    readonly effectClauseIndex: number;
+  };
   readonly connectorClauseIndexes: readonly number[];
   readonly connectorAlignmentStatus: LanguageMorphosyntaxClauseConnectorAlignmentStatus;
   /** Geometric alignment of original dependency arcs to clause spans; no edges are inferred. */
@@ -678,6 +683,21 @@ function prepareClauseEvidence(
 
   const relation = rawCandidate.relation;
   const construction = rawCandidate.construction;
+  let causalDirection: LanguageMorphosyntaxClauseEvidence["causalDirection"];
+  if (rawCandidate.causalDirection !== undefined) {
+    const rawDirection = rawCandidate.causalDirection;
+    const causeClauseIndex = isRecord(rawDirection) ? rawDirection.causeClauseIndex : undefined;
+    const effectClauseIndex = isRecord(rawDirection) ? rawDirection.effectClauseIndex : undefined;
+    if (relation !== "causal" || clauses.length !== 2 ||
+        !safeInteger(causeClauseIndex) || !safeInteger(effectClauseIndex) ||
+        causeClauseIndex < 0 || causeClauseIndex >= clauses.length ||
+        effectClauseIndex < 0 || effectClauseIndex >= clauses.length ||
+        causeClauseIndex === effectClauseIndex) {
+      return rejected("invalid-syntax-causal-direction",
+        "La dirección causal requiere dos cláusulas y referencias distintas a causa y efecto.");
+    }
+    causalDirection = Object.freeze({causeClauseIndex,effectClauseIndex});
+  }
   if (relation !== undefined &&
       (typeof relation !== "string" || !/^[a-z][a-z0-9:_-]{0,63}$/u.test(relation))) {
     return rejected("invalid-syntax-clause-relation",
@@ -724,6 +744,7 @@ function prepareClauseEvidence(
     ...(construction === undefined ? {} : { construction }),
     clauses: Object.freeze(clauses),
     ...(connector === undefined ? {} : { connector }),
+    ...(causalDirection === undefined ? {} : { causalDirection }),
     connectorClauseIndexes: connectorAlignment.clauseIndexes,
     connectorAlignmentStatus: connectorAlignment.status,
     dependencyAlignment: Object.freeze([]),

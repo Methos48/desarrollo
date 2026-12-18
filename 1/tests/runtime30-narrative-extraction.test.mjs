@@ -4,6 +4,8 @@ import {
   extractRuntime30NarrativeCandidates,
   extractRuntime30NarrativeCandidatesFromResult,
   buildRuntime30NarrativeCandidateState,
+  answerRuntime30NarrativeMemoryQuestion,
+  resolveRuntime30NarrativeReferences,
 } from "../dist/index.js";
 
 const source = "Mara opened the gate";
@@ -218,6 +220,96 @@ test("preserves a reviewed causal-clause link without turning it into a directed
   assert.equal(state.relations[0].kind,"causal-context");
   assert.ok(!state.relations.some(item=>item.kind==="causes"),
     "a clause-level causal label must not be promoted to a directed event cause");
+});
+
+test("uses reviewed cause/effect direction to connect candidate events and keeps why-answers provisional",()=>{
+  const text="The match stopped because rain fell";
+  const causalEvidence={
+    ...temporalClauseEvidence("causal",text),
+    evidenceId:"reviewed-causal-direction-en"
+  };
+  const effectClause="The match stopped";
+  const causeClause="rain fell";
+  // Deliberately put the cause first in the annotation array although it
+  // occurs after the effect in the source text; indexes must survive sorting.
+  causalEvidence.payload.candidates[0].clauseEvidence.clauses=[
+    {text:causeClause,role:"cause",startUtf16:text.indexOf(causeClause),endUtf16:text.indexOf(causeClause)+causeClause.length},
+    {text:effectClause,role:"effect",startUtf16:text.indexOf(effectClause),endUtf16:text.indexOf(effectClause)+effectClause.length}
+  ];
+  causalEvidence.payload.candidates[0].clauseEvidence.connector={
+    text:"because",role:"subordinating-conjunction",
+    startUtf16:text.indexOf("because"),endUtf16:text.indexOf("because")+"because".length
+  };
+  causalEvidence.payload.candidates[0].clauseEvidence.causalDirection={
+    causeClauseIndex:0,effectClauseIndex:1
+  };
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"stopped","match","event:match-stopped"),
+    temporalEventEvidence(text,"fell","rain","event:rain-fell"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[causalEvidence]}
+  ]);
+  assert.equal(extracted.relations?.length,1);
+  const causeEvent=extracted.candidates.find(item=>item.predicate==="fell");
+  const effectEvent=extracted.candidates.find(item=>item.predicate==="stopped");
+  const relation=extracted.relations[0];
+  assert.ok(causeEvent);
+  assert.ok(effectEvent);
+  assert.equal(relation.kind,"causes");
+  assert.equal(relation.from,causeEvent.id);
+  assert.equal(relation.to,effectEvent.id);
+  assert.equal(relation.status,"candidate",
+    "explicit clause direction is not proof that either event actually occurred");
+  assert.ok(relation.evidence.some(item=>item.quote==="because"));
+  assert.ok(relation.evidence.some(item=>
+    item.provenance.includes("causal-direction:cause-clause:0") &&
+    item.provenance.includes("causal-direction:effect-clause:1")
+  ));
+
+  const state=buildRuntime30NarrativeCandidateState("story-causal-direction",text,"en",extracted);
+  assert.equal(state.relations[0].kind,"causes");
+  assert.equal(state.relations[0].from,causeEvent.id);
+  assert.equal(state.relations[0].to,effectEvent.id);
+  const memory={
+    state,
+    sourceText:text,
+    references:resolveRuntime30NarrativeReferences(state)
+  };
+  const answer=answerRuntime30NarrativeMemoryQuestion(memory,{
+    kind:"why",eventId:effectEvent.id
+  });
+  assert.equal(answer.status,"ambiguous");
+  assert.equal(answer.answer,null);
+  assert.ok(answer.evidence.some(item=>item.evidenceId.includes("causal-clause:0:clause:0")));
+  assert.match(answer.explanation,/Candidate or disputed causal evidence/);
+});
+
+test("abstains when reviewed causal direction metadata is malformed",()=>{
+  const text="Because rain fell, the match stopped";
+  const causalEvidence={
+    ...temporalClauseEvidence("causal",text),
+    evidenceId:"invalid-causal-direction-en"
+  };
+  causalEvidence.payload.candidates[0].clauseEvidence.clauses=[
+    {text:"Because rain fell",role:"cause",startUtf16:0,endUtf16:17},
+    {text:"the match stopped",role:"effect",startUtf16:19,endUtf16:36}
+  ];
+  causalEvidence.payload.candidates[0].clauseEvidence.connector={
+    text:"Because",role:"subordinating-conjunction",startUtf16:0,endUtf16:7
+  };
+  causalEvidence.payload.candidates[0].clauseEvidence.causalDirection={
+    causeClauseIndex:0,effectClauseIndex:0
+  };
+  const extracted=extractRuntime30NarrativeCandidates(text,"en",[
+    temporalEventEvidence(text,"fell","rain","event:rain-fell-invalid"),
+    temporalEventEvidence(text,"stopped","match","event:match-stopped-invalid"),
+    {engine:"linguistic-specialist",engineVersion:"test-specialist@1",diagnostics:[],
+      evidence:[causalEvidence]}
+  ]);
+  assert.equal(extracted.relations?.length,0);
+  assert.ok(extracted.abstentions.some(item=>
+    item.startsWith("causal-clause-direction-invalid:")
+  ));
 });
 
 test("abstains when a temporal clause contains more than one possible event candidate",()=>{

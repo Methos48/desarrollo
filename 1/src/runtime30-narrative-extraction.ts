@@ -3,8 +3,8 @@
  * semantic-frame evidence emitted by the linguistic specialist engine.
  *
  * This adapter does not promote candidates to facts, infer cross-sentence
- * identity, or invent causal/temporal links. It only projects exact predicate
- * and argument spans that the semantic-relations engine already grounded.
+ * identity, or invent causal/temporal links. It projects exact predicate and
+ * argument spans plus clause direction explicitly present in reviewed syntax.
  */
 import type { Runtime30EngineResponse, Runtime30Evidence } from "./language-engine-contracts.js";
 import type { Runtime30MultiEngineResult } from "./runtime30-multi-engine-orchestrator.js";
@@ -310,12 +310,13 @@ function evidenceFrom(
 }
 
 /**
- * Map exactly two reviewed temporal or causal clause spans to exactly one
- * event candidate apiece. The relation is direction-neutral: neither temporal
- * subordination nor a causal clause label proves before/after order or a
- * directed event-causation edge.
+ * Map exactly two reviewed clause spans to exactly one event candidate apiece.
+ * Temporal links stay direction-neutral. Causal links become directed only
+ * when syntax explicitly records distinct cause/effect clause indexes. Both
+ * forms remain candidate assertions: clause structure does not establish that
+ * either described event actually happened.
  */
-function temporalContextRelationsFromEvidence(
+function reviewedClauseRelationsFromEvidence(
   text: string,
   languageTag: string,
   evidence: Runtime30Evidence,
@@ -338,6 +339,27 @@ function temporalContextRelationsFromEvidence(
       : clauseEvidence.relation === "causal"
         ? "causal-context" : undefined;
     if (relationKind===undefined) continue;
+    // Missing direction metadata keeps the old undirected behavior. Malformed
+    // metadata abstains instead of silently falling back to a weaker reading.
+    const hasCausalDirection = clauseEvidence.causalDirection !== undefined;
+    const causalDirection = hasCausalDirection
+      ? record(clauseEvidence.causalDirection)
+      : undefined;
+    const causalDirectionCauseIndex = causalDirection
+      ? integerField(causalDirection.causeClauseIndex)
+      : undefined;
+    const causalDirectionEffectIndex = causalDirection
+      ? integerField(causalDirection.effectClauseIndex)
+      : undefined;
+    if (hasCausalDirection && (
+      relationKind !== "causal-context" ||
+      (causalDirectionCauseIndex !== 0 && causalDirectionCauseIndex !== 1) ||
+      (causalDirectionEffectIndex !== 0 && causalDirectionEffectIndex !== 1) ||
+      causalDirectionCauseIndex === causalDirectionEffectIndex
+    )) {
+      abstentions.push("causal-clause-direction-invalid:" + evidence.evidenceId + ":" + candidateIndex);
+      continue;
+    }
     const clauses=clauseEvidence.clauses;
     if (!Array.isArray(clauses) || clauses.length!==2) {
       abstentions.push("temporal-clause-requires-exactly-two-clauses:"+evidence.evidenceId+":"+candidateIndex);
@@ -357,9 +379,10 @@ function temporalContextRelationsFromEvidence(
       abstentions.push("temporal-clause-review-provenance-invalid:"+evidence.evidenceId+":"+candidateIndex);
       continue;
     }
-    const preparedClauses: {start:number;end:number;quote:string;role:string}[]=[];
+    const preparedClauses: {start:number;end:number;quote:string;role:string;sourceIndex:number}[]=[];
     let invalid=false;
-    for (const rawClause of clauses) {
+    for (let sourceIndex=0;sourceIndex<clauses.length;sourceIndex++) {
+      const rawClause=clauses[sourceIndex];
       const clause=record(rawClause);
       const span=clause ? {
         start:integerField(clause.startUtf16),
@@ -375,7 +398,7 @@ function temporalContextRelationsFromEvidence(
         invalid=true;
         break;
       }
-      preparedClauses.push({start:span.start,end:span.end,quote:span.text,role:span.role});
+      preparedClauses.push({start:span.start,end:span.end,quote:span.text,role:span.role,sourceIndex});
     }
     if (invalid) {
       abstentions.push("temporal-clause-source-span-mismatch:"+evidence.evidenceId+":"+candidateIndex);
@@ -416,6 +439,24 @@ function temporalContextRelationsFromEvidence(
       abstentions.push("temporal-clause-events-not-distinct:"+evidence.evidenceId+":"+candidateIndex);
       continue;
     }
+    let emittedRelationKind: NarrativeRelation["kind"] = relationKind;
+    let relationFrom = left.id;
+    let relationTo = right.id;
+    if (hasCausalDirection) {
+      const cause = mapped.find(item =>
+        item.clause.sourceIndex === causalDirectionCauseIndex
+      )?.matches[0];
+      const effect = mapped.find(item =>
+        item.clause.sourceIndex === causalDirectionEffectIndex
+      )?.matches[0];
+      if (!cause || !effect || cause.id === effect.id) {
+        abstentions.push("causal-clause-direction-event-mapping-invalid:" + evidence.evidenceId + ":" + candidateIndex);
+        continue;
+      }
+      emittedRelationKind = "causes";
+      relationFrom = cause.id;
+      relationTo = effect.id;
+    }
     const sourceProvenance=[
       evidence.evidenceId,
       evidence.engineVersion,
@@ -427,7 +468,11 @@ function temporalContextRelationsFromEvidence(
       provenance.resourceSha256,
       ...(typeof clauseEvidence.construction==="string"
         ? ["clause-construction:"+clauseEvidence.construction] : ""),
-      ...orderedClauses.map(item=>"clause-role:"+item.role)
+      ...orderedClauses.map(item=>"clause-role:"+item.role),
+      ...(hasCausalDirection ? [
+        "causal-direction:cause-clause:" + causalDirectionCauseIndex,
+        "causal-direction:effect-clause:" + causalDirectionEffectIndex
+      ] : "")
     ];
     const deduplicatedProvenance=Object.freeze([...new Set(sourceProvenance)]);
     const relationEvidence=orderedClauses.map((clause,index)=>Object.freeze({
@@ -447,12 +492,12 @@ function temporalContextRelationsFromEvidence(
       provenance:deduplicatedProvenance
     }));
     output.push(Object.freeze({
-      id:relationKind+":"+stableNarrativeRelationDigest(
-        evidence.evidenceId+"|"+candidateIndex+"|"+left.id+"|"+right.id
+      id:emittedRelationKind+":"+stableNarrativeRelationDigest(
+        evidence.evidenceId+"|"+candidateIndex+"|"+relationFrom+"|"+relationTo
       ),
-      from:left.id,
-      to:right.id,
-      kind:relationKind,
+      from:relationFrom,
+      to:relationTo,
+      kind:emittedRelationKind,
       status:"candidate",
       evidence:Object.freeze(relationEvidence)
     }));
@@ -505,7 +550,7 @@ export function extractRuntime30NarrativeCandidates(
   for (const candidate of candidates) unique.set(candidate.id, candidate);
   const uniqueCandidates=Object.freeze([...unique.values()]);
   const relations=grammaticalEvidence.flatMap(evidence=>
-    temporalContextRelationsFromEvidence(text,languageTag,evidence,uniqueCandidates,abstentions)
+    reviewedClauseRelationsFromEvidence(text,languageTag,evidence,uniqueCandidates,abstentions)
   );
   const uniqueRelations=new Map<string,NarrativeRelation>();
   for (const relation of relations) uniqueRelations.set(relation.id,relation);

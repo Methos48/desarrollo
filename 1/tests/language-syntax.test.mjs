@@ -331,6 +331,67 @@ test("subordinate-clause relation and connector are returned as explicit spans",
   assert.equal(candidate.clauses[1].endUtf16, 71);
 });
 
+test("reviewed causal direction survives syntax loading and candidate projection", async () => {
+  const sentence = "The match stopped because rain fell";
+  const row = {
+    schemaVersion: "1.1.0",
+    entryId: "causal-direction-en-001",
+    variantTag: "en",
+    sentence,
+    tokens: [
+      { id: 1, startUtf16: 0, endUtf16: 3, text: "The", lemma: "the", upos: "DET" },
+      { id: 2, startUtf16: 4, endUtf16: 9, text: "match", lemma: "match", upos: "NOUN" },
+      { id: 3, startUtf16: 10, endUtf16: 17, text: "stopped", lemma: "stop", upos: "VERB" },
+      { id: 4, startUtf16: 18, endUtf16: 25, text: "because", lemma: "because", upos: "SCONJ" },
+      { id: 5, startUtf16: 26, endUtf16: 30, text: "rain", lemma: "rain", upos: "NOUN" },
+      { id: 6, startUtf16: 31, endUtf16: 35, text: "fell", lemma: "fall", upos: "VERB" }
+    ],
+    dependencies: [
+      { dependentId: 1, headId: 2, relation: "det" },
+      { dependentId: 2, headId: 3, relation: "nsubj" },
+      { dependentId: 3, headId: 0, relation: "root" },
+      { dependentId: 4, headId: 6, relation: "mark" },
+      { dependentId: 5, headId: 6, relation: "nsubj" },
+      { dependentId: 6, headId: 3, relation: "advcl" }
+    ],
+    relation: "causal",
+    construction: "causal-adverbial-clause",
+    clauses: [
+      { text: "The match stopped", role: "effect", startUtf16: 0, endUtf16: 17 },
+      { text: "rain fell", role: "cause", startUtf16: 26, endUtf16: 35 }
+    ],
+    connector: { text: "because", role: "subordinating-conjunction", startUtf16: 18, endUtf16: 25 },
+    causalDirection: { causeClauseIndex: 1, effectClauseIndex: 0 }
+  };
+  const loaded = await loadRows("en", [row]);
+  assert.equal(loaded.status, "loaded");
+  const syntax = runDocument("en", sentence, loaded.entries).syntaxProfiles[0].analysis;
+  assert.equal(syntax.status, "complete");
+  assert.deepEqual(syntax.sentences[0].candidates[0].causalDirection, {
+    causeClauseIndex: 1,
+    effectClauseIndex: 0
+  });
+});
+
+test("syntax loader rejects causal direction when clauses or indexes are invalid", async () => {
+  const sentence = "The match stopped because rain fell";
+  const row = {
+    schemaVersion: "1.1.0",
+    entryId: "invalid-causal-direction-en-001",
+    variantTag: "en",
+    sentence,
+    relation: "causal",
+    clauses: [
+      { text: "The match stopped", role: "effect", startUtf16: 0, endUtf16: 17 },
+      { text: "rain fell", role: "cause", startUtf16: 26, endUtf16: 35 }
+    ],
+    causalDirection: { causeClauseIndex: 0, effectClauseIndex: 0 }
+  };
+  const loaded = await loadRows("en", [row]);
+  assert.equal(loaded.status, "rejected");
+  assert.equal(loaded.error.code, "syntax-entry-invalid");
+});
+
 test("syntax loader rejects constituent or clause spans that do not match the source sentence", async () => {
   const constituentSentence = "A lantern illuminated the narrow stone passage.";
   const badConstituent = {

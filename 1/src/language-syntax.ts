@@ -136,6 +136,11 @@ export interface LanguageSyntaxEntry {
   readonly connector?: LanguageSyntaxSpan;
   readonly relation?: string;
   readonly construction?: string;
+  /** Optional reviewed cause/effect indexes for a two-clause causal annotation. */
+  readonly causalDirection?: {
+    readonly causeClauseIndex: number;
+    readonly effectClauseIndex: number;
+  };
   /** Opt-in approved pattern reuse; never inferred from an exact-only annotation. */
   readonly generalizationMode?: "same-lemma-upos-sequence";
   readonly resourceId: string;
@@ -183,6 +188,11 @@ export interface LanguageSyntaxCandidate {
   readonly connector?: LanguageSyntaxSpan & { readonly startUtf16: number; readonly endUtf16: number };
   readonly relation?: string;
   readonly construction?: string;
+  /** Explicit reviewer-assigned direction for a two-clause causal relation. */
+  readonly causalDirection?: {
+    readonly causeClauseIndex: number;
+    readonly effectClauseIndex: number;
+  };
   readonly resourceId: string;
   readonly provenance: {
     readonly sourceReference: string;
@@ -460,7 +470,7 @@ function validateSyntaxRow(
 ): LanguageSyntaxEntry | null {
   if (!isRecord(raw) || !onlyKeys(raw, [
     "schemaVersion", "entryId", "variantTag", "sentence", "tokens", "dependencies",
-    "constituents", "clauses", "connector", "relation", "construction", "generalizationMode"
+    "constituents", "clauses", "connector", "relation", "construction", "causalDirection", "generalizationMode"
   ]) || (raw.schemaVersion !== LANGUAGE_SYNTAX_SCHEMA_VERSION &&
     raw.schemaVersion !== LEGACY_LANGUAGE_SYNTAX_SCHEMA_VERSION) ||
       (raw.generalizationMode !== undefined &&
@@ -534,6 +544,25 @@ function validateSyntaxRow(
   if (raw.relation !== undefined &&
       (typeof raw.relation !== "string" || !RELATION.test(raw.relation))) return null;
   if (raw.construction !== undefined && !validLabel(raw.construction, 128)) return null;
+  let causalDirection: LanguageSyntaxEntry["causalDirection"];
+  if (raw.causalDirection !== undefined) {
+    const direction = raw.causalDirection;
+    const causeClauseIndex = isRecord(direction) ? direction.causeClauseIndex : undefined;
+    const effectClauseIndex = isRecord(direction) ? direction.effectClauseIndex : undefined;
+    if (raw.schemaVersion !== LANGUAGE_SYNTAX_SCHEMA_VERSION ||
+        raw.relation !== "causal" || clauses.length !== 2 ||
+        !isRecord(direction) ||
+        !onlyKeys(direction, ["causeClauseIndex", "effectClauseIndex"]) ||
+        !Number.isSafeInteger(causeClauseIndex) ||
+        !Number.isSafeInteger(effectClauseIndex) ||
+        (causeClauseIndex as number) < 0 || (causeClauseIndex as number) >= clauses.length ||
+        (effectClauseIndex as number) < 0 || (effectClauseIndex as number) >= clauses.length ||
+        causeClauseIndex === effectClauseIndex) return null;
+    causalDirection = Object.freeze({
+      causeClauseIndex: causeClauseIndex as number,
+      effectClauseIndex: effectClauseIndex as number
+    });
+  }
 
   const hasDependencyTree = tokens.length > 0;
   const hasConstituents = constituents.length > 0;
@@ -564,6 +593,7 @@ function validateSyntaxRow(
     ...(connector === undefined ? {} : { connector }),
     ...(raw.relation === undefined ? {} : { relation: raw.relation }),
     ...(raw.construction === undefined ? {} : { construction: raw.construction }),
+    ...(causalDirection === undefined ? {} : { causalDirection }),
     ...(raw.generalizationMode === undefined ? {} : {
       generalizationMode: "same-lemma-upos-sequence" as const
     }),
@@ -1029,6 +1059,7 @@ function morphologyAnchoredCandidate(
     ...(connector === undefined || connector === null ? {} : { connector }),
     ...(entry.relation === undefined ? {} : { relation: entry.relation }),
     ...(entry.construction === undefined ? {} : { construction: entry.construction }),
+    ...(entry.causalDirection === undefined ? {} : { causalDirection: entry.causalDirection }),
     resourceId: entry.resourceId,
     provenance: Object.freeze({
       sourceReference: entry.sourceReference,
@@ -1152,6 +1183,7 @@ export function analyzeLanguageSyntax(input: unknown): LanguageSyntaxResult {
       ...(mappedConnector === undefined || mappedConnector === null ? {} : { connector: mappedConnector }),
       ...(entry.relation === undefined ? {} : { relation: entry.relation }),
       ...(entry.construction === undefined ? {} : { construction: entry.construction }),
+      ...(entry.causalDirection === undefined ? {} : { causalDirection: entry.causalDirection }),
       resourceId: entry.resourceId,
       matchMode: "exact-sentence",
       provenance: Object.freeze({

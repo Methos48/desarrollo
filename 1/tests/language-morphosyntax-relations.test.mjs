@@ -424,6 +424,98 @@ test("explicit clause relation, connector and source provenance survive morphosy
   assert.deepEqual(candidate.clauseEvidence.connectorClauseIndexes, [1]);
 });
 
+test("preserves an explicitly reviewed cause/effect clause mapping", () => {
+  const text = "The match stopped because rain fell";
+  const sentence = {
+    index: 0, startUtf16: 0, endUtf16: text.length, text, status: "analyzed",
+    candidates: [{
+      entryId: "syntax-reviewed-causal-direction",
+      annotationKind: "hybrid",
+      tokens: [
+        { id: 1, startUtf16: 0, endUtf16: 3, text: "The", lemma: "the", upos: "DET" },
+        { id: 2, startUtf16: 4, endUtf16: 9, text: "match", lemma: "match", upos: "NOUN" },
+        { id: 3, startUtf16: 10, endUtf16: 17, text: "stopped", lemma: "stop", upos: "VERB" },
+        { id: 4, startUtf16: 18, endUtf16: 25, text: "because", lemma: "because", upos: "SCONJ" },
+        { id: 5, startUtf16: 26, endUtf16: 30, text: "rain", lemma: "rain", upos: "NOUN" },
+        { id: 6, startUtf16: 31, endUtf16: 35, text: "fell", lemma: "fall", upos: "VERB" }
+      ],
+      dependencies: [
+        { dependentId: 2, headId: 3, relation: "nsubj" },
+        { dependentId: 3, headId: 0, relation: "root" },
+        { dependentId: 4, headId: 6, relation: "mark" },
+        { dependentId: 5, headId: 6, relation: "nsubj" },
+        { dependentId: 6, headId: 3, relation: "advcl" }
+      ],
+      clauses: [
+        { text: "The match stopped", role: "effect", startUtf16: 0, endUtf16: 17 },
+        { text: "rain fell", role: "cause", startUtf16: 26, endUtf16: 35 }
+      ],
+      connector: { text: "because", role: "subordinating-conjunction", startUtf16: 18, endUtf16: 25 },
+      relation: "causal",
+      construction: "causal-adverbial-clause",
+      causalDirection: { causeClauseIndex: 1, effectClauseIndex: 0 },
+      provenance: {
+        sourceReference: "project-original:causal-direction",
+        reviewEvidenceReference: "review:causal-direction",
+        reviewerReferences: ["reviewer-a", "reviewer-b"],
+        reviewedAt: "2026-12-18T00:00:00.000Z",
+        resourceSha256: "b".repeat(64)
+      }
+    }]
+  };
+
+  const result = reconcileLanguageMorphosyntax({ languageTag: "en", sentence });
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.candidates[0].clauseEvidence.causalDirection, {
+    causeClauseIndex: 1,
+    effectClauseIndex: 0
+  });
+  assert.deepEqual(result.candidates[0].clauseEvidence.clauses.map(item => item.role),
+    ["effect", "cause"]);
+});
+
+test("rejects malformed causal direction metadata before it enters the shared graph", () => {
+  const text = "The match stopped because rain fell";
+  const sentence = {
+    index: 0, startUtf16: 0, endUtf16: text.length, text, status: "analyzed",
+    candidates: [{
+      entryId: "syntax-invalid-causal-direction",
+      annotationKind: "hybrid",
+      tokens: [
+        { id: 1, startUtf16: 0, endUtf16: 3, text: "The", lemma: "the", upos: "DET" },
+        { id: 2, startUtf16: 4, endUtf16: 9, text: "match", lemma: "match", upos: "NOUN" },
+        { id: 3, startUtf16: 10, endUtf16: 17, text: "stopped", lemma: "stop", upos: "VERB" },
+        { id: 4, startUtf16: 18, endUtf16: 25, text: "because", lemma: "because", upos: "SCONJ" },
+        { id: 5, startUtf16: 26, endUtf16: 30, text: "rain", lemma: "rain", upos: "NOUN" },
+        { id: 6, startUtf16: 31, endUtf16: 35, text: "fell", lemma: "fall", upos: "VERB" }
+      ],
+      dependencies: [
+        { dependentId: 2, headId: 3, relation: "nsubj" },
+        { dependentId: 3, headId: 0, relation: "root" },
+        { dependentId: 4, headId: 6, relation: "mark" },
+        { dependentId: 5, headId: 6, relation: "nsubj" },
+        { dependentId: 6, headId: 3, relation: "advcl" }
+      ],
+      clauses: [
+        { text: "The match stopped", role: "effect", startUtf16: 0, endUtf16: 17 },
+        { text: "rain fell", role: "cause", startUtf16: 26, endUtf16: 35 }
+      ],
+      relation: "causal",
+      causalDirection: { causeClauseIndex: 0, effectClauseIndex: 0 },
+      provenance: {
+        sourceReference: "project-original:invalid-causal-direction",
+        reviewEvidenceReference: "review:invalid-causal-direction",
+        reviewerReferences: ["reviewer-a", "reviewer-b"],
+        reviewedAt: "2026-12-18T00:00:00.000Z",
+        resourceSha256: "c".repeat(64)
+      }
+    }]
+  };
+  const result = reconcileLanguageMorphosyntax({ languageTag: "en", sentence });
+  assert.equal(result.status, "rejected");
+  assert.equal(result.error.code, "invalid-syntax-causal-direction");
+});
+
 test("clause relation spans that do not match exact source offsets are rejected", () => {
   const sentence = syntaxSentence({
     text: "Mara leaves when tides fall",
