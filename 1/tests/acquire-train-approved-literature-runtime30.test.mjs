@@ -955,8 +955,12 @@ test("Brazilian rights proof verifies the owner-pinned Planalto source directly"
 });
 
 test("Brazilian copyright proof reaches the official ANTT legal database after primary and Câmara transport failures",async()=>{
- const source=registry.sources.find(item=>item.sourceType==="project-gutenberg");
+ // Pin an individual-author Gutenberg work: Article 41 applies here.
+ // The registry's first Gutenberg entry is indivisible co-authorship (Article 42).
+ const source=registry.sources.find(item=>item.sourceId==="project-gutenberg-cs-cviceni-malickych-16843");
  assert.ok(source);
+ assert.notEqual(source.authorshipType,"coauthored-indivisible");
+ assert.equal(source.additionalRightsEvidence.article,41);
  const urls=[];
  const law=[
   "LEI Nº 9.610, DE 19 DE FEVEREIRO DE 1998.",
@@ -985,8 +989,8 @@ test("Brazilian copyright proof reaches the official ANTT legal database after p
  assert.ok(progress.some(item=>item.event==="brazilian-copyright-proof-fallback-failed"&&item.fallbackProvider==="antt"));
  const rights=validateRuntime30BrazilianGutenbergRights(source,result.text);
  assert.equal(rights.article,41);
- assert.equal(rights.latestAuthorDeathYear,1945);
- assert.equal(rights.publicDomainFrom,"2016-01-01");
+ assert.equal(rights.latestAuthorDeathYear,1891);
+ assert.equal(rights.publicDomainFrom,"1962-01-01");
 });
 
 test("Brazilian territorial proof selects Article 42 only for the exact indivisible co-authored source",()=>{
