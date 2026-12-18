@@ -585,6 +585,10 @@ function buildRuntime30NarrativeContextSummary(
     ])) break;
   }
 
+  // Announce chronology early, but defer its per-event rows until after
+  // causal/motivational links, character states and reference candidates.
+  // Those links carry more explanatory value than a second copy of recent E rows.
+  const deferredTimelineRecords: string[][] = [];
   const chronologyAccredited = state.events.length > 0 &&
     state.chronologicalEventIds.length === state.events.length;
   if (chronologyAccredited) {
@@ -595,14 +599,14 @@ function buildRuntime30NarrativeContextSummary(
       const event = eventById.get(id);
       if (!event) continue;
       const anchor = event.evidence[0];
-      if (!append([
+      deferredTimelineRecords.push([
         "T",
         atom(id, 72),
         atom(event.predicate, 112),
         "src=" + JSON.stringify(anchor
           ? [compactContextField(anchor.quote, 64), compactContextField(anchor.evidenceId, 72)]
           : []),
-      ])) break;
+      ]);
     }
   } else {
     append(["TL", "unaccredited", "no-complete-supported-total-order"]);
@@ -768,6 +772,13 @@ function buildRuntime30NarrativeContextSummary(
       "ante=" + JSON.stringify(antecedents),
       "identity=" + candidate.candidateCharacterEvidenceStatus,
     ])) break;
+  }
+
+  // Chronology rows are useful for long-story navigation but redundant with
+  // recent event rows when input order is already chronological. Keep them
+  // only after higher-value explanation and character-continuity records.
+  for (const timelineRecord of deferredTimelineRecords) {
+    if (!append(timelineRecord)) break;
   }
 
   return records.length <= 1 ? "" : records.join("\n");
