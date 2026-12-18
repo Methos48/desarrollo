@@ -1320,8 +1320,8 @@ export function resolveRetryAfterMilliseconds(value,now=Date.now(),maximum=60000
 
 export async function getBytes(url,label,max=12*1024*1024,deps={}){
  const externalSignal=deps.signal;
- const urduTransport = RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS.get(label);
- const urduFallbackEligible = Boolean(urduTransport && url===urduTransport.canonicalSourceUrl &&
+ const urduTransport=RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS.get(label);
+ const urduFallbackEligible=Boolean(urduTransport && url===urduTransport.canonicalSourceUrl &&
   deps.runtime30UrduTransportFallbackFor!==label);
  // Internet Archive is not a global source host. Permit only the exact
  // item/file download URL during this source's internally initiated fallback.
@@ -1339,28 +1339,42 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    parsed.port==="" && parsed.search==="" && parsed.hash==="";
  };
  if(!isPinnedUrduArchiveDownload(url))safeUrl(url);
+ const isPinnedUrduArchiveStorage=value=>{
+  if(deps.runtime30UrduTransportFallbackFor!==label ||
+     !urduTransport?.archiveIdentifier || !urduTransport?.archiveFilename) return false;
+  let parsed;
+  try{parsed=new URL(value);}catch{return false;}
+  const parts=parsed.pathname.split("/");
+  const hostDigits=parsed.hostname.startsWith("ia")&&parsed.hostname.endsWith(".us.archive.org")
+   ?parsed.hostname.slice(2,-".us.archive.org".length):"";
+  const bucketDigits=parts[1]??"";
+  const digitsOnly=value=>value.length>0&&[...value].every(character=>character>="0"&&character<="9");
+  return parsed.protocol==="https:" && digitsOnly(hostDigits) &&
+   !parsed.username && !parsed.password && parsed.port==="" &&
+   digitsOnly(bucketDigits) && parts.length===5 && parts[2]==="items" &&
+   parts[3]===urduTransport.archiveIdentifier && parts[4]===urduTransport.archiveFilename &&
+   parsed.search==="" && parsed.hash==="";
+ };
  const scopedSafeUrl=value=>{
-  if(isPinnedUrduArchiveDownload(value))return;
-  try{safeUrl(value);return;}
-  catch(error){
-   // Internet Archive redirects the pinned item to an ia*.us.archive.org
-   // storage host. Permit only its exact /<bucket>/items/<id>/<file> path.
-   if(deps.runtime30UrduTransportFallbackFor===label &&
-      urduTransport?.archiveIdentifier && urduTransport?.archiveFilename){
-    let parsed;
-    try{parsed=new URL(value);}catch{throw error;}
-    const expectedPath="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;
-    const pathParts=parsed.pathname.split("/");
-    const hostDigits=parsed.hostname.startsWith("ia")&&parsed.hostname.endsWith(".us.archive.org")
-     ?parsed.hostname.slice(2,-".us.archive.org".length):"";
-    const bucketDigits=pathParts[1]??"";
-    const hostIsPinnedStorage=hostDigits.length>0&&[...hostDigits].every(character=>character>="0"&&character<="9");
-    const bucketIsNumeric=bucketDigits.length>0&&[...bucketDigits].every(character=>character>="0"&&character<="9");
-    if(parsed.protocol==="https:" && hostIsPinnedStorage &&
-       !parsed.username && !parsed.password && parsed.port==="" &&
-       bucketIsNumeric && pathParts.length===5 && pathParts[2]==="items" &&
-       pathParts[3]===urduTransport.archiveIdentifier && pathParts[4]===urduTransport.archiveFilename &&
-       parsed.search==="" && parsed.hash==="") return;
+  if(isPinnedUrduArchiveDownload(value)||isPinnedUrduArchiveStorage(value))return;
+  safeUrl(value);
+ };
+ const throwIfAborted=()=>{
+  if(externalSignal?.aborted)throw Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"});
+ };
+ throwIfAborted();
+ const sourceUrl=new URL(url);
+ // These approved scans have returned intermittent upload-CDN 404s to
+ // Node fetch even while their Commons originals remain available. Allow one
+ // pinned-host curl fallback; all PDF identity/hash checks still run later.
+ const pinnedWikimedia404Fallback=sourceUrl.hostname==="upload.wikimedia.org"&&
+  (label==="commons-ta-panchathanthiram-1898"||label==="commons-th-private-international-law-1936"||urduFallbackEligible);
+ let observedPinnedWikimedia404=false;
+ const fetchImpl=deps.fetchImpl??fetch;
+ const sleep=deps.sleepImpl??((milliseconds,signal)=>new Promise((resolve,reject)=>{
+  if(signal?.aborted){
+   reject(Object.assign(new Error(label+" acquisition cancelled."),{code:"SOURCE_ACQUISITION_ABORTED"}));
+   return;
   }
   const timer=setTimeout(()=>{
    signal?.removeEventListener("abort",onAbort);
