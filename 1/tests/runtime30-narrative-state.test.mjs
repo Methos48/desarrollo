@@ -1049,17 +1049,38 @@ test("does not collapse conflicting supported character states at the same event
   assert.match(answer.explanation, /not inferred from actions/i);
 });
 
-test("does not invent a global story sequence when supported events are temporally incomparable", () => {
+test("returns supported story facts without inventing a total order for incomparable events", () => {
   const input = story();
   input.events = input.events.map(item => ({ ...item, timeIndex: undefined }));
   input.relations = input.relations.filter(item => item.kind !== "before");
   const state = buildRuntime30NarrativeState(input);
   const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
-  assert.equal(answer.status, "ambiguous");
-  assert.equal(answer.answer, null);
-  assert.match(answer.explanation, /incomparable events/i);
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Supported events \\(not arranged chronologically\\):/);
+  assert.match(answer.answer, /Chronology is partial: a unique total order is not established/i);
+  assert.doesNotMatch(answer.answer, /Supported event sequence:/);
+  assert.doesNotMatch(answer.answer, /hid the key → found the key → opened the gate/);
+  assert.match(answer.answer, /hid the key/);
+  assert.match(answer.answer, /found the key/);
+  assert.match(answer.answer, /opened the gate/);
+  assert.match(answer.answer, /"found the key" causes "opened the gate"/);
+  assert.match(answer.explanation, /partial story overview/i);
   assert.ok(answer.evidence.some(item => item.evidenceId === "hide-evidence"));
   assert.ok(answer.evidence.some(item => item.evidenceId === "open-evidence"));
+});
+
+test("preserves explicit partial temporal constraints without ordering independent story events", () => {
+  const input = story();
+  input.events = input.events.map(item => ({ ...item, timeIndex: undefined }));
+  const state = buildRuntime30NarrativeState(input);
+  const answer = answerRuntime30NarrativeQuestion(state, { kind: "story-overview" });
+  assert.equal(answer.status, "answered");
+  assert.match(answer.answer, /Chronology is partial/i);
+  assert.match(answer.answer, /Supported temporal constraints \\(partial order\\): "hid the key" before "found the key"/);
+  assert.match(answer.answer, /"found the key" causes "opened the gate"/);
+  assert.doesNotMatch(answer.answer, /Supported event sequence:/);
+  assert.ok(answer.evidence.some(item => item.evidenceId === "time-1"));
+  assert.ok(answer.evidence.some(item => item.evidenceId === "cause-1"));
 });
 
 test("marks a story overview partial and keeps candidate events out of the factual sequence", () => {

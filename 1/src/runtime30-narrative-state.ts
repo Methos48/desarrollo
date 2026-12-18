@@ -832,14 +832,15 @@ export function answerRuntime30NarrativeQuestion(
       new Set(supportedEvents.map(item => item.timeIndex)).size === supportedEvents.length;
 
     let orderedEvents: NarrativeEvent[];
+    let hasCompleteUniqueChronology = hasCompleteUniqueTimeIndices;
     if (hasCompleteUniqueTimeIndices) {
       orderedEvents = [...supportedEvents].sort((left, right) =>
         left.timeIndex! - right.timeIndex! || left.id.localeCompare(right.id)
       );
     } else {
-      // Without a complete ordinal index, accept a linear story sequence only
-      // when the supported before/after graph has exactly one topological order.
-      // A second ready event is proof that the available evidence leaves order open.
+      // A topological traversal can preserve every supported temporal
+      // constraint even when several valid orders remain. That is a partial
+      // chronology, not a reason to discard the otherwise supported story.
       const indegree = new Map<string, number>(supportedEvents.map(item => [item.id, 0]));
       const outgoing = new Map<string, Set<string>>();
       for (const [sourceId, edges] of temporalAdjacency) {
@@ -859,10 +860,20 @@ export function answerRuntime30NarrativeQuestion(
       const orderedIds: string[] = [];
       let uniqueOrder = true;
       while (orderedIds.length < supportedEvents.length) {
-        if (ready.length !== 1) {
-          uniqueOrder = false;
-          break;
+        // No ready event before all nodes are consumed means an unreported
+        // cycle; never downgrade a cyclic chronology to a harmless partial one.
+        if (ready.length === 0) {
+          return Object.freeze({
+            status: "ambiguous",
+            answer: null,
+            evidence: freezeEvidence(baseEvidence),
+            explanation: "The supported temporal graph cannot be fully traversed without revisiting an event; the overview is withheld rather than hiding a possible cycle."
+          });
         }
+        if (ready.length !== 1) uniqueOrder = false;
+        // The stable choice makes internal processing reproducible. It is not
+        // surfaced as event order unless the graph proves the order is unique.
+        ready.sort((left, right) => right.localeCompare(left));
         const current = ready.pop()!;
         orderedIds.push(current);
         for (const target of outgoing.get(current) ?? []) {
@@ -871,14 +882,7 @@ export function answerRuntime30NarrativeQuestion(
           if (nextDegree === 0) ready.push(target);
         }
       }
-      if (!uniqueOrder || orderedIds.length !== supportedEvents.length) {
-        return Object.freeze({
-          status: "ambiguous",
-          answer: null,
-          evidence: freezeEvidence(baseEvidence),
-          explanation: "The supported events cannot be placed in one fully ordered sequence using the available chronology. Independent or incomparable events are not ordered by input position."
-        });
-      }
+      hasCompleteUniqueChronology = uniqueOrder;
       const eventById = new Map(supportedEvents.map(item => [item.id, item]));
       orderedEvents = orderedIds.map(id => eventById.get(id)!).filter(Boolean);
     }
@@ -911,9 +915,32 @@ export function answerRuntime30NarrativeQuestion(
       return "\"" + from.predicate + "\" " + relation.kind + " \"" + to.predicate + "\"";
     };
 
-    const lines = [
-      "Supported event sequence: " + orderedEvents.map(describeEvent).join(" → ") + "."
-    ];
+    const supportedTemporalConstraints = state.relations.filter(relation =>
+      relation.status === "supported" &&
+      (relation.kind === "before" || relation.kind === "after") &&
+      supportedEventIds.has(relation.from) && supportedEventIds.has(relation.to)
+    );
+    const describeTemporalConstraint = (relation: NarrativeRelation): string => {
+      const from = state.events.find(item => item.id === relation.from)!;
+      const to = state.events.find(item => item.id === relation.to)!;
+      return relation.kind === "after"
+        ? "\\"" + from.predicate + "\\" after \\"" + to.predicate + "\\""
+        : "\\"" + from.predicate + "\\" before \\"" + to.predicate + "\\"";
+    };
+    const displayedEvents = hasCompleteUniqueChronology
+      ? orderedEvents
+      : [...supportedEvents].sort((left, right) => left.id.localeCompare(right.id));
+    const lines = hasCompleteUniqueChronology
+      ? ["Supported event sequence: " + displayedEvents.map(describeEvent).join(" → ") + "."]
+      : [
+          "Supported events (not arranged chronologically): " +
+            displayedEvents.map(describeEvent).join("; ") + ".",
+          "Chronology is partial: a unique total order is not established. Display order is for readability only and does not assert which incomparable event happened first.",
+        ];
+    if (!hasCompleteUniqueChronology && supportedTemporalConstraints.length > 0) {
+      lines.push("Supported temporal constraints (partial order): " +
+        supportedTemporalConstraints.map(describeTemporalConstraint).join("; ") + ".");
+    }
     if (causalRelations.length > 0) {
       lines.push("Supported causal/motivational links: " + causalRelations.map(describeRelation).join("; ") + ".");
     } else {
@@ -945,12 +972,17 @@ export function answerRuntime30NarrativeQuestion(
       .map(([key]) => key));
     const supportedCharacterStates = eligibleStateAssertions.filter(item =>
       !conflictingStateKeys.has(stateGroupKey(item))
-    ).sort((left, right) =>
-      (eventPosition.get(left.atEventId) ?? Number.MAX_SAFE_INTEGER) -
-        (eventPosition.get(right.atEventId) ?? Number.MAX_SAFE_INTEGER) ||
-      left.characterId.localeCompare(right.characterId) ||
-      left.attribute.localeCompare(right.attribute)
-    );
+    ).sort((left, right) => {
+      if (hasCompleteUniqueChronology) {
+        const temporalOrder =
+          (eventPosition.get(left.atEventId) ?? Number.MAX_SAFE_INTEGER) -
+          (eventPosition.get(right.atEventId) ?? Number.MAX_SAFE_INTEGER);
+        if (temporalOrder !== 0) return temporalOrder;
+      }
+      return left.characterId.localeCompare(right.characterId) ||
+        left.attribute.localeCompare(right.attribute) ||
+        left.atEventId.localeCompare(right.atEventId);
+    });
     if (supportedCharacterStates.length > 0) {
       const stateDescriptions = supportedCharacterStates.map(item => {
         const characterName = confirmedCharacterLabel(item.characterId)!;
@@ -1004,9 +1036,11 @@ export function answerRuntime30NarrativeQuestion(
         ...unresolvedEvents.flatMap(item => item.evidence),
         ...unresolvedRelations.flatMap(item => item.evidence),
       ]),
-      explanation: unresolvedEvents.length > 0 || unresolvedRelations.length > 0 || unresolvedCharacterStates.length > 0
-        ? "This is a partial story overview. Only supported events, directed relations and non-conflicting character-state records attached to confirmed identities and supported events are stated as facts. Conflicting state values and other assertions remain explicitly unresolved; goals, beliefs and relationships are not inferred from actions."
-        : "The overview uses only supported event and character-state assertions. Character goals, beliefs and relationships are reported as recorded assertions, not inferred from actions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
+      explanation: !hasCompleteUniqueChronology
+        ? "This is a partial story overview: every listed event is individually supported, but the graph does not establish a unique total chronology. Events are displayed without chronological ordering; only source-supported before/after constraints and directed causal links are stated. Candidate, disputed and unknown assertions remain unresolved, and character goals, beliefs and relationships are not inferred from actions."
+        : unresolvedEvents.length > 0 || unresolvedRelations.length > 0 || unresolvedCharacterStates.length > 0
+          ? "This is a partial story overview. Only supported events, directed relations and non-conflicting character-state records attached to confirmed identities and supported events are stated as facts. Conflicting state values and other assertions remain explicitly unresolved; goals, beliefs and relationships are not inferred from actions."
+          : "The overview uses only supported event and character-state assertions. Character goals, beliefs and relationships are reported as recorded assertions, not inferred from actions. Chronology is accepted only from unique supplied ordinal indices or a uniquely determined supported before/after graph; directed causal links remain distinct from temporal order."
     });
   }
 
