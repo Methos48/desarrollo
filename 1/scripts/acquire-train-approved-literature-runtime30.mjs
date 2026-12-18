@@ -551,7 +551,7 @@ const EXACT_APPROVED_HTTPS_URLS=new Set([
  "https://www.urduchannel.in/wp-content/uploads/2018/09/Asbab-e-Baghawat-e-Hind.pdf",
  "https://archive.org/download/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf"
 ]);
-// Pinned alternate transports for two owner-authorized Urdu works. These are
+// Pinned alternate transports for three owner-authorized Urdu works. These are
 // retrieval mirrors only: the original Commons work metadata, rights evidence,
 // byte length, SHA-1, PDF page count and Urdu OCR gates remain authoritative.
 const RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS = new Map([
@@ -564,6 +564,12 @@ const RUNTIME30_URDU_SCAN_TRANSPORT_FALLBACKS = new Map([
   fallbackUrl:"https://archive.org/download/in.ernet.dli.2015.398193/2015.398193.Deewan-E-Muneer.pdf",
   archiveIdentifier:"in.ernet.dli.2015.398193",
   archiveFilename:"2015.398193.Deewan-E-Muneer.pdf"
+ })],
+ ["commons-ur-huqooq-e-niswan-1898", Object.freeze({
+  canonicalSourceUrl:"https://upload.wikimedia.org/wikipedia/commons/f/f5/Huqooq_-_E_-_Niswan_%28IA_HuqooqENiswan%29.pdf",
+  fallbackUrl:"https://archive.org/download/HuqooqENiswan/HuqooqENiswan.pdf",
+  archiveIdentifier:"HuqooqENiswan",
+  archiveFilename:"HuqooqENiswan.pdf"
  })]
 ]);
 
@@ -1325,7 +1331,7 @@ export async function getBytes(url,label,max=12*1024*1024,deps={}){
    // storage host. Permit only the exact file path for this source ID and only
    // during its explicit fallback request; never broaden the global host list.
    if(deps.runtime30UrduTransportFallbackFor===label &&
-      label==="commons-ur-deewan-e-muneer-1847" && urduTransport?.archiveIdentifier){
+      urduTransport?.archiveIdentifier && urduTransport?.archiveFilename){
     let parsed;
     try{parsed=new URL(value);}catch{throw error;}
     const expectedPathSegment="/items/"+urduTransport.archiveIdentifier+"/"+urduTransport.archiveFilename;

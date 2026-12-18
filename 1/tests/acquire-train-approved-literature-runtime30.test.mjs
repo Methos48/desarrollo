@@ -2803,6 +2803,41 @@ test("Deewan Internet Archive fallback permits only its pinned IA storage path a
  }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
 });
 
+
+test("Huqooq-e-Niswan Internet Archive fallback is exact-source and exact-file bounded",async()=>{
+ const source=registry.sources.find(item=>item.sourceId==="commons-ur-huqooq-e-niswan-1898");
+ assert.ok(source);
+ const fallback="https://archive.org/download/HuqooqENiswan/HuqooqENiswan.pdf";
+ const storage="https://ia801503.us.archive.org/9/items/HuqooqENiswan/HuqooqENiswan.pdf";
+ const bytes=new Uint8Array([0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x34]);
+ const body=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ const requests=[];
+ const result=await getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>{
+   requests.push(url);
+   if(url===source.sourceUrl)throw new TypeError("pinned Wikimedia upload unavailable");
+   if(url===fallback)return {ok:false,status:302,url,headers:{get:name=>name==="location"?storage:null}};
+   assert.equal(url,storage);
+   return {ok:true,status:200,url,headers:{get:()=>null},arrayBuffer:async()=>body};
+  },
+  wikimediaCurlImpl:async()=>{throw new Error("Wikimedia curl transport unavailable");}
+ });
+ assert.deepEqual([...result],[...bytes]);
+ assert.deepEqual(requests,[source.sourceUrl,fallback,storage]);
+ assert.throws(()=>verifyRuntime30UrduPdfPins(source,result),{code:"SOURCE_FILE_HASH_MISMATCH"},
+  "alternate transport bytes still pass through the canonical Commons SHA-1/size pin");
+ await assert.rejects(()=>getBytes(source.sourceUrl,source.sourceId,source.maxBytes,{
+  maxAttempts:1,
+  fetchImpl:async url=>{
+   if(url===source.sourceUrl)throw new TypeError("pinned Wikimedia upload unavailable");
+   if(url===fallback)return {ok:false,status:302,url,headers:{get:name=>name==="location"?"https://ia801503.us.archive.org/9/items/another.item/another.pdf":null}};
+   throw new Error("unexpected request");
+  },
+  wikimediaCurlImpl:async()=>{throw new Error("Wikimedia curl transport unavailable");}
+ }),{code:"SOURCE_HOST_NOT_ALLOWLISTED"});
+});
+
 test("approved corpus downloads stop after eight bounded network failures",async()=>{
  let calls=0;const delays=[];
  const error=await getBytes("https://raw.githubusercontent.com/owner/repo/file.txt","fixture",100,{

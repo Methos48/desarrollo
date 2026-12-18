@@ -1,7 +1,7 @@
 import {RUNTIME30_THAI_OLDBOOKS_SOURCE,RUNTIME30_THAI_OLDBOOK_SOURCE_SCOPE,RUNTIME30_THAI_OLDBOOK_WORKS} from "./runtime30-thai-oldbooks-manifest.mjs";
 /**
  * Owner authorization for RUNTIME-30 statistical and private neural training
- * from the exact 347-item, individually verified CC0/public-domain source allowlist.
+ * from the exact 348-item, individually verified CC0/public-domain source allowlist.
  * Raw source text remains transient; generic and legacy corpus adapters remain blocked.
  */
 export const EXTERNAL_CORPUS_POLICY_ID = "OWNER-CC0-PD-TRAINING-2026-12-11";
